@@ -1,0 +1,76 @@
+{
+  "artifact_version": 1,
+  "purpose": "gateway_validation_for_capstone",
+  "generated_at": "2026-10-21T12:28:20.495957+00:00",
+  "scenario": {
+    "label": "用电分析统计接口的真实样本验证（指标含义未确认）",
+    "data_ref": "epri.sample",
+    "object_name": "电网对象0101110000（名称未确认）",
+    "start_time": "2021-01-05T00:00:00+08:00",
+    "end_time": "2021-01-05T01:15:00+08:00",
+    "record_type": "fault",
+    "document_query": "电网",
+    "statistics_queries": [
+      {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00",
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count"
+        ],
+        "resolution": "day"
+      },
+      {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:15:00+08:00",
+        "end_time": "2021-01-05T01:00:00+08:00",
+        "statistics": [
+          "max",
+          "mean",
+          "count"
+        ],
+        "resolution": "period"
+      },
+      {
+        "data_ref": "grid.consumption_energy",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00",
+        "statistics": [
+          "sum"
+        ],
+        "resolution": "day"
+      }
+    ]
+  },
+  "pipeline_status": "failed",
+  "data_path_validated": false,
+  "semantics_confirmed": false,
+  "unit": null,
+  "origins": [
+    "source"
+  ],
+  "statistics": null,
+  "checks": {
+    "input_schemas": true,
+    "output_schemas": false,
+    "statistics_within_series_range": null
+  },
+  "tool_statuses": {
+    "discovery": "ok",
+    "series": "error",
+    "daily_max": "error",
+    "statistics": "error",
+    "records": "unavailable",
+    "snapshot": "unavailable",
+    "documents": "unavailable",
+    "analysis_batch": "error",
+    "analysis_batch_repeated": "error"
+  },
+  "evidence_file": "evidence.json",
+  "failure": null,
+  "batch_statistics": null,
+  "batch_cache_hits": []
+}

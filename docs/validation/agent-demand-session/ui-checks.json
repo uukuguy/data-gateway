@@ -1,0 +1,35 @@
+{
+  "tool": "Playwright CLI",
+  "served_from": "127.0.0.1 local static server for browser testing",
+  "external_assets": 0,
+  "viewports": [
+    {
+      "width": 375,
+      "scroll_width": 375,
+      "external_requests": 0
+    },
+    {
+      "width": 768,
+      "scroll_width": 768,
+      "external_requests": 0
+    },
+    {
+      "width": 1024,
+      "scroll_width": 1024,
+      "external_requests": 0
+    },
+    {
+      "width": 1440,
+      "scroll_width": 1440,
+      "external_requests": 0
+    }
+  ],
+  "keyboard_date_selection": "2026-08-31",
+  "mobile_chart_click_selection": "2026-07-09",
+  "download_filename": "用电分析-MCP页面数据.json",
+  "print_buttons_hidden": true,
+  "reduced_motion_checked": true,
+  "runtime_errors": [],
+  "unresolved_template_placeholders": false,
+  "report_file": "今夏用电分析.html"
+}

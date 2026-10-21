@@ -1,0 +1,47 @@
+{
+  "status": "complete",
+  "question": "请分析全国合成范围2026年6—8月的用电情况，与2025年同期比较。关注最大负荷及日变化、期间用电量。输出带图表的分析，明确采用的窗口和数据缺口。",
+  "started_at": "2026-10-22T00:48:21.166654+08:00",
+  "model_kind": "real_model",
+  "turns": 11,
+  "tool_calls": 31,
+  "data_queries": 1,
+  "usage": {
+    "prompt_tokens": 141701,
+    "completion_tokens": 8589,
+    "total_tokens": 150290,
+    "prompt_cache_hit_tokens": 126208,
+    "prompt_cache_miss_tokens": 15493
+  },
+  "artifact": "report.html",
+  "model": "deepseek-flash",
+  "delivery": {
+    "file": "report.html",
+    "checks": {
+      "required_sections": true,
+      "references_valid": true,
+      "length": true,
+      "format": "html",
+      "charts": 2
+    },
+    "origins": [
+      "synthetic"
+    ],
+    "has_gaps": false,
+    "citations": [
+      "e0002",
+      "e0003",
+      "e0004",
+      "e0005",
+      "e0006",
+      "e0007",
+      "e0008",
+      "e0009",
+      "e0010",
+      "e0011",
+      "e0012",
+      "e0013"
+    ]
+  },
+  "elapsed_seconds": 36.225
+}

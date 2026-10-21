@@ -1,0 +1,130 @@
+{
+  "recorded_at": "2026-10-21T18:44:49.106534+08:00",
+  "console": "http://192.168.42.4:9999/",
+  "read_only_endpoints": [
+    "GET /app/services.htm?page=1&limit=100",
+    "GET /provider/{service}/providers2.htm?page=1&limit=100"
+  ],
+  "service_count": 12,
+  "services": [
+    {
+      "service": "com.alibaba.dubbo.monitor.MonitorService",
+      "group": null,
+      "description": "服务总监视服务",
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.bigdata.measure.CalculateConMeasHis",
+      "group": "sh.BDP.epria.v2.CalculateConMeasHis",
+      "description": "大数据-电力容器量测特征值数据清洗服务",
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.bigdata.measure.CalculateDevMeasHis",
+      "group": "sh.BDP.epria.v2.CalculateDevMeasHis",
+      "description": "大数据-一次设备量测特征值数据清洗服务",
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.bigdata.measure.ConMeasureHis",
+      "group": "sh.BDP.epria.v2.ConMeasureHis",
+      "description": "大数据-容器类量测历史数据服务",
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.bigdata.measure.DevMeasureHis",
+      "group": "sh.BDP.epria.v2.DevMeasureHis",
+      "description": "大数据-一次设备量测历史数据服务",
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.bigdata.pub.DataAccess",
+      "group": "sg.BDP.epria_310bdh.v2.HisGet",
+      "description": null,
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.common.Auth",
+      "group": "bj.Common.epria.v2.Auth",
+      "description": "权限服务",
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.common.File",
+      "group": "tj.poseidon-admin.epria.v1.File",
+      "description": "文件服务",
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.common.Identification",
+      "group": "bj.Common.epria.v2.Identification",
+      "description": "认证服务",
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.common.ServiceBusMonitorService",
+      "group": "tj.zeus-admin.epria.v1.ServiceBusMonitorService",
+      "description": "服务总线监视服务",
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.common.proxy.DCloudInProxy",
+      "group": null,
+      "description": "广域入口代理服务",
+      "providerNum": 1,
+      "onLine": false
+    },
+    {
+      "service": "dcloud.common.proxy.DCloudOutProxy",
+      "group": "tj.app-test.epria.v1.DCloudOutProxy",
+      "description": "广域出口代理服务",
+      "providerNum": 1,
+      "onLine": false
+    }
+  ],
+  "providers": {
+    "dcloud.bigdata.measure.ConMeasureHis": [
+      {
+        "address": "192.168.40.232:2030",
+        "group": "sh.BDP.epria.v2.ConMeasureHis",
+        "methods": "IndustryConMeasure,PwrgridConMeasure,HvdcsysConMeasure,process_request,PlantConMeasure,SectionConMeasure,ConversubstationConMeasure,GenericConMeasure,ConnectionLineConMeasure,EsunitConMeasure,ConverterConMeasure,SubstationConMeasure",
+        "enabled": true,
+        "url": "dubbo://192.168.40.232:2030/dcloud.bigdata.measure.ConMeasureHis"
+      }
+    ],
+    "dcloud.bigdata.measure.DevMeasureHis": [
+      {
+        "address": "192.168.40.232:2030",
+        "group": "sh.BDP.epria.v2.DevMeasureHis",
+        "methods": "DisconnectDevMeasure,process_request,SyncCondenserDevMeasure,SvcDevMeasure,AclineDevMeasure,BreakerDevMeasure,SeriesCapacitorDevMeasure,PwrgridFMeasure,ShuntCapacitorDevMeasure,TransformerWindDevMeasure,SeriesReactorDevMeasure,ShuntReactorDevMeasure,PwrgridMeasure,DclineDevMeasure,SvgDevMeasure,BusbarDevMeasure,GeneratorDevMeasure,GroundDisDevMeasure",
+        "enabled": true,
+        "url": "dubbo://192.168.40.232:2030/dcloud.bigdata.measure.DevMeasureHis"
+      }
+    ],
+    "dcloud.bigdata.pub.DataAccess": [
+      {
+        "address": "192.168.40.160:2029",
+        "group": "sg.BDP.epria_310bdh.v2.HisGet",
+        "methods": "getHBaseColumnFamilyList,getHBaseList,process_request,getDataList,queryData,getHBaseOne,getHBaseRegionList,process_request_forC,getHBaseTableList",
+        "enabled": true,
+        "url": "dubbo://192.168.40.160:2029/dcloud.bigdata.pub.DataAccess"
+      }
+    ]
+  },
+  "metadata_contract": "not_identified",
+  "notes": [
+    "控制台online标记不等于实际调用结果；量测真实调用另有MCP证据。",
+    "DataAccess仅确认登记与方法名；没有请求/响应契约，未调用其queryData或getDataList等数据方法。",
+    "只读诊断ls未在3秒内返回可用签名；不据此判断DataAccess服务不可用。"
+  ]
+}

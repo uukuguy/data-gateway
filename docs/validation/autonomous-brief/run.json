@@ -1,0 +1,39 @@
+{
+  "status": "complete",
+  "question": "比较全国合成范围2026年6至8月与2025年同期最大负荷。只回答峰值和同比，正文不超过300字，说明合成数据性质。",
+  "started_at": "2026-10-22T00:53:19.383074+08:00",
+  "model_kind": "real_model",
+  "turns": 6,
+  "tool_calls": 9,
+  "data_queries": 1,
+  "usage": {
+    "prompt_tokens": 52015,
+    "completion_tokens": 1314,
+    "total_tokens": 53329,
+    "prompt_cache_hit_tokens": 38528,
+    "prompt_cache_miss_tokens": 13487
+  },
+  "artifact": "report.md",
+  "model": "deepseek-flash",
+  "delivery": {
+    "file": "report.md",
+    "checks": {
+      "required_sections": true,
+      "references_valid": true,
+      "length": true,
+      "format": "markdown",
+      "charts": 0
+    },
+    "origins": [
+      "synthetic"
+    ],
+    "has_gaps": false,
+    "citations": [
+      "e0005",
+      "e0006",
+      "e0007",
+      "e0008"
+    ]
+  },
+  "elapsed_seconds": 8.947
+}

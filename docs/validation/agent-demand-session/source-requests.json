@@ -1,0 +1,29 @@
+{
+  "queries": [
+    {
+      "data_ref": "grid.load",
+      "start_time": "2026-06-01T00:00:00+08:00",
+      "end_time": "2026-09-01T00:00:00+08:00",
+      "resolution": "day",
+      "statistics": [
+        "max",
+        "min",
+        "mean",
+        "count"
+      ]
+    },
+    {
+      "data_ref": "grid.load",
+      "start_time": "2025-06-01T00:00:00+08:00",
+      "end_time": "2025-09-01T00:00:00+08:00",
+      "resolution": "day",
+      "statistics": [
+        "max",
+        "min",
+        "mean",
+        "count"
+      ]
+    }
+  ],
+  "cache_mode": "use"
+}

@@ -1,0 +1,11 @@
+{
+  "question": "比较全国合成范围2026年6至8月与2025年同期最大负荷。只回答峰值和同比，正文不超过300字，说明合成数据性质。",
+  "preset": {
+    "path": "config/task-presets/brief-answer.json",
+    "sha256": "ad8b9c4ef6256c97efd06e842d16cfe9f8bba79b3cda700b0a0c8079da1ad9b0"
+  },
+  "overrides": [
+    "data.allow_synthetic=true",
+    "delivery.max_chars=300"
+  ]
+}

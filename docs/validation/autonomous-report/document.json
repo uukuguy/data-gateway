@@ -1,0 +1,228 @@
+{
+  "title": "全国合成范围2026年6—8月用电情况分析（与2025年同期对比）",
+  "summary": "【合成数据演练，非真实全国电网数据】全国合成范围（仅由省甲、省乙两省合成，负荷为同一时刻两省负荷之和）2026年6—8月最大负荷为{{max_load_2026}}，出现在2026-07-05 20:00；2025年同期为{{max_load_2025}}，同比上升{{max_load_yoy}}（+{{max_load_diff}}）。期间用电量2026年为{{energy_2026}}，2025年同期为{{energy_2025}}，同比上升{{energy_yoy}}（+{{energy_diff}}）。负荷有效样本均值由{{mean_load_2025}}升至{{mean_load_2026}}，同比{{mean_load_yoy}}。两个年度6、7、8月单月电量同比均为+10.0%，增长在月度间分布均匀。窗口采用2026-06-01T00:00至2026-09-01T00:00（北京时间，左闭右开），2025年采用完全等长的同口径窗口；两窗口均8832个15分钟有效点、无缺测。",
+  "sections": [
+    {
+      "heading": "核心结论",
+      "body": "1. 范围声明：本报告全部数据来自“全国合成范围”，该范围仅由省甲与省乙两个合成省组成，负荷为同一时刻两省负荷之和，来源标注为确定性合成样本（deterministic synthetic fixture），不是真实全国电网数据，不可用于对外口径引用。\n2. 最大负荷：2026年6—8月最大负荷{{max_load_2026}}（2026-07-05 20:00），2025年同期{{max_load_2025}}（2025-07-05 20:00），同比+{{max_load_yoy}}，绝对增量{{max_load_diff}}。两年峰值均出现在7月5日20时，时点高度一致。\n3. 期间用电量：2026年6—8月合计{{energy_2026}}，2025年同期{{energy_2025}}，同比+{{energy_yoy}}，增量{{energy_diff}}。\n4. 负荷水平：有效样本均值由{{mean_load_2025}}升至{{mean_load_2026}}，同比+{{mean_load_yoy}}，与电量增速一致，说明增长来自整体负荷水平抬升而非个别尖峰。\n5. 月度节奏：6、7、8月单月电量同比分别为+{{energy_yoy_jun}}、+{{energy_yoy_jul}}、+{{energy_yoy_aug}}，三个月增速相同，未见某月单独拉动。\n6. 日变化：期间峰谷比2026年为{{peak_valley_2026}}、2025年为{{peak_valley_2025}}，日/季内波动幅度基本未变，负荷曲线形态稳定，增长近似等比例平移。"
+    },
+    {
+      "heading": "数据分析",
+      "body": "一、窗口与口径\n本次分析窗口为2026-06-01T00:00:00+08:00至2026-09-01T00:00:00+08:00（左闭右开，北京时间），对比窗口为2025-06-01T00:00:00+08:00至2025-09-01T00:00:00+08:00，两者等长、同对象、同指标、同单位。负荷指标单位为MW，源采样步长15分钟；电量指标为与负荷对应的15分钟增量电量（MWh，可相加，非累计电表读数）。\n\n二、数据完整性\n两个年度的负荷与电量窗口均为8832个期望点、8832个有效点，缺失0点，覆盖率complete；月度分组中6月2880点、7月2976点、8月2976点，均完整，无部分桶（partial_bucket=false）。因此本次同比不存在因缺测导致的偏差。\n\n三、最大负荷与日变化\n2026年最大负荷{{max_load_2026}}，最小负荷7700 MW（2026-06-01 00:00）；2025年最大{{max_load_2025}}，最小7000 MW（2025-06-01 00:00）。峰谷比两年均为{{peak_valley_2026}}，说明负荷的日内/季内相对波动幅度未发生变化。\n按日分组看，2026年6月1日最大负荷10340 MW（20:00）、6月2日10560 MW、6月3日10780 MW，逐日抬升，日峰值时点稳定在20时，与省乙（峰值在20时）的曲线特征一致；省甲峰值在14时，两省叠加后全国合成范围日峰值落在20时。\n\n四、用电量\n2026年6—8月合计{{energy_2026}}，其中6月5963100 MWh、7月6170230 MWh、8月6178150 MWh；2025年同期合计{{energy_2025}}，其中6月5421000 MWh、7月5609300 MWh、8月5616500 MWh。三个月同比均为+10.0%，7、8月电量水平接近，6月略低，符合夏季负荷爬坡的季节形态。\n\n五、图表说明\n图1为2026年逐日最大负荷（92个日分组），用于观察日峰值变化与峰值出现日期；图2为2026年逐月用电量（3个月分组），用于观察月度电量节奏。两图均直接引用统计工具返回的分组points数组，未手工录入数值。"
+    },
+    {
+      "heading": "依据与局限",
+      "body": "1. 数据性质：全部指标来自“全国合成范围”合成样本（origin=synthetic，metadata_source=deterministic synthetic fixture; not actual national grid data），仅由省甲、省乙两省合成，不代表真实全国电网，任何数值不得作为真实全国用电或负荷结论使用。\n2. 口径边界：全国合成范围负荷为同一时刻两省负荷之和，是同步叠加值，不是各省峰值相加；省甲、省乙各自峰值时点不同（14时、20时），不能以两省峰值之和替代合成范围峰值。\n3. 未采用的数据：另一口径对象（合成）单位为GW、口径不同，不能与全国合成范围直接比较，未纳入；待核实对象（合成）语义未确认（business_semantics_ready=false），未使用；缺测测试电网与故障测试电网为测试对象，未纳入分析。\n4. 时间范围缺口：数据定义显示2024年仅有6月前7天，无法构成完整同期窗口，因此未做2024年对比，仅做2025年同期对比。\n5. 指标限制：负荷为功率采样，不能求和当作电量，本报告电量全部取自可相加的增量电量指标；mean为有效样本算术均值，不是日均电量。\n6. 未覆盖内容：本次未查询天气、检修、故障、需求响应等记录，也未做气温敏感性或分省贡献分解，增长原因无法从现有数据判定；如需归因需补充相应数据。\n7. 数据状态：availability为configured_not_live_verified，live_data_verified=false，即配置可用但未经实时数据核验；本次结果来自按月持久化缓存（cache_mode=use，3个月全部命中）。"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "max_load_2026",
+      "label": "2026年6—8月最大负荷",
+      "ref": {
+        "evidence_id": "e0003",
+        "pointer": "/data/0/result/data/max/value"
+      },
+      "unit": "MW",
+      "decimals": 0
+    },
+    {
+      "id": "max_load_2025",
+      "label": "2025年同期最大负荷",
+      "ref": {
+        "evidence_id": "e0003",
+        "pointer": "/data/1/result/data/max/value"
+      },
+      "unit": "MW",
+      "decimals": 0
+    },
+    {
+      "id": "max_load_yoy",
+      "label": "最大负荷同比",
+      "ref": {
+        "evidence_id": "e0004",
+        "pointer": "/value"
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "max_load_diff",
+      "label": "最大负荷同比增量",
+      "ref": {
+        "evidence_id": "e0005",
+        "pointer": "/value"
+      },
+      "unit": "MW",
+      "decimals": 0
+    },
+    {
+      "id": "energy_2026",
+      "label": "2026年6—8月用电量",
+      "ref": {
+        "evidence_id": "e0003",
+        "pointer": "/data/2/result/data/sum"
+      },
+      "unit": "MWh",
+      "decimals": 0
+    },
+    {
+      "id": "energy_2025",
+      "label": "2025年同期用电量",
+      "ref": {
+        "evidence_id": "e0003",
+        "pointer": "/data/3/result/data/sum"
+      },
+      "unit": "MWh",
+      "decimals": 0
+    },
+    {
+      "id": "energy_yoy",
+      "label": "用电量同比",
+      "ref": {
+        "evidence_id": "e0006",
+        "pointer": "/value"
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "energy_diff",
+      "label": "用电量同比增量",
+      "ref": {
+        "evidence_id": "e0007",
+        "pointer": "/value"
+      },
+      "unit": "MWh",
+      "decimals": 0
+    },
+    {
+      "id": "mean_load_2026",
+      "label": "2026年有效样本均值负荷",
+      "ref": {
+        "evidence_id": "e0003",
+        "pointer": "/data/0/result/data/mean"
+      },
+      "unit": "MW",
+      "decimals": 2
+    },
+    {
+      "id": "mean_load_2025",
+      "label": "2025年有效样本均值负荷",
+      "ref": {
+        "evidence_id": "e0003",
+        "pointer": "/data/1/result/data/mean"
+      },
+      "unit": "MW",
+      "decimals": 2
+    },
+    {
+      "id": "mean_load_yoy",
+      "label": "均值负荷同比",
+      "ref": {
+        "evidence_id": "e0008",
+        "pointer": "/value"
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "peak_valley_2026",
+      "label": "2026年峰谷比",
+      "ref": {
+        "evidence_id": "e0009",
+        "pointer": "/value"
+      },
+      "unit": "倍",
+      "decimals": 4
+    },
+    {
+      "id": "peak_valley_2025",
+      "label": "2025年峰谷比",
+      "ref": {
+        "evidence_id": "e0010",
+        "pointer": "/value"
+      },
+      "unit": "倍",
+      "decimals": 4
+    },
+    {
+      "id": "energy_yoy_jun",
+      "label": "6月电量同比",
+      "ref": {
+        "evidence_id": "e0011",
+        "pointer": "/value"
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "energy_yoy_jul",
+      "label": "7月电量同比",
+      "ref": {
+        "evidence_id": "e0012",
+        "pointer": "/value"
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "energy_yoy_aug",
+      "label": "8月电量同比",
+      "ref": {
+        "evidence_id": "e0013",
+        "pointer": "/value"
+      },
+      "unit": "%",
+      "decimals": 2
+    }
+  ],
+  "charts": [
+    {
+      "title": "全国合成范围逐日最大负荷（2026年6—8月）",
+      "kind": "line",
+      "data": {
+        "evidence_id": "e0003",
+        "pointer": "/data/4/result/data/points"
+      },
+      "x_pointer": "/window_start",
+      "series": [
+        {
+          "label": "2026年日最大负荷",
+          "pointer": "/statistics/max/value"
+        }
+      ],
+      "unit": "MW"
+    },
+    {
+      "title": "全国合成范围逐月用电量（2026年6—8月）",
+      "kind": "bar",
+      "data": {
+        "evidence_id": "e0003",
+        "pointer": "/data/8/result/data/points"
+      },
+      "x_pointer": "/window_start",
+      "series": [
+        {
+          "label": "2026年月用电量",
+          "pointer": "/statistics/sum"
+        }
+      ],
+      "unit": "MWh"
+    }
+  ],
+  "citations": [
+    "e0002",
+    "e0003",
+    "e0004",
+    "e0005",
+    "e0006",
+    "e0007",
+    "e0008",
+    "e0009",
+    "e0010",
+    "e0011",
+    "e0012",
+    "e0013"
+  ]
+}

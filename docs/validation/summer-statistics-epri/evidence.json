@@ -1,0 +1,390 @@
+{
+  "scenario": {
+    "label": "用电分析统计接口的真实样本验证（指标含义未确认）",
+    "data_ref": "epri.sample",
+    "object_name": "电网对象0101110000（名称未确认）",
+    "start_time": "2021-01-05T00:00:00+08:00",
+    "end_time": "2021-01-05T01:15:00+08:00",
+    "record_type": "fault",
+    "document_query": "电网",
+    "statistics_queries": [
+      {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00",
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count"
+        ],
+        "resolution": "day"
+      },
+      {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:15:00+08:00",
+        "end_time": "2021-01-05T01:00:00+08:00",
+        "statistics": [
+          "max",
+          "mean",
+          "count"
+        ],
+        "resolution": "period"
+      },
+      {
+        "data_ref": "grid.consumption_energy",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00",
+        "statistics": [
+          "sum"
+        ],
+        "resolution": "day"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "id": "discovery",
+      "tool": "find_operation_data",
+      "arguments": {
+        "query": "epri.sample"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": [
+          {
+            "data_ref": "epri.sample",
+            "kind": "timeseries",
+            "object_name": "电网对象0101110000（名称未确认）",
+            "indicator": "量测11012001（业务含义未确认）",
+            "definition": "同事2026-10-16曾查询2021-01-05 00:00至01:00得到五点；不是当前在线证明，不假定其为负荷。",
+            "unit": null,
+            "template_ref": null,
+            "metadata_source": null,
+            "data_revision": null,
+            "value_kind": "other",
+            "semantics_confirmed": false,
+            "origin": "source",
+            "availability": "configured_not_live_verified",
+            "operations": [
+              "series",
+              "statistics"
+            ],
+            "source_step_minutes": 15,
+            "available_range": {
+              "start": null,
+              "end": null
+            },
+            "source_interval_minutes": 1,
+            "record_type": null,
+            "source_service": "dcloud.bigdata.measure.ConMeasureHis",
+            "source_group": "sh.BDP.epria.v2.ConMeasureHis"
+          }
+        ],
+        "gaps": [],
+        "provenance": {
+          "request_id": "9fc3c240-b7f9-4ead-be6e-ed312931f448",
+          "queried_at": "2026-10-21T20:26:18.274971+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 7.31
+    },
+    {
+      "id": "series",
+      "tool": "get_operation_series",
+      "arguments": {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": true,
+      "response": {
+        "status": "error",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_timeout",
+            "message": "Measurement query timed out",
+            "data_ref": "epri.sample",
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "4536356f-a325-4c8a-81d6-b0c0f90b9869",
+          "queried_at": "2026-10-21T20:26:38.287395+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 20011.52
+    },
+    {
+      "id": "daily_max",
+      "tool": "get_operation_series",
+      "arguments": {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00",
+        "resolution": "day",
+        "aggregation": "max"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": true,
+      "response": {
+        "status": "error",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_timeout",
+            "message": "Measurement query timed out",
+            "data_ref": "epri.sample",
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "da842bf3-f2be-43ee-acec-54a56a675232",
+          "queried_at": "2026-10-21T20:26:58.296679+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 20013.44
+    },
+    {
+      "id": "statistics",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00",
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count"
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": true,
+      "response": {
+        "status": "error",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_timeout",
+            "message": "Measurement query timed out",
+            "data_ref": "epri.sample",
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "2cc91409-5a68-4460-ac3d-5ab470ebd06c",
+          "queried_at": "2026-10-21T20:27:18.323434+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 20030.3
+    },
+    {
+      "id": "records",
+      "tool": "query_operation_records",
+      "arguments": {
+        "object_name": "电网对象0101110000（名称未确认）",
+        "record_type": "fault",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured records source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "bccd160c-0e7f-4b2c-9db9-5bd26438bf74",
+          "queried_at": "2026-10-21T20:27:18.339934+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 12.13
+    },
+    {
+      "id": "snapshot",
+      "tool": "get_network_snapshot",
+      "arguments": {
+        "object_name": "电网对象0101110000（名称未确认）",
+        "at_time": "2021-01-05T00:00:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured snapshot source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "8a428e3e-689c-48de-bd88-53460e179c72",
+          "queried_at": "2026-10-21T20:27:18.349998+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 9.83
+    },
+    {
+      "id": "documents",
+      "tool": "search_operation_documents",
+      "arguments": {
+        "query": "电网",
+        "object_name": "电网对象0101110000（名称未确认）"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured documents source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "07150f76-28a3-45d4-a5a5-c236e16712c4",
+          "queried_at": "2026-10-21T20:27:18.360450+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 9.74
+    },
+    {
+      "id": "analysis_batch",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00",
+            "statistics": [
+              "min",
+              "max",
+              "mean",
+              "count"
+            ],
+            "resolution": "day"
+          },
+          {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:15:00+08:00",
+            "end_time": "2021-01-05T01:00:00+08:00",
+            "statistics": [
+              "max",
+              "mean",
+              "count"
+            ],
+            "resolution": "period"
+          },
+          {
+            "data_ref": "grid.consumption_energy",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00",
+            "statistics": [
+              "sum"
+            ],
+            "resolution": "day"
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": false,
+      "failure": "TimeoutError: ",
+      "response": {
+        "status": "error",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "validation_failed"
+          }
+        ]
+      },
+      "elapsed_ms": 30007.0
+    },
+    {
+      "id": "analysis_batch_repeated",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00",
+            "statistics": [
+              "min",
+              "max",
+              "mean",
+              "count"
+            ],
+            "resolution": "day"
+          },
+          {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:15:00+08:00",
+            "end_time": "2021-01-05T01:00:00+08:00",
+            "statistics": [
+              "max",
+              "mean",
+              "count"
+            ],
+            "resolution": "period"
+          },
+          {
+            "data_ref": "grid.consumption_energy",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00",
+            "statistics": [
+              "sum"
+            ],
+            "resolution": "day"
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": false,
+      "failure": "TimeoutError: ",
+      "response": {
+        "status": "error",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "validation_failed"
+          }
+        ]
+      },
+      "elapsed_ms": 30012.81
+    }
+  ]
+}

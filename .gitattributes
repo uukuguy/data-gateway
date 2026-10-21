@@ -1,0 +1,2 @@
+# CSV dictionaries use CRLF for spreadsheet tools; normalize repository content.
+*.csv text eol=crlf whitespace=cr-at-eol

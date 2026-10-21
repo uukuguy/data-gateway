@@ -1,0 +1,125 @@
+{
+  "queries": [
+    {
+      "data_ref": "sim.national.load",
+      "start_time": "2026-06-01T00:00:00+08:00",
+      "end_time": "2026-09-01T00:00:00+08:00",
+      "statistics": [
+        "max",
+        "min",
+        "mean",
+        "count"
+      ],
+      "resolution": "day"
+    },
+    {
+      "data_ref": "sim.national.load",
+      "start_time": "2025-06-01T00:00:00+08:00",
+      "end_time": "2025-09-01T00:00:00+08:00",
+      "statistics": [
+        "max",
+        "min",
+        "mean",
+        "count"
+      ],
+      "resolution": "period"
+    },
+    {
+      "data_ref": "sim.national.energy",
+      "start_time": "2026-06-01T00:00:00+08:00",
+      "end_time": "2026-09-01T00:00:00+08:00",
+      "statistics": [
+        "sum",
+        "count"
+      ],
+      "resolution": "day"
+    },
+    {
+      "data_ref": "sim.national.energy",
+      "start_time": "2025-06-01T00:00:00+08:00",
+      "end_time": "2025-09-01T00:00:00+08:00",
+      "statistics": [
+        "sum",
+        "count"
+      ],
+      "resolution": "period"
+    },
+    {
+      "data_ref": "sim.province_a.load",
+      "start_time": "2026-06-01T00:00:00+08:00",
+      "end_time": "2026-09-01T00:00:00+08:00",
+      "statistics": [
+        "max",
+        "count"
+      ],
+      "resolution": "day"
+    },
+    {
+      "data_ref": "sim.province_b.load",
+      "start_time": "2026-06-01T00:00:00+08:00",
+      "end_time": "2026-09-01T00:00:00+08:00",
+      "statistics": [
+        "max",
+        "count"
+      ],
+      "resolution": "day"
+    },
+    {
+      "data_ref": "sim.national.load",
+      "start_time": "2024-06-01T00:00:00+08:00",
+      "end_time": "2026-06-01T00:00:00+08:00",
+      "statistics": [
+        "max",
+        "count"
+      ],
+      "resolution": "period"
+    },
+    {
+      "data_ref": "sim.national.load",
+      "start_time": "2023-06-01T00:00:00+08:00",
+      "end_time": "2023-09-01T00:00:00+08:00",
+      "statistics": [
+        "max",
+        "count"
+      ],
+      "resolution": "period"
+    },
+    {
+      "data_ref": "sim.partial.load",
+      "start_time": "2026-06-01T00:00:00+08:00",
+      "end_time": "2026-09-01T00:00:00+08:00",
+      "statistics": [
+        "max",
+        "min",
+        "mean",
+        "count"
+      ],
+      "resolution": "day"
+    },
+    {
+      "data_ref": "sim.unknown.load",
+      "start_time": "2026-06-01T00:00:00+08:00",
+      "end_time": "2026-09-01T00:00:00+08:00",
+      "statistics": [
+        "max",
+        "min",
+        "mean",
+        "count"
+      ],
+      "resolution": "day"
+    },
+    {
+      "data_ref": "sim.broken.load",
+      "start_time": "2026-06-01T00:00:00+08:00",
+      "end_time": "2026-09-01T00:00:00+08:00",
+      "statistics": [
+        "max",
+        "min",
+        "mean",
+        "count"
+      ],
+      "resolution": "day"
+    }
+  ],
+  "cache_mode": "use"
+}

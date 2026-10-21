@@ -1,0 +1,1489 @@
+{
+  "e0001": {
+    "tool": "find_operation_data",
+    "arguments": {
+      "query": "全国 最大负荷"
+    },
+    "result": {
+      "status": "unavailable",
+      "data": [],
+      "gaps": [
+        {
+          "reason": "metric_not_mapped",
+          "message": "No catalog match; use a shorter object or indicator name",
+          "data_ref": null,
+          "scope": {}
+        }
+      ],
+      "provenance": {
+        "request_id": "f93d5764-ef87-4b1b-a18a-a3437757712b",
+        "queried_at": "2026-10-22T00:54:09.003264+08:00"
+      },
+      "calculation": null
+    }
+  },
+  "e0002": {
+    "tool": "find_operation_data",
+    "arguments": {
+      "query": "负荷 峰值 合成"
+    },
+    "result": {
+      "status": "ok",
+      "data": [
+        {
+          "data_ref": "sim.province_a.load",
+          "kind": "timeseries",
+          "object_name": "省甲合成范围",
+          "indicator": "用电负荷",
+          "definition": "合成省甲，2026年6—8月完整，峰值在14时。",
+          "unit": "MW",
+          "template_ref": null,
+          "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+          "data_revision": "agent-fixture-v1",
+          "value_kind": "power",
+          "semantics_confirmed": true,
+          "origin": "synthetic",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "sim.province_a.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "sim.province_a.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {
+                "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+              },
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 15,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": "MW",
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": true,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": null,
+          "record_type": null,
+          "source_service": null,
+          "source_group": null
+        },
+        {
+          "data_ref": "sim.province_b.load",
+          "kind": "timeseries",
+          "object_name": "省乙合成范围",
+          "indicator": "用电负荷",
+          "definition": "合成省乙，2026年6—8月完整，峰值在20时。",
+          "unit": "MW",
+          "template_ref": null,
+          "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+          "data_revision": "agent-fixture-v1",
+          "value_kind": "power",
+          "semantics_confirmed": true,
+          "origin": "synthetic",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "sim.province_b.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "sim.province_b.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {
+                "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+              },
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 15,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": "MW",
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": true,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": null,
+          "record_type": null,
+          "source_service": null,
+          "source_group": null
+        }
+      ],
+      "gaps": [],
+      "provenance": {
+        "request_id": "3b55770f-f80c-4ca7-84cd-13551278346c",
+        "queried_at": "2026-10-22T00:54:09.011332+08:00"
+      },
+      "calculation": null
+    }
+  },
+  "e0003": {
+    "tool": "find_operation_data",
+    "arguments": {
+      "query": "合成范围 总负荷"
+    },
+    "result": {
+      "status": "unavailable",
+      "data": [],
+      "gaps": [
+        {
+          "reason": "metric_not_mapped",
+          "message": "No catalog match; use a shorter object or indicator name",
+          "data_ref": null,
+          "scope": {}
+        }
+      ],
+      "provenance": {
+        "request_id": "29fb0347-be59-44ca-89d7-519a85c2ac32",
+        "queried_at": "2026-10-22T00:54:10.207037+08:00"
+      },
+      "calculation": null
+    }
+  },
+  "e0004": {
+    "tool": "find_operation_data",
+    "arguments": {
+      "query": "省甲 省乙 合计"
+    },
+    "result": {
+      "status": "unavailable",
+      "data": [],
+      "gaps": [
+        {
+          "reason": "metric_not_mapped",
+          "message": "No catalog match; use a shorter object or indicator name",
+          "data_ref": null,
+          "scope": {}
+        }
+      ],
+      "provenance": {
+        "request_id": "4269f246-f3a5-4df6-854d-1554c2851b1a",
+        "queried_at": "2026-10-22T00:54:10.216613+08:00"
+      },
+      "calculation": null
+    }
+  },
+  "e0005": {
+    "tool": "find_operation_data",
+    "arguments": {
+      "query": "负荷"
+    },
+    "result": {
+      "status": "ok",
+      "data": [
+        {
+          "data_ref": "sim.national.load",
+          "kind": "timeseries",
+          "object_name": "全国合成范围",
+          "indicator": "用电负荷",
+          "definition": "合成范围仅由省甲与省乙组成，负荷为同一时刻两省负荷之和。2025/2026年6—8月完整，2024年只有6月前7天。",
+          "unit": "MW",
+          "template_ref": null,
+          "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+          "data_revision": "agent-fixture-v1",
+          "value_kind": "power",
+          "semantics_confirmed": true,
+          "origin": "synthetic",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "sim.national.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "sim.national.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {
+                "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+              },
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 15,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": "MW",
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": true,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": null,
+          "record_type": null,
+          "source_service": null,
+          "source_group": null
+        },
+        {
+          "data_ref": "sim.national.energy",
+          "kind": "timeseries",
+          "object_name": "全国合成范围",
+          "indicator": "用电量",
+          "definition": "与全国合成范围负荷对应的15分钟增量电量，可相加；非累计电表读数。",
+          "unit": "MWh",
+          "template_ref": null,
+          "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+          "data_revision": "agent-fixture-v1",
+          "value_kind": "energy",
+          "semantics_confirmed": true,
+          "origin": "synthetic",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "sim.national.energy",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "sim.national.energy",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days",
+                "sum"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {},
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 15,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": "MWh",
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": true,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": null,
+          "record_type": null,
+          "source_service": null,
+          "source_group": null
+        },
+        {
+          "data_ref": "sim.province_a.load",
+          "kind": "timeseries",
+          "object_name": "省甲合成范围",
+          "indicator": "用电负荷",
+          "definition": "合成省甲，2026年6—8月完整，峰值在14时。",
+          "unit": "MW",
+          "template_ref": null,
+          "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+          "data_revision": "agent-fixture-v1",
+          "value_kind": "power",
+          "semantics_confirmed": true,
+          "origin": "synthetic",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "sim.province_a.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "sim.province_a.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {
+                "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+              },
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 15,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": "MW",
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": true,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": null,
+          "record_type": null,
+          "source_service": null,
+          "source_group": null
+        },
+        {
+          "data_ref": "sim.province_b.load",
+          "kind": "timeseries",
+          "object_name": "省乙合成范围",
+          "indicator": "用电负荷",
+          "definition": "合成省乙，2026年6—8月完整，峰值在20时。",
+          "unit": "MW",
+          "template_ref": null,
+          "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+          "data_revision": "agent-fixture-v1",
+          "value_kind": "power",
+          "semantics_confirmed": true,
+          "origin": "synthetic",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "sim.province_b.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "sim.province_b.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {
+                "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+              },
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 15,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": "MW",
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": true,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": null,
+          "record_type": null,
+          "source_service": null,
+          "source_group": null
+        },
+        {
+          "data_ref": "sim.other.load",
+          "kind": "timeseries",
+          "object_name": "另一口径对象（合成）",
+          "indicator": "用电负荷",
+          "definition": "另一对象口径及单位，不能与全国合成范围直接比较。",
+          "unit": "GW",
+          "template_ref": null,
+          "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+          "data_revision": "agent-fixture-v1",
+          "value_kind": "power",
+          "semantics_confirmed": true,
+          "origin": "synthetic",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "sim.other.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "sim.other.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {
+                "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+              },
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 15,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": "GW",
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": true,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": null,
+          "record_type": null,
+          "source_service": null,
+          "source_group": null
+        },
+        {
+          "data_ref": "sim.unknown.load",
+          "kind": "timeseries",
+          "object_name": "待核实对象（合成）",
+          "indicator": "用电负荷（口径未核实）",
+          "definition": "仅有未知含义样本，不可按业务负荷使用。",
+          "unit": null,
+          "template_ref": null,
+          "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+          "data_revision": "agent-fixture-v1",
+          "value_kind": "power",
+          "semantics_confirmed": false,
+          "origin": "synthetic",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "sim.unknown.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "sim.unknown.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {
+                "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+              },
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 15,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": null,
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": false,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": null,
+          "record_type": null,
+          "source_service": null,
+          "source_group": null
+        },
+        {
+          "data_ref": "sim.partial.load",
+          "kind": "timeseries",
+          "object_name": "缺测测试电网（合成）",
+          "indicator": "用电负荷",
+          "definition": "2026年6—8月仅首日与末日有数，其余缺测。",
+          "unit": "MW",
+          "template_ref": null,
+          "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+          "data_revision": "agent-fixture-v1",
+          "value_kind": "power",
+          "semantics_confirmed": true,
+          "origin": "synthetic",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "sim.partial.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "sim.partial.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {
+                "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+              },
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 15,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": "MW",
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": true,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": null,
+          "record_type": null,
+          "source_service": null,
+          "source_group": null
+        },
+        {
+          "data_ref": "sim.broken.load",
+          "kind": "timeseries",
+          "object_name": "故障测试电网（合成）",
+          "indicator": "用电负荷",
+          "definition": "故意缺失本地源文件，用于验证error与unavailable的区别。",
+          "unit": "MW",
+          "template_ref": null,
+          "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+          "data_revision": "agent-fixture-v1",
+          "value_kind": "power",
+          "semantics_confirmed": true,
+          "origin": "synthetic",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "sim.broken.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "sim.broken.load",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {
+                "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+              },
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 15,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": "MW",
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": true,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": null,
+          "record_type": null,
+          "source_service": null,
+          "source_group": null
+        }
+      ],
+      "gaps": [],
+      "provenance": {
+        "request_id": "4a73be81-2f33-4963-bacd-ee48151210c0",
+        "queried_at": "2026-10-22T00:54:10.938871+08:00"
+      },
+      "calculation": null
+    }
+  },
+  "e0006": {
+    "tool": "get_operation_statistics",
+    "arguments": {
+      "queries": [
+        {
+          "data_ref": "sim.national.load",
+          "start_time": "2026-06-01T00:00:00+08:00",
+          "end_time": "2026-09-01T00:00:00+08:00",
+          "statistics": [
+            "max",
+            "count"
+          ],
+          "resolution": "period"
+        },
+        {
+          "data_ref": "sim.national.load",
+          "start_time": "2025-06-01T00:00:00+08:00",
+          "end_time": "2025-09-01T00:00:00+08:00",
+          "statistics": [
+            "max",
+            "count"
+          ],
+          "resolution": "period"
+        }
+      ],
+      "cache_mode": "use"
+    },
+    "result": {
+      "status": "ok",
+      "data": [
+        {
+          "query": {
+            "data_ref": "sim.national.load",
+            "start_time": "2026-06-01T00:00:00+08:00",
+            "end_time": "2026-09-01T00:00:00+08:00",
+            "statistics": [
+              "max",
+              "count"
+            ],
+            "resolution": "period",
+            "threshold": null
+          },
+          "result": {
+            "status": "ok",
+            "data": {
+              "count": 8832,
+              "max": {
+                "value": 11440,
+                "time": "2026-07-05T20:00:00+08:00"
+              }
+            },
+            "gaps": [],
+            "provenance": {
+              "request_id": "a769fc0b-04e1-4b4c-8ce9-59125cc6b0b0",
+              "queried_at": "2026-10-22T00:54:11.922991+08:00",
+              "data_ref": "sim.national.load",
+              "object_name": "全国合成范围",
+              "indicator": "用电负荷",
+              "unit": "MW",
+              "origin": "synthetic",
+              "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+              "source_group": null,
+              "data_revision": "agent-fixture-v1",
+              "service": "configured_local_source",
+              "source_id": null,
+              "source_selection": "provider_default_or_local",
+              "start_time": "2026-06-01T00:00:00+08:00",
+              "end_time": "2026-09-01T00:00:00+08:00",
+              "served_from_cache": true,
+              "source_query_ids": [
+                "0c4cc38a-dab2-49e3-8b72-9aac6b9fcbbe"
+              ],
+              "source_query_id": "0c4cc38a-dab2-49e3-8b72-9aac6b9fcbbe",
+              "source_queried_at": "2026-10-21T23:47:23.086865+08:00"
+            },
+            "calculation": {
+              "operation": "statistics",
+              "location": "gateway",
+              "input_step_minutes": 15,
+              "basis": "source_samples",
+              "mean_definition": "arithmetic mean of valid source samples",
+              "extrema_ties": "earliest occurrence",
+              "threshold_definition": "strictly greater; above_days counts distinct local dates",
+              "interval": "[start_time, end_time)",
+              "expected_points": 8832,
+              "received_points": 8832,
+              "valid_points": 8832,
+              "missing_points": 0,
+              "off_grid_points": 0,
+              "observed_start": "2026-06-01T00:00:00+08:00",
+              "observed_end": "2026-08-31T23:45:00+08:00",
+              "coverage": "complete",
+              "statistics": [
+                "count",
+                "max"
+              ],
+              "threshold": null,
+              "resolution": "period",
+              "cache_hit": true,
+              "cache": {
+                "mode": "use",
+                "hit": true,
+                "status": "hit",
+                "storage": "sqlite",
+                "granularity": "month",
+                "reused_months": 3,
+                "fetched_intervals": 0,
+                "months": [
+                  {
+                    "month": "2026-06",
+                    "window_start": "2026-06-01T00:00:00+08:00",
+                    "window_end": "2026-07-01T00:00:00+08:00",
+                    "reused": true,
+                    "fetched_intervals": 0,
+                    "stored": true
+                  },
+                  {
+                    "month": "2026-07",
+                    "window_start": "2026-07-01T00:00:00+08:00",
+                    "window_end": "2026-08-01T00:00:00+08:00",
+                    "reused": true,
+                    "fetched_intervals": 0,
+                    "stored": true
+                  },
+                  {
+                    "month": "2026-08",
+                    "window_start": "2026-08-01T00:00:00+08:00",
+                    "window_end": "2026-09-01T00:00:00+08:00",
+                    "reused": true,
+                    "fetched_intervals": 0,
+                    "stored": true
+                  }
+                ],
+                "age_seconds": 4008.881648,
+                "ttl_seconds": 31536000,
+                "expires_at": "2027-10-21T23:47:23.086865+08:00"
+              }
+            }
+          }
+        },
+        {
+          "query": {
+            "data_ref": "sim.national.load",
+            "start_time": "2025-06-01T00:00:00+08:00",
+            "end_time": "2025-09-01T00:00:00+08:00",
+            "statistics": [
+              "max",
+              "count"
+            ],
+            "resolution": "period",
+            "threshold": null
+          },
+          "result": {
+            "status": "ok",
+            "data": {
+              "count": 8832,
+              "max": {
+                "value": 10400,
+                "time": "2025-07-05T20:00:00+08:00"
+              }
+            },
+            "gaps": [],
+            "provenance": {
+              "request_id": "68181391-8320-40df-87f8-677468ca80ec",
+              "queried_at": "2026-10-22T00:54:11.968680+08:00",
+              "data_ref": "sim.national.load",
+              "object_name": "全国合成范围",
+              "indicator": "用电负荷",
+              "unit": "MW",
+              "origin": "synthetic",
+              "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+              "source_group": null,
+              "data_revision": "agent-fixture-v1",
+              "service": "configured_local_source",
+              "source_id": null,
+              "source_selection": "provider_default_or_local",
+              "start_time": "2025-06-01T00:00:00+08:00",
+              "end_time": "2025-09-01T00:00:00+08:00",
+              "served_from_cache": true,
+              "source_query_ids": [
+                "c0c2c43f-41c9-4441-bf2e-0bd69b2e3d1f"
+              ],
+              "source_query_id": "c0c2c43f-41c9-4441-bf2e-0bd69b2e3d1f",
+              "source_queried_at": "2026-10-21T23:47:23.296104+08:00"
+            },
+            "calculation": {
+              "operation": "statistics",
+              "location": "gateway",
+              "input_step_minutes": 15,
+              "basis": "source_samples",
+              "mean_definition": "arithmetic mean of valid source samples",
+              "extrema_ties": "earliest occurrence",
+              "threshold_definition": "strictly greater; above_days counts distinct local dates",
+              "interval": "[start_time, end_time)",
+              "expected_points": 8832,
+              "received_points": 8832,
+              "valid_points": 8832,
+              "missing_points": 0,
+              "off_grid_points": 0,
+              "observed_start": "2025-06-01T00:00:00+08:00",
+              "observed_end": "2025-08-31T23:45:00+08:00",
+              "coverage": "complete",
+              "statistics": [
+                "count",
+                "max"
+              ],
+              "threshold": null,
+              "resolution": "period",
+              "cache_hit": true,
+              "cache": {
+                "mode": "use",
+                "hit": true,
+                "status": "hit",
+                "storage": "sqlite",
+                "granularity": "month",
+                "reused_months": 3,
+                "fetched_intervals": 0,
+                "months": [
+                  {
+                    "month": "2025-06",
+                    "window_start": "2025-06-01T00:00:00+08:00",
+                    "window_end": "2025-07-01T00:00:00+08:00",
+                    "reused": true,
+                    "fetched_intervals": 0,
+                    "stored": true
+                  },
+                  {
+                    "month": "2025-07",
+                    "window_start": "2025-07-01T00:00:00+08:00",
+                    "window_end": "2025-08-01T00:00:00+08:00",
+                    "reused": true,
+                    "fetched_intervals": 0,
+                    "stored": true
+                  },
+                  {
+                    "month": "2025-08",
+                    "window_start": "2025-08-01T00:00:00+08:00",
+                    "window_end": "2025-09-01T00:00:00+08:00",
+                    "reused": true,
+                    "fetched_intervals": 0,
+                    "stored": true
+                  }
+                ],
+                "age_seconds": 4008.715308,
+                "ttl_seconds": 31536000,
+                "expires_at": "2027-10-21T23:47:23.296104+08:00"
+              }
+            }
+          }
+        }
+      ],
+      "gaps": [],
+      "provenance": {
+        "request_id": "b26a69e9-5217-43c2-9b51-6704eb3960d7",
+        "queried_at": "2026-10-22T00:54:12.011441+08:00"
+      },
+      "calculation": {
+        "operation": "batch_statistics",
+        "query_count": 2,
+        "expected_scan_points": 17664,
+        "cache_mode": "use",
+        "cache_hits": 2
+      }
+    }
+  },
+  "e0007": {
+    "tool": "calculate",
+    "arguments": {
+      "operation": "percent_change",
+      "inputs": [
+        {
+          "evidence_id": "e0006",
+          "pointer": "/data/0/result/data/max/value"
+        },
+        {
+          "evidence_id": "e0006",
+          "pointer": "/data/1/result/data/max/value"
+        }
+      ],
+      "unit": "%\""
+    },
+    "result": {
+      "status": "ok",
+      "value": 10.000000000000009,
+      "operation": "percent_change",
+      "inputs": [
+        {
+          "evidence_id": "e0006",
+          "pointer": "/data/0/result/data/max/value"
+        },
+        {
+          "evidence_id": "e0006",
+          "pointer": "/data/1/result/data/max/value"
+        }
+      ],
+      "factor": null,
+      "unit": "%",
+      "note": "Computed locally from referenced MCP values; no topic-specific calculation."
+    }
+  },
+  "e0008": {
+    "tool": "calculate",
+    "arguments": {
+      "operation": "difference",
+      "inputs": [
+        {
+          "evidence_id": "e0006",
+          "pointer": "/data/0/result/data/max/value"
+        },
+        {
+          "evidence_id": "e0006",
+          "pointer": "/data/1/result/data/max/value"
+        }
+      ],
+      "unit": "MW"
+    },
+    "result": {
+      "status": "ok",
+      "value": 1040,
+      "operation": "difference",
+      "inputs": [
+        {
+          "evidence_id": "e0006",
+          "pointer": "/data/0/result/data/max/value"
+        },
+        {
+          "evidence_id": "e0006",
+          "pointer": "/data/1/result/data/max/value"
+        }
+      ],
+      "factor": null,
+      "unit": "MW",
+      "note": "Computed locally from referenced MCP values; no topic-specific calculation."
+    }
+  }
+}

@@ -1,0 +1,505 @@
+{
+  "artifact_version": 1,
+  "purpose": "gateway_validation_for_capstone",
+  "generated_at": "2026-10-21T15:08:12.630292+00:00",
+  "scenario": {
+    "label": "用电分析所需统计能力验证：合成对象，不是全国实际数据",
+    "data_ref": "demo.load",
+    "object_name": "合成测试电网",
+    "start_time": "2024-07-01T00:00:00+08:00",
+    "end_time": "2024-07-03T00:00:00+08:00",
+    "record_type": "fault",
+    "document_query": "保供",
+    "statistics_queries": [
+      {
+        "data_ref": "demo.load",
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00",
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count",
+          "above_days"
+        ],
+        "resolution": "day",
+        "threshold": 115
+      },
+      {
+        "data_ref": "demo.energy",
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00",
+        "statistics": [
+          "sum",
+          "count"
+        ],
+        "resolution": "day"
+      },
+      {
+        "data_ref": "demo.load",
+        "start_time": "2023-07-01T00:00:00+08:00",
+        "end_time": "2023-07-03T00:00:00+08:00",
+        "statistics": [
+          "max",
+          "mean",
+          "count"
+        ],
+        "resolution": "day"
+      }
+    ]
+  },
+  "pipeline_status": "passed_with_gaps",
+  "data_path_validated": true,
+  "semantics_confirmed": true,
+  "unit": "MW",
+  "origins": [
+    "synthetic"
+  ],
+  "statistics": {
+    "count": 192,
+    "max": {
+      "value": 119,
+      "time": "2024-07-01T04:45:00+08:00"
+    },
+    "mean": 109.25,
+    "min": {
+      "value": 100,
+      "time": "2024-07-01T00:00:00+08:00"
+    }
+  },
+  "checks": {
+    "input_schemas": true,
+    "output_schemas": true,
+    "statistics_within_series_range": true,
+    "mean_matches_series": true
+  },
+  "tool_statuses": {
+    "discovery": "ok",
+    "series": "ok",
+    "daily_max": "ok",
+    "statistics": "ok",
+    "records": "ok",
+    "snapshot": "ok",
+    "documents": "ok",
+    "analysis_batch": "partial",
+    "analysis_batch_repeated": "partial"
+  },
+  "evidence_file": "evidence.json",
+  "failure": null,
+  "batch_statistics": [
+    {
+      "query": {
+        "data_ref": "demo.load",
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00",
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count",
+          "above_days"
+        ],
+        "resolution": "day",
+        "threshold": 115.0
+      },
+      "result": {
+        "status": "ok",
+        "data": {
+          "data_ref": "demo.load",
+          "unit": "MW",
+          "resolution": "day",
+          "summary": {
+            "above_days": 2,
+            "count": 192,
+            "max": {
+              "value": 119,
+              "time": "2024-07-01T04:45:00+08:00"
+            },
+            "mean": 109.25,
+            "min": {
+              "value": 100,
+              "time": "2024-07-01T00:00:00+08:00"
+            }
+          },
+          "points": [
+            {
+              "start_time": "2024-07-01T00:00:00+08:00",
+              "end_time": "2024-07-02T00:00:00+08:00",
+              "window_start": "2024-07-01T00:00:00+08:00",
+              "window_end": "2024-07-02T00:00:00+08:00",
+              "partial_bucket": false,
+              "statistics": {
+                "above_days": 1,
+                "count": 96,
+                "max": {
+                  "value": 119,
+                  "time": "2024-07-01T04:45:00+08:00"
+                },
+                "mean": 109.16666666666667,
+                "min": {
+                  "value": 100,
+                  "time": "2024-07-01T00:00:00+08:00"
+                }
+              },
+              "status": "ok",
+              "calculation": {
+                "expected_points": 96,
+                "received_points": 96,
+                "valid_points": 96,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2024-07-01T00:00:00+08:00",
+                "observed_end": "2024-07-01T23:45:00+08:00",
+                "coverage": "complete"
+              }
+            },
+            {
+              "start_time": "2024-07-02T00:00:00+08:00",
+              "end_time": "2024-07-03T00:00:00+08:00",
+              "window_start": "2024-07-02T00:00:00+08:00",
+              "window_end": "2024-07-03T00:00:00+08:00",
+              "partial_bucket": false,
+              "statistics": {
+                "above_days": 1,
+                "count": 96,
+                "max": {
+                  "value": 119,
+                  "time": "2024-07-02T00:45:00+08:00"
+                },
+                "mean": 109.33333333333333,
+                "min": {
+                  "value": 100,
+                  "time": "2024-07-02T01:00:00+08:00"
+                }
+              },
+              "status": "ok",
+              "calculation": {
+                "expected_points": 96,
+                "received_points": 96,
+                "valid_points": 96,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2024-07-02T00:00:00+08:00",
+                "observed_end": "2024-07-02T23:45:00+08:00",
+                "coverage": "complete"
+              }
+            }
+          ]
+        },
+        "gaps": [],
+        "provenance": {
+          "request_id": "d6637980-27b1-4ab1-9ab3-47ff0ee3e634",
+          "queried_at": "2026-10-21T23:08:12.561603+08:00",
+          "data_ref": "demo.load",
+          "object_name": "合成测试电网",
+          "indicator": "用电负荷",
+          "unit": "MW",
+          "origin": "synthetic",
+          "metadata_source": null,
+          "source_group": null,
+          "data_revision": null,
+          "service": "configured_local_source",
+          "source_id": null,
+          "source_selection": "provider_default_or_local",
+          "start_time": "2024-07-01T00:00:00+08:00",
+          "end_time": "2024-07-03T00:00:00+08:00",
+          "served_from_cache": true,
+          "source_query_ids": [
+            "d6a77156-78e0-4d3d-87ad-94fa42ffff7f"
+          ],
+          "source_query_id": "d6a77156-78e0-4d3d-87ad-94fa42ffff7f",
+          "source_queried_at": "2026-10-21T22:45:06.017820+08:00"
+        },
+        "calculation": {
+          "operation": "statistics",
+          "location": "gateway",
+          "input_step_minutes": 15,
+          "basis": "source_samples",
+          "mean_definition": "arithmetic mean of valid source samples",
+          "extrema_ties": "earliest occurrence",
+          "threshold_definition": "strictly greater; above_days counts distinct local dates",
+          "interval": "[start_time, end_time)",
+          "expected_points": 192,
+          "received_points": 192,
+          "valid_points": 192,
+          "missing_points": 0,
+          "off_grid_points": 0,
+          "observed_start": "2024-07-01T00:00:00+08:00",
+          "observed_end": "2024-07-02T23:45:00+08:00",
+          "coverage": "complete",
+          "statistics": [
+            "above_days",
+            "count",
+            "max",
+            "mean",
+            "min"
+          ],
+          "threshold": 115.0,
+          "resolution": "day",
+          "cache_hit": true,
+          "cache": {
+            "mode": "use",
+            "hit": true,
+            "status": "hit",
+            "storage": "sqlite",
+            "granularity": "month",
+            "reused_months": 1,
+            "fetched_intervals": 0,
+            "months": [
+              {
+                "month": "2024-07",
+                "window_start": "2024-07-01T00:00:00+08:00",
+                "window_end": "2024-07-03T00:00:00+08:00",
+                "reused": true,
+                "fetched_intervals": 0,
+                "stored": true
+              }
+            ],
+            "age_seconds": 1386.546423,
+            "ttl_seconds": 31536000,
+            "expires_at": "2027-10-21T22:45:06.017820+08:00"
+          }
+        }
+      }
+    },
+    {
+      "query": {
+        "data_ref": "demo.energy",
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00",
+        "statistics": [
+          "sum",
+          "count"
+        ],
+        "resolution": "day",
+        "threshold": null
+      },
+      "result": {
+        "status": "ok",
+        "data": {
+          "data_ref": "demo.energy",
+          "unit": "MWh",
+          "resolution": "day",
+          "summary": {
+            "count": 192,
+            "sum": 5181.0
+          },
+          "points": [
+            {
+              "start_time": "2024-07-01T00:00:00+08:00",
+              "end_time": "2024-07-02T00:00:00+08:00",
+              "window_start": "2024-07-01T00:00:00+08:00",
+              "window_end": "2024-07-02T00:00:00+08:00",
+              "partial_bucket": false,
+              "statistics": {
+                "count": 96,
+                "sum": 2590.0
+              },
+              "status": "ok",
+              "calculation": {
+                "expected_points": 96,
+                "received_points": 96,
+                "valid_points": 96,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2024-07-01T00:00:00+08:00",
+                "observed_end": "2024-07-01T23:45:00+08:00",
+                "coverage": "complete"
+              }
+            },
+            {
+              "start_time": "2024-07-02T00:00:00+08:00",
+              "end_time": "2024-07-03T00:00:00+08:00",
+              "window_start": "2024-07-02T00:00:00+08:00",
+              "window_end": "2024-07-03T00:00:00+08:00",
+              "partial_bucket": false,
+              "statistics": {
+                "count": 96,
+                "sum": 2591.0
+              },
+              "status": "ok",
+              "calculation": {
+                "expected_points": 96,
+                "received_points": 96,
+                "valid_points": 96,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2024-07-02T00:00:00+08:00",
+                "observed_end": "2024-07-02T23:45:00+08:00",
+                "coverage": "complete"
+              }
+            }
+          ]
+        },
+        "gaps": [],
+        "provenance": {
+          "request_id": "37c7d2cf-7454-4d5b-8394-be989dd59808",
+          "queried_at": "2026-10-21T23:08:12.564344+08:00",
+          "data_ref": "demo.energy",
+          "object_name": "合成测试电网",
+          "indicator": "用电量",
+          "unit": "MWh",
+          "origin": "synthetic",
+          "metadata_source": null,
+          "source_group": null,
+          "data_revision": null,
+          "service": "configured_local_source",
+          "source_id": null,
+          "source_selection": "provider_default_or_local",
+          "start_time": "2024-07-01T00:00:00+08:00",
+          "end_time": "2024-07-03T00:00:00+08:00",
+          "served_from_cache": true,
+          "source_query_ids": [
+            "192973cb-581e-4fec-8265-70799fca45ca"
+          ],
+          "source_query_id": "192973cb-581e-4fec-8265-70799fca45ca",
+          "source_queried_at": "2026-10-21T22:45:08.449610+08:00"
+        },
+        "calculation": {
+          "operation": "statistics",
+          "location": "gateway",
+          "input_step_minutes": 15,
+          "basis": "source_samples",
+          "mean_definition": "arithmetic mean of valid source samples",
+          "extrema_ties": "earliest occurrence",
+          "threshold_definition": "strictly greater; above_days counts distinct local dates",
+          "interval": "[start_time, end_time)",
+          "expected_points": 192,
+          "received_points": 192,
+          "valid_points": 192,
+          "missing_points": 0,
+          "off_grid_points": 0,
+          "observed_start": "2024-07-01T00:00:00+08:00",
+          "observed_end": "2024-07-02T23:45:00+08:00",
+          "coverage": "complete",
+          "statistics": [
+            "count",
+            "sum"
+          ],
+          "threshold": null,
+          "resolution": "day",
+          "cache_hit": true,
+          "cache": {
+            "mode": "use",
+            "hit": true,
+            "status": "hit",
+            "storage": "sqlite",
+            "granularity": "month",
+            "reused_months": 1,
+            "fetched_intervals": 0,
+            "months": [
+              {
+                "month": "2024-07",
+                "window_start": "2024-07-01T00:00:00+08:00",
+                "window_end": "2024-07-03T00:00:00+08:00",
+                "reused": true,
+                "fetched_intervals": 0,
+                "stored": true
+              }
+            ],
+            "age_seconds": 1384.117193,
+            "ttl_seconds": 31536000,
+            "expires_at": "2027-10-21T22:45:08.449610+08:00"
+          }
+        }
+      }
+    },
+    {
+      "query": {
+        "data_ref": "demo.load",
+        "start_time": "2023-07-01T00:00:00+08:00",
+        "end_time": "2023-07-03T00:00:00+08:00",
+        "statistics": [
+          "max",
+          "mean",
+          "count"
+        ],
+        "resolution": "day",
+        "threshold": null
+      },
+      "result": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "no_records",
+            "message": "No valid samples in requested interval; no inference about platform capability",
+            "data_ref": "demo.load",
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "2bf04c24-a066-4804-9df1-925bdaf894fc",
+          "queried_at": "2026-10-21T23:08:12.566882+08:00",
+          "data_ref": "demo.load",
+          "object_name": "合成测试电网",
+          "indicator": "用电负荷",
+          "unit": "MW",
+          "origin": "synthetic",
+          "metadata_source": null,
+          "source_group": null,
+          "data_revision": null,
+          "service": "configured_local_source",
+          "source_id": null,
+          "source_selection": "provider_default_or_local",
+          "start_time": "2023-07-01T00:00:00+08:00",
+          "end_time": "2023-07-03T00:00:00+08:00",
+          "served_from_cache": false
+        },
+        "calculation": {
+          "operation": "statistics",
+          "location": "gateway",
+          "input_step_minutes": 15,
+          "basis": "source_samples",
+          "mean_definition": "arithmetic mean of valid source samples",
+          "extrema_ties": "earliest occurrence",
+          "threshold_definition": "strictly greater; above_days counts distinct local dates",
+          "interval": "[start_time, end_time)",
+          "expected_points": 192,
+          "received_points": 0,
+          "valid_points": 0,
+          "missing_points": 192,
+          "off_grid_points": 0,
+          "observed_start": null,
+          "observed_end": null,
+          "coverage": "partial",
+          "statistics": [
+            "count",
+            "max",
+            "mean"
+          ],
+          "threshold": null,
+          "resolution": "day",
+          "cache_hit": false,
+          "cache": {
+            "mode": "use",
+            "hit": false,
+            "status": "computed",
+            "storage": "sqlite",
+            "granularity": "month",
+            "reused_months": 0,
+            "fetched_intervals": 1,
+            "months": [
+              {
+                "month": "2023-07",
+                "window_start": "2023-07-01T00:00:00+08:00",
+                "window_end": "2023-07-03T00:00:00+08:00",
+                "reused": false,
+                "fetched_intervals": 1,
+                "stored": false
+              }
+            ],
+            "age_seconds": 5.7e-05,
+            "ttl_seconds": 0,
+            "expires_at": null
+          }
+        }
+      }
+    }
+  ],
+  "batch_cache_hits": [
+    true,
+    true,
+    false
+  ]
+}

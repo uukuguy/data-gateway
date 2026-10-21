@@ -1,0 +1,107 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"status\": \"unavailable\", \"data\": [{\"query\": {\"data_ref\": \"grid.load\", \"start_time\": \"2026-06-01T00:00:00+08:00\", \"end_time\": \"2026-09-01T00:00:00+08:00\", \"statistics\": [\"max\", \"min\", \"mean\", \"count\"], \"resolution\": \"day\", \"threshold\": null}, \"result\": {\"status\": \"unavailable\", \"data\": null, \"gaps\": [{\"reason\": \"source_not_connected\", \"message\": \"Data source is not connected\", \"data_ref\": \"grid.load\", \"scope\": {}}], \"provenance\": {\"request_id\": \"e10201e9-a172-4a55-88d7-d6ea35ac324c\", \"queried_at\": \"2026-10-21T23:45:23.573311+08:00\"}, \"calculation\": null}}, {\"query\": {\"data_ref\": \"grid.load\", \"start_time\": \"2025-06-01T00:00:00+08:00\", \"end_time\": \"2025-09-01T00:00:00+08:00\", \"statistics\": [\"max\", \"min\", \"mean\", \"count\"], \"resolution\": \"day\", \"threshold\": null}, \"result\": {\"status\": \"unavailable\", \"data\": null, \"gaps\": [{\"reason\": \"source_not_connected\", \"message\": \"Data source is not connected\", \"data_ref\": \"grid.load\", \"scope\": {}}], \"provenance\": {\"request_id\": \"737c883b-678a-4386-ba4f-7d3ee019cdae\", \"queried_at\": \"2026-10-21T23:45:23.573576+08:00\"}, \"calculation\": null}}], \"gaps\": [{\"reason\": \"query_unavailable\", \"message\": \"See this subquery result for details\", \"data_ref\": \"grid.load\", \"scope\": {\"query_index\": 0}}, {\"reason\": \"query_unavailable\", \"message\": \"See this subquery result for details\", \"data_ref\": \"grid.load\", \"scope\": {\"query_index\": 1}}], \"provenance\": {\"request_id\": \"8b364f69-c3cb-4b97-a47d-0850caa248c3\", \"queried_at\": \"2026-10-21T23:45:23.573599+08:00\"}, \"calculation\": {\"operation\": \"batch_statistics\", \"query_count\": 2, \"expected_scan_points\": 0, \"cache_mode\": \"use\", \"cache_hits\": 0}}"
+    }
+  ],
+  "structuredContent": {
+    "status": "unavailable",
+    "data": [
+      {
+        "query": {
+          "data_ref": "grid.load",
+          "start_time": "2026-06-01T00:00:00+08:00",
+          "end_time": "2026-09-01T00:00:00+08:00",
+          "statistics": [
+            "max",
+            "min",
+            "mean",
+            "count"
+          ],
+          "resolution": "day",
+          "threshold": null
+        },
+        "result": {
+          "status": "unavailable",
+          "data": null,
+          "gaps": [
+            {
+              "reason": "source_not_connected",
+              "message": "Data source is not connected",
+              "data_ref": "grid.load",
+              "scope": {}
+            }
+          ],
+          "provenance": {
+            "request_id": "e10201e9-a172-4a55-88d7-d6ea35ac324c",
+            "queried_at": "2026-10-21T23:45:23.573311+08:00"
+          },
+          "calculation": null
+        }
+      },
+      {
+        "query": {
+          "data_ref": "grid.load",
+          "start_time": "2025-06-01T00:00:00+08:00",
+          "end_time": "2025-09-01T00:00:00+08:00",
+          "statistics": [
+            "max",
+            "min",
+            "mean",
+            "count"
+          ],
+          "resolution": "day",
+          "threshold": null
+        },
+        "result": {
+          "status": "unavailable",
+          "data": null,
+          "gaps": [
+            {
+              "reason": "source_not_connected",
+              "message": "Data source is not connected",
+              "data_ref": "grid.load",
+              "scope": {}
+            }
+          ],
+          "provenance": {
+            "request_id": "737c883b-678a-4386-ba4f-7d3ee019cdae",
+            "queried_at": "2026-10-21T23:45:23.573576+08:00"
+          },
+          "calculation": null
+        }
+      }
+    ],
+    "gaps": [
+      {
+        "reason": "query_unavailable",
+        "message": "See this subquery result for details",
+        "data_ref": "grid.load",
+        "scope": {
+          "query_index": 0
+        }
+      },
+      {
+        "reason": "query_unavailable",
+        "message": "See this subquery result for details",
+        "data_ref": "grid.load",
+        "scope": {
+          "query_index": 1
+        }
+      }
+    ],
+    "provenance": {
+      "request_id": "8b364f69-c3cb-4b97-a47d-0850caa248c3",
+      "queried_at": "2026-10-21T23:45:23.573599+08:00"
+    },
+    "calculation": {
+      "operation": "batch_statistics",
+      "query_count": 2,
+      "expected_scan_points": 0,
+      "cache_mode": "use",
+      "cache_hits": 0
+    }
+  },
+  "isError": false
+}

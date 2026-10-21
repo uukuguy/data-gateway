@@ -1,0 +1,63 @@
+{
+  "title": "全国合成范围2026年6—8月最大负荷同比",
+  "summary": "2026年6—8月全国合成范围最大负荷11440 MW，同比+10.0%（+1040 MW）。数据为合成样本，非真实全国电网数据。",
+  "sections": [
+    {
+      "heading": "结论",
+      "body": "2026年6—8月最大负荷{{max_2026}}（7月5日20时），2025年同期{{max_2025}}（7月5日20时）。同比增加{{diff}}，增幅{{yoy}}。"
+    },
+    {
+      "heading": "依据与局限",
+      "body": "口径sim.national.load（MW，15分钟采样，6月1日至9月1日），两年各8832个有效点、无缺测，取期间最大值。该对象为确定性合成样本，仅由省甲、省乙合成范围相加，非真实全国电网数据，不可外推。真实全国负荷数据未接入；2024年仅6月前7天，无法做更长比较。"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "max_2026",
+      "label": "2026年6—8月最大负荷",
+      "ref": {
+        "evidence_id": "e0006",
+        "pointer": "/data/0/result/data/max/value"
+      },
+      "unit": "MW",
+      "decimals": 0
+    },
+    {
+      "id": "max_2025",
+      "label": "2025年6—8月最大负荷",
+      "ref": {
+        "evidence_id": "e0006",
+        "pointer": "/data/1/result/data/max/value"
+      },
+      "unit": "MW",
+      "decimals": 0
+    },
+    {
+      "id": "diff",
+      "label": "峰值同比增量",
+      "ref": {
+        "evidence_id": "e0008",
+        "pointer": "/value"
+      },
+      "unit": "MW",
+      "decimals": 0
+    },
+    {
+      "id": "yoy",
+      "label": "峰值同比增幅",
+      "ref": {
+        "evidence_id": "e0007",
+        "pointer": "/value"
+      },
+      "unit": "%",
+      "decimals": 1
+    }
+  ],
+  "charts": [],
+  "citations": [
+    "e0005",
+    "e0006",
+    "e0007",
+    "e0008"
+  ]
+}

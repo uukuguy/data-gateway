@@ -1,0 +1,333 @@
+{
+  "status": "passed",
+  "origin": "synthetic",
+  "actor": "Original decisions: Codex using the local MCP client; this script rechecks or replays recorded decisions",
+  "real_national_analysis_validated": false,
+  "capstone_project_validated": false,
+  "all_history_record_supported": false,
+  "record_baseline": "Only the explicitly selected complete 2025 summer window; incomplete multi-year baseline excluded",
+  "checks": [
+    {
+      "name": "selected_scope_is_explicitly_synthetic",
+      "passed": true
+    },
+    {
+      "name": "load_unit_MW_and_energy_unit_MWh",
+      "passed": true
+    },
+    {
+      "name": "other_scope_unit_unknown_and_generation_excluded",
+      "passed": true
+    },
+    {
+      "name": "threshold_derived_from_prior_season_result",
+      "passed": true
+    },
+    {
+      "name": "raw_current_raw_0_complete",
+      "passed": true
+    },
+    {
+      "name": "raw_current_raw_0_same_identity",
+      "passed": true
+    },
+    {
+      "name": "raw_current_raw_1_complete",
+      "passed": true
+    },
+    {
+      "name": "raw_current_raw_1_same_identity",
+      "passed": true
+    },
+    {
+      "name": "raw_covers_every_expected_timestamp",
+      "passed": true
+    },
+    {
+      "name": "raw_extrema_match_gateway_summary",
+      "passed": true
+    },
+    {
+      "name": "raw_mean_matches_gateway_summary",
+      "passed": true
+    },
+    {
+      "name": "fixed_threshold_sample_count_matches_raw",
+      "passed": true
+    },
+    {
+      "name": "fixed_threshold_days_match_raw",
+      "passed": true
+    },
+    {
+      "name": "record_raises_are_not_threshold_exceedance_count",
+      "passed": true
+    },
+    {
+      "name": "daily_energy_sums_to_period_energy",
+      "passed": true
+    },
+    {
+      "name": "daily_windows_match_load_and_energy",
+      "passed": true
+    },
+    {
+      "name": "noncoincident_province_peaks_not_national_peak",
+      "passed": true
+    },
+    {
+      "name": "request_6_keeps_gap",
+      "passed": true
+    },
+    {
+      "name": "request_7_keeps_gap",
+      "passed": true
+    },
+    {
+      "name": "request_8_keeps_gap",
+      "passed": true
+    },
+    {
+      "name": "request_9_keeps_gap",
+      "passed": true
+    },
+    {
+      "name": "request_10_keeps_gap",
+      "passed": true
+    },
+    {
+      "name": "request_6_blocked_for_complete_comparison",
+      "passed": true
+    },
+    {
+      "name": "request_8_blocked_for_complete_comparison",
+      "passed": true
+    },
+    {
+      "name": "request_9_blocked_for_complete_comparison",
+      "passed": true
+    },
+    {
+      "name": "request_10_blocked_for_complete_comparison",
+      "passed": true
+    },
+    {
+      "name": "actual_mapping_not_replaced_by_synthetic_conclusion",
+      "passed": true
+    }
+  ],
+  "metrics": {
+    "current_peak": 11440,
+    "current_peak_time": "2026-07-05T20:00:00+08:00",
+    "current_mean_sample_load": 8293.242753623188,
+    "prior_peak": 10400,
+    "peak_yoy_percent": 10.000000000000009,
+    "energy_MWh": 18311480.0,
+    "prior_energy_MWh": 16646800.0,
+    "energy_yoy_percent": 10.000000000000009,
+    "mean_daily_energy_MWh": 199037.8260869565,
+    "daily_groups": 92,
+    "daily_peak_valley_differences_MW": [
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640,
+      2640
+    ],
+    "province_peak_sum": 13640,
+    "above_prior_season_peak_samples": 141,
+    "above_prior_season_peak_days": 89,
+    "strict_record_raises": [
+      {
+        "time": "2026-06-02T20:00:00+08:00",
+        "value": 10560
+      },
+      {
+        "time": "2026-06-03T20:00:00+08:00",
+        "value": 10780
+      },
+      {
+        "time": "2026-06-04T20:00:00+08:00",
+        "value": 11000
+      },
+      {
+        "time": "2026-06-05T20:00:00+08:00",
+        "value": 11220
+      },
+      {
+        "time": "2026-06-14T20:00:00+08:00",
+        "value": 11330
+      },
+      {
+        "time": "2026-07-05T20:00:00+08:00",
+        "value": 11440
+      }
+    ],
+    "strict_record_raise_count": 6
+  },
+  "gaps": [
+    {
+      "request_index": 6,
+      "data_ref": "sim.national.load",
+      "status": "partial",
+      "gaps": [
+        {
+          "reason": "insufficient_coverage",
+          "message": "Result describes available source samples only",
+          "data_ref": "sim.national.load",
+          "scope": {
+            "start": "2024-06-01T00:00:00+08:00",
+            "end": "2026-06-01T00:00:00+08:00"
+          }
+        }
+      ],
+      "application_use": "excluded from complete-period conclusions"
+    },
+    {
+      "request_index": 7,
+      "data_ref": "sim.national.load",
+      "status": "unavailable",
+      "gaps": [
+        {
+          "reason": "no_records",
+          "message": "No valid samples in requested interval; no inference about platform capability",
+          "data_ref": "sim.national.load",
+          "scope": {}
+        }
+      ],
+      "application_use": "excluded from complete-period conclusions"
+    },
+    {
+      "request_index": 8,
+      "data_ref": "sim.partial.load",
+      "status": "partial",
+      "gaps": [
+        {
+          "reason": "insufficient_coverage",
+          "message": "Result describes available source samples only",
+          "data_ref": "sim.partial.load",
+          "scope": {
+            "start": "2026-06-01T00:00:00+08:00",
+            "end": "2026-09-01T00:00:00+08:00"
+          }
+        }
+      ],
+      "application_use": "excluded from complete-period conclusions"
+    },
+    {
+      "request_index": 9,
+      "data_ref": "sim.unknown.load",
+      "status": "partial",
+      "gaps": [
+        {
+          "reason": "metadata_unconfirmed",
+          "message": "Object/indicator meaning or unit has not been confirmed",
+          "data_ref": "sim.unknown.load",
+          "scope": {}
+        }
+      ],
+      "application_use": "excluded from complete-period conclusions"
+    },
+    {
+      "request_index": 10,
+      "data_ref": "sim.broken.load",
+      "status": "error",
+      "gaps": [
+        {
+          "reason": "source_read_error",
+          "message": "Configured source data could not be read or validated",
+          "data_ref": "sim.broken.load",
+          "scope": {}
+        }
+      ],
+      "application_use": "excluded from complete-period conclusions"
+    }
+  ]
+}

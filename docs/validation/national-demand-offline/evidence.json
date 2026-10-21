@@ -1,0 +1,835 @@
+{
+  "scenario": {
+    "label": "全国用电数据需求缺口验证（禁用远端，尚无全国业务映射）",
+    "data_ref": "grid.load",
+    "object_name": "全国",
+    "start_time": "2026-06-01T00:00:00+08:00",
+    "end_time": "2026-09-01T00:00:00+08:00",
+    "document_query": "用电",
+    "statistics_queries": [
+      {
+        "data_ref": "grid.load",
+        "start_time": "2026-06-01T00:00:00+08:00",
+        "end_time": "2026-09-01T00:00:00+08:00",
+        "statistics": [
+          "max",
+          "min",
+          "mean",
+          "count"
+        ],
+        "resolution": "day"
+      },
+      {
+        "data_ref": "grid.consumption_energy",
+        "start_time": "2026-06-01T00:00:00+08:00",
+        "end_time": "2026-09-01T00:00:00+08:00",
+        "statistics": [
+          "sum",
+          "count"
+        ],
+        "resolution": "day"
+      },
+      {
+        "data_ref": "grid.load",
+        "start_time": "2025-06-01T00:00:00+08:00",
+        "end_time": "2025-09-01T00:00:00+08:00",
+        "statistics": [
+          "max",
+          "mean",
+          "count"
+        ],
+        "resolution": "day"
+      },
+      {
+        "data_ref": "grid.consumption_energy",
+        "start_time": "2025-06-01T00:00:00+08:00",
+        "end_time": "2025-09-01T00:00:00+08:00",
+        "statistics": [
+          "sum",
+          "count"
+        ],
+        "resolution": "day"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "id": "discovery",
+      "tool": "find_operation_data",
+      "arguments": {
+        "query": "grid.load"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": [
+          {
+            "data_ref": "grid.load",
+            "kind": "timeseries",
+            "object_name": "待映射业务对象",
+            "indicator": "用电负荷",
+            "definition": "目标电网的源采样负荷；对象、单位及范围待数据侧映射。",
+            "unit": null,
+            "template_ref": null,
+            "metadata_source": null,
+            "data_revision": null,
+            "value_kind": "power",
+            "semantics_confirmed": false,
+            "origin": "source",
+            "availability": "not_connected",
+            "operations": [
+              "series",
+              "statistics"
+            ],
+            "source_step_minutes": 1,
+            "available_range": {
+              "start": null,
+              "end": null
+            },
+            "source_interval_minutes": null,
+            "record_type": null,
+            "source_service": null,
+            "source_group": null
+          }
+        ],
+        "gaps": [],
+        "provenance": {
+          "request_id": "58375930-8601-4d05-b86c-fb905fbffc01",
+          "queried_at": "2026-10-21T21:32:13.888323+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 6.89
+    },
+    {
+      "id": "series",
+      "tool": "get_operation_series",
+      "arguments": {
+        "data_ref": "grid.load",
+        "start_time": "2026-06-01T00:00:00+08:00",
+        "end_time": "2026-09-01T00:00:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "Data source is not connected",
+            "data_ref": "grid.load",
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "4cac962c-11a3-40ce-be5b-08683f5bb2c5",
+          "queried_at": "2026-10-21T21:32:13.894803+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 6.19
+    },
+    {
+      "id": "daily_max",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "grid.load",
+            "start_time": "2026-06-01T00:00:00+08:00",
+            "end_time": "2026-09-01T00:00:00+08:00",
+            "resolution": "day",
+            "statistics": [
+              "max"
+            ]
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": [
+          {
+            "query": {
+              "data_ref": "grid.load",
+              "start_time": "2026-06-01T00:00:00+08:00",
+              "end_time": "2026-09-01T00:00:00+08:00",
+              "statistics": [
+                "max"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.load",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "aaf17534-e5b0-4d14-a89d-d5b1cd684491",
+                "queried_at": "2026-10-21T21:32:13.902280+08:00"
+              },
+              "calculation": null
+            }
+          }
+        ],
+        "gaps": [
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.load",
+            "scope": {
+              "query_index": 0
+            }
+          }
+        ],
+        "provenance": {
+          "request_id": "1fc874af-33ca-4f60-b6f2-9da8a60b7de7",
+          "queried_at": "2026-10-21T21:32:13.902301+08:00"
+        },
+        "calculation": {
+          "operation": "batch_statistics",
+          "query_count": 1,
+          "expected_scan_points": 0,
+          "cache_mode": "use"
+        }
+      },
+      "elapsed_ms": 7.53
+    },
+    {
+      "id": "statistics",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "grid.load",
+            "start_time": "2026-06-01T00:00:00+08:00",
+            "end_time": "2026-09-01T00:00:00+08:00",
+            "statistics": [
+              "min",
+              "max",
+              "mean",
+              "count"
+            ]
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": [
+          {
+            "query": {
+              "data_ref": "grid.load",
+              "start_time": "2026-06-01T00:00:00+08:00",
+              "end_time": "2026-09-01T00:00:00+08:00",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count"
+              ],
+              "resolution": "period",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.load",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "eed07537-402f-4fd4-afc2-fe9b983f259f",
+                "queried_at": "2026-10-21T21:32:13.909791+08:00"
+              },
+              "calculation": null
+            }
+          }
+        ],
+        "gaps": [
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.load",
+            "scope": {
+              "query_index": 0
+            }
+          }
+        ],
+        "provenance": {
+          "request_id": "e34ffa8d-c1c6-4f2d-998a-106bc79140c7",
+          "queried_at": "2026-10-21T21:32:13.909812+08:00"
+        },
+        "calculation": {
+          "operation": "batch_statistics",
+          "query_count": 1,
+          "expected_scan_points": 0,
+          "cache_mode": "use"
+        }
+      },
+      "elapsed_ms": 7.51
+    },
+    {
+      "id": "records",
+      "tool": "query_operation_records",
+      "arguments": {
+        "object_name": "全国",
+        "record_type": "fault",
+        "start_time": "2026-06-01T00:00:00+08:00",
+        "end_time": "2026-09-01T00:00:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured records source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "87a9c063-c964-4ad8-8e3e-991e51146413",
+          "queried_at": "2026-10-21T21:32:13.916330+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 6.41
+    },
+    {
+      "id": "snapshot",
+      "tool": "get_network_snapshot",
+      "arguments": {
+        "object_name": "全国",
+        "at_time": "2026-06-01T00:00:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured snapshot source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "32a291c7-a69b-4f1e-a303-52a28995183b",
+          "queried_at": "2026-10-21T21:32:13.922271+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 6.01
+    },
+    {
+      "id": "documents",
+      "tool": "search_operation_documents",
+      "arguments": {
+        "query": "用电",
+        "object_name": "全国"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured documents source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "eea7960c-3a15-4f8c-be1b-aa16fd009b7c",
+          "queried_at": "2026-10-21T21:32:13.928733+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 6.39
+    },
+    {
+      "id": "analysis_batch",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "grid.load",
+            "start_time": "2026-06-01T00:00:00+08:00",
+            "end_time": "2026-09-01T00:00:00+08:00",
+            "statistics": [
+              "max",
+              "min",
+              "mean",
+              "count"
+            ],
+            "resolution": "day"
+          },
+          {
+            "data_ref": "grid.consumption_energy",
+            "start_time": "2026-06-01T00:00:00+08:00",
+            "end_time": "2026-09-01T00:00:00+08:00",
+            "statistics": [
+              "sum",
+              "count"
+            ],
+            "resolution": "day"
+          },
+          {
+            "data_ref": "grid.load",
+            "start_time": "2025-06-01T00:00:00+08:00",
+            "end_time": "2025-09-01T00:00:00+08:00",
+            "statistics": [
+              "max",
+              "mean",
+              "count"
+            ],
+            "resolution": "day"
+          },
+          {
+            "data_ref": "grid.consumption_energy",
+            "start_time": "2025-06-01T00:00:00+08:00",
+            "end_time": "2025-09-01T00:00:00+08:00",
+            "statistics": [
+              "sum",
+              "count"
+            ],
+            "resolution": "day"
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": [
+          {
+            "query": {
+              "data_ref": "grid.load",
+              "start_time": "2026-06-01T00:00:00+08:00",
+              "end_time": "2026-09-01T00:00:00+08:00",
+              "statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.load",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "0c83307f-931a-4572-bef5-9b64fb32c3dd",
+                "queried_at": "2026-10-21T21:32:13.936218+08:00"
+              },
+              "calculation": null
+            }
+          },
+          {
+            "query": {
+              "data_ref": "grid.consumption_energy",
+              "start_time": "2026-06-01T00:00:00+08:00",
+              "end_time": "2026-09-01T00:00:00+08:00",
+              "statistics": [
+                "sum",
+                "count"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.consumption_energy",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "b6feb61e-577f-47c9-a844-c9d9952ee6e8",
+                "queried_at": "2026-10-21T21:32:13.936237+08:00"
+              },
+              "calculation": null
+            }
+          },
+          {
+            "query": {
+              "data_ref": "grid.load",
+              "start_time": "2025-06-01T00:00:00+08:00",
+              "end_time": "2025-09-01T00:00:00+08:00",
+              "statistics": [
+                "max",
+                "mean",
+                "count"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.load",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "fd41aaba-d6dc-454b-83c7-132d6c00e0b6",
+                "queried_at": "2026-10-21T21:32:13.936252+08:00"
+              },
+              "calculation": null
+            }
+          },
+          {
+            "query": {
+              "data_ref": "grid.consumption_energy",
+              "start_time": "2025-06-01T00:00:00+08:00",
+              "end_time": "2025-09-01T00:00:00+08:00",
+              "statistics": [
+                "sum",
+                "count"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.consumption_energy",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "3cdf0373-8cc0-40e2-bbac-220ef02ddffd",
+                "queried_at": "2026-10-21T21:32:13.936266+08:00"
+              },
+              "calculation": null
+            }
+          }
+        ],
+        "gaps": [
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.load",
+            "scope": {
+              "query_index": 0
+            }
+          },
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.consumption_energy",
+            "scope": {
+              "query_index": 1
+            }
+          },
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.load",
+            "scope": {
+              "query_index": 2
+            }
+          },
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.consumption_energy",
+            "scope": {
+              "query_index": 3
+            }
+          }
+        ],
+        "provenance": {
+          "request_id": "00612829-b3a1-4fb9-a9d9-85c73e9a65b7",
+          "queried_at": "2026-10-21T21:32:13.936279+08:00"
+        },
+        "calculation": {
+          "operation": "batch_statistics",
+          "query_count": 4,
+          "expected_scan_points": 0,
+          "cache_mode": "use"
+        }
+      },
+      "elapsed_ms": 7.81
+    },
+    {
+      "id": "analysis_batch_repeated",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "grid.load",
+            "start_time": "2026-06-01T00:00:00+08:00",
+            "end_time": "2026-09-01T00:00:00+08:00",
+            "statistics": [
+              "max",
+              "min",
+              "mean",
+              "count"
+            ],
+            "resolution": "day"
+          },
+          {
+            "data_ref": "grid.consumption_energy",
+            "start_time": "2026-06-01T00:00:00+08:00",
+            "end_time": "2026-09-01T00:00:00+08:00",
+            "statistics": [
+              "sum",
+              "count"
+            ],
+            "resolution": "day"
+          },
+          {
+            "data_ref": "grid.load",
+            "start_time": "2025-06-01T00:00:00+08:00",
+            "end_time": "2025-09-01T00:00:00+08:00",
+            "statistics": [
+              "max",
+              "mean",
+              "count"
+            ],
+            "resolution": "day"
+          },
+          {
+            "data_ref": "grid.consumption_energy",
+            "start_time": "2025-06-01T00:00:00+08:00",
+            "end_time": "2025-09-01T00:00:00+08:00",
+            "statistics": [
+              "sum",
+              "count"
+            ],
+            "resolution": "day"
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": [
+          {
+            "query": {
+              "data_ref": "grid.load",
+              "start_time": "2026-06-01T00:00:00+08:00",
+              "end_time": "2026-09-01T00:00:00+08:00",
+              "statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.load",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "94c3a392-84df-447c-a349-21e81492d351",
+                "queried_at": "2026-10-21T21:32:13.944026+08:00"
+              },
+              "calculation": null
+            }
+          },
+          {
+            "query": {
+              "data_ref": "grid.consumption_energy",
+              "start_time": "2026-06-01T00:00:00+08:00",
+              "end_time": "2026-09-01T00:00:00+08:00",
+              "statistics": [
+                "sum",
+                "count"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.consumption_energy",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "73ac1e54-b548-4ed3-bcd8-42b9537f2220",
+                "queried_at": "2026-10-21T21:32:13.944047+08:00"
+              },
+              "calculation": null
+            }
+          },
+          {
+            "query": {
+              "data_ref": "grid.load",
+              "start_time": "2025-06-01T00:00:00+08:00",
+              "end_time": "2025-09-01T00:00:00+08:00",
+              "statistics": [
+                "max",
+                "mean",
+                "count"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.load",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "eb764b91-6f43-4bf2-a010-011d1a094bcf",
+                "queried_at": "2026-10-21T21:32:13.944061+08:00"
+              },
+              "calculation": null
+            }
+          },
+          {
+            "query": {
+              "data_ref": "grid.consumption_energy",
+              "start_time": "2025-06-01T00:00:00+08:00",
+              "end_time": "2025-09-01T00:00:00+08:00",
+              "statistics": [
+                "sum",
+                "count"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.consumption_energy",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "1aa62f56-01a9-4ce9-a4a9-fb3dae36de7e",
+                "queried_at": "2026-10-21T21:32:13.944074+08:00"
+              },
+              "calculation": null
+            }
+          }
+        ],
+        "gaps": [
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.load",
+            "scope": {
+              "query_index": 0
+            }
+          },
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.consumption_energy",
+            "scope": {
+              "query_index": 1
+            }
+          },
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.load",
+            "scope": {
+              "query_index": 2
+            }
+          },
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.consumption_energy",
+            "scope": {
+              "query_index": 3
+            }
+          }
+        ],
+        "provenance": {
+          "request_id": "95302dfb-6016-4f55-8b02-5c59a3021d49",
+          "queried_at": "2026-10-21T21:32:13.944086+08:00"
+        },
+        "calculation": {
+          "operation": "batch_statistics",
+          "query_count": 4,
+          "expected_scan_points": 0,
+          "cache_mode": "use"
+        }
+      },
+      "elapsed_ms": 7.75
+    }
+  ]
+}

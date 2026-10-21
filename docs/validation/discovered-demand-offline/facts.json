@@ -1,0 +1,85 @@
+{
+  "request_source": "discovered_capabilities",
+  "query": "用电",
+  "object_name": null,
+  "requests": [
+    {
+      "data_ref": "grid.load",
+      "object_name": "待映射业务对象",
+      "indicator": "用电负荷",
+      "unit": null,
+      "origin": "source",
+      "business_semantics_ready": false,
+      "data_support": "unavailable",
+      "checks": {
+        "data_present": false
+      },
+      "gaps": [
+        {
+          "reason": "source_not_connected",
+          "message": "Data source is not connected",
+          "data_ref": "grid.load",
+          "scope": {}
+        }
+      ],
+      "request_id": "11c7a220-ea54-425e-abcf-432f9125e7bd",
+      "request_index": 0,
+      "query": {
+        "resolution": "day",
+        "threshold": null,
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count"
+        ],
+        "data_ref": "grid.load",
+        "start_time": "2026-06-01T00:00:00+08:00",
+        "end_time": "2026-09-01T00:00:00+08:00"
+      }
+    },
+    {
+      "data_ref": "grid.consumption_energy",
+      "object_name": "待映射业务对象",
+      "indicator": "用电量",
+      "unit": null,
+      "origin": "source",
+      "business_semantics_ready": false,
+      "data_support": "unavailable",
+      "checks": {
+        "data_present": false
+      },
+      "gaps": [
+        {
+          "reason": "source_not_connected",
+          "message": "Data source is not connected",
+          "data_ref": "grid.consumption_energy",
+          "scope": {}
+        }
+      ],
+      "request_id": "831bc795-099c-4502-92f9-e89715bd316e",
+      "request_index": 1,
+      "query": {
+        "resolution": "day",
+        "threshold": null,
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count"
+        ],
+        "data_ref": "grid.consumption_energy",
+        "start_time": "2026-06-01T00:00:00+08:00",
+        "end_time": "2026-09-01T00:00:00+08:00"
+      }
+    }
+  ],
+  "construction_gaps": [],
+  "failure": null,
+  "requested_query_count": 2,
+  "executed_query_count": 2,
+  "rejected_query_count": 0,
+  "construction_status": "ready",
+  "real_application_data_ready": false,
+  "validation_status": "passed_with_gaps"
+}

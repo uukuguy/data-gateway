@@ -1,0 +1,125 @@
+{
+  "request_source": "application_requests",
+  "query": "",
+  "object_name": null,
+  "requests": [
+    {
+      "data_ref": "grid.load",
+      "object_name": "待映射业务对象",
+      "indicator": "用电负荷",
+      "unit": null,
+      "origin": "source",
+      "business_semantics_ready": false,
+      "data_support": "unavailable",
+      "checks": {
+        "data_present": false
+      },
+      "gaps": [
+        {
+          "reason": "source_not_connected",
+          "message": "Data source is not connected",
+          "data_ref": "grid.load",
+          "scope": {}
+        }
+      ],
+      "request_id": "32121d8c-76a3-441a-8310-a0655ec5e838",
+      "request_index": 0,
+      "query": {
+        "resolution": "day",
+        "threshold": null,
+        "statistics": [
+          "max",
+          "min",
+          "mean",
+          "count"
+        ],
+        "data_ref": "grid.load",
+        "start_time": "2026-06-01T00:00:00+08:00",
+        "end_time": "2026-09-01T00:00:00+08:00"
+      }
+    },
+    {
+      "data_ref": "grid.load",
+      "object_name": "待映射业务对象",
+      "indicator": "用电负荷",
+      "unit": null,
+      "origin": "source",
+      "business_semantics_ready": false,
+      "data_support": "unavailable",
+      "checks": {
+        "data_present": false
+      },
+      "gaps": [
+        {
+          "reason": "source_not_connected",
+          "message": "Data source is not connected",
+          "data_ref": "grid.load",
+          "scope": {}
+        }
+      ],
+      "request_id": "96b7599d-7147-486d-89f7-04160f7e09ec",
+      "request_index": 2,
+      "query": {
+        "resolution": "day",
+        "threshold": null,
+        "statistics": [
+          "max",
+          "mean",
+          "count"
+        ],
+        "data_ref": "grid.load",
+        "start_time": "2025-06-01T00:00:00+08:00",
+        "end_time": "2025-09-01T00:00:00+08:00"
+      }
+    }
+  ],
+  "construction_gaps": [
+    {
+      "query_index": 1,
+      "query": {
+        "data_ref": "grid.consumption_energy",
+        "start_time": "2026-06-01T00:00:00+08:00",
+        "end_time": "2026-09-01T00:00:00+08:00",
+        "statistics": [
+          "sum",
+          "count"
+        ],
+        "resolution": "day"
+      },
+      "reason": "statistics_not_advertised",
+      "statistics": [
+        "sum"
+      ],
+      "explanation": {
+        "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+      }
+    },
+    {
+      "query_index": 3,
+      "query": {
+        "data_ref": "grid.consumption_energy",
+        "start_time": "2025-06-01T00:00:00+08:00",
+        "end_time": "2025-09-01T00:00:00+08:00",
+        "statistics": [
+          "sum",
+          "count"
+        ],
+        "resolution": "day"
+      },
+      "reason": "statistics_not_advertised",
+      "statistics": [
+        "sum"
+      ],
+      "explanation": {
+        "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+      }
+    }
+  ],
+  "failure": null,
+  "requested_query_count": 4,
+  "executed_query_count": 2,
+  "rejected_query_count": 2,
+  "construction_status": "insufficient",
+  "real_application_data_ready": false,
+  "validation_status": "passed_with_gaps"
+}

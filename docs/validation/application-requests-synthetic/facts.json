@@ -1,0 +1,149 @@
+{
+  "request_source": "application_requests",
+  "query": "",
+  "object_name": null,
+  "requests": [
+    {
+      "data_ref": "demo.load",
+      "object_name": "合成测试电网",
+      "indicator": "用电负荷",
+      "unit": "MW",
+      "origin": "synthetic",
+      "business_semantics_ready": true,
+      "data_support": "synthetic_only",
+      "checks": {
+        "requested_fields_present": true,
+        "identity_matches": true,
+        "window_matches": true,
+        "statistics_match": true,
+        "input_granularity_matches": true,
+        "threshold_matches": true,
+        "source_coverage_complete": true,
+        "group_windows_cover_request": true,
+        "group_fields_present": true,
+        "group_coverage_complete": true
+      },
+      "gaps": [],
+      "request_id": "cb59d485-65a6-4876-95d3-987f72c78901",
+      "request_index": 0,
+      "query": {
+        "resolution": "day",
+        "threshold": null,
+        "statistics": [
+          "max",
+          "min",
+          "mean",
+          "count"
+        ],
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00",
+        "data_ref": "demo.load"
+      }
+    },
+    {
+      "data_ref": "demo.energy",
+      "object_name": "合成测试电网",
+      "indicator": "用电量",
+      "unit": "MWh",
+      "origin": "synthetic",
+      "business_semantics_ready": true,
+      "data_support": "synthetic_only",
+      "checks": {
+        "requested_fields_present": true,
+        "identity_matches": true,
+        "window_matches": true,
+        "statistics_match": true,
+        "input_granularity_matches": true,
+        "threshold_matches": true,
+        "source_coverage_complete": true,
+        "group_windows_cover_request": true,
+        "group_fields_present": true,
+        "group_coverage_complete": true
+      },
+      "gaps": [],
+      "request_id": "44a18d56-b0c4-4b48-9657-ca2e892df791",
+      "request_index": 1,
+      "query": {
+        "resolution": "day",
+        "threshold": null,
+        "statistics": [
+          "sum"
+        ],
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00",
+        "data_ref": "demo.energy"
+      }
+    },
+    {
+      "data_ref": "demo.load",
+      "object_name": "合成测试电网",
+      "indicator": "用电负荷",
+      "unit": "MW",
+      "origin": "synthetic",
+      "business_semantics_ready": true,
+      "data_support": "synthetic_only",
+      "checks": {
+        "requested_fields_present": true,
+        "identity_matches": true,
+        "window_matches": true,
+        "statistics_match": true,
+        "input_granularity_matches": true,
+        "threshold_matches": true,
+        "source_coverage_complete": true
+      },
+      "gaps": [],
+      "request_id": "dff8af66-6ddb-4d8f-84b9-1f0d0b499aa3",
+      "request_index": 2,
+      "query": {
+        "resolution": "period",
+        "threshold": 115,
+        "statistics": [
+          "above_days"
+        ],
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00",
+        "data_ref": "demo.load"
+      }
+    },
+    {
+      "data_ref": "demo.load",
+      "object_name": "合成测试电网",
+      "indicator": "用电负荷",
+      "unit": "MW",
+      "origin": "synthetic",
+      "business_semantics_ready": true,
+      "data_support": "unavailable",
+      "checks": {
+        "data_present": false
+      },
+      "gaps": [
+        {
+          "reason": "no_records",
+          "message": "No valid samples in requested interval; no inference about platform capability",
+          "data_ref": "demo.load",
+          "scope": {}
+        }
+      ],
+      "request_id": "ad1be1b3-c55a-4f0f-8f4a-8985682abf9a",
+      "request_index": 3,
+      "query": {
+        "resolution": "period",
+        "threshold": null,
+        "statistics": [
+          "max"
+        ],
+        "start_time": "2023-07-01T00:00:00+08:00",
+        "end_time": "2023-07-03T00:00:00+08:00",
+        "data_ref": "demo.load"
+      }
+    }
+  ],
+  "construction_gaps": [],
+  "failure": null,
+  "requested_query_count": 4,
+  "executed_query_count": 4,
+  "rejected_query_count": 0,
+  "construction_status": "ready",
+  "real_application_data_ready": false,
+  "validation_status": "passed_with_gaps"
+}

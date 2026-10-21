@@ -1,0 +1,90 @@
+{
+  "request_source": "discovered_capabilities",
+  "query": "",
+  "object_name": null,
+  "requests": [
+    {
+      "data_ref": "demo.load",
+      "object_name": "合成测试电网",
+      "indicator": "用电负荷",
+      "unit": "MW",
+      "origin": "synthetic",
+      "business_semantics_ready": true,
+      "data_support": "synthetic_only",
+      "checks": {
+        "requested_fields_present": true,
+        "identity_matches": true,
+        "window_matches": true,
+        "statistics_match": true,
+        "input_granularity_matches": true,
+        "threshold_matches": true,
+        "source_coverage_complete": true,
+        "group_windows_cover_request": true,
+        "group_fields_present": true,
+        "group_coverage_complete": true
+      },
+      "gaps": [],
+      "request_id": "1890c13b-8a29-44e4-916b-66f38655e571",
+      "request_index": 0,
+      "query": {
+        "resolution": "day",
+        "threshold": null,
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count"
+        ],
+        "data_ref": "demo.load",
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00"
+      }
+    },
+    {
+      "data_ref": "demo.energy",
+      "object_name": "合成测试电网",
+      "indicator": "用电量",
+      "unit": "MWh",
+      "origin": "synthetic",
+      "business_semantics_ready": true,
+      "data_support": "synthetic_only",
+      "checks": {
+        "requested_fields_present": true,
+        "identity_matches": true,
+        "window_matches": true,
+        "statistics_match": true,
+        "input_granularity_matches": true,
+        "threshold_matches": true,
+        "source_coverage_complete": true,
+        "group_windows_cover_request": true,
+        "group_fields_present": true,
+        "group_coverage_complete": true
+      },
+      "gaps": [],
+      "request_id": "214665d9-cd11-408a-a9c1-8f206799756e",
+      "request_index": 1,
+      "query": {
+        "resolution": "day",
+        "threshold": null,
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count",
+          "sum"
+        ],
+        "data_ref": "demo.energy",
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00"
+      }
+    }
+  ],
+  "construction_gaps": [],
+  "failure": null,
+  "requested_query_count": 2,
+  "executed_query_count": 2,
+  "rejected_query_count": 0,
+  "construction_status": "ready",
+  "real_application_data_ready": false,
+  "validation_status": "passed_with_gaps"
+}

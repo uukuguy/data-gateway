@@ -1,0 +1,1501 @@
+{
+  "scenario": {
+    "label": "合成数据 MCP 契约与统计验证",
+    "data_ref": "demo.load",
+    "object_name": "合成测试电网",
+    "start_time": "2024-07-01T00:00:00+08:00",
+    "end_time": "2024-07-03T00:00:00+08:00",
+    "record_type": "fault",
+    "document_query": "保供"
+  },
+  "calls": [
+    {
+      "id": "discovery",
+      "tool": "find_operation_data",
+      "arguments": {
+        "query": "demo.load"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": [
+          {
+            "data_ref": "demo.load",
+            "kind": "timeseries",
+            "object_name": "合成测试电网",
+            "indicator": "用电负荷",
+            "definition": "",
+            "unit": "MW",
+            "template_ref": null,
+            "metadata_source": null,
+            "data_revision": null,
+            "value_kind": "power",
+            "semantics_confirmed": true,
+            "origin": "synthetic",
+            "availability": "configured_not_live_verified",
+            "operations": [
+              "series",
+              "statistics"
+            ],
+            "source_step_minutes": 15,
+            "available_range": {
+              "start": null,
+              "end": null
+            },
+            "source_interval_minutes": null,
+            "record_type": null,
+            "source_service": null,
+            "source_group": null
+          }
+        ],
+        "gaps": [],
+        "provenance": {
+          "request_id": "96941403-103e-45ca-b738-9905f0632e34",
+          "queried_at": "2026-10-21T21:26:34.062828+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 7.11
+    },
+    {
+      "id": "series",
+      "tool": "get_operation_series",
+      "arguments": {
+        "data_ref": "demo.load",
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": {
+          "data_ref": "demo.load",
+          "unit": "MW",
+          "points": [
+            {
+              "time": "2024-07-01T00:00:00+08:00",
+              "value": 100,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T00:15:00+08:00",
+              "value": 101,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T00:30:00+08:00",
+              "value": 102,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T00:45:00+08:00",
+              "value": 103,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T01:00:00+08:00",
+              "value": 104,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T01:15:00+08:00",
+              "value": 105,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T01:30:00+08:00",
+              "value": 106,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T01:45:00+08:00",
+              "value": 107,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T02:00:00+08:00",
+              "value": 108,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T02:15:00+08:00",
+              "value": 109,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T02:30:00+08:00",
+              "value": 110,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T02:45:00+08:00",
+              "value": 111,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T03:00:00+08:00",
+              "value": 112,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T03:15:00+08:00",
+              "value": 113,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T03:30:00+08:00",
+              "value": 114,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T03:45:00+08:00",
+              "value": 115,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T04:00:00+08:00",
+              "value": 116,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T04:15:00+08:00",
+              "value": 117,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T04:30:00+08:00",
+              "value": 118,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T04:45:00+08:00",
+              "value": 119,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T05:00:00+08:00",
+              "value": 100,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T05:15:00+08:00",
+              "value": 101,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T05:30:00+08:00",
+              "value": 102,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T05:45:00+08:00",
+              "value": 103,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T06:00:00+08:00",
+              "value": 104,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T06:15:00+08:00",
+              "value": 105,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T06:30:00+08:00",
+              "value": 106,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T06:45:00+08:00",
+              "value": 107,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T07:00:00+08:00",
+              "value": 108,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T07:15:00+08:00",
+              "value": 109,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T07:30:00+08:00",
+              "value": 110,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T07:45:00+08:00",
+              "value": 111,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T08:00:00+08:00",
+              "value": 112,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T08:15:00+08:00",
+              "value": 113,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T08:30:00+08:00",
+              "value": 114,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T08:45:00+08:00",
+              "value": 115,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T09:00:00+08:00",
+              "value": 116,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T09:15:00+08:00",
+              "value": 117,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T09:30:00+08:00",
+              "value": 118,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T09:45:00+08:00",
+              "value": 119,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T10:00:00+08:00",
+              "value": 100,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T10:15:00+08:00",
+              "value": 101,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T10:30:00+08:00",
+              "value": 102,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T10:45:00+08:00",
+              "value": 103,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T11:00:00+08:00",
+              "value": 104,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T11:15:00+08:00",
+              "value": 105,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T11:30:00+08:00",
+              "value": 106,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T11:45:00+08:00",
+              "value": 107,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T12:00:00+08:00",
+              "value": 108,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T12:15:00+08:00",
+              "value": 109,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T12:30:00+08:00",
+              "value": 110,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T12:45:00+08:00",
+              "value": 111,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T13:00:00+08:00",
+              "value": 112,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T13:15:00+08:00",
+              "value": 113,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T13:30:00+08:00",
+              "value": 114,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T13:45:00+08:00",
+              "value": 115,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T14:00:00+08:00",
+              "value": 116,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T14:15:00+08:00",
+              "value": 117,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T14:30:00+08:00",
+              "value": 118,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T14:45:00+08:00",
+              "value": 119,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T15:00:00+08:00",
+              "value": 100,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T15:15:00+08:00",
+              "value": 101,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T15:30:00+08:00",
+              "value": 102,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T15:45:00+08:00",
+              "value": 103,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T16:00:00+08:00",
+              "value": 104,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T16:15:00+08:00",
+              "value": 105,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T16:30:00+08:00",
+              "value": 106,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T16:45:00+08:00",
+              "value": 107,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T17:00:00+08:00",
+              "value": 108,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T17:15:00+08:00",
+              "value": 109,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T17:30:00+08:00",
+              "value": 110,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T17:45:00+08:00",
+              "value": 111,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T18:00:00+08:00",
+              "value": 112,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T18:15:00+08:00",
+              "value": 113,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T18:30:00+08:00",
+              "value": 114,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T18:45:00+08:00",
+              "value": 115,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T19:00:00+08:00",
+              "value": 116,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T19:15:00+08:00",
+              "value": 117,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T19:30:00+08:00",
+              "value": 118,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T19:45:00+08:00",
+              "value": 119,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T20:00:00+08:00",
+              "value": 100,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T20:15:00+08:00",
+              "value": 101,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T20:30:00+08:00",
+              "value": 102,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T20:45:00+08:00",
+              "value": 103,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T21:00:00+08:00",
+              "value": 104,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T21:15:00+08:00",
+              "value": 105,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T21:30:00+08:00",
+              "value": 106,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T21:45:00+08:00",
+              "value": 107,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T22:00:00+08:00",
+              "value": 108,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T22:15:00+08:00",
+              "value": 109,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T22:30:00+08:00",
+              "value": 110,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T22:45:00+08:00",
+              "value": 111,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T23:00:00+08:00",
+              "value": 112,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T23:15:00+08:00",
+              "value": 113,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T23:30:00+08:00",
+              "value": 114,
+              "valid": true
+            },
+            {
+              "time": "2024-07-01T23:45:00+08:00",
+              "value": 115,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T00:00:00+08:00",
+              "value": 116,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T00:15:00+08:00",
+              "value": 117,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T00:30:00+08:00",
+              "value": 118,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T00:45:00+08:00",
+              "value": 119,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T01:00:00+08:00",
+              "value": 100,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T01:15:00+08:00",
+              "value": 101,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T01:30:00+08:00",
+              "value": 102,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T01:45:00+08:00",
+              "value": 103,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T02:00:00+08:00",
+              "value": 104,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T02:15:00+08:00",
+              "value": 105,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T02:30:00+08:00",
+              "value": 106,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T02:45:00+08:00",
+              "value": 107,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T03:00:00+08:00",
+              "value": 108,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T03:15:00+08:00",
+              "value": 109,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T03:30:00+08:00",
+              "value": 110,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T03:45:00+08:00",
+              "value": 111,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T04:00:00+08:00",
+              "value": 112,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T04:15:00+08:00",
+              "value": 113,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T04:30:00+08:00",
+              "value": 114,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T04:45:00+08:00",
+              "value": 115,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T05:00:00+08:00",
+              "value": 116,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T05:15:00+08:00",
+              "value": 117,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T05:30:00+08:00",
+              "value": 118,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T05:45:00+08:00",
+              "value": 119,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T06:00:00+08:00",
+              "value": 100,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T06:15:00+08:00",
+              "value": 101,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T06:30:00+08:00",
+              "value": 102,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T06:45:00+08:00",
+              "value": 103,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T07:00:00+08:00",
+              "value": 104,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T07:15:00+08:00",
+              "value": 105,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T07:30:00+08:00",
+              "value": 106,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T07:45:00+08:00",
+              "value": 107,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T08:00:00+08:00",
+              "value": 108,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T08:15:00+08:00",
+              "value": 109,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T08:30:00+08:00",
+              "value": 110,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T08:45:00+08:00",
+              "value": 111,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T09:00:00+08:00",
+              "value": 112,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T09:15:00+08:00",
+              "value": 113,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T09:30:00+08:00",
+              "value": 114,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T09:45:00+08:00",
+              "value": 115,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T10:00:00+08:00",
+              "value": 116,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T10:15:00+08:00",
+              "value": 117,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T10:30:00+08:00",
+              "value": 118,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T10:45:00+08:00",
+              "value": 119,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T11:00:00+08:00",
+              "value": 100,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T11:15:00+08:00",
+              "value": 101,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T11:30:00+08:00",
+              "value": 102,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T11:45:00+08:00",
+              "value": 103,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T12:00:00+08:00",
+              "value": 104,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T12:15:00+08:00",
+              "value": 105,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T12:30:00+08:00",
+              "value": 106,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T12:45:00+08:00",
+              "value": 107,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T13:00:00+08:00",
+              "value": 108,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T13:15:00+08:00",
+              "value": 109,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T13:30:00+08:00",
+              "value": 110,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T13:45:00+08:00",
+              "value": 111,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T14:00:00+08:00",
+              "value": 112,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T14:15:00+08:00",
+              "value": 113,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T14:30:00+08:00",
+              "value": 114,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T14:45:00+08:00",
+              "value": 115,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T15:00:00+08:00",
+              "value": 116,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T15:15:00+08:00",
+              "value": 117,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T15:30:00+08:00",
+              "value": 118,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T15:45:00+08:00",
+              "value": 119,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T16:00:00+08:00",
+              "value": 100,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T16:15:00+08:00",
+              "value": 101,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T16:30:00+08:00",
+              "value": 102,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T16:45:00+08:00",
+              "value": 103,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T17:00:00+08:00",
+              "value": 104,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T17:15:00+08:00",
+              "value": 105,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T17:30:00+08:00",
+              "value": 106,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T17:45:00+08:00",
+              "value": 107,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T18:00:00+08:00",
+              "value": 108,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T18:15:00+08:00",
+              "value": 109,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T18:30:00+08:00",
+              "value": 110,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T18:45:00+08:00",
+              "value": 111,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T19:00:00+08:00",
+              "value": 112,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T19:15:00+08:00",
+              "value": 113,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T19:30:00+08:00",
+              "value": 114,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T19:45:00+08:00",
+              "value": 115,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T20:00:00+08:00",
+              "value": 116,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T20:15:00+08:00",
+              "value": 117,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T20:30:00+08:00",
+              "value": 118,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T20:45:00+08:00",
+              "value": 119,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T21:00:00+08:00",
+              "value": 100,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T21:15:00+08:00",
+              "value": 101,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T21:30:00+08:00",
+              "value": 102,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T21:45:00+08:00",
+              "value": 103,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T22:00:00+08:00",
+              "value": 104,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T22:15:00+08:00",
+              "value": 105,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T22:30:00+08:00",
+              "value": 106,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T22:45:00+08:00",
+              "value": 107,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T23:00:00+08:00",
+              "value": 108,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T23:15:00+08:00",
+              "value": 109,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T23:30:00+08:00",
+              "value": 110,
+              "valid": true
+            },
+            {
+              "time": "2024-07-02T23:45:00+08:00",
+              "value": 111,
+              "valid": true
+            }
+          ]
+        },
+        "gaps": [],
+        "provenance": {
+          "request_id": "77bf30cd-711e-4f3c-a02a-0bc9129e55f3",
+          "queried_at": "2026-10-21T21:26:34.070510+08:00",
+          "data_ref": "demo.load",
+          "object_name": "合成测试电网",
+          "indicator": "用电负荷",
+          "unit": "MW",
+          "origin": "synthetic",
+          "metadata_source": null,
+          "source_group": null,
+          "data_revision": null,
+          "service": "configured_local_source",
+          "source_id": null,
+          "source_selection": "provider_default_or_local",
+          "start_time": "2024-07-01T00:00:00+08:00",
+          "end_time": "2024-07-03T00:00:00+08:00"
+        },
+        "calculation": {
+          "operation": "series",
+          "location": "gateway",
+          "input_step_minutes": 15,
+          "basis": "source_samples",
+          "mean_definition": "arithmetic mean of valid source samples",
+          "extrema_ties": "earliest occurrence",
+          "threshold_definition": "strictly greater; above_days counts distinct local dates",
+          "interval": "[start_time, end_time)",
+          "expected_points": 192,
+          "received_points": 192,
+          "valid_points": 192,
+          "missing_points": 0,
+          "off_grid_points": 0,
+          "observed_start": "2024-07-01T00:00:00+08:00",
+          "observed_end": "2024-07-02T23:45:00+08:00",
+          "coverage": "complete"
+        }
+      },
+      "elapsed_ms": 7.91
+    },
+    {
+      "id": "daily_max",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "demo.load",
+            "start_time": "2024-07-01T00:00:00+08:00",
+            "end_time": "2024-07-03T00:00:00+08:00",
+            "resolution": "day",
+            "statistics": [
+              "max"
+            ]
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": [
+          {
+            "query": {
+              "data_ref": "demo.load",
+              "start_time": "2024-07-01T00:00:00+08:00",
+              "end_time": "2024-07-03T00:00:00+08:00",
+              "statistics": [
+                "max"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "ok",
+              "data": {
+                "data_ref": "demo.load",
+                "unit": "MW",
+                "resolution": "day",
+                "summary": {
+                  "max": {
+                    "value": 119,
+                    "time": "2024-07-01T04:45:00+08:00"
+                  }
+                },
+                "points": [
+                  {
+                    "start_time": "2024-07-01T00:00:00+08:00",
+                    "end_time": "2024-07-02T00:00:00+08:00",
+                    "window_start": "2024-07-01T00:00:00+08:00",
+                    "window_end": "2024-07-02T00:00:00+08:00",
+                    "partial_bucket": false,
+                    "statistics": {
+                      "max": {
+                        "value": 119,
+                        "time": "2024-07-01T04:45:00+08:00"
+                      }
+                    },
+                    "status": "ok",
+                    "calculation": {
+                      "expected_points": 96,
+                      "received_points": 96,
+                      "valid_points": 96,
+                      "missing_points": 0,
+                      "off_grid_points": 0,
+                      "observed_start": "2024-07-01T00:00:00+08:00",
+                      "observed_end": "2024-07-01T23:45:00+08:00",
+                      "coverage": "complete"
+                    }
+                  },
+                  {
+                    "start_time": "2024-07-02T00:00:00+08:00",
+                    "end_time": "2024-07-03T00:00:00+08:00",
+                    "window_start": "2024-07-02T00:00:00+08:00",
+                    "window_end": "2024-07-03T00:00:00+08:00",
+                    "partial_bucket": false,
+                    "statistics": {
+                      "max": {
+                        "value": 119,
+                        "time": "2024-07-02T00:45:00+08:00"
+                      }
+                    },
+                    "status": "ok",
+                    "calculation": {
+                      "expected_points": 96,
+                      "received_points": 96,
+                      "valid_points": 96,
+                      "missing_points": 0,
+                      "off_grid_points": 0,
+                      "observed_start": "2024-07-02T00:00:00+08:00",
+                      "observed_end": "2024-07-02T23:45:00+08:00",
+                      "coverage": "complete"
+                    }
+                  }
+                ]
+              },
+              "gaps": [],
+              "provenance": {
+                "request_id": "19a45ff7-0f80-4413-bd53-ebc2251806d1",
+                "queried_at": "2026-10-21T21:26:34.080412+08:00",
+                "data_ref": "demo.load",
+                "object_name": "合成测试电网",
+                "indicator": "用电负荷",
+                "unit": "MW",
+                "origin": "synthetic",
+                "metadata_source": null,
+                "source_group": null,
+                "data_revision": null,
+                "service": "configured_local_source",
+                "source_id": null,
+                "source_selection": "provider_default_or_local",
+                "start_time": "2024-07-01T00:00:00+08:00",
+                "end_time": "2024-07-03T00:00:00+08:00"
+              },
+              "calculation": {
+                "operation": "statistics",
+                "location": "gateway",
+                "input_step_minutes": 15,
+                "basis": "source_samples",
+                "mean_definition": "arithmetic mean of valid source samples",
+                "extrema_ties": "earliest occurrence",
+                "threshold_definition": "strictly greater; above_days counts distinct local dates",
+                "interval": "[start_time, end_time)",
+                "expected_points": 192,
+                "received_points": 192,
+                "valid_points": 192,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2024-07-01T00:00:00+08:00",
+                "observed_end": "2024-07-02T23:45:00+08:00",
+                "coverage": "complete",
+                "statistics": [
+                  "max"
+                ],
+                "threshold": null,
+                "resolution": "day",
+                "cache_hit": false,
+                "cache": {
+                  "mode": "use",
+                  "hit": false,
+                  "coalesced": false,
+                  "age_seconds": 0.0,
+                  "ttl_seconds": 3600,
+                  "expires_at": "2026-10-21T22:26:34.080412+08:00"
+                }
+              }
+            }
+          }
+        ],
+        "gaps": [],
+        "provenance": {
+          "request_id": "ef580466-9c48-4bba-9ca7-ae8923722d4d",
+          "queried_at": "2026-10-21T21:26:34.080568+08:00"
+        },
+        "calculation": {
+          "operation": "batch_statistics",
+          "query_count": 1,
+          "expected_scan_points": 192,
+          "cache_mode": "use"
+        }
+      },
+      "elapsed_ms": 9.63
+    },
+    {
+      "id": "statistics",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "demo.load",
+            "start_time": "2024-07-01T00:00:00+08:00",
+            "end_time": "2024-07-03T00:00:00+08:00",
+            "statistics": [
+              "min",
+              "max",
+              "mean",
+              "count"
+            ]
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": [
+          {
+            "query": {
+              "data_ref": "demo.load",
+              "start_time": "2024-07-01T00:00:00+08:00",
+              "end_time": "2024-07-03T00:00:00+08:00",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count"
+              ],
+              "resolution": "period",
+              "threshold": null
+            },
+            "result": {
+              "status": "ok",
+              "data": {
+                "count": 192,
+                "max": {
+                  "value": 119,
+                  "time": "2024-07-01T04:45:00+08:00"
+                },
+                "mean": 109.25,
+                "min": {
+                  "value": 100,
+                  "time": "2024-07-01T00:00:00+08:00"
+                }
+              },
+              "gaps": [],
+              "provenance": {
+                "request_id": "0531c584-28f2-4775-b093-61fc7dd7e4ab",
+                "queried_at": "2026-10-21T21:26:34.089366+08:00",
+                "data_ref": "demo.load",
+                "object_name": "合成测试电网",
+                "indicator": "用电负荷",
+                "unit": "MW",
+                "origin": "synthetic",
+                "metadata_source": null,
+                "source_group": null,
+                "data_revision": null,
+                "service": "configured_local_source",
+                "source_id": null,
+                "source_selection": "provider_default_or_local",
+                "start_time": "2024-07-01T00:00:00+08:00",
+                "end_time": "2024-07-03T00:00:00+08:00"
+              },
+              "calculation": {
+                "operation": "statistics",
+                "location": "gateway",
+                "input_step_minutes": 15,
+                "basis": "source_samples",
+                "mean_definition": "arithmetic mean of valid source samples",
+                "extrema_ties": "earliest occurrence",
+                "threshold_definition": "strictly greater; above_days counts distinct local dates",
+                "interval": "[start_time, end_time)",
+                "expected_points": 192,
+                "received_points": 192,
+                "valid_points": 192,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2024-07-01T00:00:00+08:00",
+                "observed_end": "2024-07-02T23:45:00+08:00",
+                "coverage": "complete",
+                "statistics": [
+                  "count",
+                  "max",
+                  "mean",
+                  "min"
+                ],
+                "threshold": null,
+                "resolution": "period",
+                "cache_hit": false,
+                "cache": {
+                  "mode": "use",
+                  "hit": false,
+                  "coalesced": false,
+                  "age_seconds": 0.0,
+                  "ttl_seconds": 3600,
+                  "expires_at": "2026-10-21T22:26:34.089366+08:00"
+                }
+              }
+            }
+          }
+        ],
+        "gaps": [],
+        "provenance": {
+          "request_id": "0e8724cf-0afe-4de4-94b4-eb9659f7b0bb",
+          "queried_at": "2026-10-21T21:26:34.089476+08:00"
+        },
+        "calculation": {
+          "operation": "batch_statistics",
+          "query_count": 1,
+          "expected_scan_points": 192,
+          "cache_mode": "use"
+        }
+      },
+      "elapsed_ms": 8.71
+    },
+    {
+      "id": "records",
+      "tool": "query_operation_records",
+      "arguments": {
+        "object_name": "合成测试电网",
+        "record_type": "fault",
+        "start_time": "2024-07-01T00:00:00+08:00",
+        "end_time": "2024-07-03T00:00:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": [
+          {
+            "id": "synthetic-fault-1",
+            "object_name": "合成测试电网",
+            "time": "2024-07-01T12:00:00+08:00",
+            "title": "合成测试故障",
+            "details": {
+              "affected_device": "synthetic-line",
+              "note": "仅用于契约验证，无真实业务含义"
+            },
+            "data_ref": "demo.fault",
+            "origin": "synthetic"
+          }
+        ],
+        "gaps": [],
+        "provenance": {
+          "request_id": "d3d4c74b-9c61-4ec7-9fcc-1158c7b79d6d",
+          "queried_at": "2026-10-21T21:26:34.096241+08:00",
+          "sources": {
+            "demo.fault": "synthetic"
+          },
+          "total_matches": 1,
+          "offset": 0,
+          "next_offset": null
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 6.84
+    },
+    {
+      "id": "snapshot",
+      "tool": "get_network_snapshot",
+      "arguments": {
+        "object_name": "合成测试电网",
+        "at_time": "2024-07-01T00:00:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": {
+          "id": "synthetic-network-v1",
+          "object_name": "合成测试电网",
+          "valid_from": "2024-01-01T00:00:00+08:00",
+          "valid_to": "2025-01-01T00:00:00+08:00",
+          "nodes": [
+            {
+              "id": "synthetic-A"
+            },
+            {
+              "id": "synthetic-B"
+            }
+          ],
+          "edges": [
+            {
+              "id": "synthetic-line",
+              "from": "synthetic-A",
+              "to": "synthetic-B"
+            }
+          ],
+          "constraints": [],
+          "data_ref": "demo.network",
+          "origin": "synthetic"
+        },
+        "gaps": [],
+        "provenance": {
+          "request_id": "0106e7c8-1753-48a9-beef-f84b94f6c6a7",
+          "queried_at": "2026-10-21T21:26:34.102614+08:00",
+          "sources": {
+            "demo.network": "synthetic"
+          },
+          "total_matches": 1,
+          "offset": 0,
+          "next_offset": null
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 6.33
+    },
+    {
+      "id": "documents",
+      "tool": "search_operation_documents",
+      "arguments": {
+        "query": "保供",
+        "object_name": "合成测试电网"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": [
+          {
+            "id": "synthetic-doc-1",
+            "object_name": "合成测试电网",
+            "title": "合成测试保供说明",
+            "source": "synthetic://document/1",
+            "locator": "第1段",
+            "data_ref": "demo.docs",
+            "origin": "synthetic",
+            "excerpt": "此文档用于测试保供证据检索，不是实际运行记录。",
+            "excerpt_start": 0,
+            "excerpt_truncated": false
+          }
+        ],
+        "gaps": [],
+        "provenance": {
+          "request_id": "4754a696-f966-468d-8504-a8a2e3bd80f3",
+          "queried_at": "2026-10-21T21:26:34.109461+08:00",
+          "sources": {
+            "demo.docs": "synthetic"
+          },
+          "total_matches": 1,
+          "offset": 0,
+          "next_offset": null
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 6.7
+    }
+  ]
+}

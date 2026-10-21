@@ -1,0 +1,413 @@
+{
+  "scenario": {
+    "label": "真实研发网历史样本 MCP 贯通验证",
+    "data_ref": "epri.sample",
+    "object_name": "电网对象0101110000（名称未确认）",
+    "start_time": "2021-01-05T00:00:00+08:00",
+    "end_time": "2021-01-05T01:15:00+08:00",
+    "record_type": "fault",
+    "document_query": "电网"
+  },
+  "calls": [
+    {
+      "id": "discovery",
+      "tool": "find_operation_data",
+      "arguments": {
+        "query": "epri.sample"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": [
+          {
+            "data_ref": "epri.sample",
+            "kind": "timeseries",
+            "object_name": "电网对象0101110000（名称未确认）",
+            "indicator": "量测11012001（业务含义未确认）",
+            "definition": "同事2026-10-16曾查询2021-01-05 00:00至01:00得到五点；不是当前在线证明，不假定其为负荷。",
+            "unit": null,
+            "template_ref": null,
+            "metadata_source": null,
+            "value_kind": "other",
+            "semantics_confirmed": false,
+            "origin": "source",
+            "availability": "configured_not_live_verified",
+            "operations": [
+              "series",
+              "statistics"
+            ],
+            "source_step_minutes": 15,
+            "available_range": {
+              "start": null,
+              "end": null
+            },
+            "source_interval_minutes": 1,
+            "record_type": null,
+            "source_service": "dcloud.bigdata.measure.ConMeasureHis",
+            "source_group": "sh.BDP.epria.v2.ConMeasureHis"
+          }
+        ],
+        "gaps": [],
+        "provenance": {
+          "request_id": "8b113c99-bb04-4d3d-8b42-82a7801bf081",
+          "queried_at": "2026-10-21T19:10:08.070618+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 7.23
+    },
+    {
+      "id": "series",
+      "tool": "get_operation_series",
+      "arguments": {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "partial",
+        "data": {
+          "data_ref": "epri.sample",
+          "unit": null,
+          "resolution": "raw",
+          "aggregation": "none",
+          "points": [
+            {
+              "time": "2021-01-05T00:00:00+08:00",
+              "value": 7598.187,
+              "valid": true,
+              "problem_type": null,
+              "collect_time": "2021-01-05 00:07:53"
+            },
+            {
+              "time": "2021-01-05T00:15:00+08:00",
+              "value": 7533.5996,
+              "valid": true,
+              "problem_type": null,
+              "collect_time": "2021-01-05 00:22:56"
+            },
+            {
+              "time": "2021-01-05T00:30:00+08:00",
+              "value": 7522.9854,
+              "valid": true,
+              "problem_type": null,
+              "collect_time": "2021-01-05 00:38:04"
+            },
+            {
+              "time": "2021-01-05T00:45:00+08:00",
+              "value": 7499.392,
+              "valid": true,
+              "problem_type": null,
+              "collect_time": "2021-01-05 00:51:58"
+            },
+            {
+              "time": "2021-01-05T01:00:00+08:00",
+              "value": 7506.8223,
+              "valid": true,
+              "problem_type": null,
+              "collect_time": "2021-01-05 01:06:59"
+            }
+          ]
+        },
+        "gaps": [
+          {
+            "reason": "metadata_unconfirmed",
+            "message": "Object/indicator meaning or unit has not been confirmed",
+            "data_ref": "epri.sample",
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "eb742458-10f9-4f1d-820e-8907b105d3c0",
+          "queried_at": "2026-10-21T19:10:08.268454+08:00",
+          "data_ref": "epri.sample",
+          "object_name": "电网对象0101110000（名称未确认）",
+          "indicator": "量测11012001（业务含义未确认）",
+          "unit": null,
+          "origin": "source",
+          "metadata_source": null,
+          "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+          "service": "dcloud.bigdata.measure.ConMeasureHis",
+          "source_id": "0021110000",
+          "source_selection": "explicit",
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-05T01:15:00+08:00"
+        },
+        "calculation": {
+          "operation": "series",
+          "location": "gateway",
+          "input_step_minutes": 15,
+          "basis": "source_samples",
+          "mean_definition": "arithmetic mean of valid source samples",
+          "extrema_ties": "earliest occurrence",
+          "threshold_definition": "strictly greater; above_days counts distinct local dates",
+          "interval": "[start_time, end_time)",
+          "expected_points": 5,
+          "received_points": 5,
+          "valid_points": 5,
+          "missing_points": 0,
+          "off_grid_points": 0,
+          "observed_start": "2021-01-05T00:00:00+08:00",
+          "observed_end": "2021-01-05T01:00:00+08:00",
+          "coverage": "complete"
+        }
+      },
+      "elapsed_ms": 199.23
+    },
+    {
+      "id": "daily_max",
+      "tool": "get_operation_series",
+      "arguments": {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00",
+        "resolution": "day",
+        "aggregation": "max"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "partial",
+        "data": {
+          "data_ref": "epri.sample",
+          "unit": null,
+          "resolution": "day",
+          "aggregation": "max",
+          "points": [
+            {
+              "time": "2021-01-05T00:00:00+08:00",
+              "value": 7598.187,
+              "extremum_time": "2021-01-05T00:00:00+08:00",
+              "valid": true,
+              "status": "ok",
+              "valid_points": 75,
+              "expected_points": 75
+            }
+          ]
+        },
+        "gaps": [
+          {
+            "reason": "metadata_unconfirmed",
+            "message": "Object/indicator meaning or unit has not been confirmed",
+            "data_ref": "epri.sample",
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "48302d56-692a-4a63-9f78-6651f784e0ae",
+          "queried_at": "2026-10-21T19:10:08.301631+08:00",
+          "data_ref": "epri.sample",
+          "object_name": "电网对象0101110000（名称未确认）",
+          "indicator": "量测11012001（业务含义未确认）",
+          "unit": null,
+          "origin": "source",
+          "metadata_source": null,
+          "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+          "service": "dcloud.bigdata.measure.ConMeasureHis",
+          "source_id": "0021110000",
+          "source_selection": "explicit",
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-05T01:15:00+08:00"
+        },
+        "calculation": {
+          "operation": "series",
+          "location": "gateway",
+          "input_step_minutes": 1,
+          "basis": "source_samples",
+          "mean_definition": "arithmetic mean of valid source samples",
+          "extrema_ties": "earliest occurrence",
+          "threshold_definition": "strictly greater; above_days counts distinct local dates",
+          "interval": "[start_time, end_time)",
+          "expected_points": 75,
+          "received_points": 75,
+          "valid_points": 75,
+          "missing_points": 0,
+          "off_grid_points": 0,
+          "observed_start": "2021-01-05T00:00:00+08:00",
+          "observed_end": "2021-01-05T01:14:00+08:00",
+          "coverage": "complete"
+        }
+      },
+      "elapsed_ms": 33.23
+    },
+    {
+      "id": "statistics",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00",
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count"
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "partial",
+        "data": {
+          "min": {
+            "value": 7488.3926,
+            "time": "2021-01-05T00:26:00+08:00"
+          },
+          "max": {
+            "value": 7598.187,
+            "time": "2021-01-05T00:00:00+08:00"
+          },
+          "mean": 7522.169589333334,
+          "count": 75
+        },
+        "gaps": [
+          {
+            "reason": "metadata_unconfirmed",
+            "message": "Object/indicator meaning or unit has not been confirmed",
+            "data_ref": "epri.sample",
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "ee24bf36-9c72-45a8-9719-bfb037be48f5",
+          "queried_at": "2026-10-21T19:10:08.331293+08:00",
+          "data_ref": "epri.sample",
+          "object_name": "电网对象0101110000（名称未确认）",
+          "indicator": "量测11012001（业务含义未确认）",
+          "unit": null,
+          "origin": "source",
+          "metadata_source": null,
+          "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+          "service": "dcloud.bigdata.measure.ConMeasureHis",
+          "source_id": "0021110000",
+          "source_selection": "explicit",
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-05T01:15:00+08:00"
+        },
+        "calculation": {
+          "operation": "statistics",
+          "location": "gateway",
+          "input_step_minutes": 1,
+          "basis": "source_samples",
+          "mean_definition": "arithmetic mean of valid source samples",
+          "extrema_ties": "earliest occurrence",
+          "threshold_definition": "strictly greater; above_days counts distinct local dates",
+          "interval": "[start_time, end_time)",
+          "expected_points": 75,
+          "received_points": 75,
+          "valid_points": 75,
+          "missing_points": 0,
+          "off_grid_points": 0,
+          "observed_start": "2021-01-05T00:00:00+08:00",
+          "observed_end": "2021-01-05T01:14:00+08:00",
+          "coverage": "complete",
+          "statistics": [
+            "min",
+            "max",
+            "mean",
+            "count"
+          ],
+          "threshold": null,
+          "cache_hit": false
+        }
+      },
+      "elapsed_ms": 28.94
+    },
+    {
+      "id": "records",
+      "tool": "query_operation_records",
+      "arguments": {
+        "object_name": "电网对象0101110000（名称未确认）",
+        "record_type": "fault",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured records source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "68092161-4e3a-4f04-9224-9b4a2103ce73",
+          "queried_at": "2026-10-21T19:10:08.339445+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 7.59
+    },
+    {
+      "id": "snapshot",
+      "tool": "get_network_snapshot",
+      "arguments": {
+        "object_name": "电网对象0101110000（名称未确认）",
+        "at_time": "2021-01-05T00:00:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured snapshot source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "7bab6ae6-a5c7-4305-9e7f-1d628190c102",
+          "queried_at": "2026-10-21T19:10:08.346480+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 7.2
+    },
+    {
+      "id": "documents",
+      "tool": "search_operation_documents",
+      "arguments": {
+        "query": "电网",
+        "object_name": "电网对象0101110000（名称未确认）"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured documents source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "da931c14-11b0-4843-a069-ed06066b9356",
+          "queried_at": "2026-10-21T19:10:08.353990+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 7.18
+    }
+  ]
+}

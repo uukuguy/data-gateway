@@ -1,0 +1,337 @@
+{
+  "origin": "synthetic",
+  "real_source_validated": false,
+  "environment": "macOS-26.3-arm64-arm-64bit; Python 3.12.12",
+  "sample_count": 132480,
+  "step_minutes": 1,
+  "days": 92,
+  "cache_usage": {
+    "statistics": {
+      "entries": 5,
+      "payload_bytes": 15203360
+    },
+    "pressure": {
+      "entries": 1,
+      "payload_bytes": 2980987
+    }
+  },
+  "status": "passed",
+  "checks": [
+    {
+      "name": "cold:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "cold:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "cold:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "cold:hit",
+      "passed": true,
+      "details": false
+    },
+    {
+      "name": "cold:fetched_intervals",
+      "passed": true,
+      "details": 1
+    },
+    {
+      "name": "overlap:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "overlap:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "overlap:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "overlap:status",
+      "passed": true,
+      "details": "partial_hit"
+    },
+    {
+      "name": "overlap:reused_months",
+      "passed": true,
+      "details": 1
+    },
+    {
+      "name": "overlap:fetched_intervals",
+      "passed": true,
+      "details": 1
+    },
+    {
+      "name": "threshold:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "threshold:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "threshold:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "threshold:hit",
+      "passed": true,
+      "details": true
+    },
+    {
+      "name": "threshold:fetched_intervals",
+      "passed": true,
+      "details": 0
+    },
+    {
+      "name": "bypass:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "bypass:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "bypass:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "bypass:status",
+      "passed": true,
+      "details": "bypassed"
+    },
+    {
+      "name": "bypass:hit",
+      "passed": true,
+      "details": false
+    },
+    {
+      "name": "after_bypass:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "after_bypass:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "after_bypass:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "after_bypass:hit",
+      "passed": true,
+      "details": true
+    },
+    {
+      "name": "refresh:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "refresh:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "refresh:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "refresh:hit",
+      "passed": true,
+      "details": false
+    },
+    {
+      "name": "post_refresh:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "post_refresh:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "post_refresh:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "post_refresh:status",
+      "passed": true,
+      "details": "partial_hit"
+    },
+    {
+      "name": "post_refresh:fetched_intervals",
+      "passed": true,
+      "details": 2
+    },
+    {
+      "name": "summer:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "summer:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "summer:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "summer:status",
+      "passed": true,
+      "details": "partial_hit"
+    },
+    {
+      "name": "summer:fetched_intervals",
+      "passed": true,
+      "details": 1
+    },
+    {
+      "name": "restart:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "restart:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "restart:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "restart:hit",
+      "passed": true,
+      "details": true
+    },
+    {
+      "name": "restart:fetched_intervals",
+      "passed": true,
+      "details": 0
+    },
+    {
+      "name": "energy:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "energy:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "energy:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "energy:hit",
+      "passed": true,
+      "details": false
+    },
+    {
+      "name": "pressure_june:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "pressure_june:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "pressure_june:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "pressure_june:hit",
+      "passed": true,
+      "details": false
+    },
+    {
+      "name": "pressure_july:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "pressure_july:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "pressure_july:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "pressure_july:hit",
+      "passed": true,
+      "details": false
+    },
+    {
+      "name": "pressure_evicted:status",
+      "passed": true,
+      "details": "ok"
+    },
+    {
+      "name": "pressure_evicted:statistics",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "pressure_evicted:groups",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "pressure_evicted:hit",
+      "passed": true,
+      "details": false
+    },
+    {
+      "name": "statistics:capacity",
+      "passed": true,
+      "details": {
+        "entries": 5,
+        "payload_bytes": 15203360
+      }
+    },
+    {
+      "name": "pressure:capacity",
+      "passed": true,
+      "details": {
+        "entries": 1,
+        "payload_bytes": 2980987
+      }
+    }
+  ]
+}

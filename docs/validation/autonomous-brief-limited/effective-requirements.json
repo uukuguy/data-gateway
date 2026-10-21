@@ -1,0 +1,30 @@
+{
+  "analysis": {
+    "audience": "电网业务人员",
+    "scope": null,
+    "period": null,
+    "comparison": null,
+    "focus": []
+  },
+  "data": {
+    "allow_synthetic": true,
+    "cache_mode": "use",
+    "missing_data": "保留可用结果，明确缺口；不补造数据或把失败解释为零"
+  },
+  "delivery": {
+    "format": "markdown",
+    "length": "concise",
+    "language": "zh-CN",
+    "max_chars": 300,
+    "required_sections": [
+      "结论",
+      "依据与局限"
+    ]
+  },
+  "presentation": {
+    "theme": "compact",
+    "charts": false,
+    "offline": true
+  },
+  "additional_instructions": "以简短段落回答用户问题，突出结论、可核实数据和仍缺少的输入。"
+}

@@ -1,0 +1,2151 @@
+{
+  "schema_version": 1,
+  "scope": "两份迎峰度夏报告第一部分，含正文和图表",
+  "environment": "研发网测试服务；数据不全不等同于服务能力缺失。",
+  "sources": [
+    {
+      "id": "R26",
+      "path": "docs/2026年迎峰度夏电力保供总结报告.pdf",
+      "reviewed_sha256": "e9d50e06e56e99f899f3a02633d504111194824dbd17725d9e9937aa78f64286",
+      "actual_sha256": "e9d50e06e56e99f899f3a02633d504111194824dbd17725d9e9937aa78f64286",
+      "status": "reviewed"
+    },
+    {
+      "id": "R24",
+      "path": "docs/2024年迎峰度夏期间电网运行总结.pdf",
+      "reviewed_sha256": "6b39dbefe1b7a373397dd8a32a308567e9c3a7c9684a1651bd6df1300aa53ffb",
+      "actual_sha256": "6b39dbefe1b7a373397dd8a32a308567e9c3a7c9684a1651bd6df1300aa53ffb",
+      "status": "reviewed"
+    },
+    {
+      "id": "D1",
+      "path": "data/epri_data/大数据平台-量测数据服务说明文档.doc",
+      "reviewed_sha256": "75fab75f0953d75956a349d460d46d9923f898226768a320ef86c82cb006ef04",
+      "actual_sha256": "75fab75f0953d75956a349d460d46d9923f898226768a320ef86c82cb006ef04",
+      "status": "reviewed"
+    },
+    {
+      "id": "D2",
+      "path": "data/epri_data/量测数据服务-使用说明书.docx",
+      "reviewed_sha256": "e9a76f42ddb239523ef25291ca1fdb5f867db9a0a0f64763e3e5323bb7b57055",
+      "actual_sha256": "e9a76f42ddb239523ef25291ca1fdb5f867db9a0a0f64763e3e5323bb7b57055",
+      "status": "reviewed"
+    }
+  ],
+  "services": [
+    {
+      "id": "G",
+      "methods": "ConMeasureHis.PwrgridConMeasure",
+      "description": "电网、区域、省级电网的已登记量测／指标时序",
+      "contract_status": "documented",
+      "evidence_note": "同事历史五点及2026-10-21真实MCP联调：同对象原始五点、统计75个一分钟点；名称与单位未确认，不提升业务问句验证状态。",
+      "evidence_files": [
+        "data/epri_data/results/query.json",
+        "data/epri_data/results/new-doc-2022.json",
+        "data/epri_data/results/original-doc.json",
+        "data/epri_data/results/recent-auto-source.json",
+        "docs/evidence/2026-10-21-epri-mcp.json"
+      ],
+      "observations": [
+        {
+          "path": "data/epri_data/results/query.json",
+          "sha256": "4d89469eb4100be376eeff20921163ba846a64691a2c6892dfff200b1af5cce8",
+          "status": "data",
+          "checked_at": "2026-10-16T17:48:46+08:00",
+          "request": {
+            "ids": [
+              {
+                "sgDevId": "0101110000"
+              }
+            ],
+            "measType": "11012001",
+            "dataSourceId": "0021110000",
+            "startTime": "2021-01-05 00:00:00",
+            "endTime": "2021-01-05 01:00:00",
+            "interval": 1,
+            "timeSpace": 15,
+            "dataType": 0
+          },
+          "valid_points": 5,
+          "source_code": 200
+        },
+        {
+          "path": "data/epri_data/results/new-doc-2022.json",
+          "sha256": "4443e982adcc69b872a5f39038c62dbcef9fd53049ba824f233d402f97f67a0b",
+          "status": "empty",
+          "checked_at": "2026-10-16T17:43:31+08:00",
+          "request": {
+            "ids": [
+              {
+                "sgDevId": "0101110000"
+              }
+            ],
+            "measType": "11012001",
+            "dataSourceId": "0021110000",
+            "startTime": "2022-01-01 10:00:00",
+            "endTime": "2022-01-01 12:00:00",
+            "interval": 1,
+            "timeSpace": 60,
+            "dataType": 0
+          },
+          "valid_points": 0,
+          "source_code": 200
+        },
+        {
+          "path": "data/epri_data/results/original-doc.json",
+          "sha256": "af9a10ddfcdea7d8cf8649090f54c6e8ae318a5ed3b0923a1ebf0e8fa5c3112c",
+          "status": "empty",
+          "checked_at": "2026-10-16T17:43:32+08:00",
+          "request": {
+            "ids": [
+              {
+                "sgDevId": "0101990905",
+                "sgStId": ""
+              }
+            ],
+            "measType": "11022001",
+            "dataSourceId": "0021990100",
+            "startTime": "2026-09-01 00:00:00",
+            "endTime": "2026-09-01 00:59:59",
+            "interval": 1,
+            "timeSpace": 5,
+            "dataType": 0
+          },
+          "valid_points": 0,
+          "source_code": 200
+        },
+        {
+          "path": "data/epri_data/results/recent-auto-source.json",
+          "sha256": "d4a90fb484061026f871178aaabb1b9c62582be04a2634b7bf4cf0f4e5cd5ca2",
+          "status": "empty",
+          "checked_at": "2026-10-16T17:43:32+08:00",
+          "request": {
+            "ids": [
+              {
+                "sgDevId": "0101110000"
+              }
+            ],
+            "measType": "11012001",
+            "startTime": "2026-10-16 16:00:00",
+            "endTime": "2026-10-16 16:59:59",
+            "interval": 1,
+            "timeSpace": 15,
+            "dataType": 0
+          },
+          "valid_points": 0,
+          "source_code": 200
+        },
+        {
+          "path": "docs/evidence/2026-10-21-epri-mcp.json",
+          "sha256": "d7758ed264e6a0cbcda42fff5ba808a781158a93739f8b05a2dc047f5de0576a",
+          "status": "partial",
+          "checked_at": "2026-10-21T18:07:47.327319+08:00",
+          "request": {
+            "request_id": "b47a218b-3b9f-43a9-bfee-9e40607cefb7",
+            "queried_at": "2026-10-21T18:07:47.327319+08:00",
+            "data_ref": "epri.sample",
+            "object_name": "电网对象0101110000（名称未确认）",
+            "indicator": "量测11012001（业务含义未确认）",
+            "unit": null,
+            "origin": "source",
+            "service": "dcloud.bigdata.measure.ConMeasureHis",
+            "source_id": "0021110000",
+            "source_selection": "explicit",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00"
+          },
+          "valid_points": 5,
+          "statistic_points": 75,
+          "evidence_type": "gateway_mcp"
+        }
+      ]
+    },
+    {
+      "id": "P",
+      "methods": "ConMeasureHis.PlantConMeasure",
+      "description": "电厂已登记量测，如功率",
+      "contract_status": "documented",
+      "evidence_note": "D1/D2 描述支持，不能由电厂功率推断可用能力或开机容量",
+      "evidence_files": [],
+      "observations": []
+    },
+    {
+      "id": "T",
+      "methods": "ConMeasureHis.SectionConMeasure、HvdcsysConMeasure、ConnectionLineConMeasure",
+      "description": "断面、直流系统及联络线的已登记量测",
+      "contract_status": "documented",
+      "evidence_note": "D1/D2 描述支持，实际功率不等于输送限额或剩余能力",
+      "evidence_files": [],
+      "observations": []
+    },
+    {
+      "id": "O",
+      "methods": "ConMeasureHis.GenericConMeasure、IndustryConMeasure",
+      "description": "通用对象／行业量测及特定电量模式",
+      "contract_status": "documented",
+      "evidence_note": "D1/D2 对适用方法和电量表述存在差异；须用已知电量基准核实",
+      "evidence_files": [],
+      "observations": []
+    },
+    {
+      "id": "V",
+      "methods": "DevMeasureHis 对应设备方法",
+      "description": "发电机、线路、母线等设备量测",
+      "contract_status": "documented",
+      "evidence_note": "2026-10-21核对提供者192.168.40.232:2030及设备方法，经真实MCP调用BusbarDevMeasure得到空数据；编码来自文档，含义和单位未核准，尚无非空设备业务验证。",
+      "evidence_files": [
+        "docs/evidence/2026-10-21-epri-device-mcp.json"
+      ],
+      "observations": [
+        {
+          "path": "docs/evidence/2026-10-21-epri-device-mcp.json",
+          "sha256": "0beb5f4c36f94eca1dd27dd13a135214dea51c566f2aa76d22dcb1da29b04bd9",
+          "status": "unavailable",
+          "checked_at": "2026-10-21T18:42:05.068207+08:00",
+          "request": {
+            "request_id": "1455c8fb-d8a0-48e3-8204-1add23fba888",
+            "queried_at": "2026-10-21T18:42:05.068207+08:00",
+            "data_ref": "epri.device_probe",
+            "object_name": "文档母线对象1301010000（名称未确认）",
+            "indicator": "量测11022001（含义与单位未核准）",
+            "unit": null,
+            "origin": "source",
+            "metadata_source": "data/epri_data/量测数据服务-使用说明书.docx：母线特征值示例，仅复用编码，未核准业务含义",
+            "source_group": "sh.BDP.epria.v2.DevMeasureHis",
+            "service": "dcloud.bigdata.measure.DevMeasureHis",
+            "source_id": "0021990100",
+            "source_selection": "explicit",
+            "start_time": "2026-09-01T00:00:00+08:00",
+            "end_time": "2026-09-01T01:00:00+08:00"
+          },
+          "valid_points": 0,
+          "statistic_points": 0,
+          "evidence_type": "gateway_mcp"
+        }
+      ]
+    },
+    {
+      "id": "F",
+      "methods": "CalculateConMeasHis、CalculateDevMeasHis",
+      "description": "既有月粒度特征值：平均、极值及时间、积分功率等",
+      "contract_status": "documented",
+      "evidence_note": "不是任意窗口在线统计的保证；聚合窗口、输入口径及单位需核实",
+      "evidence_files": [],
+      "observations": []
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q01",
+      "source": "R26",
+      "location": "p1、图1",
+      "question": "全国最高日发电量、经营区最高日用电量是多少，何时出现？",
+      "required_data": "两类权威日电量，覆盖度夏窗口",
+      "services": [
+        "O",
+        "G"
+      ],
+      "assessment": "O 或 G 中已有电量指标；需区分全国与经营区、发电与用电，核实电量算法和单位",
+      "service_coverage": "candidate",
+      "priority": 2,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "按权威日电量取最大值及日期；若输入为功率，应用按明确积分口径生成日电量。",
+      "gateway_data_refs": [
+        "grid.generation_energy",
+        "grid.consumption_energy"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics"
+      ],
+      "gateway_sources": {
+        "grid.generation_energy": "unavailable",
+        "grid.consumption_energy": "unavailable"
+      }
+    },
+    {
+      "id": "Q02",
+      "source": "R26",
+      "location": "p1、图1",
+      "question": "日均电量同比增长多少，年度曲线如何变化？",
+      "required_data": "本期同期日电量；图1年度曲线还需各展示年份年初至图示截止日",
+      "services": [
+        "O",
+        "G"
+      ],
+      "assessment": "同 Q01，应用计算日均和同比；历史范围须实际确认",
+      "service_coverage": "candidate",
+      "priority": 2,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "本期与同期同口径日值求均值、比值，按日期画年度曲线。",
+      "gateway_data_refs": [
+        "grid.generation_energy",
+        "grid.consumption_energy"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics"
+      ],
+      "gateway_sources": {
+        "grid.generation_energy": "unavailable",
+        "grid.consumption_energy": "unavailable"
+      }
+    },
+    {
+      "id": "Q03",
+      "source": "R26",
+      "location": "p1、图1",
+      "question": "全国、经营区负荷峰值多少，区域和省级分布如何？",
+      "required_data": "各级电网完整负荷或权威日峰值",
+      "services": [
+        "G"
+      ],
+      "assessment": "G；需范围及上下级目录；地图仅展示形式，先用表格可表达",
+      "service_coverage": "candidate",
+      "priority": 1,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "对各对象完整负荷序列取峰值，按对象层级展示；区分采样峰值和权威峰值。",
+      "gateway_data_refs": [
+        "grid.load",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q04",
+      "source": "R26",
+      "location": "p1、p3",
+      "question": "负荷创新高几次、涉及几个区域省份，增幅次数较去年如何？",
+      "required_data": "各对象本期、去年及窗口开始前的历史负荷；对象范围和历史起点明确。",
+      "services": [
+        "G"
+      ],
+      "assessment": "G提供历史时序查询路径；应用自行比较历史纪录。研发网历史不全另记环境状态，不要求数据侧提供纪录接口。",
+      "service_coverage": "candidate",
+      "priority": 2,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "查询窗口前的历史负荷，建立截至各日的历史最大值，逐日比较并统计破纪录次数；官方纪录事件可选，不是必需接口。",
+      "gateway_data_refs": [
+        "grid.load",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q05",
+      "source": "R26",
+      "location": "p2—3、图2",
+      "question": "首次超过阈值、持续高位区间、高负荷天数及超过去年极值天数是多少？",
+      "required_data": "日峰值序列、去年峰值；稳定回落需持续期定义",
+      "services": [
+        "G"
+      ],
+      "assessment": "G；应用设置阈值、持续期和日期窗口并计算",
+      "service_coverage": "candidate",
+      "priority": 1,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "比较应用阈值、上年极值，计算有效天数、连续段和稳定回落日期。",
+      "gateway_data_refs": [
+        "grid.load"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable"
+      }
+    },
+    {
+      "id": "Q06",
+      "source": "R26",
+      "location": "p2—3",
+      "question": "实际峰值与度夏前预测差多少，哪些地区超过预测？",
+      "required_data": "实际负荷与当时预测版本",
+      "services": [
+        "G"
+      ],
+      "assessment": "G 仅有实际值候选；缺预测数据和发布时间",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "用实际峰值减去对应发布版本的预测值。",
+      "gateway_data_refs": [
+        "grid.load",
+        "records.forecast"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "records.forecast": "unavailable"
+      }
+    },
+    {
+      "id": "Q07",
+      "source": "R26",
+      "location": "p2、p5",
+      "question": "多轮负荷如何升降，三天或相邻日最大变幅是多少？",
+      "required_data": "完整日峰值序列、过程窗口",
+      "services": [
+        "G"
+      ],
+      "assessment": "G；应用计算，采样峰值须注明粒度",
+      "service_coverage": "candidate",
+      "priority": 1,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "对日峰值求相邻日及指定窗口差值，识别升降过程。",
+      "gateway_data_refs": [
+        "grid.load"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable"
+      }
+    },
+    {
+      "id": "Q08",
+      "source": "R26",
+      "location": "p2—3、图3",
+      "question": "高温、强降雨、台风如何伴随负荷变化？",
+      "required_data": "气温降水、台风轨迹和登陆事件、同步负荷",
+      "services": [
+        "G"
+      ],
+      "assessment": "G 只提供负荷；缺气象及事件。时间关联不足以证明因果",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "对齐负荷、气象和台风时间，形成关联证据；不以相关代替因果。",
+      "gateway_data_refs": [
+        "grid.load",
+        "weather.temperature",
+        "weather.precipitation",
+        "records.disaster"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "weather.temperature": "unavailable",
+        "weather.precipitation": "unavailable",
+        "records.disaster": "unavailable"
+      }
+    },
+    {
+      "id": "Q09",
+      "source": "R26",
+      "location": "p3、图3",
+      "question": "各城市高温日数、经营区平均气温同比变化多少？",
+      "required_data": "城市逐日气温、区域权重、历年气象基线",
+      "services": [],
+      "assessment": "当前量测服务无明确气象能力",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "按温度阈值统计日数，采用已定义空间权重计算气温变化。",
+      "gateway_data_refs": [
+        "weather.temperature",
+        "network.snapshot",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "get_network_snapshot",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "weather.temperature": "unavailable",
+        "network.snapshot": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q10",
+      "source": "R26",
+      "location": "p3",
+      "question": "如果主要地区持续同热，负荷能达到多少？",
+      "required_data": "降温负荷模型、气象情景、基线及预测参数",
+      "services": [
+        "G"
+      ],
+      "assessment": "G可供负荷历史候选，但缺气象、预测基线等输入；情景模型由应用建立，不要求数据侧提供反事实服务。",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "用负荷与气象历史拟合或调用应用预测模型，设定同热情景。",
+      "gateway_data_refs": [
+        "grid.load",
+        "grid.cooling_load",
+        "weather.temperature",
+        "records.forecast",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "grid.cooling_load": "unavailable",
+        "weather.temperature": "unavailable",
+        "records.forecast": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q11",
+      "source": "R26",
+      "location": "p4—5、图4",
+      "question": "东三区何时同时高温大负荷，负荷较去年增加多少？",
+      "required_data": "同步区域负荷与气温、相同口径去年数据",
+      "services": [
+        "G"
+      ],
+      "assessment": "G 支持负荷候选；缺气象及场景判定规则；不能简单相加各自峰值",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "将地区负荷和气温按同一时间轴对齐，应用判定同热并计算增量。",
+      "gateway_data_refs": [
+        "grid.load",
+        "weather.temperature"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "weather.temperature": "unavailable"
+      }
+    },
+    {
+      "id": "Q12",
+      "source": "R26",
+      "location": "p4",
+      "question": "东北晚峰最低风电出力多少，同时率多低？",
+      "required_data": "风电出力、晚峰窗口、时点装机容量",
+      "services": [
+        "G",
+        "P",
+        "V"
+      ],
+      "assessment": "G/P/V 中风电指标待确认；缺机组能源类型、容量及晚峰定义",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "按应用晚峰窗口取风电最小值，按同期有效容量计算同时率。",
+      "gateway_data_refs": [
+        "grid.wind_output",
+        "records.capacity"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "grid.wind_output": "unavailable",
+        "records.capacity": "unavailable"
+      }
+    },
+    {
+      "id": "Q13",
+      "source": "R26",
+      "location": "p4",
+      "question": "支援东北时外送直流功率如何变化，哪些直流受限？",
+      "required_data": "直流功率、方向、最小功率、断面限额及控制记录",
+      "services": [
+        "T"
+      ],
+      "assessment": "T 支持功率候选；缺约束、调度措施和目标，不能由功率认定支援原因",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "对齐实际功率、最小功率和限额，比较方向与约束；措施动机需证据。",
+      "gateway_data_refs": [
+        "channel.power",
+        "records.constraint",
+        "records.operation",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "channel.power": "unavailable",
+        "records.constraint": "unavailable",
+        "records.operation": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q14",
+      "source": "R26",
+      "location": "p5、图5",
+      "question": "煤电单日停机容量及华东受入功率日变幅是多少？",
+      "required_data": "开停机事件及容量、煤电分类、区域受电序列、变幅定义",
+      "services": [
+        "G",
+        "T",
+        "P",
+        "V"
+      ],
+      "assessment": "G/T/P/V 可提供部分功率；缺开机容量或状态，不把功率下降算成停机容量",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "依能源分类、开停状态和容量统计停机规模；受入功率按明确口径求日差。",
+      "gateway_data_refs": [
+        "grid.unit_status",
+        "records.capacity",
+        "grid.import_power",
+        "records.operation"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "grid.unit_status": "unavailable",
+        "records.capacity": "unavailable",
+        "grid.import_power": "unavailable",
+        "records.operation": "unavailable"
+      }
+    },
+    {
+      "id": "Q15",
+      "source": "R26",
+      "location": "p5—6",
+      "question": "哪些灾害导致哪些设备停运、受电能力下降多少、多久恢复？",
+      "required_data": "灾害、设备事件、恢复记录、前后能力限额",
+      "services": [],
+      "assessment": "当前无事件和能力台账接口；T/V 实际潮流不能替代能力损失",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "关联灾害与设备停运恢复，使用能力限额前后变化计算损失。",
+      "gateway_data_refs": [
+        "records.disaster",
+        "records.fault",
+        "records.constraint",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "query_operation_records",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "records.disaster": "unavailable",
+        "records.fault": "unavailable",
+        "records.constraint": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q16",
+      "source": "R26",
+      "location": "p6",
+      "question": "台风导致跳闸、配网停运多少次、损失负荷多少？",
+      "required_data": "故障／停运事件、配网事件及负荷损失统计",
+      "services": [],
+      "assessment": "当前无完整事件与损失统计接口",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "对事件去重，按区域统计停运及基于核准基线的损失负荷。",
+      "gateway_data_refs": [
+        "records.fault",
+        "records.disaster",
+        "grid.load"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "query_operation_records",
+        "get_operation_series",
+        "get_operation_statistics"
+      ],
+      "gateway_sources": {
+        "records.fault": "unavailable",
+        "records.disaster": "unavailable",
+        "grid.load": "unavailable"
+      }
+    },
+    {
+      "id": "Q17",
+      "source": "R26",
+      "location": "p6",
+      "question": "雷击、换相失败、闭锁等严重故障较去年有何变化？",
+      "required_data": "保护、故障、直流事件及年度基线",
+      "services": [],
+      "assessment": "当前量测时序不足以认定故障类型和事件次数",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "按故障类型与设备聚合事件，再对比同期。",
+      "gateway_data_refs": [
+        "records.fault"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "records.fault": "unavailable"
+      }
+    },
+    {
+      "id": "Q18",
+      "source": "R26",
+      "location": "p6",
+      "question": "度夏有哪些检修及四五级风险，影响哪些地区和时段？",
+      "required_data": "检修计划、实际执行、风险台账与对象关联",
+      "services": [],
+      "assessment": "当前无检修和风险接口",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "关联检修窗口、对象和已有风险等级，汇总持续时间和影响。",
+      "gateway_data_refs": [
+        "records.maintenance",
+        "records.risk",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "query_operation_records",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "records.maintenance": "unavailable",
+        "records.risk": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q19",
+      "source": "R26",
+      "location": "p7",
+      "question": "新能源最高出力多少，占当时负荷比例多大？",
+      "required_data": "同时点新能源总出力、经营区负荷",
+      "services": [
+        "G",
+        "P",
+        "V"
+      ],
+      "assessment": "G 的聚合指标或 P/V 汇总均需核实；能源分类及范围去重不可缺",
+      "service_coverage": "candidate",
+      "priority": 2,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "分类汇总新能源同时点出力并取峰值，与该时刻负荷计算占比。",
+      "gateway_data_refs": [
+        "grid.renewable_output",
+        "grid.load"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics"
+      ],
+      "gateway_sources": {
+        "grid.renewable_output": "unavailable",
+        "grid.load": "unavailable"
+      }
+    },
+    {
+      "id": "Q20",
+      "source": "R26",
+      "location": "p7",
+      "question": "晚峰风电平均及最小出力、负荷支撑比例同比如何？",
+      "required_data": "风电和负荷同步序列、本期同期、晚峰定义",
+      "services": [
+        "G",
+        "P",
+        "V"
+      ],
+      "assessment": "G/P/V；需指标映射及覆盖完整；应用计算同时点比值或明确平均公式",
+      "service_coverage": "candidate",
+      "priority": 2,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "按晚峰窗口计算风电平均、最小值及同步负荷占比，再比较同期。",
+      "gateway_data_refs": [
+        "grid.wind_output",
+        "grid.load"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics"
+      ],
+      "gateway_sources": {
+        "grid.wind_output": "unavailable",
+        "grid.load": "unavailable"
+      }
+    },
+    {
+      "id": "Q21",
+      "source": "R26",
+      "location": "p7",
+      "question": "风电同时率及装机变化如何影响晚峰支撑？",
+      "required_data": "风电出力、有效日期装机容量、同比数据",
+      "services": [
+        "G",
+        "P",
+        "V"
+      ],
+      "assessment": "有出力候选，缺装机容量历史和分类；同时率定义需业务确认",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "按容量生效日期计算出力与装机比值，用同期差异分析。",
+      "gateway_data_refs": [
+        "grid.wind_output",
+        "records.capacity"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "grid.wind_output": "unavailable",
+        "records.capacity": "unavailable"
+      }
+    },
+    {
+      "id": "Q22",
+      "source": "R26",
+      "location": "p7",
+      "question": "华北、东北是否出现极热无风，哪个时段最突出？",
+      "required_data": "温度、风电出力、装机容量及负荷",
+      "services": [
+        "G",
+        "P",
+        "V"
+      ],
+      "assessment": "量测支撑部分，气象、容量和判定阈值缺失",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "应用组合温度、风电和负荷阈值，标注极热无风时段。",
+      "gateway_data_refs": [
+        "weather.temperature",
+        "grid.wind_output",
+        "records.capacity",
+        "grid.load"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "weather.temperature": "unavailable",
+        "grid.wind_output": "unavailable",
+        "records.capacity": "unavailable",
+        "grid.load": "unavailable"
+      }
+    },
+    {
+      "id": "Q23",
+      "source": "R24",
+      "location": "p4",
+      "question": "高温范围、强度、持续期及全国历史同期气温排名如何？",
+      "required_data": "全国气象历史、区域温度及高温定义",
+      "services": [],
+      "assessment": "无气象接口",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "根据气象时空数据计算范围、持续期与历史排名。",
+      "gateway_data_refs": [
+        "weather.temperature",
+        "documents.evidence",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "search_operation_documents",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "weather.temperature": "unavailable",
+        "documents.evidence": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q24",
+      "source": "R24",
+      "location": "p4",
+      "question": "全网及各区域省级峰值、创新高次数同比如何？",
+      "required_data": "各对象本期、去年及窗口开始前的历史负荷；对象范围和历史起点明确。",
+      "services": [
+        "G"
+      ],
+      "assessment": "G提供历史时序查询路径；应用自行比较历史纪录。研发网历史不全另记环境状态，不要求数据侧提供纪录接口。",
+      "service_coverage": "candidate",
+      "priority": 2,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "对各对象历史负荷进行滚动最大值比较，统计峰值及纪录次数；不依赖纪录业务接口。",
+      "gateway_data_refs": [
+        "grid.load",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q25",
+      "source": "R24",
+      "location": "p4—7",
+      "question": "四轮高温过程分别在哪些区域、何时发生、负荷表现如何？",
+      "required_data": "区域负荷、气温、过程标注；窗口延伸至9月上旬",
+      "services": [
+        "G"
+      ],
+      "assessment": "G 提供负荷，缺气象；四轮划分为应用侧规则或权威事件",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "按应用气象阈值或权威过程标注划分阶段，叠加负荷。",
+      "gateway_data_refs": [
+        "grid.load",
+        "weather.temperature",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "weather.temperature": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q26",
+      "source": "R24",
+      "location": "p5",
+      "question": "负荷十日拉升、四日下降、五日回升等幅度是多少？",
+      "required_data": "日峰值及过程端点、相应气温曲线",
+      "services": [
+        "G"
+      ],
+      "assessment": "G 可算负荷变幅；温度曲线需补气象数据",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "从日峰值计算给定过程变幅，再叠加温度曲线。",
+      "gateway_data_refs": [
+        "grid.load",
+        "weather.temperature"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "weather.temperature": "unavailable"
+      }
+    },
+    {
+      "id": "Q27",
+      "source": "R24",
+      "location": "p5",
+      "question": "华东负荷与欧洲输电联盟总负荷相比如何？",
+      "required_data": "同口径华东和欧洲负荷、范围与时点",
+      "services": [
+        "G"
+      ],
+      "assessment": "G 仅有本地候选，缺外部统计；本地接口不能推导国外总负荷",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "对齐国内外统计范围、时间和单位后比较。",
+      "gateway_data_refs": [
+        "grid.load",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q28",
+      "source": "R24",
+      "location": "p6—7",
+      "question": "哪些区域晚峰紧张、缺口多大，响应后是否消除？",
+      "required_data": "需求、可用供应能力、通道能力、响应量及措施前后数据",
+      "services": [
+        "G",
+        "T",
+        "P"
+      ],
+      "assessment": "G/T/P 只支持部分实绩；缺完整平衡与响应数据",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "按同时点需求、可用发电能力和净受入计算裕度，结合响应前后基线分析。",
+      "gateway_data_refs": [
+        "grid.load",
+        "grid.available_supply",
+        "channel.power",
+        "records.constraint",
+        "records.demand_response"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "grid.available_supply": "unavailable",
+        "channel.power": "unavailable",
+        "records.constraint": "unavailable",
+        "records.demand_response": "unavailable"
+      }
+    },
+    {
+      "id": "Q29",
+      "source": "R24",
+      "location": "p6—7",
+      "question": "降水距平、温度距平、高温日数及川渝极端高温如何？",
+      "required_data": "多年气象基准和逐日气象",
+      "services": [],
+      "assessment": "无气象接口",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "以历史气候基准计算温度降水距平和高温天数。",
+      "gateway_data_refs": [
+        "weather.temperature",
+        "weather.precipitation",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "weather.temperature": "unavailable",
+        "weather.precipitation": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q30",
+      "source": "R24",
+      "location": "p8",
+      "question": "各省及经营区逐日同热率、理论极限负荷是多少？",
+      "required_data": "降温负荷、夏季最大降温负荷、各省夏季最高负荷及权重",
+      "services": [
+        "G"
+      ],
+      "assessment": "G提供总负荷候选；若无降温负荷基础指标，应用可用负荷与气象估算，但气象数据路径未提供。缺口是原料，不是同热率服务。",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "应用估算或采用已定义降温负荷，计算各省比值并按省夏季峰值加权；无须同热率接口。",
+      "gateway_data_refs": [
+        "grid.cooling_load",
+        "grid.load",
+        "network.snapshot",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "get_network_snapshot",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "grid.cooling_load": "unavailable",
+        "grid.load": "unavailable",
+        "network.snapshot": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q31",
+      "source": "R24",
+      "location": "p9",
+      "question": "2018年以来最大同热率、均值及极端年份缺口如何变化？",
+      "required_data": "多年 Q30 输入、供需缺口和同期口径",
+      "services": [
+        "G"
+      ],
+      "assessment": "G提供多年负荷路径；需气象或降温负荷基础数据、可用供给及容量。应用生成历年同热率与供需缺口。",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "重复多年同热率计算并取年度峰值；按供需数据计算缺口。",
+      "gateway_data_refs": [
+        "grid.cooling_load",
+        "grid.load",
+        "grid.available_supply",
+        "records.constraint",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "grid.cooling_load": "unavailable",
+        "grid.load": "unavailable",
+        "grid.available_supply": "unavailable",
+        "records.constraint": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q32",
+      "source": "R24",
+      "location": "p10",
+      "question": "近三年三华、南三区、局部高温场景分别如何分布？",
+      "required_data": "区域逐日同热率、气象及场景分类",
+      "services": [
+        "G"
+      ],
+      "assessment": "应用基于Q30输入和气象自行分类，不要求三华或南三区场景接口。",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "应用定义区域组合和同热率阈值，分类各日期的场景。",
+      "gateway_data_refs": [
+        "grid.cooling_load",
+        "grid.load",
+        "weather.temperature",
+        "network.snapshot",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "get_network_snapshot",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "grid.cooling_load": "unavailable",
+        "grid.load": "unavailable",
+        "weather.temperature": "unavailable",
+        "network.snapshot": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q33",
+      "source": "R24",
+      "location": "p11",
+      "question": "三华场景下需求、本地发电、通道受入和富余分别多少？",
+      "required_data": "同时点负荷、发电、受入、可用能力、区域边界和通道清单",
+      "services": [
+        "G",
+        "P",
+        "T"
+      ],
+      "assessment": "G/P/T 可提供实绩；缺可用能力及区外富余口径",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "对齐需求、实际发电、受入和可用能力，计算本地供需及区外裕度。",
+      "gateway_data_refs": [
+        "grid.load",
+        "grid.generation_output",
+        "grid.import_power",
+        "grid.available_supply",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "grid.generation_output": "unavailable",
+        "grid.import_power": "unavailable",
+        "grid.available_supply": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q34",
+      "source": "R24",
+      "location": "p12",
+      "question": "南三区为何有缺口而区外有富余，哪些通道满送？",
+      "required_data": "同时点供需与富余、实际潮流、运行限额及约束",
+      "services": [
+        "G",
+        "T"
+      ],
+      "assessment": "T 的实际功率不等于限额；缺能力和断面约束",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "对比通道实际功率和有效限额，由应用计算负载率及区外资源可达性。",
+      "gateway_data_refs": [
+        "grid.load",
+        "grid.available_supply",
+        "channel.power",
+        "records.constraint",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "grid.available_supply": "unavailable",
+        "channel.power": "unavailable",
+        "records.constraint": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q35",
+      "source": "R24",
+      "location": "p13",
+      "question": "川渝需求、供应和受入多少，水电为何无法送至负荷中心？",
+      "required_data": "同步供需、机组能力、拓扑、断面限额与潮流",
+      "services": [
+        "G",
+        "P",
+        "T"
+      ],
+      "assessment": "G/P/T 有部分时序，缺拓扑及约束；不能只由功率解释受限成因",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "结合拓扑、机组能力、断面限额与实际潮流进行应用侧受限分析。",
+      "gateway_data_refs": [
+        "grid.load",
+        "grid.available_supply",
+        "grid.import_power",
+        "channel.power",
+        "records.capacity",
+        "records.constraint",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "grid.available_supply": "unavailable",
+        "grid.import_power": "unavailable",
+        "channel.power": "unavailable",
+        "records.capacity": "unavailable",
+        "records.constraint": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q36",
+      "source": "R24",
+      "location": "p11—13",
+      "question": "机组全开、直流满送等应对措施是否实施及效果如何？",
+      "required_data": "机组状态、调度措施、限额、功率和缺口",
+      "services": [
+        "P",
+        "V",
+        "T"
+      ],
+      "assessment": "P/V/T 仅有量测候选；缺状态、措施和效果评估基线",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "比较开机状态、容量、潮流与限额，使用措施前后数据评估效果。",
+      "gateway_data_refs": [
+        "grid.unit_status",
+        "records.operation",
+        "channel.power",
+        "records.constraint",
+        "grid.load",
+        "grid.available_supply"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "grid.unit_status": "unavailable",
+        "records.operation": "unavailable",
+        "channel.power": "unavailable",
+        "records.constraint": "unavailable",
+        "grid.load": "unavailable",
+        "grid.available_supply": "unavailable"
+      }
+    },
+    {
+      "id": "Q37",
+      "source": "R24",
+      "location": "p11—13",
+      "question": "分时电价、错峰检修、虚拟电厂、景观照明各削减多少？",
+      "required_data": "负荷管理执行、基线、响应统计和分类",
+      "services": [],
+      "assessment": "无对应业务服务；不能从总负荷差直接归因",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "应用根据分项执行量和可复核反事实基线评估各项削峰效果。",
+      "gateway_data_refs": [
+        "grid.load",
+        "records.demand_response",
+        "records.plan",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "records.demand_response": "unavailable",
+        "records.plan": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q38",
+      "source": "R24",
+      "location": "p11—13",
+      "question": "需求响应规模及消除缺口效果如何？",
+      "required_data": "响应事件、基线、计量与缺口",
+      "services": [],
+      "assessment": "无需求响应及平衡服务",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "应用比较响应前后与基线、供需缺口，计算响应量及效果。",
+      "gateway_data_refs": [
+        "grid.load",
+        "grid.available_supply",
+        "records.demand_response"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "grid.available_supply": "unavailable",
+        "records.demand_response": "unavailable"
+      }
+    },
+    {
+      "id": "Q39",
+      "source": "R24",
+      "location": "p14",
+      "question": "多年晚峰可调能力、实际峰值、理论极限和裕度如何？",
+      "required_data": "多年能力、峰值、各省峰值之和、晚峰窗口及范围",
+      "services": [
+        "G"
+      ],
+      "assessment": "G 供负荷候选；缺可调能力历史；全国闭合范围与区域受入处理须分清",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "按同口径能力与需求计算晚峰裕度，逐年比较；理论极限为各省峰值之和。",
+      "gateway_data_refs": [
+        "grid.available_supply",
+        "grid.load",
+        "grid.cooling_load",
+        "records.capacity",
+        "network.snapshot"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records",
+        "get_network_snapshot"
+      ],
+      "gateway_sources": {
+        "grid.available_supply": "unavailable",
+        "grid.load": "unavailable",
+        "grid.cooling_load": "unavailable",
+        "records.capacity": "unavailable",
+        "network.snapshot": "unavailable"
+      }
+    },
+    {
+      "id": "Q40",
+      "source": "R24",
+      "location": "p14—15",
+      "question": "缺煤、水电偏枯对裕度影响多大，还原到正常年如何？",
+      "required_data": "非停受阻、缺煤、水文、可用能力及还原算法",
+      "services": [],
+      "assessment": "缺燃料、水文、状态及可用容量基础数据路径；还原算法由应用负责，不要求数据侧提供正常年还原服务。",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "应用建立正常年还原模型，输入燃料、水文、状态及能力数据。",
+      "gateway_data_refs": [
+        "fuel.availability",
+        "hydrology.inflow",
+        "grid.available_supply",
+        "records.maintenance",
+        "records.operation",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "fuel.availability": "unavailable",
+        "hydrology.inflow": "unavailable",
+        "grid.available_supply": "unavailable",
+        "records.maintenance": "unavailable",
+        "records.operation": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q41",
+      "source": "R24",
+      "location": "p16",
+      "question": "常规电源计划与实际投产、按期投产率如何？",
+      "required_data": "项目清单、计划版本、实际日期与容量",
+      "services": [],
+      "assessment": "无规划建设及投产台账接口，存量功率不代表新增装机",
+      "service_coverage": "missing",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "对项目计划、实际投产日期和容量匹配，计算按期投产比例。",
+      "gateway_data_refs": [
+        "records.project",
+        "records.plan",
+        "records.capacity"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "records.project": "unavailable",
+        "records.plan": "unavailable",
+        "records.capacity": "unavailable"
+      }
+    },
+    {
+      "id": "Q42",
+      "source": "R24",
+      "location": "p16",
+      "question": "投产滞后会使未来缺多少容量、极端高温下裕度如何？",
+      "required_data": "Q41、未来需求、供给计划、气象情景与计算假设",
+      "services": [
+        "G"
+      ],
+      "assessment": "缺项目计划、实际进度、预测基线等数据路径；应用建立预测和情景计算，不要求量测服务提供未来分析。",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "应用根据计划、实际进度和情景需求预测未来供给及裕度。",
+      "gateway_data_refs": [
+        "records.project",
+        "records.plan",
+        "records.forecast",
+        "grid.available_supply",
+        "weather.temperature",
+        "documents.evidence"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "query_operation_records",
+        "get_operation_series",
+        "get_operation_statistics",
+        "search_operation_documents"
+      ],
+      "gateway_sources": {
+        "records.project": "unavailable",
+        "records.plan": "unavailable",
+        "records.forecast": "unavailable",
+        "grid.available_supply": "unavailable",
+        "weather.temperature": "unavailable",
+        "documents.evidence": "unavailable"
+      }
+    },
+    {
+      "id": "Q43",
+      "source": "R24",
+      "location": "p7",
+      "question": "西南本次与2022年电力电量短缺程度有何差别？",
+      "required_data": "两期负荷电量、供应能力、限电和需求响应事件",
+      "services": [
+        "G",
+        "O"
+      ],
+      "assessment": "G/O 仅能支持实绩对比；缺缺供及措施数据，不把已供负荷当全部需求",
+      "service_coverage": "partial",
+      "priority": 3,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "应用对齐两期供需、实际电量及未供电量，区分需求和实际供电。",
+      "gateway_data_refs": [
+        "grid.load",
+        "grid.consumption_energy",
+        "grid.available_supply",
+        "records.demand_response",
+        "records.operation"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics",
+        "query_operation_records"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable",
+        "grid.consumption_energy": "unavailable",
+        "grid.available_supply": "unavailable",
+        "records.demand_response": "unavailable",
+        "records.operation": "unavailable"
+      }
+    },
+    {
+      "id": "Q44",
+      "source": "R24",
+      "location": "p5、p7",
+      "question": "华东、华中、西南各轮负荷峰值和同比增量是多少？",
+      "required_data": "相应窗口的区域负荷及历史同期",
+      "services": [
+        "G"
+      ],
+      "assessment": "G；应用按不同过程窗口计算，确保同范围",
+      "service_coverage": "candidate",
+      "priority": 1,
+      "environment": {
+        "status": "unknown",
+        "evidence": [],
+        "note": "研发网测试数据不全；尚未验证此业务问句的数据覆盖。"
+      },
+      "application_derivation": "按过程窗口和区域查询负荷，计算峰值和同比差值。",
+      "gateway_data_refs": [
+        "grid.load"
+      ],
+      "gateway_tools": [
+        "find_operation_data",
+        "get_operation_series",
+        "get_operation_statistics"
+      ],
+      "gateway_sources": {
+        "grid.load": "unavailable"
+      }
+    }
+  ],
+  "evaluation_policy": "按问句所需基础数据评价服务能力；应用计算不算数据接口缺口。研发网数据覆盖独立记录，不因空样本降低服务能力。",
+  "gateway_catalog": "config/gateway.example.json",
+  "gateway_schema": "docs/api/mcp-tools.json",
+  "gateway": {
+    "status": "checked",
+    "catalog_path": "config/gateway.example.json",
+    "catalog_sha256": "e6fe48ef07c1ac1bd422b9275f36c4e3ed7cc81f0f785b505a14bae5715430ed",
+    "schema_sha256": "d208e8571cf9d549a092ee34e6c92b4df85163166f53607dd7f846572852a340",
+    "inputs": {
+      "channel.power": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "channel.power",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "documents.evidence": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "documents.evidence",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "fuel.availability": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "fuel.availability",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "grid.available_supply": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "grid.available_supply",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "grid.consumption_energy": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "grid.consumption_energy",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "grid.cooling_load": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "grid.cooling_load",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "grid.generation_energy": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "grid.generation_energy",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "grid.generation_output": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "grid.generation_output",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "grid.import_power": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "grid.import_power",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "grid.load": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "grid.load",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "grid.renewable_output": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "grid.renewable_output",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "grid.unit_status": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "grid.unit_status",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "grid.wind_output": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "grid.wind_output",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "hydrology.inflow": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "hydrology.inflow",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "network.snapshot": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "network.snapshot",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.capacity": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.capacity",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.constraint": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.constraint",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.demand_response": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.demand_response",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.disaster": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.disaster",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.fault": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.fault",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.forecast": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.forecast",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.maintenance": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.maintenance",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.operation": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.operation",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.plan": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.plan",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.project": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.project",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "records.risk": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "records.risk",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "weather.precipitation": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "weather.precipitation",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      },
+      "weather.temperature": {
+        "state": "not_connected",
+        "candidates": [
+          {
+            "data_ref": "weather.temperature",
+            "object_name": "待映射业务对象",
+            "state": "not_connected",
+            "metadata_source": null
+          }
+        ]
+      }
+    }
+  },
+  "counts": {
+    "candidate": 10,
+    "partial": 23,
+    "missing": 11
+  },
+  "environment_counts": {
+    "unknown": 44
+  },
+  "recommended_ids": [
+    "Q03",
+    "Q05",
+    "Q07",
+    "Q44",
+    "Q01",
+    "Q02",
+    "Q04",
+    "Q19",
+    "Q20",
+    "Q24"
+  ],
+  "verified_ids": [],
+  "needs_review": false
+}

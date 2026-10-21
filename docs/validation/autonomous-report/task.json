@@ -1,0 +1,8 @@
+{
+  "question": "请分析全国合成范围2026年6—8月的用电情况，与2025年同期比较。关注最大负荷及日变化、期间用电量。输出带图表的分析，明确采用的窗口和数据缺口。",
+  "preset": {
+    "path": "config/task-presets/offline-report.json",
+    "sha256": "beb0459e7c1af179c89685df84e55a9889b4807fd7bf94accf8c04a1a8962458"
+  },
+  "overrides": []
+}

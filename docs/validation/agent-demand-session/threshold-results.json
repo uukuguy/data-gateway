@@ -1,0 +1,2259 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"status\": \"ok\", \"data\": [{\"query\": {\"data_ref\": \"sim.national.load\", \"start_time\": \"2026-06-01T00:00:00+08:00\", \"end_time\": \"2026-09-01T00:00:00+08:00\", \"statistics\": [\"above_count\", \"above_days\", \"count\"], \"resolution\": \"day\", \"threshold\": 10400.0}, \"result\": {\"status\": \"ok\", \"data\": {\"data_ref\": \"sim.national.load\", \"unit\": \"MW\", \"resolution\": \"day\", \"summary\": {\"above_count\": 141, \"above_days\": 89, \"count\": 8832}, \"points\": [{\"start_time\": \"2026-06-01T00:00:00+08:00\", \"end_time\": \"2026-06-02T00:00:00+08:00\", \"window_start\": \"2026-06-01T00:00:00+08:00\", \"window_end\": \"2026-06-02T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 0, \"above_days\": 0, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-01T00:00:00+08:00\", \"observed_end\": \"2026-06-01T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-02T00:00:00+08:00\", \"end_time\": \"2026-06-03T00:00:00+08:00\", \"window_start\": \"2026-06-02T00:00:00+08:00\", \"window_end\": \"2026-06-03T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-02T00:00:00+08:00\", \"observed_end\": \"2026-06-02T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-03T00:00:00+08:00\", \"end_time\": \"2026-06-04T00:00:00+08:00\", \"window_start\": \"2026-06-03T00:00:00+08:00\", \"window_end\": \"2026-06-04T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-03T00:00:00+08:00\", \"observed_end\": \"2026-06-03T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-04T00:00:00+08:00\", \"end_time\": \"2026-06-05T00:00:00+08:00\", \"window_start\": \"2026-06-04T00:00:00+08:00\", \"window_end\": \"2026-06-05T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-04T00:00:00+08:00\", \"observed_end\": \"2026-06-04T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-05T00:00:00+08:00\", \"end_time\": \"2026-06-06T00:00:00+08:00\", \"window_start\": \"2026-06-05T00:00:00+08:00\", \"window_end\": \"2026-06-06T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-05T00:00:00+08:00\", \"observed_end\": \"2026-06-05T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-06T00:00:00+08:00\", \"end_time\": \"2026-06-07T00:00:00+08:00\", \"window_start\": \"2026-06-06T00:00:00+08:00\", \"window_end\": \"2026-06-07T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-06T00:00:00+08:00\", \"observed_end\": \"2026-06-06T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-07T00:00:00+08:00\", \"end_time\": \"2026-06-08T00:00:00+08:00\", \"window_start\": \"2026-06-07T00:00:00+08:00\", \"window_end\": \"2026-06-08T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-07T00:00:00+08:00\", \"observed_end\": \"2026-06-07T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-08T00:00:00+08:00\", \"end_time\": \"2026-06-09T00:00:00+08:00\", \"window_start\": \"2026-06-08T00:00:00+08:00\", \"window_end\": \"2026-06-09T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-08T00:00:00+08:00\", \"observed_end\": \"2026-06-08T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-09T00:00:00+08:00\", \"end_time\": \"2026-06-10T00:00:00+08:00\", \"window_start\": \"2026-06-09T00:00:00+08:00\", \"window_end\": \"2026-06-10T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-09T00:00:00+08:00\", \"observed_end\": \"2026-06-09T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-10T00:00:00+08:00\", \"end_time\": \"2026-06-11T00:00:00+08:00\", \"window_start\": \"2026-06-10T00:00:00+08:00\", \"window_end\": \"2026-06-11T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-10T00:00:00+08:00\", \"observed_end\": \"2026-06-10T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-11T00:00:00+08:00\", \"end_time\": \"2026-06-12T00:00:00+08:00\", \"window_start\": \"2026-06-11T00:00:00+08:00\", \"window_end\": \"2026-06-12T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-11T00:00:00+08:00\", \"observed_end\": \"2026-06-11T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-12T00:00:00+08:00\", \"end_time\": \"2026-06-13T00:00:00+08:00\", \"window_start\": \"2026-06-12T00:00:00+08:00\", \"window_end\": \"2026-06-13T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-12T00:00:00+08:00\", \"observed_end\": \"2026-06-12T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-13T00:00:00+08:00\", \"end_time\": \"2026-06-14T00:00:00+08:00\", \"window_start\": \"2026-06-13T00:00:00+08:00\", \"window_end\": \"2026-06-14T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-13T00:00:00+08:00\", \"observed_end\": \"2026-06-13T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-14T00:00:00+08:00\", \"end_time\": \"2026-06-15T00:00:00+08:00\", \"window_start\": \"2026-06-14T00:00:00+08:00\", \"window_end\": \"2026-06-15T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-14T00:00:00+08:00\", \"observed_end\": \"2026-06-14T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-15T00:00:00+08:00\", \"end_time\": \"2026-06-16T00:00:00+08:00\", \"window_start\": \"2026-06-15T00:00:00+08:00\", \"window_end\": \"2026-06-16T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-15T00:00:00+08:00\", \"observed_end\": \"2026-06-15T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-16T00:00:00+08:00\", \"end_time\": \"2026-06-17T00:00:00+08:00\", \"window_start\": \"2026-06-16T00:00:00+08:00\", \"window_end\": \"2026-06-17T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-16T00:00:00+08:00\", \"observed_end\": \"2026-06-16T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-17T00:00:00+08:00\", \"end_time\": \"2026-06-18T00:00:00+08:00\", \"window_start\": \"2026-06-17T00:00:00+08:00\", \"window_end\": \"2026-06-18T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-17T00:00:00+08:00\", \"observed_end\": \"2026-06-17T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-18T00:00:00+08:00\", \"end_time\": \"2026-06-19T00:00:00+08:00\", \"window_start\": \"2026-06-18T00:00:00+08:00\", \"window_end\": \"2026-06-19T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-18T00:00:00+08:00\", \"observed_end\": \"2026-06-18T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-19T00:00:00+08:00\", \"end_time\": \"2026-06-20T00:00:00+08:00\", \"window_start\": \"2026-06-19T00:00:00+08:00\", \"window_end\": \"2026-06-20T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-19T00:00:00+08:00\", \"observed_end\": \"2026-06-19T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-20T00:00:00+08:00\", \"end_time\": \"2026-06-21T00:00:00+08:00\", \"window_start\": \"2026-06-20T00:00:00+08:00\", \"window_end\": \"2026-06-21T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-20T00:00:00+08:00\", \"observed_end\": \"2026-06-20T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-21T00:00:00+08:00\", \"end_time\": \"2026-06-22T00:00:00+08:00\", \"window_start\": \"2026-06-21T00:00:00+08:00\", \"window_end\": \"2026-06-22T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-21T00:00:00+08:00\", \"observed_end\": \"2026-06-21T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-22T00:00:00+08:00\", \"end_time\": \"2026-06-23T00:00:00+08:00\", \"window_start\": \"2026-06-22T00:00:00+08:00\", \"window_end\": \"2026-06-23T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-22T00:00:00+08:00\", \"observed_end\": \"2026-06-22T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-23T00:00:00+08:00\", \"end_time\": \"2026-06-24T00:00:00+08:00\", \"window_start\": \"2026-06-23T00:00:00+08:00\", \"window_end\": \"2026-06-24T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-23T00:00:00+08:00\", \"observed_end\": \"2026-06-23T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-24T00:00:00+08:00\", \"end_time\": \"2026-06-25T00:00:00+08:00\", \"window_start\": \"2026-06-24T00:00:00+08:00\", \"window_end\": \"2026-06-25T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-24T00:00:00+08:00\", \"observed_end\": \"2026-06-24T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-25T00:00:00+08:00\", \"end_time\": \"2026-06-26T00:00:00+08:00\", \"window_start\": \"2026-06-25T00:00:00+08:00\", \"window_end\": \"2026-06-26T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-25T00:00:00+08:00\", \"observed_end\": \"2026-06-25T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-26T00:00:00+08:00\", \"end_time\": \"2026-06-27T00:00:00+08:00\", \"window_start\": \"2026-06-26T00:00:00+08:00\", \"window_end\": \"2026-06-27T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-26T00:00:00+08:00\", \"observed_end\": \"2026-06-26T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-27T00:00:00+08:00\", \"end_time\": \"2026-06-28T00:00:00+08:00\", \"window_start\": \"2026-06-27T00:00:00+08:00\", \"window_end\": \"2026-06-28T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-27T00:00:00+08:00\", \"observed_end\": \"2026-06-27T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-28T00:00:00+08:00\", \"end_time\": \"2026-06-29T00:00:00+08:00\", \"window_start\": \"2026-06-28T00:00:00+08:00\", \"window_end\": \"2026-06-29T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-28T00:00:00+08:00\", \"observed_end\": \"2026-06-28T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-29T00:00:00+08:00\", \"end_time\": \"2026-06-30T00:00:00+08:00\", \"window_start\": \"2026-06-29T00:00:00+08:00\", \"window_end\": \"2026-06-30T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-29T00:00:00+08:00\", \"observed_end\": \"2026-06-29T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-06-30T00:00:00+08:00\", \"end_time\": \"2026-07-01T00:00:00+08:00\", \"window_start\": \"2026-06-30T00:00:00+08:00\", \"window_end\": \"2026-07-01T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-30T00:00:00+08:00\", \"observed_end\": \"2026-06-30T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-01T00:00:00+08:00\", \"end_time\": \"2026-07-02T00:00:00+08:00\", \"window_start\": \"2026-07-01T00:00:00+08:00\", \"window_end\": \"2026-07-02T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-01T00:00:00+08:00\", \"observed_end\": \"2026-07-01T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-02T00:00:00+08:00\", \"end_time\": \"2026-07-03T00:00:00+08:00\", \"window_start\": \"2026-07-02T00:00:00+08:00\", \"window_end\": \"2026-07-03T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-02T00:00:00+08:00\", \"observed_end\": \"2026-07-02T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-03T00:00:00+08:00\", \"end_time\": \"2026-07-04T00:00:00+08:00\", \"window_start\": \"2026-07-03T00:00:00+08:00\", \"window_end\": \"2026-07-04T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-03T00:00:00+08:00\", \"observed_end\": \"2026-07-03T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-04T00:00:00+08:00\", \"end_time\": \"2026-07-05T00:00:00+08:00\", \"window_start\": \"2026-07-04T00:00:00+08:00\", \"window_end\": \"2026-07-05T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-04T00:00:00+08:00\", \"observed_end\": \"2026-07-04T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-05T00:00:00+08:00\", \"end_time\": \"2026-07-06T00:00:00+08:00\", \"window_start\": \"2026-07-05T00:00:00+08:00\", \"window_end\": \"2026-07-06T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-05T00:00:00+08:00\", \"observed_end\": \"2026-07-05T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-06T00:00:00+08:00\", \"end_time\": \"2026-07-07T00:00:00+08:00\", \"window_start\": \"2026-07-06T00:00:00+08:00\", \"window_end\": \"2026-07-07T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 0, \"above_days\": 0, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-06T00:00:00+08:00\", \"observed_end\": \"2026-07-06T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-07T00:00:00+08:00\", \"end_time\": \"2026-07-08T00:00:00+08:00\", \"window_start\": \"2026-07-07T00:00:00+08:00\", \"window_end\": \"2026-07-08T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-07T00:00:00+08:00\", \"observed_end\": \"2026-07-07T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-08T00:00:00+08:00\", \"end_time\": \"2026-07-09T00:00:00+08:00\", \"window_start\": \"2026-07-08T00:00:00+08:00\", \"window_end\": \"2026-07-09T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-08T00:00:00+08:00\", \"observed_end\": \"2026-07-08T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-09T00:00:00+08:00\", \"end_time\": \"2026-07-10T00:00:00+08:00\", \"window_start\": \"2026-07-09T00:00:00+08:00\", \"window_end\": \"2026-07-10T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-09T00:00:00+08:00\", \"observed_end\": \"2026-07-09T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-10T00:00:00+08:00\", \"end_time\": \"2026-07-11T00:00:00+08:00\", \"window_start\": \"2026-07-10T00:00:00+08:00\", \"window_end\": \"2026-07-11T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-10T00:00:00+08:00\", \"observed_end\": \"2026-07-10T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-11T00:00:00+08:00\", \"end_time\": \"2026-07-12T00:00:00+08:00\", \"window_start\": \"2026-07-11T00:00:00+08:00\", \"window_end\": \"2026-07-12T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-11T00:00:00+08:00\", \"observed_end\": \"2026-07-11T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-12T00:00:00+08:00\", \"end_time\": \"2026-07-13T00:00:00+08:00\", \"window_start\": \"2026-07-12T00:00:00+08:00\", \"window_end\": \"2026-07-13T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-12T00:00:00+08:00\", \"observed_end\": \"2026-07-12T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-13T00:00:00+08:00\", \"end_time\": \"2026-07-14T00:00:00+08:00\", \"window_start\": \"2026-07-13T00:00:00+08:00\", \"window_end\": \"2026-07-14T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-13T00:00:00+08:00\", \"observed_end\": \"2026-07-13T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-14T00:00:00+08:00\", \"end_time\": \"2026-07-15T00:00:00+08:00\", \"window_start\": \"2026-07-14T00:00:00+08:00\", \"window_end\": \"2026-07-15T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-14T00:00:00+08:00\", \"observed_end\": \"2026-07-14T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-15T00:00:00+08:00\", \"end_time\": \"2026-07-16T00:00:00+08:00\", \"window_start\": \"2026-07-15T00:00:00+08:00\", \"window_end\": \"2026-07-16T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-15T00:00:00+08:00\", \"observed_end\": \"2026-07-15T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-16T00:00:00+08:00\", \"end_time\": \"2026-07-17T00:00:00+08:00\", \"window_start\": \"2026-07-16T00:00:00+08:00\", \"window_end\": \"2026-07-17T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-16T00:00:00+08:00\", \"observed_end\": \"2026-07-16T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-17T00:00:00+08:00\", \"end_time\": \"2026-07-18T00:00:00+08:00\", \"window_start\": \"2026-07-17T00:00:00+08:00\", \"window_end\": \"2026-07-18T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-17T00:00:00+08:00\", \"observed_end\": \"2026-07-17T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-18T00:00:00+08:00\", \"end_time\": \"2026-07-19T00:00:00+08:00\", \"window_start\": \"2026-07-18T00:00:00+08:00\", \"window_end\": \"2026-07-19T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-18T00:00:00+08:00\", \"observed_end\": \"2026-07-18T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-19T00:00:00+08:00\", \"end_time\": \"2026-07-20T00:00:00+08:00\", \"window_start\": \"2026-07-19T00:00:00+08:00\", \"window_end\": \"2026-07-20T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-19T00:00:00+08:00\", \"observed_end\": \"2026-07-19T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-20T00:00:00+08:00\", \"end_time\": \"2026-07-21T00:00:00+08:00\", \"window_start\": \"2026-07-20T00:00:00+08:00\", \"window_end\": \"2026-07-21T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-20T00:00:00+08:00\", \"observed_end\": \"2026-07-20T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-21T00:00:00+08:00\", \"end_time\": \"2026-07-22T00:00:00+08:00\", \"window_start\": \"2026-07-21T00:00:00+08:00\", \"window_end\": \"2026-07-22T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-21T00:00:00+08:00\", \"observed_end\": \"2026-07-21T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-22T00:00:00+08:00\", \"end_time\": \"2026-07-23T00:00:00+08:00\", \"window_start\": \"2026-07-22T00:00:00+08:00\", \"window_end\": \"2026-07-23T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-22T00:00:00+08:00\", \"observed_end\": \"2026-07-22T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-23T00:00:00+08:00\", \"end_time\": \"2026-07-24T00:00:00+08:00\", \"window_start\": \"2026-07-23T00:00:00+08:00\", \"window_end\": \"2026-07-24T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-23T00:00:00+08:00\", \"observed_end\": \"2026-07-23T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-24T00:00:00+08:00\", \"end_time\": \"2026-07-25T00:00:00+08:00\", \"window_start\": \"2026-07-24T00:00:00+08:00\", \"window_end\": \"2026-07-25T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-24T00:00:00+08:00\", \"observed_end\": \"2026-07-24T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-25T00:00:00+08:00\", \"end_time\": \"2026-07-26T00:00:00+08:00\", \"window_start\": \"2026-07-25T00:00:00+08:00\", \"window_end\": \"2026-07-26T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-25T00:00:00+08:00\", \"observed_end\": \"2026-07-25T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-26T00:00:00+08:00\", \"end_time\": \"2026-07-27T00:00:00+08:00\", \"window_start\": \"2026-07-26T00:00:00+08:00\", \"window_end\": \"2026-07-27T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-26T00:00:00+08:00\", \"observed_end\": \"2026-07-26T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-27T00:00:00+08:00\", \"end_time\": \"2026-07-28T00:00:00+08:00\", \"window_start\": \"2026-07-27T00:00:00+08:00\", \"window_end\": \"2026-07-28T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-27T00:00:00+08:00\", \"observed_end\": \"2026-07-27T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-28T00:00:00+08:00\", \"end_time\": \"2026-07-29T00:00:00+08:00\", \"window_start\": \"2026-07-28T00:00:00+08:00\", \"window_end\": \"2026-07-29T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-28T00:00:00+08:00\", \"observed_end\": \"2026-07-28T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-29T00:00:00+08:00\", \"end_time\": \"2026-07-30T00:00:00+08:00\", \"window_start\": \"2026-07-29T00:00:00+08:00\", \"window_end\": \"2026-07-30T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-29T00:00:00+08:00\", \"observed_end\": \"2026-07-29T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-30T00:00:00+08:00\", \"end_time\": \"2026-07-31T00:00:00+08:00\", \"window_start\": \"2026-07-30T00:00:00+08:00\", \"window_end\": \"2026-07-31T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-30T00:00:00+08:00\", \"observed_end\": \"2026-07-30T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-07-31T00:00:00+08:00\", \"end_time\": \"2026-08-01T00:00:00+08:00\", \"window_start\": \"2026-07-31T00:00:00+08:00\", \"window_end\": \"2026-08-01T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-07-31T00:00:00+08:00\", \"observed_end\": \"2026-07-31T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-01T00:00:00+08:00\", \"end_time\": \"2026-08-02T00:00:00+08:00\", \"window_start\": \"2026-08-01T00:00:00+08:00\", \"window_end\": \"2026-08-02T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-01T00:00:00+08:00\", \"observed_end\": \"2026-08-01T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-02T00:00:00+08:00\", \"end_time\": \"2026-08-03T00:00:00+08:00\", \"window_start\": \"2026-08-02T00:00:00+08:00\", \"window_end\": \"2026-08-03T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-02T00:00:00+08:00\", \"observed_end\": \"2026-08-02T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-03T00:00:00+08:00\", \"end_time\": \"2026-08-04T00:00:00+08:00\", \"window_start\": \"2026-08-03T00:00:00+08:00\", \"window_end\": \"2026-08-04T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-03T00:00:00+08:00\", \"observed_end\": \"2026-08-03T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-04T00:00:00+08:00\", \"end_time\": \"2026-08-05T00:00:00+08:00\", \"window_start\": \"2026-08-04T00:00:00+08:00\", \"window_end\": \"2026-08-05T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-04T00:00:00+08:00\", \"observed_end\": \"2026-08-04T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-05T00:00:00+08:00\", \"end_time\": \"2026-08-06T00:00:00+08:00\", \"window_start\": \"2026-08-05T00:00:00+08:00\", \"window_end\": \"2026-08-06T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-05T00:00:00+08:00\", \"observed_end\": \"2026-08-05T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-06T00:00:00+08:00\", \"end_time\": \"2026-08-07T00:00:00+08:00\", \"window_start\": \"2026-08-06T00:00:00+08:00\", \"window_end\": \"2026-08-07T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-06T00:00:00+08:00\", \"observed_end\": \"2026-08-06T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-07T00:00:00+08:00\", \"end_time\": \"2026-08-08T00:00:00+08:00\", \"window_start\": \"2026-08-07T00:00:00+08:00\", \"window_end\": \"2026-08-08T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-07T00:00:00+08:00\", \"observed_end\": \"2026-08-07T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-08T00:00:00+08:00\", \"end_time\": \"2026-08-09T00:00:00+08:00\", \"window_start\": \"2026-08-08T00:00:00+08:00\", \"window_end\": \"2026-08-09T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-08T00:00:00+08:00\", \"observed_end\": \"2026-08-08T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-09T00:00:00+08:00\", \"end_time\": \"2026-08-10T00:00:00+08:00\", \"window_start\": \"2026-08-09T00:00:00+08:00\", \"window_end\": \"2026-08-10T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-09T00:00:00+08:00\", \"observed_end\": \"2026-08-09T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-10T00:00:00+08:00\", \"end_time\": \"2026-08-11T00:00:00+08:00\", \"window_start\": \"2026-08-10T00:00:00+08:00\", \"window_end\": \"2026-08-11T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 0, \"above_days\": 0, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-10T00:00:00+08:00\", \"observed_end\": \"2026-08-10T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-11T00:00:00+08:00\", \"end_time\": \"2026-08-12T00:00:00+08:00\", \"window_start\": \"2026-08-11T00:00:00+08:00\", \"window_end\": \"2026-08-12T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-11T00:00:00+08:00\", \"observed_end\": \"2026-08-11T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-12T00:00:00+08:00\", \"end_time\": \"2026-08-13T00:00:00+08:00\", \"window_start\": \"2026-08-12T00:00:00+08:00\", \"window_end\": \"2026-08-13T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-12T00:00:00+08:00\", \"observed_end\": \"2026-08-12T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-13T00:00:00+08:00\", \"end_time\": \"2026-08-14T00:00:00+08:00\", \"window_start\": \"2026-08-13T00:00:00+08:00\", \"window_end\": \"2026-08-14T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-13T00:00:00+08:00\", \"observed_end\": \"2026-08-13T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-14T00:00:00+08:00\", \"end_time\": \"2026-08-15T00:00:00+08:00\", \"window_start\": \"2026-08-14T00:00:00+08:00\", \"window_end\": \"2026-08-15T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-14T00:00:00+08:00\", \"observed_end\": \"2026-08-14T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-15T00:00:00+08:00\", \"end_time\": \"2026-08-16T00:00:00+08:00\", \"window_start\": \"2026-08-15T00:00:00+08:00\", \"window_end\": \"2026-08-16T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-15T00:00:00+08:00\", \"observed_end\": \"2026-08-15T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-16T00:00:00+08:00\", \"end_time\": \"2026-08-17T00:00:00+08:00\", \"window_start\": \"2026-08-16T00:00:00+08:00\", \"window_end\": \"2026-08-17T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-16T00:00:00+08:00\", \"observed_end\": \"2026-08-16T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-17T00:00:00+08:00\", \"end_time\": \"2026-08-18T00:00:00+08:00\", \"window_start\": \"2026-08-17T00:00:00+08:00\", \"window_end\": \"2026-08-18T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-17T00:00:00+08:00\", \"observed_end\": \"2026-08-17T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-18T00:00:00+08:00\", \"end_time\": \"2026-08-19T00:00:00+08:00\", \"window_start\": \"2026-08-18T00:00:00+08:00\", \"window_end\": \"2026-08-19T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-18T00:00:00+08:00\", \"observed_end\": \"2026-08-18T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-19T00:00:00+08:00\", \"end_time\": \"2026-08-20T00:00:00+08:00\", \"window_start\": \"2026-08-19T00:00:00+08:00\", \"window_end\": \"2026-08-20T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-19T00:00:00+08:00\", \"observed_end\": \"2026-08-19T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-20T00:00:00+08:00\", \"end_time\": \"2026-08-21T00:00:00+08:00\", \"window_start\": \"2026-08-20T00:00:00+08:00\", \"window_end\": \"2026-08-21T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-20T00:00:00+08:00\", \"observed_end\": \"2026-08-20T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-21T00:00:00+08:00\", \"end_time\": \"2026-08-22T00:00:00+08:00\", \"window_start\": \"2026-08-21T00:00:00+08:00\", \"window_end\": \"2026-08-22T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-21T00:00:00+08:00\", \"observed_end\": \"2026-08-21T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-22T00:00:00+08:00\", \"end_time\": \"2026-08-23T00:00:00+08:00\", \"window_start\": \"2026-08-22T00:00:00+08:00\", \"window_end\": \"2026-08-23T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-22T00:00:00+08:00\", \"observed_end\": \"2026-08-22T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-23T00:00:00+08:00\", \"end_time\": \"2026-08-24T00:00:00+08:00\", \"window_start\": \"2026-08-23T00:00:00+08:00\", \"window_end\": \"2026-08-24T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-23T00:00:00+08:00\", \"observed_end\": \"2026-08-23T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-24T00:00:00+08:00\", \"end_time\": \"2026-08-25T00:00:00+08:00\", \"window_start\": \"2026-08-24T00:00:00+08:00\", \"window_end\": \"2026-08-25T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-24T00:00:00+08:00\", \"observed_end\": \"2026-08-24T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-25T00:00:00+08:00\", \"end_time\": \"2026-08-26T00:00:00+08:00\", \"window_start\": \"2026-08-25T00:00:00+08:00\", \"window_end\": \"2026-08-26T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-25T00:00:00+08:00\", \"observed_end\": \"2026-08-25T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-26T00:00:00+08:00\", \"end_time\": \"2026-08-27T00:00:00+08:00\", \"window_start\": \"2026-08-26T00:00:00+08:00\", \"window_end\": \"2026-08-27T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-26T00:00:00+08:00\", \"observed_end\": \"2026-08-26T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-27T00:00:00+08:00\", \"end_time\": \"2026-08-28T00:00:00+08:00\", \"window_start\": \"2026-08-27T00:00:00+08:00\", \"window_end\": \"2026-08-28T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-27T00:00:00+08:00\", \"observed_end\": \"2026-08-27T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-28T00:00:00+08:00\", \"end_time\": \"2026-08-29T00:00:00+08:00\", \"window_start\": \"2026-08-28T00:00:00+08:00\", \"window_end\": \"2026-08-29T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-28T00:00:00+08:00\", \"observed_end\": \"2026-08-28T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-29T00:00:00+08:00\", \"end_time\": \"2026-08-30T00:00:00+08:00\", \"window_start\": \"2026-08-29T00:00:00+08:00\", \"window_end\": \"2026-08-30T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-29T00:00:00+08:00\", \"observed_end\": \"2026-08-29T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-30T00:00:00+08:00\", \"end_time\": \"2026-08-31T00:00:00+08:00\", \"window_start\": \"2026-08-30T00:00:00+08:00\", \"window_end\": \"2026-08-31T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 2, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-30T00:00:00+08:00\", \"observed_end\": \"2026-08-30T23:45:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2026-08-31T00:00:00+08:00\", \"end_time\": \"2026-09-01T00:00:00+08:00\", \"window_start\": \"2026-08-31T00:00:00+08:00\", \"window_end\": \"2026-09-01T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 1, \"above_days\": 1, \"count\": 96}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 96, \"received_points\": 96, \"valid_points\": 96, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-08-31T00:00:00+08:00\", \"observed_end\": \"2026-08-31T23:45:00+08:00\", \"coverage\": \"complete\"}}]}, \"gaps\": [], \"provenance\": {\"request_id\": \"5bd06070-2709-471d-9168-a7e5830b899a\", \"queried_at\": \"2026-10-21T23:48:41.646678+08:00\", \"data_ref\": \"sim.national.load\", \"object_name\": \"全国合成范围\", \"indicator\": \"用电负荷\", \"unit\": \"MW\", \"origin\": \"synthetic\", \"metadata_source\": \"deterministic synthetic fixture; not actual national grid data\", \"source_group\": null, \"data_revision\": \"agent-fixture-v1\", \"service\": \"configured_local_source\", \"source_id\": null, \"source_selection\": \"provider_default_or_local\", \"start_time\": \"2026-06-01T00:00:00+08:00\", \"end_time\": \"2026-09-01T00:00:00+08:00\", \"served_from_cache\": true, \"source_query_ids\": [\"0c4cc38a-dab2-49e3-8b72-9aac6b9fcbbe\"], \"source_query_id\": \"0c4cc38a-dab2-49e3-8b72-9aac6b9fcbbe\", \"source_queried_at\": \"2026-10-21T23:47:23.086865+08:00\"}, \"calculation\": {\"operation\": \"statistics\", \"location\": \"gateway\", \"input_step_minutes\": 15, \"basis\": \"source_samples\", \"mean_definition\": \"arithmetic mean of valid source samples\", \"extrema_ties\": \"earliest occurrence\", \"threshold_definition\": \"strictly greater; above_days counts distinct local dates\", \"interval\": \"[start_time, end_time)\", \"expected_points\": 8832, \"received_points\": 8832, \"valid_points\": 8832, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2026-06-01T00:00:00+08:00\", \"observed_end\": \"2026-08-31T23:45:00+08:00\", \"coverage\": \"complete\", \"statistics\": [\"above_count\", \"above_days\", \"count\"], \"threshold\": 10400.0, \"resolution\": \"day\", \"cache_hit\": true, \"cache\": {\"mode\": \"use\", \"hit\": true, \"status\": \"hit\", \"storage\": \"sqlite\", \"granularity\": \"month\", \"reused_months\": 3, \"fetched_intervals\": 0, \"months\": [{\"month\": \"2026-06\", \"window_start\": \"2026-06-01T00:00:00+08:00\", \"window_end\": \"2026-07-01T00:00:00+08:00\", \"reused\": true, \"fetched_intervals\": 0, \"stored\": true}, {\"month\": \"2026-07\", \"window_start\": \"2026-07-01T00:00:00+08:00\", \"window_end\": \"2026-08-01T00:00:00+08:00\", \"reused\": true, \"fetched_intervals\": 0, \"stored\": true}, {\"month\": \"2026-08\", \"window_start\": \"2026-08-01T00:00:00+08:00\", \"window_end\": \"2026-09-01T00:00:00+08:00\", \"reused\": true, \"fetched_intervals\": 0, \"stored\": true}], \"age_seconds\": 78.627197, \"ttl_seconds\": 31536000, \"expires_at\": \"2027-10-21T23:47:23.086865+08:00\"}}}}], \"gaps\": [], \"provenance\": {\"request_id\": \"a8780577-7505-4dba-af51-44328936b3a2\", \"queried_at\": \"2026-10-21T23:48:41.714084+08:00\"}, \"calculation\": {\"operation\": \"batch_statistics\", \"query_count\": 1, \"expected_scan_points\": 8832, \"cache_mode\": \"use\", \"cache_hits\": 1}}"
+    }
+  ],
+  "structuredContent": {
+    "status": "ok",
+    "data": [
+      {
+        "query": {
+          "data_ref": "sim.national.load",
+          "start_time": "2026-06-01T00:00:00+08:00",
+          "end_time": "2026-09-01T00:00:00+08:00",
+          "statistics": [
+            "above_count",
+            "above_days",
+            "count"
+          ],
+          "resolution": "day",
+          "threshold": 10400.0
+        },
+        "result": {
+          "status": "ok",
+          "data": {
+            "data_ref": "sim.national.load",
+            "unit": "MW",
+            "resolution": "day",
+            "summary": {
+              "above_count": 141,
+              "above_days": 89,
+              "count": 8832
+            },
+            "points": [
+              {
+                "start_time": "2026-06-01T00:00:00+08:00",
+                "end_time": "2026-06-02T00:00:00+08:00",
+                "window_start": "2026-06-01T00:00:00+08:00",
+                "window_end": "2026-06-02T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 0,
+                  "above_days": 0,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-01T00:00:00+08:00",
+                  "observed_end": "2026-06-01T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-02T00:00:00+08:00",
+                "end_time": "2026-06-03T00:00:00+08:00",
+                "window_start": "2026-06-02T00:00:00+08:00",
+                "window_end": "2026-06-03T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-02T00:00:00+08:00",
+                  "observed_end": "2026-06-02T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-03T00:00:00+08:00",
+                "end_time": "2026-06-04T00:00:00+08:00",
+                "window_start": "2026-06-03T00:00:00+08:00",
+                "window_end": "2026-06-04T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-03T00:00:00+08:00",
+                  "observed_end": "2026-06-03T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-04T00:00:00+08:00",
+                "end_time": "2026-06-05T00:00:00+08:00",
+                "window_start": "2026-06-04T00:00:00+08:00",
+                "window_end": "2026-06-05T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-04T00:00:00+08:00",
+                  "observed_end": "2026-06-04T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-05T00:00:00+08:00",
+                "end_time": "2026-06-06T00:00:00+08:00",
+                "window_start": "2026-06-05T00:00:00+08:00",
+                "window_end": "2026-06-06T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-05T00:00:00+08:00",
+                  "observed_end": "2026-06-05T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-06T00:00:00+08:00",
+                "end_time": "2026-06-07T00:00:00+08:00",
+                "window_start": "2026-06-06T00:00:00+08:00",
+                "window_end": "2026-06-07T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-06T00:00:00+08:00",
+                  "observed_end": "2026-06-06T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-07T00:00:00+08:00",
+                "end_time": "2026-06-08T00:00:00+08:00",
+                "window_start": "2026-06-07T00:00:00+08:00",
+                "window_end": "2026-06-08T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-07T00:00:00+08:00",
+                  "observed_end": "2026-06-07T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-08T00:00:00+08:00",
+                "end_time": "2026-06-09T00:00:00+08:00",
+                "window_start": "2026-06-08T00:00:00+08:00",
+                "window_end": "2026-06-09T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-08T00:00:00+08:00",
+                  "observed_end": "2026-06-08T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-09T00:00:00+08:00",
+                "end_time": "2026-06-10T00:00:00+08:00",
+                "window_start": "2026-06-09T00:00:00+08:00",
+                "window_end": "2026-06-10T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-09T00:00:00+08:00",
+                  "observed_end": "2026-06-09T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-10T00:00:00+08:00",
+                "end_time": "2026-06-11T00:00:00+08:00",
+                "window_start": "2026-06-10T00:00:00+08:00",
+                "window_end": "2026-06-11T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-10T00:00:00+08:00",
+                  "observed_end": "2026-06-10T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-11T00:00:00+08:00",
+                "end_time": "2026-06-12T00:00:00+08:00",
+                "window_start": "2026-06-11T00:00:00+08:00",
+                "window_end": "2026-06-12T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-11T00:00:00+08:00",
+                  "observed_end": "2026-06-11T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-12T00:00:00+08:00",
+                "end_time": "2026-06-13T00:00:00+08:00",
+                "window_start": "2026-06-12T00:00:00+08:00",
+                "window_end": "2026-06-13T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-12T00:00:00+08:00",
+                  "observed_end": "2026-06-12T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-13T00:00:00+08:00",
+                "end_time": "2026-06-14T00:00:00+08:00",
+                "window_start": "2026-06-13T00:00:00+08:00",
+                "window_end": "2026-06-14T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-13T00:00:00+08:00",
+                  "observed_end": "2026-06-13T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-14T00:00:00+08:00",
+                "end_time": "2026-06-15T00:00:00+08:00",
+                "window_start": "2026-06-14T00:00:00+08:00",
+                "window_end": "2026-06-15T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-14T00:00:00+08:00",
+                  "observed_end": "2026-06-14T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-15T00:00:00+08:00",
+                "end_time": "2026-06-16T00:00:00+08:00",
+                "window_start": "2026-06-15T00:00:00+08:00",
+                "window_end": "2026-06-16T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-15T00:00:00+08:00",
+                  "observed_end": "2026-06-15T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-16T00:00:00+08:00",
+                "end_time": "2026-06-17T00:00:00+08:00",
+                "window_start": "2026-06-16T00:00:00+08:00",
+                "window_end": "2026-06-17T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-16T00:00:00+08:00",
+                  "observed_end": "2026-06-16T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-17T00:00:00+08:00",
+                "end_time": "2026-06-18T00:00:00+08:00",
+                "window_start": "2026-06-17T00:00:00+08:00",
+                "window_end": "2026-06-18T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-17T00:00:00+08:00",
+                  "observed_end": "2026-06-17T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-18T00:00:00+08:00",
+                "end_time": "2026-06-19T00:00:00+08:00",
+                "window_start": "2026-06-18T00:00:00+08:00",
+                "window_end": "2026-06-19T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-18T00:00:00+08:00",
+                  "observed_end": "2026-06-18T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-19T00:00:00+08:00",
+                "end_time": "2026-06-20T00:00:00+08:00",
+                "window_start": "2026-06-19T00:00:00+08:00",
+                "window_end": "2026-06-20T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-19T00:00:00+08:00",
+                  "observed_end": "2026-06-19T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-20T00:00:00+08:00",
+                "end_time": "2026-06-21T00:00:00+08:00",
+                "window_start": "2026-06-20T00:00:00+08:00",
+                "window_end": "2026-06-21T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-20T00:00:00+08:00",
+                  "observed_end": "2026-06-20T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-21T00:00:00+08:00",
+                "end_time": "2026-06-22T00:00:00+08:00",
+                "window_start": "2026-06-21T00:00:00+08:00",
+                "window_end": "2026-06-22T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-21T00:00:00+08:00",
+                  "observed_end": "2026-06-21T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-22T00:00:00+08:00",
+                "end_time": "2026-06-23T00:00:00+08:00",
+                "window_start": "2026-06-22T00:00:00+08:00",
+                "window_end": "2026-06-23T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-22T00:00:00+08:00",
+                  "observed_end": "2026-06-22T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-23T00:00:00+08:00",
+                "end_time": "2026-06-24T00:00:00+08:00",
+                "window_start": "2026-06-23T00:00:00+08:00",
+                "window_end": "2026-06-24T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-23T00:00:00+08:00",
+                  "observed_end": "2026-06-23T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-24T00:00:00+08:00",
+                "end_time": "2026-06-25T00:00:00+08:00",
+                "window_start": "2026-06-24T00:00:00+08:00",
+                "window_end": "2026-06-25T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-24T00:00:00+08:00",
+                  "observed_end": "2026-06-24T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-25T00:00:00+08:00",
+                "end_time": "2026-06-26T00:00:00+08:00",
+                "window_start": "2026-06-25T00:00:00+08:00",
+                "window_end": "2026-06-26T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-25T00:00:00+08:00",
+                  "observed_end": "2026-06-25T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-26T00:00:00+08:00",
+                "end_time": "2026-06-27T00:00:00+08:00",
+                "window_start": "2026-06-26T00:00:00+08:00",
+                "window_end": "2026-06-27T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-26T00:00:00+08:00",
+                  "observed_end": "2026-06-26T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-27T00:00:00+08:00",
+                "end_time": "2026-06-28T00:00:00+08:00",
+                "window_start": "2026-06-27T00:00:00+08:00",
+                "window_end": "2026-06-28T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-27T00:00:00+08:00",
+                  "observed_end": "2026-06-27T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-28T00:00:00+08:00",
+                "end_time": "2026-06-29T00:00:00+08:00",
+                "window_start": "2026-06-28T00:00:00+08:00",
+                "window_end": "2026-06-29T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-28T00:00:00+08:00",
+                  "observed_end": "2026-06-28T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-29T00:00:00+08:00",
+                "end_time": "2026-06-30T00:00:00+08:00",
+                "window_start": "2026-06-29T00:00:00+08:00",
+                "window_end": "2026-06-30T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-29T00:00:00+08:00",
+                  "observed_end": "2026-06-29T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-06-30T00:00:00+08:00",
+                "end_time": "2026-07-01T00:00:00+08:00",
+                "window_start": "2026-06-30T00:00:00+08:00",
+                "window_end": "2026-07-01T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-06-30T00:00:00+08:00",
+                  "observed_end": "2026-06-30T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-01T00:00:00+08:00",
+                "end_time": "2026-07-02T00:00:00+08:00",
+                "window_start": "2026-07-01T00:00:00+08:00",
+                "window_end": "2026-07-02T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-01T00:00:00+08:00",
+                  "observed_end": "2026-07-01T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-02T00:00:00+08:00",
+                "end_time": "2026-07-03T00:00:00+08:00",
+                "window_start": "2026-07-02T00:00:00+08:00",
+                "window_end": "2026-07-03T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-02T00:00:00+08:00",
+                  "observed_end": "2026-07-02T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-03T00:00:00+08:00",
+                "end_time": "2026-07-04T00:00:00+08:00",
+                "window_start": "2026-07-03T00:00:00+08:00",
+                "window_end": "2026-07-04T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-03T00:00:00+08:00",
+                  "observed_end": "2026-07-03T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-04T00:00:00+08:00",
+                "end_time": "2026-07-05T00:00:00+08:00",
+                "window_start": "2026-07-04T00:00:00+08:00",
+                "window_end": "2026-07-05T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-04T00:00:00+08:00",
+                  "observed_end": "2026-07-04T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-05T00:00:00+08:00",
+                "end_time": "2026-07-06T00:00:00+08:00",
+                "window_start": "2026-07-05T00:00:00+08:00",
+                "window_end": "2026-07-06T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-05T00:00:00+08:00",
+                  "observed_end": "2026-07-05T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-06T00:00:00+08:00",
+                "end_time": "2026-07-07T00:00:00+08:00",
+                "window_start": "2026-07-06T00:00:00+08:00",
+                "window_end": "2026-07-07T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 0,
+                  "above_days": 0,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-06T00:00:00+08:00",
+                  "observed_end": "2026-07-06T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-07T00:00:00+08:00",
+                "end_time": "2026-07-08T00:00:00+08:00",
+                "window_start": "2026-07-07T00:00:00+08:00",
+                "window_end": "2026-07-08T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-07T00:00:00+08:00",
+                  "observed_end": "2026-07-07T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-08T00:00:00+08:00",
+                "end_time": "2026-07-09T00:00:00+08:00",
+                "window_start": "2026-07-08T00:00:00+08:00",
+                "window_end": "2026-07-09T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-08T00:00:00+08:00",
+                  "observed_end": "2026-07-08T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-09T00:00:00+08:00",
+                "end_time": "2026-07-10T00:00:00+08:00",
+                "window_start": "2026-07-09T00:00:00+08:00",
+                "window_end": "2026-07-10T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-09T00:00:00+08:00",
+                  "observed_end": "2026-07-09T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-10T00:00:00+08:00",
+                "end_time": "2026-07-11T00:00:00+08:00",
+                "window_start": "2026-07-10T00:00:00+08:00",
+                "window_end": "2026-07-11T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-10T00:00:00+08:00",
+                  "observed_end": "2026-07-10T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-11T00:00:00+08:00",
+                "end_time": "2026-07-12T00:00:00+08:00",
+                "window_start": "2026-07-11T00:00:00+08:00",
+                "window_end": "2026-07-12T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-11T00:00:00+08:00",
+                  "observed_end": "2026-07-11T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-12T00:00:00+08:00",
+                "end_time": "2026-07-13T00:00:00+08:00",
+                "window_start": "2026-07-12T00:00:00+08:00",
+                "window_end": "2026-07-13T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-12T00:00:00+08:00",
+                  "observed_end": "2026-07-12T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-13T00:00:00+08:00",
+                "end_time": "2026-07-14T00:00:00+08:00",
+                "window_start": "2026-07-13T00:00:00+08:00",
+                "window_end": "2026-07-14T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-13T00:00:00+08:00",
+                  "observed_end": "2026-07-13T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-14T00:00:00+08:00",
+                "end_time": "2026-07-15T00:00:00+08:00",
+                "window_start": "2026-07-14T00:00:00+08:00",
+                "window_end": "2026-07-15T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-14T00:00:00+08:00",
+                  "observed_end": "2026-07-14T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-15T00:00:00+08:00",
+                "end_time": "2026-07-16T00:00:00+08:00",
+                "window_start": "2026-07-15T00:00:00+08:00",
+                "window_end": "2026-07-16T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-15T00:00:00+08:00",
+                  "observed_end": "2026-07-15T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-16T00:00:00+08:00",
+                "end_time": "2026-07-17T00:00:00+08:00",
+                "window_start": "2026-07-16T00:00:00+08:00",
+                "window_end": "2026-07-17T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-16T00:00:00+08:00",
+                  "observed_end": "2026-07-16T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-17T00:00:00+08:00",
+                "end_time": "2026-07-18T00:00:00+08:00",
+                "window_start": "2026-07-17T00:00:00+08:00",
+                "window_end": "2026-07-18T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-17T00:00:00+08:00",
+                  "observed_end": "2026-07-17T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-18T00:00:00+08:00",
+                "end_time": "2026-07-19T00:00:00+08:00",
+                "window_start": "2026-07-18T00:00:00+08:00",
+                "window_end": "2026-07-19T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-18T00:00:00+08:00",
+                  "observed_end": "2026-07-18T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-19T00:00:00+08:00",
+                "end_time": "2026-07-20T00:00:00+08:00",
+                "window_start": "2026-07-19T00:00:00+08:00",
+                "window_end": "2026-07-20T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-19T00:00:00+08:00",
+                  "observed_end": "2026-07-19T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-20T00:00:00+08:00",
+                "end_time": "2026-07-21T00:00:00+08:00",
+                "window_start": "2026-07-20T00:00:00+08:00",
+                "window_end": "2026-07-21T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-20T00:00:00+08:00",
+                  "observed_end": "2026-07-20T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-21T00:00:00+08:00",
+                "end_time": "2026-07-22T00:00:00+08:00",
+                "window_start": "2026-07-21T00:00:00+08:00",
+                "window_end": "2026-07-22T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-21T00:00:00+08:00",
+                  "observed_end": "2026-07-21T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-22T00:00:00+08:00",
+                "end_time": "2026-07-23T00:00:00+08:00",
+                "window_start": "2026-07-22T00:00:00+08:00",
+                "window_end": "2026-07-23T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-22T00:00:00+08:00",
+                  "observed_end": "2026-07-22T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-23T00:00:00+08:00",
+                "end_time": "2026-07-24T00:00:00+08:00",
+                "window_start": "2026-07-23T00:00:00+08:00",
+                "window_end": "2026-07-24T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-23T00:00:00+08:00",
+                  "observed_end": "2026-07-23T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-24T00:00:00+08:00",
+                "end_time": "2026-07-25T00:00:00+08:00",
+                "window_start": "2026-07-24T00:00:00+08:00",
+                "window_end": "2026-07-25T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-24T00:00:00+08:00",
+                  "observed_end": "2026-07-24T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-25T00:00:00+08:00",
+                "end_time": "2026-07-26T00:00:00+08:00",
+                "window_start": "2026-07-25T00:00:00+08:00",
+                "window_end": "2026-07-26T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-25T00:00:00+08:00",
+                  "observed_end": "2026-07-25T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-26T00:00:00+08:00",
+                "end_time": "2026-07-27T00:00:00+08:00",
+                "window_start": "2026-07-26T00:00:00+08:00",
+                "window_end": "2026-07-27T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-26T00:00:00+08:00",
+                  "observed_end": "2026-07-26T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-27T00:00:00+08:00",
+                "end_time": "2026-07-28T00:00:00+08:00",
+                "window_start": "2026-07-27T00:00:00+08:00",
+                "window_end": "2026-07-28T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-27T00:00:00+08:00",
+                  "observed_end": "2026-07-27T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-28T00:00:00+08:00",
+                "end_time": "2026-07-29T00:00:00+08:00",
+                "window_start": "2026-07-28T00:00:00+08:00",
+                "window_end": "2026-07-29T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-28T00:00:00+08:00",
+                  "observed_end": "2026-07-28T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-29T00:00:00+08:00",
+                "end_time": "2026-07-30T00:00:00+08:00",
+                "window_start": "2026-07-29T00:00:00+08:00",
+                "window_end": "2026-07-30T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-29T00:00:00+08:00",
+                  "observed_end": "2026-07-29T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-30T00:00:00+08:00",
+                "end_time": "2026-07-31T00:00:00+08:00",
+                "window_start": "2026-07-30T00:00:00+08:00",
+                "window_end": "2026-07-31T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-30T00:00:00+08:00",
+                  "observed_end": "2026-07-30T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-07-31T00:00:00+08:00",
+                "end_time": "2026-08-01T00:00:00+08:00",
+                "window_start": "2026-07-31T00:00:00+08:00",
+                "window_end": "2026-08-01T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-07-31T00:00:00+08:00",
+                  "observed_end": "2026-07-31T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-01T00:00:00+08:00",
+                "end_time": "2026-08-02T00:00:00+08:00",
+                "window_start": "2026-08-01T00:00:00+08:00",
+                "window_end": "2026-08-02T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-01T00:00:00+08:00",
+                  "observed_end": "2026-08-01T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-02T00:00:00+08:00",
+                "end_time": "2026-08-03T00:00:00+08:00",
+                "window_start": "2026-08-02T00:00:00+08:00",
+                "window_end": "2026-08-03T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-02T00:00:00+08:00",
+                  "observed_end": "2026-08-02T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-03T00:00:00+08:00",
+                "end_time": "2026-08-04T00:00:00+08:00",
+                "window_start": "2026-08-03T00:00:00+08:00",
+                "window_end": "2026-08-04T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-03T00:00:00+08:00",
+                  "observed_end": "2026-08-03T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-04T00:00:00+08:00",
+                "end_time": "2026-08-05T00:00:00+08:00",
+                "window_start": "2026-08-04T00:00:00+08:00",
+                "window_end": "2026-08-05T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-04T00:00:00+08:00",
+                  "observed_end": "2026-08-04T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-05T00:00:00+08:00",
+                "end_time": "2026-08-06T00:00:00+08:00",
+                "window_start": "2026-08-05T00:00:00+08:00",
+                "window_end": "2026-08-06T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-05T00:00:00+08:00",
+                  "observed_end": "2026-08-05T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-06T00:00:00+08:00",
+                "end_time": "2026-08-07T00:00:00+08:00",
+                "window_start": "2026-08-06T00:00:00+08:00",
+                "window_end": "2026-08-07T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-06T00:00:00+08:00",
+                  "observed_end": "2026-08-06T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-07T00:00:00+08:00",
+                "end_time": "2026-08-08T00:00:00+08:00",
+                "window_start": "2026-08-07T00:00:00+08:00",
+                "window_end": "2026-08-08T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-07T00:00:00+08:00",
+                  "observed_end": "2026-08-07T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-08T00:00:00+08:00",
+                "end_time": "2026-08-09T00:00:00+08:00",
+                "window_start": "2026-08-08T00:00:00+08:00",
+                "window_end": "2026-08-09T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-08T00:00:00+08:00",
+                  "observed_end": "2026-08-08T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-09T00:00:00+08:00",
+                "end_time": "2026-08-10T00:00:00+08:00",
+                "window_start": "2026-08-09T00:00:00+08:00",
+                "window_end": "2026-08-10T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-09T00:00:00+08:00",
+                  "observed_end": "2026-08-09T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-10T00:00:00+08:00",
+                "end_time": "2026-08-11T00:00:00+08:00",
+                "window_start": "2026-08-10T00:00:00+08:00",
+                "window_end": "2026-08-11T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 0,
+                  "above_days": 0,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-10T00:00:00+08:00",
+                  "observed_end": "2026-08-10T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-11T00:00:00+08:00",
+                "end_time": "2026-08-12T00:00:00+08:00",
+                "window_start": "2026-08-11T00:00:00+08:00",
+                "window_end": "2026-08-12T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-11T00:00:00+08:00",
+                  "observed_end": "2026-08-11T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-12T00:00:00+08:00",
+                "end_time": "2026-08-13T00:00:00+08:00",
+                "window_start": "2026-08-12T00:00:00+08:00",
+                "window_end": "2026-08-13T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-12T00:00:00+08:00",
+                  "observed_end": "2026-08-12T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-13T00:00:00+08:00",
+                "end_time": "2026-08-14T00:00:00+08:00",
+                "window_start": "2026-08-13T00:00:00+08:00",
+                "window_end": "2026-08-14T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-13T00:00:00+08:00",
+                  "observed_end": "2026-08-13T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-14T00:00:00+08:00",
+                "end_time": "2026-08-15T00:00:00+08:00",
+                "window_start": "2026-08-14T00:00:00+08:00",
+                "window_end": "2026-08-15T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-14T00:00:00+08:00",
+                  "observed_end": "2026-08-14T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-15T00:00:00+08:00",
+                "end_time": "2026-08-16T00:00:00+08:00",
+                "window_start": "2026-08-15T00:00:00+08:00",
+                "window_end": "2026-08-16T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-15T00:00:00+08:00",
+                  "observed_end": "2026-08-15T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-16T00:00:00+08:00",
+                "end_time": "2026-08-17T00:00:00+08:00",
+                "window_start": "2026-08-16T00:00:00+08:00",
+                "window_end": "2026-08-17T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-16T00:00:00+08:00",
+                  "observed_end": "2026-08-16T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-17T00:00:00+08:00",
+                "end_time": "2026-08-18T00:00:00+08:00",
+                "window_start": "2026-08-17T00:00:00+08:00",
+                "window_end": "2026-08-18T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-17T00:00:00+08:00",
+                  "observed_end": "2026-08-17T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-18T00:00:00+08:00",
+                "end_time": "2026-08-19T00:00:00+08:00",
+                "window_start": "2026-08-18T00:00:00+08:00",
+                "window_end": "2026-08-19T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-18T00:00:00+08:00",
+                  "observed_end": "2026-08-18T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-19T00:00:00+08:00",
+                "end_time": "2026-08-20T00:00:00+08:00",
+                "window_start": "2026-08-19T00:00:00+08:00",
+                "window_end": "2026-08-20T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-19T00:00:00+08:00",
+                  "observed_end": "2026-08-19T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-20T00:00:00+08:00",
+                "end_time": "2026-08-21T00:00:00+08:00",
+                "window_start": "2026-08-20T00:00:00+08:00",
+                "window_end": "2026-08-21T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-20T00:00:00+08:00",
+                  "observed_end": "2026-08-20T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-21T00:00:00+08:00",
+                "end_time": "2026-08-22T00:00:00+08:00",
+                "window_start": "2026-08-21T00:00:00+08:00",
+                "window_end": "2026-08-22T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-21T00:00:00+08:00",
+                  "observed_end": "2026-08-21T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-22T00:00:00+08:00",
+                "end_time": "2026-08-23T00:00:00+08:00",
+                "window_start": "2026-08-22T00:00:00+08:00",
+                "window_end": "2026-08-23T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-22T00:00:00+08:00",
+                  "observed_end": "2026-08-22T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-23T00:00:00+08:00",
+                "end_time": "2026-08-24T00:00:00+08:00",
+                "window_start": "2026-08-23T00:00:00+08:00",
+                "window_end": "2026-08-24T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-23T00:00:00+08:00",
+                  "observed_end": "2026-08-23T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-24T00:00:00+08:00",
+                "end_time": "2026-08-25T00:00:00+08:00",
+                "window_start": "2026-08-24T00:00:00+08:00",
+                "window_end": "2026-08-25T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-24T00:00:00+08:00",
+                  "observed_end": "2026-08-24T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-25T00:00:00+08:00",
+                "end_time": "2026-08-26T00:00:00+08:00",
+                "window_start": "2026-08-25T00:00:00+08:00",
+                "window_end": "2026-08-26T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-25T00:00:00+08:00",
+                  "observed_end": "2026-08-25T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-26T00:00:00+08:00",
+                "end_time": "2026-08-27T00:00:00+08:00",
+                "window_start": "2026-08-26T00:00:00+08:00",
+                "window_end": "2026-08-27T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-26T00:00:00+08:00",
+                  "observed_end": "2026-08-26T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-27T00:00:00+08:00",
+                "end_time": "2026-08-28T00:00:00+08:00",
+                "window_start": "2026-08-27T00:00:00+08:00",
+                "window_end": "2026-08-28T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-27T00:00:00+08:00",
+                  "observed_end": "2026-08-27T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-28T00:00:00+08:00",
+                "end_time": "2026-08-29T00:00:00+08:00",
+                "window_start": "2026-08-28T00:00:00+08:00",
+                "window_end": "2026-08-29T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-28T00:00:00+08:00",
+                  "observed_end": "2026-08-28T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-29T00:00:00+08:00",
+                "end_time": "2026-08-30T00:00:00+08:00",
+                "window_start": "2026-08-29T00:00:00+08:00",
+                "window_end": "2026-08-30T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-29T00:00:00+08:00",
+                  "observed_end": "2026-08-29T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-30T00:00:00+08:00",
+                "end_time": "2026-08-31T00:00:00+08:00",
+                "window_start": "2026-08-30T00:00:00+08:00",
+                "window_end": "2026-08-31T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 2,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-30T00:00:00+08:00",
+                  "observed_end": "2026-08-30T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2026-08-31T00:00:00+08:00",
+                "end_time": "2026-09-01T00:00:00+08:00",
+                "window_start": "2026-08-31T00:00:00+08:00",
+                "window_end": "2026-09-01T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 1,
+                  "above_days": 1,
+                  "count": 96
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 96,
+                  "received_points": 96,
+                  "valid_points": 96,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2026-08-31T00:00:00+08:00",
+                  "observed_end": "2026-08-31T23:45:00+08:00",
+                  "coverage": "complete"
+                }
+              }
+            ]
+          },
+          "gaps": [],
+          "provenance": {
+            "request_id": "5bd06070-2709-471d-9168-a7e5830b899a",
+            "queried_at": "2026-10-21T23:48:41.646678+08:00",
+            "data_ref": "sim.national.load",
+            "object_name": "全国合成范围",
+            "indicator": "用电负荷",
+            "unit": "MW",
+            "origin": "synthetic",
+            "metadata_source": "deterministic synthetic fixture; not actual national grid data",
+            "source_group": null,
+            "data_revision": "agent-fixture-v1",
+            "service": "configured_local_source",
+            "source_id": null,
+            "source_selection": "provider_default_or_local",
+            "start_time": "2026-06-01T00:00:00+08:00",
+            "end_time": "2026-09-01T00:00:00+08:00",
+            "served_from_cache": true,
+            "source_query_ids": [
+              "0c4cc38a-dab2-49e3-8b72-9aac6b9fcbbe"
+            ],
+            "source_query_id": "0c4cc38a-dab2-49e3-8b72-9aac6b9fcbbe",
+            "source_queried_at": "2026-10-21T23:47:23.086865+08:00"
+          },
+          "calculation": {
+            "operation": "statistics",
+            "location": "gateway",
+            "input_step_minutes": 15,
+            "basis": "source_samples",
+            "mean_definition": "arithmetic mean of valid source samples",
+            "extrema_ties": "earliest occurrence",
+            "threshold_definition": "strictly greater; above_days counts distinct local dates",
+            "interval": "[start_time, end_time)",
+            "expected_points": 8832,
+            "received_points": 8832,
+            "valid_points": 8832,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2026-06-01T00:00:00+08:00",
+            "observed_end": "2026-08-31T23:45:00+08:00",
+            "coverage": "complete",
+            "statistics": [
+              "above_count",
+              "above_days",
+              "count"
+            ],
+            "threshold": 10400.0,
+            "resolution": "day",
+            "cache_hit": true,
+            "cache": {
+              "mode": "use",
+              "hit": true,
+              "status": "hit",
+              "storage": "sqlite",
+              "granularity": "month",
+              "reused_months": 3,
+              "fetched_intervals": 0,
+              "months": [
+                {
+                  "month": "2026-06",
+                  "window_start": "2026-06-01T00:00:00+08:00",
+                  "window_end": "2026-07-01T00:00:00+08:00",
+                  "reused": true,
+                  "fetched_intervals": 0,
+                  "stored": true
+                },
+                {
+                  "month": "2026-07",
+                  "window_start": "2026-07-01T00:00:00+08:00",
+                  "window_end": "2026-08-01T00:00:00+08:00",
+                  "reused": true,
+                  "fetched_intervals": 0,
+                  "stored": true
+                },
+                {
+                  "month": "2026-08",
+                  "window_start": "2026-08-01T00:00:00+08:00",
+                  "window_end": "2026-09-01T00:00:00+08:00",
+                  "reused": true,
+                  "fetched_intervals": 0,
+                  "stored": true
+                }
+              ],
+              "age_seconds": 78.627197,
+              "ttl_seconds": 31536000,
+              "expires_at": "2027-10-21T23:47:23.086865+08:00"
+            }
+          }
+        }
+      }
+    ],
+    "gaps": [],
+    "provenance": {
+      "request_id": "a8780577-7505-4dba-af51-44328936b3a2",
+      "queried_at": "2026-10-21T23:48:41.714084+08:00"
+    },
+    "calculation": {
+      "operation": "batch_statistics",
+      "query_count": 1,
+      "expected_scan_points": 8832,
+      "cache_mode": "use",
+      "cache_hits": 1
+    }
+  },
+  "isError": false
+}

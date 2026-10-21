@@ -1,0 +1,89 @@
+{
+  "question": "今夏全国用电情况分析",
+  "actor": "Codex acts as the analysis agent; transport/discovery performed by local MCP client",
+  "analysis_window_assumption": {
+    "start": "2026-06-01T00:00:00+08:00",
+    "end": "2026-09-01T00:00:00+08:00",
+    "basis": "Explicit demonstration assumption, not a gateway-defined season"
+  },
+  "scope": "全国合成范围; two fictional provinces; never actual national grid",
+  "discovery_evidence": [
+    "source-discovery.json",
+    "synthetic-discovery.json"
+  ],
+  "selected": [
+    {
+      "data_ref": "sim.national.load",
+      "reason": "Exact synthetic scope, load definition and MW confirmed; min/max/mean/count available"
+    },
+    {
+      "data_ref": "sim.national.energy",
+      "reason": "Same synthetic scope, consumption energy, additive 15-minute MWh buckets confirmed; sum available"
+    }
+  ],
+  "excluded": [
+    {
+      "data_ref": "sim.other.load",
+      "reason": "Different object scope and GW unit; no implicit substitution/conversion"
+    },
+    {
+      "data_ref": "sim.unknown.load",
+      "reason": "Unconfirmed metadata; only queried separately for failure-behaviour validation"
+    },
+    {
+      "data_ref": "sim.generation.energy",
+      "reason": "Generation energy does not answer consumption energy demand"
+    }
+  ],
+  "requests": [
+    {
+      "index": 0,
+      "purpose": "current load daily shape and period overview"
+    },
+    {
+      "index": 1,
+      "purpose": "same-season prior-year load baseline"
+    },
+    {
+      "index": 2,
+      "purpose": "current additive daily and period consumption energy"
+    },
+    {
+      "index": 3,
+      "purpose": "same-season prior-year consumption energy"
+    },
+    {
+      "index": 4,
+      "purpose": "province A peak timing"
+    },
+    {
+      "index": 5,
+      "purpose": "province B peak timing"
+    },
+    {
+      "index": 6,
+      "purpose": "test incomplete multi-year baseline; do not assert all-history record"
+    },
+    {
+      "index": 7,
+      "purpose": "missing historical period"
+    },
+    {
+      "index": 8,
+      "purpose": "partial-data behaviour"
+    },
+    {
+      "index": 9,
+      "purpose": "unconfirmed metadata behaviour"
+    },
+    {
+      "index": 10,
+      "purpose": "source failure behaviour"
+    }
+  ],
+  "follow_up": "Read prior-season maximum first; derive a threshold and bounded raw-series requests from actual MCP outputs and discovered limits.",
+  "chart_follow_up": {
+    "arguments": "chart-requests.json",
+    "reason": "Monthly additive energy and aligned prior daily peaks were needed for charts; month/day capabilities were discovered before requesting them."
+  }
+}

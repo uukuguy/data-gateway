@@ -1,0 +1,33 @@
+{
+  "analysis": {
+    "audience": "电网业务人员",
+    "scope": null,
+    "period": null,
+    "comparison": null,
+    "focus": [
+      "负荷变化",
+      "用电量及同口径比较"
+    ]
+  },
+  "data": {
+    "allow_synthetic": true,
+    "cache_mode": "use",
+    "missing_data": "保留可用结果，明确缺口；不补造数据或把失败解释为零"
+  },
+  "delivery": {
+    "format": "html",
+    "length": "standard",
+    "language": "zh-CN",
+    "required_sections": [
+      "核心结论",
+      "数据分析",
+      "依据与局限"
+    ]
+  },
+  "presentation": {
+    "theme": "editorial",
+    "charts": true,
+    "offline": true
+  },
+  "additional_instructions": "本预设用于合成数据演练，必须显著标明合成范围。单文件HTML包含与问题有关的图表；内容由实际发现与数据决定。不要套用固定迎峰度夏步骤。"
+}
