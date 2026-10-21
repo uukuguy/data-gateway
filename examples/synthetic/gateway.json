@@ -1,0 +1,65 @@
+{
+  "measurement": {
+    "mode": "disabled"
+  },
+  "datasets": [
+    {
+      "id": "demo.load",
+      "object_name": "合成测试电网",
+      "indicator": "用电负荷",
+      "aliases": [
+        "负荷"
+      ],
+      "unit": "MW",
+      "value_kind": "power",
+      "semantics_confirmed": true,
+      "step_minutes": 15,
+      "backend": "local",
+      "origin": "synthetic",
+      "path": "load.json"
+    },
+    {
+      "id": "demo.energy",
+      "object_name": "合成测试电网",
+      "indicator": "用电量",
+      "unit": "MWh",
+      "value_kind": "energy",
+      "semantics_confirmed": true,
+      "step_minutes": 15,
+      "backend": "local",
+      "origin": "synthetic",
+      "path": "energy.json"
+    },
+    {
+      "id": "demo.fault",
+      "kind": "records",
+      "object_name": "合成测试电网",
+      "indicator": "故障记录",
+      "record_type": "fault",
+      "backend": "local",
+      "origin": "synthetic",
+      "path": "records.json",
+      "semantics_confirmed": true
+    },
+    {
+      "id": "demo.network",
+      "kind": "snapshot",
+      "object_name": "合成测试电网",
+      "indicator": "模型快照",
+      "backend": "local",
+      "origin": "synthetic",
+      "path": "snapshots.json",
+      "semantics_confirmed": true
+    },
+    {
+      "id": "demo.docs",
+      "kind": "documents",
+      "object_name": "合成测试电网",
+      "indicator": "文档证据",
+      "backend": "local",
+      "origin": "synthetic",
+      "path": "documents.json",
+      "semantics_confirmed": true
+    }
+  ]
+}

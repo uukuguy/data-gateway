@@ -1,0 +1,334 @@
+{
+  "measurement": {
+    "mode": "dubbo_diagnostic",
+    "host": "192.168.40.232",
+    "port": 2030,
+    "group": "sh.BDP.epria.v2.ConMeasureHis",
+    "timeout_seconds": 20
+  },
+  "limits": {
+    "chunk_days": 7,
+    "max_output_points": 5000,
+    "max_scan_points": 6000000,
+    "max_query_seconds": 120,
+    "cache_ttl_seconds": 31536000,
+    "cache_entries": 64,
+    "cache_max_bytes": 16777216,
+    "max_batch_queries": 32,
+    "cache_path": ".cache/statistics.sqlite3"
+  },
+  "datasets": [
+    {
+      "id": "epri.sample",
+      "kind": "timeseries",
+      "object_name": "电网对象0101110000（名称未确认）",
+      "indicator": "量测11012001（业务含义未确认）",
+      "definition": "同事2026-10-16曾查询2021-01-05 00:00至01:00得到五点；不是当前在线证明，不假定其为负荷。",
+      "aliases": [
+        "电科院样本",
+        "历史样本"
+      ],
+      "backend": "measurement",
+      "unit": null,
+      "semantics_confirmed": false,
+      "object_id": "0101110000",
+      "measurement_id": "11012001",
+      "source_id": "0021110000",
+      "interval_minutes": 1,
+      "step_minutes": 15,
+      "data_type": 0,
+      "service_group": "sh.BDP.epria.v2.ConMeasureHis"
+    },
+    {
+      "id": "grid.load",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "用电负荷",
+      "definition": "目标电网的源采样负荷；对象、单位及范围待数据侧映射。",
+      "backend": "unavailable",
+      "value_kind": "power",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "grid.generation_energy",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "发电量",
+      "definition": "需确认时间桶电量及单位，不将功率均值直接累计。",
+      "backend": "unavailable",
+      "value_kind": "energy",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "grid.consumption_energy",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "用电量",
+      "definition": "与发电量分别定义；统计口径、单位及可加性需确认。",
+      "backend": "unavailable",
+      "value_kind": "energy",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "grid.wind_output",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "风电出力",
+      "definition": "目标范围内风电同步出力。",
+      "backend": "unavailable",
+      "value_kind": "power",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "grid.renewable_output",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "新能源出力",
+      "definition": "风光及其他新能源范围需明确，避免重复汇总。",
+      "backend": "unavailable",
+      "value_kind": "power",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "grid.generation_output",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "发电出力",
+      "definition": "实际发电出力，不等同于可调发电能力。",
+      "backend": "unavailable",
+      "value_kind": "power",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "grid.import_power",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "受入功率",
+      "definition": "目标区域的净/总受入定义及正负方向需确认。",
+      "backend": "unavailable",
+      "value_kind": "power",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "channel.power",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "通道输送功率",
+      "definition": "直流、联络线或断面实际功率，区别于运行限额。",
+      "backend": "unavailable",
+      "value_kind": "power",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "weather.temperature",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "气温",
+      "definition": "站点温度、区域平均权重及历史基准待映射。",
+      "backend": "unavailable",
+      "value_kind": "temperature",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "weather.precipitation",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "降水量",
+      "definition": "需明确采样/累计周期及空间范围。",
+      "backend": "unavailable",
+      "value_kind": "other",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "grid.cooling_load",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "降温负荷",
+      "definition": "如数据侧已有定义可映射；否则应用用负荷和气象估算。",
+      "backend": "unavailable",
+      "value_kind": "power",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "grid.available_supply",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "可用供电能力",
+      "definition": "有效时点的可用能力，不能由实际发电功率替代。",
+      "backend": "unavailable",
+      "value_kind": "capacity",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "grid.unit_status",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "机组开停状态",
+      "definition": "按状态与额定容量组合开机容量，不从功率下降推断停机。",
+      "backend": "unavailable",
+      "value_kind": "other",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "hydrology.inflow",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "水文来水",
+      "definition": "用于应用侧还原与情景分析的基础水文输入。",
+      "backend": "unavailable",
+      "value_kind": "other",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "fuel.availability",
+      "kind": "timeseries",
+      "object_name": "待映射业务对象",
+      "indicator": "燃料可用情况",
+      "definition": "缺煤及库存等基础数据，单位随指标声明。",
+      "backend": "unavailable",
+      "value_kind": "other",
+      "semantics_confirmed": false
+    },
+    {
+      "id": "records.fault",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "故障事件",
+      "record_type": "fault",
+      "backend": "unavailable"
+    },
+    {
+      "id": "records.disaster",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "灾害事件",
+      "record_type": "disaster",
+      "backend": "unavailable"
+    },
+    {
+      "id": "records.maintenance",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "检修",
+      "record_type": "maintenance",
+      "backend": "unavailable"
+    },
+    {
+      "id": "records.risk",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "风险",
+      "record_type": "risk",
+      "backend": "unavailable"
+    },
+    {
+      "id": "records.demand_response",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "需求响应执行",
+      "record_type": "demand_response",
+      "backend": "unavailable"
+    },
+    {
+      "id": "records.capacity",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "装机与设备容量",
+      "record_type": "capacity",
+      "backend": "unavailable"
+    },
+    {
+      "id": "records.project",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "项目投产",
+      "record_type": "project",
+      "backend": "unavailable"
+    },
+    {
+      "id": "records.plan",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "计划",
+      "record_type": "plan",
+      "backend": "unavailable"
+    },
+    {
+      "id": "records.forecast",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "预测版本",
+      "record_type": "forecast",
+      "backend": "unavailable"
+    },
+    {
+      "id": "records.constraint",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "运行限额",
+      "record_type": "constraint",
+      "backend": "unavailable"
+    },
+    {
+      "id": "records.operation",
+      "kind": "records",
+      "object_name": "待映射业务对象",
+      "indicator": "调度措施",
+      "record_type": "operation",
+      "backend": "unavailable"
+    },
+    {
+      "id": "network.snapshot",
+      "kind": "snapshot",
+      "object_name": "待映射业务对象",
+      "indicator": "网络拓扑及通道约束",
+      "backend": "unavailable"
+    },
+    {
+      "id": "documents.evidence",
+      "kind": "documents",
+      "object_name": "待映射业务对象",
+      "indicator": "规程报告与依据",
+      "backend": "unavailable"
+    },
+    {
+      "id": "equipment.generator_power",
+      "kind": "timeseries",
+      "object_name": "待映射发电机",
+      "indicator": "发电机有功功率",
+      "definition": "单台发电机有功功率；设备清单、单位及厂站关系须核准，不能直接等同全网发电出力或可用容量。",
+      "backend": "unavailable",
+      "value_kind": "power",
+      "semantics_confirmed": false,
+      "service": "dcloud.bigdata.measure.DevMeasureHis",
+      "service_group": "sh.BDP.epria.v2.DevMeasureHis",
+      "method": "GeneratorDevMeasure"
+    },
+    {
+      "id": "equipment.acline_power",
+      "kind": "timeseries",
+      "object_name": "待映射交流线段或线端",
+      "indicator": "交流线路有功功率",
+      "definition": "按源端约定的线段或线端ID查询；方向、量测侧和单位须核准，不传厂站编码。",
+      "backend": "unavailable",
+      "value_kind": "power",
+      "semantics_confirmed": false,
+      "service": "dcloud.bigdata.measure.DevMeasureHis",
+      "service_group": "sh.BDP.epria.v2.DevMeasureHis",
+      "method": "AclineDevMeasure"
+    },
+    {
+      "id": "equipment.bus_voltage",
+      "kind": "timeseries",
+      "object_name": "待映射母线",
+      "indicator": "母线电压",
+      "definition": "母线量测电压；电压等级、厂站关系、单位及指标编码须核准。",
+      "backend": "unavailable",
+      "value_kind": "other",
+      "semantics_confirmed": false,
+      "service": "dcloud.bigdata.measure.DevMeasureHis",
+      "service_group": "sh.BDP.epria.v2.DevMeasureHis",
+      "method": "BusbarDevMeasure"
+    }
+  ]
+}

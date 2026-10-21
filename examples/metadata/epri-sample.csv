@@ -1,0 +1,2 @@
+﻿data_ref,template_ref,object_name,indicator,definition,station_id,object_id,measurement_id,source_id,unit,interval_minutes,step_minutes,data_type,semantics_confirmed,metadata_source
+epri.sample,epri.sample,电网对象0101110000（名称未确认）,量测11012001（业务含义未确认）,同事2026-10-16曾查询2021-01-05 00:00至01:00得到五点；不是当前在线证明，不假定其为负荷。,,0101110000,11012001,0021110000,,1,15,0,false,data/epri_data/大数据平台-量测数据服务说明文档.doc：代理调用示例；名称单位尚未核准

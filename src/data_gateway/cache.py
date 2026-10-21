@@ -1,0 +1,136 @@
+"""Persistent, capacity-bounded LRU cache with optional expiry and bounded operation locks."""
+from collections import OrderedDict
+from contextlib import closing, contextmanager
+import copy
+import json
+import logging
+from pathlib import Path
+import sqlite3
+import threading
+import time
+
+
+LOG = logging.getLogger('data_gateway')
+
+
+class ResultCache:
+    def __init__(self, path=None):
+        self.path = Path(path) if path is not None else None
+        self.entries = OrderedDict()
+        self.operation_locks = [threading.Lock() for _ in range(64)]
+        self.bytes = 0
+        self.lock = threading.Lock()
+
+    @property
+    def storage(self):
+        return 'sqlite' if self.path is not None else 'memory'
+
+    @contextmanager
+    def _database(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.path, timeout=5)) as connection:
+            connection.execute('PRAGMA auto_vacuum=FULL')
+            connection.execute('PRAGMA journal_mode=WAL')
+            connection.execute('''CREATE TABLE IF NOT EXISTS results (
+                key TEXT PRIMARY KEY, created REAL NOT NULL, ttl REAL,
+                accessed INTEGER NOT NULL, size INTEGER NOT NULL, payload TEXT NOT NULL)''')
+            with connection:
+                connection.execute('BEGIN IMMEDIATE')
+                yield connection
+
+    def _fallback(self, error):
+        LOG.warning('Persistent statistics cache unavailable (%s); using bounded memory cache', type(error).__name__)
+        self.path = None
+
+    @staticmethod
+    def _trim_database(db, now, entries, max_bytes):
+        db.execute('DELETE FROM results WHERE ttl IS NOT NULL AND created + ttl <= ?', (now,))
+        while True:
+            count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(size),0) FROM results').fetchone()
+            if count <= entries and size <= max_bytes:
+                break
+            db.execute('DELETE FROM results WHERE key=(SELECT key FROM results ORDER BY accessed, key LIMIT 1)')
+
+    def _remove(self, key):
+        if self.path is not None:
+            try:
+                with self._database() as db:
+                    db.execute('DELETE FROM results WHERE key=?', (key,))
+                return
+            except (OSError, sqlite3.Error) as error:
+                self._fallback(error)
+        entry = self.entries.pop(key, None)
+        if entry:
+            self.bytes -= entry[3]
+
+    def _read(self, key, entries, max_bytes):
+        now = time.time()
+        if self.path is not None:
+            try:
+                with self._database() as db:
+                    self._trim_database(db, now, entries, max_bytes)
+                    row = db.execute('SELECT created, ttl, payload FROM results WHERE key=?', (key,)).fetchone()
+                    if row:
+                        value = json.loads(row[2])
+                        db.execute('UPDATE results SET accessed=(SELECT COALESCE(MAX(accessed),0)+1 FROM results) WHERE key=?', (key,))
+                        return value, max(0.0, now - row[0]), row[1]
+                return None
+            except (OSError, sqlite3.Error, ValueError) as error:
+                self._fallback(error)
+        for candidate, entry in list(self.entries.items()):
+            if entry[1] is not None and now - entry[0] >= entry[1]:
+                self._remove(candidate)
+        while len(self.entries) > entries or self.bytes > max_bytes:
+            self._remove(next(iter(self.entries)))
+        cached = self.entries.get(key)
+        if cached:
+            self.entries.move_to_end(key)
+            return copy.deepcopy(cached[2]), max(0.0, now - cached[0]), cached[1]
+        return None
+
+    def _set_ttl(self, key, ttl):
+        if self.path is not None:
+            try:
+                with self._database() as db:
+                    db.execute('UPDATE results SET ttl=? WHERE key=?', (ttl, key))
+                return
+            except (OSError, sqlite3.Error) as error:
+                self._fallback(error)
+        cached = self.entries.get(key)
+        if cached:
+            self.entries[key] = (cached[0], ttl, cached[2], cached[3])
+
+    def _store(self, key, value, ttl, entries, max_bytes):
+        payload = json.dumps(value, ensure_ascii=False, allow_nan=False)
+        size = len(payload.encode('utf-8'))
+        if (ttl is not None and ttl <= 0) or size > max_bytes:
+            return False
+        now = time.time()
+        if self.path is not None:
+            try:
+                with self._database() as db:
+                    db.execute('DELETE FROM results WHERE key=?', (key,))
+                    self._trim_database(db, now, entries - 1, max_bytes - size)
+                    sequence = db.execute('SELECT COALESCE(MAX(accessed),0)+1 FROM results').fetchone()[0]
+                    db.execute('INSERT INTO results VALUES(?,?,?,?,?,?)', (key, now, ttl, sequence, size, payload))
+                return True
+            except (OSError, sqlite3.Error) as error:
+                self._fallback(error)
+        self._remove(key)
+        self.entries[key] = (now, ttl, copy.deepcopy(value), size)
+        self.bytes += size
+        while len(self.entries) > entries or self.bytes > max_bytes:
+            self._remove(next(iter(self.entries)))
+        return True
+
+    def info(self):
+        with self.lock:
+            if self.path is not None:
+                try:
+                    with self._database() as db:
+                        count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(size),0) FROM results').fetchone()
+                    return {'storage': 'sqlite', 'entries': count, 'bytes': size}
+                except (OSError, sqlite3.Error) as error:
+                    self._fallback(error)
+            return {'storage': 'memory', 'entries': len(self.entries), 'bytes': self.bytes}
+

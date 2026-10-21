@@ -1,0 +1,10 @@
+{
+  "label": "真实研发网历史样本 MCP 贯通验证",
+  "gateway_config": "../../config/gateway.epri.json",
+  "data_ref": "epri.sample",
+  "object_name": "电网对象0101110000（名称未确认）",
+  "start_time": "2021-01-05T00:00:00+08:00",
+  "end_time": "2021-01-05T01:15:00+08:00",
+  "record_type": "fault",
+  "document_query": "电网"
+}

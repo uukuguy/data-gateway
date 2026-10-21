@@ -1,0 +1,30 @@
+{
+  "measurement": {
+    "mode": "dubbo_diagnostic",
+    "host": "192.168.40.232",
+    "port": 2030,
+    "group": "sh.BDP.epria.v2.DevMeasureHis",
+    "timeout_seconds": 5
+  },
+  "datasets": [
+    {
+      "id": "epri.device_probe",
+      "kind": "timeseries",
+      "object_name": "文档母线对象1301010000（名称未确认）",
+      "indicator": "量测11022001（含义与单位未核准）",
+      "definition": "使用说明书母线特征值示例的编码转为量测请求，仅验证服务响应；不推定该环境有此指标数据。",
+      "backend": "measurement",
+      "semantics_confirmed": false,
+      "object_id": "1301010000",
+      "measurement_id": "11022001",
+      "source_id": "0021990100",
+      "interval_minutes": 1,
+      "step_minutes": 5,
+      "data_type": 0,
+      "service": "dcloud.bigdata.measure.DevMeasureHis",
+      "service_group": "sh.BDP.epria.v2.DevMeasureHis",
+      "method": "BusbarDevMeasure",
+      "metadata_source": "data/epri_data/量测数据服务-使用说明书.docx：母线特征值示例，仅复用编码，未核准业务含义"
+    }
+  ]
+}

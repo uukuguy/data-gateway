@@ -1,0 +1,24 @@
+[
+  {
+    "id": "synthetic-network-v1",
+    "object_name": "合成测试电网",
+    "valid_from": "2024-01-01T00:00:00+08:00",
+    "valid_to": "2025-01-01T00:00:00+08:00",
+    "nodes": [
+      {
+        "id": "synthetic-A"
+      },
+      {
+        "id": "synthetic-B"
+      }
+    ],
+    "edges": [
+      {
+        "id": "synthetic-line",
+        "from": "synthetic-A",
+        "to": "synthetic-B"
+      }
+    ],
+    "constraints": []
+  }
+]

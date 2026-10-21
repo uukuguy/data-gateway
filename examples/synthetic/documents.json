@@ -1,0 +1,10 @@
+[
+  {
+    "id": "synthetic-doc-1",
+    "object_name": "合成测试电网",
+    "title": "合成测试保供说明",
+    "text": "此文档用于测试保供证据检索，不是实际运行记录。",
+    "source": "synthetic://document/1",
+    "locator": "第1段"
+  }
+]

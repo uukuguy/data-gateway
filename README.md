@@ -1,0 +1,276 @@
+# 电网运行数据网关
+
+Python MCP 数据网关，面向电网智能体提供数据发现、运行时序、区间统计、业务记录、网络快照和文档证据。数据侧维护对象、指标和源服务；网关维护数据语义和通用计算；应用侧负责迎峰度夏等专题编排、比较和报告。
+
+两份报告第一部分的 **44 组问句**都纳入[覆盖矩阵](docs/coverage/迎峰度夏覆盖扫描.md)。工具可用与数据可得分别记录，尚未接入的数据返回 `unavailable`。
+
+**当前验证：** 2026-10-21 已通过真正的 MCP 客户端访问研发网 `192.168.40.232:2030`，返回历史五点；同窗口统计读取 75 个一分钟点。[联调证据](docs/evidence/2026-10-21-epri-mcp.json)。该指标名称与单位尚未确认，结果为 `partial`；不能据此生成真实负荷结论或宣称整个迎峰度夏报告已贯通。
+
+当前研发网未连接，本次统计增强按离线场景验证；此前真实联调记录保留为历史证据。
+
+## 运行
+
+需要 Python 3.12+ 和 uv。在仓库根目录执行：
+
+```sh
+uv sync --locked
+# 无需内网：用明确标识的合成数据验证 MCP 客户端、发现、查询及统计
+uv run --locked python scripts/check_mcp.py
+# stdio 服务，交给 MCP 客户端启动
+uv run --locked data-gateway --config examples/synthetic/gateway.json
+# 本机 Streamable HTTP；MCP 地址 http://127.0.0.1:8000/mcp
+uv run --locked data-gateway --config examples/synthetic/gateway.json --transport streamable-http
+```
+
+配置分开选择，不自动回退或混用数据：
+
+| 配置 | 用途 |
+|---|---|
+| `config/gateway.example.json` | 语义目录模板，默认关闭远端量测访问；其余来源待映射 |
+| `config/gateway.epri.json` | 明确启用研发网量测服务，只登记一个含义未确认的真实样本 |
+| `examples/synthetic/gateway.json` | 可重复测试数据，所有结果标记 `origin=synthetic` |
+
+内网部署命令：
+
+```sh
+# 通过部署环境注入 DATA_GATEWAY_TOKEN，勿将实际令牌写入仓库
+export DATA_GATEWAY_TOKEN='替换为部署令牌'
+# Host 校验应包含客户端访问时使用的实际域名/IP及端口
+export DATA_GATEWAY_ALLOWED_HOSTS='网关实际IP:8000'
+uv run --locked data-gateway --config config/gateway.epri.json --transport streamable-http --host 0.0.0.0 --port 8000
+```
+
+远端 MCP 客户端使用 `http://网关实际IP:8000/mcp`，请求头 `Authorization: Bearer <部署令牌>`。外部监听必须设置令牌；代理入口可承接内网现有 TLS 和认证。`GET /health` 只验证网关进程，**不证明源服务可用**。当前采用共享令牌进行技术验证，不含多租户权限系统。
+
+stdio 客户端配置示例（把绝对路径换成实际路径）：
+
+```json
+{
+  "mcpServers": {
+    "grid-data": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/data-gateway", "run", "--locked", "data-gateway", "--config", "config/gateway.epri.json"]
+    }
+  }
+}
+```
+
+无外网的部署环境需要事先在匹配的操作系统、CPU和 Python 版本环境准备依赖；`uv.lock` 固定版本，不保证跨平台离线包已准备。可在联网构建环境 `uv build` 后将 wheel 和依赖一同导入。
+
+## 应用怎么调用
+
+先用 `find_operation_data` 搜索对象或指标名，再使用返回的 `data_ref`。一条目录记录对应一个具体对象、指标和来源，不让智能体填写底层编码。
+
+| 工具 | 输入重点 | 结果 |
+|---|---|---|
+| `find_operation_data` | `query`、可选 `kind` | 定义、单位、粒度、来源、接入状态和 data_ref |
+| `get_operation_series` | data_ref、起止时间 | 保留质量标记的原始序列 |
+| `get_operation_statistics` | queries列表、cache_mode | 多指标/多时段的期间、小时、日、月统计及覆盖；各项独立回应 |
+| `query_operation_records` | record_type、object_name、起止时间 | 事件、检修、风险、容量、响应、计划、预测、约束等记录 |
+| `get_network_snapshot` | object_name、at_time | 时点有效的对象关系、拓扑及约束快照 |
+| `search_operation_documents` | query、可选 object_name | 文档片段及来源定位 |
+
+完整参数与返回公共结构：[实际导出的 MCP schema](docs/api/mcp-tools.json)。语义和边界：[接口契约](docs/MCP数据服务语义与接口契约.md)。
+
+示例：`get_operation_statistics` 的 arguments：
+
+```json
+{
+  "queries": [
+    {
+      "data_ref": "demo.load",
+      "start_time": "2024-07-01T00:00:00+08:00",
+      "end_time": "2024-07-03T00:00:00+08:00",
+      "resolution": "day",
+      "statistics": [
+        "max",
+        "min",
+        "mean",
+        "count",
+        "above_days"
+      ],
+      "threshold": 115
+    },
+    {
+      "data_ref": "demo.energy",
+      "start_time": "2024-07-01T00:00:00+08:00",
+      "end_time": "2024-07-03T00:00:00+08:00",
+      "resolution": "day",
+      "statistics": [
+        "sum",
+        "count"
+      ]
+    }
+  ],
+  "cache_mode": "use"
+}
+```
+
+合成配置下负荷汇总得到192个有效点、最大值119、最小值100；电量汇总得到5181，日电量为2590和2591。每项分组数据在result.data.points中，期间汇总在result.data.summary中。换成真实配置必须使用已发现和核实的引用，不能把 `demo.load` 当成真实负荷。
+
+统一返回 `status/data/gaps/provenance/calculation`：
+
+- `ok`：本次请求可用；仍检查来源和口径。
+- `partial`：有数据，但存在缺测或元数据未确认；只支持覆盖范围内的结论。
+- `unavailable`：未接入、未映射、无有效数据或能力不适用；单项result.data=null，批次仍保留各项及缺口。
+- `error`：实际调用失败或源数据损坏；MCP 同时设置 `isError=true`。
+
+输入参数不合法由 MCP 返回工具错误，调用方应修正参数。缺测不补零；未知单位不猜测；错误不伪装成空结果。
+
+## 数据侧和网关侧要补什么
+
+数据侧只需按已有管理维度提供对象字典、指标字典、单位和口径、可访问服务及有效数据范围。当前资料提到 `sg_meta_object`、`SG_<对象>_B`、`sg_sys_meas_b.meas_id`、`SG_ORG_DCC_B`；**还没有已验证的元数据查询接口**，目前支持CSV字典导出与批量导入，不要求数据侧按专题新建接口。具体操作见[元数据接入与设备量测](docs/元数据接入与设备量测.md)。
+
+网关维护者复制语义目录模板，按具体电网或设备建立稳定的引用，例如 `某区域.load`：
+
+```json
+{
+  "id": "region.load",
+  "kind": "timeseries",
+  "object_name": "已核实区域名称",
+  "indicator": "用电负荷",
+  "definition": "填写统计边界和业务口径",
+  "aliases": ["区域负荷"],
+  "unit": "MW",
+  "value_kind": "power",
+  "semantics_confirmed": true,
+  "backend": "measurement",
+  "service": "dcloud.bigdata.measure.ConMeasureHis",
+  "method": "PwrgridConMeasure",
+  "object_id": "填写已核实编码",
+  "measurement_id": "填写已核实指标编码",
+  "source_id": "填写已核实数据源编码",
+  "interval_minutes": 1,
+  "step_minutes": 15,
+  "data_type": 0
+}
+```
+
+这里只是字段示意，编码占位符不可直接联调。`interval_minutes` 选择源数据表粒度，`step_minutes` 是原始序列查询步长。统计和窗口聚合使用所选源表完整粒度，避免用展示抽样计算极值。若源表本身仅有15分钟粒度，不能据此声称捕获一分钟极值。
+
+设备服务 `DevMeasureHis` 已核对同一提供者，并通过真实MCP得到文档样例的空数据回应；设备模板与厂站字段可通过字典导入维护。[设备联调证据](docs/evidence/2026-10-21-epri-device-mcp.json)。
+
+未确认的映射保持 `semantics_confirmed=false`；不能因接口有数就设为 true。源编码在部署配置中维护，MCP 不暴露任意接口调用或 SQL。配置修改后重启服务生效。
+
+记录、快照和文档目前支持已登记的本地 JSON 来源，便于接入经核实的数据导出；尚无这些数据域的远端适配器。配置 `backend=local`、`path`（相对于配置所在目录）即可，示例见 `examples/synthetic/`。公共字段和类型约定见接口契约。`available_start/end` 是目录中的已知范围提示，不是在线完整性证明。
+
+应用侧使用相同工具组合本期与历史、气象与负荷、供给与需求，计算创新高次数、同热率、供需缺口和报告结论。算法、基准和假设由应用维护。
+
+## 量测访问与性能
+
+统一入口是 `MeasurementHistoryService`。当前适配器使用服务提供者的 Dubbo 文本诊断 `invoke`，面向研发网快速验证；它不是完整的官方 SDK。`192.168.42.4:9999` 为服务管理入口，当前不能作为量测 HTTP API。`group` 保留服务标识，文本诊断通道不执行总线路由；同一接口多分组时须先核实提供者选择。后续可替换官方 SDK/Java 桥接，不改变 MCP 语义。
+
+- 时间必须带时区，窗口统一为 `[start,end)`；日/月按北京时间分桶。源端结束时刻为闭区间，适配器转换为 end 减1毫秒。
+- 均值为有效样本算术均值；阈值为严格大于，above_days 为出现超阈值样本的北京时间日期数，不表示整日持续超限。
+- `sum` 只开放给已确认可加的电量桶；不对功率直接求和。源端 dataType10/11 的口径仍需实测核准。
+- 默认按7天分段，增量统计；输出最多5000点、扫描预计最多600万点、查询预算120秒、单响应8MiB、本地来源16MiB。超限明确返回，调整目录旁的 limits 可改变预算。
+- 单进程最多4个并行工具执行；统计默认缓存1年，按LRU及配置的条目/内容容量限额淘汰。默认使用本地SQLite持久化，重启可复用；默认64个月数据块、16MiB缓存内容预算。保存原始采样及实际已读取时段，完整和partial使用相同保留期，无有效采样及失败时段不缓存。请求默认cache_mode=use；refresh清除涉及月份后全新取数计算，bypass不读写。本地文件修订、源映射和data_revision变化区分缓存。
+- 目前不下推源端月特征值，不以月极值替代任意窗口极值；尚未进行大规模负载测试。
+
+## 验证和更新
+
+```sh
+uv run --locked python -m unittest discover -s tests -v
+python3 scripts/scan_coverage.py
+python3 scripts/scan_coverage.py --check
+uv run --locked data-gateway --export-schema docs/api/mcp-tools.json
+# 只读访问真实研发网，结果不作为业务含义确认
+uv run --locked python scripts/probe_measurement.py --output tmp/epri-probe.json
+uv run --locked python scripts/check_mcp.py --config config/gateway.epri.json --data-ref epri.sample --start 2021-01-05T00:00:00+08:00 --end 2021-01-05T01:15:00+08:00 --output tmp/epri-mcp.json
+```
+
+覆盖维护源 `config/coverage/summer.json` 保存问句、组合逻辑、数据要求、实际服务、MCP工具和引用；脚本检测接口/目录引用及资料变化，输出 Markdown 和 JSON。业务语义变动由人复核，不通过关键词猜测。[维护说明](docs/coverage/README.md)。
+
+[工作清单](docs/WORKLIST.md)记录后续元数据核准、业务报告实现和内网联合验收。当前完成数据网关技术链路；真实迎峰度夏总体分析仍取决于已核实的业务数据。
+
+## 用电分析能力验证及capstone接入
+
+本仓库只交付网关和测试驱动；正式智能体编排、跨期解释、专题计算与业务报告归capstone项目。当前优先验证“今夏全国用电情况分析”所需的负荷、电量、本期/同期及历史基准通用数据能力，元数据完善后置。
+
+- [统计请求与缓存方案](docs/全国用电分析数据能力实现方案.md)
+- [本机HTTP与capstone接入步骤](docs/网关联调与capstone接入.md)
+- [全国数据需求的MCP请求样例](examples/validation/national-demand.request.json)：现有全国基础映射未接入时明确返回缺口。
+- [合成统计验证报告](docs/validation/summer-statistics-synthetic/report.md)：可离线复现，包含原始MCP请求、响应和schema。
+
+```sh
+uv run --locked python scripts/validate_gateway.py --scenario examples/validation/summer-statistics-synthetic.json --output-dir tmp/summer-statistics
+```
+
+统计统一使用queries列表；本项目尚未部署，不保留旧参数形式。时序工具只提供原始序列，时间分组统计集中在统计工具。
+
+## 缓存保留与新计算
+
+默认配置：
+
+```json
+{
+  "limits": {
+    "cache_ttl_seconds": 31536000,
+    "cache_path": ".cache/statistics.sqlite3",
+    "cache_entries": 64,
+    "cache_max_bytes": 16777216
+  }
+}
+```
+
+cache_path相对网关配置文件目录。保留期可设一周604800秒、一月2592000秒（30天）、一年31536000秒（365天）；null表示不过期，只按LRU和容量淘汰。0关闭缓存，cache_entries=0也可关闭。cache_path=null使用纯内存缓存；默认持久化文件不可写时降级为有界内存缓存并记录日志，响应storage会说明实际方式。容量计算缓存JSON内容字节，数据库索引和日志等开销另计。
+
+默认有有效缓存就使用。客户端通过每项result.provenance.served_from_cache判断是否使用过缓存，result.calculation.cache.hit只在整个请求无需取源时为true，部分复用为status=partial_hit；months列出每月请求范围、复用及补取情况。source_queried_at为缓存原始获取时间，queried_at为本次回应时间，expires_at为过期时间；批次外层calculation.cache_hits给出命中项数。
+
+需要全新结果时，在统计请求顶层指定 `"cache_mode": "refresh"`，会先删除所有涉及月份的缓存，再按请求范围读取数据源重算；失败不会返回旧成功值，其他重叠请求也无法读到已清除的旧月份。`"cache_mode": "bypass"`读取源数据但不改变已有缓存。
+
+统计缓存按北京时间自然月组织，短查询仅取请求范围，已读区间与源数据完整性分开记录。后续重叠查询只补缺口；改变阈值、统计量或分组无需重复取源。网关重新扫描缓存采样计算summary和分组，不存依赖失效复杂的最终请求结果；均值按全部有效样本计算，超阈值日期去重。扩展月份不延长旧采样有效期，保守按块内最早获取时间到期。当前部署使用一个网关进程（内部4个工具线程），多个并行进程应使用各自cache_path；不支持多个进程共同更新同一月缓存。
+
+整夏月度缓存可重复验收：
+
+```sh
+uv run --locked python scripts/validate_monthly_cache.py --output-dir tmp/monthly-cache
+```
+
+默认生成92天、1分钟粒度的隔离合成输入，通过真实MCP客户端验证重叠复用、阈值/分组变化、刷新、重启及LRU；可用`--step-minutes 60`快速回归。输出事实、请求回应及耗时报告，失败退出码非零。见[本机验收记录](docs/validation/monthly-cache-synthetic/report.md)。
+
+capstone通过标准MCP发现能力：先tools/list，再find_operation_data。候选的query_capabilities描述具体指标可用工具、统计量、粒度、阈值和限制，供智能体根据用户需求自行拆解数据请求。对象/口径未确认、合成输入和真实有数分别标记，不由网关预置专题分析步骤。主要客户端验收见[发现与请求支撑验证](docs/网关联调与capstone接入.md)。
+
+验证capstone已拆解的实际数据请求，可将标准`get_operation_statistics`参数导出为JSON，再运行：
+
+```sh
+uv run --locked python scripts/validate_discovered_requests.py --mcp-url http://127.0.0.1:8000/mcp --requests-file /path/to/arguments.json --output-dir tmp/capstone-requests
+```
+
+客户端先发现再核对、逐项执行，保留原始参数和查询序号；超出声明能力与实际缺数据分别列出。无需在网关固化专题拆解方案。离线测试样例见[应用请求验收](docs/validation/application-requests-synthetic/report.md)。
+
+本地独立MCP client与智能体代入演练已完成：
+
+```sh
+uv run --locked data-gateway-client --gateway-config config/gateway.example.json discover --query 用电
+uv run --locked python scripts/replay_agent_session.py --output-dir tmp/agent-replay
+uv run --locked python scripts/render_agent_report.py --evidence-dir tmp/agent-replay --output tmp/agent-replay/今夏用电分析.html
+```
+
+[单文件图表回答](docs/validation/agent-demand-session/今夏用电分析.html)来自Codex通过本地client实际发现、拆解、调用后的MCP数据，全部数值为合成场景，实际全国数据仍未就绪。原决策、调用轨迹和确定性重放分别保留。client支持stdio/HTTP、发现、单次调用及JSONL会话；[离线验收与研发网复测说明](docs/离线智能体验收与研发网复测.md)记录五项推进及交接包准备步骤。
+
+### 自主验证客户端与任务要求入口
+
+正式业务智能体由 capstone 负责；此入口用于验证 MCP 数据能否支持模型自主拆解、分析和交付。设计见 [任务要求入口与自主验证客户端设计](docs/任务要求入口与自主验证客户端设计.md)。
+
+```bash
+# 先在进程环境配置模型凭据；不会写入任务文件或发送到浏览器。
+# GRID_AGENT_LLM_PROVIDER=deepseek，GRID_AGENT_LLM_MODEL=deepseek-flash
+# DEEPSEEK_API_KEY；其他兼容接口可设 BASE_URL / KEY_ENV，完整变量以前缀 GRID_AGENT_LLM_ 开头。
+data-gateway-client --gateway-config tmp/agent-fixture/gateway.json serve
+# 打开 http://127.0.0.1:8787
+
+data-gateway-client --gateway-config tmp/agent-fixture/gateway.json run \
+  --question '分析全国合成范围2026年6至8月用电情况，与2025年同期比较' \
+  --preset offline-report --output-dir tmp/my-analysis
+
+# 网页导出的任务文件可直接执行；每次使用新的输出目录。
+data-gateway-client --gateway-config tmp/agent-fixture/gateway.json run \
+  --task-file analysis-task.json --output-dir tmp/my-task
+```
+
+生效顺序为默认要求、预设、本次要求、显式 `--set`；列表整体替换。支持输出格式、章节、篇幅、`delivery.max_chars`（摘要与正文展开后的字符数，不含标题/来源/系统标记）、图表、风格及附加要求。自由文字由模型执行，只有结构化字段及引用等规则自动校验，不宣称任意版面/文字要求都能机械验证。
+
+模型通过实际 MCP 发现工具与数据，自行调用、引用计算并提交文档；客户端检查引用、格式、章节、字数与合成数据权限，错误交回模型修正。网页可保存预设、导出任务、提示词或 Skill 草稿；草稿不自动安装。运行目录保留要求快照、工具定义、MCP轨迹、模型可见调用和报告，不保存密钥或隐藏推理。源码测试桩标为 test_stub，真实运行标为 real_model；轮数/时间耗尽与错误不会标为完成。
+
+已完成的真实模型报告：[HTML图表](docs/validation/autonomous-report/report.html)、[300字符约束Markdown](docs/validation/autonomous-brief-limited/report.md)。均为合成样本验证，不能作为真实全国用电结论。详见 [自主客户端验收](docs/validation/自主客户端验收.md)。

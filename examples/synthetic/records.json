@@ -1,0 +1,12 @@
+[
+  {
+    "id": "synthetic-fault-1",
+    "object_name": "合成测试电网",
+    "time": "2024-07-01T12:00:00+08:00",
+    "title": "合成测试故障",
+    "details": {
+      "affected_device": "synthetic-line",
+      "note": "仅用于契约验证，无真实业务含义"
+    }
+  }
+]

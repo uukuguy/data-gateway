@@ -1,0 +1,43 @@
+{
+  "queries": [
+    {
+      "start_time": "2024-07-01T00:00:00+08:00",
+      "end_time": "2024-07-03T00:00:00+08:00",
+      "data_ref": "demo.load",
+      "statistics": [
+        "max",
+        "min",
+        "mean",
+        "count"
+      ],
+      "resolution": "day"
+    },
+    {
+      "start_time": "2024-07-01T00:00:00+08:00",
+      "end_time": "2024-07-03T00:00:00+08:00",
+      "data_ref": "demo.energy",
+      "statistics": [
+        "sum"
+      ],
+      "resolution": "day"
+    },
+    {
+      "start_time": "2024-07-01T00:00:00+08:00",
+      "end_time": "2024-07-03T00:00:00+08:00",
+      "data_ref": "demo.load",
+      "statistics": [
+        "above_days"
+      ],
+      "threshold": 115
+    },
+    {
+      "start_time": "2023-07-01T00:00:00+08:00",
+      "end_time": "2023-07-03T00:00:00+08:00",
+      "data_ref": "demo.load",
+      "statistics": [
+        "max"
+      ]
+    }
+  ],
+  "cache_mode": "use"
+}

@@ -8,3 +8,15 @@ wheels/
 
 # Virtual environments
 .venv
+/data/
+tmp/
+.cloud/
+.codex/
+.env
+.DS_Store
+
+# Local persistent gateway cache
+.cache/
+
+# Local browser verification artifacts
+.playwright-cli/

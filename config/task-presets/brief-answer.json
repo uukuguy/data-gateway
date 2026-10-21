@@ -1,0 +1,5 @@
+{
+  "delivery": {"format": "markdown", "length": "concise", "required_sections": ["结论", "依据与局限"]},
+  "presentation": {"theme": "compact", "charts": false},
+  "additional_instructions": "以简短段落回答用户问题，突出结论、可核实数据和仍缺少的输入。"
+}

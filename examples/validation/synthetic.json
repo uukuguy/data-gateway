@@ -1,0 +1,10 @@
+{
+  "label": "合成数据 MCP 契约与统计验证",
+  "gateway_config": "../synthetic/gateway.json",
+  "data_ref": "demo.load",
+  "object_name": "合成测试电网",
+  "start_time": "2024-07-01T00:00:00+08:00",
+  "end_time": "2024-07-03T00:00:00+08:00",
+  "record_type": "fault",
+  "document_query": "保供"
+}
