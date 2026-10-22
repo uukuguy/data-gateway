@@ -20,3 +20,6 @@ tmp/
 
 # Local browser verification artifacts
 .playwright-cli/
+
+# Browser verification screenshots (selected evidence is saved under docs/validation/)
+output/playwright/

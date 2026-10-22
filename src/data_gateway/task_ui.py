@@ -1,19 +1,29 @@
-"""Local task entry for the validation agent; credentials stay on the server."""
+"""Local task and manual MCP validation UI; credentials stay on the server."""
 import asyncio
 from contextlib import asynccontextmanager
+import io
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import tempfile
 from uuid import uuid4
 from urllib.parse import urlsplit
+import zipfile
 
 from starlette.applications import Starlette
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Route
 from .agent_runner import run_task
 from .task_requirements import resolve_requirements, export_requirements
+from .workbench import discover, manual_call, write_json, timestamp
+
+
+ARTIFACTS = {'report.html', 'report.md', 'run.json', 'document.json', 'task.json',
+             'effective-requirements.json', 'request.json', 'response.json', 'review.json'}
+EVIDENCE = ARTIFACTS | {'evidence.json', 'events.jsonl', 'mcp-trace.jsonl', 'model-trace.jsonl',
+                        'instructions.json', 'discovery.json'}
 
 
 def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_task):
@@ -21,6 +31,7 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
     runs_dir.mkdir(parents=True, exist_ok=True)
     presets_dir.mkdir(parents=True, exist_ok=True)
     tasks = {}
+    active_manual = set()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -30,12 +41,61 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
                 task.cancel()
         await asyncio.gather(*tasks.values(), return_exceptions=True)
 
+    def run_path(identifier):
+        if not re.fullmatch('[a-f0-9]{32}', identifier):
+            return None
+        path = runs_dir/identifier
+        return path if path.is_dir() and not path.is_symlink() else None
+
+    def read_state(identifier):
+        path = run_path(identifier)
+        if path is None:
+            return None
+        state_file = path/'run.json' if (path/'run.json').is_file() else path/'queue.json'
+        if not state_file.is_file():
+            return None
+        state = json.loads(state_file.read_text())
+        state.setdefault('kind', 'model_analysis')
+        state['id'] = identifier
+        if state.get('status') in {'running', 'queued'} and identifier not in tasks and identifier not in active_manual:
+            state.update(status='interrupted', error='服务已重启，此运行未继续执行', finished_at=timestamp())
+            write_json(path/'run.json', state)
+        if (path/'review.json').is_file():
+            state['review'] = json.loads((path/'review.json').read_text())
+        return state
+
     async def home(request):
         return HTMLResponse((Path(__file__).parent/'assets/task-ui.html').read_text())
 
     async def config(request):
+        from .catalog import Catalog
+        settings = Catalog.from_file(gateway_config).settings if not mcp_url else None
+        provider = os.getenv('GRID_AGENT_LLM_PROVIDER', 'deepseek')
+        key_env = os.getenv('GRID_AGENT_LLM_KEY_ENV', 'DEEPSEEK_API_KEY' if provider == 'deepseek' else 'GRID_AGENT_LLM_API_KEY')
         return JSONResponse({'model': os.getenv('GRID_AGENT_LLM_MODEL', 'deepseek-flash'),
-            'configured': bool(os.getenv(os.getenv('GRID_AGENT_LLM_KEY_ENV', 'DEEPSEEK_API_KEY')))})
+            'configured': bool(os.getenv(key_env)),
+            'gateway': {'transport': 'streamable-http' if mcp_url else 'stdio',
+                        'config': Path(gateway_config).name if not mcp_url else None,
+                        'source_mode': settings.measurement.mode if settings else 'remote_mcp',
+                        'source_checked': False}, 'manual_testing_available': True})
+
+    async def mcp_discover(request):
+        data = await request.json()
+        query = data.get('query', '')
+        if not isinstance(query, str):
+            raise ValueError('query必须为文本')
+        return JSONResponse(await discover(gateway_config, mcp_url, query))
+
+    async def mcp_call(request):
+        data = await request.json()
+        if not isinstance(data.get('tool'), str) or not isinstance(data.get('arguments'), dict):
+            raise ValueError('tool必须为工具名称，arguments必须为JSON对象')
+        identifier = uuid4().hex
+        active_manual.add(identifier)
+        try:
+            return JSONResponse(await manual_call(gateway_config, mcp_url, runs_dir/identifier, data['tool'], data['arguments']))
+        finally:
+            active_manual.discard(identifier)
 
     async def presets(request):
         if request.method == 'GET':
@@ -76,36 +136,102 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
             return JSONResponse({'error': '请填写任务问题'}, 400)
         requirements = resolve_requirements(temporary=data.get('requirements', {}))
         identifier = uuid4().hex
-        tasks[identifier] = asyncio.create_task(runner(question, requirements, gateway_config, runs_dir/identifier,
-            mcp_url=mcp_url, task_metadata={'entry': 'local_web'}))
+        write_json(runs_dir/identifier/'queue.json', {'id': identifier, 'kind': 'model_analysis',
+            'question': question, 'status': 'queued', 'started_at': timestamp()})
+        async def execute():
+            try:
+                await runner(question, requirements, gateway_config, runs_dir/identifier,
+                    mcp_url=mcp_url, task_metadata={'entry': 'local_web'})
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logging.getLogger(__name__).exception('Model run failed before completion')
+                path = runs_dir/identifier/'run.json'
+                state = json.loads(path.read_text()) if path.exists() else json.loads((runs_dir/identifier/'queue.json').read_text())
+                state.update(status='failed', error='运行异常结束，请查看服务日志', finished_at=timestamp())
+                write_json(path, state)
+        tasks[identifier] = asyncio.create_task(execute())
         return JSONResponse({'id': identifier})
 
     async def status(request):
         identifier = request.path_params['identifier']
-        if not re.fullmatch('[a-f0-9]{32}', identifier):
+        try:
+            state = read_state(identifier)
+        except json.JSONDecodeError:
+            return JSONResponse({'status': 'running'})
+        if state is None:
             return JSONResponse({'error': 'Unknown run'}, 404)
-        path = runs_dir/identifier/'run.json'
-        if path.exists():
+        task = tasks.get(identifier)
+        if task and task.done() and state.get('status') in {'running','queued'}:
+            state.update(status='failed', error='运行异常结束，请检查服务日志')
+        return JSONResponse(state)
+
+    async def history(request):
+        entries = []
+        paths = {p.parent: p for p in runs_dir.glob('*/queue.json')}
+        paths.update({p.parent: p for p in runs_dir.glob('*/run.json')})
+        for path in sorted(paths.values(), key=lambda p: p.stat().st_mtime, reverse=True):
             try:
-                return JSONResponse(json.loads(path.read_text()))
-            except json.JSONDecodeError:
-                return JSONResponse({'status': 'running'})
-        if identifier in tasks:
-            task = tasks[identifier]
-            if task.done():
-                return JSONResponse({'status': 'failed', 'error': 'Run failed before initialization; inspect server log'})
-            return JSONResponse({'status': 'queued'})
-        return JSONResponse({'error': 'Unknown run'}, 404)
+                state = read_state(path.parent.name)
+                if state:
+                    entries.append({k: state[k] for k in ('id','kind','status','question','tool','started_at','elapsed_seconds','artifact','review','response_status') if k in state})
+            except (ValueError, OSError):
+                continue
+            if len(entries) >= 100:
+                break
+        return JSONResponse({'runs': entries})
+
+    async def review(request):
+        path = run_path(request.path_params['identifier'])
+        if path is None:
+            return JSONResponse({'error': 'Unknown run'}, 404)
+        data = await request.json()
+        if data.get('verdict') not in {'pass', 'fail', 'needs_followup'}:
+            raise ValueError('请选择通过、不通过或待核实')
+        notes = data.get('notes', '')
+        if not isinstance(notes, str) or len(notes) > 10000:
+            raise ValueError('验收说明必须为文本且不超过10000字')
+        value = {'verdict': data['verdict'], 'notes': notes, 'updated_at': timestamp(), 'kind': 'human_review'}
+        write_json(path/'review.json', value)
+        return JSONResponse(value)
+
+    async def cancel(request):
+        identifier = request.path_params['identifier']
+        task = tasks.get(identifier)
+        if task is None:
+            return JSONResponse({'error': '没有正在执行的本次会话任务'}, 404)
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            path = runs_dir/identifier/'run.json'
+            state = json.loads(path.read_text()) if path.exists() else {'id': identifier}
+            state.update(status='interrupted', error='用户已停止任务', finished_at=timestamp())
+            write_json(path, state)
+        return JSONResponse(read_state(identifier) or {'status': 'interrupted'})
 
     async def artifact(request):
         identifier, name = request.path_params['identifier'], request.path_params['name']
-        allowed = {'report.html', 'report.md', 'run.json', 'document.json', 'task.json', 'effective-requirements.json'}
-        if not re.fullmatch('[a-f0-9]{32}', identifier) or name not in allowed:
+        directory = run_path(identifier)
+        if directory is None:
             return PlainTextResponse('Not found', 404)
-        path = runs_dir/identifier/name
-        return FileResponse(path) if path.is_file() else PlainTextResponse('Not found', 404)
+        if name == 'evidence.zip':
+            output = io.BytesIO()
+            with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+                for item in sorted(directory.iterdir()):
+                    if item.is_file() and not item.is_symlink() and item.name in EVIDENCE:
+                        archive.write(item, item.name)
+            return Response(output.getvalue(), media_type='application/zip', headers={
+                'Content-Disposition': 'attachment; filename="evidence-'+identifier+'.zip"'})
+        if name not in ARTIFACTS:
+            return PlainTextResponse('Not found', 404)
+        path = directory/name
+        return FileResponse(path) if path.is_file() and not path.is_symlink() else PlainTextResponse('Not found', 404)
 
     app = Starlette(routes=[Route('/', home), Route('/api/config', config),
+        Route('/api/mcp/discover', mcp_discover, methods=['POST']),
+        Route('/api/mcp/call', mcp_call, methods=['POST']), Route('/api/runs', history, methods=['GET']),
+        Route('/api/runs/{identifier}/review', review, methods=['POST']),
+        Route('/api/runs/{identifier}/cancel', cancel, methods=['POST']),
         Route('/api/presets', presets, methods=['GET','POST']), Route('/api/export', export, methods=['POST']),
         Route('/api/runs', start, methods=['POST']), Route('/api/runs/{identifier}', status),
         Route('/runs/{identifier}/{name}', artifact)], lifespan=lifespan)
@@ -119,6 +245,9 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
             return await call_next(request)
         except (ValueError, TypeError) as exc:
             return JSONResponse({'error': str(exc)}, 400)
+        except Exception as exc:
+            logging.getLogger(__name__).exception('Workbench request failed')
+            return JSONResponse({'error': '网关请求失败：'+type(exc).__name__+'；请查看服务日志或运行证据'}, 502)
     from starlette.middleware.base import BaseHTTPMiddleware
     app.add_middleware(BaseHTTPMiddleware, dispatch=validate_requests)
     return app

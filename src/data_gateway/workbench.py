@@ -1,0 +1,71 @@
+"""Manual validation through standard MCP, with durable request/response evidence."""
+import asyncio
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import time
+
+from jsonschema import validate, ValidationError
+
+from .client import connect, LocalMCPClient
+
+
+def timestamp():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def write_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + '.tmp')
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
+    temporary.replace(path)
+
+
+async def discover(config, url, query=''):
+    async with connect(config, url) as session:
+        client = LocalMCPClient(session)
+        result = await client.discover(query)
+        return {'tools': result['tools']['tools'], 'data': result['data'].get('structuredContent'),
+                'isError': result['data'].get('isError', False)}
+
+
+async def manual_call(config, url, directory, tool, arguments):
+    async with connect(config, url) as session:
+        listing = await session.list_tools()
+        schemas = {item.name: item for item in listing.tools}
+        while listing.nextCursor:
+            listing = await session.list_tools(cursor=listing.nextCursor)
+            schemas.update({item.name: item for item in listing.tools})
+    if tool not in schemas:
+        raise ValueError('请选择实际发现的MCP工具')
+    schema = schemas[tool].inputSchema
+    try:
+        validate(arguments, schema)
+    except ValidationError as error:
+        raise ValueError('工具参数不符合schema：' + error.message) from error
+    unknown = arguments.keys() - schema.get('properties', {}).keys()
+    if unknown and schema.get('additionalProperties') is not True:
+        raise ValueError('未知工具参数：' + ', '.join(sorted(unknown)))
+    async with connect(config, url) as session:
+        directory = Path(directory)
+        directory.mkdir(parents=True, exist_ok=False)
+        state = {'id': directory.name, 'kind': 'manual_mcp', 'status': 'running',
+                 'question': tool, 'started_at': timestamp(), 'tool': tool}
+        write_json(directory/'request.json', {'tool': tool, 'arguments': arguments, 'input_schema': schema})
+        write_json(directory/'run.json', state)
+        began = time.monotonic()
+        try:
+            client = LocalMCPClient(session, directory/'mcp-trace.jsonl')
+            response = await asyncio.wait_for(client.request('tools/call', {'name': tool, 'arguments': arguments}), timeout=150)
+            write_json(directory/'response.json', response)
+            state.update(status='failed' if response.get('isError') else 'complete',
+                         response_status=(response.get('structuredContent') or {}).get('status'))
+        except Exception as error:
+            state.update(status='failed', error={'type': type(error).__name__, 'message': str(error)[:1000]})
+            write_json(directory/'run.json', state)
+            raise
+        finally:
+            state.update(elapsed_seconds=round(time.monotonic()-began, 3), finished_at=timestamp())
+            write_json(directory/'run.json', state)
+        return {'id': directory.name, 'response': response, 'state': state}

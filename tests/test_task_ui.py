@@ -23,3 +23,85 @@ class TaskUITests(unittest.TestCase):
                 self.assertIn('草稿',exported.text)
                 self.assertEqual(client.post('/api/runs',json={'question':'测试','requirements':{}},headers={'origin':'https://other.example'}).status_code,403)
                 self.assertEqual(client.get('/runs/not-a-run/report.html').status_code,404)
+
+    def test_manual_mcp_call_history_review_and_download_survive_restart(self):
+        from data_gateway.task_ui import create_task_app
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            def app():
+                return create_task_app(ROOT/'examples/synthetic/gateway.json',None,root/'runs',root/'presets')
+            with TestClient(app()) as client:
+                discovered=client.post('/api/mcp/discover',json={'query':'demo.load'})
+                self.assertEqual(discovered.status_code,200,discovered.text)
+                self.assertIn('get_operation_statistics',[t['name'] for t in discovered.json()['tools']])
+                self.assertEqual(discovered.json()['data']['status'],'ok')
+                bad=client.post('/api/mcp/call',json={'tool':'get_operation_series','arguments':{}})
+                self.assertEqual(bad.status_code,400,bad.text)
+                unknown=client.post('/api/mcp/call',json={'tool':'__unknown','arguments':{}})
+                self.assertEqual(unknown.status_code,400)
+                extra=client.post('/api/mcp/call',json={'tool':'find_operation_data','arguments':{'unexpected':1}})
+                self.assertEqual(extra.status_code,400)
+                called=client.post('/api/mcp/call',json={'tool':'get_operation_series','arguments':{
+                    'data_ref':'demo.load','start_time':'2024-07-01T00:00:00+08:00','end_time':'2024-07-02T00:00:00+08:00'}})
+                self.assertEqual(called.status_code,200,called.text)
+                identifier=called.json()['id']
+                self.assertIn('provenance',called.json()['response']['structuredContent'])
+                state=client.get('/api/runs/'+identifier).json()
+                self.assertEqual(state['kind'],'manual_mcp')
+                saved=client.post('/api/runs/'+identifier+'/review',json={'verdict':'needs_followup','notes':'确认样本，待核准业务语义'})
+                self.assertEqual(saved.status_code,200,saved.text)
+                self.assertEqual(client.post('/api/runs/'+identifier+'/review',json={'verdict':'made_up'}).status_code,400)
+                bundle=client.get('/runs/'+identifier+'/evidence.zip')
+                self.assertEqual(bundle.status_code,200,bundle.text[:100])
+                import io,zipfile
+                with zipfile.ZipFile(io.BytesIO(bundle.content)) as archive:
+                    self.assertIn('review.json',archive.namelist())
+                    self.assertIn('response.json',archive.namelist())
+            with TestClient(app()) as client:
+                listed=client.get('/api/runs').json()['runs']
+                self.assertEqual(listed[0]['id'],identifier)
+                self.assertEqual(listed[0]['review']['verdict'],'needs_followup')
+                self.assertEqual(client.get('/api/runs/'+identifier).json()['status'],'complete')
+                self.assertEqual(client.get('/api/runs/'+('a'*32)).status_code,404)
+                self.assertEqual(client.post('/api/runs/'+('a'*32)+'/review',json={'verdict':'pass'}).status_code,404)
+                self.assertEqual(client.post('/api/mcp/discover',json={},headers={'origin':'https://other.example'}).status_code,403)
+
+    def test_cancel_active_model_run(self):
+        import asyncio
+        from data_gateway.task_ui import create_task_app
+        async def slow_runner(*args,**kwargs):
+            await asyncio.sleep(3600)
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            with TestClient(create_task_app(ROOT/'examples/synthetic/gateway.json',None,root/'runs',root/'presets',runner=slow_runner)) as client:
+                identifier=client.post('/api/runs',json={'question':'测试取消','requirements':{}}).json()['id']
+                cancelled=client.post('/api/runs/'+identifier+'/cancel',json={})
+                self.assertEqual(cancelled.status_code,200,cancelled.text)
+                self.assertEqual(client.get('/api/runs/'+identifier).json()['status'],'interrupted')
+                self.assertEqual(client.post('/api/runs/'+('b'*32)+'/cancel',json={}).status_code,404)
+
+    def test_web_run_reaches_runner_and_does_not_reject_its_own_queue(self):
+        import time
+        from unittest.mock import patch
+        from data_gateway.task_ui import create_task_app
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ',{'GRID_AGENT_LLM_KEY_ENV':'WORKBENCH_TEST_NO_SUCH_KEY'}):
+            root=Path(directory)
+            with TestClient(create_task_app(ROOT/'examples/synthetic/gateway.json',None,root/'runs',root/'presets')) as client:
+                identifier=client.post('/api/runs',json={'question':'缺凭据测试','requirements':{}}).json()['id']
+                for _ in range(60):
+                    state=client.get('/api/runs/'+identifier).json()
+                    if state['status']=='failed':break
+                    time.sleep(.03)
+                self.assertEqual(state['status'],'failed')
+                self.assertTrue((root/'runs'/identifier/'task.json').exists(),'runner must initialize instead of rejecting pre-created run.json')
+                self.assertIn('WORKBENCH_TEST_NO_SUCH_KEY',json.dumps(state))
+
+    def test_orphaned_running_state_is_persisted_as_interrupted(self):
+        from data_gateway.task_ui import create_task_app
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);identifier='c'*32;run=root/'runs'/identifier;run.mkdir(parents=True)
+            (run/'run.json').write_text(json.dumps({'status':'running','started_at':'2026-10-22T00:00:00+08:00','question':'服务重启前的任务'}))
+            with TestClient(create_task_app(ROOT/'examples/synthetic/gateway.json',None,root/'runs',root/'presets')) as client:
+                self.assertEqual(client.get('/api/runs/'+identifier).json()['status'],'interrupted')
+                self.assertEqual(json.loads((run/'run.json').read_text())['status'],'interrupted')
+                self.assertEqual(client.get('/runs/'+identifier+'/run.json').json()['status'],'interrupted')

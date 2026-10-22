@@ -3,6 +3,7 @@ async (page) => {
   let starts=0;
   let release;
   await page.route('**/api/runs', async route => {
+    if(route.request().method()!=='POST') return route.continue();
     starts++;
     if(starts===2) await new Promise(resolve=>{release=resolve});
     await route.fulfill({json:{id:'run'+starts}});
@@ -11,7 +12,7 @@ async (page) => {
   await page.locator('#question').fill('first');
   await page.locator('#run').click();
   await page.locator('#artifact a').waitFor();
-  await page.locator('details').first().locator('summary').click();
+  await page.locator('details').filter({has:page.locator('#json')}).locator('summary').click();
   await page.locator('#json').fill('{invalid');
   await page.locator('#run').click();
   await page.waitForFunction(()=>document.querySelector('#error').textContent.length>0);
