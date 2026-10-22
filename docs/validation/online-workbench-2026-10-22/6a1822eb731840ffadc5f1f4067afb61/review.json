@@ -1,0 +1,6 @@
+{
+  "verdict": "needs_followup",
+  "notes": "浏览器自动操作测试：真实样本75点，业务语义待数据侧核准；非用户正式验收。",
+  "updated_at": "2026-10-22T07:47:09.141125+00:00",
+  "kind": "human_review"
+}

@@ -1,0 +1,116 @@
+{
+  "status": "ok",
+  "data": [
+    {
+      "data_ref": "epri.sample",
+      "kind": "timeseries",
+      "object_name": "电网对象0101110000（名称未确认）",
+      "indicator": "量测11012001（业务含义未确认）",
+      "definition": "同事2026-10-16曾查询2021-01-05 00:00至01:00得到五点；不是当前在线证明，不假定其为负荷。",
+      "unit": null,
+      "template_ref": null,
+      "metadata_source": null,
+      "data_revision": null,
+      "value_kind": "other",
+      "semantics_confirmed": false,
+      "origin": "source",
+      "availability": "configured_not_live_verified",
+      "operations": [
+        "series",
+        "statistics"
+      ],
+      "query_capabilities": {
+        "series": {
+          "tool": "get_operation_series",
+          "data_ref": "epri.sample",
+          "time_window": "[start_time,end_time)",
+          "timezone_required": true,
+          "step_minutes": 15,
+          "max_output_points": 5000,
+          "output": "raw source points with time, value and valid"
+        },
+        "statistics": {
+          "tool": "get_operation_statistics",
+          "data_ref": "epri.sample",
+          "time_window": "[start_time,end_time)",
+          "timezone_required": true,
+          "request_container": "queries",
+          "statistics": [
+            "min",
+            "max",
+            "mean",
+            "count",
+            "above_count",
+            "above_days"
+          ],
+          "default_statistics": [
+            "max",
+            "min",
+            "mean",
+            "count"
+          ],
+          "unsupported_statistics": {
+            "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+          },
+          "resolutions": [
+            "period",
+            "hour",
+            "day",
+            "month"
+          ],
+          "input_step_minutes": 1,
+          "definitions": {
+            "min/max": "value and earliest occurrence time",
+            "mean": "arithmetic mean of valid source samples, not daily energy",
+            "sum": "sum of confirmed additive energy buckets",
+            "count": "valid source sample count",
+            "above_count": "valid source samples strictly above threshold",
+            "above_days": "distinct Beijing dates with at least one sample above threshold"
+          },
+          "threshold": {
+            "required_for": [
+              "above_count",
+              "above_days"
+            ],
+            "comparison": "strictly_greater",
+            "unit": null,
+            "chosen_by": "caller"
+          },
+          "output": {
+            "period": "statistics dictionary",
+            "hour/day/month": "period summary and grouped points",
+            "quality": "expected/valid/missing points and actual bucket windows"
+          },
+          "limits": {
+            "max_scan_points": 6000000,
+            "max_output_points": 5000,
+            "max_batch_queries": 32,
+            "max_query_seconds": 120.0
+          },
+          "cache_modes": [
+            "use",
+            "refresh",
+            "bypass"
+          ]
+        }
+      },
+      "business_semantics_ready": false,
+      "live_data_verified": false,
+      "source_step_minutes": 15,
+      "available_range": {
+        "start": null,
+        "end": null
+      },
+      "source_interval_minutes": 1,
+      "record_type": null,
+      "source_service": "dcloud.bigdata.measure.ConMeasureHis",
+      "source_group": "sh.BDP.epria.v2.ConMeasureHis"
+    }
+  ],
+  "gaps": [],
+  "provenance": {
+    "request_id": "88dfd7e5-0aed-4f2b-81eb-8e653482222b",
+    "queried_at": "2026-10-22T15:34:51.632534+08:00"
+  },
+  "calculation": null
+}

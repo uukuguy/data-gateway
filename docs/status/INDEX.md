@@ -72,3 +72,7 @@
 - ../validation/epri-retest-2026-10-22/report.md：研发网恢复后的真实短窗口MCP与缓存复测，隔离旧缓存，业务语义未核准。
 
 - ../validation/epri-online-acceptance-2026-10-22/report.md：真实源七天、跨月、缓存及设备空数据复测，含首次采样误差记录。
+
+- ../superpowers/plans/2026-10-22-online-manual-workbench.md：真实源人工工作台实施与验证计划。
+- ../MCP工作台人工验收.md：启动、人工查询、模型分析、验收和证据操作说明。
+- ../validation/online-workbench-2026-10-22/report.md：整夏真实源、三次真实模型、人工操作及109项回归证据。

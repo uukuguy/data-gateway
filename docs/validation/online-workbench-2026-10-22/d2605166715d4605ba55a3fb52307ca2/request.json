@@ -1,0 +1,113 @@
+{
+  "tool": "get_operation_statistics",
+  "arguments": {
+    "queries": [
+      {
+        "data_ref": "epri.sample",
+        "start_time": "2021-06-01T00:00:00+08:00",
+        "end_time": "2021-09-01T00:00:00+08:00",
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count"
+        ],
+        "resolution": "day"
+      }
+    ],
+    "cache_mode": "bypass"
+  },
+  "input_schema": {
+    "$defs": {
+      "StatisticsQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "data_ref": {
+            "minLength": 1,
+            "title": "Data Ref",
+            "type": "string"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "string"
+          },
+          "statistics": {
+            "items": {
+              "enum": [
+                "min",
+                "max",
+                "mean",
+                "sum",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Statistics",
+            "type": "array"
+          },
+          "resolution": {
+            "default": "period",
+            "enum": [
+              "period",
+              "hour",
+              "day",
+              "month"
+            ],
+            "title": "Resolution",
+            "type": "string"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "data_ref",
+          "start_time",
+          "end_time"
+        ],
+        "title": "StatisticsQuery",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "queries": {
+        "items": {
+          "$ref": "#/$defs/StatisticsQuery"
+        },
+        "title": "Queries",
+        "type": "array"
+      },
+      "cache_mode": {
+        "default": "use",
+        "enum": [
+          "use",
+          "refresh",
+          "bypass"
+        ],
+        "title": "Cache Mode",
+        "type": "string"
+      }
+    },
+    "required": [
+      "queries"
+    ],
+    "title": "get_operation_statisticsArguments",
+    "type": "object"
+  }
+}

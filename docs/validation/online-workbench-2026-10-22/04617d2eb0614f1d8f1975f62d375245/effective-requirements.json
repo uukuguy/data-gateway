@@ -1,0 +1,30 @@
+{
+  "analysis": {
+    "audience": "电网业务人员",
+    "scope": null,
+    "period": null,
+    "comparison": null,
+    "focus": []
+  },
+  "data": {
+    "allow_synthetic": false,
+    "cache_mode": "use",
+    "missing_data": "保留可用结果，明确缺口；不补造数据或把失败解释为零"
+  },
+  "delivery": {
+    "format": "markdown",
+    "length": "standard",
+    "language": "zh-CN",
+    "max_chars": null,
+    "required_sections": [
+      "结论",
+      "依据与局限"
+    ]
+  },
+  "presentation": {
+    "theme": "editorial",
+    "charts": false,
+    "offline": true
+  },
+  "additional_instructions": ""
+}

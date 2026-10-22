@@ -1,0 +1,11 @@
+{
+  "id": "7faf971111614a41b38e4e00f7485003",
+  "kind": "manual_mcp",
+  "status": "complete",
+  "question": "get_operation_statistics",
+  "started_at": "2026-10-22T07:34:47.721882+00:00",
+  "tool": "get_operation_statistics",
+  "response_status": "unavailable",
+  "elapsed_seconds": 0.157,
+  "finished_at": "2026-10-22T07:34:47.879464+00:00"
+}

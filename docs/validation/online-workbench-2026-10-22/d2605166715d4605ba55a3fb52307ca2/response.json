@@ -1,0 +1,2923 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"status\": \"partial\", \"data\": [{\"query\": {\"data_ref\": \"epri.sample\", \"start_time\": \"2021-06-01T00:00:00+08:00\", \"end_time\": \"2021-09-01T00:00:00+08:00\", \"statistics\": [\"min\", \"max\", \"mean\", \"count\"], \"resolution\": \"day\", \"threshold\": null}, \"result\": {\"status\": \"partial\", \"data\": {\"data_ref\": \"epri.sample\", \"unit\": null, \"resolution\": \"day\", \"summary\": {\"count\": 132480, \"max\": {\"value\": 9117.363, \"time\": \"2021-08-09T10:43:00+08:00\"}, \"mean\": 5412.950825855978, \"min\": {\"value\": 2983.4944, \"time\": \"2021-06-12T05:54:00+08:00\"}}, \"points\": [{\"start_time\": \"2021-06-01T00:00:00+08:00\", \"end_time\": \"2021-06-02T00:00:00+08:00\", \"window_start\": \"2021-06-01T00:00:00+08:00\", \"window_end\": \"2021-06-02T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 4230.4004, \"time\": \"2021-06-01T17:20:00+08:00\"}, \"mean\": 3660.112919236111, \"min\": {\"value\": 3243.182, \"time\": \"2021-06-01T00:45:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-01T00:00:00+08:00\", \"observed_end\": \"2021-06-01T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-02T00:00:00+08:00\", \"end_time\": \"2021-06-03T00:00:00+08:00\", \"window_start\": \"2021-06-02T00:00:00+08:00\", \"window_end\": \"2021-06-03T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 4872.0986, \"time\": \"2021-06-02T21:52:00+08:00\"}, \"mean\": 3689.445214513889, \"min\": {\"value\": 3194.5564, \"time\": \"2021-06-02T07:27:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-02T00:00:00+08:00\", \"observed_end\": \"2021-06-02T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-03T00:00:00+08:00\", \"end_time\": \"2021-06-04T00:00:00+08:00\", \"window_start\": \"2021-06-03T00:00:00+08:00\", \"window_end\": \"2021-06-04T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 4815.713, \"time\": \"2021-06-03T20:51:00+08:00\"}, \"mean\": 3769.8911340277778, \"min\": {\"value\": 3245.5425, \"time\": \"2021-06-03T23:33:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-03T00:00:00+08:00\", \"observed_end\": \"2021-06-03T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-04T00:00:00+08:00\", \"end_time\": \"2021-06-05T00:00:00+08:00\", \"window_start\": \"2021-06-04T00:00:00+08:00\", \"window_end\": \"2021-06-05T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 4641.9736, \"time\": \"2021-06-04T21:09:00+08:00\"}, \"mean\": 3549.8350763194444, \"min\": {\"value\": 3132.3604, \"time\": \"2021-06-04T00:07:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-04T00:00:00+08:00\", \"observed_end\": \"2021-06-04T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-05T00:00:00+08:00\", \"end_time\": \"2021-06-06T00:00:00+08:00\", \"window_start\": \"2021-06-05T00:00:00+08:00\", \"window_end\": \"2021-06-06T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5722.8853, \"time\": \"2021-06-05T21:57:00+08:00\"}, \"mean\": 4100.407799027778, \"min\": {\"value\": 3128.6094, \"time\": \"2021-06-05T00:41:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-05T00:00:00+08:00\", \"observed_end\": \"2021-06-05T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-06T00:00:00+08:00\", \"end_time\": \"2021-06-07T00:00:00+08:00\", \"window_start\": \"2021-06-06T00:00:00+08:00\", \"window_end\": \"2021-06-07T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5901.297, \"time\": \"2021-06-06T17:03:00+08:00\"}, \"mean\": 4510.474870486111, \"min\": {\"value\": 3535.3691, \"time\": \"2021-06-06T02:45:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-06T00:00:00+08:00\", \"observed_end\": \"2021-06-06T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-07T00:00:00+08:00\", \"end_time\": \"2021-06-08T00:00:00+08:00\", \"window_start\": \"2021-06-07T00:00:00+08:00\", \"window_end\": \"2021-06-08T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5259.838, \"time\": \"2021-06-07T17:55:00+08:00\"}, \"mean\": 4194.820746736112, \"min\": {\"value\": 3783.7617, \"time\": \"2021-06-07T23:23:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-07T00:00:00+08:00\", \"observed_end\": \"2021-06-07T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-08T00:00:00+08:00\", \"end_time\": \"2021-06-09T00:00:00+08:00\", \"window_start\": \"2021-06-08T00:00:00+08:00\", \"window_end\": \"2021-06-09T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5969.556, \"time\": \"2021-06-08T20:53:00+08:00\"}, \"mean\": 4729.401512083334, \"min\": {\"value\": 3758.0696, \"time\": \"2021-06-08T01:20:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-08T00:00:00+08:00\", \"observed_end\": \"2021-06-08T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-09T00:00:00+08:00\", \"end_time\": \"2021-06-10T00:00:00+08:00\", \"window_start\": \"2021-06-09T00:00:00+08:00\", \"window_end\": \"2021-06-10T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6692.907, \"time\": \"2021-06-09T14:21:00+08:00\"}, \"mean\": 5395.399898402778, \"min\": {\"value\": 4082.578, \"time\": \"2021-06-09T02:21:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-09T00:00:00+08:00\", \"observed_end\": \"2021-06-09T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-10T00:00:00+08:00\", \"end_time\": \"2021-06-11T00:00:00+08:00\", \"window_start\": \"2021-06-10T00:00:00+08:00\", \"window_end\": \"2021-06-11T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6762.974, \"time\": \"2021-06-10T20:55:00+08:00\"}, \"mean\": 5350.653009097223, \"min\": {\"value\": 4129.2095, \"time\": \"2021-06-10T03:30:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-10T00:00:00+08:00\", \"observed_end\": \"2021-06-10T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-11T00:00:00+08:00\", \"end_time\": \"2021-06-12T00:00:00+08:00\", \"window_start\": \"2021-06-11T00:00:00+08:00\", \"window_end\": \"2021-06-12T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 4658.686, \"time\": \"2021-06-11T16:54:00+08:00\"}, \"mean\": 3967.535945138889, \"min\": {\"value\": 3030.7285, \"time\": \"2021-06-11T23:26:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-11T00:00:00+08:00\", \"observed_end\": \"2021-06-11T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-12T00:00:00+08:00\", \"end_time\": \"2021-06-13T00:00:00+08:00\", \"window_start\": \"2021-06-12T00:00:00+08:00\", \"window_end\": \"2021-06-13T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 4863.3975, \"time\": \"2021-06-12T20:27:00+08:00\"}, \"mean\": 3777.636335555556, \"min\": {\"value\": 2983.4944, \"time\": \"2021-06-12T05:54:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-12T00:00:00+08:00\", \"observed_end\": \"2021-06-12T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-13T00:00:00+08:00\", \"end_time\": \"2021-06-14T00:00:00+08:00\", \"window_start\": \"2021-06-13T00:00:00+08:00\", \"window_end\": \"2021-06-14T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5068.887, \"time\": \"2021-06-13T14:17:00+08:00\"}, \"mean\": 4041.881408958334, \"min\": {\"value\": 3536.073, \"time\": \"2021-06-13T04:45:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-13T00:00:00+08:00\", \"observed_end\": \"2021-06-13T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-14T00:00:00+08:00\", \"end_time\": \"2021-06-15T00:00:00+08:00\", \"window_start\": \"2021-06-14T00:00:00+08:00\", \"window_end\": \"2021-06-15T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5290.8525, \"time\": \"2021-06-14T20:05:00+08:00\"}, \"mean\": 4348.009451736111, \"min\": {\"value\": 3544.225, \"time\": \"2021-06-14T00:50:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-14T00:00:00+08:00\", \"observed_end\": \"2021-06-14T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-15T00:00:00+08:00\", \"end_time\": \"2021-06-16T00:00:00+08:00\", \"window_start\": \"2021-06-15T00:00:00+08:00\", \"window_end\": \"2021-06-16T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5536.407, \"time\": \"2021-06-15T16:25:00+08:00\"}, \"mean\": 4544.880177777778, \"min\": {\"value\": 3814.8682, \"time\": \"2021-06-15T23:35:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-15T00:00:00+08:00\", \"observed_end\": \"2021-06-15T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-16T00:00:00+08:00\", \"end_time\": \"2021-06-17T00:00:00+08:00\", \"window_start\": \"2021-06-16T00:00:00+08:00\", \"window_end\": \"2021-06-17T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 4936.4863, \"time\": \"2021-06-16T09:24:00+08:00\"}, \"mean\": 4030.314787361111, \"min\": {\"value\": 3312.12, \"time\": \"2021-06-16T23:21:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-16T00:00:00+08:00\", \"observed_end\": \"2021-06-16T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-17T00:00:00+08:00\", \"end_time\": \"2021-06-18T00:00:00+08:00\", \"window_start\": \"2021-06-17T00:00:00+08:00\", \"window_end\": \"2021-06-18T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 4673.7954, \"time\": \"2021-06-17T17:12:00+08:00\"}, \"mean\": 3732.624423402778, \"min\": {\"value\": 3097.259, \"time\": \"2021-06-17T23:21:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-17T00:00:00+08:00\", \"observed_end\": \"2021-06-17T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-18T00:00:00+08:00\", \"end_time\": \"2021-06-19T00:00:00+08:00\", \"window_start\": \"2021-06-18T00:00:00+08:00\", \"window_end\": \"2021-06-19T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5087.614, \"time\": \"2021-06-18T17:03:00+08:00\"}, \"mean\": 4047.398516736111, \"min\": {\"value\": 3206.3386, \"time\": \"2021-06-18T00:02:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-18T00:00:00+08:00\", \"observed_end\": \"2021-06-18T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-19T00:00:00+08:00\", \"end_time\": \"2021-06-20T00:00:00+08:00\", \"window_start\": \"2021-06-19T00:00:00+08:00\", \"window_end\": \"2021-06-20T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 4651.9263, \"time\": \"2021-06-19T19:24:00+08:00\"}, \"mean\": 3806.6383959027776, \"min\": {\"value\": 3294.392, \"time\": \"2021-06-19T00:43:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-19T00:00:00+08:00\", \"observed_end\": \"2021-06-19T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-20T00:00:00+08:00\", \"end_time\": \"2021-06-21T00:00:00+08:00\", \"window_start\": \"2021-06-20T00:00:00+08:00\", \"window_end\": \"2021-06-21T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6037.669, \"time\": \"2021-06-20T21:16:00+08:00\"}, \"mean\": 4863.967810625, \"min\": {\"value\": 3831.4768, \"time\": \"2021-06-20T01:21:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-20T00:00:00+08:00\", \"observed_end\": \"2021-06-20T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-21T00:00:00+08:00\", \"end_time\": \"2021-06-22T00:00:00+08:00\", \"window_start\": \"2021-06-21T00:00:00+08:00\", \"window_end\": \"2021-06-22T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6140.8354, \"time\": \"2021-06-21T21:20:00+08:00\"}, \"mean\": 5307.396766597222, \"min\": {\"value\": 4131.8193, \"time\": \"2021-06-21T04:11:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-21T00:00:00+08:00\", \"observed_end\": \"2021-06-21T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-22T00:00:00+08:00\", \"end_time\": \"2021-06-23T00:00:00+08:00\", \"window_start\": \"2021-06-22T00:00:00+08:00\", \"window_end\": \"2021-06-23T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6522.1357, \"time\": \"2021-06-22T16:23:00+08:00\"}, \"mean\": 5360.928013194444, \"min\": {\"value\": 4193.6826, \"time\": \"2021-06-22T23:26:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-22T00:00:00+08:00\", \"observed_end\": \"2021-06-22T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-23T00:00:00+08:00\", \"end_time\": \"2021-06-24T00:00:00+08:00\", \"window_start\": \"2021-06-23T00:00:00+08:00\", \"window_end\": \"2021-06-24T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5671.012, \"time\": \"2021-06-23T19:27:00+08:00\"}, \"mean\": 4635.651741041666, \"min\": {\"value\": 3825.5562, \"time\": \"2021-06-23T22:16:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-23T00:00:00+08:00\", \"observed_end\": \"2021-06-23T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-24T00:00:00+08:00\", \"end_time\": \"2021-06-25T00:00:00+08:00\", \"window_start\": \"2021-06-24T00:00:00+08:00\", \"window_end\": \"2021-06-25T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5645.798, \"time\": \"2021-06-24T15:36:00+08:00\"}, \"mean\": 4693.929689097222, \"min\": {\"value\": 3803.9163, \"time\": \"2021-06-24T02:42:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-24T00:00:00+08:00\", \"observed_end\": \"2021-06-24T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-25T00:00:00+08:00\", \"end_time\": \"2021-06-26T00:00:00+08:00\", \"window_start\": \"2021-06-25T00:00:00+08:00\", \"window_end\": \"2021-06-26T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5882.1387, \"time\": \"2021-06-25T20:22:00+08:00\"}, \"mean\": 4396.117992222223, \"min\": {\"value\": 3734.1108, \"time\": \"2021-06-25T03:21:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-25T00:00:00+08:00\", \"observed_end\": \"2021-06-25T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-26T00:00:00+08:00\", \"end_time\": \"2021-06-27T00:00:00+08:00\", \"window_start\": \"2021-06-26T00:00:00+08:00\", \"window_end\": \"2021-06-27T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5050.335, \"time\": \"2021-06-26T11:28:00+08:00\"}, \"mean\": 4269.096730555556, \"min\": {\"value\": 3803.275, \"time\": \"2021-06-26T05:51:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-26T00:00:00+08:00\", \"observed_end\": \"2021-06-26T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-27T00:00:00+08:00\", \"end_time\": \"2021-06-28T00:00:00+08:00\", \"window_start\": \"2021-06-27T00:00:00+08:00\", \"window_end\": \"2021-06-28T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6081.529, \"time\": \"2021-06-27T21:16:00+08:00\"}, \"mean\": 4596.153706527777, \"min\": {\"value\": 3918.1287, \"time\": \"2021-06-27T00:02:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-27T00:00:00+08:00\", \"observed_end\": \"2021-06-27T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-28T00:00:00+08:00\", \"end_time\": \"2021-06-29T00:00:00+08:00\", \"window_start\": \"2021-06-28T00:00:00+08:00\", \"window_end\": \"2021-06-29T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6568.827, \"time\": \"2021-06-28T15:41:00+08:00\"}, \"mean\": 5032.085189375, \"min\": {\"value\": 4024.8438, \"time\": \"2021-06-28T04:53:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-28T00:00:00+08:00\", \"observed_end\": \"2021-06-28T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-29T00:00:00+08:00\", \"end_time\": \"2021-06-30T00:00:00+08:00\", \"window_start\": \"2021-06-29T00:00:00+08:00\", \"window_end\": \"2021-06-30T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6263.6924, \"time\": \"2021-06-29T18:30:00+08:00\"}, \"mean\": 5027.569886527777, \"min\": {\"value\": 3701.959, \"time\": \"2021-06-29T23:22:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-29T00:00:00+08:00\", \"observed_end\": \"2021-06-29T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-06-30T00:00:00+08:00\", \"end_time\": \"2021-07-01T00:00:00+08:00\", \"window_start\": \"2021-06-30T00:00:00+08:00\", \"window_end\": \"2021-07-01T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6273.658, \"time\": \"2021-06-30T19:11:00+08:00\"}, \"mean\": 4682.660379930555, \"min\": {\"value\": 3627.9905, \"time\": \"2021-06-30T05:11:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-30T00:00:00+08:00\", \"observed_end\": \"2021-06-30T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-01T00:00:00+08:00\", \"end_time\": \"2021-07-02T00:00:00+08:00\", \"window_start\": \"2021-07-01T00:00:00+08:00\", \"window_end\": \"2021-07-02T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5592.0103, \"time\": \"2021-07-01T17:32:00+08:00\"}, \"mean\": 4475.881471666667, \"min\": {\"value\": 3697.255, \"time\": \"2021-07-01T04:40:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-01T00:00:00+08:00\", \"observed_end\": \"2021-07-01T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-02T00:00:00+08:00\", \"end_time\": \"2021-07-03T00:00:00+08:00\", \"window_start\": \"2021-07-02T00:00:00+08:00\", \"window_end\": \"2021-07-03T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6644.313, \"time\": \"2021-07-02T20:46:00+08:00\"}, \"mean\": 4867.85391375, \"min\": {\"value\": 3697.5273, \"time\": \"2021-07-02T03:48:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-02T00:00:00+08:00\", \"observed_end\": \"2021-07-02T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-03T00:00:00+08:00\", \"end_time\": \"2021-07-04T00:00:00+08:00\", \"window_start\": \"2021-07-03T00:00:00+08:00\", \"window_end\": \"2021-07-04T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5854.913, \"time\": \"2021-07-03T19:17:00+08:00\"}, \"mean\": 4684.695807708334, \"min\": {\"value\": 3977.9192, \"time\": \"2021-07-03T23:02:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-03T00:00:00+08:00\", \"observed_end\": \"2021-07-03T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-04T00:00:00+08:00\", \"end_time\": \"2021-07-05T00:00:00+08:00\", \"window_start\": \"2021-07-04T00:00:00+08:00\", \"window_end\": \"2021-07-05T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6495.92, \"time\": \"2021-07-04T19:59:00+08:00\"}, \"mean\": 4754.087208263889, \"min\": {\"value\": 3984.2632, \"time\": \"2021-07-04T01:03:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-04T00:00:00+08:00\", \"observed_end\": \"2021-07-04T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-05T00:00:00+08:00\", \"end_time\": \"2021-07-06T00:00:00+08:00\", \"window_start\": \"2021-07-05T00:00:00+08:00\", \"window_end\": \"2021-07-06T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8961.13, \"time\": \"2021-07-05T18:21:00+08:00\"}, \"mean\": 6060.768161805556, \"min\": {\"value\": 4223.442, \"time\": \"2021-07-05T03:08:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-05T00:00:00+08:00\", \"observed_end\": \"2021-07-05T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-06T00:00:00+08:00\", \"end_time\": \"2021-07-07T00:00:00+08:00\", \"window_start\": \"2021-07-06T00:00:00+08:00\", \"window_end\": \"2021-07-07T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8251.236, \"time\": \"2021-07-06T20:31:00+08:00\"}, \"mean\": 6741.513251527778, \"min\": {\"value\": 5654.064, \"time\": \"2021-07-06T23:42:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-06T00:00:00+08:00\", \"observed_end\": \"2021-07-06T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-07T00:00:00+08:00\", \"end_time\": \"2021-07-08T00:00:00+08:00\", \"window_start\": \"2021-07-07T00:00:00+08:00\", \"window_end\": \"2021-07-08T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 9066.637, \"time\": \"2021-07-07T18:45:00+08:00\"}, \"mean\": 6722.967832013888, \"min\": {\"value\": 5155.4136, \"time\": \"2021-07-07T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-07T00:00:00+08:00\", \"observed_end\": \"2021-07-07T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-08T00:00:00+08:00\", \"end_time\": \"2021-07-09T00:00:00+08:00\", \"window_start\": \"2021-07-08T00:00:00+08:00\", \"window_end\": \"2021-07-09T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8137.6963, \"time\": \"2021-07-08T20:28:00+08:00\"}, \"mean\": 6238.62004263889, \"min\": {\"value\": 5047.875, \"time\": \"2021-07-08T02:07:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-08T00:00:00+08:00\", \"observed_end\": \"2021-07-08T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-09T00:00:00+08:00\", \"end_time\": \"2021-07-10T00:00:00+08:00\", \"window_start\": \"2021-07-09T00:00:00+08:00\", \"window_end\": \"2021-07-10T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8045.779, \"time\": \"2021-07-09T19:47:00+08:00\"}, \"mean\": 6444.5655540277785, \"min\": {\"value\": 4671.1074, \"time\": \"2021-07-09T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-09T00:00:00+08:00\", \"observed_end\": \"2021-07-09T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-10T00:00:00+08:00\", \"end_time\": \"2021-07-11T00:00:00+08:00\", \"window_start\": \"2021-07-10T00:00:00+08:00\", \"window_end\": \"2021-07-11T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6957.86, \"time\": \"2021-07-10T14:52:00+08:00\"}, \"mean\": 5634.053393541666, \"min\": {\"value\": 4032.5493, \"time\": \"2021-07-10T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-10T00:00:00+08:00\", \"observed_end\": \"2021-07-10T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-11T00:00:00+08:00\", \"end_time\": \"2021-07-12T00:00:00+08:00\", \"window_start\": \"2021-07-11T00:00:00+08:00\", \"window_end\": \"2021-07-12T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6206.3877, \"time\": \"2021-07-11T18:21:00+08:00\"}, \"mean\": 4954.47033875, \"min\": {\"value\": 3940.1611, \"time\": \"2021-07-11T05:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-11T00:00:00+08:00\", \"observed_end\": \"2021-07-11T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-12T00:00:00+08:00\", \"end_time\": \"2021-07-13T00:00:00+08:00\", \"window_start\": \"2021-07-12T00:00:00+08:00\", \"window_end\": \"2021-07-13T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6180.7476, \"time\": \"2021-07-12T20:14:00+08:00\"}, \"mean\": 4700.063812638889, \"min\": {\"value\": 4029.7383, \"time\": \"2021-07-12T05:12:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-12T00:00:00+08:00\", \"observed_end\": \"2021-07-12T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-13T00:00:00+08:00\", \"end_time\": \"2021-07-14T00:00:00+08:00\", \"window_start\": \"2021-07-13T00:00:00+08:00\", \"window_end\": \"2021-07-14T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7644.5264, \"time\": \"2021-07-13T19:58:00+08:00\"}, \"mean\": 6057.828470833333, \"min\": {\"value\": 4090.1462, \"time\": \"2021-07-13T00:12:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-13T00:00:00+08:00\", \"observed_end\": \"2021-07-13T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-14T00:00:00+08:00\", \"end_time\": \"2021-07-15T00:00:00+08:00\", \"window_start\": \"2021-07-14T00:00:00+08:00\", \"window_end\": \"2021-07-15T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7096.5264, \"time\": \"2021-07-14T19:45:00+08:00\"}, \"mean\": 5964.991880555555, \"min\": {\"value\": 4575.9497, \"time\": \"2021-07-14T04:07:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-14T00:00:00+08:00\", \"observed_end\": \"2021-07-14T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-15T00:00:00+08:00\", \"end_time\": \"2021-07-16T00:00:00+08:00\", \"window_start\": \"2021-07-15T00:00:00+08:00\", \"window_end\": \"2021-07-16T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7889.595, \"time\": \"2021-07-15T13:36:00+08:00\"}, \"mean\": 6432.560743333333, \"min\": {\"value\": 4546.4272, \"time\": \"2021-07-15T01:57:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-15T00:00:00+08:00\", \"observed_end\": \"2021-07-15T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-16T00:00:00+08:00\", \"end_time\": \"2021-07-17T00:00:00+08:00\", \"window_start\": \"2021-07-16T00:00:00+08:00\", \"window_end\": \"2021-07-17T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7541.1865, \"time\": \"2021-07-16T11:24:00+08:00\"}, \"mean\": 6121.526834513888, \"min\": {\"value\": 4315.3027, \"time\": \"2021-07-16T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-16T00:00:00+08:00\", \"observed_end\": \"2021-07-16T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-17T00:00:00+08:00\", \"end_time\": \"2021-07-18T00:00:00+08:00\", \"window_start\": \"2021-07-17T00:00:00+08:00\", \"window_end\": \"2021-07-18T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5538.276, \"time\": \"2021-07-17T20:18:00+08:00\"}, \"mean\": 4551.456732638889, \"min\": {\"value\": 3958.9878, \"time\": \"2021-07-17T02:41:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-17T00:00:00+08:00\", \"observed_end\": \"2021-07-17T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-18T00:00:00+08:00\", \"end_time\": \"2021-07-19T00:00:00+08:00\", \"window_start\": \"2021-07-18T00:00:00+08:00\", \"window_end\": \"2021-07-19T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5546.903, \"time\": \"2021-07-18T18:34:00+08:00\"}, \"mean\": 4626.975932430555, \"min\": {\"value\": 4051.5986, \"time\": \"2021-07-18T23:16:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-18T00:00:00+08:00\", \"observed_end\": \"2021-07-18T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-19T00:00:00+08:00\", \"end_time\": \"2021-07-20T00:00:00+08:00\", \"window_start\": \"2021-07-19T00:00:00+08:00\", \"window_end\": \"2021-07-20T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7046.2314, \"time\": \"2021-07-19T18:05:00+08:00\"}, \"mean\": 5479.913539236111, \"min\": {\"value\": 4047.52, \"time\": \"2021-07-19T05:00:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-19T00:00:00+08:00\", \"observed_end\": \"2021-07-19T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-20T00:00:00+08:00\", \"end_time\": \"2021-07-21T00:00:00+08:00\", \"window_start\": \"2021-07-20T00:00:00+08:00\", \"window_end\": \"2021-07-21T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6944.9834, \"time\": \"2021-07-20T15:36:00+08:00\"}, \"mean\": 5829.900953194445, \"min\": {\"value\": 4239.863, \"time\": \"2021-07-20T22:56:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-20T00:00:00+08:00\", \"observed_end\": \"2021-07-20T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-21T00:00:00+08:00\", \"end_time\": \"2021-07-22T00:00:00+08:00\", \"window_start\": \"2021-07-21T00:00:00+08:00\", \"window_end\": \"2021-07-22T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6380.2725, \"time\": \"2021-07-21T11:36:00+08:00\"}, \"mean\": 5241.136722152778, \"min\": {\"value\": 4104.286, \"time\": \"2021-07-21T23:21:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-21T00:00:00+08:00\", \"observed_end\": \"2021-07-21T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-22T00:00:00+08:00\", \"end_time\": \"2021-07-23T00:00:00+08:00\", \"window_start\": \"2021-07-22T00:00:00+08:00\", \"window_end\": \"2021-07-23T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6447.83, \"time\": \"2021-07-22T11:19:00+08:00\"}, \"mean\": 5013.733810763889, \"min\": {\"value\": 4149.7256, \"time\": \"2021-07-22T00:22:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-22T00:00:00+08:00\", \"observed_end\": \"2021-07-22T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-23T00:00:00+08:00\", \"end_time\": \"2021-07-24T00:00:00+08:00\", \"window_start\": \"2021-07-23T00:00:00+08:00\", \"window_end\": \"2021-07-24T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6363.205, \"time\": \"2021-07-23T20:26:00+08:00\"}, \"mean\": 5049.797244513889, \"min\": {\"value\": 4216.287, \"time\": \"2021-07-23T00:42:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-23T00:00:00+08:00\", \"observed_end\": \"2021-07-23T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-24T00:00:00+08:00\", \"end_time\": \"2021-07-25T00:00:00+08:00\", \"window_start\": \"2021-07-24T00:00:00+08:00\", \"window_end\": \"2021-07-25T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7801.368, \"time\": \"2021-07-24T21:43:00+08:00\"}, \"mean\": 6210.4550022916665, \"min\": {\"value\": 4518.1714, \"time\": \"2021-07-24T02:25:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-24T00:00:00+08:00\", \"observed_end\": \"2021-07-24T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-25T00:00:00+08:00\", \"end_time\": \"2021-07-26T00:00:00+08:00\", \"window_start\": \"2021-07-25T00:00:00+08:00\", \"window_end\": \"2021-07-26T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7353.8525, \"time\": \"2021-07-25T10:26:00+08:00\"}, \"mean\": 6114.685442430556, \"min\": {\"value\": 4754.869, \"time\": \"2021-07-25T23:42:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-25T00:00:00+08:00\", \"observed_end\": \"2021-07-25T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-26T00:00:00+08:00\", \"end_time\": \"2021-07-27T00:00:00+08:00\", \"window_start\": \"2021-07-26T00:00:00+08:00\", \"window_end\": \"2021-07-27T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8588.343, \"time\": \"2021-07-26T21:23:00+08:00\"}, \"mean\": 6517.087374722221, \"min\": {\"value\": 4544.874, \"time\": \"2021-07-26T01:23:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-26T00:00:00+08:00\", \"observed_end\": \"2021-07-26T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-27T00:00:00+08:00\", \"end_time\": \"2021-07-28T00:00:00+08:00\", \"window_start\": \"2021-07-27T00:00:00+08:00\", \"window_end\": \"2021-07-28T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8746.386, \"time\": \"2021-07-27T20:58:00+08:00\"}, \"mean\": 6939.26645298611, \"min\": {\"value\": 4794.592, \"time\": \"2021-07-27T00:20:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-27T00:00:00+08:00\", \"observed_end\": \"2021-07-27T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-28T00:00:00+08:00\", \"end_time\": \"2021-07-29T00:00:00+08:00\", \"window_start\": \"2021-07-28T00:00:00+08:00\", \"window_end\": \"2021-07-29T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8669.72, \"time\": \"2021-07-28T16:30:00+08:00\"}, \"mean\": 6410.4283631944445, \"min\": {\"value\": 4539.9233, \"time\": \"2021-07-28T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-28T00:00:00+08:00\", \"observed_end\": \"2021-07-28T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-29T00:00:00+08:00\", \"end_time\": \"2021-07-30T00:00:00+08:00\", \"window_start\": \"2021-07-29T00:00:00+08:00\", \"window_end\": \"2021-07-30T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6022.9053, \"time\": \"2021-07-29T17:14:00+08:00\"}, \"mean\": 5002.721022986111, \"min\": {\"value\": 3785.6252, \"time\": \"2021-07-29T23:57:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-29T00:00:00+08:00\", \"observed_end\": \"2021-07-29T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-30T00:00:00+08:00\", \"end_time\": \"2021-07-31T00:00:00+08:00\", \"window_start\": \"2021-07-30T00:00:00+08:00\", \"window_end\": \"2021-07-31T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7492.8936, \"time\": \"2021-07-30T20:11:00+08:00\"}, \"mean\": 5640.3327075, \"min\": {\"value\": 3643.5684, \"time\": \"2021-07-30T01:34:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-30T00:00:00+08:00\", \"observed_end\": \"2021-07-30T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-07-31T00:00:00+08:00\", \"end_time\": \"2021-08-01T00:00:00+08:00\", \"window_start\": \"2021-07-31T00:00:00+08:00\", \"window_end\": \"2021-08-01T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6589.3467, \"time\": \"2021-07-31T20:29:00+08:00\"}, \"mean\": 5339.686310694445, \"min\": {\"value\": 4277.635, \"time\": \"2021-07-31T03:56:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-07-31T00:00:00+08:00\", \"observed_end\": \"2021-07-31T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-01T00:00:00+08:00\", \"end_time\": \"2021-08-02T00:00:00+08:00\", \"window_start\": \"2021-08-01T00:00:00+08:00\", \"window_end\": \"2021-08-02T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 5602.565, \"time\": \"2021-08-01T15:27:00+08:00\"}, \"mean\": 4958.062405902778, \"min\": {\"value\": 4227.3916, \"time\": \"2021-08-01T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-01T00:00:00+08:00\", \"observed_end\": \"2021-08-01T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-02T00:00:00+08:00\", \"end_time\": \"2021-08-03T00:00:00+08:00\", \"window_start\": \"2021-08-02T00:00:00+08:00\", \"window_end\": \"2021-08-03T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8192.285, \"time\": \"2021-08-02T19:41:00+08:00\"}, \"mean\": 5791.2749336805555, \"min\": {\"value\": 4094.9756, \"time\": \"2021-08-02T00:24:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-02T00:00:00+08:00\", \"observed_end\": \"2021-08-02T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-03T00:00:00+08:00\", \"end_time\": \"2021-08-04T00:00:00+08:00\", \"window_start\": \"2021-08-03T00:00:00+08:00\", \"window_end\": \"2021-08-04T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8405.658, \"time\": \"2021-08-03T17:40:00+08:00\"}, \"mean\": 6139.935177708333, \"min\": {\"value\": 4264.463, \"time\": \"2021-08-03T05:01:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-03T00:00:00+08:00\", \"observed_end\": \"2021-08-03T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-04T00:00:00+08:00\", \"end_time\": \"2021-08-05T00:00:00+08:00\", \"window_start\": \"2021-08-04T00:00:00+08:00\", \"window_end\": \"2021-08-05T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8177.1226, \"time\": \"2021-08-04T21:18:00+08:00\"}, \"mean\": 5634.6573311111115, \"min\": {\"value\": 4175.0767, \"time\": \"2021-08-04T01:10:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-04T00:00:00+08:00\", \"observed_end\": \"2021-08-04T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-05T00:00:00+08:00\", \"end_time\": \"2021-08-06T00:00:00+08:00\", \"window_start\": \"2021-08-05T00:00:00+08:00\", \"window_end\": \"2021-08-06T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8551.893, \"time\": \"2021-08-05T19:46:00+08:00\"}, \"mean\": 6338.716741597222, \"min\": {\"value\": 4479.454, \"time\": \"2021-08-05T00:21:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-05T00:00:00+08:00\", \"observed_end\": \"2021-08-05T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-06T00:00:00+08:00\", \"end_time\": \"2021-08-07T00:00:00+08:00\", \"window_start\": \"2021-08-06T00:00:00+08:00\", \"window_end\": \"2021-08-07T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8913.808, \"time\": \"2021-08-06T19:39:00+08:00\"}, \"mean\": 7267.348420347222, \"min\": {\"value\": 4971.149, \"time\": \"2021-08-06T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-06T00:00:00+08:00\", \"observed_end\": \"2021-08-06T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-07T00:00:00+08:00\", \"end_time\": \"2021-08-08T00:00:00+08:00\", \"window_start\": \"2021-08-07T00:00:00+08:00\", \"window_end\": \"2021-08-08T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8610.292, \"time\": \"2021-08-07T20:45:00+08:00\"}, \"mean\": 6643.471460347222, \"min\": {\"value\": 4733.184, \"time\": \"2021-08-07T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-07T00:00:00+08:00\", \"observed_end\": \"2021-08-07T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-08T00:00:00+08:00\", \"end_time\": \"2021-08-09T00:00:00+08:00\", \"window_start\": \"2021-08-08T00:00:00+08:00\", \"window_end\": \"2021-08-09T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8168.8486, \"time\": \"2021-08-08T20:52:00+08:00\"}, \"mean\": 6041.194064930556, \"min\": {\"value\": 4291.435, \"time\": \"2021-08-08T05:41:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-08T00:00:00+08:00\", \"observed_end\": \"2021-08-08T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-09T00:00:00+08:00\", \"end_time\": \"2021-08-10T00:00:00+08:00\", \"window_start\": \"2021-08-09T00:00:00+08:00\", \"window_end\": \"2021-08-10T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 9117.363, \"time\": \"2021-08-09T10:43:00+08:00\"}, \"mean\": 7262.362540902778, \"min\": {\"value\": 4197.9116, \"time\": \"2021-08-09T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-09T00:00:00+08:00\", \"observed_end\": \"2021-08-09T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-10T00:00:00+08:00\", \"end_time\": \"2021-08-11T00:00:00+08:00\", \"window_start\": \"2021-08-10T00:00:00+08:00\", \"window_end\": \"2021-08-11T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 9031.734, \"time\": \"2021-08-10T21:21:00+08:00\"}, \"mean\": 6731.97927826389, \"min\": {\"value\": 4058.3162, \"time\": \"2021-08-10T04:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-10T00:00:00+08:00\", \"observed_end\": \"2021-08-10T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-11T00:00:00+08:00\", \"end_time\": \"2021-08-12T00:00:00+08:00\", \"window_start\": \"2021-08-11T00:00:00+08:00\", \"window_end\": \"2021-08-12T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8759.646, \"time\": \"2021-08-11T11:05:00+08:00\"}, \"mean\": 7474.1394225, \"min\": {\"value\": 5511.442, \"time\": \"2021-08-11T00:05:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-11T00:00:00+08:00\", \"observed_end\": \"2021-08-11T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-12T00:00:00+08:00\", \"end_time\": \"2021-08-13T00:00:00+08:00\", \"window_start\": \"2021-08-12T00:00:00+08:00\", \"window_end\": \"2021-08-13T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8767.856, \"time\": \"2021-08-12T11:45:00+08:00\"}, \"mean\": 7277.2787033333325, \"min\": {\"value\": 5324.0864, \"time\": \"2021-08-12T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-12T00:00:00+08:00\", \"observed_end\": \"2021-08-12T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-13T00:00:00+08:00\", \"end_time\": \"2021-08-14T00:00:00+08:00\", \"window_start\": \"2021-08-13T00:00:00+08:00\", \"window_end\": \"2021-08-14T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8063.229, \"time\": \"2021-08-13T11:06:00+08:00\"}, \"mean\": 6786.756954166667, \"min\": {\"value\": 5200.0776, \"time\": \"2021-08-13T23:34:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-13T00:00:00+08:00\", \"observed_end\": \"2021-08-13T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-14T00:00:00+08:00\", \"end_time\": \"2021-08-15T00:00:00+08:00\", \"window_start\": \"2021-08-14T00:00:00+08:00\", \"window_end\": \"2021-08-15T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8324.445, \"time\": \"2021-08-14T17:20:00+08:00\"}, \"mean\": 6356.825606875, \"min\": {\"value\": 5226.4624, \"time\": \"2021-08-14T00:18:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-14T00:00:00+08:00\", \"observed_end\": \"2021-08-14T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-15T00:00:00+08:00\", \"end_time\": \"2021-08-16T00:00:00+08:00\", \"window_start\": \"2021-08-15T00:00:00+08:00\", \"window_end\": \"2021-08-16T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8258.467, \"time\": \"2021-08-15T17:57:00+08:00\"}, \"mean\": 6356.599004861111, \"min\": {\"value\": 5346.02, \"time\": \"2021-08-15T23:54:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-15T00:00:00+08:00\", \"observed_end\": \"2021-08-15T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-16T00:00:00+08:00\", \"end_time\": \"2021-08-17T00:00:00+08:00\", \"window_start\": \"2021-08-16T00:00:00+08:00\", \"window_end\": \"2021-08-17T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8749.955, \"time\": \"2021-08-16T11:39:00+08:00\"}, \"mean\": 6831.818558194444, \"min\": {\"value\": 4745.068, \"time\": \"2021-08-16T23:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-16T00:00:00+08:00\", \"observed_end\": \"2021-08-16T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-17T00:00:00+08:00\", \"end_time\": \"2021-08-18T00:00:00+08:00\", \"window_start\": \"2021-08-17T00:00:00+08:00\", \"window_end\": \"2021-08-18T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6981.6157, \"time\": \"2021-08-17T17:20:00+08:00\"}, \"mean\": 5721.655108819445, \"min\": {\"value\": 3953.9243, \"time\": \"2021-08-17T23:57:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-17T00:00:00+08:00\", \"observed_end\": \"2021-08-17T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-18T00:00:00+08:00\", \"end_time\": \"2021-08-19T00:00:00+08:00\", \"window_start\": \"2021-08-18T00:00:00+08:00\", \"window_end\": \"2021-08-19T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6984.8477, \"time\": \"2021-08-18T18:23:00+08:00\"}, \"mean\": 5125.913620208333, \"min\": {\"value\": 3897.184, \"time\": \"2021-08-18T01:31:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-18T00:00:00+08:00\", \"observed_end\": \"2021-08-18T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-19T00:00:00+08:00\", \"end_time\": \"2021-08-20T00:00:00+08:00\", \"window_start\": \"2021-08-19T00:00:00+08:00\", \"window_end\": \"2021-08-20T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7022.5615, \"time\": \"2021-08-19T11:03:00+08:00\"}, \"mean\": 5757.795216736111, \"min\": {\"value\": 3922.7915, \"time\": \"2021-08-19T02:49:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-19T00:00:00+08:00\", \"observed_end\": \"2021-08-19T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-20T00:00:00+08:00\", \"end_time\": \"2021-08-21T00:00:00+08:00\", \"window_start\": \"2021-08-20T00:00:00+08:00\", \"window_end\": \"2021-08-21T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8363.009, \"time\": \"2021-08-20T18:29:00+08:00\"}, \"mean\": 6127.714476666667, \"min\": {\"value\": 4617.794, \"time\": \"2021-08-20T00:12:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-20T00:00:00+08:00\", \"observed_end\": \"2021-08-20T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-21T00:00:00+08:00\", \"end_time\": \"2021-08-22T00:00:00+08:00\", \"window_start\": \"2021-08-21T00:00:00+08:00\", \"window_end\": \"2021-08-22T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7630.3765, \"time\": \"2021-08-21T19:29:00+08:00\"}, \"mean\": 6290.108271319445, \"min\": {\"value\": 4281.3916, \"time\": \"2021-08-21T23:57:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-21T00:00:00+08:00\", \"observed_end\": \"2021-08-21T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-22T00:00:00+08:00\", \"end_time\": \"2021-08-23T00:00:00+08:00\", \"window_start\": \"2021-08-22T00:00:00+08:00\", \"window_end\": \"2021-08-23T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7731.896, \"time\": \"2021-08-22T20:20:00+08:00\"}, \"mean\": 5723.800519930556, \"min\": {\"value\": 4235.768, \"time\": \"2021-08-22T01:59:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-22T00:00:00+08:00\", \"observed_end\": \"2021-08-22T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-23T00:00:00+08:00\", \"end_time\": \"2021-08-24T00:00:00+08:00\", \"window_start\": \"2021-08-23T00:00:00+08:00\", \"window_end\": \"2021-08-24T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8270.055, \"time\": \"2021-08-23T21:11:00+08:00\"}, \"mean\": 6593.230710208333, \"min\": {\"value\": 4596.875, \"time\": \"2021-08-23T06:33:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-23T00:00:00+08:00\", \"observed_end\": \"2021-08-23T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-24T00:00:00+08:00\", \"end_time\": \"2021-08-25T00:00:00+08:00\", \"window_start\": \"2021-08-24T00:00:00+08:00\", \"window_end\": \"2021-08-25T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 8084.863, \"time\": \"2021-08-24T10:57:00+08:00\"}, \"mean\": 6298.630915833333, \"min\": {\"value\": 4958.3555, \"time\": \"2021-08-24T01:06:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-24T00:00:00+08:00\", \"observed_end\": \"2021-08-24T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-25T00:00:00+08:00\", \"end_time\": \"2021-08-26T00:00:00+08:00\", \"window_start\": \"2021-08-25T00:00:00+08:00\", \"window_end\": \"2021-08-26T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 6276.1875, \"time\": \"2021-08-25T00:08:00+08:00\"}, \"mean\": 5045.149297569445, \"min\": {\"value\": 3110.368, \"time\": \"2021-08-25T23:36:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-25T00:00:00+08:00\", \"observed_end\": \"2021-08-25T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-26T00:00:00+08:00\", \"end_time\": \"2021-08-27T00:00:00+08:00\", \"window_start\": \"2021-08-26T00:00:00+08:00\", \"window_end\": \"2021-08-27T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7044.4893, \"time\": \"2021-08-26T17:15:00+08:00\"}, \"mean\": 4766.930012291667, \"min\": {\"value\": 3075.49, \"time\": \"2021-08-26T06:56:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-26T00:00:00+08:00\", \"observed_end\": \"2021-08-26T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-27T00:00:00+08:00\", \"end_time\": \"2021-08-28T00:00:00+08:00\", \"window_start\": \"2021-08-27T00:00:00+08:00\", \"window_end\": \"2021-08-28T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7077.5444, \"time\": \"2021-08-27T21:06:00+08:00\"}, \"mean\": 5482.693522083333, \"min\": {\"value\": 3814.0508, \"time\": \"2021-08-27T02:24:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-27T00:00:00+08:00\", \"observed_end\": \"2021-08-27T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-28T00:00:00+08:00\", \"end_time\": \"2021-08-29T00:00:00+08:00\", \"window_start\": \"2021-08-28T00:00:00+08:00\", \"window_end\": \"2021-08-29T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7113.521, \"time\": \"2021-08-28T17:58:00+08:00\"}, \"mean\": 5715.595558680556, \"min\": {\"value\": 4368.026, \"time\": \"2021-08-28T02:03:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-28T00:00:00+08:00\", \"observed_end\": \"2021-08-28T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-29T00:00:00+08:00\", \"end_time\": \"2021-08-30T00:00:00+08:00\", \"window_start\": \"2021-08-29T00:00:00+08:00\", \"window_end\": \"2021-08-30T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7144.868, \"time\": \"2021-08-29T20:47:00+08:00\"}, \"mean\": 6149.083020624999, \"min\": {\"value\": 4378.0913, \"time\": \"2021-08-29T03:04:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-29T00:00:00+08:00\", \"observed_end\": \"2021-08-29T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-30T00:00:00+08:00\", \"end_time\": \"2021-08-31T00:00:00+08:00\", \"window_start\": \"2021-08-30T00:00:00+08:00\", \"window_end\": \"2021-08-31T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7249.205, \"time\": \"2021-08-30T10:24:00+08:00\"}, \"mean\": 6163.242947916667, \"min\": {\"value\": 4412.645, \"time\": \"2021-08-30T02:42:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-30T00:00:00+08:00\", \"observed_end\": \"2021-08-30T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-08-31T00:00:00+08:00\", \"end_time\": \"2021-09-01T00:00:00+08:00\", \"window_start\": \"2021-08-31T00:00:00+08:00\", \"window_end\": \"2021-09-01T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"count\": 1440, \"max\": {\"value\": 7198.5005, \"time\": \"2021-08-31T16:45:00+08:00\"}, \"mean\": 6200.56631763889, \"min\": {\"value\": 4385.761, \"time\": \"2021-08-31T02:24:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 1440, \"received_points\": 1440, \"valid_points\": 1440, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-08-31T00:00:00+08:00\", \"observed_end\": \"2021-08-31T23:59:00+08:00\", \"coverage\": \"complete\"}}]}, \"gaps\": [{\"reason\": \"metadata_unconfirmed\", \"message\": \"Object/indicator meaning or unit has not been confirmed\", \"data_ref\": \"epri.sample\", \"scope\": {}}], \"provenance\": {\"request_id\": \"a97b217f-3212-4989-a7d1-7cf52269c6be\", \"queried_at\": \"2026-10-22T15:34:39.498267+08:00\", \"data_ref\": \"epri.sample\", \"object_name\": \"电网对象0101110000（名称未确认）\", \"indicator\": \"量测11012001（业务含义未确认）\", \"unit\": null, \"origin\": \"source\", \"metadata_source\": null, \"source_group\": \"sh.BDP.epria.v2.ConMeasureHis\", \"data_revision\": null, \"service\": \"dcloud.bigdata.measure.ConMeasureHis\", \"source_id\": \"0021110000\", \"source_selection\": \"explicit\", \"start_time\": \"2021-06-01T00:00:00+08:00\", \"end_time\": \"2021-09-01T00:00:00+08:00\", \"served_from_cache\": false}, \"calculation\": {\"operation\": \"statistics\", \"location\": \"gateway\", \"input_step_minutes\": 1, \"basis\": \"source_samples\", \"mean_definition\": \"arithmetic mean of valid source samples\", \"extrema_ties\": \"earliest occurrence\", \"threshold_definition\": \"strictly greater; above_days counts distinct local dates\", \"interval\": \"[start_time, end_time)\", \"expected_points\": 132480, \"received_points\": 132480, \"valid_points\": 132480, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-06-01T00:00:00+08:00\", \"observed_end\": \"2021-08-31T23:59:00+08:00\", \"coverage\": \"complete\", \"statistics\": [\"count\", \"max\", \"mean\", \"min\"], \"threshold\": null, \"resolution\": \"day\", \"cache_hit\": false, \"cache\": {\"mode\": \"bypass\", \"hit\": false, \"status\": \"bypassed\", \"storage\": \"sqlite\", \"granularity\": \"month\", \"reused_months\": 0, \"fetched_intervals\": 3, \"months\": [{\"month\": \"2021-06\", \"window_start\": \"2021-06-01T00:00:00+08:00\", \"window_end\": \"2021-07-01T00:00:00+08:00\", \"reused\": false, \"fetched_intervals\": 1, \"stored\": false}, {\"month\": \"2021-07\", \"window_start\": \"2021-07-01T00:00:00+08:00\", \"window_end\": \"2021-08-01T00:00:00+08:00\", \"reused\": false, \"fetched_intervals\": 1, \"stored\": false}, {\"month\": \"2021-08\", \"window_start\": \"2021-08-01T00:00:00+08:00\", \"window_end\": \"2021-09-01T00:00:00+08:00\", \"reused\": false, \"fetched_intervals\": 1, \"stored\": false}], \"age_seconds\": 5.423364, \"ttl_seconds\": 0, \"expires_at\": null}}}}], \"gaps\": [{\"reason\": \"query_partial\", \"message\": \"See this subquery result for details\", \"data_ref\": \"epri.sample\", \"scope\": {\"query_index\": 0}}], \"provenance\": {\"request_id\": \"96a553ed-260c-4f83-81d3-490e17b814c9\", \"queried_at\": \"2026-10-22T15:34:47.150628+08:00\"}, \"calculation\": {\"operation\": \"batch_statistics\", \"query_count\": 1, \"expected_scan_points\": 132480, \"cache_mode\": \"bypass\", \"cache_hits\": 0}}"
+    }
+  ],
+  "structuredContent": {
+    "status": "partial",
+    "data": [
+      {
+        "query": {
+          "data_ref": "epri.sample",
+          "start_time": "2021-06-01T00:00:00+08:00",
+          "end_time": "2021-09-01T00:00:00+08:00",
+          "statistics": [
+            "min",
+            "max",
+            "mean",
+            "count"
+          ],
+          "resolution": "day",
+          "threshold": null
+        },
+        "result": {
+          "status": "partial",
+          "data": {
+            "data_ref": "epri.sample",
+            "unit": null,
+            "resolution": "day",
+            "summary": {
+              "count": 132480,
+              "max": {
+                "value": 9117.363,
+                "time": "2021-08-09T10:43:00+08:00"
+              },
+              "mean": 5412.950825855978,
+              "min": {
+                "value": 2983.4944,
+                "time": "2021-06-12T05:54:00+08:00"
+              }
+            },
+            "points": [
+              {
+                "start_time": "2021-06-01T00:00:00+08:00",
+                "end_time": "2021-06-02T00:00:00+08:00",
+                "window_start": "2021-06-01T00:00:00+08:00",
+                "window_end": "2021-06-02T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 4230.4004,
+                    "time": "2021-06-01T17:20:00+08:00"
+                  },
+                  "mean": 3660.112919236111,
+                  "min": {
+                    "value": 3243.182,
+                    "time": "2021-06-01T00:45:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-01T00:00:00+08:00",
+                  "observed_end": "2021-06-01T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-02T00:00:00+08:00",
+                "end_time": "2021-06-03T00:00:00+08:00",
+                "window_start": "2021-06-02T00:00:00+08:00",
+                "window_end": "2021-06-03T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 4872.0986,
+                    "time": "2021-06-02T21:52:00+08:00"
+                  },
+                  "mean": 3689.445214513889,
+                  "min": {
+                    "value": 3194.5564,
+                    "time": "2021-06-02T07:27:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-02T00:00:00+08:00",
+                  "observed_end": "2021-06-02T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-03T00:00:00+08:00",
+                "end_time": "2021-06-04T00:00:00+08:00",
+                "window_start": "2021-06-03T00:00:00+08:00",
+                "window_end": "2021-06-04T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 4815.713,
+                    "time": "2021-06-03T20:51:00+08:00"
+                  },
+                  "mean": 3769.8911340277778,
+                  "min": {
+                    "value": 3245.5425,
+                    "time": "2021-06-03T23:33:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-03T00:00:00+08:00",
+                  "observed_end": "2021-06-03T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-04T00:00:00+08:00",
+                "end_time": "2021-06-05T00:00:00+08:00",
+                "window_start": "2021-06-04T00:00:00+08:00",
+                "window_end": "2021-06-05T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 4641.9736,
+                    "time": "2021-06-04T21:09:00+08:00"
+                  },
+                  "mean": 3549.8350763194444,
+                  "min": {
+                    "value": 3132.3604,
+                    "time": "2021-06-04T00:07:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-04T00:00:00+08:00",
+                  "observed_end": "2021-06-04T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-05T00:00:00+08:00",
+                "end_time": "2021-06-06T00:00:00+08:00",
+                "window_start": "2021-06-05T00:00:00+08:00",
+                "window_end": "2021-06-06T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5722.8853,
+                    "time": "2021-06-05T21:57:00+08:00"
+                  },
+                  "mean": 4100.407799027778,
+                  "min": {
+                    "value": 3128.6094,
+                    "time": "2021-06-05T00:41:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-05T00:00:00+08:00",
+                  "observed_end": "2021-06-05T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-06T00:00:00+08:00",
+                "end_time": "2021-06-07T00:00:00+08:00",
+                "window_start": "2021-06-06T00:00:00+08:00",
+                "window_end": "2021-06-07T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5901.297,
+                    "time": "2021-06-06T17:03:00+08:00"
+                  },
+                  "mean": 4510.474870486111,
+                  "min": {
+                    "value": 3535.3691,
+                    "time": "2021-06-06T02:45:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-06T00:00:00+08:00",
+                  "observed_end": "2021-06-06T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-07T00:00:00+08:00",
+                "end_time": "2021-06-08T00:00:00+08:00",
+                "window_start": "2021-06-07T00:00:00+08:00",
+                "window_end": "2021-06-08T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5259.838,
+                    "time": "2021-06-07T17:55:00+08:00"
+                  },
+                  "mean": 4194.820746736112,
+                  "min": {
+                    "value": 3783.7617,
+                    "time": "2021-06-07T23:23:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-07T00:00:00+08:00",
+                  "observed_end": "2021-06-07T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-08T00:00:00+08:00",
+                "end_time": "2021-06-09T00:00:00+08:00",
+                "window_start": "2021-06-08T00:00:00+08:00",
+                "window_end": "2021-06-09T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5969.556,
+                    "time": "2021-06-08T20:53:00+08:00"
+                  },
+                  "mean": 4729.401512083334,
+                  "min": {
+                    "value": 3758.0696,
+                    "time": "2021-06-08T01:20:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-08T00:00:00+08:00",
+                  "observed_end": "2021-06-08T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-09T00:00:00+08:00",
+                "end_time": "2021-06-10T00:00:00+08:00",
+                "window_start": "2021-06-09T00:00:00+08:00",
+                "window_end": "2021-06-10T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6692.907,
+                    "time": "2021-06-09T14:21:00+08:00"
+                  },
+                  "mean": 5395.399898402778,
+                  "min": {
+                    "value": 4082.578,
+                    "time": "2021-06-09T02:21:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-09T00:00:00+08:00",
+                  "observed_end": "2021-06-09T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-10T00:00:00+08:00",
+                "end_time": "2021-06-11T00:00:00+08:00",
+                "window_start": "2021-06-10T00:00:00+08:00",
+                "window_end": "2021-06-11T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6762.974,
+                    "time": "2021-06-10T20:55:00+08:00"
+                  },
+                  "mean": 5350.653009097223,
+                  "min": {
+                    "value": 4129.2095,
+                    "time": "2021-06-10T03:30:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-10T00:00:00+08:00",
+                  "observed_end": "2021-06-10T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-11T00:00:00+08:00",
+                "end_time": "2021-06-12T00:00:00+08:00",
+                "window_start": "2021-06-11T00:00:00+08:00",
+                "window_end": "2021-06-12T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 4658.686,
+                    "time": "2021-06-11T16:54:00+08:00"
+                  },
+                  "mean": 3967.535945138889,
+                  "min": {
+                    "value": 3030.7285,
+                    "time": "2021-06-11T23:26:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-11T00:00:00+08:00",
+                  "observed_end": "2021-06-11T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-12T00:00:00+08:00",
+                "end_time": "2021-06-13T00:00:00+08:00",
+                "window_start": "2021-06-12T00:00:00+08:00",
+                "window_end": "2021-06-13T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 4863.3975,
+                    "time": "2021-06-12T20:27:00+08:00"
+                  },
+                  "mean": 3777.636335555556,
+                  "min": {
+                    "value": 2983.4944,
+                    "time": "2021-06-12T05:54:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-12T00:00:00+08:00",
+                  "observed_end": "2021-06-12T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-13T00:00:00+08:00",
+                "end_time": "2021-06-14T00:00:00+08:00",
+                "window_start": "2021-06-13T00:00:00+08:00",
+                "window_end": "2021-06-14T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5068.887,
+                    "time": "2021-06-13T14:17:00+08:00"
+                  },
+                  "mean": 4041.881408958334,
+                  "min": {
+                    "value": 3536.073,
+                    "time": "2021-06-13T04:45:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-13T00:00:00+08:00",
+                  "observed_end": "2021-06-13T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-14T00:00:00+08:00",
+                "end_time": "2021-06-15T00:00:00+08:00",
+                "window_start": "2021-06-14T00:00:00+08:00",
+                "window_end": "2021-06-15T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5290.8525,
+                    "time": "2021-06-14T20:05:00+08:00"
+                  },
+                  "mean": 4348.009451736111,
+                  "min": {
+                    "value": 3544.225,
+                    "time": "2021-06-14T00:50:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-14T00:00:00+08:00",
+                  "observed_end": "2021-06-14T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-15T00:00:00+08:00",
+                "end_time": "2021-06-16T00:00:00+08:00",
+                "window_start": "2021-06-15T00:00:00+08:00",
+                "window_end": "2021-06-16T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5536.407,
+                    "time": "2021-06-15T16:25:00+08:00"
+                  },
+                  "mean": 4544.880177777778,
+                  "min": {
+                    "value": 3814.8682,
+                    "time": "2021-06-15T23:35:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-15T00:00:00+08:00",
+                  "observed_end": "2021-06-15T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-16T00:00:00+08:00",
+                "end_time": "2021-06-17T00:00:00+08:00",
+                "window_start": "2021-06-16T00:00:00+08:00",
+                "window_end": "2021-06-17T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 4936.4863,
+                    "time": "2021-06-16T09:24:00+08:00"
+                  },
+                  "mean": 4030.314787361111,
+                  "min": {
+                    "value": 3312.12,
+                    "time": "2021-06-16T23:21:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-16T00:00:00+08:00",
+                  "observed_end": "2021-06-16T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-17T00:00:00+08:00",
+                "end_time": "2021-06-18T00:00:00+08:00",
+                "window_start": "2021-06-17T00:00:00+08:00",
+                "window_end": "2021-06-18T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 4673.7954,
+                    "time": "2021-06-17T17:12:00+08:00"
+                  },
+                  "mean": 3732.624423402778,
+                  "min": {
+                    "value": 3097.259,
+                    "time": "2021-06-17T23:21:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-17T00:00:00+08:00",
+                  "observed_end": "2021-06-17T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-18T00:00:00+08:00",
+                "end_time": "2021-06-19T00:00:00+08:00",
+                "window_start": "2021-06-18T00:00:00+08:00",
+                "window_end": "2021-06-19T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5087.614,
+                    "time": "2021-06-18T17:03:00+08:00"
+                  },
+                  "mean": 4047.398516736111,
+                  "min": {
+                    "value": 3206.3386,
+                    "time": "2021-06-18T00:02:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-18T00:00:00+08:00",
+                  "observed_end": "2021-06-18T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-19T00:00:00+08:00",
+                "end_time": "2021-06-20T00:00:00+08:00",
+                "window_start": "2021-06-19T00:00:00+08:00",
+                "window_end": "2021-06-20T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 4651.9263,
+                    "time": "2021-06-19T19:24:00+08:00"
+                  },
+                  "mean": 3806.6383959027776,
+                  "min": {
+                    "value": 3294.392,
+                    "time": "2021-06-19T00:43:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-19T00:00:00+08:00",
+                  "observed_end": "2021-06-19T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-20T00:00:00+08:00",
+                "end_time": "2021-06-21T00:00:00+08:00",
+                "window_start": "2021-06-20T00:00:00+08:00",
+                "window_end": "2021-06-21T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6037.669,
+                    "time": "2021-06-20T21:16:00+08:00"
+                  },
+                  "mean": 4863.967810625,
+                  "min": {
+                    "value": 3831.4768,
+                    "time": "2021-06-20T01:21:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-20T00:00:00+08:00",
+                  "observed_end": "2021-06-20T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-21T00:00:00+08:00",
+                "end_time": "2021-06-22T00:00:00+08:00",
+                "window_start": "2021-06-21T00:00:00+08:00",
+                "window_end": "2021-06-22T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6140.8354,
+                    "time": "2021-06-21T21:20:00+08:00"
+                  },
+                  "mean": 5307.396766597222,
+                  "min": {
+                    "value": 4131.8193,
+                    "time": "2021-06-21T04:11:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-21T00:00:00+08:00",
+                  "observed_end": "2021-06-21T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-22T00:00:00+08:00",
+                "end_time": "2021-06-23T00:00:00+08:00",
+                "window_start": "2021-06-22T00:00:00+08:00",
+                "window_end": "2021-06-23T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6522.1357,
+                    "time": "2021-06-22T16:23:00+08:00"
+                  },
+                  "mean": 5360.928013194444,
+                  "min": {
+                    "value": 4193.6826,
+                    "time": "2021-06-22T23:26:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-22T00:00:00+08:00",
+                  "observed_end": "2021-06-22T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-23T00:00:00+08:00",
+                "end_time": "2021-06-24T00:00:00+08:00",
+                "window_start": "2021-06-23T00:00:00+08:00",
+                "window_end": "2021-06-24T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5671.012,
+                    "time": "2021-06-23T19:27:00+08:00"
+                  },
+                  "mean": 4635.651741041666,
+                  "min": {
+                    "value": 3825.5562,
+                    "time": "2021-06-23T22:16:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-23T00:00:00+08:00",
+                  "observed_end": "2021-06-23T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-24T00:00:00+08:00",
+                "end_time": "2021-06-25T00:00:00+08:00",
+                "window_start": "2021-06-24T00:00:00+08:00",
+                "window_end": "2021-06-25T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5645.798,
+                    "time": "2021-06-24T15:36:00+08:00"
+                  },
+                  "mean": 4693.929689097222,
+                  "min": {
+                    "value": 3803.9163,
+                    "time": "2021-06-24T02:42:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-24T00:00:00+08:00",
+                  "observed_end": "2021-06-24T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-25T00:00:00+08:00",
+                "end_time": "2021-06-26T00:00:00+08:00",
+                "window_start": "2021-06-25T00:00:00+08:00",
+                "window_end": "2021-06-26T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5882.1387,
+                    "time": "2021-06-25T20:22:00+08:00"
+                  },
+                  "mean": 4396.117992222223,
+                  "min": {
+                    "value": 3734.1108,
+                    "time": "2021-06-25T03:21:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-25T00:00:00+08:00",
+                  "observed_end": "2021-06-25T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-26T00:00:00+08:00",
+                "end_time": "2021-06-27T00:00:00+08:00",
+                "window_start": "2021-06-26T00:00:00+08:00",
+                "window_end": "2021-06-27T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5050.335,
+                    "time": "2021-06-26T11:28:00+08:00"
+                  },
+                  "mean": 4269.096730555556,
+                  "min": {
+                    "value": 3803.275,
+                    "time": "2021-06-26T05:51:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-26T00:00:00+08:00",
+                  "observed_end": "2021-06-26T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-27T00:00:00+08:00",
+                "end_time": "2021-06-28T00:00:00+08:00",
+                "window_start": "2021-06-27T00:00:00+08:00",
+                "window_end": "2021-06-28T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6081.529,
+                    "time": "2021-06-27T21:16:00+08:00"
+                  },
+                  "mean": 4596.153706527777,
+                  "min": {
+                    "value": 3918.1287,
+                    "time": "2021-06-27T00:02:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-27T00:00:00+08:00",
+                  "observed_end": "2021-06-27T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-28T00:00:00+08:00",
+                "end_time": "2021-06-29T00:00:00+08:00",
+                "window_start": "2021-06-28T00:00:00+08:00",
+                "window_end": "2021-06-29T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6568.827,
+                    "time": "2021-06-28T15:41:00+08:00"
+                  },
+                  "mean": 5032.085189375,
+                  "min": {
+                    "value": 4024.8438,
+                    "time": "2021-06-28T04:53:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-28T00:00:00+08:00",
+                  "observed_end": "2021-06-28T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-29T00:00:00+08:00",
+                "end_time": "2021-06-30T00:00:00+08:00",
+                "window_start": "2021-06-29T00:00:00+08:00",
+                "window_end": "2021-06-30T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6263.6924,
+                    "time": "2021-06-29T18:30:00+08:00"
+                  },
+                  "mean": 5027.569886527777,
+                  "min": {
+                    "value": 3701.959,
+                    "time": "2021-06-29T23:22:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-29T00:00:00+08:00",
+                  "observed_end": "2021-06-29T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-06-30T00:00:00+08:00",
+                "end_time": "2021-07-01T00:00:00+08:00",
+                "window_start": "2021-06-30T00:00:00+08:00",
+                "window_end": "2021-07-01T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6273.658,
+                    "time": "2021-06-30T19:11:00+08:00"
+                  },
+                  "mean": 4682.660379930555,
+                  "min": {
+                    "value": 3627.9905,
+                    "time": "2021-06-30T05:11:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-06-30T00:00:00+08:00",
+                  "observed_end": "2021-06-30T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-01T00:00:00+08:00",
+                "end_time": "2021-07-02T00:00:00+08:00",
+                "window_start": "2021-07-01T00:00:00+08:00",
+                "window_end": "2021-07-02T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5592.0103,
+                    "time": "2021-07-01T17:32:00+08:00"
+                  },
+                  "mean": 4475.881471666667,
+                  "min": {
+                    "value": 3697.255,
+                    "time": "2021-07-01T04:40:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-01T00:00:00+08:00",
+                  "observed_end": "2021-07-01T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-02T00:00:00+08:00",
+                "end_time": "2021-07-03T00:00:00+08:00",
+                "window_start": "2021-07-02T00:00:00+08:00",
+                "window_end": "2021-07-03T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6644.313,
+                    "time": "2021-07-02T20:46:00+08:00"
+                  },
+                  "mean": 4867.85391375,
+                  "min": {
+                    "value": 3697.5273,
+                    "time": "2021-07-02T03:48:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-02T00:00:00+08:00",
+                  "observed_end": "2021-07-02T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-03T00:00:00+08:00",
+                "end_time": "2021-07-04T00:00:00+08:00",
+                "window_start": "2021-07-03T00:00:00+08:00",
+                "window_end": "2021-07-04T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5854.913,
+                    "time": "2021-07-03T19:17:00+08:00"
+                  },
+                  "mean": 4684.695807708334,
+                  "min": {
+                    "value": 3977.9192,
+                    "time": "2021-07-03T23:02:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-03T00:00:00+08:00",
+                  "observed_end": "2021-07-03T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-04T00:00:00+08:00",
+                "end_time": "2021-07-05T00:00:00+08:00",
+                "window_start": "2021-07-04T00:00:00+08:00",
+                "window_end": "2021-07-05T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6495.92,
+                    "time": "2021-07-04T19:59:00+08:00"
+                  },
+                  "mean": 4754.087208263889,
+                  "min": {
+                    "value": 3984.2632,
+                    "time": "2021-07-04T01:03:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-04T00:00:00+08:00",
+                  "observed_end": "2021-07-04T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-05T00:00:00+08:00",
+                "end_time": "2021-07-06T00:00:00+08:00",
+                "window_start": "2021-07-05T00:00:00+08:00",
+                "window_end": "2021-07-06T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8961.13,
+                    "time": "2021-07-05T18:21:00+08:00"
+                  },
+                  "mean": 6060.768161805556,
+                  "min": {
+                    "value": 4223.442,
+                    "time": "2021-07-05T03:08:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-05T00:00:00+08:00",
+                  "observed_end": "2021-07-05T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-06T00:00:00+08:00",
+                "end_time": "2021-07-07T00:00:00+08:00",
+                "window_start": "2021-07-06T00:00:00+08:00",
+                "window_end": "2021-07-07T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8251.236,
+                    "time": "2021-07-06T20:31:00+08:00"
+                  },
+                  "mean": 6741.513251527778,
+                  "min": {
+                    "value": 5654.064,
+                    "time": "2021-07-06T23:42:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-06T00:00:00+08:00",
+                  "observed_end": "2021-07-06T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-07T00:00:00+08:00",
+                "end_time": "2021-07-08T00:00:00+08:00",
+                "window_start": "2021-07-07T00:00:00+08:00",
+                "window_end": "2021-07-08T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 9066.637,
+                    "time": "2021-07-07T18:45:00+08:00"
+                  },
+                  "mean": 6722.967832013888,
+                  "min": {
+                    "value": 5155.4136,
+                    "time": "2021-07-07T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-07T00:00:00+08:00",
+                  "observed_end": "2021-07-07T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-08T00:00:00+08:00",
+                "end_time": "2021-07-09T00:00:00+08:00",
+                "window_start": "2021-07-08T00:00:00+08:00",
+                "window_end": "2021-07-09T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8137.6963,
+                    "time": "2021-07-08T20:28:00+08:00"
+                  },
+                  "mean": 6238.62004263889,
+                  "min": {
+                    "value": 5047.875,
+                    "time": "2021-07-08T02:07:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-08T00:00:00+08:00",
+                  "observed_end": "2021-07-08T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-09T00:00:00+08:00",
+                "end_time": "2021-07-10T00:00:00+08:00",
+                "window_start": "2021-07-09T00:00:00+08:00",
+                "window_end": "2021-07-10T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8045.779,
+                    "time": "2021-07-09T19:47:00+08:00"
+                  },
+                  "mean": 6444.5655540277785,
+                  "min": {
+                    "value": 4671.1074,
+                    "time": "2021-07-09T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-09T00:00:00+08:00",
+                  "observed_end": "2021-07-09T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-10T00:00:00+08:00",
+                "end_time": "2021-07-11T00:00:00+08:00",
+                "window_start": "2021-07-10T00:00:00+08:00",
+                "window_end": "2021-07-11T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6957.86,
+                    "time": "2021-07-10T14:52:00+08:00"
+                  },
+                  "mean": 5634.053393541666,
+                  "min": {
+                    "value": 4032.5493,
+                    "time": "2021-07-10T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-10T00:00:00+08:00",
+                  "observed_end": "2021-07-10T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-11T00:00:00+08:00",
+                "end_time": "2021-07-12T00:00:00+08:00",
+                "window_start": "2021-07-11T00:00:00+08:00",
+                "window_end": "2021-07-12T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6206.3877,
+                    "time": "2021-07-11T18:21:00+08:00"
+                  },
+                  "mean": 4954.47033875,
+                  "min": {
+                    "value": 3940.1611,
+                    "time": "2021-07-11T05:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-11T00:00:00+08:00",
+                  "observed_end": "2021-07-11T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-12T00:00:00+08:00",
+                "end_time": "2021-07-13T00:00:00+08:00",
+                "window_start": "2021-07-12T00:00:00+08:00",
+                "window_end": "2021-07-13T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6180.7476,
+                    "time": "2021-07-12T20:14:00+08:00"
+                  },
+                  "mean": 4700.063812638889,
+                  "min": {
+                    "value": 4029.7383,
+                    "time": "2021-07-12T05:12:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-12T00:00:00+08:00",
+                  "observed_end": "2021-07-12T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-13T00:00:00+08:00",
+                "end_time": "2021-07-14T00:00:00+08:00",
+                "window_start": "2021-07-13T00:00:00+08:00",
+                "window_end": "2021-07-14T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7644.5264,
+                    "time": "2021-07-13T19:58:00+08:00"
+                  },
+                  "mean": 6057.828470833333,
+                  "min": {
+                    "value": 4090.1462,
+                    "time": "2021-07-13T00:12:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-13T00:00:00+08:00",
+                  "observed_end": "2021-07-13T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-14T00:00:00+08:00",
+                "end_time": "2021-07-15T00:00:00+08:00",
+                "window_start": "2021-07-14T00:00:00+08:00",
+                "window_end": "2021-07-15T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7096.5264,
+                    "time": "2021-07-14T19:45:00+08:00"
+                  },
+                  "mean": 5964.991880555555,
+                  "min": {
+                    "value": 4575.9497,
+                    "time": "2021-07-14T04:07:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-14T00:00:00+08:00",
+                  "observed_end": "2021-07-14T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-15T00:00:00+08:00",
+                "end_time": "2021-07-16T00:00:00+08:00",
+                "window_start": "2021-07-15T00:00:00+08:00",
+                "window_end": "2021-07-16T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7889.595,
+                    "time": "2021-07-15T13:36:00+08:00"
+                  },
+                  "mean": 6432.560743333333,
+                  "min": {
+                    "value": 4546.4272,
+                    "time": "2021-07-15T01:57:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-15T00:00:00+08:00",
+                  "observed_end": "2021-07-15T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-16T00:00:00+08:00",
+                "end_time": "2021-07-17T00:00:00+08:00",
+                "window_start": "2021-07-16T00:00:00+08:00",
+                "window_end": "2021-07-17T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7541.1865,
+                    "time": "2021-07-16T11:24:00+08:00"
+                  },
+                  "mean": 6121.526834513888,
+                  "min": {
+                    "value": 4315.3027,
+                    "time": "2021-07-16T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-16T00:00:00+08:00",
+                  "observed_end": "2021-07-16T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-17T00:00:00+08:00",
+                "end_time": "2021-07-18T00:00:00+08:00",
+                "window_start": "2021-07-17T00:00:00+08:00",
+                "window_end": "2021-07-18T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5538.276,
+                    "time": "2021-07-17T20:18:00+08:00"
+                  },
+                  "mean": 4551.456732638889,
+                  "min": {
+                    "value": 3958.9878,
+                    "time": "2021-07-17T02:41:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-17T00:00:00+08:00",
+                  "observed_end": "2021-07-17T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-18T00:00:00+08:00",
+                "end_time": "2021-07-19T00:00:00+08:00",
+                "window_start": "2021-07-18T00:00:00+08:00",
+                "window_end": "2021-07-19T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5546.903,
+                    "time": "2021-07-18T18:34:00+08:00"
+                  },
+                  "mean": 4626.975932430555,
+                  "min": {
+                    "value": 4051.5986,
+                    "time": "2021-07-18T23:16:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-18T00:00:00+08:00",
+                  "observed_end": "2021-07-18T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-19T00:00:00+08:00",
+                "end_time": "2021-07-20T00:00:00+08:00",
+                "window_start": "2021-07-19T00:00:00+08:00",
+                "window_end": "2021-07-20T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7046.2314,
+                    "time": "2021-07-19T18:05:00+08:00"
+                  },
+                  "mean": 5479.913539236111,
+                  "min": {
+                    "value": 4047.52,
+                    "time": "2021-07-19T05:00:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-19T00:00:00+08:00",
+                  "observed_end": "2021-07-19T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-20T00:00:00+08:00",
+                "end_time": "2021-07-21T00:00:00+08:00",
+                "window_start": "2021-07-20T00:00:00+08:00",
+                "window_end": "2021-07-21T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6944.9834,
+                    "time": "2021-07-20T15:36:00+08:00"
+                  },
+                  "mean": 5829.900953194445,
+                  "min": {
+                    "value": 4239.863,
+                    "time": "2021-07-20T22:56:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-20T00:00:00+08:00",
+                  "observed_end": "2021-07-20T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-21T00:00:00+08:00",
+                "end_time": "2021-07-22T00:00:00+08:00",
+                "window_start": "2021-07-21T00:00:00+08:00",
+                "window_end": "2021-07-22T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6380.2725,
+                    "time": "2021-07-21T11:36:00+08:00"
+                  },
+                  "mean": 5241.136722152778,
+                  "min": {
+                    "value": 4104.286,
+                    "time": "2021-07-21T23:21:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-21T00:00:00+08:00",
+                  "observed_end": "2021-07-21T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-22T00:00:00+08:00",
+                "end_time": "2021-07-23T00:00:00+08:00",
+                "window_start": "2021-07-22T00:00:00+08:00",
+                "window_end": "2021-07-23T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6447.83,
+                    "time": "2021-07-22T11:19:00+08:00"
+                  },
+                  "mean": 5013.733810763889,
+                  "min": {
+                    "value": 4149.7256,
+                    "time": "2021-07-22T00:22:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-22T00:00:00+08:00",
+                  "observed_end": "2021-07-22T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-23T00:00:00+08:00",
+                "end_time": "2021-07-24T00:00:00+08:00",
+                "window_start": "2021-07-23T00:00:00+08:00",
+                "window_end": "2021-07-24T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6363.205,
+                    "time": "2021-07-23T20:26:00+08:00"
+                  },
+                  "mean": 5049.797244513889,
+                  "min": {
+                    "value": 4216.287,
+                    "time": "2021-07-23T00:42:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-23T00:00:00+08:00",
+                  "observed_end": "2021-07-23T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-24T00:00:00+08:00",
+                "end_time": "2021-07-25T00:00:00+08:00",
+                "window_start": "2021-07-24T00:00:00+08:00",
+                "window_end": "2021-07-25T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7801.368,
+                    "time": "2021-07-24T21:43:00+08:00"
+                  },
+                  "mean": 6210.4550022916665,
+                  "min": {
+                    "value": 4518.1714,
+                    "time": "2021-07-24T02:25:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-24T00:00:00+08:00",
+                  "observed_end": "2021-07-24T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-25T00:00:00+08:00",
+                "end_time": "2021-07-26T00:00:00+08:00",
+                "window_start": "2021-07-25T00:00:00+08:00",
+                "window_end": "2021-07-26T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7353.8525,
+                    "time": "2021-07-25T10:26:00+08:00"
+                  },
+                  "mean": 6114.685442430556,
+                  "min": {
+                    "value": 4754.869,
+                    "time": "2021-07-25T23:42:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-25T00:00:00+08:00",
+                  "observed_end": "2021-07-25T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-26T00:00:00+08:00",
+                "end_time": "2021-07-27T00:00:00+08:00",
+                "window_start": "2021-07-26T00:00:00+08:00",
+                "window_end": "2021-07-27T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8588.343,
+                    "time": "2021-07-26T21:23:00+08:00"
+                  },
+                  "mean": 6517.087374722221,
+                  "min": {
+                    "value": 4544.874,
+                    "time": "2021-07-26T01:23:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-26T00:00:00+08:00",
+                  "observed_end": "2021-07-26T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-27T00:00:00+08:00",
+                "end_time": "2021-07-28T00:00:00+08:00",
+                "window_start": "2021-07-27T00:00:00+08:00",
+                "window_end": "2021-07-28T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8746.386,
+                    "time": "2021-07-27T20:58:00+08:00"
+                  },
+                  "mean": 6939.26645298611,
+                  "min": {
+                    "value": 4794.592,
+                    "time": "2021-07-27T00:20:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-27T00:00:00+08:00",
+                  "observed_end": "2021-07-27T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-28T00:00:00+08:00",
+                "end_time": "2021-07-29T00:00:00+08:00",
+                "window_start": "2021-07-28T00:00:00+08:00",
+                "window_end": "2021-07-29T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8669.72,
+                    "time": "2021-07-28T16:30:00+08:00"
+                  },
+                  "mean": 6410.4283631944445,
+                  "min": {
+                    "value": 4539.9233,
+                    "time": "2021-07-28T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-28T00:00:00+08:00",
+                  "observed_end": "2021-07-28T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-29T00:00:00+08:00",
+                "end_time": "2021-07-30T00:00:00+08:00",
+                "window_start": "2021-07-29T00:00:00+08:00",
+                "window_end": "2021-07-30T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6022.9053,
+                    "time": "2021-07-29T17:14:00+08:00"
+                  },
+                  "mean": 5002.721022986111,
+                  "min": {
+                    "value": 3785.6252,
+                    "time": "2021-07-29T23:57:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-29T00:00:00+08:00",
+                  "observed_end": "2021-07-29T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-30T00:00:00+08:00",
+                "end_time": "2021-07-31T00:00:00+08:00",
+                "window_start": "2021-07-30T00:00:00+08:00",
+                "window_end": "2021-07-31T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7492.8936,
+                    "time": "2021-07-30T20:11:00+08:00"
+                  },
+                  "mean": 5640.3327075,
+                  "min": {
+                    "value": 3643.5684,
+                    "time": "2021-07-30T01:34:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-30T00:00:00+08:00",
+                  "observed_end": "2021-07-30T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-07-31T00:00:00+08:00",
+                "end_time": "2021-08-01T00:00:00+08:00",
+                "window_start": "2021-07-31T00:00:00+08:00",
+                "window_end": "2021-08-01T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6589.3467,
+                    "time": "2021-07-31T20:29:00+08:00"
+                  },
+                  "mean": 5339.686310694445,
+                  "min": {
+                    "value": 4277.635,
+                    "time": "2021-07-31T03:56:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-07-31T00:00:00+08:00",
+                  "observed_end": "2021-07-31T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-01T00:00:00+08:00",
+                "end_time": "2021-08-02T00:00:00+08:00",
+                "window_start": "2021-08-01T00:00:00+08:00",
+                "window_end": "2021-08-02T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 5602.565,
+                    "time": "2021-08-01T15:27:00+08:00"
+                  },
+                  "mean": 4958.062405902778,
+                  "min": {
+                    "value": 4227.3916,
+                    "time": "2021-08-01T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-01T00:00:00+08:00",
+                  "observed_end": "2021-08-01T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-02T00:00:00+08:00",
+                "end_time": "2021-08-03T00:00:00+08:00",
+                "window_start": "2021-08-02T00:00:00+08:00",
+                "window_end": "2021-08-03T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8192.285,
+                    "time": "2021-08-02T19:41:00+08:00"
+                  },
+                  "mean": 5791.2749336805555,
+                  "min": {
+                    "value": 4094.9756,
+                    "time": "2021-08-02T00:24:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-02T00:00:00+08:00",
+                  "observed_end": "2021-08-02T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-03T00:00:00+08:00",
+                "end_time": "2021-08-04T00:00:00+08:00",
+                "window_start": "2021-08-03T00:00:00+08:00",
+                "window_end": "2021-08-04T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8405.658,
+                    "time": "2021-08-03T17:40:00+08:00"
+                  },
+                  "mean": 6139.935177708333,
+                  "min": {
+                    "value": 4264.463,
+                    "time": "2021-08-03T05:01:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-03T00:00:00+08:00",
+                  "observed_end": "2021-08-03T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-04T00:00:00+08:00",
+                "end_time": "2021-08-05T00:00:00+08:00",
+                "window_start": "2021-08-04T00:00:00+08:00",
+                "window_end": "2021-08-05T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8177.1226,
+                    "time": "2021-08-04T21:18:00+08:00"
+                  },
+                  "mean": 5634.6573311111115,
+                  "min": {
+                    "value": 4175.0767,
+                    "time": "2021-08-04T01:10:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-04T00:00:00+08:00",
+                  "observed_end": "2021-08-04T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-05T00:00:00+08:00",
+                "end_time": "2021-08-06T00:00:00+08:00",
+                "window_start": "2021-08-05T00:00:00+08:00",
+                "window_end": "2021-08-06T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8551.893,
+                    "time": "2021-08-05T19:46:00+08:00"
+                  },
+                  "mean": 6338.716741597222,
+                  "min": {
+                    "value": 4479.454,
+                    "time": "2021-08-05T00:21:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-05T00:00:00+08:00",
+                  "observed_end": "2021-08-05T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-06T00:00:00+08:00",
+                "end_time": "2021-08-07T00:00:00+08:00",
+                "window_start": "2021-08-06T00:00:00+08:00",
+                "window_end": "2021-08-07T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8913.808,
+                    "time": "2021-08-06T19:39:00+08:00"
+                  },
+                  "mean": 7267.348420347222,
+                  "min": {
+                    "value": 4971.149,
+                    "time": "2021-08-06T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-06T00:00:00+08:00",
+                  "observed_end": "2021-08-06T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-07T00:00:00+08:00",
+                "end_time": "2021-08-08T00:00:00+08:00",
+                "window_start": "2021-08-07T00:00:00+08:00",
+                "window_end": "2021-08-08T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8610.292,
+                    "time": "2021-08-07T20:45:00+08:00"
+                  },
+                  "mean": 6643.471460347222,
+                  "min": {
+                    "value": 4733.184,
+                    "time": "2021-08-07T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-07T00:00:00+08:00",
+                  "observed_end": "2021-08-07T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-08T00:00:00+08:00",
+                "end_time": "2021-08-09T00:00:00+08:00",
+                "window_start": "2021-08-08T00:00:00+08:00",
+                "window_end": "2021-08-09T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8168.8486,
+                    "time": "2021-08-08T20:52:00+08:00"
+                  },
+                  "mean": 6041.194064930556,
+                  "min": {
+                    "value": 4291.435,
+                    "time": "2021-08-08T05:41:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-08T00:00:00+08:00",
+                  "observed_end": "2021-08-08T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-09T00:00:00+08:00",
+                "end_time": "2021-08-10T00:00:00+08:00",
+                "window_start": "2021-08-09T00:00:00+08:00",
+                "window_end": "2021-08-10T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 9117.363,
+                    "time": "2021-08-09T10:43:00+08:00"
+                  },
+                  "mean": 7262.362540902778,
+                  "min": {
+                    "value": 4197.9116,
+                    "time": "2021-08-09T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-09T00:00:00+08:00",
+                  "observed_end": "2021-08-09T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-10T00:00:00+08:00",
+                "end_time": "2021-08-11T00:00:00+08:00",
+                "window_start": "2021-08-10T00:00:00+08:00",
+                "window_end": "2021-08-11T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 9031.734,
+                    "time": "2021-08-10T21:21:00+08:00"
+                  },
+                  "mean": 6731.97927826389,
+                  "min": {
+                    "value": 4058.3162,
+                    "time": "2021-08-10T04:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-10T00:00:00+08:00",
+                  "observed_end": "2021-08-10T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-11T00:00:00+08:00",
+                "end_time": "2021-08-12T00:00:00+08:00",
+                "window_start": "2021-08-11T00:00:00+08:00",
+                "window_end": "2021-08-12T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8759.646,
+                    "time": "2021-08-11T11:05:00+08:00"
+                  },
+                  "mean": 7474.1394225,
+                  "min": {
+                    "value": 5511.442,
+                    "time": "2021-08-11T00:05:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-11T00:00:00+08:00",
+                  "observed_end": "2021-08-11T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-12T00:00:00+08:00",
+                "end_time": "2021-08-13T00:00:00+08:00",
+                "window_start": "2021-08-12T00:00:00+08:00",
+                "window_end": "2021-08-13T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8767.856,
+                    "time": "2021-08-12T11:45:00+08:00"
+                  },
+                  "mean": 7277.2787033333325,
+                  "min": {
+                    "value": 5324.0864,
+                    "time": "2021-08-12T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-12T00:00:00+08:00",
+                  "observed_end": "2021-08-12T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-13T00:00:00+08:00",
+                "end_time": "2021-08-14T00:00:00+08:00",
+                "window_start": "2021-08-13T00:00:00+08:00",
+                "window_end": "2021-08-14T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8063.229,
+                    "time": "2021-08-13T11:06:00+08:00"
+                  },
+                  "mean": 6786.756954166667,
+                  "min": {
+                    "value": 5200.0776,
+                    "time": "2021-08-13T23:34:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-13T00:00:00+08:00",
+                  "observed_end": "2021-08-13T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-14T00:00:00+08:00",
+                "end_time": "2021-08-15T00:00:00+08:00",
+                "window_start": "2021-08-14T00:00:00+08:00",
+                "window_end": "2021-08-15T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8324.445,
+                    "time": "2021-08-14T17:20:00+08:00"
+                  },
+                  "mean": 6356.825606875,
+                  "min": {
+                    "value": 5226.4624,
+                    "time": "2021-08-14T00:18:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-14T00:00:00+08:00",
+                  "observed_end": "2021-08-14T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-15T00:00:00+08:00",
+                "end_time": "2021-08-16T00:00:00+08:00",
+                "window_start": "2021-08-15T00:00:00+08:00",
+                "window_end": "2021-08-16T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8258.467,
+                    "time": "2021-08-15T17:57:00+08:00"
+                  },
+                  "mean": 6356.599004861111,
+                  "min": {
+                    "value": 5346.02,
+                    "time": "2021-08-15T23:54:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-15T00:00:00+08:00",
+                  "observed_end": "2021-08-15T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-16T00:00:00+08:00",
+                "end_time": "2021-08-17T00:00:00+08:00",
+                "window_start": "2021-08-16T00:00:00+08:00",
+                "window_end": "2021-08-17T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8749.955,
+                    "time": "2021-08-16T11:39:00+08:00"
+                  },
+                  "mean": 6831.818558194444,
+                  "min": {
+                    "value": 4745.068,
+                    "time": "2021-08-16T23:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-16T00:00:00+08:00",
+                  "observed_end": "2021-08-16T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-17T00:00:00+08:00",
+                "end_time": "2021-08-18T00:00:00+08:00",
+                "window_start": "2021-08-17T00:00:00+08:00",
+                "window_end": "2021-08-18T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6981.6157,
+                    "time": "2021-08-17T17:20:00+08:00"
+                  },
+                  "mean": 5721.655108819445,
+                  "min": {
+                    "value": 3953.9243,
+                    "time": "2021-08-17T23:57:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-17T00:00:00+08:00",
+                  "observed_end": "2021-08-17T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-18T00:00:00+08:00",
+                "end_time": "2021-08-19T00:00:00+08:00",
+                "window_start": "2021-08-18T00:00:00+08:00",
+                "window_end": "2021-08-19T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6984.8477,
+                    "time": "2021-08-18T18:23:00+08:00"
+                  },
+                  "mean": 5125.913620208333,
+                  "min": {
+                    "value": 3897.184,
+                    "time": "2021-08-18T01:31:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-18T00:00:00+08:00",
+                  "observed_end": "2021-08-18T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-19T00:00:00+08:00",
+                "end_time": "2021-08-20T00:00:00+08:00",
+                "window_start": "2021-08-19T00:00:00+08:00",
+                "window_end": "2021-08-20T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7022.5615,
+                    "time": "2021-08-19T11:03:00+08:00"
+                  },
+                  "mean": 5757.795216736111,
+                  "min": {
+                    "value": 3922.7915,
+                    "time": "2021-08-19T02:49:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-19T00:00:00+08:00",
+                  "observed_end": "2021-08-19T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-20T00:00:00+08:00",
+                "end_time": "2021-08-21T00:00:00+08:00",
+                "window_start": "2021-08-20T00:00:00+08:00",
+                "window_end": "2021-08-21T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8363.009,
+                    "time": "2021-08-20T18:29:00+08:00"
+                  },
+                  "mean": 6127.714476666667,
+                  "min": {
+                    "value": 4617.794,
+                    "time": "2021-08-20T00:12:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-20T00:00:00+08:00",
+                  "observed_end": "2021-08-20T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-21T00:00:00+08:00",
+                "end_time": "2021-08-22T00:00:00+08:00",
+                "window_start": "2021-08-21T00:00:00+08:00",
+                "window_end": "2021-08-22T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7630.3765,
+                    "time": "2021-08-21T19:29:00+08:00"
+                  },
+                  "mean": 6290.108271319445,
+                  "min": {
+                    "value": 4281.3916,
+                    "time": "2021-08-21T23:57:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-21T00:00:00+08:00",
+                  "observed_end": "2021-08-21T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-22T00:00:00+08:00",
+                "end_time": "2021-08-23T00:00:00+08:00",
+                "window_start": "2021-08-22T00:00:00+08:00",
+                "window_end": "2021-08-23T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7731.896,
+                    "time": "2021-08-22T20:20:00+08:00"
+                  },
+                  "mean": 5723.800519930556,
+                  "min": {
+                    "value": 4235.768,
+                    "time": "2021-08-22T01:59:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-22T00:00:00+08:00",
+                  "observed_end": "2021-08-22T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-23T00:00:00+08:00",
+                "end_time": "2021-08-24T00:00:00+08:00",
+                "window_start": "2021-08-23T00:00:00+08:00",
+                "window_end": "2021-08-24T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8270.055,
+                    "time": "2021-08-23T21:11:00+08:00"
+                  },
+                  "mean": 6593.230710208333,
+                  "min": {
+                    "value": 4596.875,
+                    "time": "2021-08-23T06:33:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-23T00:00:00+08:00",
+                  "observed_end": "2021-08-23T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-24T00:00:00+08:00",
+                "end_time": "2021-08-25T00:00:00+08:00",
+                "window_start": "2021-08-24T00:00:00+08:00",
+                "window_end": "2021-08-25T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 8084.863,
+                    "time": "2021-08-24T10:57:00+08:00"
+                  },
+                  "mean": 6298.630915833333,
+                  "min": {
+                    "value": 4958.3555,
+                    "time": "2021-08-24T01:06:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-24T00:00:00+08:00",
+                  "observed_end": "2021-08-24T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-25T00:00:00+08:00",
+                "end_time": "2021-08-26T00:00:00+08:00",
+                "window_start": "2021-08-25T00:00:00+08:00",
+                "window_end": "2021-08-26T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 6276.1875,
+                    "time": "2021-08-25T00:08:00+08:00"
+                  },
+                  "mean": 5045.149297569445,
+                  "min": {
+                    "value": 3110.368,
+                    "time": "2021-08-25T23:36:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-25T00:00:00+08:00",
+                  "observed_end": "2021-08-25T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-26T00:00:00+08:00",
+                "end_time": "2021-08-27T00:00:00+08:00",
+                "window_start": "2021-08-26T00:00:00+08:00",
+                "window_end": "2021-08-27T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7044.4893,
+                    "time": "2021-08-26T17:15:00+08:00"
+                  },
+                  "mean": 4766.930012291667,
+                  "min": {
+                    "value": 3075.49,
+                    "time": "2021-08-26T06:56:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-26T00:00:00+08:00",
+                  "observed_end": "2021-08-26T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-27T00:00:00+08:00",
+                "end_time": "2021-08-28T00:00:00+08:00",
+                "window_start": "2021-08-27T00:00:00+08:00",
+                "window_end": "2021-08-28T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7077.5444,
+                    "time": "2021-08-27T21:06:00+08:00"
+                  },
+                  "mean": 5482.693522083333,
+                  "min": {
+                    "value": 3814.0508,
+                    "time": "2021-08-27T02:24:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-27T00:00:00+08:00",
+                  "observed_end": "2021-08-27T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-28T00:00:00+08:00",
+                "end_time": "2021-08-29T00:00:00+08:00",
+                "window_start": "2021-08-28T00:00:00+08:00",
+                "window_end": "2021-08-29T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7113.521,
+                    "time": "2021-08-28T17:58:00+08:00"
+                  },
+                  "mean": 5715.595558680556,
+                  "min": {
+                    "value": 4368.026,
+                    "time": "2021-08-28T02:03:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-28T00:00:00+08:00",
+                  "observed_end": "2021-08-28T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-29T00:00:00+08:00",
+                "end_time": "2021-08-30T00:00:00+08:00",
+                "window_start": "2021-08-29T00:00:00+08:00",
+                "window_end": "2021-08-30T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7144.868,
+                    "time": "2021-08-29T20:47:00+08:00"
+                  },
+                  "mean": 6149.083020624999,
+                  "min": {
+                    "value": 4378.0913,
+                    "time": "2021-08-29T03:04:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-29T00:00:00+08:00",
+                  "observed_end": "2021-08-29T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-30T00:00:00+08:00",
+                "end_time": "2021-08-31T00:00:00+08:00",
+                "window_start": "2021-08-30T00:00:00+08:00",
+                "window_end": "2021-08-31T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7249.205,
+                    "time": "2021-08-30T10:24:00+08:00"
+                  },
+                  "mean": 6163.242947916667,
+                  "min": {
+                    "value": 4412.645,
+                    "time": "2021-08-30T02:42:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-30T00:00:00+08:00",
+                  "observed_end": "2021-08-30T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-08-31T00:00:00+08:00",
+                "end_time": "2021-09-01T00:00:00+08:00",
+                "window_start": "2021-08-31T00:00:00+08:00",
+                "window_end": "2021-09-01T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "count": 1440,
+                  "max": {
+                    "value": 7198.5005,
+                    "time": "2021-08-31T16:45:00+08:00"
+                  },
+                  "mean": 6200.56631763889,
+                  "min": {
+                    "value": 4385.761,
+                    "time": "2021-08-31T02:24:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 1440,
+                  "received_points": 1440,
+                  "valid_points": 1440,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-08-31T00:00:00+08:00",
+                  "observed_end": "2021-08-31T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              }
+            ]
+          },
+          "gaps": [
+            {
+              "reason": "metadata_unconfirmed",
+              "message": "Object/indicator meaning or unit has not been confirmed",
+              "data_ref": "epri.sample",
+              "scope": {}
+            }
+          ],
+          "provenance": {
+            "request_id": "a97b217f-3212-4989-a7d1-7cf52269c6be",
+            "queried_at": "2026-10-22T15:34:39.498267+08:00",
+            "data_ref": "epri.sample",
+            "object_name": "电网对象0101110000（名称未确认）",
+            "indicator": "量测11012001（业务含义未确认）",
+            "unit": null,
+            "origin": "source",
+            "metadata_source": null,
+            "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+            "data_revision": null,
+            "service": "dcloud.bigdata.measure.ConMeasureHis",
+            "source_id": "0021110000",
+            "source_selection": "explicit",
+            "start_time": "2021-06-01T00:00:00+08:00",
+            "end_time": "2021-09-01T00:00:00+08:00",
+            "served_from_cache": false
+          },
+          "calculation": {
+            "operation": "statistics",
+            "location": "gateway",
+            "input_step_minutes": 1,
+            "basis": "source_samples",
+            "mean_definition": "arithmetic mean of valid source samples",
+            "extrema_ties": "earliest occurrence",
+            "threshold_definition": "strictly greater; above_days counts distinct local dates",
+            "interval": "[start_time, end_time)",
+            "expected_points": 132480,
+            "received_points": 132480,
+            "valid_points": 132480,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-06-01T00:00:00+08:00",
+            "observed_end": "2021-08-31T23:59:00+08:00",
+            "coverage": "complete",
+            "statistics": [
+              "count",
+              "max",
+              "mean",
+              "min"
+            ],
+            "threshold": null,
+            "resolution": "day",
+            "cache_hit": false,
+            "cache": {
+              "mode": "bypass",
+              "hit": false,
+              "status": "bypassed",
+              "storage": "sqlite",
+              "granularity": "month",
+              "reused_months": 0,
+              "fetched_intervals": 3,
+              "months": [
+                {
+                  "month": "2021-06",
+                  "window_start": "2021-06-01T00:00:00+08:00",
+                  "window_end": "2021-07-01T00:00:00+08:00",
+                  "reused": false,
+                  "fetched_intervals": 1,
+                  "stored": false
+                },
+                {
+                  "month": "2021-07",
+                  "window_start": "2021-07-01T00:00:00+08:00",
+                  "window_end": "2021-08-01T00:00:00+08:00",
+                  "reused": false,
+                  "fetched_intervals": 1,
+                  "stored": false
+                },
+                {
+                  "month": "2021-08",
+                  "window_start": "2021-08-01T00:00:00+08:00",
+                  "window_end": "2021-09-01T00:00:00+08:00",
+                  "reused": false,
+                  "fetched_intervals": 1,
+                  "stored": false
+                }
+              ],
+              "age_seconds": 5.423364,
+              "ttl_seconds": 0,
+              "expires_at": null
+            }
+          }
+        }
+      }
+    ],
+    "gaps": [
+      {
+        "reason": "query_partial",
+        "message": "See this subquery result for details",
+        "data_ref": "epri.sample",
+        "scope": {
+          "query_index": 0
+        }
+      }
+    ],
+    "provenance": {
+      "request_id": "96a553ed-260c-4f83-81d3-490e17b814c9",
+      "queried_at": "2026-10-22T15:34:47.150628+08:00"
+    },
+    "calculation": {
+      "operation": "batch_statistics",
+      "query_count": 1,
+      "expected_scan_points": 132480,
+      "cache_mode": "bypass",
+      "cache_hits": 0
+    }
+  },
+  "isError": false
+}

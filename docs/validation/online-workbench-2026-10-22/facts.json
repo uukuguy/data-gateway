@@ -1,0 +1,60 @@
+{
+  "generated_at": "2026-10-22T15:56:54.279174+08:00",
+  "unit_tests": 109,
+  "models": [
+    {
+      "id": "88dc3cef9d6b476ba0ea86f22d00360f",
+      "status": "complete",
+      "turns": 5,
+      "tool_calls": 6,
+      "format": "report.html",
+      "transport": "stdio"
+    },
+    {
+      "id": "04617d2eb0614f1d8f1975f62d375245",
+      "status": "complete",
+      "turns": 4,
+      "tool_calls": 5,
+      "format": "report.md",
+      "transport": "stdio"
+    },
+    {
+      "id": "c06a10a5faed47d49ba382b00a0e9ec0",
+      "status": "complete",
+      "turns": 6,
+      "tool_calls": 6,
+      "format": "report.html",
+      "transport": "streamable-http"
+    }
+  ],
+  "manual_browser": {
+    "widths": [
+      375,
+      768,
+      1440
+    ],
+    "horizontal_overflow": false,
+    "page_errors": [],
+    "query_count": 75,
+    "review_saved": true,
+    "evidence_downloaded": true,
+    "review_is_automated_ui_exercise_not_user_acceptance": true
+  },
+  "real_season": {
+    "start": "2021-06-01T00:00:00+08:00",
+    "end": "2021-09-01T00:00:00+08:00",
+    "points": 132480,
+    "elapsed_seconds": 7.665,
+    "status": "partial",
+    "cache_mode": "bypass"
+  },
+  "current_window": {
+    "start": "2026-08-01T00:00:00+08:00",
+    "end": "2026-08-02T00:00:00+08:00",
+    "status": "unavailable"
+  },
+  "business_semantics_confirmed": false,
+  "capstone_formal_acceptance": false,
+  "independent_code_review": "unavailable_due_to_agent_model_configuration",
+  "local_review_and_regression": true
+}
