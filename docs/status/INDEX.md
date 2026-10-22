@@ -68,3 +68,7 @@
 - [自主客户端验收](../validation/自主客户端验收.md)
 - [真实模型HTML](../validation/autonomous-report/report.html)
 - [真实模型300字符Markdown](../validation/autonomous-brief-limited/report.md)
+
+- ../validation/epri-retest-2026-10-22/report.md：研发网恢复后的真实短窗口MCP与缓存复测，隔离旧缓存，业务语义未核准。
+
+- ../validation/epri-online-acceptance-2026-10-22/report.md：真实源七天、跨月、缓存及设备空数据复测，含首次采样误差记录。

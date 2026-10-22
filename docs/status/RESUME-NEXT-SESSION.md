@@ -1,13 +1,25 @@
-# Next-Session Handoff
+# Live Session Checkpoint
 
-> Updated: 2026-10-22 01:37。会话交接；用户已确认草稿。
+> Updated: 2026-10-22 15:14。**Session remains active — not a final handoff.**
+
+## 当前复测
+
+- 用户确认研发网已连接；TCP 192.168.40.232:2030已实测连通。
+- 通过真实MCP执行summer-statistics-epri场景；新进程使用隔离内存缓存，未复用旧持久化结果。
+- 结果passed_with_gaps，data_path_validated=true；75个一分钟统计点，重复子项缓存命中[true,true,false]。
+- 样本语义和单位未核准，保留partial；全国电量、事件、快照、文档仍未接入。
+- 证据：docs/validation/epri-retest-2026-10-22/；不覆盖旧证据。
+- 本次扩展：七天10080点、跨月2880点，原始一分钟序列与统计及SQLite重启/refresh/bypass共24项检查通过；设备样例no_records。
+- 证据：docs/validation/epri-online-acceptance-2026-10-22/report.md；首轮采样不一致误报已保留。
+- 立即下一步：数据侧提供已核准业务对象、指标、单位与有数窗口；随后扩展业务窗口和capstone接入验收。
+- 以下为先前交接背景；其中旧运行与提交状态以Git和实际进程核对为准。
 
 ## 当前状态
 
 - 项目：Python 数据网关，通过标准 MCP 提供语义数据与通用统计。
 - Project route: managed；工作清单：docs/WORKLIST.md。
 - P02 complete；P04 active；P01 元数据暂缓；正式应用链路由 capstone 负责。
-- 研发网未连接，不重试内网服务；当前分析使用明确标注的合成数据。
+- 研发网已连接；真实历史样本短窗口已复测，合成分析与真实源证据继续区分。
 
 ## 本次交付
 
@@ -60,7 +72,7 @@
 
 1. 检查工作台与 Git 状态，使用有效要求连续启动两次分析，确认第二次记录从零开始；不要把模拟浏览器回应当作真实模型运行。
 2. 保持工作区清洁，在后续明确边界提交代码、测试与状态，不再积累未入库实现。
-3. 等研发网恢复后复测实际数据映射与长窗口性能。capstone 自身接入及正式业务验收继续独立进行。
+3. 核对实际业务映射和可得时间；先验证已核准短窗口，再扩展长窗口性能。capstone 自身接入及正式业务验收继续独立进行。
 
 ## 常用命令
 

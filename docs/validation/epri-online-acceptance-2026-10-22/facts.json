@@ -1,0 +1,103 @@
+{
+  "generated_at": "2026-10-22T15:12:10.312427+08:00",
+  "checks": [
+    {
+      "name": "discover:protocol",
+      "passed": true
+    },
+    {
+      "name": "day_raw:protocol",
+      "passed": true
+    },
+    {
+      "name": "day_cold:protocol",
+      "passed": true
+    },
+    {
+      "name": "cold_reads_source",
+      "passed": true
+    },
+    {
+      "name": "day_repeat:protocol",
+      "passed": true
+    },
+    {
+      "name": "repeat_cache_hit",
+      "passed": true
+    },
+    {
+      "name": "repeat_values",
+      "passed": true
+    },
+    {
+      "name": "week_extend:protocol",
+      "passed": true
+    },
+    {
+      "name": "day_refresh:protocol",
+      "passed": true
+    },
+    {
+      "name": "day_refresh:fresh",
+      "passed": true
+    },
+    {
+      "name": "day_bypass:protocol",
+      "passed": true
+    },
+    {
+      "name": "day_bypass:fresh",
+      "passed": true
+    },
+    {
+      "name": "cross_month:protocol",
+      "passed": true
+    },
+    {
+      "name": "day_raw_count",
+      "passed": true
+    },
+    {
+      "name": "day_raw_mean",
+      "passed": true
+    },
+    {
+      "name": "restart_day:protocol",
+      "passed": true
+    },
+    {
+      "name": "sqlite_restart_hit",
+      "passed": true
+    },
+    {
+      "name": "restart_values",
+      "passed": true
+    },
+    {
+      "name": "device_series:protocol",
+      "passed": true
+    },
+    {
+      "name": "raw_min_matches",
+      "passed": true
+    },
+    {
+      "name": "raw_max_matches",
+      "passed": true
+    },
+    {
+      "name": "week_complete",
+      "passed": true
+    },
+    {
+      "name": "cross_month_complete",
+      "passed": true
+    },
+    {
+      "name": "cross_month_two_blocks",
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "business_semantics_confirmed": false
+}

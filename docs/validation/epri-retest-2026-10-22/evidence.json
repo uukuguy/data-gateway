@@ -1,0 +1,1425 @@
+{
+  "scenario": {
+    "label": "用电分析统计接口的真实样本验证（指标含义未确认）",
+    "data_ref": "epri.sample",
+    "object_name": "电网对象0101110000（名称未确认）",
+    "start_time": "2021-01-05T00:00:00+08:00",
+    "end_time": "2021-01-05T01:15:00+08:00",
+    "record_type": "fault",
+    "document_query": "电网",
+    "statistics_queries": [
+      {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00",
+        "statistics": [
+          "min",
+          "max",
+          "mean",
+          "count"
+        ],
+        "resolution": "day"
+      },
+      {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:15:00+08:00",
+        "end_time": "2021-01-05T01:00:00+08:00",
+        "statistics": [
+          "max",
+          "mean",
+          "count"
+        ],
+        "resolution": "period"
+      },
+      {
+        "data_ref": "grid.consumption_energy",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00",
+        "statistics": [
+          "sum"
+        ],
+        "resolution": "day"
+      }
+    ]
+  },
+  "calls": [
+    {
+      "id": "discovery",
+      "tool": "find_operation_data",
+      "arguments": {
+        "query": "epri.sample"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "ok",
+        "data": [
+          {
+            "data_ref": "epri.sample",
+            "kind": "timeseries",
+            "object_name": "电网对象0101110000（名称未确认）",
+            "indicator": "量测11012001（业务含义未确认）",
+            "definition": "同事2026-10-16曾查询2021-01-05 00:00至01:00得到五点；不是当前在线证明，不假定其为负荷。",
+            "unit": null,
+            "template_ref": null,
+            "metadata_source": null,
+            "data_revision": null,
+            "value_kind": "other",
+            "semantics_confirmed": false,
+            "origin": "source",
+            "availability": "configured_not_live_verified",
+            "operations": [
+              "series",
+              "statistics"
+            ],
+            "query_capabilities": {
+              "series": {
+                "tool": "get_operation_series",
+                "data_ref": "epri.sample",
+                "time_window": "[start_time,end_time)",
+                "timezone_required": true,
+                "step_minutes": 15,
+                "max_output_points": 5000,
+                "output": "raw source points with time, value and valid"
+              },
+              "statistics": {
+                "tool": "get_operation_statistics",
+                "data_ref": "epri.sample",
+                "time_window": "[start_time,end_time)",
+                "timezone_required": true,
+                "request_container": "queries",
+                "statistics": [
+                  "min",
+                  "max",
+                  "mean",
+                  "count",
+                  "above_count",
+                  "above_days"
+                ],
+                "default_statistics": [
+                  "max",
+                  "min",
+                  "mean",
+                  "count"
+                ],
+                "unsupported_statistics": {
+                  "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+                },
+                "resolutions": [
+                  "period",
+                  "hour",
+                  "day",
+                  "month"
+                ],
+                "input_step_minutes": 1,
+                "definitions": {
+                  "min/max": "value and earliest occurrence time",
+                  "mean": "arithmetic mean of valid source samples, not daily energy",
+                  "sum": "sum of confirmed additive energy buckets",
+                  "count": "valid source sample count",
+                  "above_count": "valid source samples strictly above threshold",
+                  "above_days": "distinct Beijing dates with at least one sample above threshold"
+                },
+                "threshold": {
+                  "required_for": [
+                    "above_count",
+                    "above_days"
+                  ],
+                  "comparison": "strictly_greater",
+                  "unit": null,
+                  "chosen_by": "caller"
+                },
+                "output": {
+                  "period": "statistics dictionary",
+                  "hour/day/month": "period summary and grouped points",
+                  "quality": "expected/valid/missing points and actual bucket windows"
+                },
+                "limits": {
+                  "max_scan_points": 6000000,
+                  "max_output_points": 5000,
+                  "max_batch_queries": 32,
+                  "max_query_seconds": 120.0
+                },
+                "cache_modes": [
+                  "use",
+                  "refresh",
+                  "bypass"
+                ]
+              }
+            },
+            "business_semantics_ready": false,
+            "live_data_verified": false,
+            "source_step_minutes": 15,
+            "available_range": {
+              "start": null,
+              "end": null
+            },
+            "source_interval_minutes": 1,
+            "record_type": null,
+            "source_service": "dcloud.bigdata.measure.ConMeasureHis",
+            "source_group": "sh.BDP.epria.v2.ConMeasureHis"
+          }
+        ],
+        "gaps": [],
+        "provenance": {
+          "request_id": "5d2e1a17-932f-45da-b6f9-9f5704fb4458",
+          "queried_at": "2026-10-22T15:02:50.190042+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 7.43
+    },
+    {
+      "id": "series",
+      "tool": "get_operation_series",
+      "arguments": {
+        "data_ref": "epri.sample",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "partial",
+        "data": {
+          "data_ref": "epri.sample",
+          "unit": null,
+          "points": [
+            {
+              "time": "2021-01-05T00:00:00+08:00",
+              "value": 7598.187,
+              "valid": true,
+              "problem_type": null,
+              "collect_time": "2021-01-05 00:07:53"
+            },
+            {
+              "time": "2021-01-05T00:15:00+08:00",
+              "value": 7533.5996,
+              "valid": true,
+              "problem_type": null,
+              "collect_time": "2021-01-05 00:22:56"
+            },
+            {
+              "time": "2021-01-05T00:30:00+08:00",
+              "value": 7522.9854,
+              "valid": true,
+              "problem_type": null,
+              "collect_time": "2021-01-05 00:38:04"
+            },
+            {
+              "time": "2021-01-05T00:45:00+08:00",
+              "value": 7499.392,
+              "valid": true,
+              "problem_type": null,
+              "collect_time": "2021-01-05 00:51:58"
+            },
+            {
+              "time": "2021-01-05T01:00:00+08:00",
+              "value": 7506.8223,
+              "valid": true,
+              "problem_type": null,
+              "collect_time": "2021-01-05 01:06:59"
+            }
+          ]
+        },
+        "gaps": [
+          {
+            "reason": "metadata_unconfirmed",
+            "message": "Object/indicator meaning or unit has not been confirmed",
+            "data_ref": "epri.sample",
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "734b0bae-d9d0-4ebe-93bb-1b24d4e9c676",
+          "queried_at": "2026-10-22T15:02:50.389861+08:00",
+          "data_ref": "epri.sample",
+          "object_name": "电网对象0101110000（名称未确认）",
+          "indicator": "量测11012001（业务含义未确认）",
+          "unit": null,
+          "origin": "source",
+          "metadata_source": null,
+          "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+          "data_revision": null,
+          "service": "dcloud.bigdata.measure.ConMeasureHis",
+          "source_id": "0021110000",
+          "source_selection": "explicit",
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-05T01:15:00+08:00"
+        },
+        "calculation": {
+          "operation": "series",
+          "location": "gateway",
+          "input_step_minutes": 15,
+          "basis": "source_samples",
+          "mean_definition": "arithmetic mean of valid source samples",
+          "extrema_ties": "earliest occurrence",
+          "threshold_definition": "strictly greater; above_days counts distinct local dates",
+          "interval": "[start_time, end_time)",
+          "expected_points": 5,
+          "received_points": 5,
+          "valid_points": 5,
+          "missing_points": 0,
+          "off_grid_points": 0,
+          "observed_start": "2021-01-05T00:00:00+08:00",
+          "observed_end": "2021-01-05T01:00:00+08:00",
+          "coverage": "complete"
+        }
+      },
+      "elapsed_ms": 205.3
+    },
+    {
+      "id": "daily_max",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00",
+            "resolution": "day",
+            "statistics": [
+              "max"
+            ]
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "partial",
+        "data": [
+          {
+            "query": {
+              "data_ref": "epri.sample",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-05T01:15:00+08:00",
+              "statistics": [
+                "max"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "partial",
+              "data": {
+                "data_ref": "epri.sample",
+                "unit": null,
+                "resolution": "day",
+                "summary": {
+                  "max": {
+                    "value": 7598.187,
+                    "time": "2021-01-05T00:00:00+08:00"
+                  }
+                },
+                "points": [
+                  {
+                    "start_time": "2021-01-05T00:00:00+08:00",
+                    "end_time": "2021-01-06T00:00:00+08:00",
+                    "window_start": "2021-01-05T00:00:00+08:00",
+                    "window_end": "2021-01-05T01:15:00+08:00",
+                    "partial_bucket": true,
+                    "statistics": {
+                      "max": {
+                        "value": 7598.187,
+                        "time": "2021-01-05T00:00:00+08:00"
+                      }
+                    },
+                    "status": "ok",
+                    "calculation": {
+                      "expected_points": 75,
+                      "received_points": 75,
+                      "valid_points": 75,
+                      "missing_points": 0,
+                      "off_grid_points": 0,
+                      "observed_start": "2021-01-05T00:00:00+08:00",
+                      "observed_end": "2021-01-05T01:14:00+08:00",
+                      "coverage": "complete"
+                    }
+                  }
+                ]
+              },
+              "gaps": [
+                {
+                  "reason": "metadata_unconfirmed",
+                  "message": "Object/indicator meaning or unit has not been confirmed",
+                  "data_ref": "epri.sample",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "7fe68d99-93b2-4a2d-b68a-af246c295dd9",
+                "queried_at": "2026-10-22T15:02:50.405878+08:00",
+                "data_ref": "epri.sample",
+                "object_name": "电网对象0101110000（名称未确认）",
+                "indicator": "量测11012001（业务含义未确认）",
+                "unit": null,
+                "origin": "source",
+                "metadata_source": null,
+                "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+                "data_revision": null,
+                "service": "dcloud.bigdata.measure.ConMeasureHis",
+                "source_id": "0021110000",
+                "source_selection": "explicit",
+                "start_time": "2021-01-05T00:00:00+08:00",
+                "end_time": "2021-01-05T01:15:00+08:00",
+                "served_from_cache": false
+              },
+              "calculation": {
+                "operation": "statistics",
+                "location": "gateway",
+                "input_step_minutes": 1,
+                "basis": "source_samples",
+                "mean_definition": "arithmetic mean of valid source samples",
+                "extrema_ties": "earliest occurrence",
+                "threshold_definition": "strictly greater; above_days counts distinct local dates",
+                "interval": "[start_time, end_time)",
+                "expected_points": 75,
+                "received_points": 75,
+                "valid_points": 75,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2021-01-05T00:00:00+08:00",
+                "observed_end": "2021-01-05T01:14:00+08:00",
+                "coverage": "complete",
+                "statistics": [
+                  "max"
+                ],
+                "threshold": null,
+                "resolution": "day",
+                "cache_hit": false,
+                "cache": {
+                  "mode": "use",
+                  "hit": false,
+                  "status": "computed",
+                  "storage": "memory",
+                  "granularity": "month",
+                  "reused_months": 0,
+                  "fetched_intervals": 1,
+                  "months": [
+                    {
+                      "month": "2021-01",
+                      "window_start": "2021-01-05T00:00:00+08:00",
+                      "window_end": "2021-01-05T01:15:00+08:00",
+                      "reused": false,
+                      "fetched_intervals": 1,
+                      "stored": true
+                    }
+                  ],
+                  "age_seconds": 0.001448,
+                  "ttl_seconds": 31536000.0,
+                  "expires_at": "2027-10-22T15:02:50.424260+08:00"
+                }
+              }
+            }
+          }
+        ],
+        "gaps": [
+          {
+            "reason": "query_partial",
+            "message": "See this subquery result for details",
+            "data_ref": "epri.sample",
+            "scope": {
+              "query_index": 0
+            }
+          }
+        ],
+        "provenance": {
+          "request_id": "49bbea90-3e77-4c9c-b98e-cc5c231d0411",
+          "queried_at": "2026-10-22T15:02:50.425749+08:00"
+        },
+        "calculation": {
+          "operation": "batch_statistics",
+          "query_count": 1,
+          "expected_scan_points": 75,
+          "cache_mode": "use",
+          "cache_hits": 0
+        }
+      },
+      "elapsed_ms": 33.92
+    },
+    {
+      "id": "statistics",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00",
+            "statistics": [
+              "min",
+              "max",
+              "mean",
+              "count"
+            ]
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "partial",
+        "data": [
+          {
+            "query": {
+              "data_ref": "epri.sample",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-05T01:15:00+08:00",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count"
+              ],
+              "resolution": "period",
+              "threshold": null
+            },
+            "result": {
+              "status": "partial",
+              "data": {
+                "count": 75,
+                "max": {
+                  "value": 7598.187,
+                  "time": "2021-01-05T00:00:00+08:00"
+                },
+                "mean": 7522.169589333334,
+                "min": {
+                  "value": 7488.3926,
+                  "time": "2021-01-05T00:26:00+08:00"
+                }
+              },
+              "gaps": [
+                {
+                  "reason": "metadata_unconfirmed",
+                  "message": "Object/indicator meaning or unit has not been confirmed",
+                  "data_ref": "epri.sample",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "71bd41a0-1502-432b-83bd-d3f31d9f6c46",
+                "queried_at": "2026-10-22T15:02:50.439035+08:00",
+                "data_ref": "epri.sample",
+                "object_name": "电网对象0101110000（名称未确认）",
+                "indicator": "量测11012001（业务含义未确认）",
+                "unit": null,
+                "origin": "source",
+                "metadata_source": null,
+                "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+                "data_revision": null,
+                "service": "dcloud.bigdata.measure.ConMeasureHis",
+                "source_id": "0021110000",
+                "source_selection": "explicit",
+                "start_time": "2021-01-05T00:00:00+08:00",
+                "end_time": "2021-01-05T01:15:00+08:00",
+                "served_from_cache": true,
+                "source_query_ids": [
+                  "7fe68d99-93b2-4a2d-b68a-af246c295dd9"
+                ],
+                "source_query_id": "7fe68d99-93b2-4a2d-b68a-af246c295dd9",
+                "source_queried_at": "2026-10-22T15:02:50.424260+08:00"
+              },
+              "calculation": {
+                "operation": "statistics",
+                "location": "gateway",
+                "input_step_minutes": 1,
+                "basis": "source_samples",
+                "mean_definition": "arithmetic mean of valid source samples",
+                "extrema_ties": "earliest occurrence",
+                "threshold_definition": "strictly greater; above_days counts distinct local dates",
+                "interval": "[start_time, end_time)",
+                "expected_points": 75,
+                "received_points": 75,
+                "valid_points": 75,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2021-01-05T00:00:00+08:00",
+                "observed_end": "2021-01-05T01:14:00+08:00",
+                "coverage": "complete",
+                "statistics": [
+                  "count",
+                  "max",
+                  "mean",
+                  "min"
+                ],
+                "threshold": null,
+                "resolution": "period",
+                "cache_hit": true,
+                "cache": {
+                  "mode": "use",
+                  "hit": true,
+                  "status": "hit",
+                  "storage": "memory",
+                  "granularity": "month",
+                  "reused_months": 1,
+                  "fetched_intervals": 0,
+                  "months": [
+                    {
+                      "month": "2021-01",
+                      "window_start": "2021-01-05T00:00:00+08:00",
+                      "window_end": "2021-01-05T01:15:00+08:00",
+                      "reused": true,
+                      "fetched_intervals": 0,
+                      "stored": true
+                    }
+                  ],
+                  "age_seconds": 0.015599,
+                  "ttl_seconds": 31536000.0,
+                  "expires_at": "2027-10-22T15:02:50.424260+08:00"
+                }
+              }
+            }
+          }
+        ],
+        "gaps": [
+          {
+            "reason": "query_partial",
+            "message": "See this subquery result for details",
+            "data_ref": "epri.sample",
+            "scope": {
+              "query_index": 0
+            }
+          }
+        ],
+        "provenance": {
+          "request_id": "ff4b7253-e19e-4ae8-b65d-1bbac859f7ba",
+          "queried_at": "2026-10-22T15:02:50.439883+08:00"
+        },
+        "calculation": {
+          "operation": "batch_statistics",
+          "query_count": 1,
+          "expected_scan_points": 75,
+          "cache_mode": "use",
+          "cache_hits": 1
+        }
+      },
+      "elapsed_ms": 12.32
+    },
+    {
+      "id": "records",
+      "tool": "query_operation_records",
+      "arguments": {
+        "object_name": "电网对象0101110000（名称未确认）",
+        "record_type": "fault",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-05T01:15:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured records source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "2bbc9219-dd38-417a-a209-5a34e0aad08c",
+          "queried_at": "2026-10-22T15:02:50.449149+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 8.36
+    },
+    {
+      "id": "snapshot",
+      "tool": "get_network_snapshot",
+      "arguments": {
+        "object_name": "电网对象0101110000（名称未确认）",
+        "at_time": "2021-01-05T00:00:00+08:00"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured snapshot source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "59611155-241c-471f-9f05-68badfe5ecd9",
+          "queried_at": "2026-10-22T15:02:50.456845+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 7.25
+    },
+    {
+      "id": "documents",
+      "tool": "search_operation_documents",
+      "arguments": {
+        "query": "电网",
+        "object_name": "电网对象0101110000（名称未确认）"
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "unavailable",
+        "data": null,
+        "gaps": [
+          {
+            "reason": "source_not_connected",
+            "message": "No configured documents source for this request",
+            "data_ref": null,
+            "scope": {}
+          }
+        ],
+        "provenance": {
+          "request_id": "7a7ad776-d656-46bb-9083-7a44b3cc01b4",
+          "queried_at": "2026-10-22T15:02:50.464594+08:00"
+        },
+        "calculation": null
+      },
+      "elapsed_ms": 7.46
+    },
+    {
+      "id": "analysis_batch",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00",
+            "statistics": [
+              "min",
+              "max",
+              "mean",
+              "count"
+            ],
+            "resolution": "day"
+          },
+          {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:15:00+08:00",
+            "end_time": "2021-01-05T01:00:00+08:00",
+            "statistics": [
+              "max",
+              "mean",
+              "count"
+            ],
+            "resolution": "period"
+          },
+          {
+            "data_ref": "grid.consumption_energy",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00",
+            "statistics": [
+              "sum"
+            ],
+            "resolution": "day"
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "partial",
+        "data": [
+          {
+            "query": {
+              "data_ref": "epri.sample",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-05T01:15:00+08:00",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "partial",
+              "data": {
+                "data_ref": "epri.sample",
+                "unit": null,
+                "resolution": "day",
+                "summary": {
+                  "count": 75,
+                  "max": {
+                    "value": 7598.187,
+                    "time": "2021-01-05T00:00:00+08:00"
+                  },
+                  "mean": 7522.169589333334,
+                  "min": {
+                    "value": 7488.3926,
+                    "time": "2021-01-05T00:26:00+08:00"
+                  }
+                },
+                "points": [
+                  {
+                    "start_time": "2021-01-05T00:00:00+08:00",
+                    "end_time": "2021-01-06T00:00:00+08:00",
+                    "window_start": "2021-01-05T00:00:00+08:00",
+                    "window_end": "2021-01-05T01:15:00+08:00",
+                    "partial_bucket": true,
+                    "statistics": {
+                      "count": 75,
+                      "max": {
+                        "value": 7598.187,
+                        "time": "2021-01-05T00:00:00+08:00"
+                      },
+                      "mean": 7522.169589333334,
+                      "min": {
+                        "value": 7488.3926,
+                        "time": "2021-01-05T00:26:00+08:00"
+                      }
+                    },
+                    "status": "ok",
+                    "calculation": {
+                      "expected_points": 75,
+                      "received_points": 75,
+                      "valid_points": 75,
+                      "missing_points": 0,
+                      "off_grid_points": 0,
+                      "observed_start": "2021-01-05T00:00:00+08:00",
+                      "observed_end": "2021-01-05T01:14:00+08:00",
+                      "coverage": "complete"
+                    }
+                  }
+                ]
+              },
+              "gaps": [
+                {
+                  "reason": "metadata_unconfirmed",
+                  "message": "Object/indicator meaning or unit has not been confirmed",
+                  "data_ref": "epri.sample",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "ff4ad784-b869-4b1b-be12-6cfa60645667",
+                "queried_at": "2026-10-22T15:02:50.473278+08:00",
+                "data_ref": "epri.sample",
+                "object_name": "电网对象0101110000（名称未确认）",
+                "indicator": "量测11012001（业务含义未确认）",
+                "unit": null,
+                "origin": "source",
+                "metadata_source": null,
+                "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+                "data_revision": null,
+                "service": "dcloud.bigdata.measure.ConMeasureHis",
+                "source_id": "0021110000",
+                "source_selection": "explicit",
+                "start_time": "2021-01-05T00:00:00+08:00",
+                "end_time": "2021-01-05T01:15:00+08:00",
+                "served_from_cache": true,
+                "source_query_ids": [
+                  "7fe68d99-93b2-4a2d-b68a-af246c295dd9"
+                ],
+                "source_query_id": "7fe68d99-93b2-4a2d-b68a-af246c295dd9",
+                "source_queried_at": "2026-10-22T15:02:50.424260+08:00"
+              },
+              "calculation": {
+                "operation": "statistics",
+                "location": "gateway",
+                "input_step_minutes": 1,
+                "basis": "source_samples",
+                "mean_definition": "arithmetic mean of valid source samples",
+                "extrema_ties": "earliest occurrence",
+                "threshold_definition": "strictly greater; above_days counts distinct local dates",
+                "interval": "[start_time, end_time)",
+                "expected_points": 75,
+                "received_points": 75,
+                "valid_points": 75,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2021-01-05T00:00:00+08:00",
+                "observed_end": "2021-01-05T01:14:00+08:00",
+                "coverage": "complete",
+                "statistics": [
+                  "count",
+                  "max",
+                  "mean",
+                  "min"
+                ],
+                "threshold": null,
+                "resolution": "day",
+                "cache_hit": true,
+                "cache": {
+                  "mode": "use",
+                  "hit": true,
+                  "status": "hit",
+                  "storage": "memory",
+                  "granularity": "month",
+                  "reused_months": 1,
+                  "fetched_intervals": 0,
+                  "months": [
+                    {
+                      "month": "2021-01",
+                      "window_start": "2021-01-05T00:00:00+08:00",
+                      "window_end": "2021-01-05T01:15:00+08:00",
+                      "reused": true,
+                      "fetched_intervals": 0,
+                      "stored": true
+                    }
+                  ],
+                  "age_seconds": 0.049914,
+                  "ttl_seconds": 31536000.0,
+                  "expires_at": "2027-10-22T15:02:50.424260+08:00"
+                }
+              }
+            }
+          },
+          {
+            "query": {
+              "data_ref": "epri.sample",
+              "start_time": "2021-01-05T00:15:00+08:00",
+              "end_time": "2021-01-05T01:00:00+08:00",
+              "statistics": [
+                "max",
+                "mean",
+                "count"
+              ],
+              "resolution": "period",
+              "threshold": null
+            },
+            "result": {
+              "status": "partial",
+              "data": {
+                "count": 45,
+                "max": {
+                  "value": 7533.5996,
+                  "time": "2021-01-05T00:15:00+08:00"
+                },
+                "mean": 7508.21496
+              },
+              "gaps": [
+                {
+                  "reason": "metadata_unconfirmed",
+                  "message": "Object/indicator meaning or unit has not been confirmed",
+                  "data_ref": "epri.sample",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "8b994bcb-41d0-493c-9d9c-acfd16f50d99",
+                "queried_at": "2026-10-22T15:02:50.474204+08:00",
+                "data_ref": "epri.sample",
+                "object_name": "电网对象0101110000（名称未确认）",
+                "indicator": "量测11012001（业务含义未确认）",
+                "unit": null,
+                "origin": "source",
+                "metadata_source": null,
+                "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+                "data_revision": null,
+                "service": "dcloud.bigdata.measure.ConMeasureHis",
+                "source_id": "0021110000",
+                "source_selection": "explicit",
+                "start_time": "2021-01-05T00:15:00+08:00",
+                "end_time": "2021-01-05T01:00:00+08:00",
+                "served_from_cache": true,
+                "source_query_ids": [
+                  "7fe68d99-93b2-4a2d-b68a-af246c295dd9"
+                ],
+                "source_query_id": "7fe68d99-93b2-4a2d-b68a-af246c295dd9",
+                "source_queried_at": "2026-10-22T15:02:50.424260+08:00"
+              },
+              "calculation": {
+                "operation": "statistics",
+                "location": "gateway",
+                "input_step_minutes": 1,
+                "basis": "source_samples",
+                "mean_definition": "arithmetic mean of valid source samples",
+                "extrema_ties": "earliest occurrence",
+                "threshold_definition": "strictly greater; above_days counts distinct local dates",
+                "interval": "[start_time, end_time)",
+                "expected_points": 45,
+                "received_points": 45,
+                "valid_points": 45,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2021-01-05T00:15:00+08:00",
+                "observed_end": "2021-01-05T00:59:00+08:00",
+                "coverage": "complete",
+                "statistics": [
+                  "count",
+                  "max",
+                  "mean"
+                ],
+                "threshold": null,
+                "resolution": "period",
+                "cache_hit": true,
+                "cache": {
+                  "mode": "use",
+                  "hit": true,
+                  "status": "hit",
+                  "storage": "memory",
+                  "granularity": "month",
+                  "reused_months": 1,
+                  "fetched_intervals": 0,
+                  "months": [
+                    {
+                      "month": "2021-01",
+                      "window_start": "2021-01-05T00:15:00+08:00",
+                      "window_end": "2021-01-05T01:00:00+08:00",
+                      "reused": true,
+                      "fetched_intervals": 0,
+                      "stored": true
+                    }
+                  ],
+                  "age_seconds": 0.050386,
+                  "ttl_seconds": 31536000.0,
+                  "expires_at": "2027-10-22T15:02:50.424260+08:00"
+                }
+              }
+            }
+          },
+          {
+            "query": {
+              "data_ref": "grid.consumption_energy",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-05T01:15:00+08:00",
+              "statistics": [
+                "sum"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.consumption_energy",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "76243b27-344c-4f12-94f2-23db9ed521ad",
+                "queried_at": "2026-10-22T15:02:50.474663+08:00"
+              },
+              "calculation": null
+            }
+          }
+        ],
+        "gaps": [
+          {
+            "reason": "query_partial",
+            "message": "See this subquery result for details",
+            "data_ref": "epri.sample",
+            "scope": {
+              "query_index": 0
+            }
+          },
+          {
+            "reason": "query_partial",
+            "message": "See this subquery result for details",
+            "data_ref": "epri.sample",
+            "scope": {
+              "query_index": 1
+            }
+          },
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.consumption_energy",
+            "scope": {
+              "query_index": 2
+            }
+          }
+        ],
+        "provenance": {
+          "request_id": "0886babf-4916-4510-8c37-1d81490f51d5",
+          "queried_at": "2026-10-22T15:02:50.474681+08:00"
+        },
+        "calculation": {
+          "operation": "batch_statistics",
+          "query_count": 3,
+          "expected_scan_points": 120,
+          "cache_mode": "use",
+          "cache_hits": 2
+        }
+      },
+      "elapsed_ms": 10.38
+    },
+    {
+      "id": "analysis_batch_repeated",
+      "tool": "get_operation_statistics",
+      "arguments": {
+        "queries": [
+          {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00",
+            "statistics": [
+              "min",
+              "max",
+              "mean",
+              "count"
+            ],
+            "resolution": "day"
+          },
+          {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:15:00+08:00",
+            "end_time": "2021-01-05T01:00:00+08:00",
+            "statistics": [
+              "max",
+              "mean",
+              "count"
+            ],
+            "resolution": "period"
+          },
+          {
+            "data_ref": "grid.consumption_energy",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-05T01:15:00+08:00",
+            "statistics": [
+              "sum"
+            ],
+            "resolution": "day"
+          }
+        ]
+      },
+      "input_schema_valid": true,
+      "output_schema_valid": true,
+      "mcp_is_error": false,
+      "response": {
+        "status": "partial",
+        "data": [
+          {
+            "query": {
+              "data_ref": "epri.sample",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-05T01:15:00+08:00",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "partial",
+              "data": {
+                "data_ref": "epri.sample",
+                "unit": null,
+                "resolution": "day",
+                "summary": {
+                  "count": 75,
+                  "max": {
+                    "value": 7598.187,
+                    "time": "2021-01-05T00:00:00+08:00"
+                  },
+                  "mean": 7522.169589333334,
+                  "min": {
+                    "value": 7488.3926,
+                    "time": "2021-01-05T00:26:00+08:00"
+                  }
+                },
+                "points": [
+                  {
+                    "start_time": "2021-01-05T00:00:00+08:00",
+                    "end_time": "2021-01-06T00:00:00+08:00",
+                    "window_start": "2021-01-05T00:00:00+08:00",
+                    "window_end": "2021-01-05T01:15:00+08:00",
+                    "partial_bucket": true,
+                    "statistics": {
+                      "count": 75,
+                      "max": {
+                        "value": 7598.187,
+                        "time": "2021-01-05T00:00:00+08:00"
+                      },
+                      "mean": 7522.169589333334,
+                      "min": {
+                        "value": 7488.3926,
+                        "time": "2021-01-05T00:26:00+08:00"
+                      }
+                    },
+                    "status": "ok",
+                    "calculation": {
+                      "expected_points": 75,
+                      "received_points": 75,
+                      "valid_points": 75,
+                      "missing_points": 0,
+                      "off_grid_points": 0,
+                      "observed_start": "2021-01-05T00:00:00+08:00",
+                      "observed_end": "2021-01-05T01:14:00+08:00",
+                      "coverage": "complete"
+                    }
+                  }
+                ]
+              },
+              "gaps": [
+                {
+                  "reason": "metadata_unconfirmed",
+                  "message": "Object/indicator meaning or unit has not been confirmed",
+                  "data_ref": "epri.sample",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "229309dc-9578-4cff-a5cd-ef9129211091",
+                "queried_at": "2026-10-22T15:02:50.483384+08:00",
+                "data_ref": "epri.sample",
+                "object_name": "电网对象0101110000（名称未确认）",
+                "indicator": "量测11012001（业务含义未确认）",
+                "unit": null,
+                "origin": "source",
+                "metadata_source": null,
+                "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+                "data_revision": null,
+                "service": "dcloud.bigdata.measure.ConMeasureHis",
+                "source_id": "0021110000",
+                "source_selection": "explicit",
+                "start_time": "2021-01-05T00:00:00+08:00",
+                "end_time": "2021-01-05T01:15:00+08:00",
+                "served_from_cache": true,
+                "source_query_ids": [
+                  "7fe68d99-93b2-4a2d-b68a-af246c295dd9"
+                ],
+                "source_query_id": "7fe68d99-93b2-4a2d-b68a-af246c295dd9",
+                "source_queried_at": "2026-10-22T15:02:50.424260+08:00"
+              },
+              "calculation": {
+                "operation": "statistics",
+                "location": "gateway",
+                "input_step_minutes": 1,
+                "basis": "source_samples",
+                "mean_definition": "arithmetic mean of valid source samples",
+                "extrema_ties": "earliest occurrence",
+                "threshold_definition": "strictly greater; above_days counts distinct local dates",
+                "interval": "[start_time, end_time)",
+                "expected_points": 75,
+                "received_points": 75,
+                "valid_points": 75,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2021-01-05T00:00:00+08:00",
+                "observed_end": "2021-01-05T01:14:00+08:00",
+                "coverage": "complete",
+                "statistics": [
+                  "count",
+                  "max",
+                  "mean",
+                  "min"
+                ],
+                "threshold": null,
+                "resolution": "day",
+                "cache_hit": true,
+                "cache": {
+                  "mode": "use",
+                  "hit": true,
+                  "status": "hit",
+                  "storage": "memory",
+                  "granularity": "month",
+                  "reused_months": 1,
+                  "fetched_intervals": 0,
+                  "months": [
+                    {
+                      "month": "2021-01",
+                      "window_start": "2021-01-05T00:00:00+08:00",
+                      "window_end": "2021-01-05T01:15:00+08:00",
+                      "reused": true,
+                      "fetched_intervals": 0,
+                      "stored": true
+                    }
+                  ],
+                  "age_seconds": 0.059942,
+                  "ttl_seconds": 31536000.0,
+                  "expires_at": "2027-10-22T15:02:50.424260+08:00"
+                }
+              }
+            }
+          },
+          {
+            "query": {
+              "data_ref": "epri.sample",
+              "start_time": "2021-01-05T00:15:00+08:00",
+              "end_time": "2021-01-05T01:00:00+08:00",
+              "statistics": [
+                "max",
+                "mean",
+                "count"
+              ],
+              "resolution": "period",
+              "threshold": null
+            },
+            "result": {
+              "status": "partial",
+              "data": {
+                "count": 45,
+                "max": {
+                  "value": 7533.5996,
+                  "time": "2021-01-05T00:15:00+08:00"
+                },
+                "mean": 7508.21496
+              },
+              "gaps": [
+                {
+                  "reason": "metadata_unconfirmed",
+                  "message": "Object/indicator meaning or unit has not been confirmed",
+                  "data_ref": "epri.sample",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "eade6e0b-9ac1-46a9-b1d1-51291b34f550",
+                "queried_at": "2026-10-22T15:02:50.484231+08:00",
+                "data_ref": "epri.sample",
+                "object_name": "电网对象0101110000（名称未确认）",
+                "indicator": "量测11012001（业务含义未确认）",
+                "unit": null,
+                "origin": "source",
+                "metadata_source": null,
+                "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+                "data_revision": null,
+                "service": "dcloud.bigdata.measure.ConMeasureHis",
+                "source_id": "0021110000",
+                "source_selection": "explicit",
+                "start_time": "2021-01-05T00:15:00+08:00",
+                "end_time": "2021-01-05T01:00:00+08:00",
+                "served_from_cache": true,
+                "source_query_ids": [
+                  "7fe68d99-93b2-4a2d-b68a-af246c295dd9"
+                ],
+                "source_query_id": "7fe68d99-93b2-4a2d-b68a-af246c295dd9",
+                "source_queried_at": "2026-10-22T15:02:50.424260+08:00"
+              },
+              "calculation": {
+                "operation": "statistics",
+                "location": "gateway",
+                "input_step_minutes": 1,
+                "basis": "source_samples",
+                "mean_definition": "arithmetic mean of valid source samples",
+                "extrema_ties": "earliest occurrence",
+                "threshold_definition": "strictly greater; above_days counts distinct local dates",
+                "interval": "[start_time, end_time)",
+                "expected_points": 45,
+                "received_points": 45,
+                "valid_points": 45,
+                "missing_points": 0,
+                "off_grid_points": 0,
+                "observed_start": "2021-01-05T00:15:00+08:00",
+                "observed_end": "2021-01-05T00:59:00+08:00",
+                "coverage": "complete",
+                "statistics": [
+                  "count",
+                  "max",
+                  "mean"
+                ],
+                "threshold": null,
+                "resolution": "period",
+                "cache_hit": true,
+                "cache": {
+                  "mode": "use",
+                  "hit": true,
+                  "status": "hit",
+                  "storage": "memory",
+                  "granularity": "month",
+                  "reused_months": 1,
+                  "fetched_intervals": 0,
+                  "months": [
+                    {
+                      "month": "2021-01",
+                      "window_start": "2021-01-05T00:15:00+08:00",
+                      "window_end": "2021-01-05T01:00:00+08:00",
+                      "reused": true,
+                      "fetched_intervals": 0,
+                      "stored": true
+                    }
+                  ],
+                  "age_seconds": 0.06039,
+                  "ttl_seconds": 31536000.0,
+                  "expires_at": "2027-10-22T15:02:50.424260+08:00"
+                }
+              }
+            }
+          },
+          {
+            "query": {
+              "data_ref": "grid.consumption_energy",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-05T01:15:00+08:00",
+              "statistics": [
+                "sum"
+              ],
+              "resolution": "day",
+              "threshold": null
+            },
+            "result": {
+              "status": "unavailable",
+              "data": null,
+              "gaps": [
+                {
+                  "reason": "source_not_connected",
+                  "message": "Data source is not connected",
+                  "data_ref": "grid.consumption_energy",
+                  "scope": {}
+                }
+              ],
+              "provenance": {
+                "request_id": "31de5289-5dbc-47e9-8369-753b83db4c42",
+                "queried_at": "2026-10-22T15:02:50.484667+08:00"
+              },
+              "calculation": null
+            }
+          }
+        ],
+        "gaps": [
+          {
+            "reason": "query_partial",
+            "message": "See this subquery result for details",
+            "data_ref": "epri.sample",
+            "scope": {
+              "query_index": 0
+            }
+          },
+          {
+            "reason": "query_partial",
+            "message": "See this subquery result for details",
+            "data_ref": "epri.sample",
+            "scope": {
+              "query_index": 1
+            }
+          },
+          {
+            "reason": "query_unavailable",
+            "message": "See this subquery result for details",
+            "data_ref": "grid.consumption_energy",
+            "scope": {
+              "query_index": 2
+            }
+          }
+        ],
+        "provenance": {
+          "request_id": "e2b49a76-befb-47ab-be7e-cf881c25d2b2",
+          "queried_at": "2026-10-22T15:02:50.484684+08:00"
+        },
+        "calculation": {
+          "operation": "batch_statistics",
+          "query_count": 3,
+          "expected_scan_points": 120,
+          "cache_mode": "use",
+          "cache_hits": 2
+        }
+      },
+      "elapsed_ms": 9.63
+    }
+  ]
+}

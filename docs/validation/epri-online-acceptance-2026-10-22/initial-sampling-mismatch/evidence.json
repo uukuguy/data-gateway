@@ -1,0 +1,2497 @@
+[
+  {
+    "id": "discover",
+    "tool": "find_operation_data",
+    "arguments": {
+      "query": "epri.sample"
+    },
+    "elapsed_seconds": 0.006,
+    "isError": false,
+    "response": {
+      "status": "ok",
+      "data": [
+        {
+          "data_ref": "epri.sample",
+          "kind": "timeseries",
+          "object_name": "电网对象0101110000（名称未确认）",
+          "indicator": "量测11012001（业务含义未确认）",
+          "definition": "同事2026-10-16曾查询2021-01-05 00:00至01:00得到五点；不是当前在线证明，不假定其为负荷。",
+          "unit": null,
+          "template_ref": null,
+          "metadata_source": null,
+          "data_revision": null,
+          "value_kind": "other",
+          "semantics_confirmed": false,
+          "origin": "source",
+          "availability": "configured_not_live_verified",
+          "operations": [
+            "series",
+            "statistics"
+          ],
+          "query_capabilities": {
+            "series": {
+              "tool": "get_operation_series",
+              "data_ref": "epri.sample",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "step_minutes": 15,
+              "max_output_points": 5000,
+              "output": "raw source points with time, value and valid"
+            },
+            "statistics": {
+              "tool": "get_operation_statistics",
+              "data_ref": "epri.sample",
+              "time_window": "[start_time,end_time)",
+              "timezone_required": true,
+              "request_container": "queries",
+              "statistics": [
+                "min",
+                "max",
+                "mean",
+                "count",
+                "above_count",
+                "above_days"
+              ],
+              "default_statistics": [
+                "max",
+                "min",
+                "mean",
+                "count"
+              ],
+              "unsupported_statistics": {
+                "sum": "Requires confirmed additive energy buckets; power samples cannot be summed as energy"
+              },
+              "resolutions": [
+                "period",
+                "hour",
+                "day",
+                "month"
+              ],
+              "input_step_minutes": 1,
+              "definitions": {
+                "min/max": "value and earliest occurrence time",
+                "mean": "arithmetic mean of valid source samples, not daily energy",
+                "sum": "sum of confirmed additive energy buckets",
+                "count": "valid source sample count",
+                "above_count": "valid source samples strictly above threshold",
+                "above_days": "distinct Beijing dates with at least one sample above threshold"
+              },
+              "threshold": {
+                "required_for": [
+                  "above_count",
+                  "above_days"
+                ],
+                "comparison": "strictly_greater",
+                "unit": null,
+                "chosen_by": "caller"
+              },
+              "output": {
+                "period": "statistics dictionary",
+                "hour/day/month": "period summary and grouped points",
+                "quality": "expected/valid/missing points and actual bucket windows"
+              },
+              "limits": {
+                "max_scan_points": 6000000,
+                "max_output_points": 5000,
+                "max_batch_queries": 32,
+                "max_query_seconds": 120.0
+              },
+              "cache_modes": [
+                "use",
+                "refresh",
+                "bypass"
+              ]
+            }
+          },
+          "business_semantics_ready": false,
+          "live_data_verified": false,
+          "source_step_minutes": 15,
+          "available_range": {
+            "start": null,
+            "end": null
+          },
+          "source_interval_minutes": 1,
+          "record_type": null,
+          "source_service": "dcloud.bigdata.measure.ConMeasureHis",
+          "source_group": "sh.BDP.epria.v2.ConMeasureHis"
+        }
+      ],
+      "gaps": [],
+      "provenance": {
+        "request_id": "f0791d0b-9b94-488e-8a01-bc6b9349d644",
+        "queried_at": "2026-10-22T15:10:56.906700+08:00"
+      },
+      "calculation": null
+    }
+  },
+  {
+    "id": "day_raw",
+    "tool": "get_operation_series",
+    "arguments": {
+      "data_ref": "epri.sample",
+      "start_time": "2021-01-05T00:00:00+08:00",
+      "end_time": "2021-01-06T00:00:00+08:00",
+      "step_minutes": 1
+    },
+    "elapsed_seconds": 0.109,
+    "isError": false,
+    "response": {
+      "status": "partial",
+      "data": {
+        "data_ref": "epri.sample",
+        "unit": null,
+        "points": [
+          {
+            "time": "2021-01-05T00:00:00+08:00",
+            "value": 7598.187,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 00:07:53"
+          },
+          {
+            "time": "2021-01-05T00:15:00+08:00",
+            "value": 7533.5996,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 00:22:56"
+          },
+          {
+            "time": "2021-01-05T00:30:00+08:00",
+            "value": 7522.9854,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 00:38:04"
+          },
+          {
+            "time": "2021-01-05T00:45:00+08:00",
+            "value": 7499.392,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 00:51:58"
+          },
+          {
+            "time": "2021-01-05T01:00:00+08:00",
+            "value": 7506.8223,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 01:06:59"
+          },
+          {
+            "time": "2021-01-05T01:15:00+08:00",
+            "value": 7527.788,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 01:21:47"
+          },
+          {
+            "time": "2021-01-05T01:30:00+08:00",
+            "value": 7580.7886,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 01:37:44"
+          },
+          {
+            "time": "2021-01-05T01:45:00+08:00",
+            "value": 7585.4556,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 01:53:17"
+          },
+          {
+            "time": "2021-01-05T02:00:00+08:00",
+            "value": 7553.579,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 02:07:08"
+          },
+          {
+            "time": "2021-01-05T02:15:00+08:00",
+            "value": 7549.5806,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 02:21:37"
+          },
+          {
+            "time": "2021-01-05T02:30:00+08:00",
+            "value": 7280.782,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 02:37:52"
+          },
+          {
+            "time": "2021-01-05T02:45:00+08:00",
+            "value": 7275.6387,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 02:53:15"
+          },
+          {
+            "time": "2021-01-05T03:00:00+08:00",
+            "value": 7188.388,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 03:07:51"
+          },
+          {
+            "time": "2021-01-05T03:15:00+08:00",
+            "value": 7253.9536,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 03:22:40"
+          },
+          {
+            "time": "2021-01-05T03:30:00+08:00",
+            "value": 7242.3945,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 03:37:58"
+          },
+          {
+            "time": "2021-01-05T03:45:00+08:00",
+            "value": 7248.8467,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 03:51:51"
+          },
+          {
+            "time": "2021-01-05T04:00:00+08:00",
+            "value": 7197.8135,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 04:07:52"
+          },
+          {
+            "time": "2021-01-05T04:15:00+08:00",
+            "value": 7344.727,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 04:22:14"
+          },
+          {
+            "time": "2021-01-05T04:30:00+08:00",
+            "value": 7450.7656,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 04:36:24"
+          },
+          {
+            "time": "2021-01-05T04:45:00+08:00",
+            "value": 7484.8926,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 04:52:28"
+          },
+          {
+            "time": "2021-01-05T05:00:00+08:00",
+            "value": 7501.805,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 05:08:03"
+          },
+          {
+            "time": "2021-01-05T05:15:00+08:00",
+            "value": 7506.9683,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 05:21:52"
+          },
+          {
+            "time": "2021-01-05T05:30:00+08:00",
+            "value": 7522.3594,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 05:36:23"
+          },
+          {
+            "time": "2021-01-05T05:45:00+08:00",
+            "value": 7514.687,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 05:53:24"
+          },
+          {
+            "time": "2021-01-05T06:00:00+08:00",
+            "value": 7524.2285,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 06:07:24"
+          },
+          {
+            "time": "2021-01-05T06:15:00+08:00",
+            "value": 7542.2056,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 06:23:15"
+          },
+          {
+            "time": "2021-01-05T06:30:00+08:00",
+            "value": 7584.8823,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 06:37:06"
+          },
+          {
+            "time": "2021-01-05T06:45:00+08:00",
+            "value": 7641.1953,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 06:51:44"
+          },
+          {
+            "time": "2021-01-05T07:00:00+08:00",
+            "value": 7586.017,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 07:06:23"
+          },
+          {
+            "time": "2021-01-05T07:15:00+08:00",
+            "value": 7113.1094,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 07:22:48"
+          },
+          {
+            "time": "2021-01-05T07:30:00+08:00",
+            "value": 7169.085,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 07:37:20"
+          },
+          {
+            "time": "2021-01-05T07:45:00+08:00",
+            "value": 7370.215,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 07:52:48"
+          },
+          {
+            "time": "2021-01-05T08:00:00+08:00",
+            "value": 7320.8525,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 08:07:03"
+          },
+          {
+            "time": "2021-01-05T08:15:00+08:00",
+            "value": 7882.2188,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 08:21:38"
+          },
+          {
+            "time": "2021-01-05T08:30:00+08:00",
+            "value": 8494.364,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 08:37:16"
+          },
+          {
+            "time": "2021-01-05T08:45:00+08:00",
+            "value": 9030.662,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 08:51:36"
+          },
+          {
+            "time": "2021-01-05T09:00:00+08:00",
+            "value": 9290.393,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 09:08:02"
+          },
+          {
+            "time": "2021-01-05T09:15:00+08:00",
+            "value": 9267.761,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 09:22:32"
+          },
+          {
+            "time": "2021-01-05T09:30:00+08:00",
+            "value": 9201.471,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 09:36:50"
+          },
+          {
+            "time": "2021-01-05T09:45:00+08:00",
+            "value": 8964.544,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 09:53:10"
+          },
+          {
+            "time": "2021-01-05T10:00:00+08:00",
+            "value": 8974.462,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 10:07:27"
+          },
+          {
+            "time": "2021-01-05T10:15:00+08:00",
+            "value": 8749.446,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 10:21:51"
+          },
+          {
+            "time": "2021-01-05T10:30:00+08:00",
+            "value": 8134.242,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 10:36:43"
+          },
+          {
+            "time": "2021-01-05T10:45:00+08:00",
+            "value": 7623.9424,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 10:51:56"
+          },
+          {
+            "time": "2021-01-05T11:00:00+08:00",
+            "value": 7598.853,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 11:06:36"
+          },
+          {
+            "time": "2021-01-05T11:15:00+08:00",
+            "value": 7504.3496,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 11:22:18"
+          },
+          {
+            "time": "2021-01-05T11:30:00+08:00",
+            "value": 7420.3027,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 11:37:41"
+          },
+          {
+            "time": "2021-01-05T11:45:00+08:00",
+            "value": 7176.6123,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 11:51:48"
+          },
+          {
+            "time": "2021-01-05T12:00:00+08:00",
+            "value": 7100.144,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 12:06:43"
+          },
+          {
+            "time": "2021-01-05T12:15:00+08:00",
+            "value": 7361.0312,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 12:22:53"
+          },
+          {
+            "time": "2021-01-05T12:30:00+08:00",
+            "value": 7631.184,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 12:38:09"
+          },
+          {
+            "time": "2021-01-05T12:45:00+08:00",
+            "value": 7674.133,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 12:52:32"
+          },
+          {
+            "time": "2021-01-05T13:00:00+08:00",
+            "value": 7717.582,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 13:08:04"
+          },
+          {
+            "time": "2021-01-05T13:15:00+08:00",
+            "value": 7925.8164,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 13:21:30"
+          },
+          {
+            "time": "2021-01-05T13:30:00+08:00",
+            "value": 7905.6694,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 13:36:30"
+          },
+          {
+            "time": "2021-01-05T13:45:00+08:00",
+            "value": 7988.3076,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 13:52:38"
+          },
+          {
+            "time": "2021-01-05T14:00:00+08:00",
+            "value": 7808.901,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 14:07:20"
+          },
+          {
+            "time": "2021-01-05T14:15:00+08:00",
+            "value": 7964.0854,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 14:23:01"
+          },
+          {
+            "time": "2021-01-05T14:30:00+08:00",
+            "value": 7525.441,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 14:38:34"
+          },
+          {
+            "time": "2021-01-05T14:45:00+08:00",
+            "value": 7707.8774,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 14:54:23"
+          },
+          {
+            "time": "2021-01-05T15:00:00+08:00",
+            "value": 8060.808,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 15:07:21"
+          },
+          {
+            "time": "2021-01-05T15:15:00+08:00",
+            "value": 8135.175,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 15:23:11"
+          },
+          {
+            "time": "2021-01-05T15:30:00+08:00",
+            "value": 7692.214,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 15:37:13"
+          },
+          {
+            "time": "2021-01-05T15:45:00+08:00",
+            "value": 7733.9946,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 15:53:38"
+          },
+          {
+            "time": "2021-01-05T16:00:00+08:00",
+            "value": 7803.829,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 16:08:32"
+          },
+          {
+            "time": "2021-01-05T16:15:00+08:00",
+            "value": 7499.7676,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 16:23:09"
+          },
+          {
+            "time": "2021-01-05T16:30:00+08:00",
+            "value": 7712.8604,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 16:39:15"
+          },
+          {
+            "time": "2021-01-05T16:45:00+08:00",
+            "value": 8290.156,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 16:53:05"
+          },
+          {
+            "time": "2021-01-05T17:00:00+08:00",
+            "value": 8673.438,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 17:07:46"
+          },
+          {
+            "time": "2021-01-05T17:15:00+08:00",
+            "value": 8936.352,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 17:22:51"
+          },
+          {
+            "time": "2021-01-05T17:30:00+08:00",
+            "value": 9081.963,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 17:38:19"
+          },
+          {
+            "time": "2021-01-05T17:45:00+08:00",
+            "value": 9178.211,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 17:53:45"
+          },
+          {
+            "time": "2021-01-05T18:00:00+08:00",
+            "value": 9130.121,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 18:06:42"
+          },
+          {
+            "time": "2021-01-05T18:15:00+08:00",
+            "value": 9269.162,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 18:22:59"
+          },
+          {
+            "time": "2021-01-05T18:30:00+08:00",
+            "value": 9257.996,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 18:37:54"
+          },
+          {
+            "time": "2021-01-05T18:45:00+08:00",
+            "value": 9187.302,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 18:54:38"
+          },
+          {
+            "time": "2021-01-05T19:00:00+08:00",
+            "value": 8997.799,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 19:09:00"
+          },
+          {
+            "time": "2021-01-05T19:15:00+08:00",
+            "value": 9055.192,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 19:22:03"
+          },
+          {
+            "time": "2021-01-05T19:30:00+08:00",
+            "value": 8934.945,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 19:38:32"
+          },
+          {
+            "time": "2021-01-05T19:45:00+08:00",
+            "value": 8739.582,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 19:53:10"
+          },
+          {
+            "time": "2021-01-05T20:00:00+08:00",
+            "value": 8115.84,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 20:06:37"
+          },
+          {
+            "time": "2021-01-05T20:15:00+08:00",
+            "value": 8133.9805,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 20:23:30"
+          },
+          {
+            "time": "2021-01-05T20:30:00+08:00",
+            "value": 7924.423,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 20:39:09"
+          },
+          {
+            "time": "2021-01-05T20:45:00+08:00",
+            "value": 7759.4453,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 20:53:10"
+          },
+          {
+            "time": "2021-01-05T21:00:00+08:00",
+            "value": 7962.1455,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 21:07:41"
+          },
+          {
+            "time": "2021-01-05T21:15:00+08:00",
+            "value": 7879.1025,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 21:22:42"
+          },
+          {
+            "time": "2021-01-05T21:30:00+08:00",
+            "value": 8074.257,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 21:38:23"
+          },
+          {
+            "time": "2021-01-05T21:45:00+08:00",
+            "value": 7782.5894,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 21:54:04"
+          },
+          {
+            "time": "2021-01-05T22:00:00+08:00",
+            "value": 7675.641,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 22:08:05"
+          },
+          {
+            "time": "2021-01-05T22:15:00+08:00",
+            "value": 7502.9585,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 22:22:20"
+          },
+          {
+            "time": "2021-01-05T22:30:00+08:00",
+            "value": 7504.5835,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 22:37:18"
+          },
+          {
+            "time": "2021-01-05T22:45:00+08:00",
+            "value": 7648.5415,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 22:52:10"
+          },
+          {
+            "time": "2021-01-05T23:00:00+08:00",
+            "value": 7409.4043,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 23:07:10"
+          },
+          {
+            "time": "2021-01-05T23:15:00+08:00",
+            "value": 7341.4565,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 23:22:52"
+          },
+          {
+            "time": "2021-01-05T23:30:00+08:00",
+            "value": 7278.4893,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 23:37:31"
+          },
+          {
+            "time": "2021-01-05T23:45:00+08:00",
+            "value": 7296.9766,
+            "valid": true,
+            "problem_type": null,
+            "collect_time": "2021-01-05 23:51:45"
+          }
+        ]
+      },
+      "gaps": [
+        {
+          "reason": "metadata_unconfirmed",
+          "message": "Object/indicator meaning or unit has not been confirmed",
+          "data_ref": "epri.sample",
+          "scope": {}
+        }
+      ],
+      "provenance": {
+        "request_id": "87f74ed3-6f23-4ae5-a278-b5ee3fc17cdc",
+        "queried_at": "2026-10-22T15:10:57.016636+08:00",
+        "data_ref": "epri.sample",
+        "object_name": "电网对象0101110000（名称未确认）",
+        "indicator": "量测11012001（业务含义未确认）",
+        "unit": null,
+        "origin": "source",
+        "metadata_source": null,
+        "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+        "data_revision": null,
+        "service": "dcloud.bigdata.measure.ConMeasureHis",
+        "source_id": "0021110000",
+        "source_selection": "explicit",
+        "start_time": "2021-01-05T00:00:00+08:00",
+        "end_time": "2021-01-06T00:00:00+08:00"
+      },
+      "calculation": {
+        "operation": "series",
+        "location": "gateway",
+        "input_step_minutes": 15,
+        "basis": "source_samples",
+        "mean_definition": "arithmetic mean of valid source samples",
+        "extrema_ties": "earliest occurrence",
+        "threshold_definition": "strictly greater; above_days counts distinct local dates",
+        "interval": "[start_time, end_time)",
+        "expected_points": 96,
+        "received_points": 96,
+        "valid_points": 96,
+        "missing_points": 0,
+        "off_grid_points": 0,
+        "observed_start": "2021-01-05T00:00:00+08:00",
+        "observed_end": "2021-01-05T23:45:00+08:00",
+        "coverage": "complete"
+      }
+    }
+  },
+  {
+    "id": "day_cold",
+    "tool": "get_operation_statistics",
+    "arguments": {
+      "queries": [
+        {
+          "data_ref": "epri.sample",
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-06T00:00:00+08:00",
+          "statistics": [
+            "count",
+            "min",
+            "max",
+            "mean"
+          ],
+          "resolution": "day"
+        }
+      ],
+      "cache_mode": "use"
+    },
+    "elapsed_seconds": 0.117,
+    "isError": false,
+    "response": {
+      "status": "partial",
+      "data": [
+        {
+          "query": {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-06T00:00:00+08:00",
+            "statistics": [
+              "count",
+              "min",
+              "max",
+              "mean"
+            ],
+            "resolution": "day",
+            "threshold": null
+          },
+          "result": {
+            "status": "partial",
+            "data": {
+              "data_ref": "epri.sample",
+              "unit": null,
+              "resolution": "day",
+              "summary": {
+                "count": 1440,
+                "max": {
+                  "value": 9294.381,
+                  "time": "2021-01-05T18:11:00+08:00"
+                },
+                "mean": 7885.1834699305555,
+                "min": {
+                  "value": 7063.8047,
+                  "time": "2021-01-05T07:17:00+08:00"
+                }
+              },
+              "points": [
+                {
+                  "start_time": "2021-01-05T00:00:00+08:00",
+                  "end_time": "2021-01-06T00:00:00+08:00",
+                  "window_start": "2021-01-05T00:00:00+08:00",
+                  "window_end": "2021-01-06T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9294.381,
+                      "time": "2021-01-05T18:11:00+08:00"
+                    },
+                    "mean": 7885.1834699305555,
+                    "min": {
+                      "value": 7063.8047,
+                      "time": "2021-01-05T07:17:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-05T00:00:00+08:00",
+                    "observed_end": "2021-01-05T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                }
+              ]
+            },
+            "gaps": [
+              {
+                "reason": "metadata_unconfirmed",
+                "message": "Object/indicator meaning or unit has not been confirmed",
+                "data_ref": "epri.sample",
+                "scope": {}
+              }
+            ],
+            "provenance": {
+              "request_id": "65cefcdf-e122-4124-b035-4588d2165c4e",
+              "queried_at": "2026-10-22T15:10:57.023756+08:00",
+              "data_ref": "epri.sample",
+              "object_name": "电网对象0101110000（名称未确认）",
+              "indicator": "量测11012001（业务含义未确认）",
+              "unit": null,
+              "origin": "source",
+              "metadata_source": null,
+              "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+              "data_revision": null,
+              "service": "dcloud.bigdata.measure.ConMeasureHis",
+              "source_id": "0021110000",
+              "source_selection": "explicit",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-06T00:00:00+08:00",
+              "served_from_cache": false
+            },
+            "calculation": {
+              "operation": "statistics",
+              "location": "gateway",
+              "input_step_minutes": 1,
+              "basis": "source_samples",
+              "mean_definition": "arithmetic mean of valid source samples",
+              "extrema_ties": "earliest occurrence",
+              "threshold_definition": "strictly greater; above_days counts distinct local dates",
+              "interval": "[start_time, end_time)",
+              "expected_points": 1440,
+              "received_points": 1440,
+              "valid_points": 1440,
+              "missing_points": 0,
+              "off_grid_points": 0,
+              "observed_start": "2021-01-05T00:00:00+08:00",
+              "observed_end": "2021-01-05T23:59:00+08:00",
+              "coverage": "complete",
+              "statistics": [
+                "count",
+                "max",
+                "mean",
+                "min"
+              ],
+              "threshold": null,
+              "resolution": "day",
+              "cache_hit": false,
+              "cache": {
+                "mode": "use",
+                "hit": false,
+                "status": "computed",
+                "storage": "sqlite",
+                "granularity": "month",
+                "reused_months": 0,
+                "fetched_intervals": 1,
+                "months": [
+                  {
+                    "month": "2021-01",
+                    "window_start": "2021-01-05T00:00:00+08:00",
+                    "window_end": "2021-01-06T00:00:00+08:00",
+                    "reused": false,
+                    "fetched_intervals": 1,
+                    "stored": true
+                  }
+                ],
+                "age_seconds": 0.014648,
+                "ttl_seconds": 31536000.0,
+                "expires_at": "2027-10-22T15:10:57.121099+08:00"
+              }
+            }
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "reason": "query_partial",
+          "message": "See this subquery result for details",
+          "data_ref": "epri.sample",
+          "scope": {
+            "query_index": 0
+          }
+        }
+      ],
+      "provenance": {
+        "request_id": "0ee4a676-57af-416f-96f7-9fc597268ca8",
+        "queried_at": "2026-10-22T15:10:57.135778+08:00"
+      },
+      "calculation": {
+        "operation": "batch_statistics",
+        "query_count": 1,
+        "expected_scan_points": 1440,
+        "cache_mode": "use",
+        "cache_hits": 0
+      }
+    }
+  },
+  {
+    "id": "day_repeat",
+    "tool": "get_operation_statistics",
+    "arguments": {
+      "queries": [
+        {
+          "data_ref": "epri.sample",
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-06T00:00:00+08:00",
+          "statistics": [
+            "count",
+            "min",
+            "max",
+            "mean"
+          ],
+          "resolution": "day"
+        }
+      ],
+      "cache_mode": "use"
+    },
+    "elapsed_seconds": 0.017,
+    "isError": false,
+    "response": {
+      "status": "partial",
+      "data": [
+        {
+          "query": {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-06T00:00:00+08:00",
+            "statistics": [
+              "count",
+              "min",
+              "max",
+              "mean"
+            ],
+            "resolution": "day",
+            "threshold": null
+          },
+          "result": {
+            "status": "partial",
+            "data": {
+              "data_ref": "epri.sample",
+              "unit": null,
+              "resolution": "day",
+              "summary": {
+                "count": 1440,
+                "max": {
+                  "value": 9294.381,
+                  "time": "2021-01-05T18:11:00+08:00"
+                },
+                "mean": 7885.1834699305555,
+                "min": {
+                  "value": 7063.8047,
+                  "time": "2021-01-05T07:17:00+08:00"
+                }
+              },
+              "points": [
+                {
+                  "start_time": "2021-01-05T00:00:00+08:00",
+                  "end_time": "2021-01-06T00:00:00+08:00",
+                  "window_start": "2021-01-05T00:00:00+08:00",
+                  "window_end": "2021-01-06T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9294.381,
+                      "time": "2021-01-05T18:11:00+08:00"
+                    },
+                    "mean": 7885.1834699305555,
+                    "min": {
+                      "value": 7063.8047,
+                      "time": "2021-01-05T07:17:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-05T00:00:00+08:00",
+                    "observed_end": "2021-01-05T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                }
+              ]
+            },
+            "gaps": [
+              {
+                "reason": "metadata_unconfirmed",
+                "message": "Object/indicator meaning or unit has not been confirmed",
+                "data_ref": "epri.sample",
+                "scope": {}
+              }
+            ],
+            "provenance": {
+              "request_id": "30a7a619-869b-4a60-bb4a-5717f645eacb",
+              "queried_at": "2026-10-22T15:10:57.141308+08:00",
+              "data_ref": "epri.sample",
+              "object_name": "电网对象0101110000（名称未确认）",
+              "indicator": "量测11012001（业务含义未确认）",
+              "unit": null,
+              "origin": "source",
+              "metadata_source": null,
+              "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+              "data_revision": null,
+              "service": "dcloud.bigdata.measure.ConMeasureHis",
+              "source_id": "0021110000",
+              "source_selection": "explicit",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-06T00:00:00+08:00",
+              "served_from_cache": true,
+              "source_query_ids": [
+                "65cefcdf-e122-4124-b035-4588d2165c4e"
+              ],
+              "source_query_id": "65cefcdf-e122-4124-b035-4588d2165c4e",
+              "source_queried_at": "2026-10-22T15:10:57.121099+08:00"
+            },
+            "calculation": {
+              "operation": "statistics",
+              "location": "gateway",
+              "input_step_minutes": 1,
+              "basis": "source_samples",
+              "mean_definition": "arithmetic mean of valid source samples",
+              "extrema_ties": "earliest occurrence",
+              "threshold_definition": "strictly greater; above_days counts distinct local dates",
+              "interval": "[start_time, end_time)",
+              "expected_points": 1440,
+              "received_points": 1440,
+              "valid_points": 1440,
+              "missing_points": 0,
+              "off_grid_points": 0,
+              "observed_start": "2021-01-05T00:00:00+08:00",
+              "observed_end": "2021-01-05T23:59:00+08:00",
+              "coverage": "complete",
+              "statistics": [
+                "count",
+                "max",
+                "mean",
+                "min"
+              ],
+              "threshold": null,
+              "resolution": "day",
+              "cache_hit": true,
+              "cache": {
+                "mode": "use",
+                "hit": true,
+                "status": "hit",
+                "storage": "sqlite",
+                "granularity": "month",
+                "reused_months": 1,
+                "fetched_intervals": 0,
+                "months": [
+                  {
+                    "month": "2021-01",
+                    "window_start": "2021-01-05T00:00:00+08:00",
+                    "window_end": "2021-01-06T00:00:00+08:00",
+                    "reused": true,
+                    "fetched_intervals": 0,
+                    "stored": true
+                  }
+                ],
+                "age_seconds": 0.03313,
+                "ttl_seconds": 31536000.0,
+                "expires_at": "2027-10-22T15:10:57.121099+08:00"
+              }
+            }
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "reason": "query_partial",
+          "message": "See this subquery result for details",
+          "data_ref": "epri.sample",
+          "scope": {
+            "query_index": 0
+          }
+        }
+      ],
+      "provenance": {
+        "request_id": "1ad61c1a-6035-4be0-9d24-e1563dfb5cee",
+        "queried_at": "2026-10-22T15:10:57.154253+08:00"
+      },
+      "calculation": {
+        "operation": "batch_statistics",
+        "query_count": 1,
+        "expected_scan_points": 1440,
+        "cache_mode": "use",
+        "cache_hits": 1
+      }
+    }
+  },
+  {
+    "id": "week_extend",
+    "tool": "get_operation_statistics",
+    "arguments": {
+      "queries": [
+        {
+          "data_ref": "epri.sample",
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-12T00:00:00+08:00",
+          "statistics": [
+            "count",
+            "min",
+            "max",
+            "mean"
+          ],
+          "resolution": "day"
+        }
+      ],
+      "cache_mode": "use"
+    },
+    "elapsed_seconds": 0.581,
+    "isError": false,
+    "response": {
+      "status": "partial",
+      "data": [
+        {
+          "query": {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-12T00:00:00+08:00",
+            "statistics": [
+              "count",
+              "min",
+              "max",
+              "mean"
+            ],
+            "resolution": "day",
+            "threshold": null
+          },
+          "result": {
+            "status": "partial",
+            "data": {
+              "data_ref": "epri.sample",
+              "unit": null,
+              "resolution": "day",
+              "summary": {
+                "count": 10080,
+                "max": {
+                  "value": 9467.674,
+                  "time": "2021-01-08T19:32:00+08:00"
+                },
+                "mean": 8051.0980996626995,
+                "min": {
+                  "value": 6963.2827,
+                  "time": "2021-01-10T02:10:00+08:00"
+                }
+              },
+              "points": [
+                {
+                  "start_time": "2021-01-05T00:00:00+08:00",
+                  "end_time": "2021-01-06T00:00:00+08:00",
+                  "window_start": "2021-01-05T00:00:00+08:00",
+                  "window_end": "2021-01-06T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9294.381,
+                      "time": "2021-01-05T18:11:00+08:00"
+                    },
+                    "mean": 7885.1834699305555,
+                    "min": {
+                      "value": 7063.8047,
+                      "time": "2021-01-05T07:17:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-05T00:00:00+08:00",
+                    "observed_end": "2021-01-05T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                },
+                {
+                  "start_time": "2021-01-06T00:00:00+08:00",
+                  "end_time": "2021-01-07T00:00:00+08:00",
+                  "window_start": "2021-01-06T00:00:00+08:00",
+                  "window_end": "2021-01-07T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9455.418,
+                      "time": "2021-01-06T18:13:00+08:00"
+                    },
+                    "mean": 8205.006659375,
+                    "min": {
+                      "value": 7020.447,
+                      "time": "2021-01-06T23:56:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-06T00:00:00+08:00",
+                    "observed_end": "2021-01-06T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                },
+                {
+                  "start_time": "2021-01-07T00:00:00+08:00",
+                  "end_time": "2021-01-08T00:00:00+08:00",
+                  "window_start": "2021-01-07T00:00:00+08:00",
+                  "window_end": "2021-01-08T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9449.771,
+                      "time": "2021-01-07T20:14:00+08:00"
+                    },
+                    "mean": 8404.375233819444,
+                    "min": {
+                      "value": 7059.3936,
+                      "time": "2021-01-07T00:00:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-07T00:00:00+08:00",
+                    "observed_end": "2021-01-07T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                },
+                {
+                  "start_time": "2021-01-08T00:00:00+08:00",
+                  "end_time": "2021-01-09T00:00:00+08:00",
+                  "window_start": "2021-01-08T00:00:00+08:00",
+                  "window_end": "2021-01-09T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9467.674,
+                      "time": "2021-01-08T19:32:00+08:00"
+                    },
+                    "mean": 8376.593556597221,
+                    "min": {
+                      "value": 7222.74,
+                      "time": "2021-01-08T01:26:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-08T00:00:00+08:00",
+                    "observed_end": "2021-01-08T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                },
+                {
+                  "start_time": "2021-01-09T00:00:00+08:00",
+                  "end_time": "2021-01-10T00:00:00+08:00",
+                  "window_start": "2021-01-09T00:00:00+08:00",
+                  "window_end": "2021-01-10T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9367.824,
+                      "time": "2021-01-09T19:10:00+08:00"
+                    },
+                    "mean": 8089.713623472222,
+                    "min": {
+                      "value": 6990.1304,
+                      "time": "2021-01-09T23:56:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-09T00:00:00+08:00",
+                    "observed_end": "2021-01-09T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                },
+                {
+                  "start_time": "2021-01-10T00:00:00+08:00",
+                  "end_time": "2021-01-11T00:00:00+08:00",
+                  "window_start": "2021-01-10T00:00:00+08:00",
+                  "window_end": "2021-01-11T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 8837.615,
+                      "time": "2021-01-10T17:32:00+08:00"
+                    },
+                    "mean": 7627.413345347222,
+                    "min": {
+                      "value": 6963.2827,
+                      "time": "2021-01-10T02:10:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-10T00:00:00+08:00",
+                    "observed_end": "2021-01-10T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                },
+                {
+                  "start_time": "2021-01-11T00:00:00+08:00",
+                  "end_time": "2021-01-12T00:00:00+08:00",
+                  "window_start": "2021-01-11T00:00:00+08:00",
+                  "window_end": "2021-01-12T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 8746.715,
+                      "time": "2021-01-11T17:54:00+08:00"
+                    },
+                    "mean": 7769.400809097223,
+                    "min": {
+                      "value": 7023.791,
+                      "time": "2021-01-11T23:57:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-11T00:00:00+08:00",
+                    "observed_end": "2021-01-11T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                }
+              ]
+            },
+            "gaps": [
+              {
+                "reason": "metadata_unconfirmed",
+                "message": "Object/indicator meaning or unit has not been confirmed",
+                "data_ref": "epri.sample",
+                "scope": {}
+              }
+            ],
+            "provenance": {
+              "request_id": "b7c5d25d-2e1a-44bb-b01e-cdf4571ce180",
+              "queried_at": "2026-10-22T15:10:57.159256+08:00",
+              "data_ref": "epri.sample",
+              "object_name": "电网对象0101110000（名称未确认）",
+              "indicator": "量测11012001（业务含义未确认）",
+              "unit": null,
+              "origin": "source",
+              "metadata_source": null,
+              "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+              "data_revision": null,
+              "service": "dcloud.bigdata.measure.ConMeasureHis",
+              "source_id": "0021110000",
+              "source_selection": "explicit",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-12T00:00:00+08:00",
+              "served_from_cache": true,
+              "source_query_ids": [
+                "65cefcdf-e122-4124-b035-4588d2165c4e",
+                "b7c5d25d-2e1a-44bb-b01e-cdf4571ce180"
+              ],
+              "source_query_id": "65cefcdf-e122-4124-b035-4588d2165c4e",
+              "source_queried_at": "2026-10-22T15:10:57.121099+08:00"
+            },
+            "calculation": {
+              "operation": "statistics",
+              "location": "gateway",
+              "input_step_minutes": 1,
+              "basis": "source_samples",
+              "mean_definition": "arithmetic mean of valid source samples",
+              "extrema_ties": "earliest occurrence",
+              "threshold_definition": "strictly greater; above_days counts distinct local dates",
+              "interval": "[start_time, end_time)",
+              "expected_points": 10080,
+              "received_points": 10080,
+              "valid_points": 10080,
+              "missing_points": 0,
+              "off_grid_points": 0,
+              "observed_start": "2021-01-05T00:00:00+08:00",
+              "observed_end": "2021-01-11T23:59:00+08:00",
+              "coverage": "complete",
+              "statistics": [
+                "count",
+                "max",
+                "mean",
+                "min"
+              ],
+              "threshold": null,
+              "resolution": "day",
+              "cache_hit": false,
+              "cache": {
+                "mode": "use",
+                "hit": false,
+                "status": "partial_hit",
+                "storage": "sqlite",
+                "granularity": "month",
+                "reused_months": 1,
+                "fetched_intervals": 1,
+                "months": [
+                  {
+                    "month": "2021-01",
+                    "window_start": "2021-01-05T00:00:00+08:00",
+                    "window_end": "2021-01-12T00:00:00+08:00",
+                    "reused": true,
+                    "fetched_intervals": 1,
+                    "stored": true
+                  }
+                ],
+                "age_seconds": 0.614811,
+                "ttl_seconds": 31536000.0,
+                "expires_at": "2027-10-22T15:10:57.121099+08:00"
+              }
+            }
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "reason": "query_partial",
+          "message": "See this subquery result for details",
+          "data_ref": "epri.sample",
+          "scope": {
+            "query_index": 0
+          }
+        }
+      ],
+      "provenance": {
+        "request_id": "e69a10fe-1737-4544-816a-137b75655508",
+        "queried_at": "2026-10-22T15:10:57.735940+08:00"
+      },
+      "calculation": {
+        "operation": "batch_statistics",
+        "query_count": 1,
+        "expected_scan_points": 10080,
+        "cache_mode": "use",
+        "cache_hits": 0
+      }
+    }
+  },
+  {
+    "id": "day_refresh",
+    "tool": "get_operation_statistics",
+    "arguments": {
+      "queries": [
+        {
+          "data_ref": "epri.sample",
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-06T00:00:00+08:00",
+          "statistics": [
+            "count",
+            "min",
+            "max",
+            "mean"
+          ],
+          "resolution": "day"
+        }
+      ],
+      "cache_mode": "refresh"
+    },
+    "elapsed_seconds": 0.084,
+    "isError": false,
+    "response": {
+      "status": "partial",
+      "data": [
+        {
+          "query": {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-06T00:00:00+08:00",
+            "statistics": [
+              "count",
+              "min",
+              "max",
+              "mean"
+            ],
+            "resolution": "day",
+            "threshold": null
+          },
+          "result": {
+            "status": "partial",
+            "data": {
+              "data_ref": "epri.sample",
+              "unit": null,
+              "resolution": "day",
+              "summary": {
+                "count": 1440,
+                "max": {
+                  "value": 9294.381,
+                  "time": "2021-01-05T18:11:00+08:00"
+                },
+                "mean": 7885.1834699305555,
+                "min": {
+                  "value": 7063.8047,
+                  "time": "2021-01-05T07:17:00+08:00"
+                }
+              },
+              "points": [
+                {
+                  "start_time": "2021-01-05T00:00:00+08:00",
+                  "end_time": "2021-01-06T00:00:00+08:00",
+                  "window_start": "2021-01-05T00:00:00+08:00",
+                  "window_end": "2021-01-06T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9294.381,
+                      "time": "2021-01-05T18:11:00+08:00"
+                    },
+                    "mean": 7885.1834699305555,
+                    "min": {
+                      "value": 7063.8047,
+                      "time": "2021-01-05T07:17:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-05T00:00:00+08:00",
+                    "observed_end": "2021-01-05T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                }
+              ]
+            },
+            "gaps": [
+              {
+                "reason": "metadata_unconfirmed",
+                "message": "Object/indicator meaning or unit has not been confirmed",
+                "data_ref": "epri.sample",
+                "scope": {}
+              }
+            ],
+            "provenance": {
+              "request_id": "e1131db8-c756-475c-99e5-be21f26f7157",
+              "queried_at": "2026-10-22T15:10:57.741596+08:00",
+              "data_ref": "epri.sample",
+              "object_name": "电网对象0101110000（名称未确认）",
+              "indicator": "量测11012001（业务含义未确认）",
+              "unit": null,
+              "origin": "source",
+              "metadata_source": null,
+              "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+              "data_revision": null,
+              "service": "dcloud.bigdata.measure.ConMeasureHis",
+              "source_id": "0021110000",
+              "source_selection": "explicit",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-06T00:00:00+08:00",
+              "served_from_cache": false
+            },
+            "calculation": {
+              "operation": "statistics",
+              "location": "gateway",
+              "input_step_minutes": 1,
+              "basis": "source_samples",
+              "mean_definition": "arithmetic mean of valid source samples",
+              "extrema_ties": "earliest occurrence",
+              "threshold_definition": "strictly greater; above_days counts distinct local dates",
+              "interval": "[start_time, end_time)",
+              "expected_points": 1440,
+              "received_points": 1440,
+              "valid_points": 1440,
+              "missing_points": 0,
+              "off_grid_points": 0,
+              "observed_start": "2021-01-05T00:00:00+08:00",
+              "observed_end": "2021-01-05T23:59:00+08:00",
+              "coverage": "complete",
+              "statistics": [
+                "count",
+                "max",
+                "mean",
+                "min"
+              ],
+              "threshold": null,
+              "resolution": "day",
+              "cache_hit": false,
+              "cache": {
+                "mode": "refresh",
+                "hit": false,
+                "status": "computed",
+                "storage": "sqlite",
+                "granularity": "month",
+                "reused_months": 0,
+                "fetched_intervals": 1,
+                "months": [
+                  {
+                    "month": "2021-01",
+                    "window_start": "2021-01-05T00:00:00+08:00",
+                    "window_end": "2021-01-06T00:00:00+08:00",
+                    "reused": false,
+                    "fetched_intervals": 1,
+                    "stored": true
+                  }
+                ],
+                "age_seconds": 0.013147,
+                "ttl_seconds": 31536000.0,
+                "expires_at": "2027-10-22T15:10:57.808662+08:00"
+              }
+            }
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "reason": "query_partial",
+          "message": "See this subquery result for details",
+          "data_ref": "epri.sample",
+          "scope": {
+            "query_index": 0
+          }
+        }
+      ],
+      "provenance": {
+        "request_id": "05630916-9937-4cd0-b2ed-5a6cdf687aa9",
+        "queried_at": "2026-10-22T15:10:57.821838+08:00"
+      },
+      "calculation": {
+        "operation": "batch_statistics",
+        "query_count": 1,
+        "expected_scan_points": 1440,
+        "cache_mode": "refresh",
+        "cache_hits": 0
+      }
+    }
+  },
+  {
+    "id": "day_bypass",
+    "tool": "get_operation_statistics",
+    "arguments": {
+      "queries": [
+        {
+          "data_ref": "epri.sample",
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-06T00:00:00+08:00",
+          "statistics": [
+            "count",
+            "min",
+            "max",
+            "mean"
+          ],
+          "resolution": "day"
+        }
+      ],
+      "cache_mode": "bypass"
+    },
+    "elapsed_seconds": 0.078,
+    "isError": false,
+    "response": {
+      "status": "partial",
+      "data": [
+        {
+          "query": {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-06T00:00:00+08:00",
+            "statistics": [
+              "count",
+              "min",
+              "max",
+              "mean"
+            ],
+            "resolution": "day",
+            "threshold": null
+          },
+          "result": {
+            "status": "partial",
+            "data": {
+              "data_ref": "epri.sample",
+              "unit": null,
+              "resolution": "day",
+              "summary": {
+                "count": 1440,
+                "max": {
+                  "value": 9294.381,
+                  "time": "2021-01-05T18:11:00+08:00"
+                },
+                "mean": 7885.1834699305555,
+                "min": {
+                  "value": 7063.8047,
+                  "time": "2021-01-05T07:17:00+08:00"
+                }
+              },
+              "points": [
+                {
+                  "start_time": "2021-01-05T00:00:00+08:00",
+                  "end_time": "2021-01-06T00:00:00+08:00",
+                  "window_start": "2021-01-05T00:00:00+08:00",
+                  "window_end": "2021-01-06T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9294.381,
+                      "time": "2021-01-05T18:11:00+08:00"
+                    },
+                    "mean": 7885.1834699305555,
+                    "min": {
+                      "value": 7063.8047,
+                      "time": "2021-01-05T07:17:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-05T00:00:00+08:00",
+                    "observed_end": "2021-01-05T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                }
+              ]
+            },
+            "gaps": [
+              {
+                "reason": "metadata_unconfirmed",
+                "message": "Object/indicator meaning or unit has not been confirmed",
+                "data_ref": "epri.sample",
+                "scope": {}
+              }
+            ],
+            "provenance": {
+              "request_id": "f53c8729-d358-41fd-8bed-64d0632810e4",
+              "queried_at": "2026-10-22T15:10:57.827103+08:00",
+              "data_ref": "epri.sample",
+              "object_name": "电网对象0101110000（名称未确认）",
+              "indicator": "量测11012001（业务含义未确认）",
+              "unit": null,
+              "origin": "source",
+              "metadata_source": null,
+              "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+              "data_revision": null,
+              "service": "dcloud.bigdata.measure.ConMeasureHis",
+              "source_id": "0021110000",
+              "source_selection": "explicit",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-06T00:00:00+08:00",
+              "served_from_cache": false
+            },
+            "calculation": {
+              "operation": "statistics",
+              "location": "gateway",
+              "input_step_minutes": 1,
+              "basis": "source_samples",
+              "mean_definition": "arithmetic mean of valid source samples",
+              "extrema_ties": "earliest occurrence",
+              "threshold_definition": "strictly greater; above_days counts distinct local dates",
+              "interval": "[start_time, end_time)",
+              "expected_points": 1440,
+              "received_points": 1440,
+              "valid_points": 1440,
+              "missing_points": 0,
+              "off_grid_points": 0,
+              "observed_start": "2021-01-05T00:00:00+08:00",
+              "observed_end": "2021-01-05T23:59:00+08:00",
+              "coverage": "complete",
+              "statistics": [
+                "count",
+                "max",
+                "mean",
+                "min"
+              ],
+              "threshold": null,
+              "resolution": "day",
+              "cache_hit": false,
+              "cache": {
+                "mode": "bypass",
+                "hit": false,
+                "status": "bypassed",
+                "storage": "sqlite",
+                "granularity": "month",
+                "reused_months": 0,
+                "fetched_intervals": 1,
+                "months": [
+                  {
+                    "month": "2021-01",
+                    "window_start": "2021-01-05T00:00:00+08:00",
+                    "window_end": "2021-01-06T00:00:00+08:00",
+                    "reused": false,
+                    "fetched_intervals": 1,
+                    "stored": false
+                  }
+                ],
+                "age_seconds": 0.010734,
+                "ttl_seconds": 0,
+                "expires_at": null
+              }
+            }
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "reason": "query_partial",
+          "message": "See this subquery result for details",
+          "data_ref": "epri.sample",
+          "scope": {
+            "query_index": 0
+          }
+        }
+      ],
+      "provenance": {
+        "request_id": "11f01c93-f3ec-46f7-a0d3-dc6ed49fd95c",
+        "queried_at": "2026-10-22T15:10:57.901018+08:00"
+      },
+      "calculation": {
+        "operation": "batch_statistics",
+        "query_count": 1,
+        "expected_scan_points": 1440,
+        "cache_mode": "bypass",
+        "cache_hits": 0
+      }
+    }
+  },
+  {
+    "id": "cross_month",
+    "tool": "get_operation_statistics",
+    "arguments": {
+      "queries": [
+        {
+          "data_ref": "epri.sample",
+          "start_time": "2021-01-31T00:00:00+08:00",
+          "end_time": "2021-02-02T00:00:00+08:00",
+          "statistics": [
+            "count",
+            "min",
+            "max",
+            "mean"
+          ],
+          "resolution": "day"
+        }
+      ],
+      "cache_mode": "use"
+    },
+    "elapsed_seconds": 0.167,
+    "isError": false,
+    "response": {
+      "status": "partial",
+      "data": [
+        {
+          "query": {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-31T00:00:00+08:00",
+            "end_time": "2021-02-02T00:00:00+08:00",
+            "statistics": [
+              "count",
+              "min",
+              "max",
+              "mean"
+            ],
+            "resolution": "day",
+            "threshold": null
+          },
+          "result": {
+            "status": "partial",
+            "data": {
+              "data_ref": "epri.sample",
+              "unit": null,
+              "resolution": "day",
+              "summary": {
+                "count": 2880,
+                "max": {
+                  "value": 9177.371,
+                  "time": "2021-02-01T20:09:00+08:00"
+                },
+                "mean": 7313.658763159722,
+                "min": {
+                  "value": 6188.083,
+                  "time": "2021-02-01T00:09:00+08:00"
+                }
+              },
+              "points": [
+                {
+                  "start_time": "2021-01-31T00:00:00+08:00",
+                  "end_time": "2021-02-01T00:00:00+08:00",
+                  "window_start": "2021-01-31T00:00:00+08:00",
+                  "window_end": "2021-02-01T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 8435.61,
+                      "time": "2021-01-31T19:13:00+08:00"
+                    },
+                    "mean": 7140.683886319444,
+                    "min": {
+                      "value": 6190.097,
+                      "time": "2021-01-31T23:56:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-31T00:00:00+08:00",
+                    "observed_end": "2021-01-31T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                },
+                {
+                  "start_time": "2021-02-01T00:00:00+08:00",
+                  "end_time": "2021-02-02T00:00:00+08:00",
+                  "window_start": "2021-02-01T00:00:00+08:00",
+                  "window_end": "2021-02-02T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9177.371,
+                      "time": "2021-02-01T20:09:00+08:00"
+                    },
+                    "mean": 7486.63364,
+                    "min": {
+                      "value": 6188.083,
+                      "time": "2021-02-01T00:09:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-02-01T00:00:00+08:00",
+                    "observed_end": "2021-02-01T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                }
+              ]
+            },
+            "gaps": [
+              {
+                "reason": "metadata_unconfirmed",
+                "message": "Object/indicator meaning or unit has not been confirmed",
+                "data_ref": "epri.sample",
+                "scope": {}
+              }
+            ],
+            "provenance": {
+              "request_id": "0feaf319-e533-48c6-9ecb-f9cdbb7df8ea",
+              "queried_at": "2026-10-22T15:10:57.907131+08:00",
+              "data_ref": "epri.sample",
+              "object_name": "电网对象0101110000（名称未确认）",
+              "indicator": "量测11012001（业务含义未确认）",
+              "unit": null,
+              "origin": "source",
+              "metadata_source": null,
+              "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+              "data_revision": null,
+              "service": "dcloud.bigdata.measure.ConMeasureHis",
+              "source_id": "0021110000",
+              "source_selection": "explicit",
+              "start_time": "2021-01-31T00:00:00+08:00",
+              "end_time": "2021-02-02T00:00:00+08:00",
+              "served_from_cache": false
+            },
+            "calculation": {
+              "operation": "statistics",
+              "location": "gateway",
+              "input_step_minutes": 1,
+              "basis": "source_samples",
+              "mean_definition": "arithmetic mean of valid source samples",
+              "extrema_ties": "earliest occurrence",
+              "threshold_definition": "strictly greater; above_days counts distinct local dates",
+              "interval": "[start_time, end_time)",
+              "expected_points": 2880,
+              "received_points": 2880,
+              "valid_points": 2880,
+              "missing_points": 0,
+              "off_grid_points": 0,
+              "observed_start": "2021-01-31T00:00:00+08:00",
+              "observed_end": "2021-02-01T23:59:00+08:00",
+              "coverage": "complete",
+              "statistics": [
+                "count",
+                "max",
+                "mean",
+                "min"
+              ],
+              "threshold": null,
+              "resolution": "day",
+              "cache_hit": false,
+              "cache": {
+                "mode": "use",
+                "hit": false,
+                "status": "computed",
+                "storage": "sqlite",
+                "granularity": "month",
+                "reused_months": 0,
+                "fetched_intervals": 2,
+                "months": [
+                  {
+                    "month": "2021-01",
+                    "window_start": "2021-01-31T00:00:00+08:00",
+                    "window_end": "2021-02-01T00:00:00+08:00",
+                    "reused": false,
+                    "fetched_intervals": 1,
+                    "stored": true
+                  },
+                  {
+                    "month": "2021-02",
+                    "window_start": "2021-02-01T00:00:00+08:00",
+                    "window_end": "2021-02-02T00:00:00+08:00",
+                    "reused": false,
+                    "fetched_intervals": 1,
+                    "stored": true
+                  }
+                ],
+                "age_seconds": 0.093505,
+                "ttl_seconds": 31536000.0,
+                "expires_at": "2027-10-22T15:10:57.975615+08:00"
+              }
+            }
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "reason": "query_partial",
+          "message": "See this subquery result for details",
+          "data_ref": "epri.sample",
+          "scope": {
+            "query_index": 0
+          }
+        }
+      ],
+      "provenance": {
+        "request_id": "8368abc4-c6ee-4e27-8a03-5a13a7375651",
+        "queried_at": "2026-10-22T15:10:58.069147+08:00"
+      },
+      "calculation": {
+        "operation": "batch_statistics",
+        "query_count": 1,
+        "expected_scan_points": 2880,
+        "cache_mode": "use",
+        "cache_hits": 0
+      }
+    }
+  },
+  {
+    "id": "restart_day",
+    "tool": "get_operation_statistics",
+    "arguments": {
+      "queries": [
+        {
+          "data_ref": "epri.sample",
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-06T00:00:00+08:00",
+          "statistics": [
+            "count",
+            "min",
+            "max",
+            "mean"
+          ],
+          "resolution": "day"
+        }
+      ]
+    },
+    "elapsed_seconds": 0.02,
+    "isError": false,
+    "response": {
+      "status": "partial",
+      "data": [
+        {
+          "query": {
+            "data_ref": "epri.sample",
+            "start_time": "2021-01-05T00:00:00+08:00",
+            "end_time": "2021-01-06T00:00:00+08:00",
+            "statistics": [
+              "count",
+              "min",
+              "max",
+              "mean"
+            ],
+            "resolution": "day",
+            "threshold": null
+          },
+          "result": {
+            "status": "partial",
+            "data": {
+              "data_ref": "epri.sample",
+              "unit": null,
+              "resolution": "day",
+              "summary": {
+                "count": 1440,
+                "max": {
+                  "value": 9294.381,
+                  "time": "2021-01-05T18:11:00+08:00"
+                },
+                "mean": 7885.1834699305555,
+                "min": {
+                  "value": 7063.8047,
+                  "time": "2021-01-05T07:17:00+08:00"
+                }
+              },
+              "points": [
+                {
+                  "start_time": "2021-01-05T00:00:00+08:00",
+                  "end_time": "2021-01-06T00:00:00+08:00",
+                  "window_start": "2021-01-05T00:00:00+08:00",
+                  "window_end": "2021-01-06T00:00:00+08:00",
+                  "partial_bucket": false,
+                  "statistics": {
+                    "count": 1440,
+                    "max": {
+                      "value": 9294.381,
+                      "time": "2021-01-05T18:11:00+08:00"
+                    },
+                    "mean": 7885.1834699305555,
+                    "min": {
+                      "value": 7063.8047,
+                      "time": "2021-01-05T07:17:00+08:00"
+                    }
+                  },
+                  "status": "ok",
+                  "calculation": {
+                    "expected_points": 1440,
+                    "received_points": 1440,
+                    "valid_points": 1440,
+                    "missing_points": 0,
+                    "off_grid_points": 0,
+                    "observed_start": "2021-01-05T00:00:00+08:00",
+                    "observed_end": "2021-01-05T23:59:00+08:00",
+                    "coverage": "complete"
+                  }
+                }
+              ]
+            },
+            "gaps": [
+              {
+                "reason": "metadata_unconfirmed",
+                "message": "Object/indicator meaning or unit has not been confirmed",
+                "data_ref": "epri.sample",
+                "scope": {}
+              }
+            ],
+            "provenance": {
+              "request_id": "401157b2-c0d9-48c7-8389-a557fa2117d6",
+              "queried_at": "2026-10-22T15:10:58.356326+08:00",
+              "data_ref": "epri.sample",
+              "object_name": "电网对象0101110000（名称未确认）",
+              "indicator": "量测11012001（业务含义未确认）",
+              "unit": null,
+              "origin": "source",
+              "metadata_source": null,
+              "source_group": "sh.BDP.epria.v2.ConMeasureHis",
+              "data_revision": null,
+              "service": "dcloud.bigdata.measure.ConMeasureHis",
+              "source_id": "0021110000",
+              "source_selection": "explicit",
+              "start_time": "2021-01-05T00:00:00+08:00",
+              "end_time": "2021-01-06T00:00:00+08:00",
+              "served_from_cache": true,
+              "source_query_ids": [
+                "e1131db8-c756-475c-99e5-be21f26f7157"
+              ],
+              "source_query_id": "e1131db8-c756-475c-99e5-be21f26f7157",
+              "source_queried_at": "2026-10-22T15:10:57.808662+08:00"
+            },
+            "calculation": {
+              "operation": "statistics",
+              "location": "gateway",
+              "input_step_minutes": 1,
+              "basis": "source_samples",
+              "mean_definition": "arithmetic mean of valid source samples",
+              "extrema_ties": "earliest occurrence",
+              "threshold_definition": "strictly greater; above_days counts distinct local dates",
+              "interval": "[start_time, end_time)",
+              "expected_points": 1440,
+              "received_points": 1440,
+              "valid_points": 1440,
+              "missing_points": 0,
+              "off_grid_points": 0,
+              "observed_start": "2021-01-05T00:00:00+08:00",
+              "observed_end": "2021-01-05T23:59:00+08:00",
+              "coverage": "complete",
+              "statistics": [
+                "count",
+                "max",
+                "mean",
+                "min"
+              ],
+              "threshold": null,
+              "resolution": "day",
+              "cache_hit": true,
+              "cache": {
+                "mode": "use",
+                "hit": true,
+                "status": "hit",
+                "storage": "sqlite",
+                "granularity": "month",
+                "reused_months": 1,
+                "fetched_intervals": 0,
+                "months": [
+                  {
+                    "month": "2021-01",
+                    "window_start": "2021-01-05T00:00:00+08:00",
+                    "window_end": "2021-01-06T00:00:00+08:00",
+                    "reused": true,
+                    "fetched_intervals": 0,
+                    "stored": true
+                  }
+                ],
+                "age_seconds": 0.561822,
+                "ttl_seconds": 31536000.0,
+                "expires_at": "2027-10-22T15:10:57.808662+08:00"
+              }
+            }
+          }
+        }
+      ],
+      "gaps": [
+        {
+          "reason": "query_partial",
+          "message": "See this subquery result for details",
+          "data_ref": "epri.sample",
+          "scope": {
+            "query_index": 0
+          }
+        }
+      ],
+      "provenance": {
+        "request_id": "8cfbe181-1876-4384-a4be-4f752bbd17fc",
+        "queried_at": "2026-10-22T15:10:58.370509+08:00"
+      },
+      "calculation": {
+        "operation": "batch_statistics",
+        "query_count": 1,
+        "expected_scan_points": 1440,
+        "cache_mode": "use",
+        "cache_hits": 1
+      }
+    }
+  },
+  {
+    "id": "device_series",
+    "tool": "get_operation_series",
+    "arguments": {
+      "data_ref": "epri.device_probe",
+      "start_time": "2026-09-01T00:00:00+08:00",
+      "end_time": "2026-09-01T01:00:00+08:00"
+    },
+    "elapsed_seconds": 0.205,
+    "isError": false,
+    "response": {
+      "status": "unavailable",
+      "data": null,
+      "gaps": [
+        {
+          "reason": "no_records",
+          "message": "No valid samples in requested interval; no inference about platform capability",
+          "data_ref": "epri.device_probe",
+          "scope": {}
+        },
+        {
+          "reason": "metadata_unconfirmed",
+          "message": "Object/indicator meaning or unit has not been confirmed",
+          "data_ref": "epri.device_probe",
+          "scope": {}
+        }
+      ],
+      "provenance": {
+        "request_id": "6521ad20-c632-43cf-a5a9-0fbe56223200",
+        "queried_at": "2026-10-22T15:10:58.843225+08:00",
+        "data_ref": "epri.device_probe",
+        "object_name": "文档母线对象1301010000（名称未确认）",
+        "indicator": "量测11022001（含义与单位未核准）",
+        "unit": null,
+        "origin": "source",
+        "metadata_source": "data/epri_data/量测数据服务-使用说明书.docx：母线特征值示例，仅复用编码，未核准业务含义",
+        "source_group": "sh.BDP.epria.v2.DevMeasureHis",
+        "data_revision": null,
+        "service": "dcloud.bigdata.measure.DevMeasureHis",
+        "source_id": "0021990100",
+        "source_selection": "explicit",
+        "start_time": "2026-09-01T00:00:00+08:00",
+        "end_time": "2026-09-01T01:00:00+08:00"
+      },
+      "calculation": {
+        "operation": "series",
+        "location": "gateway",
+        "input_step_minutes": 5,
+        "basis": "source_samples",
+        "mean_definition": "arithmetic mean of valid source samples",
+        "extrema_ties": "earliest occurrence",
+        "threshold_definition": "strictly greater; above_days counts distinct local dates",
+        "interval": "[start_time, end_time)",
+        "expected_points": 12,
+        "received_points": 0,
+        "valid_points": 0,
+        "missing_points": 12,
+        "off_grid_points": 0,
+        "observed_start": null,
+        "observed_end": null,
+        "coverage": "partial"
+      }
+    }
+  }
+]

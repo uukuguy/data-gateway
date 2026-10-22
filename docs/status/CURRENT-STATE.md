@@ -7,7 +7,7 @@
 - Theme-level focus: 通用数据能力经 MCP 接入内网智能体应用。
 - Project route: managed
 - Canonical worklist: docs/WORKLIST.md
-- Active work package: P04（本地验证已完成，远端及capstone环境联调待恢复条件）；P02 complete，P01元数据暂缓，P03归capstone外部负责
+- Active work package: P04（本地验证已完成，真实样本已复测，业务映射及capstone验收仍待完成）；P02 complete，P01元数据暂缓，P03归capstone外部负责
 
 ## Current Architecture
 
@@ -28,7 +28,7 @@
 
 ## Open Problems
 
-- 当前研发网未连接；离线合成与本机HTTP验证可独立执行。
+- 研发网已恢复连接；2026-10-22经MCP复测真实历史样本与缓存复用，业务语义仍待核准。
 - 已收到 data/epri_data 的量测接口、调用代码和历史结果；正式总线 SDK 依赖不完整。
 - 数据侧长期维护团队、内网部署与客户端支持情况尚不明确。
 - 业务对象、单位、有效时段及人工核对基准尚未核准；量测样本不能替代真实负荷结论。
