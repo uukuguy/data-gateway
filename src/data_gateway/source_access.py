@@ -11,6 +11,29 @@ ROUTES = {'sg_con_pwrgrid_b': 'PwrgridConMeasure', 'sg_con_hvdcsys_b': 'HvdcsysC
           'sg_con_section_b': 'SectionConMeasure'}
 
 
+class MeasurementAccess:
+    """Observe only this request's adapter calls; do not probe or retry the provider."""
+    def __init__(self, measurement):
+        self.measurement = measurement
+        self.attempted = self.succeeded = self.failed = 0
+
+    def query_series(self, *args, **kwargs):
+        self.attempted += 1
+        try:
+            points = self.measurement.query_series(*args, **kwargs)
+        except Exception:
+            self.failed += 1
+            raise
+        self.succeeded += 1
+        return points
+
+    def provenance(self):
+        return {'source_request_attempted': bool(self.attempted),
+                'source_access': {'status': 'failed' if self.failed else 'succeeded' if self.succeeded else 'not_attempted',
+                                  'attempted_requests': self.attempted, 'successful_requests': self.succeeded,
+                                  'failed_requests': self.failed, 'scope': 'this_request_only'}}
+
+
 class SourceAccess:
     def __init__(self, config, root, provider=None):
         self.config = config
@@ -86,7 +109,8 @@ class SourceAccess:
         from .service import Gateway
         settings=gateway.catalog.settings.model_copy(update={'datasets':[dataset],
             'limits':gateway.limits if statistics is not None else gateway.limits.model_copy(update={'cache_path':None})})
-        temporary=Gateway(Catalog(settings,gateway.catalog.root),measurement=gateway.measurement)
+        access = MeasurementAccess(gateway.measurement)
+        temporary=Gateway(Catalog(settings,gateway.catalog.root),measurement=access)
         if statistics is None:
             response=temporary.get_operation_series(dataset.id,start.isoformat(),end.isoformat())
         else:
@@ -96,6 +120,13 @@ class SourceAccess:
         response['provenance'].update(source_table=table,
             source_metadata={'object':obj,'measurement':meas}, source_query_method=method)
         actual = response['data'][0]['result'] if statistics is not None and response.get('data') else response
+        for target in (response, actual):
+            target['provenance'].update(access.provenance())
+            target['provenance'].update(source_table=table, object_name=dataset.object_name,
+                indicator=dataset.indicator, unit=dataset.unit, data_ref=dataset.id,
+                source_id=source_id, source_query_method=method,
+                start_time=start.isoformat(), end_time=end.isoformat())
+        response['provenance']['served_from_cache'] = bool(actual.get('provenance', {}).get('served_from_cache'))
         if statistics is None:
             response['provenance']['served_from_cache'] = False
         for item in actual.get('gaps', []):

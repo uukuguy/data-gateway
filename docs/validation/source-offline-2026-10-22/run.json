@@ -1,0 +1,11 @@
+{
+  "id": "17a92635b2ba49a78874b1461ae9141a",
+  "kind": "manual_mcp",
+  "status": "failed",
+  "question": "query_source_series",
+  "started_at": "2026-10-22T13:13:14.008789+00:00",
+  "tool": "query_source_series",
+  "response_status": "error",
+  "elapsed_seconds": 20.015,
+  "finished_at": "2026-10-22T13:13:34.024033+00:00"
+}

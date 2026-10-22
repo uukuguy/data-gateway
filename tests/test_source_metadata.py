@@ -156,3 +156,89 @@ class SourceMetadataTests(unittest.TestCase):
             after=gateway.list_source_tables(refresh=True)['provenance']['metadata_snapshot']
             self.assertNotEqual(after,before)
             self.assertEqual(gateway.query_source_metadata('sg_con_pwrgrid_b',filters={'ID':'0101110000'})['data']['rows'][0]['NAME'],'源侧新名称')
+
+    def test_offline_source_preserves_identity_and_distinguishes_cache_from_access(self):
+        from data_gateway.measurement import SourceError
+        class Measurement:
+            calls = 0
+            offline = False
+            def query_series(self, dataset, start, end, timeout=None):
+                self.calls += 1
+                if self.offline:
+                    raise SourceError('source_connection_error', 'Cannot connect to configured measurement provider')
+                return [{'time': start.isoformat(), 'value': 12.5, 'valid': True}]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); path = self.fixture(root)
+            config = json.loads(path.read_text()); config['limits']['cache_path'] = 'cache.sqlite3'
+            path.write_text(json.dumps(config))
+            gateway = Gateway.from_file(path); measurement = Measurement(); gateway.measurement = measurement
+            args = dict(table='sg_con_pwrgrid_b', object_id='0101110000', measurement_obj_id='0101', measurement_id='11012001',
+                        start_time='2021-01-05T00:00:00+08:00', end_time='2021-01-05T00:01:00+08:00')
+            fresh = gateway.query_source_statistics(**args)
+            self.assertEqual(fresh['provenance']['source_access']['status'], 'succeeded')
+            measurement.offline = True
+            cached = gateway.query_source_statistics(**args)
+            self.assertEqual(cached['data'][0]['result']['data']['count'], 1)
+            self.assertEqual(cached['provenance']['source_access']['status'], 'not_attempted')
+            self.assertFalse(cached['provenance']['source_request_attempted'])
+            self.assertFalse(cached['provenance']['measurement_availability_verified'])
+            self.assertEqual(measurement.calls, 1)
+            self.assertEqual(gateway.list_source_tables()['status'], 'ok')
+            self.assertEqual(gateway.query_source_metadata('sg_con_pwrgrid_b', query='北京')['data']['total'], 1)
+            for call in (lambda: gateway.query_source_series(**args),
+                         lambda: gateway.query_source_statistics(**args, cache_mode='bypass'),
+                         lambda: gateway.query_source_statistics(**args, cache_mode='refresh')):
+                response = call()
+                actual = response['data'][0]['result'] if response.get('data') and isinstance(response['data'], list) else response
+                self.assertEqual(response['status'], 'error')
+                self.assertIsNone(actual['data'])
+                self.assertIn('source_connection_error', [g['reason'] for g in actual['gaps']])
+                self.assertEqual(response['provenance']['source_access']['status'], 'failed')
+                self.assertEqual(actual['provenance']['source_access']['failed_requests'], 1)
+                self.assertEqual(actual['provenance']['object_name'], '北京电网')
+                self.assertEqual(actual['provenance']['indicator'], '电网发电有功')
+                self.assertFalse(response['provenance']['measurement_availability_verified'])
+            missing = gateway.query_source_series(**{**args, 'object_id': 'unknown'})
+            self.assertFalse(missing['provenance']['source_request_attempted'])
+            self.assertEqual(measurement.calls, 4)
+
+    def test_successful_empty_source_response_is_not_a_connection_failure(self):
+        class EmptyMeasurement:
+            def query_series(self, dataset, start, end, timeout=None):
+                return []
+        with tempfile.TemporaryDirectory() as directory:
+            gateway = Gateway.from_file(self.fixture(Path(directory))); gateway.measurement = EmptyMeasurement()
+            response = gateway.query_source_series('sg_con_pwrgrid_b', '0101110000', '0101', '11012001',
+                '2021-01-05T00:00:00+08:00', '2021-01-05T00:01:00+08:00')
+            self.assertEqual(response['status'], 'unavailable')
+            self.assertEqual(response['provenance']['source_access']['status'], 'succeeded')
+            self.assertFalse(response['provenance']['measurement_availability_verified'])
+            self.assertIn('no_records', [g['reason'] for g in response['gaps']])
+
+    def test_standard_mcp_keeps_directory_when_measurement_endpoint_is_unavailable(self):
+        import asyncio
+        import socket
+        from data_gateway.client import connect
+        async def execute(path):
+            async with connect(path) as session:
+                tables = await session.call_tool('list_source_tables', {})
+                self.assertEqual(tables.structuredContent['status'], 'ok')
+                args = dict(table='sg_con_pwrgrid_b', object_id='0101110000', measurement_obj_id='0101', measurement_id='11012001',
+                            start_time='2021-01-05T00:00:00+08:00', end_time='2021-01-05T00:01:00+08:00', step_minutes=1)
+                response = await session.call_tool('query_source_series', args)
+                self.assertTrue(response.isError)
+                value = response.structuredContent
+                self.assertEqual(value['status'], 'error')
+                self.assertIn(value['gaps'][0]['reason'], {'source_connection_error', 'source_timeout'})
+                self.assertEqual(value['provenance']['source_access']['failed_requests'], 1)
+                self.assertEqual(value['provenance']['object_name'], '北京电网')
+                self.assertIsNone(value['data'])
+                rows = await session.call_tool('query_source_metadata', {'table':'sg_con_pwrgrid_b','query':'北京'})
+                self.assertEqual(rows.structuredContent['data']['total'], 1)
+        # Bound without listening: reserve a local unavailable endpoint, never contact the research server.
+        with tempfile.TemporaryDirectory() as directory, socket.socket() as endpoint:
+            endpoint.bind(('127.0.0.1', 0))
+            path = self.fixture(Path(directory)); config = json.loads(path.read_text())
+            config['measurement'].update(host='127.0.0.1', port=endpoint.getsockname()[1], timeout_seconds=0.2)
+            path.write_text(json.dumps(config))
+            asyncio.run(execute(path))

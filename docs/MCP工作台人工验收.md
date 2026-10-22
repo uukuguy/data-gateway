@@ -66,3 +66,15 @@ DATA_GATEWAY_MCP_URL=http://127.0.0.1:8000/mcp ./scripts/start_workbench.sh --ru
 query_source_series/get_operation_series不读写量测缓存；query_source_statistics/get_operation_statistics使用月度原始采样缓存。元数据内存快照独立于量测缓存。原始序列与统计各自的采样步长、源协议data_type/方法及缓存来源均可在参数和回应中核对。源协议data_type=10/11走GenericConMeasure并要求15/60分钟桶；这不等于已核准单位或业务可加性。
 
 生产数据库访问尚未配置。当前接口与提供者隔离，后续数据库读取端保留同样源表/原字段契约；不会为应用强行统一对象类别或业务指标。
+
+## 研发服务器断开时
+
+工作台与MCP在本机运行时，仍可浏览经MCP返回的CSV元数据快照、检查参数、查看历史证据和填写人工验收意见。目录可读只说明本地元数据可读，不能当作研发量测服务连通证明。
+
+原生取数/统计回应的provenance.source_access只描述本次请求：not_attempted没有调用量测适配器，succeeded表示源请求成功返回（仍可能no_records），failed表示本次源访问失败。次数字段记录尝试、成功和失败；既不是全局网络状态，也不是整个数据平台的能力判断。
+
+统计use完全命中缓存时可离线计算，工作台显示未访问源服务及缓存样本最早获取时间。部分命中需要访问源补取，源访问失败时保留error，不伪装成完整缓存结果。原始取数不读缓存；bypass/refresh会实际取源，研发网不可达时应返回source_timeout或source_connection_error。refresh失效涉及月份后失败，不静默退回旧缓存。
+
+恢复研发网后，选择bypass或refresh进行人工复测，核对原始请求、源字段与有效点数。无需清空元数据快照，不将历史缓存命中当作此次连通验收。
+
+离线专用真实浏览器检查：`scripts/browser/check_source_offline.js`。该检查会实际发起一次短窗口取数，只有研发源不可达时才应通过。`check_source_access_messages.js`仅使用界面夹具检查缓存/空结果/未访问文案，不代表真实量测验收。

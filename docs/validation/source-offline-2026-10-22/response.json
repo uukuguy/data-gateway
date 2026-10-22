@@ -1,0 +1,81 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"status\": \"error\", \"data\": null, \"gaps\": [{\"reason\": \"source_timeout\", \"message\": \"Measurement query timed out\", \"data_ref\": \"source.6548fa773651d672dc635b49\", \"scope\": {}}], \"provenance\": {\"request_id\": \"c5fa03a5-d2b4-4520-813e-69b3a354f1b5\", \"queried_at\": \"2026-10-22T21:13:34.018251+08:00\", \"metadata_origin\": \"csv_snapshot\", \"metadata_snapshot\": \"9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a\", \"measurement_availability_verified\": false, \"source_table\": \"sg_con_pwrgrid_b\", \"source_metadata\": {\"object\": {\"ID\": \"0101110000\", \"NAME\": \"北京电网\", \"NAME_ABBREVIATION\": \"北京电网\", \"PARENT_ID\": \"0101990101\", \"LEVEL\": \"1003\", \"STAMP\": \"990100_00619901000013_2018-04-09 15:47:34\", \"OWNER\": \"990100\", \"DISPINDEX\": null, \"REL_ID\": \"11110000-008\", \"CHECK_CODE\": \"bnVsbCswMTAxMTEwMDAwKzEwMDMr5YyX5Lqs55S1572RK+WMl+S6rOeUtee9kSs5OTAxMDArMDEwMTk5MDEwMSsxMTExMDAwMC0wMDgrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTgtMDQtMDkgMTU6NDc6MzQ=\", \"MANAGER\": null, \"TAG\": null, \"SYS_FLAG\": null}, \"measurement\": {\"OBJ_ID\": \"0101\", \"MEAS_ID\": \"11012001\", \"TABLE_NAME_ENG\": \"SG_CON_PWRGRID_B\", \"TABLE_NAME_CHN\": \"电网基本信息\", \"AUTO_MEAS_TYPE\": \"1\", \"OWNER\": \"990100\", \"DESCR\": \"发电有功\", \"GEN_TYPE\": \"00000010\", \"MEAS_TYPE\": \"2001\", \"STA_CAL\": \"1101\", \"STAMP\": \"xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:50:56\", \"NAME_CHN\": \"电网发电有功\"}}, \"source_query_method\": \"PwrgridConMeasure\", \"source_request_attempted\": true, \"source_access\": {\"status\": \"failed\", \"attempted_requests\": 1, \"successful_requests\": 0, \"failed_requests\": 1, \"scope\": \"this_request_only\"}, \"object_name\": \"北京电网\", \"indicator\": \"电网发电有功\", \"unit\": null, \"data_ref\": \"source.6548fa773651d672dc635b49\", \"source_id\": \"0021110000\", \"start_time\": \"2021-01-05T00:00:00+08:00\", \"end_time\": \"2021-01-05T00:01:00+08:00\", \"served_from_cache\": false, \"metadata_record_keys_verified\": true, \"business_classification_applied\": false, \"verification_scope\": \"requested_source_keys_and_window_only\"}, \"calculation\": null}"
+    }
+  ],
+  "structuredContent": {
+    "status": "error",
+    "data": null,
+    "gaps": [
+      {
+        "reason": "source_timeout",
+        "message": "Measurement query timed out",
+        "data_ref": "source.6548fa773651d672dc635b49",
+        "scope": {}
+      }
+    ],
+    "provenance": {
+      "request_id": "c5fa03a5-d2b4-4520-813e-69b3a354f1b5",
+      "queried_at": "2026-10-22T21:13:34.018251+08:00",
+      "metadata_origin": "csv_snapshot",
+      "metadata_snapshot": "9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a",
+      "measurement_availability_verified": false,
+      "source_table": "sg_con_pwrgrid_b",
+      "source_metadata": {
+        "object": {
+          "ID": "0101110000",
+          "NAME": "北京电网",
+          "NAME_ABBREVIATION": "北京电网",
+          "PARENT_ID": "0101990101",
+          "LEVEL": "1003",
+          "STAMP": "990100_00619901000013_2018-04-09 15:47:34",
+          "OWNER": "990100",
+          "DISPINDEX": null,
+          "REL_ID": "11110000-008",
+          "CHECK_CODE": "bnVsbCswMTAxMTEwMDAwKzEwMDMr5YyX5Lqs55S1572RK+WMl+S6rOeUtee9kSs5OTAxMDArMDEwMTk5MDEwMSsxMTExMDAwMC0wMDgrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTgtMDQtMDkgMTU6NDc6MzQ=",
+          "MANAGER": null,
+          "TAG": null,
+          "SYS_FLAG": null
+        },
+        "measurement": {
+          "OBJ_ID": "0101",
+          "MEAS_ID": "11012001",
+          "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+          "TABLE_NAME_CHN": "电网基本信息",
+          "AUTO_MEAS_TYPE": "1",
+          "OWNER": "990100",
+          "DESCR": "发电有功",
+          "GEN_TYPE": "00000010",
+          "MEAS_TYPE": "2001",
+          "STA_CAL": "1101",
+          "STAMP": "xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:50:56",
+          "NAME_CHN": "电网发电有功"
+        }
+      },
+      "source_query_method": "PwrgridConMeasure",
+      "source_request_attempted": true,
+      "source_access": {
+        "status": "failed",
+        "attempted_requests": 1,
+        "successful_requests": 0,
+        "failed_requests": 1,
+        "scope": "this_request_only"
+      },
+      "object_name": "北京电网",
+      "indicator": "电网发电有功",
+      "unit": null,
+      "data_ref": "source.6548fa773651d672dc635b49",
+      "source_id": "0021110000",
+      "start_time": "2021-01-05T00:00:00+08:00",
+      "end_time": "2021-01-05T00:01:00+08:00",
+      "served_from_cache": false,
+      "metadata_record_keys_verified": true,
+      "business_classification_applied": false,
+      "verification_scope": "requested_source_keys_and_window_only"
+    },
+    "calculation": null
+  },
+  "isError": true
+}

@@ -83,3 +83,6 @@
 - ../evidence/2026-10-22-source-metadata-audit.json：四个原始CSV哈希、正确行数、明确映射与源字段差异。
 
 - ../validation/source-metadata-2026-10-22/report.md：源目录、真实量测、原生MCP模型报告及缓存边界验收。
+
+- ../validation/source-offline-2026-10-22/report.md：研发网断开下真实MCP超时、目录可读、缓存与源访问状态验收。
+- ../superpowers/plans/2026-10-22-offline-source-validation.md：P04离线状态实施边界。
