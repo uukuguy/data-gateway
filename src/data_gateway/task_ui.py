@@ -84,7 +84,10 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         query = data.get('query', '')
         if not isinstance(query, str):
             raise ValueError('query必须为文本')
-        return JSONResponse(await discover(gateway_config, mcp_url, query))
+        refresh = data.get('refresh',False)
+        if not isinstance(refresh,bool):
+            raise ValueError('refresh必须为布尔值')
+        return JSONResponse(await discover(gateway_config, mcp_url, query, refresh=refresh))
 
     async def mcp_call(request):
         data = await request.json()

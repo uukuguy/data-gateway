@@ -86,7 +86,16 @@ class Dataset(StrictModel):
         return self
 
 
+class SourceMetadataConfig(StrictModel):
+    directory: str
+    encoding: str = 'utf-8-sig'
+    dialect: Literal['standard', 'sql_export'] = 'standard'
+    max_file_bytes: int = Field(default=64*1024*1024, ge=1)
+    max_rows: int = Field(default=100000, ge=1)
+
+
 class Settings(StrictModel):
+    source_metadata: SourceMetadataConfig | None = None
     measurement: MeasurementConfig = Field(default_factory=MeasurementConfig)
     limits: Limits = Field(default_factory=Limits)
     datasets: list[Dataset] = Field(default_factory=list)

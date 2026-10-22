@@ -41,3 +41,19 @@ class CharacterLimitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, '100'):
                 render_document(doc, store, resolve_requirements({'delivery':{'max_chars':100}}), Path(directory))
+
+
+class NativeDiscoveryReportTests(unittest.TestCase):
+    def test_source_metadata_discovery_can_support_a_report(self):
+        from data_gateway.task_requirements import resolve_requirements
+        from data_gateway.agent_documents import Document, EvidenceStore, render_document
+        store = EvidenceStore(False)
+        store.add('query_source_metadata', {'table': 'sg_con_pwrgrid_b'},
+                  {'status': 'ok', 'data': {'rows': [{'ID': '0101110000', 'NAME': '北京电网'}]}})
+        doc = Document(title='源目录核查', summary='源表提供北京电网名称。',
+                       sections=[{'heading': '结论', 'body': '保留源表定义。'},
+                                 {'heading': '依据与局限', 'body': '元数据不能证明量测可用。'}],
+                       citations=['e0001'])
+        with tempfile.TemporaryDirectory() as directory:
+            render_document(doc, store, resolve_requirements(), Path(directory))
+            self.assertTrue((Path(directory) / 'document.json').exists())

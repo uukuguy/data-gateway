@@ -1,21 +1,18 @@
+// Source discovery now uses the native MCP metadata catalog.
 async(page)=>{
- await page.goto('http://127.0.0.1:8787');
- await page.waitForFunction(()=>document.querySelector('#catalog-count')?.textContent.includes('项'),{timeout:5000});
- if(await page.locator('#discovery-query').inputValue())throw Error('Browsing requires an opaque keyword');
- const all=await page.locator('#catalog-count').textContent();
- if(!all.includes('32'))throw Error('Expected all 32 registered entries');
- await page.locator('#catalog-state').selectOption('configured');
- if(await page.locator('#catalog-results button').count()!==1)throw Error('Expected exactly one configured entry');
- await page.locator('#catalog-results button').first().click();
- if(await page.locator('#dataset').inputValue()!=='epri.sample')throw Error('Cannot choose source without a keyword');
- await page.locator('#catalog-state').selectOption('all');
- await page.locator('#discovery-query').fill('用电量');
- if(!(await page.locator('#catalog-results').textContent()).includes('用电量'))throw Error('Chinese search failed');
- if(!(await page.locator('#catalog-results').textContent()).includes('待接入'))throw Error('Placeholder not labeled');
- await page.locator('#discovery-query').fill('不存在的对象123');
- if(!(await page.locator('#catalog-results').textContent()).includes('没有匹配'))throw Error('No empty-state guidance');
- await page.locator('#clear-catalog').click();
- if(await page.locator('#discovery-query').inputValue())throw Error('Clear failed');
- for(const width of [375,768,1440]){await page.setViewportSize({width,height:1000});if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Overflow at '+width)}
- return {all,configured:1,search:'用电量',emptyState:true,widths:[375,768,1440]};
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.unrouteAll({behavior:'wait'});await page.goto('http://127.0.0.1:8787');
+ await page.waitForFunction(()=>document.querySelector('#source-status').textContent.includes('4 张源表'));
+ const status=await page.locator('#source-status').textContent();if(!status.includes('11486'))throw Error('Wrong metadata row total');
+ await page.locator('#source-table').selectOption('sg_con_pwrgrid_b');await page.locator('#source-search').fill('北京电网');await page.locator('#source-search-button').click();await page.waitForFunction(()=>!document.querySelector('#source-search-button').disabled);
+ if(!(await page.locator('#source-records').textContent()).includes('0101110000'))throw Error('Beijing object not visible via MCP');
+ await page.locator('#source-filters').evaluate(el=>el.closest('details').open=true);await page.locator('#source-filters').fill('{invalid');await page.locator('#source-search-button').click();await page.waitForFunction(()=>document.querySelector('#source-error').textContent);if(await page.locator('#source-records .source-record').count())throw Error('Invalid metadata query retains stale records');
+ await page.locator('#sample').click();await page.waitForFunction(()=>document.querySelector('#manual-tool').value==='query_source_statistics');
+ const args=JSON.parse(await page.locator('#manual-arguments').inputValue());if(args.object_id!=='0101110000'||args.measurement_obj_id!=='0101'||args.measurement_id!=='11012001')throw Error('Source keys changed');
+ await page.locator('#cache-mode').selectOption('bypass');await page.locator('#manual-call').click();await page.waitForFunction(()=>document.querySelector('#manual-status').textContent.includes('调用已完成'));
+ const response=JSON.parse(await page.locator('#manual-response').textContent());const r=response.structuredContent.data[0].result;
+ if(r.data.count!==75||r.provenance.object_name!=='北京电网'||r.provenance.indicator!=='电网发电有功'||r.provenance.unit!==null)throw Error('Source query or mapping incorrect');
+ const layouts=[];for(const width of [375,768,1440]){await page.setViewportSize({width,height:1100});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);layouts.push({width,overflow});if(overflow)throw Error('Overflow at '+width)}
+ await page.setViewportSize({width:1440,height:1100});await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:'output/playwright/source-catalog.png',fullPage:false});
+ if(errors.length)throw Error(errors.join(';'));return {status,keys:args,result:r.data,object:r.provenance.object_name,indicator:r.provenance.indicator,unit:r.provenance.unit,layouts,errors};
 }

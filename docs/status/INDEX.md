@@ -25,7 +25,7 @@
 - ../coverage/迎峰度夏覆盖扫描.md：当前自动生成四层矩阵。
 - ../superpowers/plans/2026-10-21-coverage-tracker.md：覆盖扫描实现计划。
 
-- ../MCP数据服务语义与接口契约.md：完整范围、已实现六工具与缺数据返回契约。
+- ../MCP数据服务语义与接口契约.md：完整范围、已实现十工具与缺数据返回契约。
 
 ## Decision history
 
@@ -78,3 +78,8 @@
 - ../validation/online-workbench-2026-10-22/report.md：整夏真实源、三次真实模型、人工操作及109项回归证据。
 
 - ../编码业务指向核查.md：文档已知对象类别、低置信指标候选、用户负责元数据映射及目录边界。
+
+- ../数据侧元数据与服务接入设计.md：源视角保留、CSV/生产DB读取边界、MCP源访问与缓存职责。
+- ../evidence/2026-10-22-source-metadata-audit.json：四个原始CSV哈希、正确行数、明确映射与源字段差异。
+
+- ../validation/source-metadata-2026-10-22/report.md：源目录、真实量测、原生MCP模型报告及缓存边界验收。

@@ -15,6 +15,8 @@ RECORD_TYPES = {'fault', 'disaster', 'maintenance', 'risk', 'demand_response', '
 class Gateway:
     def __init__(self, catalog, measurement=None):
         self.catalog = catalog
+        from .source_access import SourceAccess
+        self.source_access = SourceAccess(catalog.settings.source_metadata,catalog.root)
         self.limits = catalog.settings.limits
         self.measurement = measurement or MeasurementHistoryService(catalog.settings.measurement)
         cache_path = (self.catalog.root / self.limits.cache_path).resolve() if self.limits.cache_path is not None else None
@@ -24,12 +26,30 @@ class Gateway:
     def from_file(cls, path):
         return cls(Catalog.from_file(path))
 
-    def find_operation_data(self, query='', kind=None):
+    def list_source_tables(self, refresh=False):
+        return self.source_access.tables(refresh)
+
+    def query_source_metadata(self, table, query='', filters=None, limit=20, offset=0):
+        return self.source_access.query(table,query,filters,limit,offset)
+
+    def query_source_series(self, table, object_id, measurement_obj_id, measurement_id, start_time, end_time,
+                            source_id=None, interval_minutes=1, step_minutes=15, data_type=0, source_method=None):
+        return self.source_access.series(self,table,object_id,measurement_obj_id,measurement_id,start_time,end_time,
+                                        source_id,interval_minutes,step_minutes,data_type,source_method=source_method)
+
+    def query_source_statistics(self, table, object_id, measurement_obj_id, measurement_id, start_time, end_time,
+                                source_id=None, interval_minutes=1, data_type=0, statistics=None,
+                                resolution='period', threshold=None, cache_mode='use', step_minutes=None, source_method=None):
+        return self.source_access.series(self,table,object_id,measurement_obj_id,measurement_id,start_time,end_time,
+            source_id,interval_minutes,step_minutes if step_minutes is not None else (15 if data_type in {10,11} else interval_minutes),data_type,
+            statistics=['min','max','mean','count'] if statistics is None else statistics,resolution=resolution,threshold=threshold,cache_mode=cache_mode,source_method=source_method)
+
+    def find_operation_data(self, query='', kind=None, include_unmapped=False):
         if kind is not None and kind not in {'timeseries', 'records', 'snapshot', 'documents'}:
             raise ValueError('unknown dataset kind')
         tokens = query.lower().split()
         matches = [self.catalog.describe(d) for d in self.catalog.datasets.values()
-                   if (kind is None or d.kind == kind) and
+                   if (include_unmapped or d.backend != 'unavailable') and (kind is None or d.kind == kind) and
                    all(token in ' '.join([d.id, d.object_name, d.indicator, d.definition, *d.aliases]).lower() for token in tokens)]
         return result('ok' if matches else 'unavailable', matches,
                       [] if matches else [gap('metric_not_mapped', 'No catalog match; use a shorter object or indicator name')],

@@ -238,7 +238,8 @@ def render_document(document, store, requirements, output):
                     pending.append(source['evidence_id'])
     if not used <= store.items.keys():
         raise ValueError('Report cites an unknown evidence id')
-    if not any(item['tool'] == 'find_operation_data' for item in store.items.values()):
+    if not any(item['tool'] in {'find_operation_data', 'list_source_tables', 'query_source_metadata'}
+               for item in store.items.values()):
         raise ValueError('Discover data through MCP before submitting a report')
     origins = set()
     gaps = []

@@ -1,0 +1,81 @@
+{
+  "title": "北京电网 电网发电有功 2021-01-05 00:00–01:15 源量测核对",
+  "summary": "按源表元数据核对，北京电网（sg_con_pwrgrid_b.ID=0101110000）的“电网发电有功”（SG_SYS_MEAS_B：OBJ_ID=0101、MEAS_ID=11012001，DESCR=发电有功）在 2021-01-05 00:00–01:15（北京时间，右端不含）区间内取数完整：1 分钟粒度共 75 个有效点、无缺失，最大 7598.187（00:00）、最小 7488.3926（00:26）、均值 7522.1696。源元数据未提供单位，故数值不带单位呈现。",
+  "sections": [
+    {
+      "heading": "结论",
+      "body": "对象与指标：源表 sg_con_pwrgrid_b 中 ID=0101110000、NAME=北京电网（LEVEL=1003，父节点 0101990101）；指标取自 SG_SYS_MEAS_B 中 OBJ_ID=0101、MEAS_ID=11012001，NAME_CHN=电网发电有功、DESCR=发电有功、MEAS_TYPE=2001、GEN_TYPE=00000010，所属表 SG_CON_PWRGRID_B（电网基本信息）。按用户指定的历史数据源编码 0021110000 显式取数，服务返回 measurement_availability_verified=true。\n\n区间 2021-01-05 00:00:00 至 01:15:00（北京时间，右端不含），1 分钟粒度：期望 75 点、实收 75 点、有效 75 点、缺失 0 点、越界 0 点，覆盖完整（observed 00:00–01:14）。\n\n统计结果：有效点数 75；最大值 7598.187，出现在 2021-01-05 00:00；最小值 7488.3926，出现在 2021-01-05 00:26；有效样本算术均值 7522.1696。\n\n15 分钟抽样序列（用于图表）：00:00 7598.187、00:15 7533.5996、00:30 7522.9854、00:45 7499.392、01:00 7506.8223，5 点全部有效。区间内数值先降后小幅回升，最低点出现在 00:26 附近；该描述仅限本 75 分钟窗口，不外推为日内形态或季节性规律。\n\n口径说明：本结果为“电网发电有功”，未改为用电量，也未将北京电网替换为全国口径；未做任何跨对象相加或合成补值。"
+    },
+    {
+      "heading": "依据与局限",
+      "body": "依据：源表目录与字段来自 list_source_tables（sg_con_pwrgrid_b、SG_SYS_MEAS_B 等，均为元数据快照，metadata_only=true）；对象与指标记录来自 query_source_metadata 精确匹配；量测值来自 query_source_series 与 query_source_statistics（cache_mode=bypass，未复用缓存），两者均返回同一 data_ref=source.c2964e7d38b6b5ce3f1ca19f，来源服务 dcloud.bigdata.measure.ConMeasureHis，source_query_method=PwrgridConMeasure，source_id=0021110000，metadata_snapshot=9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a。\n\n局限一：源元数据未提供单位，工具以 source_unit_not_provided 标记 partial，故本文所有数值均不标注单位，也不推断为 MW 或其他量纲。\n\n局限二：统计工具返回的 count=75 为 1 分钟源采样有效点数，mean 为有效样本算术均值，不代表日均电量或积分电量；未对未核准可加性的数据做 sum。\n\n局限三：区间仅 75 分钟、单日单对象，样本量小，不能据此判断趋势、增长归因或峰谷形态稳定性；未查询天气、未做同比（无等长同口径历史窗口）。\n\n局限四：元数据为 CSV 快照导出，字典中存在记录不等于任意时段均有量测；本结论仅对上述已核对的对象键、指标键与时间窗口成立。"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "valid_points",
+      "label": "有效点数（1分钟源采样）",
+      "ref": {
+        "evidence_id": "e0005",
+        "pointer": "/data/0/result/data/count"
+      },
+      "unit": "点",
+      "decimals": 0
+    },
+    {
+      "id": "max_value",
+      "label": "最大值（2021-01-05 00:00）",
+      "ref": {
+        "evidence_id": "e0005",
+        "pointer": "/data/0/result/data/max/value"
+      },
+      "unit": "",
+      "decimals": 3
+    },
+    {
+      "id": "min_value",
+      "label": "最小值（2021-01-05 00:26）",
+      "ref": {
+        "evidence_id": "e0005",
+        "pointer": "/data/0/result/data/min/value"
+      },
+      "unit": "",
+      "decimals": 4
+    },
+    {
+      "id": "mean_value",
+      "label": "有效样本均值",
+      "ref": {
+        "evidence_id": "e0005",
+        "pointer": "/data/0/result/data/mean"
+      },
+      "unit": "",
+      "decimals": 4
+    }
+  ],
+  "charts": [
+    {
+      "title": "北京电网 电网发电有功（2021-01-05 00:00–01:15，15分钟抽样，单位未提供）",
+      "kind": "line",
+      "data": {
+        "evidence_id": "e0004",
+        "pointer": "/data/points"
+      },
+      "x_pointer": "/time",
+      "series": [
+        {
+          "label": "电网发电有功",
+          "pointer": "/value"
+        }
+      ],
+      "unit": ""
+    }
+  ],
+  "citations": [
+    "e0001",
+    "e0002",
+    "e0003",
+    "e0004",
+    "e0005"
+  ]
+}

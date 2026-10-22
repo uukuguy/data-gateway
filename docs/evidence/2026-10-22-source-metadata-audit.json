@@ -1,0 +1,218 @@
+{
+  "directory": "data/metadata-20261022",
+  "files": [
+    {
+      "name": "SG_SYS_MEAS_B.csv",
+      "sha256": "05717218ec1a8b0f2671c303e924c311fafbb00688307d6891af6997a1322684",
+      "encoding": "gb18030",
+      "rows": 976,
+      "columns": [
+        "OBJ_ID",
+        "MEAS_ID",
+        "TABLE_NAME_ENG",
+        "TABLE_NAME_CHN",
+        "AUTO_MEAS_TYPE",
+        "OWNER",
+        "DESCR",
+        "GEN_TYPE",
+        "MEAS_TYPE",
+        "STA_CAL",
+        "STAMP",
+        "NAME_CHN"
+      ],
+      "duplicate_keys": 0
+    },
+    {
+      "name": "sg_con_hvdcsys_b.csv",
+      "sha256": "5c2e829ce864869fbed4ab34932ade05ab0ac266b1a5e8dd67d7c99803370df2",
+      "encoding": "gb18030",
+      "rows": 37,
+      "columns": [
+        "ID",
+        "NAME",
+        "PG_ID",
+        "DESCRIPTION",
+        "STAMP",
+        "OWNER",
+        "CAPACITY",
+        "HVDCSYS_TYPE",
+        "LENGTH",
+        "VOLTAGE_TYPE",
+        "EXPIRY_DATE",
+        "OPERATE_DATE",
+        "OPERATE_STATE",
+        "CHECK_CODE",
+        "SEND_PG",
+        "RECEIVE_PG",
+        "OFF_TIME",
+        "ON_TIME",
+        "TECHNOLOGY_TYPE",
+        "DISPATCH_ORG_ID",
+        "LICENSE_ORG_ID",
+        "CODE",
+        "SYS_FLAG",
+        "TAG"
+      ],
+      "duplicate_keys": 0
+    },
+    {
+      "name": "sg_con_pwrgrid_b.csv",
+      "sha256": "c56d9a4f3d3f00964eca46e2226595e108fe4b2b021bc55cb920def54a581393",
+      "encoding": "gb18030",
+      "rows": 2596,
+      "columns": [
+        "ID",
+        "NAME",
+        "NAME_ABBREVIATION",
+        "PARENT_ID",
+        "LEVEL",
+        "STAMP",
+        "OWNER",
+        "DISPINDEX",
+        "REL_ID",
+        "CHECK_CODE",
+        "MANAGER",
+        "TAG",
+        "SYS_FLAG"
+      ],
+      "duplicate_keys": 0
+    },
+    {
+      "name": "sg_con_section_b.csv",
+      "sha256": "cef5b5399d18f57e5bc3a1874f44256a8dc9c2e128f3e3c4d74144d6e9e0ccc2",
+      "encoding": "gb18030",
+      "rows": 7877,
+      "columns": [
+        "ID",
+        "NAME",
+        "PG_ID",
+        "COMPOSITION_DESCRIPTION",
+        "MEMBER_COUNT",
+        "STAMP",
+        "OWNER",
+        "CHECK_CODE",
+        "DCC_ID",
+        "DISEFFECT_DATE",
+        "EFFECT_DATE",
+        "SECTION_STATE",
+        "FAULT_AFTER",
+        "NAME_ABBREVIATION",
+        "SECTION_TYPE",
+        "CONTROL_POINT",
+        "FORMULA_CODE",
+        "FORMULA_MODE",
+        "FORMULA_STR",
+        "LIMITTABLE_ID",
+        "GRID_ID",
+        "TAG",
+        "SYS_FLAG",
+        "RUNNING_STATE",
+        "APP_SCENE"
+      ],
+      "duplicate_keys": 0
+    }
+  ],
+  "confirmed": [
+    {
+      "table": "sg_con_pwrgrid_b",
+      "key": {
+        "ID": "0101990100"
+      },
+      "values": {
+        "NAME": "国家电网",
+        "PARENT_ID": "0101990000",
+        "LEVEL": "1001"
+      }
+    },
+    {
+      "table": "sg_con_pwrgrid_b",
+      "key": {
+        "ID": "0101990000"
+      },
+      "values": {
+        "NAME": "全国电网",
+        "PARENT_ID": null,
+        "LEVEL": "1001"
+      }
+    },
+    {
+      "table": "sg_con_pwrgrid_b",
+      "key": {
+        "ID": "0101110000"
+      },
+      "values": {
+        "NAME": "北京电网",
+        "PARENT_ID": "0101990101",
+        "LEVEL": "1003"
+      }
+    },
+    {
+      "table": "SG_SYS_MEAS_B",
+      "key": {
+        "OBJ_ID": "0101",
+        "MEAS_ID": "11012001"
+      },
+      "values": {
+        "NAME_CHN": "电网发电有功",
+        "DESCR": "发电有功",
+        "TABLE_NAME_ENG": "SG_CON_PWRGRID_B"
+      }
+    },
+    {
+      "table": "SG_SYS_MEAS_B",
+      "key": {
+        "OBJ_ID": "0101",
+        "MEAS_ID": "11022001"
+      },
+      "values": {
+        "NAME_CHN": "电网受电有功",
+        "DESCR": "受电有功",
+        "TABLE_NAME_ENG": "SG_CON_PWRGRID_B"
+      }
+    },
+    {
+      "table": "SG_SYS_MEAS_B",
+      "key": {
+        "OBJ_ID": "0101",
+        "MEAS_ID": "11032001"
+      },
+      "values": {
+        "NAME_CHN": "电网发受有功",
+        "DESCR": "发受有功",
+        "TABLE_NAME_ENG": "SG_CON_PWRGRID_B"
+      }
+    },
+    {
+      "table": "SG_SYS_MEAS_B",
+      "key": {
+        "OBJ_ID": "0101",
+        "MEAS_ID": "11013001"
+      },
+      "values": {
+        "NAME_CHN": "电网发电量",
+        "DESCR": "发电量",
+        "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B"
+      }
+    },
+    {
+      "table": "SG_SYS_MEAS_B",
+      "key": {
+        "OBJ_ID": "0101",
+        "MEAS_ID": "11023001"
+      },
+      "values": {
+        "NAME_CHN": "电网受电量",
+        "DESCR": "受电量",
+        "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B"
+      }
+    }
+  ],
+  "findings": [
+    "Identifiers must remain strings; preserve leading zeroes.",
+    "CSV headers use double quotes; data strings use single quotes and include commas/newlines.",
+    "No explicit uniform unit column exists in the four exports.",
+    "422 OBJ_ID=0101 measurement rows name a different TABLE_NAME_ENG; preserve both fields without automatic correction.",
+    "No SG_ORG_DCC_B export is present; source institution names remain unresolved.",
+    "Metadata presence does not establish measurement availability or time coverage."
+  ]
+}

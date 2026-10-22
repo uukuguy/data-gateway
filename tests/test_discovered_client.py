@@ -42,12 +42,10 @@ class DiscoveredClientTests(unittest.TestCase):
 
     def test_placeholder_and_unknown_source_never_become_application_ready(self):
         facts, evidence = self.run_client('config/gateway.example.json', '用电')
-        self.assertEqual(facts['construction_status'], 'ready')
+        self.assertEqual(facts['construction_status'], 'insufficient')
         self.assertFalse(facts['real_application_data_ready'])
-        self.assertTrue(facts['requests'])
-        self.assertTrue(all(r['data_support'] == 'unavailable' for r in facts['requests']))
-        self.assertTrue(all(not r['business_semantics_ready'] for r in facts['requests']))
-        self.assertTrue(all('sum' not in q['statistics'] for q in evidence['arguments']['queries']))
+        self.assertEqual(facts['requests'], [])
+        self.assertNotIn('arguments', evidence)
 
     def test_partial_samples_remain_partial_instead_of_becoming_contract_failure(self):
         with tempfile.TemporaryDirectory() as directory:

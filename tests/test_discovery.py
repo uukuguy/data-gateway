@@ -32,7 +32,7 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_unknown_mapping_does_not_advertise_confirmed_business_use_or_energy_sum(self):
         gateway = Gateway.from_file(ROOT / 'config/gateway.example.json')
-        found = gateway.find_operation_data(kind='timeseries')['data']
+        found = gateway.find_operation_data(kind='timeseries',include_unmapped=True)['data']
         sample = next(d for d in found if d['data_ref'] == 'epri.sample')
         energy = next(d for d in found if d['data_ref'] == 'grid.consumption_energy')
         self.assertFalse(sample['business_semantics_ready'])
@@ -50,7 +50,7 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_discovery_distinguishes_local_requirements_from_bound_source_data(self):
         gateway=Gateway.from_file(ROOT/'config/gateway.epri.json')
-        found=gateway.find_operation_data()
+        found=gateway.find_operation_data(include_unmapped=True)
         sample=next(d for d in found['data'] if d['data_ref']=='epri.sample')
         load=next(d for d in found['data'] if d['data_ref']=='grid.load')
         self.assertEqual(sample['catalog_origin'],'gateway_configuration')

@@ -26,7 +26,7 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
                 async with ClientSession(reader, writer) as session:
                     await session.initialize()
                     listing = await session.list_tools()
-                    self.assertEqual(len(listing.tools), 6)
+                    self.assertEqual(len(listing.tools), 10)
                     for tool in listing.tools:
                         self.assertIsNotNone(tool.outputSchema)
                     found = await session.call_tool('find_operation_data', {'query': '负荷'})

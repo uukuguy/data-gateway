@@ -2,6 +2,14 @@
 
 状态：Python 实现已完成本地 MCP stdio/HTTP 测试，并完成研发网量测的真实 MCP 调用。本文为当前接口依据；实际 schema 见 [mcp-tools.json](api/mcp-tools.json)，运行见 [README](../README.md)。非量测远端服务尚未接入。
 
+## 源侧接入边界（2026-10-22补充）
+
+用户明确数据侧与应用侧维度不强行统一；源侧表、字段、编码、分类和关系原样提供，应用决定其业务用途。只有确定且可全局复用的映射进入网关。原始源访问无需先编制应用指标映射；未接入需求不进入默认真实数据发现，include_unmapped=true仅作诊断。
+
+新增list_source_tables、query_source_metadata、query_source_series、query_source_statistics。四个CSV是数据库元数据导出快照，不是量测文件；字段与检索键按源保留，数据库主键未知时不冒称已知。具体见[源接入设计](数据侧元数据与服务接入设计.md)。
+
+原始序列直接取源，不读写量测缓存；统计使用按月原始采样缓存，支持use/refresh/bypass；元数据快照单独刷新。单位缺失用source_unit_not_provided表示，不将源标签已知与单位未提供混为一谈。
+
 ## 设计范围
 
 统一考虑两份迎峰度夏报告第一部分的全部需求，不按“首轮子集”缩减业务范围。覆盖负荷和电量、历史对比、气象和同热分析原料、供需平衡、新能源、通道与约束、故障灾害、检修风险、需求响应、项目投产及预测情景输入。快速贯通通过轻量实现达成。
@@ -20,6 +28,10 @@
 
 | 工具族 | 语义与覆盖 |
 |---|---|
+| list_source_tables | 实际源表、原字段、记录数、检索键与快照版本 |
+| query_source_metadata | 按源表、原字段条件及关键词检索/分页，不转换业务分类 |
+| query_source_series | 按明确源对象/指标键直接访问真实服务，保留源定义和单位缺口 |
+| query_source_statistics | 同一源键下的通用统计与月度采样缓存，不预置业务归并 |
 | find_operation_data | 按对象和指标发现数据，解释定义、单位、来源、支持操作及已知可得性 |
 | get_operation_series | 查询已登记指标的原始序列；保留取数粒度和质量标记 |
 | get_operation_statistics | queries列表组织多对象、多时段；期间/小时/日/月多统计量及汇总，支持有界缓存与刷新 |

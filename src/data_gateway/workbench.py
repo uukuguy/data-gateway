@@ -22,11 +22,13 @@ def write_json(path, value):
     temporary.replace(path)
 
 
-async def discover(config, url, query=''):
+async def discover(config, url, query='', refresh=False):
     async with connect(config, url) as session:
         client = LocalMCPClient(session)
         result = await client.discover(query)
-        return {'tools': result['tools']['tools'], 'data': result['data'].get('structuredContent'),
+        names = {t['name'] for t in result['tools']['tools']}
+        source_tables = await client.request('tools/call', {'name':'list_source_tables','arguments':{'refresh':refresh}}) if 'list_source_tables' in names else None
+        return {'tools': result['tools']['tools'], 'source_tables': source_tables.get('structuredContent') if source_tables else None, 'data': result['data'].get('structuredContent'),
                 'isError': result['data'].get('isError', False)}
 
 

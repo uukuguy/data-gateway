@@ -330,5 +330,10 @@
       "service_group": "sh.BDP.epria.v2.DevMeasureHis",
       "method": "BusbarDevMeasure"
     }
-  ]
+  ],
+  "source_metadata": {
+    "directory": "../data/metadata-20261022",
+    "encoding": "gb18030",
+    "dialect": "sql_export"
+  }
 }

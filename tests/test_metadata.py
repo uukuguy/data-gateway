@@ -124,6 +124,13 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertEqual(json.loads(completed.stdout)['imported'], 1)
 
+    def test_moving_configuration_preserves_source_metadata_location(self):
+        module=self.module();raw=json.loads(self.base.read_text());raw['source_metadata']={'directory':'source-exports'};self.base.write_text(json.dumps(raw))
+        output=self.root/'deployment'/'nested'/'gateway.json'
+        module.import_dictionary(self.base,self.dictionary(),output)
+        imported=json.loads(output.read_text())
+        self.assertEqual(Path(imported['source_metadata']['directory']),(self.root/'source-exports').resolve())
+
 
 if __name__ == '__main__':
     unittest.main()

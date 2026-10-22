@@ -86,6 +86,8 @@ def import_dictionary(base, dictionary, output):
         raise ValueError('CSV contains no data rows')
     # Preserve existing local data references when deployment output moves.
     if output.parent != base.parent:
+        if raw.get('source_metadata'):
+            raw['source_metadata']['directory'] = str((base.parent / raw['source_metadata']['directory']).resolve())
         for dataset in merged.values():
             if dataset.get('backend') == 'local':
                 dataset['path'] = str((base.parent / dataset['path']).resolve())
