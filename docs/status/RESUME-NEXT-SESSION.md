@@ -1,11 +1,19 @@
 # Live Session Checkpoint
 
-> Updated: 2026-10-22 16:01。**Session remains active — not a final handoff.**
+> Updated: 2026-10-22 16:08。**Session remains active — not a final handoff.**
+
+## 当前补充
+
+- 用户指出发现入口难用、需求占位目录易误解；已改自动加载、中文搜索/建议、类型/状态筛选及可点选条目，明示1项配置来源/31项待接入需求。
+- MCP目录新增catalog_origin、entry_role及upstream_catalog_discovered=false；未映射查询明确source_request_attempted=false，不代表上游无数据。
+- 用户将解决映射元数据；docs/编码业务指向核查.md保存已知对象类别与低置信候选，不将推测写成正式映射。
+- DataAccess只读ls本次返回方法签名，仍缺参数语义与元数据契约；没有调用其数据查询方法。
+- 本轮110项回归及目录浏览器验证通过。
 
 ## 当前交付
 
-- 实现提交d3adbc3；验收证据与状态随本次文档提交入库，均未推送。
-- 后台独立进程：MCP PID72477，工作台PID72478；运行信息tmp/workbench-services.json，日志tmp/mcp-service.log及tmp/workbench-service.log。恢复时重新确认，不假定PID持续有效。
+- 实现提交d3adbc3；验收证据与状态提交1312c73，均未推送。提交后的日志和本检查点留在工作区。
+- 后台独立进程：MCP PID45687，工作台PID72478；运行信息tmp/workbench-services.json，日志tmp/mcp-service.log及tmp/workbench-service.log。恢复时重新确认，不假定PID持续有效。
 
 - 用户授权持续构建整个网关与人工验证工作台，不再逐步等待确认。
 - Project route: managed；docs/WORKLIST.md为唯一工作清单。P02 complete；P04技术工作台切片完成，正式业务映射/capstone/目标环境验收仍active；P01元数据暂缓。

@@ -68,7 +68,9 @@ class Catalog:
 
     def describe(self, dataset):
         operations = ['series', 'statistics'] if dataset.kind == 'timeseries' else [dataset.kind]
-        return {'data_ref': dataset.id, 'kind': dataset.kind, 'object_name': dataset.object_name,
+        return {'data_ref': dataset.id, 'kind': dataset.kind,
+                'catalog_origin': 'gateway_configuration',
+                'entry_role': 'unmapped_requirement' if dataset.backend == 'unavailable' else 'source_binding', 'object_name': dataset.object_name,
                 'indicator': dataset.indicator, 'definition': dataset.definition, 'unit': dataset.unit,
                 'template_ref': dataset.template_ref, 'metadata_source': dataset.metadata_source, 'data_revision': dataset.data_revision,
                 'value_kind': dataset.value_kind, 'semantics_confirmed': dataset.semantics_confirmed,

@@ -47,3 +47,15 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(sample['display_step_minutes'],15)
         self.assertEqual(sample['query_capabilities']['series']['step_minutes'],15)
         self.assertEqual(sample['query_capabilities']['statistics']['input_step_minutes'],1)
+
+    def test_discovery_distinguishes_local_requirements_from_bound_source_data(self):
+        gateway=Gateway.from_file(ROOT/'config/gateway.epri.json')
+        found=gateway.find_operation_data()
+        sample=next(d for d in found['data'] if d['data_ref']=='epri.sample')
+        load=next(d for d in found['data'] if d['data_ref']=='grid.load')
+        self.assertEqual(sample['catalog_origin'],'gateway_configuration')
+        self.assertEqual(sample['entry_role'],'source_binding')
+        self.assertEqual(load['entry_role'],'unmapped_requirement')
+        self.assertFalse(found['calculation']['upstream_catalog_discovered'])
+        missing=gateway.get_operation_series('grid.load','2026-06-01T00:00:00+08:00','2026-06-02T00:00:00+08:00')
+        self.assertFalse(missing['provenance']['source_request_attempted'])

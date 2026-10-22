@@ -76,3 +76,5 @@
 - ../superpowers/plans/2026-10-22-online-manual-workbench.md：真实源人工工作台实施与验证计划。
 - ../MCP工作台人工验收.md：启动、人工查询、模型分析、验收和证据操作说明。
 - ../validation/online-workbench-2026-10-22/report.md：整夏真实源、三次真实模型、人工操作及109项回归证据。
+
+- ../编码业务指向核查.md：文档已知对象类别、低置信指标候选、用户负责元数据映射及目录边界。

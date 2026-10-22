@@ -32,7 +32,8 @@ class Gateway:
                    if (kind is None or d.kind == kind) and
                    all(token in ' '.join([d.id, d.object_name, d.indicator, d.definition, *d.aliases]).lower() for token in tokens)]
         return result('ok' if matches else 'unavailable', matches,
-                      [] if matches else [gap('metric_not_mapped', 'No catalog match; use a shorter object or indicator name')])
+                      [] if matches else [gap('metric_not_mapped', 'No catalog match; use a shorter object or indicator name')],
+                      calculation={'operation': 'catalog_discovery', 'scope': 'gateway_configuration', 'upstream_catalog_discovered': False})
 
     def _dataset(self, data_ref):
         dataset = self.catalog.datasets.get(data_ref)
@@ -40,8 +41,12 @@ class Gateway:
             return None, result('unavailable', gaps=[gap('metric_not_mapped', 'No configured dataset for this data_ref', data_ref)])
         if dataset.kind != 'timeseries':
             raise ValueError('data_ref is not a timeseries')
-        if dataset.backend == 'unavailable' or (dataset.backend == 'measurement' and self.catalog.settings.measurement.mode == 'disabled'):
-            return None, result('unavailable', gaps=[gap('source_not_connected', 'Data source is not connected', data_ref)])
+        if dataset.backend == 'unavailable':
+            return None, result('unavailable', gaps=[gap('source_not_connected', 'No data-side mapping configured; no remote query was attempted', data_ref)],
+                                provenance={'data_ref': data_ref, 'source_request_attempted': False})
+        if dataset.backend == 'measurement' and self.catalog.settings.measurement.mode == 'disabled':
+            return None, result('unavailable', gaps=[gap('source_not_connected', 'Measurement access is disabled in gateway configuration', data_ref)],
+                                provenance={'data_ref': data_ref, 'source_request_attempted': False})
         return dataset, None
 
     def _chunks(self, dataset, start, end, timeout=None):

@@ -1,9 +1,11 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MCP 分析验证工作台</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23183e64'/%3E%3Cpath d='M7 22L13 13L19 18L25 8' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
-<style>*{box-sizing:border-box}body{margin:0;background:#edf1f6;color:#172d46;font:16px/1.6 system-ui,sans-serif}main{max-width:1080px;margin:40px auto;padding:24px}h1{font-size:30px;margin:0}small{color:#51667c}section{background:white;border:1px solid #d8e1eb;border-radius:14px;padding:24px;margin:20px 0}label{display:block;margin:14px 0 6px;font-weight:600}textarea,input,select,button{font:inherit;border-radius:7px;border:1px solid #a8b8c9;padding:10px;max-width:100%}textarea,input{width:100%}textarea{min-height:120px}#json{font:13px/1.6 monospace;min-height:320px}button{cursor:pointer;background:#183e64;color:white;margin:8px 8px 0 0;min-height:44px}button:disabled{opacity:.5;cursor:wait}.row{display:flex;gap:16px;flex-wrap:wrap}.row>div{flex:1;min-width:180px}input[type=checkbox]{width:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#075a9d}summary{cursor:pointer;padding:12px 0}:focus-visible{outline:3px solid #d18322;outline-offset:3px}@media(max-width:600px){main{margin:0;padding:16px}section{padding:16px}h1{font-size:25px}}.progress-head{display:flex;align-items:center;gap:12px}.spinner{width:20px;height:20px;border:3px solid #d8e1eb;border-top-color:#183e64;border-radius:50%;animation:spin 1s linear infinite;flex-shrink:0}.progress-meta{display:flex;flex-wrap:wrap;gap:12px;color:#51667c;margin:12px 0}.steps{display:flex;gap:8px;flex-wrap:wrap;padding:0;list-style:none}.steps li{padding:5px 12px;border-radius:20px;background:#edf1f6}.steps li.active{background:#183e64;color:white}.steps li.done{background:#deeee9;color:#225744}#activity-log{max-height:240px;overflow:auto;padding-left:22px}#activity-log li{padding:4px 0}#activity-log time{color:#51667c;margin-right:10px}#progress-note{color:#51667c}#run-error{color:#a52c2c;white-space:pre-wrap;overflow-wrap:anywhere}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}[hidden]{display:none!important}nav{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}nav a{padding:8px 14px;background:#fff;border:1px solid #a8b8c9;border-radius:8px;text-decoration:none}h2{font-size:23px}h3{font-size:18px}.hint{color:#51667c}.badge{display:inline-block;background:#edf1f6;border-radius:6px;padding:4px 10px;margin-right:8px}#manual-arguments{font:14px/1.6 monospace;min-height:240px}#manual-response,#dataset-info,#tool-schema{max-height:440px;overflow:auto}#history-list{list-style:none;padding:0}#history-list li{border-bottom:1px solid #d8e1eb;padding:14px 0;overflow-wrap:anywhere}#history-list button{background:#fff;color:#183e64;text-align:left}#review-notes{min-height:90px}.links{display:flex;gap:16px;flex-wrap:wrap}section{scroll-margin-top:20px}button.secondary{background:#fff;color:#183e64}button.danger{background:#8f2727}textarea:focus,input:focus,select:focus{border-color:#075a9d}code{overflow-wrap:anywhere}#manual-status{font-weight:600}select{min-height:44px}a{overflow-wrap:anywhere}pre{font-size:13px}#review-section{border-left:4px solid #183e64}</style>
+<style>*{box-sizing:border-box}body{margin:0;background:#edf1f6;color:#172d46;font:16px/1.6 system-ui,sans-serif}main{max-width:1080px;margin:40px auto;padding:24px}h1{font-size:30px;margin:0}small{color:#51667c}section{background:white;border:1px solid #d8e1eb;border-radius:14px;padding:24px;margin:20px 0}label{display:block;margin:14px 0 6px;font-weight:600}textarea,input,select,button{font:inherit;border-radius:7px;border:1px solid #a8b8c9;padding:10px;max-width:100%}textarea,input{width:100%}textarea{min-height:120px}#json{font:13px/1.6 monospace;min-height:320px}button{cursor:pointer;background:#183e64;color:white;margin:8px 8px 0 0;min-height:44px}button:disabled{opacity:.5;cursor:wait}.row{display:flex;gap:16px;flex-wrap:wrap}.row>div{flex:1;min-width:180px}input[type=checkbox]{width:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#075a9d}summary{cursor:pointer;padding:12px 0}:focus-visible{outline:3px solid #d18322;outline-offset:3px}@media(max-width:600px){main{margin:0;padding:16px}section{padding:16px}h1{font-size:25px}}.progress-head{display:flex;align-items:center;gap:12px}.spinner{width:20px;height:20px;border:3px solid #d8e1eb;border-top-color:#183e64;border-radius:50%;animation:spin 1s linear infinite;flex-shrink:0}.progress-meta{display:flex;flex-wrap:wrap;gap:12px;color:#51667c;margin:12px 0}.steps{display:flex;gap:8px;flex-wrap:wrap;padding:0;list-style:none}.steps li{padding:5px 12px;border-radius:20px;background:#edf1f6}.steps li.active{background:#183e64;color:white}.steps li.done{background:#deeee9;color:#225744}#activity-log{max-height:240px;overflow:auto;padding-left:22px}#activity-log li{padding:4px 0}#activity-log time{color:#51667c;margin-right:10px}#progress-note{color:#51667c}#run-error{color:#a52c2c;white-space:pre-wrap;overflow-wrap:anywhere}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}[hidden]{display:none!important}nav{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}nav a{padding:8px 14px;background:#fff;border:1px solid #a8b8c9;border-radius:8px;text-decoration:none}h2{font-size:23px}h3{font-size:18px}.hint{color:#51667c}.badge{display:inline-block;background:#edf1f6;border-radius:6px;padding:4px 10px;margin-right:8px}#manual-arguments{font:14px/1.6 monospace;min-height:240px}#manual-response,#dataset-info,#tool-schema{max-height:440px;overflow:auto}#history-list{list-style:none;padding:0}#history-list li{border-bottom:1px solid #d8e1eb;padding:14px 0;overflow-wrap:anywhere}#history-list button{background:#fff;color:#183e64;text-align:left}#review-notes{min-height:90px}.links{display:flex;gap:16px;flex-wrap:wrap}section{scroll-margin-top:20px}button.secondary{background:#fff;color:#183e64}button.danger{background:#8f2727}textarea:focus,input:focus,select:focus{border-color:#075a9d}code{overflow-wrap:anywhere}#manual-status{font-weight:600}select{min-height:44px}a{overflow-wrap:anywhere}pre{font-size:13px}#review-section{border-left:4px solid #183e64}#catalog-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px}#catalog-results button{margin:0;background:#f5f8fc;color:#172d46;border:1px solid #b6c7d7;text-align:left;overflow-wrap:anywhere;white-space:normal}#catalog-results strong,#catalog-results span{display:block}#catalog-results span{font-size:14px;font-weight:400}#catalog-results button[aria-pressed=true]{border:2px solid #183e64;background:#eaf1f9}</style>
 <main><small>DATA GATEWAY · LOCAL VALIDATION</small><h1>MCP 分析验证工作台</h1><p>填写问题与交付要求。模型自主发现 MCP 数据能力、执行请求、分析并生成文档。</p><p id="model">读取模型配置…</p>
 <nav aria-label="工作台导航"><a href="#manual">人工 MCP 测试</a><a href="#analysis">模型分析</a><a href="#history">历史与验收</a></nav>
 <section id="manual"><h2>人工 MCP 测试</h2><p>先发现工具与数据，再按需调用。此处不调用模型，可直接核对真实请求、源数据状态和证据。</p><p id="connection-status" role="status">尚未检查 MCP 连接。发现成功只证明网关可访问，源数据状态以实际查询为准。</p>
-<div class="row"><div><label for="discovery-query">发现关键词</label><input id="discovery-query" placeholder="留空列出所有已登记数据"></div><div><button id="discover">发现工具与数据</button><button id="sample" class="secondary">填入已验证历史样本</button></div></div>
+<div class="row"><div><label for="discovery-query">搜索对象或指标（可不填）</label><input id="discovery-query" list="catalog-suggestions" aria-describedby="catalog-help" placeholder="例如：用电量、负荷、检修"><datalist id="catalog-suggestions"></datalist></div><div><button id="discover">刷新数据目录</button><button id="sample" class="secondary">填入已验证历史样本</button></div></div>
+<p id="catalog-help" class="hint">打开页面即加载当前网关目录，可直接点选下方条目。已配置来源与待接入需求分开标注；此目录尚不是研发平台完整数据字典。</p>
+<div class="row"><div><label for="catalog-kind">数据类型</label><select id="catalog-kind"><option value="all">全部类型</option><option value="timeseries">时序与统计</option><option value="records">事件与业务记录</option><option value="snapshot">网络快照</option><option value="documents">文档资料</option></select></div><div><label for="catalog-state">接入状态</label><select id="catalog-state"><option value="all">全部条目</option><option value="configured">已配置来源</option><option value="unmapped">待接入需求</option></select></div></div><p id="catalog-count" role="status" aria-live="polite">正在加载数据目录…</p><div id="catalog-results"></div><button id="catalog-more" class="secondary" hidden>展开全部匹配条目</button><button id="clear-catalog" class="secondary">清除筛选</button>
 <p id="manual-error" role="alert" tabindex="-1"></p><label for="dataset">已发现的数据</label><select id="dataset"><option value="">请先发现数据</option></select><details><summary>对象、口径、单位与接入状态</summary><pre id="dataset-info">尚未发现数据</pre></details>
 <label for="manual-tool">MCP 工具</label><select id="manual-tool"><option value="">请先发现工具</option></select>
 <div class="row"><div><label for="query-start">开始时间（含时区）</label><input id="query-start" value="2021-01-05T00:00:00+08:00"></div><div><label for="query-end">结束时间（不包含）</label><input id="query-end" value="2021-01-05T01:15:00+08:00"></div><div><label for="cache-mode">统计缓存策略</label><select id="cache-mode"><option value="use">使用缓存，补取缺口</option><option value="refresh">刷新涉及月份</option><option value="bypass">绕过缓存</option></select></div></div>
@@ -61,17 +63,38 @@ set(defaults);guard(load);guard(async()=>{const c=await(await api('/api/config')
 let discoveredTools=[], discoveredData=[], reviewId=null, historyPoll=null;
 function link(parent,url,label){const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener';parent.append(a)}
 async function manualGuard(fn){$('manual-error').textContent='';try{await fn()}catch(e){$('manual-error').textContent=e.message;$('manual-error').focus()}}
+let catalogExpanded=false;
+const kindLabels={timeseries:'时序与统计',records:'事件与业务记录',snapshot:'网络快照',documents:'文档资料'};
+function configured(d){return d.availability!=='not_connected'}
+function chooseDataset(ref){
+ $('dataset').value=ref;
+ const d=dataset();if(d){const tool={timeseries:'get_operation_statistics',records:'query_operation_records',snapshot:'get_network_snapshot',documents:'search_operation_documents'}[d.kind];if(discoveredTools.some(t=>t.name===tool))$('manual-tool').value=tool}
+ fillArguments();document.querySelectorAll('#catalog-results button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ref===ref)));
+}
+function renderCatalog(){
+ const tokens=$('discovery-query').value.trim().toLowerCase().split(/\s+/).filter(Boolean),kind=$('catalog-kind').value,state=$('catalog-state').value;
+ const matches=discoveredData.filter(d=>(kind==='all'||d.kind===kind)&&(state==='all'||(state==='configured'?configured(d):!configured(d)))&&tokens.every(s=>[d.object_name,d.indicator,d.definition,d.data_ref].join(' ').toLowerCase().includes(s)));
+ const old=$('dataset').value;
+ $('dataset').replaceChildren(new Option('请选择目录条目',''),...matches.map(d=>new Option(d.indicator+' · '+d.object_name+' · '+(configured(d)?'已配置来源':'待接入需求'),d.data_ref)));
+ if(matches.some(d=>d.data_ref===old))$('dataset').value=old;
+ const count=discoveredData.filter(configured).length;
+ $('catalog-count').textContent='当前目录 '+discoveredData.length+' 项：已配置来源 '+count+' 项，待接入需求 '+(discoveredData.length-count)+' 项；本次匹配 '+matches.length+' 项。';
+ $('catalog-results').replaceChildren(...(catalogExpanded?matches:matches.slice(0,6)).map(d=>{
+  const b=document.createElement('button');b.type='button';b.dataset.ref=d.data_ref;b.setAttribute('aria-pressed',String(d.data_ref===old));const h=document.createElement('strong');h.textContent=d.indicator;const name=document.createElement('span');name.textContent=d.object_name;const meta=document.createElement('span');meta.textContent=kindLabels[d.kind]+' · '+(configured(d)?'已配置来源，需查询验证':'待接入需求，尚未关联数据源')+' · '+(d.business_semantics_ready?'语义已确认':'语义待核准');b.append(h,name,meta);b.onclick=()=>chooseDataset(d.data_ref);return b;
+ }));
+ if(!matches.length)$('catalog-results').textContent='没有匹配条目。可清除筛选浏览全部目录；这不代表研发平台没有此数据。';
+ $('catalog-more').hidden=catalogExpanded||matches.length<=6;
+}
 async function discoverData(){
- $('discover').disabled=true;$('connection-status').textContent='正在通过标准 MCP 发现工具与数据…';
- try{const data=await(await api('/api/mcp/discover',{query:$('discovery-query').value})).json();
+ $('discover').disabled=true;$('sample').disabled=true;$('connection-status').textContent='正在通过标准 MCP 加载工具和当前网关目录…';
+ try{const data=await(await api('/api/mcp/discover',{query:''})).json();
  discoveredTools=data.tools;discoveredData=Array.isArray(data.data?.data)?data.data.data:[];
- $('manual-tool').replaceChildren(...discoveredTools.map(t=>new Option(t.name,t.name)));
- $('dataset').replaceChildren(new Option('请选择数据',''),...discoveredData.map(d=>new Option(d.object_name+' · '+d.indicator+' · '+d.data_ref+' · '+(d.business_semantics_ready?'语义已确认':'语义待核准'),d.data_ref)));
- $('connection-status').textContent='MCP发现成功：'+discoveredTools.length+'个工具，'+discoveredData.length+'项数据。目录登记不等于源端有数。';
- if(discoveredData.length)$('dataset').value=discoveredData[0].data_ref;
- if(discoveredTools.some(t=>t.name==='get_operation_series'))$('manual-tool').value='get_operation_series';
- fillArguments();
- }catch(e){$('connection-status').textContent='MCP发现失败，请核对网关进程、配置或网络。';throw e}finally{$('discover').disabled=false}
+ const previousTool=$('manual-tool').value;$('manual-tool').replaceChildren(...discoveredTools.map(t=>new Option(t.name,t.name)));
+ if(discoveredTools.some(t=>t.name===previousTool))$('manual-tool').value=previousTool;
+ $('catalog-suggestions').replaceChildren(...[...new Set(discoveredData.map(d=>d.indicator))].map(s=>new Option(s)));
+ $('connection-status').textContent='MCP连接正常，已加载 '+discoveredTools.length+' 个工具。目录来自网关配置，未自动扫描研发平台数据字典。';
+ renderCatalog();
+ }catch(e){$('connection-status').textContent='目录加载失败，请重试；不能据此判断研发平台无数据。';$('catalog-count').textContent='目录暂不可用';throw e}finally{$('discover').disabled=false;$('sample').disabled=false}
 }
 function dataset(){return discoveredData.find(d=>d.data_ref===$('dataset').value)}
 function fillArguments(){
@@ -89,12 +112,14 @@ function fillArguments(){
 }
 $('discover').onclick=()=>manualGuard(discoverData);
 $('sample').onclick=()=>manualGuard(async()=>{
- $('discovery-query').value='epri.sample';await discoverData();
+ $('discovery-query').value='';$('catalog-kind').value='all';$('catalog-state').value='all';catalogExpanded=false;await discoverData();
  if(!discoveredData.some(d=>d.data_ref==='epri.sample'))throw Error('当前MCP未登记历史样本epri.sample。请使用实际发现的数据。');
  $('dataset').value='epri.sample';$('manual-tool').value='get_operation_statistics';$('query-start').value='2021-01-05T00:00:00+08:00';$('query-end').value='2021-01-05T01:15:00+08:00';fillArguments();
  $('question').value='请通过MCP发现epri.sample，分析2021年1月5日00:00至01:15（北京时间，右端不包含）的真实历史样本，列出最大值、最小值、均值与有效点数，绘制数据图表。对象、指标和单位若未核准，必须明确说明，不将样本称为全国负荷或电量。';
 });
-for(const id of ['dataset','manual-tool','cache-mode'])$(id).onchange=fillArguments;
+$('dataset').onchange=()=>chooseDataset($('dataset').value);for(const id of ['manual-tool','cache-mode'])$(id).onchange=fillArguments;
+$('discovery-query').oninput=()=>{catalogExpanded=false;renderCatalog()};for(const id of ['catalog-kind','catalog-state'])$(id).onchange=()=>{catalogExpanded=false;renderCatalog()};
+$('clear-catalog').onclick=()=>{$('discovery-query').value='';$('catalog-kind').value='all';$('catalog-state').value='all';catalogExpanded=false;renderCatalog()};$('catalog-more').onclick=()=>{catalogExpanded=true;renderCatalog()};
 $('fill-arguments').onclick=fillArguments;
 $('export-arguments').onclick=()=>manualGuard(()=>download(JSON.stringify(JSON.parse($('manual-arguments').value),null,2),($('manual-tool').value||'mcp')+'-arguments.json'));
 function showManual(response,state){
@@ -142,6 +167,6 @@ async function loadHistory(){
 $('refresh-history').onclick=()=>guard(loadHistory);
 $('save-review').onclick=()=>guard(async()=>{if(!reviewId)throw Error('请先选择运行记录');await api('/api/runs/'+reviewId+'/review',{verdict:$('review-verdict').value,notes:$('review-notes').value});$('review-message').textContent='人工验收意见已保存';await loadHistory()});
 $('cancel-run').onclick=()=>guard(async()=>{if(currentModelId){await api('/api/runs/'+currentModelId+'/cancel',{});await openRun(currentModelId);await loadHistory()}});
-guard(loadHistory);const previousRun=localStorage.getItem('gateway-active-run');if(previousRun)guard(()=>openRun(previousRun));
+manualGuard(discoverData);guard(loadHistory);const previousRun=localStorage.getItem('gateway-active-run');if(previousRun)guard(()=>openRun(previousRun));
 
 </script></html>
