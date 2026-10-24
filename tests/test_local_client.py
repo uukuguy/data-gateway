@@ -17,7 +17,8 @@ class LocalClientTests(unittest.TestCase):
                 'discover', '--query', '负荷'], capture_output=True, text=True, timeout=30)
             self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
             discovered = json.loads(output.read_text())
-            self.assertEqual(len(discovered['tools']['tools']), 10)
+            self.assertEqual(len(discovered['tools']['tools']), 9)
+            self.assertNotIn('discover_measurement_services',{t['name'] for t in discovered['tools']['tools']})
             self.assertEqual(discovered['data']['structuredContent']['data'][0]['data_ref'], 'demo.load')
             events = [json.loads(line) for line in trace.read_text().splitlines()]
             self.assertEqual([e['method'] for e in events], ['tools/list', 'tools/call'])

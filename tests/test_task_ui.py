@@ -24,6 +24,47 @@ class TaskUITests(unittest.TestCase):
                 self.assertEqual(client.post('/api/runs',json={'question':'测试','requirements':{}},headers={'origin':'https://other.example'}).status_code,403)
                 self.assertEqual(client.get('/runs/not-a-run/report.html').status_code,404)
 
+    def test_config_identifies_actual_mcp_endpoint_and_stdio(self):
+        from data_gateway.task_ui import create_task_app
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            for url in [None,'http://gateway.example:8000/mcp']:
+                app=create_task_app(ROOT/'examples/synthetic/gateway.json',url,root/'runs',root/'presets')
+                with TestClient(app) as client:
+                    info=client.get('/api/config').json()['gateway']
+                    self.assertEqual(info['url'],url)
+                    self.assertEqual(info['transport'],'streamable-http' if url else 'stdio')
+                    self.assertEqual(info['config'],None if url else 'gateway.json')
+
+    def test_http_config_advertises_network_host_and_public_override(self):
+        from unittest.mock import patch
+        from data_gateway.task_ui import create_task_app
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            app=create_task_app(ROOT/'examples/synthetic/gateway.json','http://gateway:8000/mcp',root/'runs',root/'presets')
+            with patch.dict('os.environ',{'DATA_GATEWAY_PUBLIC_URL':'','DATA_GATEWAY_PUBLIC_PORT':'18001'}):
+                with TestClient(app,base_url='http://192.0.2.4:8787') as client:
+                    info=client.get('/api/config').json()['gateway']
+                    self.assertEqual(info['url'],'http://192.0.2.4:18001/mcp')
+                    self.assertEqual(info['connection_url'],'http://gateway:8000/mcp')
+            with patch.dict('os.environ',{'DATA_GATEWAY_PUBLIC_URL':'https://grid.example/mcp'}):
+                with TestClient(app) as client:
+                    self.assertEqual(client.get('/api/config').json()['gateway']['url'],'https://grid.example/mcp')
+
+    def test_workbench_cases_are_durable_and_validate_shape(self):
+        from data_gateway.task_ui import create_task_app
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            def app():return create_task_app(ROOT/'examples/synthetic/gateway.json',None,root/'runs',root/'presets')
+            with TestClient(app()) as client:
+                self.assertIn('语义目录',client.get('/').text)
+                self.assertEqual(client.get('/analysis').status_code,200)
+                saved=client.post('/api/mcp/cases',json={'name':'目录检查','tool':'find_operation_data','arguments':{}})
+                self.assertEqual(saved.status_code,200)
+                self.assertEqual(client.post('/api/mcp/cases',json={'name':'bad','tool':'x','arguments':[]}).status_code,400)
+            with TestClient(app()) as client:
+                self.assertEqual(client.get('/api/mcp/cases').json()['cases'][0]['name'],'目录检查')
+
     def test_manual_mcp_call_history_review_and_download_survive_restart(self):
         from data_gateway.task_ui import create_task_app
         with tempfile.TemporaryDirectory() as directory:

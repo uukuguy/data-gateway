@@ -1,0 +1,83 @@
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from data_gateway.database.backend import DatabaseBackend
+from data_gateway.database.drivers import SQLiteDriver
+from data_gateway.contracts import DatabaseSeriesMapping
+from data_gateway.object_metrics import ObjectMetrics
+
+class ObjectMetricTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);p=Path(tmp.name)/'db'
+        with sqlite3.connect(p) as c:
+            c.executescript('''
+            CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY,NAME TEXT);
+            INSERT INTO SG_CON_PWRGRID_B VALUES('01','测试电网');
+            CREATE TABLE SG_SYS_MEAS_B(OBJ_ID TEXT,MEAS_ID TEXT,TABLE_NAME_ENG TEXT,MEAS_TYPE INTEGER,NAME_CHN TEXT,DESCR TEXT,PRIMARY KEY(OBJ_ID,MEAS_ID));
+            INSERT INTO SG_SYS_MEAS_B VALUES('0101','P','SG_CON_PWRGRID_B',2001,'发电有功','发电有功'),('0101','OLD','SG_CON_PWRGRID_B',2001,'旧指标（作废）','已作废');
+            CREATE TABLE SG_DIC_MEASTYPE(CODE INTEGER PRIMARY KEY,DIMENSION TEXT);
+            INSERT INTO SG_DIC_MEASTYPE VALUES(2001,'MW');
+            ''')
+        b=DatabaseBackend(SQLiteDriver(p),source_id='fixture',schemas=['main'])
+        mapping=DatabaseSeriesMapping(id='grid',object_table='main.SG_CON_PWRGRID_B',object_type='0101',table_pattern='main.H_{year}',value_column='V',sample_seconds=60,bucket_seconds=60)
+        self.calls=[]
+        self.gateway=SimpleNamespace(metadata_database=b,database=b,catalog=SimpleNamespace(settings=SimpleNamespace(database_series=[mapping])),query_database_series=lambda **kw:self.calls.append(kw) or {'status':'ok'})
+        self.service=ObjectMetrics(self.gateway,schema='main')
+        self.ref={'source_instance':'fixture','object_type':'grid','object_id':'01'}
+
+    def test_units_routes_and_obsolete_definitions(self):
+        metrics=self.service.list(self.ref)['metrics'];by={m['measurement_id']:m for m in metrics}
+        self.assertEqual(by['P']['unit'],'MW');self.assertEqual(len(by['P']['query_options']),1)
+        self.assertEqual(by['OLD']['query_options'],[])
+        self.assertFalse(by['P']['window_data_verified'])
+
+    def test_metric_search_by_business_label_and_exact_code(self):
+        found=self.service.list(self.ref,query='发电')
+        self.assertEqual([m['measurement_id'] for m in found['metrics']],['P'])
+        self.assertEqual(self.service.list(self.ref,measurement_id='P',query='旧')['metrics'],[])
+        self.assertEqual(self.service.list(self.ref,query="' OR 1=1 --")['metrics'],[])
+
+    def test_query_uses_discovered_identity_not_table_arguments(self):
+        ref=next(m for m in self.service.list(self.ref)['metrics'] if m['measurement_id']=='P')['query_options'][0]['metric_ref']
+        self.service.query(ref,'2025-01-01T00:00:00+08:00','2025-01-01T00:01:00+08:00')
+        self.assertEqual(self.calls[0]['object_id'],'01');self.assertEqual(self.calls[0]['measurement_id'],'P')
+
+    def test_changed_mapping_and_foreign_object_rejected(self):
+        ref=next(m for m in self.service.list(self.ref)['metrics'] if m['measurement_id']=='P')['query_options'][0]['metric_ref']
+        self.gateway.catalog.settings.database_series=[]
+        with self.assertRaises(ValueError):self.service.query(ref,'x','y')
+        with self.assertRaises(ValueError):self.service.list({**self.ref,'source_instance':'other'})
+
+    def test_discovery_exposes_partition_years_without_claiming_object_records(self):
+        with sqlite3.connect(self.gateway.database.driver.data_path) as c:
+            c.execute('CREATE TABLE H_2025(ID TEXT PRIMARY KEY)')
+        metrics=self.service.list(self.ref)['metrics']
+        option=next(m for m in metrics if m['measurement_id']=='P')['query_options'][0]
+        self.assertEqual(option['available_partition_years'],[2025])
+        self.assertFalse(option['object_records_verified'])
+
+    def test_storage_metric_identity_does_not_require_redundant_table_name(self):
+        with sqlite3.connect(self.gateway.database.driver.data_path) as c:
+            c.executescript('''
+            CREATE TABLE SG_CON_ESUNIT_B(ID TEXT PRIMARY KEY,NAME TEXT);
+            INSERT INTO SG_CON_ESUNIT_B VALUES('e','储能单元');
+            CREATE TABLE SG_META_OBJECT(CODE TEXT PRIMARY KEY,NAME_ENG TEXT,EFFECT_FLAG TEXT);
+            INSERT INTO SG_META_OBJECT VALUES('0160','ESUNIT','Y');
+            INSERT INTO SG_SYS_MEAS_B VALUES('0160','SOC',NULL,2001,'荷电状态','测试');
+            ''')
+        mapping=self.gateway.catalog.settings.database_series[0].model_copy(update={
+            'id':'storage','object_table':'main.SG_CON_ESUNIT_B','object_type':'0160'})
+        self.gateway.catalog.settings.database_series=[mapping]
+        metrics=self.service.list({'source_instance':'fixture','object_type':'storage_unit','object_id':'e'})['metrics']
+        self.assertEqual(metrics[0]['measurement_id'],'SOC')
+        self.assertEqual(metrics[0]['query_options'][0]['metric_ref']['measurement_object_type'],'0160')
+        response=self.service.query(metrics[0]['query_options'][0]['metric_ref'],'2024-03-04T09:00:00+08:00','2024-03-04T09:01:00+08:00')
+        self.assertEqual(response['status'],'partial')
+        self.assertIn('storage_measurement_scale_unverified',[g['reason'] for g in response['gaps']])
+        with sqlite3.connect(self.gateway.database.driver.data_path) as c:
+            c.execute("UPDATE SG_META_OBJECT SET NAME_ENG='OTHER'")
+        from data_gateway.measurement import SourceError
+        with self.assertRaises(SourceError):self.service.list({'source_instance':'fixture','object_type':'storage_unit','object_id':'e'})

@@ -28,7 +28,8 @@ async def discover(config, url, query='', refresh=False):
         result = await client.discover(query)
         names = {t['name'] for t in result['tools']['tools']}
         source_tables = await client.request('tools/call', {'name':'list_source_tables','arguments':{'refresh':refresh}}) if 'list_source_tables' in names else None
-        return {'tools': result['tools']['tools'], 'source_tables': source_tables.get('structuredContent') if source_tables else None, 'data': result['data'].get('structuredContent'),
+        capabilities=await client.request('tools/call',{'name':'discover_data_capabilities','arguments':{}}) if 'discover_data_capabilities' in names else None
+        return {'capabilities':capabilities.get('structuredContent') if capabilities else None, 'discovery_tool':result.get('discovery_tool'), 'tools': result['tools']['tools'], 'source_tables': source_tables.get('structuredContent') if source_tables else None, 'data': result['data'].get('structuredContent'),
                 'isError': result['data'].get('isError', False)}
 
 
@@ -40,7 +41,7 @@ async def manual_call(config, url, directory, tool, arguments):
             listing = await session.list_tools(cursor=listing.nextCursor)
             schemas.update({item.name: item for item in listing.tools})
     if tool not in schemas:
-        raise ValueError('请选择实际发现的MCP工具')
+        raise ValueError('当前后端未发布此工具，请刷新能力并选择当前模式提供的入口')
     schema = schemas[tool].inputSchema
     try:
         validate(arguments, schema)

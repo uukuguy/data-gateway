@@ -26,7 +26,9 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
                 async with ClientSession(reader, writer) as session:
                     await session.initialize()
                     listing = await session.list_tools()
-                    self.assertEqual(len(listing.tools), 10)
+                    self.assertEqual({t.name for t in listing.tools},{'discover_region_scopes','resolve_region_scope','discover_data_capabilities','find_operation_data','get_operation_series','get_operation_statistics','query_operation_records','get_network_snapshot','search_operation_documents'})
+                    scope = await session.call_tool('resolve_region_scope', {'scope': '南三区'})
+                    self.assertEqual([x['name'] for x in scope.structuredContent['data']['members']], ['华东', '华中', '西南'])
                     for tool in listing.tools:
                         self.assertIsNotNone(tool.outputSchema)
                     found = await session.call_tool('find_operation_data', {'query': '负荷'})

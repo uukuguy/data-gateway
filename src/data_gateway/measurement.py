@@ -17,7 +17,16 @@ METHODS = {
         'GeneratorDevMeasure', 'AclineDevMeasure', 'DclineDevMeasure', 'BusbarDevMeasure',
         'TransformerWindDevMeasure', 'BreakerDevMeasure', 'DisconnectDevMeasure', 'GroundDisDevMeasure',
         'ShuntReactorDevMeasure', 'ShuntCapacitorDevMeasure', 'SeriesCapacitorDevMeasure',
-        'SeriesReactorDevMeasure', 'SvcDevMeasure', 'SvgDevMeasure', 'SyncCondenserDevMeasure'},
+        'SeriesReactorDevMeasure', 'SvcDevMeasure', 'SvgDevMeasure', 'SyncCondenserDevMeasure', 'PwrgridMeasure', 'PwrgridFMeasure'},
+    'dcloud.bigdata.measure.CalculateConMeasHis': {
+        'PwrgridCalConMeas', 'PlantCalConMeas', 'SubstationCalConMeas', 'SectionCalConMeas',
+        'HvdcsysCalConMeas', 'ConverterCalConMeas', 'ConversubstationCalConMeas',
+        'ConnectionLineCalConMeas', 'EsunitCalConMeas', 'GenericCalConMeas'},
+    'dcloud.bigdata.measure.CalculateDevMeasHis': {
+        'GeneratorCalDevMeasure', 'AclineCalDevMeasure', 'DclineCalDevMeasure', 'BusbarCalDevMeasure',
+        'TransformerWindCalDevMeasure', 'BreakerCalDevMeasure', 'DisconnectCalDevMeasure',
+        'GroundDisCalDevMeasure', 'ShuntReactorCalDevMeasure', 'ShuntCapacitorCalDevMeasure',
+        'SeriesCapacitorCalDevMeasure', 'SeriesReactorCalDevMeasure', 'SvcCalDevMeasure', 'SvgCalDevMeasure'},
 }
 PROMPT = re.compile(rb'(?:^|\r?\n)dubbo>[ \t\r\n]*$')
 
@@ -73,9 +82,30 @@ class DubboDiagnosticTransport:
     def invoke(self, service, method, request, timeout=None):
         if method not in METHODS.get(service, set()):
             raise SourceError('method_not_supported', 'Service method is not registered')
+        command = f'invoke {service}.{method}({json.dumps(request, ensure_ascii=True, allow_nan=False, separators=(",", ":"))})\r\n'.encode('ascii')
+        return self._exchange(command, timeout)
+
+    def discover(self):
+        deadline = time.monotonic() + self.config.timeout_seconds
+        def command(value):
+            remaining = deadline-time.monotonic()
+            if remaining <= 0: raise SourceError('source_timeout', 'Provider discovery timed out')
+            return self._exchange(value, timeout=remaining).decode('utf-8')
+        listing = command(b'ls\r\n')
+        services = {}
+        for service in sorted(METHODS):
+            if service not in listing.split():
+                continue
+            raw = command(('ls -l ' + service + '\r\n').encode('ascii'))
+            services[service] = dict(re.findall(
+                r'com\.alibaba\.fastjson\.JSONObject\s+(\w+)\(([A-Za-z0-9_.$]+)\)', raw))
+            if not services[service]:
+                raise SourceError('source_protocol_error', 'Advertised service has no readable typed query signatures')
+        return services
+
+    def _exchange(self, command, timeout=None):
         duration = min(self.config.timeout_seconds, timeout) if timeout is not None else self.config.timeout_seconds
         deadline = time.monotonic() + duration
-        command = f'invoke {service}.{method}({json.dumps(request, ensure_ascii=True, allow_nan=False, separators=(",", ":"))})\r\n'.encode('ascii')
         received = bytearray()
         try:
             with socket.create_connection((self.config.host, self.config.port), timeout=duration) as stream:

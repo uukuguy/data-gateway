@@ -1,0 +1,22 @@
+# Combine with compose.yaml. The snapshot is external and never copied into images.
+services:
+  gateway:
+    environment:
+      DATA_GATEWAY_CONFIG: /etc/data-gateway/gateway.sqlite.json
+    volumes:
+      - type: bind
+        source: ${DATA_GATEWAY_SQLITE_DIR:?Set DATA_GATEWAY_SQLITE_DIR to a completed snapshot directory}
+        target: /data/snapshot
+        read_only: true
+        bind:
+          create_host_path: false
+  workbench:
+    environment:
+      DATA_GATEWAY_CONFIG: /etc/data-gateway/gateway.sqlite.json
+    volumes:
+      - type: bind
+        source: ${DATA_GATEWAY_SQLITE_DIR:?Set DATA_GATEWAY_SQLITE_DIR to a completed snapshot directory}
+        target: /data/snapshot
+        read_only: true
+        bind:
+          create_host_path: false

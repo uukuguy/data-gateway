@@ -26,7 +26,7 @@ END = START.replace(month=9)
 @asynccontextmanager
 async def connect(config):
     params = StdioServerParameters(command=sys.executable,
-        args=['-m', 'data_gateway', '--config', str(config)],
+        args=['-m', 'data_gateway', '--config', str(config), '--transport', 'stdio'],
         env={**os.environ, 'PYTHONPATH': str(ROOT / 'src')})
     async with stdio_client(params) as (reader, writer):
         async with ClientSession(reader, writer) as session:

@@ -11,7 +11,7 @@ from mcp.client.stdio import stdio_client
 
 
 async def check(args):
-    params = StdioServerParameters(command=sys.executable, args=['-m', 'data_gateway', '--config', str(args.config.resolve())])
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'data_gateway', '--config', str(args.config.resolve()), '--transport', 'stdio'])
     async with stdio_client(params) as (reader, writer):
         async with ClientSession(reader, writer) as session:
             await session.initialize()

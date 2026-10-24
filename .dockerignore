@@ -1,0 +1,12 @@
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!src/**
+!config/
+!config/task-presets/
+!config/task-presets/**
+!deploy/
+!deploy/config/
+!deploy/config/**

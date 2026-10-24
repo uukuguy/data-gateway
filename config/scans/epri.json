@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "gateway_config": "../gateway.epri.json",
+  "mcp_url": null,
+  "output_dir": "../../docs/validation/data-service-scan-2026-10-23",
+  "probes": [
+    {
+      "id": "grid-raw",
+      "service": "dcloud.bigdata.measure.ConMeasureHis",
+      "method": "PwrgridConMeasure",
+      "request": {
+        "ids": [
+          {
+            "sgDevId": "0101110000"
+          }
+        ],
+        "measType": "11012001",
+        "startTime": "2021-01-05T00:00:00+08:00",
+        "endTime": "2021-01-05T01:00:00+08:00",
+        "dataType": 0,
+        "interval": 1,
+        "timeSpace": 15
+      }
+    },
+    {
+      "id": "grid-features",
+      "service": "dcloud.bigdata.measure.CalculateConMeasHis",
+      "method": "PwrgridCalConMeas",
+      "request": {
+        "ids": [
+          {
+            "sgDevId": "0101110000"
+          }
+        ],
+        "measType": "11012001",
+        "startTime": "2021-01-05T00:00:00+08:00",
+        "endTime": "2021-01-05T01:00:00+08:00",
+        "dataType": 0,
+        "dataSourceId": "0021110000"
+      }
+    },
+    {
+      "id": "grid-frequency",
+      "service": "dcloud.bigdata.measure.DevMeasureHis",
+      "method": "PwrgridFMeasure",
+      "request": {
+        "ids": [
+          {
+            "sgDevId": "0101110000"
+          }
+        ],
+        "measType": "00001001",
+        "startTime": "2021-01-05T00:00:00+08:00",
+        "endTime": "2021-01-05T00:01:00+08:00",
+        "dataType": 0,
+        "interval": 101,
+        "timeSpace": 1
+      }
+    }
+  ]
+}

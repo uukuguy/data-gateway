@@ -1,0 +1,30 @@
+async (page) => {
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setViewportSize({width:1440,height:1050});
+ await page.goto('http://127.0.0.1:18787/');await page.reload();
+ await page.waitForFunction(()=>document.querySelector('#tool-count').textContent==='41');
+ await page.locator('.nav-item[data-page="tools"]').click();
+ await page.locator('#tool-selector').selectOption('align_object_metrics');
+ await page.getByRole('button',{name:'添加指标查询',exact:true}).click();
+ await page.locator('#pick-kind').selectOption('grid');
+ await page.locator('#pick-search').fill('北京');
+ await page.getByRole('button',{name:'查找对象',exact:true}).click();
+ await page.locator('#parameter-dialog').getByRole('button',{name:'北京电网',exact:true}).click();
+ await page.locator('#metric-search').fill('发电有功');
+ await page.getByRole('button',{name:'查找指标',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('#metric-results')?.textContent.includes('11012001'));
+ await page.locator('#parameter-dialog button[data-metric-id="11012001"]').first().click();
+ await page.locator('#parameter-dialog button[data-date]').first().click();
+ await page.locator('#parameter-dialog button[data-source]').first().click();
+ await page.locator('#arg-bin_seconds').fill('300');
+ await page.getByRole('button',{name:'执行验证',exact:true}).click();
+ await page.waitForFunction(()=>!document.querySelector('#run-tool').disabled);
+ if((await page.locator('#result-status').innerText()).includes('调用失败'))throw Error('Guided query failed');
+ const request=await page.evaluate(()=>readArguments());
+ if(request.queries?.[0]?.metric_ref?.measurement_id!=='11012001'||!request.queries?.[0]?.source_id||!request.start_time.endsWith('+08:00'))throw Error('Missing resolved values');
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:'output/playwright/workbench-guided-batch.png',fullPage:true});
+ await page.locator('#arg-end_time').fill('2024-01-01T00:10');await page.locator('#arg-end_time').press('Tab');
+ if((await page.evaluate(()=>readArguments(false))).queries)throw Error('Stale source retained after time change');
+ return {errors,request,sourceClearedOnWindowChange:true,status:await page.locator('#result-status').innerText()};
+}

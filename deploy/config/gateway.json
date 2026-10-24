@@ -1,0 +1,20 @@
+{
+  "measurement": {
+    "mode": "dubbo_diagnostic",
+    "host": "192.168.40.232",
+    "port": 2030,
+    "group": "sh.BDP.epria.v2.ConMeasureHis",
+    "timeout_seconds": 20,
+    "discovery_manifest": "/var/lib/data-gateway/service-discovery.json"
+  },
+  "limits": {
+    "cache_path": "/var/lib/data-gateway/statistics.sqlite3",
+    "cache_ttl_seconds": 31536000,
+    "cache_entries": 64,
+    "cache_max_bytes": 16777216,
+    "max_output_points": 5000,
+    "max_scan_points": 6000000
+  },
+  "source_metadata": null,
+  "datasets": []
+}

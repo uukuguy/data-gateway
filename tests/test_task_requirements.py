@@ -57,3 +57,15 @@ class NativeDiscoveryReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             render_document(doc, store, resolve_requirements(), Path(directory))
             self.assertTrue((Path(directory) / 'document.json').exists())
+
+    def test_native_service_discovery_can_support_a_report_without_csv(self):
+        from data_gateway.task_requirements import resolve_requirements
+        from data_gateway.agent_documents import Document, EvidenceStore, render_document
+        store = EvidenceStore(False)
+        store.add('discover_measurement_services', {}, {'status': 'ok', 'data': {'method_count': 52}})
+        doc = Document(title='服务核查', summary='已发现源服务，不外推业务有数。',
+                       sections=[{'heading': '结论', 'body': '以源方法查询。'},
+                                 {'heading': '依据与局限', 'body': '目录尚未齐备。'}], citations=['e0001'])
+        with tempfile.TemporaryDirectory() as directory:
+            render_document(doc, store, resolve_requirements(), Path(directory))
+            self.assertTrue((Path(directory)/'document.json').exists())

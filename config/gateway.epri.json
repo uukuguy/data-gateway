@@ -4,7 +4,8 @@
     "host": "192.168.40.232",
     "port": 2030,
     "group": "sh.BDP.epria.v2.ConMeasureHis",
-    "timeout_seconds": 20
+    "timeout_seconds": 20,
+    "discovery_manifest": "../.cache/epri-service-discovery.json"
   },
   "limits": {
     "chunk_days": 7,

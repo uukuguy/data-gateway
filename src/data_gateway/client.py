@@ -25,7 +25,7 @@ async def connect(config, url=None):
                     await session.initialize()
                     yield session
     else:
-        params = StdioServerParameters(command=sys.executable, args=['-m', 'data_gateway', '--config', str(Path(config).resolve())])
+        params = StdioServerParameters(command=sys.executable, args=['-m', 'data_gateway', '--config', str(Path(config).resolve()), '--transport', 'stdio'])
         async with stdio_client(params) as (reader, writer):
             async with ClientSession(reader, writer, read_timeout_seconds=timedelta(seconds=150)) as session:
                 await session.initialize()
@@ -67,11 +67,23 @@ class LocalMCPClient:
         while listing.get('nextCursor'):
             listing = await self.request('tools/list', {'cursor': listing['nextCursor']})
             tools.extend(listing['tools'])
-        arguments = {'query': query}
-        if kind:
-            arguments['kind'] = kind
-        data = await self.request('tools/call', {'name': 'find_operation_data', 'arguments': arguments})
-        return {'tools': {'tools': tools}, 'data': data}
+        names={t['name'] for t in tools}
+        arguments={}
+        if 'discover_business_services' in names:
+            name='search_data_catalog' if query and 'search_data_catalog' in names else 'discover_business_services'
+            if name=='search_data_catalog':arguments={'query':query}
+        elif 'discover_measurement_services' in names:
+            name='discover_measurement_services'
+        elif 'find_operation_data' in names:
+            name='find_operation_data';arguments={'query':query}
+            if kind:arguments['kind']=kind
+        elif 'discover_data_capabilities' in names:
+            name='discover_data_capabilities'
+        else:
+            raise ValueError('Connected MCP service has no supported gateway discovery entrypoint')
+        data = await self.request('tools/call', {'name': name, 'arguments': arguments})
+        return {'tools': {'tools': tools}, 'data': data, 'discovery_tool':name}
+
 
 
 def parse_json(text):
@@ -173,6 +185,8 @@ def main():
     req.add_argument('--export', choices=['prompt','skill'])
     req.add_argument('--export-path', type=Path)
     serve = commands.add_parser('serve', help='Open a local task input and run-monitor UI')
+    serve.add_argument('--host', default='0.0.0.0', help='Listen address; container deployments use 0.0.0.0')
+    serve.add_argument('--stdio', action='store_true', help='Development only: spawn a local stdio gateway instead of HTTP')
     serve.add_argument('--port', type=int, default=8787)
     serve.add_argument('--runs-dir', type=Path, default=Path('tmp/task-runs'))
     serve.add_argument('--presets-dir', type=Path, default=Path('config/task-presets'))
@@ -194,9 +208,13 @@ def main():
             print(rendered)
             return 0
         if args.command == 'serve':
+            if args.stdio and args.mcp_url:
+                parser.error('--stdio cannot be combined with --mcp-url')
+            if not args.stdio:
+                args.mcp_url = args.mcp_url or os.getenv('DATA_GATEWAY_MCP_URL','http://127.0.0.1:18001/mcp')
             import uvicorn
             from .task_ui import create_task_app
-            uvicorn.run(create_task_app(args.gateway_config,args.mcp_url,args.runs_dir,args.presets_dir),host='127.0.0.1',port=args.port)
+            uvicorn.run(create_task_app(args.gateway_config,args.mcp_url,args.runs_dir,args.presets_dir),host=args.host,port=args.port)
             return 0
         if args.command == 'run':
             from .agent_runner import run_task

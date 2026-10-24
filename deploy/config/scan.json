@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "gateway_config": "gateway.json",
+  "mcp_url": "http://gateway:8000/mcp",
+  "output_dir": "/var/lib/data-gateway/scans/current",
+  "probes": []
+}

@@ -28,8 +28,13 @@ class Catalog:
         limits = self.settings.limits
         window = {'time_window': '[start_time,end_time)', 'timezone_required': True}
         if dataset.kind == 'timeseries':
-            native_step = (dataset.interval_minutes if dataset.backend == 'measurement' and dataset.data_type not in {10, 11}
-                           else dataset.step_minutes)
+            if dataset.backend == 'database':
+                mapping = next(m for m in self.settings.database_series if m.id == dataset.database_mapping)
+                native_step = mapping.sample_seconds / 60
+            elif dataset.backend == 'measurement' and dataset.data_type not in {10, 11}:
+                native_step = dataset.interval_minutes
+            else:
+                native_step = dataset.step_minutes
             statistics = ['min', 'max', 'mean', 'count', 'above_count', 'above_days']
             unsupported = {}
             if dataset.value_kind == 'energy' and dataset.semantics_confirmed:
@@ -38,7 +43,7 @@ class Catalog:
                 unsupported['sum'] = 'Requires confirmed additive energy buckets; power samples cannot be summed as energy'
             return {
                 'series': {'tool': 'get_operation_series', 'data_ref': dataset.id, **window,
-                           'step_minutes': dataset.step_minutes, 'max_output_points': limits.max_output_points,
+                           'step_minutes': native_step if dataset.backend == 'database' else dataset.step_minutes, 'max_output_points': limits.max_output_points,
                            'output': 'raw source points with time, value and valid'},
                 'statistics': {'tool': 'get_operation_statistics', 'data_ref': dataset.id, **window,
                                'request_container': 'queries', 'statistics': statistics,
@@ -82,5 +87,5 @@ class Catalog:
                 'display_step_minutes': dataset.step_minutes if dataset.kind == 'timeseries' else None,
                 'available_range': {'start': dataset.available_start, 'end': dataset.available_end},
                 'source_interval_minutes': dataset.interval_minutes if dataset.backend == 'measurement' else None,
-                'record_type': dataset.record_type, 'source_service': dataset.service if dataset.backend == 'measurement' else None,
+                'record_type': dataset.record_type, 'source_service': dataset.service if dataset.backend == 'measurement' else 'database' if dataset.backend == 'database' else None,
                 'source_group': dataset.service_group}

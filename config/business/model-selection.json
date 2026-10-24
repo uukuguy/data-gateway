@@ -1,0 +1,30 @@
+{
+  "version": "national-dispatch-model-selection-v0.1",
+  "status": "provisional",
+  "default_format": "pandapower",
+  "purpose": "Candidate selection only; does not create electrical equivalents or prove model completeness",
+  "profiles": {
+    "national": {"min_ac_kv": 500, "note": "全网/组合骨干候选，工程初值，可按业务用途调整"},
+    "regional": {"min_ac_kv": 330, "note": "六区域骨干候选，保留330kV层，工程初值"},
+    "provincial": {"min_ac_kv": 220, "note": "省级输电候选，工程初值"},
+    "district": {"min_ac_kv": 110, "note": "地区候选，66kV等特殊层需明确覆盖规则后调整"},
+    "station": {"min_ac_kv": 0, "note": "局部保留全部已识别交流电压层；非完整站内模型"}
+  },
+  "ac_voltage_codes": {"1001": 1000, "1002": 750, "1003": 500, "1004": 330, "1005": 220, "1006": 110, "1007": 66, "1008": 35, "1009": 20, "1010": 10, "1011": 6, "1012": 3, "1013": 0.4, "1014": 0.22},
+  "bindings": {
+    "line": {"table": "SG_DEV_ACLINE_B", "voltage_field": "VOLTAGE_TYPE"},
+    "substation": {"table": "SG_CON_SUBSTATION_B", "voltage_field": "TOP_AC_VOLTAGE_TYPE"}
+  },
+  "retain_confirmed_boundary": true,
+  "retain_confirmed_dependency": true,
+  "unselected_action": "defer_not_delete",
+  "unknown_action": "review",
+  "dispatch_selection_enabled": false,
+  "feature_bit_selection_enabled": false,
+  "evidence": {
+    "voltage_codes": "SG_DIC_VOLTAGETYPE active common AC entries",
+    "thresholds": "Explicit provisional engineering defaults; not inferred from source and not an approved operating standard",
+    "dispatch_gap": "SG_ORG_DCC_B referenced by metadata but absent from imported snapshot",
+    "feature_gap": "MEMBER_FEATURE_TAG/STRIDE_FEATURE_TAG bit definitions not verified"
+  }
+}

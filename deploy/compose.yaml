@@ -1,0 +1,61 @@
+x-common: &common
+  image: ${DATA_GATEWAY_IMAGE:-data-gateway:0.1.0}
+  pull_policy: never
+  init: true
+  environment: &environment
+    DATA_GATEWAY_TOKEN: ${DATA_GATEWAY_TOKEN:?Set DATA_GATEWAY_TOKEN in .env}
+    DATA_GATEWAY_ALLOWED_HOSTS: ${DATA_GATEWAY_ALLOWED_HOSTS:-gateway:8000}
+    DATA_GATEWAY_MCP_URL: http://gateway:8000/mcp
+    DATA_GATEWAY_PUBLIC_URL: ${DATA_GATEWAY_PUBLIC_URL:-}
+    DATA_GATEWAY_PUBLIC_PORT: ${DATA_GATEWAY_PORT:-8000}
+  volumes:
+    - ./config:/etc/data-gateway:ro
+    - gateway-state:/var/lib/data-gateway
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  gateway:
+    <<: *common
+    command: [gateway]
+    restart: unless-stopped
+    ports:
+      - "${DATA_GATEWAY_BIND:-0.0.0.0}:${DATA_GATEWAY_PORT:-8000}:8000"
+
+  scan:
+    <<: *common
+    command: [scan]
+    profiles: [tools]
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  workbench:
+    <<: *common
+    command: [workbench]
+    profiles: [workbench]
+    restart: unless-stopped
+    environment:
+      <<: *environment
+      GRID_AGENT_LLM_PROVIDER: ${GRID_AGENT_LLM_PROVIDER:-deepseek}
+      GRID_AGENT_LLM_MODEL: ${GRID_AGENT_LLM_MODEL:-deepseek-flash}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      GRID_AGENT_LLM_API_KEY: ${GRID_AGENT_LLM_API_KEY:-}
+      GRID_AGENT_LLM_BASE_URL: ${GRID_AGENT_LLM_BASE_URL:-https://api.deepseek.com}
+    ports:
+      - "${DATA_GATEWAY_WORKBENCH_BIND:-0.0.0.0}:${DATA_GATEWAY_WORKBENCH_PORT:-8787}:8787"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/config',timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  gateway-state:

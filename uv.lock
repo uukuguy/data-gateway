@@ -218,14 +218,40 @@ dependencies = [
     { name = "uvicorn" },
 ]
 
+[package.optional-dependencies]
+dameng = [
+    { name = "dmpython", marker = "sys_platform == 'linux'" },
+    { name = "jaydebeapi", marker = "sys_platform == 'darwin'" },
+    { name = "jpype1", marker = "sys_platform == 'darwin'" },
+]
+
 [package.metadata]
 requires-dist = [
+    { name = "dmpython", marker = "sys_platform == 'linux' and extra == 'dameng'", specifier = "==2.6.1" },
     { name = "httpx", specifier = ">=0.28,<1" },
+    { name = "jaydebeapi", marker = "sys_platform == 'darwin' and extra == 'dameng'", specifier = "==1.2.3" },
+    { name = "jpype1", marker = "sys_platform == 'darwin' and extra == 'dameng'", specifier = "==1.6.0" },
     { name = "jsonschema", specifier = ">=4.20,<5" },
     { name = "mcp", specifier = ">=1.30,<2" },
     { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "starlette", specifier = ">=0.52,<2" },
     { name = "uvicorn", specifier = ">=0.35,<1" },
+]
+provides-extras = ["dameng"]
+
+[[package]]
+name = "dmpython"
+version = "2.6.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/84/c9/b69f60dc452ef546ff8e73d655a8f8989ce36872a7860320f5cf0892a7f3/dmpython-2.6.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:4a0bceb097c437c92942b10b96c9202f1ecbbeeb7d47e3641869da73521bb51c", size = 11203824, upload-time = "2026-10-19T01:19:44.75Z" },
+    { url = "https://files.pythonhosted.org/packages/fb/ff/3118daa18879a63ce4acaf36fd1e5789cd2a63eaca1d19e2744b8bf521eb/dmpython-2.6.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:13d93ea66a1d9a739599e3054f98de9abd1311476cb59d195658293b22c3ed03", size = 11343703, upload-time = "2026-10-19T01:22:03.404Z" },
+    { url = "https://files.pythonhosted.org/packages/da/7d/846436e3590301da67394a46817f7ee4e5df0b59ca0e932c74ffa32a8524/dmpython-2.6.1-cp312-cp312-manylinux_2_12_x86_64.manylinux2010_x86_64.whl", hash = "sha256:98e060572b5847ddc713b55c0497b76cf4d75ae2126d98f174c4f19bd2458469", size = 11350855, upload-time = "2026-10-19T01:22:27.512Z" },
+    { url = "https://files.pythonhosted.org/packages/45/56/12de6c191321fde76d40f47604fafb1d559238c996b05d6f09c18405c5d7/dmpython-2.6.1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:96958af6d4c7365b12235ac33b841d05cc61e2eb1047bed823e6a8ad0b17d515", size = 11203150, upload-time = "2026-10-19T01:20:02.685Z" },
+    { url = "https://files.pythonhosted.org/packages/73/c2/e184900605b805a61e59da75f31caeff7fb72ec4a0b06d54c2333cadd7d2/dmpython-2.6.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:45d7883ce2262ec27138f64a5e66e877b4330963e83b8d5440325b67c91eaf52", size = 11337431, upload-time = "2026-10-19T01:23:47.647Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/b9/8a00142ac1b15348d1e17c0ab8a71914316e4f5245fe5e8f1dd61818dd64/dmpython-2.6.1-cp313-cp313-manylinux_2_12_x86_64.manylinux2010_x86_64.whl", hash = "sha256:a8538ea58c679acbb1da1e003b063c434115465f7c9fbeadda919615d42a0369", size = 11338927, upload-time = "2026-10-19T01:24:29.474Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/b5/2289fb7d72d808e13b1fadf5afe0c661ffc2709d23ac54ade7b65d4a7210/dmpython-2.6.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:d6e11e8fde6f12b4c1558fc4be77831bc6516a3789a6c4dba53f1bf8e0fc7952", size = 11204903, upload-time = "2026-10-19T01:20:25.688Z" },
+    { url = "https://files.pythonhosted.org/packages/34/bf/44b6687478dc46e2d4f25aa19e094cd490aa0b9baa35a6d23e9ade4d9f47/dmpython-2.6.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:14153a9678c9227b00753a82e0f304be4497aeea2426a189e137a9aeebc03a9f", size = 11338461, upload-time = "2026-10-19T01:25:31.132Z" },
 ]
 
 [[package]]
@@ -284,6 +310,31 @@ wheels = [
 ]
 
 [[package]]
+name = "jaydebeapi"
+version = "1.2.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "jpype1", marker = "platform_python_implementation != 'Jython' and sys_platform != 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/5c/8c/f27750106bf1fba33f92d83fb866af164179f7046495bc5a61fae26d9475/JayDeBeApi-1.2.3.tar.gz", hash = "sha256:f25e9307fbb5960cb035394c26e37731b64cc465b197c4344cee85ec450ab92f", size = 32929, upload-time = "2020-06-12T07:03:27.204Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ff/1f/6a627c9bd7dea13235b65fce0fff987507269d41f957c578031796f70319/JayDeBeApi-1.2.3-py3-none-any.whl", hash = "sha256:d6256bdad1e14414225fbc839f7d56922ea3abc06153f3a57490fee909fecd64", size = 26328, upload-time = "2020-06-12T07:03:25.434Z" },
+]
+
+[[package]]
+name = "jpype1"
+version = "1.6.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "packaging", marker = "sys_platform != 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/34/49/6090a131d84b22c6aae13b1853092028b060fd17da1af87c0e42ad69d50f/jpype1-1.6.0.tar.gz", hash = "sha256:2d46b2a14f8f0e6f17d8aa22b4fc3a64b2790851ebf1409ad79a37c698fd6e9a", size = 1057888, upload-time = "2025-07-07T14:04:11.244Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/38/88/2156a27251492169f947850293d9870d49d784f1355fad7e920095636721/jpype1-1.6.0-cp312-cp312-macosx_10_9_universal2.whl", hash = "sha256:5454322887505097c46f41521becf31cda2303f54e35cb42e20f1a180055a558", size = 582187, upload-time = "2025-07-07T13:50:39.034Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/1b/7167cfb702cfbcb17b0973150608f9cb92c3f409ebaaff655f7389617766/jpype1-1.6.0-cp313-cp313-macosx_10_13_universal2.whl", hash = "sha256:ce1da9ff01010a4529de194aecc053bfc8ab25440ea6b63579ef8c8d381da21d", size = 582384, upload-time = "2025-07-07T13:50:47.418Z" },
+]
+
+[[package]]
 name = "jsonschema"
 version = "4.26.0"
 source = { registry = "https://pypi.org/simple" }
@@ -333,6 +384,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ba/93/0142dc84a666daf8ad51a34268f34c12fd6fda4f3810c4be2504eecc8212/mcp-1.30.0.tar.gz", hash = "sha256:445414625fce5c295faa505bb11bacece661ab6f4028d57c935db57820b7a3e4", size = 680511, upload-time = "2026-09-07T14:34:15.845Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f5/f4/e58bc33317c92a0203664daaf00bf6f41166cc0149e5d6870a03f7cd004a/mcp-1.30.0-py3-none-any.whl", hash = "sha256:666edb5009503e1047c9d60346a756f94b261f05cc2625f23d41c728ffc484d0", size = 234581, upload-time = "2026-09-07T14:34:14.266Z" },
+]
+
+[[package]]
+name = "packaging"
+version = "26.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7d/fa/3944b40b07da9ce895c0e6303a5ab7d53da063554f534556b134a54d6093/packaging-26.3.tar.gz", hash = "sha256:94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79", size = 313412, upload-time = "2026-08-04T18:15:28.737Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl", hash = "sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c", size = 129956, upload-time = "2026-08-04T18:15:27.159Z" },
 ]
 
 [[package]]

@@ -26,6 +26,21 @@ EVIDENCE = ARTIFACTS | {'evidence.json', 'events.jsonl', 'mcp-trace.jsonl', 'mod
                         'instructions.json', 'discovery.json'}
 
 
+def public_mcp_url(url, request):
+    if not url:
+        return None
+    configured=os.getenv('DATA_GATEWAY_PUBLIC_URL')
+    if configured:
+        return configured
+    actual=urlsplit(url)
+    if actual.hostname in {'gateway','127.0.0.1','localhost','::1'}:
+        host=request.url.hostname
+        if host and host not in {'127.0.0.1','localhost','::1'}:
+            port=os.getenv('DATA_GATEWAY_PUBLIC_PORT') or actual.port or (443 if actual.scheme=='https' else 80)
+            return f'{actual.scheme}://{host}:{port}{actual.path}'
+    return url
+
+
 def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_task):
     runs_dir, presets_dir = Path(runs_dir), Path(presets_dir)
     runs_dir.mkdir(parents=True, exist_ok=True)
@@ -65,7 +80,13 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         return state
 
     async def home(request):
+        return HTMLResponse((Path(__file__).parent/'assets/workbench.html').read_text())
+
+    async def analysis(request):
         return HTMLResponse((Path(__file__).parent/'assets/task-ui.html').read_text())
+
+    async def parameter_asset(request):
+        return FileResponse(Path(__file__).parent/'assets/workbench-parameters.js', media_type='text/javascript')
 
     async def config(request):
         from .catalog import Catalog
@@ -75,6 +96,8 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         return JSONResponse({'model': os.getenv('GRID_AGENT_LLM_MODEL', 'deepseek-flash'),
             'configured': bool(os.getenv(key_env)),
             'gateway': {'transport': 'streamable-http' if mcp_url else 'stdio',
+                        'url': public_mcp_url(mcp_url, request),
+                        'connection_url': mcp_url,
                         'config': Path(gateway_config).name if not mcp_url else None,
                         'source_mode': settings.measurement.mode if settings else 'remote_mcp',
                         'source_checked': False}, 'manual_testing_available': True})
@@ -99,6 +122,33 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
             return JSONResponse(await manual_call(gateway_config, mcp_url, runs_dir/identifier, data['tool'], data['arguments']))
         finally:
             active_manual.discard(identifier)
+
+    async def validation_cases(request):
+        directory = presets_dir/'mcp-cases'
+        directory.mkdir(parents=True, exist_ok=True)
+        if request.method == 'GET':
+            cases = []
+            for path in sorted(directory.glob('*.json')):
+                if path.is_symlink():
+                    continue
+                try:
+                    cases.append(json.loads(path.read_text()))
+                except (ValueError, OSError):
+                    continue
+            return JSONResponse({'cases':cases})
+        data = await request.json()
+        if (not isinstance(data,dict) or set(data) != {'name','tool','arguments'} or
+            not isinstance(data['name'],str) or not 1 <= len(data['name'].strip()) <= 80 or
+            not isinstance(data['tool'],str) or not re.fullmatch('[a-zA-Z][a-zA-Z0-9_]{0,100}',data['tool']) or
+            not isinstance(data['arguments'],dict)):
+            raise ValueError('案例需要1至80字名称、工具名称及参数对象')
+        if len(json.dumps(data).encode()) > 65536:
+            raise ValueError('案例参数不能超过64KB')
+        if len(list(directory.glob('*.json'))) >= 200:
+            raise ValueError('案例数量已达200，请先整理案例文件')
+        entry = {**data,'name':data['name'].strip(),'id':uuid4().hex,'created_at':timestamp()}
+        write_json(directory/(entry['id']+'.json'),entry)
+        return JSONResponse(entry)
 
     async def presets(request):
         if request.method == 'GET':
@@ -230,7 +280,7 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         path = directory/name
         return FileResponse(path) if path.is_file() and not path.is_symlink() else PlainTextResponse('Not found', 404)
 
-    app = Starlette(routes=[Route('/', home), Route('/api/config', config),
+    app = Starlette(routes=[Route('/', home), Route('/assets/workbench-parameters.js', parameter_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
         Route('/api/mcp/discover', mcp_discover, methods=['POST']),
         Route('/api/mcp/call', mcp_call, methods=['POST']), Route('/api/runs', history, methods=['GET']),
         Route('/api/runs/{identifier}/review', review, methods=['POST']),

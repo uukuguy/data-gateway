@@ -23,3 +23,6 @@ tmp/
 
 # Browser verification screenshots (selected evidence is saved under docs/validation/)
 output/playwright/
+
+# Local deployed gateway configuration and credentials
+/runtime/

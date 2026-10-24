@@ -18,6 +18,7 @@ class MeasurementConfig(StrictModel):
     port: int = Field(default=2030, ge=1, le=65535)
     group: str = 'sh.BDP.epria.v2.ConMeasureHis'
     timeout_seconds: float = Field(default=20, gt=0, le=120)
+    discovery_manifest: str | None = Field(default=None, min_length=1)
     max_response_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
 
 
@@ -47,9 +48,11 @@ class Dataset(StrictModel):
     unit: str | None = None
     value_kind: Literal['power', 'energy', 'temperature', 'capacity', 'other'] = 'other'
     semantics_confirmed: bool = False
-    backend: Literal['unavailable', 'measurement', 'local'] = 'unavailable'
+    backend: Literal['unavailable', 'measurement', 'local', 'database'] = 'unavailable'
     origin: Literal['source', 'synthetic', 'recorded_sample'] = 'source'
     path: str | None = None
+    database_mapping: str | None = None
+    sample_seconds: int | None = Field(default=None, ge=1, le=86400)
     record_type: str | None = None
     step_minutes: int = Field(default=1, ge=1, le=1440)
     interval_minutes: Literal[1, 5, 15, 60] = 1
@@ -68,6 +71,8 @@ class Dataset(StrictModel):
     def consistent(self):
         if self.backend == 'local' and not self.path:
             raise ValueError('local dataset requires path')
+        if self.backend == 'database' and (self.kind != 'timeseries' or not self.database_mapping or not self.object_id or not self.measurement_id):
+            raise ValueError('Database dataset requires mapping and exact source identifiers')
         if self.backend == 'measurement':
             if self.kind != 'timeseries' or not self.object_id or not self.measurement_id:
                 raise ValueError('measurement dataset requires object and measurement IDs')
@@ -94,7 +99,63 @@ class SourceMetadataConfig(StrictModel):
     max_rows: int = Field(default=100000, ge=1)
 
 
+class DatabaseConfig(StrictModel):
+    driver: Literal['sqlite', 'dameng']
+    origin: Literal['source', 'recorded_sample', 'synthetic'] = 'source'
+    source_id: str = Field(min_length=1)
+    schemas: list[str] = Field(default_factory=list, max_length=64)
+    snapshot_id: str | None = None
+    data_path: str | None = None
+    metadata_path: str | None = None
+    credentials_file: str | None = None
+    jdbc_jar: str | None = None
+    timeout_seconds: float = Field(default=20, gt=0, le=120)
+    max_rows: int = Field(default=1000, ge=1, le=5000)
+
+    @model_validator(mode='after')
+    def configured_driver(self):
+        if self.driver == 'sqlite' and not (self.data_path or self.metadata_path):
+            raise ValueError('SQLite requires data_path or metadata_path')
+        if self.driver == 'dameng' and (not self.credentials_file or not self.schemas):
+            raise ValueError('Dameng requires credentials_file and explicit schemas')
+        return self
+
+
+class DatabaseSeriesMapping(StrictModel):
+    id: str = Field(min_length=1)
+    table_pattern: str = Field(min_length=1)
+    object_table: str | None = None
+    object_type: str | None = None
+    object_column: str = 'ID'
+    measurement_column: str = 'MEAS_TYPE'
+    source_column: str | None = 'DATASOURCE_ID'
+    time_column: str = 'CREATE_TIME'
+    value_columns: list[str] = Field(default_factory=list, max_length=1440)
+    value_column: str | None = None
+    sample_seconds: int = Field(default=60, ge=1, le=86400)
+    bucket_seconds: int = Field(default=3600, ge=1, le=86400)
+    timezone: Literal['Asia/Shanghai', 'UTC'] = 'Asia/Shanghai'
+
+    @model_validator(mode='after')
+    def verified_layout(self):
+        import string
+        if bool(self.value_columns) == bool(self.value_column):
+            raise ValueError('Choose value_column or value_columns')
+        if self.value_columns and (len(set(self.value_columns)) != len(self.value_columns) or len(self.value_columns)*self.sample_seconds != self.bucket_seconds):
+            raise ValueError('Wide values must exactly cover the declared bucket')
+        if 86400 % self.bucket_seconds:
+            raise ValueError('Bucket must divide a source-local day')
+        for literal, field, spec, conversion in string.Formatter().parse(self.table_pattern):
+            if field is not None and (field != 'year' or spec or conversion):
+                raise ValueError('Table pattern only supports {year}')
+        return self
+
+
 class Settings(StrictModel):
+    data_backend: Literal['service_bus', 'database'] = 'service_bus'
+    database: DatabaseConfig | None = None
+    metadata_database: DatabaseConfig | None = None
+    database_series: list[DatabaseSeriesMapping] = Field(default_factory=list)
     source_metadata: SourceMetadataConfig | None = None
     measurement: MeasurementConfig = Field(default_factory=MeasurementConfig)
     limits: Limits = Field(default_factory=Limits)
@@ -102,6 +163,18 @@ class Settings(StrictModel):
 
     @model_validator(mode='after')
     def unique_ids(self):
+        if self.data_backend == 'database' and self.database is None:
+            raise ValueError('Database backend requires database configuration')
+        mappings = {m.id for m in self.database_series}
+        if len(mappings) != len(self.database_series):
+            raise ValueError('Duplicate database mapping')
+        for dataset in self.datasets:
+            if dataset.backend == 'database':
+                if self.data_backend != 'database' or dataset.database_mapping not in mappings:
+                    raise ValueError('Database dataset requires an enabled, declared mapping')
+                mapping = next(m for m in self.database_series if m.id == dataset.database_mapping)
+                if dataset.sample_seconds is not None and dataset.sample_seconds != mapping.sample_seconds:
+                    raise ValueError('Dataset sample grain must match its database mapping')
         ids = [d.id for d in self.datasets]
         if len(ids) != len(set(ids)):
             raise ValueError('duplicate data_ref')
