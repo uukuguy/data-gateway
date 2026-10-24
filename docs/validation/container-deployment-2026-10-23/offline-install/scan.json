@@ -1,0 +1,22 @@
+{
+  "status": "passed_with_gaps",
+  "synchronization": {
+    "enabled": true,
+    "status": "synchronized",
+    "mode": "scanned_manifest",
+    "path": "/var/lib/data-gateway/service-discovery.json",
+    "service_count": 4,
+    "method_count": 52
+  },
+  "alignment": {
+    "aligned": true,
+    "provider_methods": 52,
+    "mcp_methods": 52,
+    "missing_in_mcp": [],
+    "extra_in_mcp": [],
+    "contract_gaps": [],
+    "business_data_verified": false
+  },
+  "metadata_alignment": null,
+  "errors": []
+}

@@ -1,0 +1,322 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"status\": \"partial\", \"data\": [{\"query\": {\"data_ref\": \"source.ceee284033c9451e3430e577\", \"start_time\": \"2021-01-31T23:00:00+08:00\", \"end_time\": \"2021-02-01T01:00:00+08:00\", \"statistics\": [\"min\", \"max\", \"mean\", \"count\", \"above_days\", \"above_count\"], \"resolution\": \"hour\", \"threshold\": 7500.0}, \"result\": {\"status\": \"partial\", \"data\": {\"data_ref\": \"source.ceee284033c9451e3430e577\", \"unit\": null, \"resolution\": \"hour\", \"summary\": {\"above_count\": 0, \"above_days\": 0, \"count\": 120, \"max\": {\"value\": 6644.366, \"time\": \"2021-01-31T23:19:00+08:00\"}, \"mean\": 6366.501849166667, \"min\": {\"value\": 6188.083, \"time\": \"2021-02-01T00:09:00+08:00\"}}, \"points\": [{\"start_time\": \"2021-01-31T23:00:00+08:00\", \"end_time\": \"2021-02-01T00:00:00+08:00\", \"window_start\": \"2021-01-31T23:00:00+08:00\", \"window_end\": \"2021-02-01T00:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 0, \"above_days\": 0, \"count\": 60, \"max\": {\"value\": 6644.366, \"time\": \"2021-01-31T23:19:00+08:00\"}, \"mean\": 6387.915893333334, \"min\": {\"value\": 6190.097, \"time\": \"2021-01-31T23:56:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 60, \"received_points\": 60, \"valid_points\": 60, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-01-31T23:00:00+08:00\", \"observed_end\": \"2021-01-31T23:59:00+08:00\", \"coverage\": \"complete\"}}, {\"start_time\": \"2021-02-01T00:00:00+08:00\", \"end_time\": \"2021-02-01T01:00:00+08:00\", \"window_start\": \"2021-02-01T00:00:00+08:00\", \"window_end\": \"2021-02-01T01:00:00+08:00\", \"partial_bucket\": false, \"statistics\": {\"above_count\": 0, \"above_days\": 0, \"count\": 60, \"max\": {\"value\": 6552.699, \"time\": \"2021-02-01T00:48:00+08:00\"}, \"mean\": 6345.087805, \"min\": {\"value\": 6188.083, \"time\": \"2021-02-01T00:09:00+08:00\"}}, \"status\": \"ok\", \"calculation\": {\"expected_points\": 60, \"received_points\": 60, \"valid_points\": 60, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-02-01T00:00:00+08:00\", \"observed_end\": \"2021-02-01T00:59:00+08:00\", \"coverage\": \"complete\"}}]}, \"gaps\": [{\"reason\": \"source_unit_not_provided\", \"message\": \"Source metadata does not provide a unit; values and source labels are returned without business reinterpretation\", \"data_ref\": \"source.ceee284033c9451e3430e577\", \"scope\": {}}], \"provenance\": {\"request_id\": \"4fb04d3b-f6f6-4043-8bd4-d4e854547246\", \"queried_at\": \"2026-10-23T15:08:26.973965+08:00\", \"data_ref\": \"source.ceee284033c9451e3430e577\", \"object_name\": \"北京电网\", \"indicator\": \"电网发电有功\", \"unit\": null, \"origin\": \"source\", \"metadata_source\": \"sg_con_pwrgrid_b:ID=0101110000; SG_SYS_MEAS_B:OBJ_ID=0101,MEAS_ID=11012001; snapshot=9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a\", \"source_group\": null, \"data_revision\": null, \"service\": \"dcloud.bigdata.measure.ConMeasureHis\", \"source_id\": null, \"source_selection\": \"provider_default_or_local\", \"start_time\": \"2021-01-31T23:00:00+08:00\", \"end_time\": \"2021-02-01T01:00:00+08:00\", \"served_from_cache\": false, \"source_request_attempted\": true, \"source_access\": {\"status\": \"succeeded\", \"attempted_requests\": 2, \"successful_requests\": 2, \"failed_requests\": 0, \"scope\": \"this_request_only\"}, \"source_table\": \"sg_con_pwrgrid_b\", \"source_query_method\": \"PwrgridConMeasure\", \"metadata_record_keys_verified\": true, \"business_classification_applied\": false, \"source_metadata\": {\"object\": {\"ID\": \"0101110000\", \"NAME\": \"北京电网\", \"NAME_ABBREVIATION\": \"北京电网\", \"PARENT_ID\": \"0101990101\", \"LEVEL\": \"1003\", \"STAMP\": \"990100_00619901000013_2018-04-09 15:47:34\", \"OWNER\": \"990100\", \"DISPINDEX\": null, \"REL_ID\": \"11110000-008\", \"CHECK_CODE\": \"bnVsbCswMTAxMTEwMDAwKzEwMDMr5YyX5Lqs55S1572RK+WMl+S6rOeUtee9kSs5OTAxMDArMDEwMTk5MDEwMSsxMTExMDAwMC0wMDgrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTgtMDQtMDkgMTU6NDc6MzQ=\", \"MANAGER\": null, \"TAG\": null, \"SYS_FLAG\": null}, \"measurement\": {\"OBJ_ID\": \"0101\", \"MEAS_ID\": \"11012001\", \"TABLE_NAME_ENG\": \"SG_CON_PWRGRID_B\", \"TABLE_NAME_CHN\": \"电网基本信息\", \"AUTO_MEAS_TYPE\": \"1\", \"OWNER\": \"990100\", \"DESCR\": \"发电有功\", \"GEN_TYPE\": \"00000010\", \"MEAS_TYPE\": \"2001\", \"STA_CAL\": \"1101\", \"STAMP\": \"xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:50:56\", \"NAME_CHN\": \"电网发电有功\"}}, \"metadata_snapshot\": \"9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a\"}, \"calculation\": {\"operation\": \"statistics\", \"location\": \"gateway\", \"input_step_minutes\": 1, \"basis\": \"source_samples\", \"mean_definition\": \"arithmetic mean of valid source samples\", \"extrema_ties\": \"earliest occurrence\", \"threshold_definition\": \"strictly greater; above_days counts distinct local dates\", \"interval\": \"[start_time, end_time)\", \"expected_points\": 120, \"received_points\": 120, \"valid_points\": 120, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-01-31T23:00:00+08:00\", \"observed_end\": \"2021-02-01T00:59:00+08:00\", \"coverage\": \"complete\", \"statistics\": [\"above_count\", \"above_days\", \"count\", \"max\", \"mean\", \"min\"], \"threshold\": 7500.0, \"resolution\": \"hour\", \"cache_hit\": false, \"cache\": {\"mode\": \"bypass\", \"hit\": false, \"status\": \"bypassed\", \"storage\": \"sqlite\", \"granularity\": \"month\", \"reused_months\": 0, \"fetched_intervals\": 2, \"months\": [{\"month\": \"2021-01\", \"window_start\": \"2021-01-31T23:00:00+08:00\", \"window_end\": \"2021-02-01T00:00:00+08:00\", \"reused\": false, \"fetched_intervals\": 1, \"stored\": false}, {\"month\": \"2021-02\", \"window_start\": \"2021-02-01T00:00:00+08:00\", \"window_end\": \"2021-02-01T01:00:00+08:00\", \"reused\": false, \"fetched_intervals\": 1, \"stored\": false}], \"age_seconds\": 0.006672, \"ttl_seconds\": 0, \"expires_at\": null}}}}], \"gaps\": [{\"reason\": \"query_partial\", \"message\": \"See this subquery result for details\", \"data_ref\": \"source.ceee284033c9451e3430e577\", \"scope\": {\"query_index\": 0}}], \"provenance\": {\"request_id\": \"3399a0e7-2b68-4e3a-8dd5-737493a40c53\", \"queried_at\": \"2026-10-23T15:08:26.986482+08:00\", \"metadata_origin\": \"csv_snapshot\", \"metadata_snapshot\": \"9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a\", \"measurement_availability_verified\": true, \"source_table\": \"sg_con_pwrgrid_b\", \"source_metadata\": {\"object\": {\"ID\": \"0101110000\", \"NAME\": \"北京电网\", \"NAME_ABBREVIATION\": \"北京电网\", \"PARENT_ID\": \"0101990101\", \"LEVEL\": \"1003\", \"STAMP\": \"990100_00619901000013_2018-04-09 15:47:34\", \"OWNER\": \"990100\", \"DISPINDEX\": null, \"REL_ID\": \"11110000-008\", \"CHECK_CODE\": \"bnVsbCswMTAxMTEwMDAwKzEwMDMr5YyX5Lqs55S1572RK+WMl+S6rOeUtee9kSs5OTAxMDArMDEwMTk5MDEwMSsxMTExMDAwMC0wMDgrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTgtMDQtMDkgMTU6NDc6MzQ=\", \"MANAGER\": null, \"TAG\": null, \"SYS_FLAG\": null}, \"measurement\": {\"OBJ_ID\": \"0101\", \"MEAS_ID\": \"11012001\", \"TABLE_NAME_ENG\": \"SG_CON_PWRGRID_B\", \"TABLE_NAME_CHN\": \"电网基本信息\", \"AUTO_MEAS_TYPE\": \"1\", \"OWNER\": \"990100\", \"DESCR\": \"发电有功\", \"GEN_TYPE\": \"00000010\", \"MEAS_TYPE\": \"2001\", \"STA_CAL\": \"1101\", \"STAMP\": \"xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:50:56\", \"NAME_CHN\": \"电网发电有功\"}}, \"source_query_method\": \"PwrgridConMeasure\", \"source_request_attempted\": true, \"source_access\": {\"status\": \"succeeded\", \"attempted_requests\": 2, \"successful_requests\": 2, \"failed_requests\": 0, \"scope\": \"this_request_only\"}, \"object_name\": \"北京电网\", \"indicator\": \"电网发电有功\", \"unit\": null, \"data_ref\": \"source.ceee284033c9451e3430e577\", \"source_id\": null, \"start_time\": \"2021-01-31T23:00:00+08:00\", \"end_time\": \"2021-02-01T01:00:00+08:00\", \"served_from_cache\": false, \"verification_scope\": \"requested_source_keys_and_window_only\"}, \"calculation\": {\"operation\": \"batch_statistics\", \"query_count\": 1, \"expected_scan_points\": 120, \"cache_mode\": \"bypass\", \"cache_hits\": 0}}"
+    }
+  ],
+  "structuredContent": {
+    "status": "partial",
+    "data": [
+      {
+        "query": {
+          "data_ref": "source.ceee284033c9451e3430e577",
+          "start_time": "2021-01-31T23:00:00+08:00",
+          "end_time": "2021-02-01T01:00:00+08:00",
+          "statistics": [
+            "min",
+            "max",
+            "mean",
+            "count",
+            "above_days",
+            "above_count"
+          ],
+          "resolution": "hour",
+          "threshold": 7500.0
+        },
+        "result": {
+          "status": "partial",
+          "data": {
+            "data_ref": "source.ceee284033c9451e3430e577",
+            "unit": null,
+            "resolution": "hour",
+            "summary": {
+              "above_count": 0,
+              "above_days": 0,
+              "count": 120,
+              "max": {
+                "value": 6644.366,
+                "time": "2021-01-31T23:19:00+08:00"
+              },
+              "mean": 6366.501849166667,
+              "min": {
+                "value": 6188.083,
+                "time": "2021-02-01T00:09:00+08:00"
+              }
+            },
+            "points": [
+              {
+                "start_time": "2021-01-31T23:00:00+08:00",
+                "end_time": "2021-02-01T00:00:00+08:00",
+                "window_start": "2021-01-31T23:00:00+08:00",
+                "window_end": "2021-02-01T00:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 0,
+                  "above_days": 0,
+                  "count": 60,
+                  "max": {
+                    "value": 6644.366,
+                    "time": "2021-01-31T23:19:00+08:00"
+                  },
+                  "mean": 6387.915893333334,
+                  "min": {
+                    "value": 6190.097,
+                    "time": "2021-01-31T23:56:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 60,
+                  "received_points": 60,
+                  "valid_points": 60,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-01-31T23:00:00+08:00",
+                  "observed_end": "2021-01-31T23:59:00+08:00",
+                  "coverage": "complete"
+                }
+              },
+              {
+                "start_time": "2021-02-01T00:00:00+08:00",
+                "end_time": "2021-02-01T01:00:00+08:00",
+                "window_start": "2021-02-01T00:00:00+08:00",
+                "window_end": "2021-02-01T01:00:00+08:00",
+                "partial_bucket": false,
+                "statistics": {
+                  "above_count": 0,
+                  "above_days": 0,
+                  "count": 60,
+                  "max": {
+                    "value": 6552.699,
+                    "time": "2021-02-01T00:48:00+08:00"
+                  },
+                  "mean": 6345.087805,
+                  "min": {
+                    "value": 6188.083,
+                    "time": "2021-02-01T00:09:00+08:00"
+                  }
+                },
+                "status": "ok",
+                "calculation": {
+                  "expected_points": 60,
+                  "received_points": 60,
+                  "valid_points": 60,
+                  "missing_points": 0,
+                  "off_grid_points": 0,
+                  "observed_start": "2021-02-01T00:00:00+08:00",
+                  "observed_end": "2021-02-01T00:59:00+08:00",
+                  "coverage": "complete"
+                }
+              }
+            ]
+          },
+          "gaps": [
+            {
+              "reason": "source_unit_not_provided",
+              "message": "Source metadata does not provide a unit; values and source labels are returned without business reinterpretation",
+              "data_ref": "source.ceee284033c9451e3430e577",
+              "scope": {}
+            }
+          ],
+          "provenance": {
+            "request_id": "4fb04d3b-f6f6-4043-8bd4-d4e854547246",
+            "queried_at": "2026-10-23T15:08:26.973965+08:00",
+            "data_ref": "source.ceee284033c9451e3430e577",
+            "object_name": "北京电网",
+            "indicator": "电网发电有功",
+            "unit": null,
+            "origin": "source",
+            "metadata_source": "sg_con_pwrgrid_b:ID=0101110000; SG_SYS_MEAS_B:OBJ_ID=0101,MEAS_ID=11012001; snapshot=9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a",
+            "source_group": null,
+            "data_revision": null,
+            "service": "dcloud.bigdata.measure.ConMeasureHis",
+            "source_id": null,
+            "source_selection": "provider_default_or_local",
+            "start_time": "2021-01-31T23:00:00+08:00",
+            "end_time": "2021-02-01T01:00:00+08:00",
+            "served_from_cache": false,
+            "source_request_attempted": true,
+            "source_access": {
+              "status": "succeeded",
+              "attempted_requests": 2,
+              "successful_requests": 2,
+              "failed_requests": 0,
+              "scope": "this_request_only"
+            },
+            "source_table": "sg_con_pwrgrid_b",
+            "source_query_method": "PwrgridConMeasure",
+            "metadata_record_keys_verified": true,
+            "business_classification_applied": false,
+            "source_metadata": {
+              "object": {
+                "ID": "0101110000",
+                "NAME": "北京电网",
+                "NAME_ABBREVIATION": "北京电网",
+                "PARENT_ID": "0101990101",
+                "LEVEL": "1003",
+                "STAMP": "990100_00619901000013_2018-04-09 15:47:34",
+                "OWNER": "990100",
+                "DISPINDEX": null,
+                "REL_ID": "11110000-008",
+                "CHECK_CODE": "bnVsbCswMTAxMTEwMDAwKzEwMDMr5YyX5Lqs55S1572RK+WMl+S6rOeUtee9kSs5OTAxMDArMDEwMTk5MDEwMSsxMTExMDAwMC0wMDgrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTgtMDQtMDkgMTU6NDc6MzQ=",
+                "MANAGER": null,
+                "TAG": null,
+                "SYS_FLAG": null
+              },
+              "measurement": {
+                "OBJ_ID": "0101",
+                "MEAS_ID": "11012001",
+                "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+                "TABLE_NAME_CHN": "电网基本信息",
+                "AUTO_MEAS_TYPE": "1",
+                "OWNER": "990100",
+                "DESCR": "发电有功",
+                "GEN_TYPE": "00000010",
+                "MEAS_TYPE": "2001",
+                "STA_CAL": "1101",
+                "STAMP": "xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:50:56",
+                "NAME_CHN": "电网发电有功"
+              }
+            },
+            "metadata_snapshot": "9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a"
+          },
+          "calculation": {
+            "operation": "statistics",
+            "location": "gateway",
+            "input_step_minutes": 1,
+            "basis": "source_samples",
+            "mean_definition": "arithmetic mean of valid source samples",
+            "extrema_ties": "earliest occurrence",
+            "threshold_definition": "strictly greater; above_days counts distinct local dates",
+            "interval": "[start_time, end_time)",
+            "expected_points": 120,
+            "received_points": 120,
+            "valid_points": 120,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-31T23:00:00+08:00",
+            "observed_end": "2021-02-01T00:59:00+08:00",
+            "coverage": "complete",
+            "statistics": [
+              "above_count",
+              "above_days",
+              "count",
+              "max",
+              "mean",
+              "min"
+            ],
+            "threshold": 7500.0,
+            "resolution": "hour",
+            "cache_hit": false,
+            "cache": {
+              "mode": "bypass",
+              "hit": false,
+              "status": "bypassed",
+              "storage": "sqlite",
+              "granularity": "month",
+              "reused_months": 0,
+              "fetched_intervals": 2,
+              "months": [
+                {
+                  "month": "2021-01",
+                  "window_start": "2021-01-31T23:00:00+08:00",
+                  "window_end": "2021-02-01T00:00:00+08:00",
+                  "reused": false,
+                  "fetched_intervals": 1,
+                  "stored": false
+                },
+                {
+                  "month": "2021-02",
+                  "window_start": "2021-02-01T00:00:00+08:00",
+                  "window_end": "2021-02-01T01:00:00+08:00",
+                  "reused": false,
+                  "fetched_intervals": 1,
+                  "stored": false
+                }
+              ],
+              "age_seconds": 0.006672,
+              "ttl_seconds": 0,
+              "expires_at": null
+            }
+          }
+        }
+      }
+    ],
+    "gaps": [
+      {
+        "reason": "query_partial",
+        "message": "See this subquery result for details",
+        "data_ref": "source.ceee284033c9451e3430e577",
+        "scope": {
+          "query_index": 0
+        }
+      }
+    ],
+    "provenance": {
+      "request_id": "3399a0e7-2b68-4e3a-8dd5-737493a40c53",
+      "queried_at": "2026-10-23T15:08:26.986482+08:00",
+      "metadata_origin": "csv_snapshot",
+      "metadata_snapshot": "9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a",
+      "measurement_availability_verified": true,
+      "source_table": "sg_con_pwrgrid_b",
+      "source_metadata": {
+        "object": {
+          "ID": "0101110000",
+          "NAME": "北京电网",
+          "NAME_ABBREVIATION": "北京电网",
+          "PARENT_ID": "0101990101",
+          "LEVEL": "1003",
+          "STAMP": "990100_00619901000013_2018-04-09 15:47:34",
+          "OWNER": "990100",
+          "DISPINDEX": null,
+          "REL_ID": "11110000-008",
+          "CHECK_CODE": "bnVsbCswMTAxMTEwMDAwKzEwMDMr5YyX5Lqs55S1572RK+WMl+S6rOeUtee9kSs5OTAxMDArMDEwMTk5MDEwMSsxMTExMDAwMC0wMDgrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTgtMDQtMDkgMTU6NDc6MzQ=",
+          "MANAGER": null,
+          "TAG": null,
+          "SYS_FLAG": null
+        },
+        "measurement": {
+          "OBJ_ID": "0101",
+          "MEAS_ID": "11012001",
+          "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+          "TABLE_NAME_CHN": "电网基本信息",
+          "AUTO_MEAS_TYPE": "1",
+          "OWNER": "990100",
+          "DESCR": "发电有功",
+          "GEN_TYPE": "00000010",
+          "MEAS_TYPE": "2001",
+          "STA_CAL": "1101",
+          "STAMP": "xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:50:56",
+          "NAME_CHN": "电网发电有功"
+        }
+      },
+      "source_query_method": "PwrgridConMeasure",
+      "source_request_attempted": true,
+      "source_access": {
+        "status": "succeeded",
+        "attempted_requests": 2,
+        "successful_requests": 2,
+        "failed_requests": 0,
+        "scope": "this_request_only"
+      },
+      "object_name": "北京电网",
+      "indicator": "电网发电有功",
+      "unit": null,
+      "data_ref": "source.ceee284033c9451e3430e577",
+      "source_id": null,
+      "start_time": "2021-01-31T23:00:00+08:00",
+      "end_time": "2021-02-01T01:00:00+08:00",
+      "served_from_cache": false,
+      "verification_scope": "requested_source_keys_and_window_only"
+    },
+    "calculation": {
+      "operation": "batch_statistics",
+      "query_count": 1,
+      "expected_scan_points": 120,
+      "cache_mode": "bypass",
+      "cache_hits": 0
+    }
+  },
+  "isError": false
+}

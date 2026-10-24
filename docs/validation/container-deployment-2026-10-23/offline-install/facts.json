@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "archive": "data-gateway-0.1.0-linux-amd64-arm64.tar.gz",
+  "image_imported": true,
+  "env_private": true,
+  "compose_gateway": true,
+  "compose_scan": true,
+  "compose_workbench": true,
+  "compose_check_only": true,
+  "method_count": 52
+}

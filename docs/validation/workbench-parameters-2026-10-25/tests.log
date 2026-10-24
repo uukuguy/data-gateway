@@ -1,0 +1,145 @@
+/Users/sujiangwen/sandbox/LLM/speechless.ai/SGAI/data-gateway/tests/test_task_ui.py:5: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient
+Processing request of type ListToolsRequest
+Processing request of type ListToolsRequest
+Processing request of type ListToolsRequest
+Processing request of type ListToolsRequest
+Processing request of type CallToolRequest
+tool=find_operation_data request_id=0507aa9d-6742-44f7-adc0-5169e56fd80f status=ok elapsed_ms=0.4
+Processing request of type CallToolRequest
+tool=get_operation_statistics request_id=58728cad-159a-451f-9069-4ce9ed8114a3 status=ok elapsed_ms=2.3
+tool=find_business_objects request_id=1b9fd325-cc1a-4164-8d35-4d10551cb6b2 status=ok elapsed_ms=0.9
+tool=query_source_records request_id=d203b090-eb7f-4226-99ea-060894a7d267 status=ok elapsed_ms=0.6
+execute program '/Users/sujiangwen/sandbox/LLM/speechless.ai/SGAI/data-gateway/.venv/bin/python3': <_UnixSubprocessTransport pid=43979 running stdin=<_UnixWritePipeTransport fd=7 idle bufsize=0> stdout=<_UnixReadPipeTransport fd=8 polling>>
+Processing request of type ListToolsRequest
+Processing request of type CallToolRequest
+tool=resolve_region_scope request_id=85e34d48-3310-4bc5-b58f-6f8f9e2597c1 status=ok elapsed_ms=0.5
+Processing request of type CallToolRequest
+tool=find_operation_data request_id=290751ed-e371-489e-800f-2e42efcd19cc status=ok elapsed_ms=0.2
+Processing request of type CallToolRequest
+tool=get_operation_statistics request_id=b1389488-4625-4837-92e2-dfcbd259d682 status=ok elapsed_ms=3.3
+Processing request of type CallToolRequest
+tool=get_operation_statistics request_id=1e699a53-934c-4bd8-a296-6dc1370f8536 status=ok elapsed_ms=1.1
+Processing request of type CallToolRequest
+tool=get_operation_statistics request_id=86e2e44d-aaab-48c7-a2b6-cd4fc2fdc530 status=ok elapsed_ms=1.1
+Processing request of type CallToolRequest
+tool=get_operation_statistics request_id=7bc753e8-3c83-4c6f-83f6-7c8c0b80ad6a status=partial elapsed_ms=1.8
+Processing request of type CallToolRequest
+tool=get_operation_statistics request_id=913076b9-ba73-44cd-8e2c-b4bc4622db82 status=ok elapsed_ms=2.2
+Processing request of type CallToolRequest
+tool=get_operation_statistics request_id=73107270-6005-479d-b5e8-236a255a84fc status=partial elapsed_ms=2.6
+Processing request of type CallToolRequest
+tool=get_network_snapshot request_id=656b862b-af51-4873-a3e5-d9b5efc39acb status=unavailable elapsed_ms=0.1
+Processing request of type CallToolRequest
+Processing request of type CallToolRequest
+tool=get_operation_series request_id=a68eee53-64e3-4064-9a37-e4d058c87200 status=error elapsed_ms=0.2
+<_UnixReadPipeTransport fd=8 polling> was closed by peer
+<_UnixSubprocessTransport pid=43979 running stdin=<_UnixWritePipeTransport closed fd=7 closed> stdout=<_UnixReadPipeTransport closed fd=8 closed>> exited with return code 0
+HTTP Request: GET http://127.0.0.1:63326/health "HTTP/1.1 200 OK"
+HTTP Request: POST http://127.0.0.1:63326/mcp "HTTP/1.1 401 Unauthorized"
+HTTP Request: POST http://127.0.0.1:63326/mcp "HTTP/1.1 200 OK"
+Negotiated protocol version: 2025-11-25
+HTTP Request: POST http://127.0.0.1:63326/mcp "HTTP/1.1 202 Accepted"
+HTTP Request: POST http://127.0.0.1:63326/mcp "HTTP/1.1 200 OK"
+HTTP Request: POST http://127.0.0.1:63326/mcp "HTTP/1.1 200 OK"
+Executing <Task finished name='Task-44' coro=<MCPTests.test_streamable_http_and_token() done, defined at /Users/sujiangwen/sandbox/LLM/speechless.ai/SGAI/data-gateway/tests/test_mcp.py:86> result=None created at /opt/homebrew/Cellar/python@3.12/3.12.12_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/asyncio/runners.py:100> took 0.141 seconds
+StreamableHTTP session manager started
+Terminating session: None
+HTTP Request: POST http://127.0.0.1:63344/mcp "HTTP/1.1 200 OK"
+Negotiated protocol version: 2025-11-25
+HTTP Request: POST http://127.0.0.1:63344/mcp "HTTP/1.1 202 Accepted"
+Terminating session: None
+Processing request of type ListToolsRequest
+Terminating session: None
+HTTP Request: POST http://127.0.0.1:63344/mcp "HTTP/1.1 200 OK"
+Processing request of type CallToolRequest
+tool=discover_measurement_services request_id=ca3fcae9-db6a-4112-a6db-4a25090888d1 status=unavailable elapsed_ms=0.9
+Terminating session: None
+HTTP Request: POST http://127.0.0.1:63344/mcp "HTTP/1.1 200 OK"
+Terminating session: None
+HTTP Request: POST http://127.0.0.1:63344/mcp "HTTP/1.1 200 OK"
+Negotiated protocol version: 2025-11-25
+HTTP Request: POST http://127.0.0.1:63344/mcp "HTTP/1.1 202 Accepted"
+Terminating session: None
+Processing request of type ListToolsRequest
+Terminating session: None
+HTTP Request: POST http://127.0.0.1:63344/mcp "HTTP/1.1 200 OK"
+Processing request of type CallToolRequest
+tool=discover_measurement_services request_id=464e65f0-0799-42a9-9f4e-e5bbd6c8dbbe status=ok elapsed_ms=0.9
+Terminating session: None
+HTTP Request: POST http://127.0.0.1:63344/mcp "HTTP/1.1 200 OK"
+Processing request of type CallToolRequest
+tool=list_source_tables request_id=0511ed97-e148-4db1-8a22-5f176493fecd status=ok elapsed_ms=0.4
+Terminating session: None
+HTTP Request: POST http://127.0.0.1:63344/mcp "HTTP/1.1 200 OK"
+StreamableHTTP session manager shutting down
+Processing request of type ListToolsRequest
+Processing request of type CallToolRequest
+tool=discover_measurement_services request_id=3a2b1db9-9418-4d94-a0dc-d25ce504e036 status=ok elapsed_ms=2.3
+Processing request of type CallToolRequest
+tool=list_source_tables request_id=814bb4a1-5e67-4e6f-8796-6ff048c6b76a status=unavailable elapsed_ms=0.2
+Processing request of type CallToolRequest
+tool=query_measurement_history request_id=3f42a884-aff4-471a-b691-932c0e6ac6ca status=unavailable elapsed_ms=0.9
+Processing request of type ListToolsRequest
+Processing request of type CallToolRequest
+tool=list_source_tables request_id=79df3414-27c3-436c-947b-5fc1a084bb39 status=ok elapsed_ms=2.9
+Processing request of type CallToolRequest
+tool=query_source_metadata request_id=a1bd89b4-41ea-424e-9976-c7cfefaf49a1 status=ok elapsed_ms=0.2
+Processing request of type CallToolRequest
+tool=list_source_tables request_id=b3131452-b6d5-435f-9334-aa137190ee3e status=ok elapsed_ms=2.5
+Processing request of type ListToolsRequest
+Processing request of type CallToolRequest
+tool=query_source_series request_id=04153c9a-c64a-49df-a746-ad218f3ce5a3 status=error elapsed_ms=203.3
+Processing request of type CallToolRequest
+tool=query_source_metadata request_id=8a27a92f-c396-4cb2-bd7a-464aad1b5e88 status=ok elapsed_ms=0.2
+HTTP Request: POST http://testserver/api/runs "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/runs/0e5a7c81aa244d83bd9dbefcece66bcd/cancel "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/runs/0e5a7c81aa244d83bd9dbefcece66bcd "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/runs/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cancel "HTTP/1.1 404 Not Found"
+HTTP Request: GET http://testserver/ "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/config "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/presets "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/presets "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/export "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/runs "HTTP/1.1 403 Forbidden"
+HTTP Request: GET http://testserver/runs/not-a-run/report.html "HTTP/1.1 404 Not Found"
+Processing request of type ListToolsRequest
+Processing request of type CallToolRequest
+tool=find_operation_data request_id=7346e78a-cf5a-4030-bcae-568723b7f07e status=ok elapsed_ms=0.5
+Processing request of type CallToolRequest
+tool=list_source_tables request_id=2461f93e-6f37-40c0-bd25-63c5d2262f21 status=unavailable elapsed_ms=0.2
+HTTP Request: POST http://testserver/api/mcp/discover "HTTP/1.1 200 OK"
+Processing request of type ListToolsRequest
+HTTP Request: POST http://testserver/api/mcp/call "HTTP/1.1 400 Bad Request"
+Processing request of type ListToolsRequest
+HTTP Request: POST http://testserver/api/mcp/call "HTTP/1.1 400 Bad Request"
+Processing request of type ListToolsRequest
+HTTP Request: POST http://testserver/api/mcp/call "HTTP/1.1 400 Bad Request"
+Processing request of type ListToolsRequest
+Processing request of type CallToolRequest
+tool=get_operation_series request_id=ca34061f-f22b-478a-88e7-bc9a006ca72f status=ok elapsed_ms=1.0
+Processing request of type ListToolsRequest
+HTTP Request: POST http://testserver/api/mcp/call "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/runs/0e1777332ab24c5e98373cdf33400b03 "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/runs/0e1777332ab24c5e98373cdf33400b03/review "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/runs/0e1777332ab24c5e98373cdf33400b03/review "HTTP/1.1 400 Bad Request"
+HTTP Request: GET http://testserver/runs/0e1777332ab24c5e98373cdf33400b03/evidence.zip "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/runs "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/runs/0e1777332ab24c5e98373cdf33400b03 "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/runs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/runs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/review "HTTP/1.1 404 Not Found"
+HTTP Request: POST http://testserver/api/mcp/discover "HTTP/1.1 403 Forbidden"
+HTTP Request: GET http://testserver/api/runs/cccccccccccccccccccccccccccccccc "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/runs/cccccccccccccccccccccccccccccccc/run.json "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/runs "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/api/runs/bcf68316eabc4fc7863a07c39aef5a76 "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/ "HTTP/1.1 200 OK"
+HTTP Request: GET http://testserver/analysis "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/mcp/cases "HTTP/1.1 200 OK"
+HTTP Request: POST http://testserver/api/mcp/cases "HTTP/1.1 400 Bad Request"
+HTTP Request: GET http://testserver/api/mcp/cases "HTTP/1.1 200 OK"
+HTTP Request: GET http://127.0.0.1:63407/health "HTTP/1.1 200 OK"
+----------------------------------------------------------------------
+Ran 267 tests in 25.559s
+
+OK

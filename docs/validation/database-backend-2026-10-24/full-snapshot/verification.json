@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "source_database_contacted": false,
+  "updated_at": "2026-10-24T20:32:12.085118+08:00",
+  "imported_tables": 1047,
+  "imported_rows": 299078399,
+  "imported_chunks": 3820,
+  "snapshot_id": "a1e1127c0a80e7fe2ecae71edba5414e0be47f7fa034a145e1d85ecf892f52ba",
+  "bundle_id": "67b880c6e83a02bb363c592d6a0d02181e9ab2ba396e5de06a90318c2f4fffaf",
+  "verification_scope": "Import ledger/header/manifest reconciliation; builder performs decoded row counts and quick_check"
+}

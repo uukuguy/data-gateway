@@ -1,0 +1,25 @@
+{
+  "region": true,
+  "table": true,
+  "fields": true,
+  "staleFieldsCleared": true,
+  "queryBuilder": true,
+  "preflightToken": true,
+  "resources": true,
+  "cancel": true,
+  "layout": [
+    {
+      "width": 375,
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "overflow": false
+    }
+  ],
+  "errors": []
+}

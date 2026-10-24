@@ -1,0 +1,7 @@
+{
+  "stdio": "MCP 服务地址\nstdio\n本地 stdio（无 HTTP 服务地址）\n复制地址\n配置文件：gateway.database.sqlite.json",
+  "httpRendering": true,
+  "copy": true,
+  "mobileOverflow": false,
+  "httpConfigMocked": true
+}

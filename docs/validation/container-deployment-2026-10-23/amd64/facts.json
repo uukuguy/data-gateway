@@ -1,0 +1,22 @@
+{
+  "platform": "linux/amd64",
+  "image": "data-gateway:0.1.0-amd64",
+  "status": "passed",
+  "checks": {
+    "health_does_not_claim_source": true,
+    "mcp_requires_token": true,
+    "scan_updates_running_gateway_without_restart": true,
+    "real_source_sample": true,
+    "restart_preserves_discovery_and_volume": true,
+    "workbench_without_model_key": true
+  },
+  "image_id": "sha256:c496e6cfae8e28deb3edca408b84af953f7acae9a2b19e8adb4fc80c0913f3db",
+  "configured_user": "10001:10001",
+  "before_methods": 0,
+  "after_methods": 52,
+  "after_services": 4,
+  "restart_endpoints": {
+    "before": "http://127.0.0.1:32770",
+    "after": "http://127.0.0.1:32771"
+  }
+}

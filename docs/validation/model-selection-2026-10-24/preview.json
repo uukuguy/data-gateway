@@ -1,0 +1,135 @@
+{
+  "rule_version": "national-dispatch-model-selection-v0.1",
+  "scope": "All imported records in mapped tables; not region-filtered or active-only",
+  "source_database_contacted": false,
+  "boundary_and_dependency_overrides_applied": false,
+  "computable_model_created": false,
+  "tables": {
+    "line": {
+      "source_table": "SG_DEV_ACLINE_B",
+      "total_records": 154974,
+      "profiles": {
+        "national": {
+          "decisions": {
+            "include_candidate": 3962,
+            "defer": 151011,
+            "review": 1
+          },
+          "unknown_codes": [
+            {
+              "source_code": 3009,
+              "records": 1,
+              "gaps": [
+                "voltage_unverified"
+              ]
+            }
+          ]
+        },
+        "regional": {
+          "decisions": {
+            "include_candidate": 5433,
+            "defer": 149540,
+            "review": 1
+          },
+          "unknown_codes": [
+            {
+              "source_code": 3009,
+              "records": 1,
+              "gaps": [
+                "voltage_unverified"
+              ]
+            }
+          ]
+        },
+        "provincial": {
+          "decisions": {
+            "include_candidate": 33721,
+            "defer": 121252,
+            "review": 1
+          },
+          "unknown_codes": [
+            {
+              "source_code": 3009,
+              "records": 1,
+              "gaps": [
+                "voltage_unverified"
+              ]
+            }
+          ]
+        },
+        "district": {
+          "decisions": {
+            "include_candidate": 93695,
+            "defer": 61278,
+            "review": 1
+          },
+          "unknown_codes": [
+            {
+              "source_code": 3009,
+              "records": 1,
+              "gaps": [
+                "voltage_unverified"
+              ]
+            }
+          ]
+        },
+        "station": {
+          "decisions": {
+            "include_candidate": 154973,
+            "review": 1
+          },
+          "unknown_codes": [
+            {
+              "source_code": 3009,
+              "records": 1,
+              "gaps": [
+                "voltage_unverified"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "substation": {
+      "source_table": "SG_CON_SUBSTATION_B",
+      "total_records": 68416,
+      "profiles": {
+        "national": {
+          "decisions": {
+            "include_candidate": 957,
+            "defer": 67459
+          },
+          "unknown_codes": []
+        },
+        "regional": {
+          "decisions": {
+            "include_candidate": 1518,
+            "defer": 66898
+          },
+          "unknown_codes": []
+        },
+        "provincial": {
+          "decisions": {
+            "include_candidate": 9500,
+            "defer": 58916
+          },
+          "unknown_codes": []
+        },
+        "district": {
+          "decisions": {
+            "include_candidate": 36141,
+            "defer": 32275
+          },
+          "unknown_codes": []
+        },
+        "station": {
+          "decisions": {
+            "include_candidate": 68416
+          },
+          "unknown_codes": []
+        }
+      }
+    }
+  },
+  "rule_sha256": "ab93ea4508cf76bda396bbd073f438471222eeafad643b1845727bb1d5ab6db7"
+}

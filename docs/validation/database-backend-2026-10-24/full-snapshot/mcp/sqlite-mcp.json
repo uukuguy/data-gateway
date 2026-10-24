@@ -1,0 +1,1085 @@
+{
+  "tools": [
+    "find_operation_data",
+    "get_operation_series",
+    "get_operation_statistics",
+    "query_operation_records",
+    "get_network_snapshot",
+    "search_operation_documents",
+    "discover_measurement_services",
+    "query_measurement_history",
+    "list_source_tables",
+    "query_source_metadata",
+    "query_source_series",
+    "query_source_statistics",
+    "discover_data_capabilities",
+    "describe_source_table",
+    "query_source_records",
+    "query_database_series"
+  ],
+  "capabilities": {
+    "status": "ok",
+    "data": {
+      "data_backend": "database",
+      "database_driver": "sqlite",
+      "metadata_provider": "database:sqlite",
+      "metadata_tools": [
+        "list_source_tables",
+        "describe_source_table",
+        "query_source_metadata"
+      ],
+      "record_tool": "query_source_records",
+      "database_series": [
+        {
+          "id": "grid.minute",
+          "table_pattern": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_{year}",
+          "object_table": "SG_DATACENTER.SG_CON_PWRGRID_B",
+          "object_type": "0101",
+          "object_column": "ID",
+          "measurement_column": "MEAS_TYPE",
+          "source_column": "DATASOURCE_ID",
+          "time_column": "CREATE_TIME",
+          "value_columns": [
+            "V00",
+            "V01",
+            "V02",
+            "V03",
+            "V04",
+            "V05",
+            "V06",
+            "V07",
+            "V08",
+            "V09",
+            "V10",
+            "V11",
+            "V12",
+            "V13",
+            "V14",
+            "V15",
+            "V16",
+            "V17",
+            "V18",
+            "V19",
+            "V20",
+            "V21",
+            "V22",
+            "V23",
+            "V24",
+            "V25",
+            "V26",
+            "V27",
+            "V28",
+            "V29",
+            "V30",
+            "V31",
+            "V32",
+            "V33",
+            "V34",
+            "V35",
+            "V36",
+            "V37",
+            "V38",
+            "V39",
+            "V40",
+            "V41",
+            "V42",
+            "V43",
+            "V44",
+            "V45",
+            "V46",
+            "V47",
+            "V48",
+            "V49",
+            "V50",
+            "V51",
+            "V52",
+            "V53",
+            "V54",
+            "V55",
+            "V56",
+            "V57",
+            "V58",
+            "V59"
+          ],
+          "value_column": null,
+          "sample_seconds": 60,
+          "bucket_seconds": 3600,
+          "timezone": "Asia/Shanghai"
+        },
+        {
+          "id": "grid.frequency.seconds",
+          "table_pattern": "SG_DATACENTER.SG_CON_PWRGRID_H1S_MEA_{year}",
+          "object_table": "SG_DATACENTER.SG_CON_PWRGRID_B",
+          "object_type": "0101",
+          "object_column": "ID",
+          "measurement_column": "MEAS_TYPE",
+          "source_column": "DATASOURCE_ID",
+          "time_column": "CREATE_TIME",
+          "value_columns": [
+            "V00",
+            "V01",
+            "V02",
+            "V03",
+            "V04",
+            "V05",
+            "V06",
+            "V07",
+            "V08",
+            "V09",
+            "V10",
+            "V11",
+            "V12",
+            "V13",
+            "V14",
+            "V15",
+            "V16",
+            "V17",
+            "V18",
+            "V19",
+            "V20",
+            "V21",
+            "V22",
+            "V23",
+            "V24",
+            "V25",
+            "V26",
+            "V27",
+            "V28",
+            "V29",
+            "V30",
+            "V31",
+            "V32",
+            "V33",
+            "V34",
+            "V35",
+            "V36",
+            "V37",
+            "V38",
+            "V39",
+            "V40",
+            "V41",
+            "V42",
+            "V43",
+            "V44",
+            "V45",
+            "V46",
+            "V47",
+            "V48",
+            "V49",
+            "V50",
+            "V51",
+            "V52",
+            "V53",
+            "V54",
+            "V55",
+            "V56",
+            "V57",
+            "V58",
+            "V59"
+          ],
+          "value_column": null,
+          "sample_seconds": 1,
+          "bucket_seconds": 60,
+          "timezone": "Asia/Shanghai"
+        }
+      ],
+      "database_series_tool": "query_database_series",
+      "series_statistics": [
+        "min",
+        "max",
+        "mean",
+        "count",
+        "above_count",
+        "above_days"
+      ],
+      "live_data_verified": false,
+      "arbitrary_sql": false,
+      "source_series_requires_explicit_mapping": true,
+      "metadata_presence_does_not_prove_service_bus_callability": true
+    },
+    "gaps": [],
+    "provenance": {
+      "request_id": "01308b96-701e-4741-8bc5-0d6774a12119",
+      "queried_at": "2026-10-24T20:32:07.954957+08:00"
+    },
+    "calculation": null
+  },
+  "catalog": {
+    "status": "ok",
+    "data": {
+      "tables": [
+        {
+          "schema": "SG_DATACENTER",
+          "table": "SG_SYS_MEAS_B",
+          "table_ref": "SG_DATACENTER.SG_SYS_MEAS_B",
+          "kind": "table",
+          "category": "full_metadata",
+          "readable": true,
+          "estimated_rows": 976,
+          "row_count_is_exact": false
+        }
+      ],
+      "total": 1,
+      "next_offset": null
+    },
+    "gaps": [],
+    "provenance": {
+      "request_id": "f31a4295-c0a4-49ef-987f-9629363724ba",
+      "queried_at": "2026-10-24T20:32:07.989259+08:00",
+      "data_backend": "database",
+      "database_driver": "sqlite",
+      "source_instance": "local-business-copy",
+      "metadata_snapshot": "a1e1127c0a80e7fe2ecae71edba5414e0be47f7fa034a145e1d85ecf892f52ba",
+      "source_nature": "sqlite_snapshot",
+      "measurement_availability_verified": false,
+      "metadata_origin": "database:sqlite"
+    },
+    "calculation": {
+      "operation": "database_catalog",
+      "measurement_availability_verified": false
+    }
+  },
+  "structure": {
+    "status": "ok",
+    "data": {
+      "schema": "SG_DATACENTER",
+      "table": "SG_SYS_MEAS_B",
+      "table_ref": "SG_DATACENTER.SG_SYS_MEAS_B",
+      "category": "full_metadata",
+      "readable": true,
+      "columns": [
+        {
+          "name": "OBJ_ID",
+          "data_type": "VARCHAR",
+          "length": 4,
+          "precision": null,
+          "scale": 0,
+          "nullable": false
+        },
+        {
+          "name": "MEAS_ID",
+          "data_type": "VARCHAR",
+          "length": 8,
+          "precision": null,
+          "scale": 0,
+          "nullable": false
+        },
+        {
+          "name": "TABLE_NAME_ENG",
+          "data_type": "VARCHAR",
+          "length": 48,
+          "precision": null,
+          "scale": 0,
+          "nullable": true
+        },
+        {
+          "name": "TABLE_NAME_CHN",
+          "data_type": "VARCHAR",
+          "length": 64,
+          "precision": null,
+          "scale": 0,
+          "nullable": true
+        },
+        {
+          "name": "AUTO_MEAS_TYPE",
+          "data_type": "INTEGER",
+          "length": 4,
+          "precision": null,
+          "scale": 0,
+          "nullable": true
+        },
+        {
+          "name": "OWNER",
+          "data_type": "VARCHAR",
+          "length": 6,
+          "precision": null,
+          "scale": 0,
+          "nullable": true
+        },
+        {
+          "name": "DESCR",
+          "data_type": "VARCHAR",
+          "length": 100,
+          "precision": null,
+          "scale": 0,
+          "nullable": true
+        },
+        {
+          "name": "GEN_TYPE",
+          "data_type": "VARCHAR",
+          "length": 8,
+          "precision": null,
+          "scale": 0,
+          "nullable": true
+        },
+        {
+          "name": "MEAS_TYPE",
+          "data_type": "INTEGER",
+          "length": 4,
+          "precision": null,
+          "scale": 0,
+          "nullable": true
+        },
+        {
+          "name": "STA_CAL",
+          "data_type": "INTEGER",
+          "length": 4,
+          "precision": null,
+          "scale": 0,
+          "nullable": true
+        },
+        {
+          "name": "STAMP",
+          "data_type": "VARCHAR",
+          "length": 64,
+          "precision": null,
+          "scale": 0,
+          "nullable": true
+        },
+        {
+          "name": "NAME_CHN",
+          "data_type": "VARCHAR",
+          "length": 100,
+          "precision": null,
+          "scale": 0,
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "MEAS_ID",
+        "OBJ_ID"
+      ],
+      "source_schema": {
+        "schema": "SG_DATACENTER",
+        "table": "SG_SYS_MEAS_B",
+        "columns": [
+          {
+            "name": "OBJ_ID",
+            "jdbc_type": 12,
+            "type_name": "VARCHAR",
+            "precision": 4,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "MEAS_ID",
+            "jdbc_type": 12,
+            "type_name": "VARCHAR",
+            "precision": 8,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "TABLE_NAME_ENG",
+            "jdbc_type": 12,
+            "type_name": "VARCHAR",
+            "precision": 48,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "TABLE_NAME_CHN",
+            "jdbc_type": 12,
+            "type_name": "VARCHAR",
+            "precision": 64,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "AUTO_MEAS_TYPE",
+            "jdbc_type": 4,
+            "type_name": "INTEGER",
+            "precision": 10,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "OWNER",
+            "jdbc_type": 12,
+            "type_name": "VARCHAR",
+            "precision": 6,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "DESCR",
+            "jdbc_type": 12,
+            "type_name": "VARCHAR",
+            "precision": 100,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "GEN_TYPE",
+            "jdbc_type": 12,
+            "type_name": "VARCHAR",
+            "precision": 8,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "MEAS_TYPE",
+            "jdbc_type": 4,
+            "type_name": "INTEGER",
+            "precision": 10,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "STA_CAL",
+            "jdbc_type": 4,
+            "type_name": "INTEGER",
+            "precision": 10,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "STAMP",
+            "jdbc_type": 12,
+            "type_name": "VARCHAR",
+            "precision": 64,
+            "scale": 0,
+            "encoding": "text"
+          },
+          {
+            "name": "NAME_CHN",
+            "jdbc_type": 12,
+            "type_name": "VARCHAR",
+            "precision": 100,
+            "scale": 0,
+            "encoding": "text"
+          }
+        ],
+        "source_columns": [
+          {
+            "COLUMN_NAME": "OBJ_ID",
+            "DATA_TYPE": "VARCHAR",
+            "DATA_LENGTH": "4",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "N",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "1"
+          },
+          {
+            "COLUMN_NAME": "MEAS_ID",
+            "DATA_TYPE": "VARCHAR",
+            "DATA_LENGTH": "8",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "N",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "2"
+          },
+          {
+            "COLUMN_NAME": "TABLE_NAME_ENG",
+            "DATA_TYPE": "VARCHAR",
+            "DATA_LENGTH": "48",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "Y",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "3"
+          },
+          {
+            "COLUMN_NAME": "TABLE_NAME_CHN",
+            "DATA_TYPE": "VARCHAR",
+            "DATA_LENGTH": "64",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "Y",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "4"
+          },
+          {
+            "COLUMN_NAME": "AUTO_MEAS_TYPE",
+            "DATA_TYPE": "INTEGER",
+            "DATA_LENGTH": "4",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "Y",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "5"
+          },
+          {
+            "COLUMN_NAME": "OWNER",
+            "DATA_TYPE": "VARCHAR",
+            "DATA_LENGTH": "6",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "Y",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "6"
+          },
+          {
+            "COLUMN_NAME": "DESCR",
+            "DATA_TYPE": "VARCHAR",
+            "DATA_LENGTH": "100",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "Y",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "7"
+          },
+          {
+            "COLUMN_NAME": "GEN_TYPE",
+            "DATA_TYPE": "VARCHAR",
+            "DATA_LENGTH": "8",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "Y",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "8"
+          },
+          {
+            "COLUMN_NAME": "MEAS_TYPE",
+            "DATA_TYPE": "INTEGER",
+            "DATA_LENGTH": "4",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "Y",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "9"
+          },
+          {
+            "COLUMN_NAME": "STA_CAL",
+            "DATA_TYPE": "INTEGER",
+            "DATA_LENGTH": "4",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "Y",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "10"
+          },
+          {
+            "COLUMN_NAME": "STAMP",
+            "DATA_TYPE": "VARCHAR",
+            "DATA_LENGTH": "64",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "Y",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "11"
+          },
+          {
+            "COLUMN_NAME": "NAME_CHN",
+            "DATA_TYPE": "VARCHAR",
+            "DATA_LENGTH": "100",
+            "DATA_PRECISION": null,
+            "DATA_SCALE": "0",
+            "NULLABLE": "Y",
+            "DATA_DEFAULT": null,
+            "COLUMN_ID": "12"
+          }
+        ],
+        "primary_and_unique_keys": [
+          {
+            "CONSTRAINT_NAME": "U802_2113",
+            "CONSTRAINT_TYPE": "P",
+            "COLUMN_NAME": "MEAS_ID",
+            "POSITION": "1"
+          },
+          {
+            "CONSTRAINT_NAME": "U802_2113",
+            "CONSTRAINT_TYPE": "P",
+            "COLUMN_NAME": "OBJ_ID",
+            "POSITION": "2"
+          }
+        ],
+        "source_indexes": [
+          {
+            "INDEX_NAME": "802_2113",
+            "COLUMN_NAME": "MEAS_ID",
+            "COLUMN_POSITION": "1"
+          },
+          {
+            "INDEX_NAME": "802_2113",
+            "COLUMN_NAME": "OBJ_ID",
+            "COLUMN_POSITION": "2"
+          },
+          {
+            "INDEX_NAME": "802_3728",
+            "COLUMN_NAME": "STA_CAL",
+            "COLUMN_POSITION": "1"
+          },
+          {
+            "INDEX_NAME": "802_3731",
+            "COLUMN_NAME": "MEAS_TYPE",
+            "COLUMN_POSITION": "1"
+          },
+          {
+            "INDEX_NAME": "INDEX33610759",
+            "COLUMN_NAME": "MEAS_ID",
+            "COLUMN_POSITION": "1"
+          },
+          {
+            "INDEX_NAME": "INDEX33610759",
+            "COLUMN_NAME": "OBJ_ID",
+            "COLUMN_POSITION": "2"
+          }
+        ],
+        "column_comments": [],
+        "table_comments": [
+          {
+            "TABLE_TYPE": "TABLE",
+            "COMMENTS": null
+          }
+        ]
+      }
+    },
+    "gaps": [],
+    "provenance": {
+      "request_id": "41ae7d30-b645-4c15-b048-111d3f6106c0",
+      "queried_at": "2026-10-24T20:32:07.993382+08:00",
+      "data_backend": "database",
+      "database_driver": "sqlite",
+      "source_instance": "local-business-copy",
+      "metadata_snapshot": "a1e1127c0a80e7fe2ecae71edba5414e0be47f7fa034a145e1d85ecf892f52ba",
+      "source_nature": "sqlite_snapshot",
+      "measurement_availability_verified": false,
+      "metadata_origin": "database:sqlite"
+    },
+    "calculation": {
+      "operation": "database_table_schema",
+      "measurement_availability_verified": false
+    }
+  },
+  "dictionary": {
+    "status": "ok",
+    "data": {
+      "table": "SG_DATACENTER.SG_SYS_MEAS_B",
+      "columns": [
+        "OBJ_ID",
+        "MEAS_ID",
+        "TABLE_NAME_ENG",
+        "TABLE_NAME_CHN",
+        "AUTO_MEAS_TYPE",
+        "OWNER",
+        "DESCR",
+        "GEN_TYPE",
+        "MEAS_TYPE",
+        "STA_CAL",
+        "STAMP",
+        "NAME_CHN"
+      ],
+      "rows": [
+        {
+          "OBJ_ID": "0101",
+          "MEAS_ID": "00001001",
+          "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+          "TABLE_NAME_CHN": "电网基本信息",
+          "AUTO_MEAS_TYPE": 0,
+          "OWNER": "990100",
+          "DESCR": "电网频率",
+          "GEN_TYPE": "00000001",
+          "MEAS_TYPE": 1001,
+          "STA_CAL": 0,
+          "STAMP": "xxxxxx_xxxxxxxxxxxxxx_2018-07-09 15:52:04",
+          "NAME_CHN": "频率"
+        }
+      ],
+      "total": null,
+      "total_is_exact": false,
+      "next_offset": null,
+      "stable_ordering": true,
+      "primary_key": [
+        "MEAS_ID",
+        "OBJ_ID"
+      ],
+      "limitations": []
+    },
+    "gaps": [],
+    "provenance": {
+      "request_id": "4d44d8c6-e226-4631-890d-46bd891c3a0a",
+      "queried_at": "2026-10-24T20:32:08.003753+08:00",
+      "data_backend": "database",
+      "database_driver": "sqlite",
+      "source_instance": "local-business-copy",
+      "metadata_snapshot": "a1e1127c0a80e7fe2ecae71edba5414e0be47f7fa034a145e1d85ecf892f52ba",
+      "source_nature": "sqlite_snapshot",
+      "measurement_availability_verified": false,
+      "metadata_origin": "database:sqlite"
+    },
+    "calculation": {
+      "operation": "source_metadata_query",
+      "measurement_availability_verified": false
+    }
+  },
+  "unit": {
+    "status": "ok",
+    "data": {
+      "table": "SG_DATACENTER.SG_DIC_MEASTYPE",
+      "columns": [
+        "CODE",
+        "NAME_CHN",
+        "DIMENSION"
+      ],
+      "rows": [
+        {
+          "CODE": 1001,
+          "NAME_CHN": "频率",
+          "DIMENSION": "Hz"
+        }
+      ],
+      "total": null,
+      "total_is_exact": false,
+      "next_offset": null,
+      "stable_ordering": true,
+      "primary_key": [
+        "CODE"
+      ],
+      "limitations": []
+    },
+    "gaps": [],
+    "provenance": {
+      "request_id": "9f721866-20dd-4edc-91ea-906ad10c3275",
+      "queried_at": "2026-10-24T20:32:08.012885+08:00",
+      "data_backend": "database",
+      "database_driver": "sqlite",
+      "source_instance": "local-business-copy",
+      "metadata_snapshot": "a1e1127c0a80e7fe2ecae71edba5414e0be47f7fa034a145e1d85ecf892f52ba",
+      "source_nature": "sqlite_snapshot",
+      "measurement_availability_verified": false,
+      "metadata_origin": "database:sqlite"
+    },
+    "calculation": {
+      "operation": "database_records",
+      "measurement_availability_verified": false
+    }
+  },
+  "minute": {
+    "status": "ok",
+    "data": {
+      "data_ref": "database.c80894385b498fafb01cd1d6",
+      "unit": "MW",
+      "points": [
+        {
+          "time": "2025-06-01T00:00:00+08:00",
+          "value": 6061.34,
+          "valid": true,
+          "source_value": "6061.3400",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-06-01T00:01:00+08:00",
+          "value": 5988.7686,
+          "valid": true,
+          "source_value": "5988.7686",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-06-01T00:02:00+08:00",
+          "value": 6005.376,
+          "valid": true,
+          "source_value": "6005.3760",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-06-01T00:03:00+08:00",
+          "value": 6017.081,
+          "valid": true,
+          "source_value": "6017.0810",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-06-01T00:04:00+08:00",
+          "value": 6034.627,
+          "valid": true,
+          "source_value": "6034.6270",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2025",
+          "source_id": "0021110000"
+        }
+      ]
+    },
+    "gaps": [],
+    "provenance": {
+      "request_id": "e0891998-3407-414f-9fcd-ed7558352105",
+      "queried_at": "2026-10-24T20:32:09.618417+08:00",
+      "data_ref": "database.c80894385b498fafb01cd1d6",
+      "object_name": "北京电网",
+      "indicator": "电网发电有功",
+      "unit": "MW",
+      "origin": "source",
+      "metadata_source": "local-business-copy",
+      "source_group": null,
+      "data_revision": null,
+      "data_backend": "database",
+      "database_driver": "sqlite",
+      "source_instance": "local-business-copy",
+      "metadata_snapshot": "a1e1127c0a80e7fe2ecae71edba5414e0be47f7fa034a145e1d85ecf892f52ba",
+      "source_nature": "sqlite_snapshot",
+      "measurement_availability_verified": false,
+      "service": "database",
+      "source_id": "0021110000",
+      "source_selection": "explicit",
+      "start_time": "2025-06-01T00:00:00+08:00",
+      "end_time": "2025-06-01T00:05:00+08:00",
+      "database_mapping": "grid.minute",
+      "source_object_id": "0101110000",
+      "source_measurement_id": "11012001",
+      "metadata_semantics_verified": true,
+      "source_sample_seconds": 60,
+      "numeric_representation": "float64 statistics; exact source_value available from raw series/record queries"
+    },
+    "calculation": {
+      "operation": "series",
+      "location": "gateway",
+      "input_step_minutes": 1.0,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 5,
+      "received_points": 5,
+      "valid_points": 5,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2025-06-01T00:00:00+08:00",
+      "observed_end": "2025-06-01T00:04:00+08:00",
+      "coverage": "complete"
+    }
+  },
+  "statistics": {
+    "status": "ok",
+    "data": [
+      {
+        "query": {
+          "data_ref": "database.c80894385b498fafb01cd1d6",
+          "start_time": "2025-06-01T00:00:00+08:00",
+          "end_time": "2025-06-01T00:05:00+08:00",
+          "statistics": [
+            "min",
+            "max",
+            "mean",
+            "count"
+          ],
+          "resolution": "period",
+          "threshold": null
+        },
+        "result": {
+          "status": "ok",
+          "data": {
+            "count": 5,
+            "max": {
+              "value": 6061.34,
+              "time": "2025-06-01T00:00:00+08:00"
+            },
+            "mean": 6021.438520000001,
+            "min": {
+              "value": 5988.7686,
+              "time": "2025-06-01T00:01:00+08:00"
+            }
+          },
+          "gaps": [],
+          "provenance": {
+            "request_id": "2c73d2d6-26c7-4449-8385-84f2bcadb187",
+            "queried_at": "2026-10-24T20:32:09.638823+08:00",
+            "data_ref": "database.c80894385b498fafb01cd1d6",
+            "object_name": "北京电网",
+            "indicator": "电网发电有功",
+            "unit": "MW",
+            "origin": "source",
+            "metadata_source": "local-business-copy",
+            "source_group": null,
+            "data_revision": null,
+            "data_backend": "database",
+            "database_driver": "sqlite",
+            "source_instance": "local-business-copy",
+            "metadata_snapshot": "a1e1127c0a80e7fe2ecae71edba5414e0be47f7fa034a145e1d85ecf892f52ba",
+            "source_nature": "sqlite_snapshot",
+            "measurement_availability_verified": false,
+            "service": "database",
+            "source_id": "0021110000",
+            "source_selection": "explicit",
+            "start_time": "2025-06-01T00:00:00+08:00",
+            "end_time": "2025-06-01T00:05:00+08:00",
+            "served_from_cache": false,
+            "database_mapping": "grid.minute",
+            "source_object_id": "0101110000",
+            "source_measurement_id": "11012001",
+            "metadata_semantics_verified": true,
+            "source_sample_seconds": 60,
+            "numeric_representation": "float64 statistics; exact source_value available from raw series/record queries"
+          },
+          "calculation": {
+            "operation": "statistics",
+            "location": "gateway",
+            "input_step_minutes": 1.0,
+            "basis": "source_samples",
+            "mean_definition": "arithmetic mean of valid source samples",
+            "extrema_ties": "earliest occurrence",
+            "threshold_definition": "strictly greater; above_days counts distinct local dates",
+            "interval": "[start_time, end_time)",
+            "expected_points": 5,
+            "received_points": 5,
+            "valid_points": 5,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2025-06-01T00:00:00+08:00",
+            "observed_end": "2025-06-01T00:04:00+08:00",
+            "coverage": "complete",
+            "statistics": [
+              "count",
+              "max",
+              "mean",
+              "min"
+            ],
+            "threshold": null,
+            "resolution": "period",
+            "cache_hit": false,
+            "cache": {
+              "mode": "bypass",
+              "hit": false,
+              "status": "bypassed",
+              "storage": "sqlite",
+              "granularity": "month",
+              "reused_months": 0,
+              "fetched_intervals": 1,
+              "months": [
+                {
+                  "month": "2025-06",
+                  "window_start": "2025-06-01T00:00:00+08:00",
+                  "window_end": "2025-06-01T00:05:00+08:00",
+                  "reused": false,
+                  "fetched_intervals": 1,
+                  "stored": false
+                }
+              ],
+              "age_seconds": 0.000125,
+              "ttl_seconds": 0,
+              "expires_at": null
+            }
+          }
+        }
+      }
+    ],
+    "gaps": [],
+    "provenance": {
+      "request_id": "eadc46df-5f3e-4827-913f-08ad089ff33a",
+      "queried_at": "2026-10-24T20:32:11.022665+08:00",
+      "data_backend": "database",
+      "database_driver": "sqlite",
+      "source_instance": "local-business-copy",
+      "metadata_snapshot": "a1e1127c0a80e7fe2ecae71edba5414e0be47f7fa034a145e1d85ecf892f52ba",
+      "source_nature": "sqlite_snapshot",
+      "measurement_availability_verified": false,
+      "database_mapping": "grid.minute",
+      "source_object_id": "0101110000",
+      "source_measurement_id": "11012001",
+      "source_id": "0021110000",
+      "unit": "MW",
+      "metadata_semantics_verified": true,
+      "source_sample_seconds": 60,
+      "numeric_representation": "float64 statistics; exact source_value available from raw series/record queries"
+    },
+    "calculation": {
+      "operation": "batch_statistics",
+      "query_count": 1,
+      "expected_scan_points": 5,
+      "cache_mode": "bypass",
+      "cache_hits": 0
+    }
+  },
+  "seconds": {
+    "status": "ok",
+    "data": {
+      "data_ref": "database.848575d911e7c8553814894f",
+      "unit": "Hz",
+      "points": [
+        {
+          "time": "2025-01-01T00:00:00+08:00",
+          "value": 49.9672,
+          "valid": true,
+          "source_value": "49.9672",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1S_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-01-01T00:00:01+08:00",
+          "value": 49.9662,
+          "valid": true,
+          "source_value": "49.9662",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1S_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-01-01T00:00:02+08:00",
+          "value": 49.9662,
+          "valid": true,
+          "source_value": "49.9662",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1S_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-01-01T00:00:03+08:00",
+          "value": 49.9662,
+          "valid": true,
+          "source_value": "49.9662",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1S_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-01-01T00:00:04+08:00",
+          "value": 49.9662,
+          "valid": true,
+          "source_value": "49.9662",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1S_MEA_2025",
+          "source_id": "0021110000"
+        }
+      ]
+    },
+    "gaps": [],
+    "provenance": {
+      "request_id": "29faea9d-c967-4d52-b4b6-4d32bdfb4b33",
+      "queried_at": "2026-10-24T20:32:11.988761+08:00",
+      "data_ref": "database.848575d911e7c8553814894f",
+      "object_name": "北京电网",
+      "indicator": "频率",
+      "unit": "Hz",
+      "origin": "source",
+      "metadata_source": "local-business-copy",
+      "source_group": null,
+      "data_revision": null,
+      "data_backend": "database",
+      "database_driver": "sqlite",
+      "source_instance": "local-business-copy",
+      "metadata_snapshot": "a1e1127c0a80e7fe2ecae71edba5414e0be47f7fa034a145e1d85ecf892f52ba",
+      "source_nature": "sqlite_snapshot",
+      "measurement_availability_verified": false,
+      "service": "database",
+      "source_id": "0021110000",
+      "source_selection": "explicit",
+      "start_time": "2025-01-01T00:00:00+08:00",
+      "end_time": "2025-01-01T00:00:05+08:00",
+      "database_mapping": "grid.frequency.seconds",
+      "source_object_id": "0101110000",
+      "source_measurement_id": "00001001",
+      "metadata_semantics_verified": true,
+      "source_sample_seconds": 1,
+      "numeric_representation": "float64 statistics; exact source_value available from raw series/record queries"
+    },
+    "calculation": {
+      "operation": "series",
+      "location": "gateway",
+      "input_step_minutes": 0.016666666666666666,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 5,
+      "received_points": 5,
+      "valid_points": 5,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2025-01-01T00:00:00+08:00",
+      "observed_end": "2025-01-01T00:00:04+08:00",
+      "coverage": "complete"
+    }
+  }
+}

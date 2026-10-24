@@ -1,0 +1,23 @@
+{
+  "errors": [],
+  "request": {
+    "metric_ref": {
+      "object_ref": {
+        "source_instance": "local-business-copy",
+        "object_type": "grid",
+        "object_id": "0101110000"
+      },
+      "measurement_id": "11012001",
+      "measurement_object_type": "0101",
+      "mapping_id": "grid.minute",
+      "revision": "3adaeb1baf1ee7b4eff11c83661378feaaadf68240aa1bcf312b0aa96f7bf545"
+    },
+    "start_time": "2024-01-01T00:00:00+08:00",
+    "end_time": "2024-01-01T00:05:00+08:00",
+    "source_id": "0021110000",
+    "resolution": "period",
+    "cache_mode": "use"
+  },
+  "sourceClearedOnWindowChange": true,
+  "status": "成功\n1.95 s"
+}

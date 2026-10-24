@@ -1,0 +1,67 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"status\": \"ok\", \"data\": {\"table\": \"sg_con_pwrgrid_b\", \"columns\": [\"ID\", \"NAME\", \"NAME_ABBREVIATION\", \"PARENT_ID\", \"LEVEL\", \"STAMP\", \"OWNER\", \"DISPINDEX\", \"REL_ID\", \"CHECK_CODE\", \"MANAGER\", \"TAG\", \"SYS_FLAG\"], \"primary_key\": null, \"lookup_key_fields\": [\"ID\"], \"rows\": [{\"ID\": \"0101990000\", \"NAME\": \"全国电网\", \"NAME_ABBREVIATION\": \"全国电网\", \"PARENT_ID\": null, \"LEVEL\": \"1001\", \"STAMP\": \"990100_00619901000013_2017-09-21 17:01:56\", \"OWNER\": \"990100\", \"DISPINDEX\": null, \"REL_ID\": \"00000000-999\", \"CHECK_CODE\": \"bnVsbCswMTAxOTkwMDAwKzEwMDEr5YWo5Zu955S1572RK+WFqOWbveeUtee9kSs5OTAxMDArbnVsbCswMDAwMDAwMC05OTkrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTctMDktMjEgMTc6MDE6NTY=\", \"MANAGER\": null, \"TAG\": null, \"SYS_FLAG\": null}], \"total\": 1, \"next_offset\": null}, \"gaps\": [], \"provenance\": {\"request_id\": \"13585d26-a7ca-4f48-9864-ae076be5fb6f\", \"queried_at\": \"2026-10-23T15:07:07.546622+08:00\", \"metadata_origin\": \"csv_snapshot\", \"metadata_snapshot\": \"9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a\", \"measurement_availability_verified\": false, \"source_table\": \"sg_con_pwrgrid_b\", \"source_revision\": \"c56d9a4f3d3f00964eca46e2226595e108fe4b2b021bc55cb920def54a581393\"}, \"calculation\": {\"operation\": \"source_metadata_query\", \"measurement_availability_verified\": false}}"
+    }
+  ],
+  "structuredContent": {
+    "status": "ok",
+    "data": {
+      "table": "sg_con_pwrgrid_b",
+      "columns": [
+        "ID",
+        "NAME",
+        "NAME_ABBREVIATION",
+        "PARENT_ID",
+        "LEVEL",
+        "STAMP",
+        "OWNER",
+        "DISPINDEX",
+        "REL_ID",
+        "CHECK_CODE",
+        "MANAGER",
+        "TAG",
+        "SYS_FLAG"
+      ],
+      "primary_key": null,
+      "lookup_key_fields": [
+        "ID"
+      ],
+      "rows": [
+        {
+          "ID": "0101990000",
+          "NAME": "全国电网",
+          "NAME_ABBREVIATION": "全国电网",
+          "PARENT_ID": null,
+          "LEVEL": "1001",
+          "STAMP": "990100_00619901000013_2017-09-21 17:01:56",
+          "OWNER": "990100",
+          "DISPINDEX": null,
+          "REL_ID": "00000000-999",
+          "CHECK_CODE": "bnVsbCswMTAxOTkwMDAwKzEwMDEr5YWo5Zu955S1572RK+WFqOWbveeUtee9kSs5OTAxMDArbnVsbCswMDAwMDAwMC05OTkrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTctMDktMjEgMTc6MDE6NTY=",
+          "MANAGER": null,
+          "TAG": null,
+          "SYS_FLAG": null
+        }
+      ],
+      "total": 1,
+      "next_offset": null
+    },
+    "gaps": [],
+    "provenance": {
+      "request_id": "13585d26-a7ca-4f48-9864-ae076be5fb6f",
+      "queried_at": "2026-10-23T15:07:07.546622+08:00",
+      "metadata_origin": "csv_snapshot",
+      "metadata_snapshot": "9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a",
+      "measurement_availability_verified": false,
+      "source_table": "sg_con_pwrgrid_b",
+      "source_revision": "c56d9a4f3d3f00964eca46e2226595e108fe4b2b021bc55cb920def54a581393"
+    },
+    "calculation": {
+      "operation": "source_metadata_query",
+      "measurement_availability_verified": false
+    }
+  },
+  "isError": false
+}

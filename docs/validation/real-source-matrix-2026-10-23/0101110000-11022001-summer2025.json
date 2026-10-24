@@ -1,0 +1,232 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"status\": \"unavailable\", \"data\": [{\"query\": {\"data_ref\": \"source.7ba6a2ea4745b3b8899647df\", \"start_time\": \"2025-07-01T00:00:00+08:00\", \"end_time\": \"2025-07-02T00:00:00+08:00\", \"statistics\": [\"min\", \"max\", \"mean\", \"count\"], \"resolution\": \"period\", \"threshold\": null}, \"result\": {\"status\": \"unavailable\", \"data\": null, \"gaps\": [{\"reason\": \"no_records\", \"message\": \"No valid samples in requested interval; no inference about platform capability\", \"data_ref\": \"source.7ba6a2ea4745b3b8899647df\", \"scope\": {}}, {\"reason\": \"source_unit_not_provided\", \"message\": \"Source metadata does not provide a unit; values and source labels are returned without business reinterpretation\", \"data_ref\": \"source.7ba6a2ea4745b3b8899647df\", \"scope\": {}}], \"provenance\": {\"request_id\": \"58f4238d-e988-43cc-b624-d4add11e1eed\", \"queried_at\": \"2026-10-23T15:08:25.467671+08:00\", \"data_ref\": \"source.7ba6a2ea4745b3b8899647df\", \"object_name\": \"北京电网\", \"indicator\": \"电网受电有功\", \"unit\": null, \"origin\": \"source\", \"metadata_source\": \"sg_con_pwrgrid_b:ID=0101110000; SG_SYS_MEAS_B:OBJ_ID=0101,MEAS_ID=11022001; snapshot=9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a\", \"source_group\": null, \"data_revision\": null, \"service\": \"dcloud.bigdata.measure.ConMeasureHis\", \"source_id\": null, \"source_selection\": \"provider_default_or_local\", \"start_time\": \"2025-07-01T00:00:00+08:00\", \"end_time\": \"2025-07-02T00:00:00+08:00\", \"served_from_cache\": false, \"source_request_attempted\": true, \"source_access\": {\"status\": \"succeeded\", \"attempted_requests\": 1, \"successful_requests\": 1, \"failed_requests\": 0, \"scope\": \"this_request_only\"}, \"source_table\": \"sg_con_pwrgrid_b\", \"source_query_method\": \"PwrgridConMeasure\", \"metadata_record_keys_verified\": true, \"business_classification_applied\": false, \"source_metadata\": {\"object\": {\"ID\": \"0101110000\", \"NAME\": \"北京电网\", \"NAME_ABBREVIATION\": \"北京电网\", \"PARENT_ID\": \"0101990101\", \"LEVEL\": \"1003\", \"STAMP\": \"990100_00619901000013_2018-04-09 15:47:34\", \"OWNER\": \"990100\", \"DISPINDEX\": null, \"REL_ID\": \"11110000-008\", \"CHECK_CODE\": \"bnVsbCswMTAxMTEwMDAwKzEwMDMr5YyX5Lqs55S1572RK+WMl+S6rOeUtee9kSs5OTAxMDArMDEwMTk5MDEwMSsxMTExMDAwMC0wMDgrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTgtMDQtMDkgMTU6NDc6MzQ=\", \"MANAGER\": null, \"TAG\": null, \"SYS_FLAG\": null}, \"measurement\": {\"OBJ_ID\": \"0101\", \"MEAS_ID\": \"11022001\", \"TABLE_NAME_ENG\": \"SG_CON_PWRGRID_B\", \"TABLE_NAME_CHN\": \"电网基本信息\", \"AUTO_MEAS_TYPE\": \"0\", \"OWNER\": \"990100\", \"DESCR\": \"受电有功\", \"GEN_TYPE\": \"00000010\", \"MEAS_TYPE\": \"2001\", \"STA_CAL\": \"1102\", \"STAMP\": \"xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:51:43\", \"NAME_CHN\": \"电网受电有功\"}}, \"metadata_snapshot\": \"9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a\"}, \"calculation\": {\"operation\": \"statistics\", \"location\": \"gateway\", \"input_step_minutes\": 1, \"basis\": \"source_samples\", \"mean_definition\": \"arithmetic mean of valid source samples\", \"extrema_ties\": \"earliest occurrence\", \"threshold_definition\": \"strictly greater; above_days counts distinct local dates\", \"interval\": \"[start_time, end_time)\", \"expected_points\": 1440, \"received_points\": 0, \"valid_points\": 0, \"missing_points\": 1440, \"off_grid_points\": 0, \"observed_start\": null, \"observed_end\": null, \"coverage\": \"partial\", \"statistics\": [\"count\", \"max\", \"mean\", \"min\"], \"threshold\": null, \"resolution\": \"period\", \"cache_hit\": false, \"cache\": {\"mode\": \"bypass\", \"hit\": false, \"status\": \"bypassed\", \"storage\": \"sqlite\", \"granularity\": \"month\", \"reused_months\": 0, \"fetched_intervals\": 1, \"months\": [{\"month\": \"2025-07\", \"window_start\": \"2025-07-01T00:00:00+08:00\", \"window_end\": \"2025-07-02T00:00:00+08:00\", \"reused\": false, \"fetched_intervals\": 1, \"stored\": false}], \"age_seconds\": 4.9e-05, \"ttl_seconds\": 0, \"expires_at\": null}}}}], \"gaps\": [{\"reason\": \"query_unavailable\", \"message\": \"See this subquery result for details\", \"data_ref\": \"source.7ba6a2ea4745b3b8899647df\", \"scope\": {\"query_index\": 0}}], \"provenance\": {\"request_id\": \"66f3ba11-b05f-4237-9b40-52a083a69e61\", \"queried_at\": \"2026-10-23T15:08:25.481010+08:00\", \"metadata_origin\": \"csv_snapshot\", \"metadata_snapshot\": \"9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a\", \"measurement_availability_verified\": false, \"source_table\": \"sg_con_pwrgrid_b\", \"source_metadata\": {\"object\": {\"ID\": \"0101110000\", \"NAME\": \"北京电网\", \"NAME_ABBREVIATION\": \"北京电网\", \"PARENT_ID\": \"0101990101\", \"LEVEL\": \"1003\", \"STAMP\": \"990100_00619901000013_2018-04-09 15:47:34\", \"OWNER\": \"990100\", \"DISPINDEX\": null, \"REL_ID\": \"11110000-008\", \"CHECK_CODE\": \"bnVsbCswMTAxMTEwMDAwKzEwMDMr5YyX5Lqs55S1572RK+WMl+S6rOeUtee9kSs5OTAxMDArMDEwMTk5MDEwMSsxMTExMDAwMC0wMDgrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTgtMDQtMDkgMTU6NDc6MzQ=\", \"MANAGER\": null, \"TAG\": null, \"SYS_FLAG\": null}, \"measurement\": {\"OBJ_ID\": \"0101\", \"MEAS_ID\": \"11022001\", \"TABLE_NAME_ENG\": \"SG_CON_PWRGRID_B\", \"TABLE_NAME_CHN\": \"电网基本信息\", \"AUTO_MEAS_TYPE\": \"0\", \"OWNER\": \"990100\", \"DESCR\": \"受电有功\", \"GEN_TYPE\": \"00000010\", \"MEAS_TYPE\": \"2001\", \"STA_CAL\": \"1102\", \"STAMP\": \"xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:51:43\", \"NAME_CHN\": \"电网受电有功\"}}, \"source_query_method\": \"PwrgridConMeasure\", \"source_request_attempted\": true, \"source_access\": {\"status\": \"succeeded\", \"attempted_requests\": 1, \"successful_requests\": 1, \"failed_requests\": 0, \"scope\": \"this_request_only\"}, \"object_name\": \"北京电网\", \"indicator\": \"电网受电有功\", \"unit\": null, \"data_ref\": \"source.7ba6a2ea4745b3b8899647df\", \"source_id\": null, \"start_time\": \"2025-07-01T00:00:00+08:00\", \"end_time\": \"2025-07-02T00:00:00+08:00\", \"served_from_cache\": false, \"verification_scope\": \"requested_source_keys_and_window_only\"}, \"calculation\": {\"operation\": \"batch_statistics\", \"query_count\": 1, \"expected_scan_points\": 1440, \"cache_mode\": \"bypass\", \"cache_hits\": 0}}"
+    }
+  ],
+  "structuredContent": {
+    "status": "unavailable",
+    "data": [
+      {
+        "query": {
+          "data_ref": "source.7ba6a2ea4745b3b8899647df",
+          "start_time": "2025-07-01T00:00:00+08:00",
+          "end_time": "2025-07-02T00:00:00+08:00",
+          "statistics": [
+            "min",
+            "max",
+            "mean",
+            "count"
+          ],
+          "resolution": "period",
+          "threshold": null
+        },
+        "result": {
+          "status": "unavailable",
+          "data": null,
+          "gaps": [
+            {
+              "reason": "no_records",
+              "message": "No valid samples in requested interval; no inference about platform capability",
+              "data_ref": "source.7ba6a2ea4745b3b8899647df",
+              "scope": {}
+            },
+            {
+              "reason": "source_unit_not_provided",
+              "message": "Source metadata does not provide a unit; values and source labels are returned without business reinterpretation",
+              "data_ref": "source.7ba6a2ea4745b3b8899647df",
+              "scope": {}
+            }
+          ],
+          "provenance": {
+            "request_id": "58f4238d-e988-43cc-b624-d4add11e1eed",
+            "queried_at": "2026-10-23T15:08:25.467671+08:00",
+            "data_ref": "source.7ba6a2ea4745b3b8899647df",
+            "object_name": "北京电网",
+            "indicator": "电网受电有功",
+            "unit": null,
+            "origin": "source",
+            "metadata_source": "sg_con_pwrgrid_b:ID=0101110000; SG_SYS_MEAS_B:OBJ_ID=0101,MEAS_ID=11022001; snapshot=9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a",
+            "source_group": null,
+            "data_revision": null,
+            "service": "dcloud.bigdata.measure.ConMeasureHis",
+            "source_id": null,
+            "source_selection": "provider_default_or_local",
+            "start_time": "2025-07-01T00:00:00+08:00",
+            "end_time": "2025-07-02T00:00:00+08:00",
+            "served_from_cache": false,
+            "source_request_attempted": true,
+            "source_access": {
+              "status": "succeeded",
+              "attempted_requests": 1,
+              "successful_requests": 1,
+              "failed_requests": 0,
+              "scope": "this_request_only"
+            },
+            "source_table": "sg_con_pwrgrid_b",
+            "source_query_method": "PwrgridConMeasure",
+            "metadata_record_keys_verified": true,
+            "business_classification_applied": false,
+            "source_metadata": {
+              "object": {
+                "ID": "0101110000",
+                "NAME": "北京电网",
+                "NAME_ABBREVIATION": "北京电网",
+                "PARENT_ID": "0101990101",
+                "LEVEL": "1003",
+                "STAMP": "990100_00619901000013_2018-04-09 15:47:34",
+                "OWNER": "990100",
+                "DISPINDEX": null,
+                "REL_ID": "11110000-008",
+                "CHECK_CODE": "bnVsbCswMTAxMTEwMDAwKzEwMDMr5YyX5Lqs55S1572RK+WMl+S6rOeUtee9kSs5OTAxMDArMDEwMTk5MDEwMSsxMTExMDAwMC0wMDgrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTgtMDQtMDkgMTU6NDc6MzQ=",
+                "MANAGER": null,
+                "TAG": null,
+                "SYS_FLAG": null
+              },
+              "measurement": {
+                "OBJ_ID": "0101",
+                "MEAS_ID": "11022001",
+                "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+                "TABLE_NAME_CHN": "电网基本信息",
+                "AUTO_MEAS_TYPE": "0",
+                "OWNER": "990100",
+                "DESCR": "受电有功",
+                "GEN_TYPE": "00000010",
+                "MEAS_TYPE": "2001",
+                "STA_CAL": "1102",
+                "STAMP": "xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:51:43",
+                "NAME_CHN": "电网受电有功"
+              }
+            },
+            "metadata_snapshot": "9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a"
+          },
+          "calculation": {
+            "operation": "statistics",
+            "location": "gateway",
+            "input_step_minutes": 1,
+            "basis": "source_samples",
+            "mean_definition": "arithmetic mean of valid source samples",
+            "extrema_ties": "earliest occurrence",
+            "threshold_definition": "strictly greater; above_days counts distinct local dates",
+            "interval": "[start_time, end_time)",
+            "expected_points": 1440,
+            "received_points": 0,
+            "valid_points": 0,
+            "missing_points": 1440,
+            "off_grid_points": 0,
+            "observed_start": null,
+            "observed_end": null,
+            "coverage": "partial",
+            "statistics": [
+              "count",
+              "max",
+              "mean",
+              "min"
+            ],
+            "threshold": null,
+            "resolution": "period",
+            "cache_hit": false,
+            "cache": {
+              "mode": "bypass",
+              "hit": false,
+              "status": "bypassed",
+              "storage": "sqlite",
+              "granularity": "month",
+              "reused_months": 0,
+              "fetched_intervals": 1,
+              "months": [
+                {
+                  "month": "2025-07",
+                  "window_start": "2025-07-01T00:00:00+08:00",
+                  "window_end": "2025-07-02T00:00:00+08:00",
+                  "reused": false,
+                  "fetched_intervals": 1,
+                  "stored": false
+                }
+              ],
+              "age_seconds": 4.9e-05,
+              "ttl_seconds": 0,
+              "expires_at": null
+            }
+          }
+        }
+      }
+    ],
+    "gaps": [
+      {
+        "reason": "query_unavailable",
+        "message": "See this subquery result for details",
+        "data_ref": "source.7ba6a2ea4745b3b8899647df",
+        "scope": {
+          "query_index": 0
+        }
+      }
+    ],
+    "provenance": {
+      "request_id": "66f3ba11-b05f-4237-9b40-52a083a69e61",
+      "queried_at": "2026-10-23T15:08:25.481010+08:00",
+      "metadata_origin": "csv_snapshot",
+      "metadata_snapshot": "9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a",
+      "measurement_availability_verified": false,
+      "source_table": "sg_con_pwrgrid_b",
+      "source_metadata": {
+        "object": {
+          "ID": "0101110000",
+          "NAME": "北京电网",
+          "NAME_ABBREVIATION": "北京电网",
+          "PARENT_ID": "0101990101",
+          "LEVEL": "1003",
+          "STAMP": "990100_00619901000013_2018-04-09 15:47:34",
+          "OWNER": "990100",
+          "DISPINDEX": null,
+          "REL_ID": "11110000-008",
+          "CHECK_CODE": "bnVsbCswMTAxMTEwMDAwKzEwMDMr5YyX5Lqs55S1572RK+WMl+S6rOeUtee9kSs5OTAxMDArMDEwMTk5MDEwMSsxMTExMDAwMC0wMDgrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTgtMDQtMDkgMTU6NDc6MzQ=",
+          "MANAGER": null,
+          "TAG": null,
+          "SYS_FLAG": null
+        },
+        "measurement": {
+          "OBJ_ID": "0101",
+          "MEAS_ID": "11022001",
+          "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+          "TABLE_NAME_CHN": "电网基本信息",
+          "AUTO_MEAS_TYPE": "0",
+          "OWNER": "990100",
+          "DESCR": "受电有功",
+          "GEN_TYPE": "00000010",
+          "MEAS_TYPE": "2001",
+          "STA_CAL": "1102",
+          "STAMP": "xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:51:43",
+          "NAME_CHN": "电网受电有功"
+        }
+      },
+      "source_query_method": "PwrgridConMeasure",
+      "source_request_attempted": true,
+      "source_access": {
+        "status": "succeeded",
+        "attempted_requests": 1,
+        "successful_requests": 1,
+        "failed_requests": 0,
+        "scope": "this_request_only"
+      },
+      "object_name": "北京电网",
+      "indicator": "电网受电有功",
+      "unit": null,
+      "data_ref": "source.7ba6a2ea4745b3b8899647df",
+      "source_id": null,
+      "start_time": "2025-07-01T00:00:00+08:00",
+      "end_time": "2025-07-02T00:00:00+08:00",
+      "served_from_cache": false,
+      "verification_scope": "requested_source_keys_and_window_only"
+    },
+    "calculation": {
+      "operation": "batch_statistics",
+      "query_count": 1,
+      "expected_scan_points": 1440,
+      "cache_mode": "bypass",
+      "cache_hits": 0
+    }
+  },
+  "isError": false
+}

@@ -1,0 +1,61 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"status\": \"partial\", \"data\": {\"objects\": [{\"object\": {\"sgDevId\": \"0101110000\"}, \"records\": [{\"collectTime\": \"2021-01-05 00:07:53\", \"isNull\": 1, \"time\": 1609776000000, \"value\": 7598.187}]}], \"record_count\": 1}, \"gaps\": [{\"reason\": \"source_unit_not_provided\", \"message\": \"Units and business interpretation are not confirmed by this source-native interface\", \"data_ref\": null, \"scope\": {}}], \"provenance\": {\"request_id\": \"883c0292-4cb0-41e5-831c-5cc286513a04\", \"queried_at\": \"2026-10-23T16:27:56.313935+08:00\", \"service\": \"dcloud.bigdata.measure.ConMeasureHis\", \"method\": \"PwrgridConMeasure\", \"origin\": \"source\", \"served_from_cache\": false, \"metadata_validation\": \"explicit_caller_keys_not_business_confirmed\", \"unit\": null, \"source_access\": {\"status\": \"succeeded\", \"attempted_requests\": 1, \"successful_requests\": 1, \"failed_requests\": 0, \"scope\": \"this_request_only\"}}, \"calculation\": {\"operation\": \"source_native_query\", \"location\": \"source\", \"interval\": \"[startTime,endTime)\", \"record_semantics\": \"源记录原字段；特征值按源桶口径，不代表窗口内重新计算\"}}"
+    }
+  ],
+  "structuredContent": {
+    "status": "partial",
+    "data": {
+      "objects": [
+        {
+          "object": {
+            "sgDevId": "0101110000"
+          },
+          "records": [
+            {
+              "collectTime": "2021-01-05 00:07:53",
+              "isNull": 1,
+              "time": 1609776000000,
+              "value": 7598.187
+            }
+          ]
+        }
+      ],
+      "record_count": 1
+    },
+    "gaps": [
+      {
+        "reason": "source_unit_not_provided",
+        "message": "Units and business interpretation are not confirmed by this source-native interface",
+        "data_ref": null,
+        "scope": {}
+      }
+    ],
+    "provenance": {
+      "request_id": "883c0292-4cb0-41e5-831c-5cc286513a04",
+      "queried_at": "2026-10-23T16:27:56.313935+08:00",
+      "service": "dcloud.bigdata.measure.ConMeasureHis",
+      "method": "PwrgridConMeasure",
+      "origin": "source",
+      "served_from_cache": false,
+      "metadata_validation": "explicit_caller_keys_not_business_confirmed",
+      "unit": null,
+      "source_access": {
+        "status": "succeeded",
+        "attempted_requests": 1,
+        "successful_requests": 1,
+        "failed_requests": 0,
+        "scope": "this_request_only"
+      }
+    },
+    "calculation": {
+      "operation": "source_native_query",
+      "location": "source",
+      "interval": "[startTime,endTime)",
+      "record_semantics": "源记录原字段；特征值按源桶口径，不代表窗口内重新计算"
+    }
+  },
+  "isError": false
+}

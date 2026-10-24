@@ -1,0 +1,32 @@
+{
+  "backend": "SQLite 数据库后端",
+  "publishedTools": 41,
+  "excluded": [
+    "discover_measurement_services",
+    "query_measurement_history",
+    "query_source_series",
+    "query_source_statistics",
+    "get_operation_series",
+    "get_operation_statistics",
+    "query_operation_records",
+    "get_network_snapshot",
+    "search_operation_documents",
+    "find_operation_data"
+  ],
+  "staleRequestStatus": 400,
+  "layout": [
+    {
+      "width": 375,
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "overflow": false
+    }
+  ],
+  "errors": []
+}

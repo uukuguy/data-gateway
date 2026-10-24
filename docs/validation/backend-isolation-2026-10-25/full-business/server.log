@@ -1,0 +1,290 @@
+INFO:     Started server process [154]
+INFO:     Waiting for application startup.
+StreamableHTTP session manager started
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:19002 (Press CTRL+C to quit)
+INFO:     127.0.0.1:65441 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:65442 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+INFO:     127.0.0.1:65442 - "POST /mcp HTTP/1.1" 202 Accepted
+Terminating session: None
+Processing request of type ListToolsRequest
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_region_scopes request_id=bb410d25-2eb7-4367-8624-bab319860cd8 status=ok elapsed_ms=0.5
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=resolve_region_scope request_id=8b2fbbd9-a4e7-4051-ba45-e32caff134c4 status=ok elapsed_ms=0.2
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=resolve_region_scope request_id=4697c1ba-912e-4c10-8f51-a465d35f756e status=ok elapsed_ms=0.2
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_region_members request_id=0aa73d1d-efd4-4594-9b9a-989e3e6e2e6c status=ok elapsed_ms=109.9
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_region_members request_id=0f9a2714-288a-40fa-b1c6-2807fab5ca34 status=ok elapsed_ms=91.6
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_region_members request_id=9e3720cd-75a6-4e8a-9d73-51d20c6cfc84 status=ok elapsed_ms=83.3
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_business_objects request_id=c10271cb-47a3-43f0-9cf8-0f6a371ffc5e status=ok elapsed_ms=7.0
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_region_members request_id=8aeace63-f9e2-4cb2-80c4-31559d66eed3 status=ok elapsed_ms=81.6
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_region_objects request_id=83364bde-5ed5-42c0-9c21-ee1863fabb16 status=ok elapsed_ms=102.9
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_region_objects request_id=205296aa-d433-42fe-bd63-a9de81ab0e47 status=ok elapsed_ms=727.2
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_region_objects request_id=17e6dd12-743d-48b2-97d7-a4cab409087f status=ok elapsed_ms=1150.6
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=summarize_region_resources request_id=5e02671a-83ac-4d74-8db5-4aa85e4bcd58 status=ok elapsed_ms=168.8
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_object_metrics request_id=cf5c332a-69f5-4b02-9521-c95a3766cea9 status=ok elapsed_ms=244.8
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_metric_availability request_id=cdb17664-7f70-4e0d-a23a-5d87c68065ce status=ok elapsed_ms=2606.1
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_metric_sources request_id=3c12bbbc-52f3-442f-89c1-56362ee55e8f status=ok elapsed_ms=1419.4
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=query_object_series request_id=6641ca2e-5690-48ce-9f87-b55a324d1f52 status=ok elapsed_ms=1426.3
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_power_resources request_id=ad368f17-7962-40f6-ab17-dfebbe3d1f46 status=ok elapsed_ms=33.0
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_power_resource request_id=9fac7755-39ab-47f2-b71b-1055f03b911b status=ok elapsed_ms=81.3
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_power_resource_types request_id=2643d2ef-f4d3-4725-b3ac-d838501cc631 status=ok elapsed_ms=0.4
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_power_resources request_id=7e2427ed-aca9-48f5-9fe4-80df8363989d status=ok elapsed_ms=146.2
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_power_resources request_id=c461e67f-21d2-4bb9-a51e-5870707b19b8 status=ok elapsed_ms=143.0
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_power_resources request_id=9449a0d0-60e1-4a41-a41e-b98aefdd5d36 status=ok elapsed_ms=144.4
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_business_objects request_id=356a90b3-7a01-4e08-8991-0dfa0a2339b2 status=ok elapsed_ms=15.7
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_section_definition request_id=f781f55f-e17f-47a1-839d-d3cb4e3285ea status=partial elapsed_ms=11.5
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_business_objects request_id=17a8a3f8-e314-45b2-af00-1756945248c5 status=ok elapsed_ms=5.7
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_object_metrics request_id=598567c8-e4cd-46e8-b2a5-60af0b2f5b1b status=ok elapsed_ms=282.3
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_object_metrics request_id=d2cc8209-0e1f-4ef8-9008-38b7b1e8fc37 status=ok elapsed_ms=285.2
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_metric_sources request_id=c9f07af7-e36e-4e1b-aa3a-467a7a8ea7c4 status=ok elapsed_ms=394.1
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=query_object_series request_id=6fa654c7-4fc4-41fc-84bf-30229a78c6de status=ok elapsed_ms=389.1
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_business_objects request_id=95907e7c-0f4f-497f-af1e-5a22f1c32877 status=ok elapsed_ms=7.9
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_object_metrics request_id=2b398bd6-3d83-47f9-9974-802cbf8e6d9e status=ok elapsed_ms=46.1
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_metric_sources request_id=0959ce6c-9239-4698-a7bd-387b5a65d015 status=ok elapsed_ms=894.6
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=query_object_series request_id=a6f75cf6-f681-4f9d-982d-d09f751a185a status=ok elapsed_ms=857.2
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_business_objects request_id=090496b4-397a-41ad-b360-96bcd322a9b4 status=ok elapsed_ms=8.2
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_object_metrics request_id=d07765b5-6fb7-42f9-b4b0-5ea148f56e96 status=ok elapsed_ms=130.1
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_metric_sources request_id=df9f888c-ac40-46cb-993e-102ebeac1478 status=ok elapsed_ms=43.1
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=query_object_series request_id=fa02d574-b02f-40b2-83e4-64214d7de0af status=partial elapsed_ms=53.0
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_business_objects request_id=1881e29e-9970-43c4-ac0d-17eb71f3cd68 status=ok elapsed_ms=7.8
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_object_metrics request_id=9d5fe265-dbb3-40dd-9124-53aade47f9b3 status=ok elapsed_ms=48.7
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_metric_sources request_id=00f0c2c4-82a3-4780-b872-8aeba763e40e status=ok elapsed_ms=406.4
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=query_object_series request_id=6b7b0585-72c1-4bed-acd8-cc19f41c2842 status=ok elapsed_ms=400.8
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_business_objects request_id=31e0dffd-b365-4664-a264-17faed206937 status=ok elapsed_ms=6.6
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=query_grid_weather request_id=2a7f1146-a4b2-45cd-8a53-dbac7e308ed2 status=ok elapsed_ms=857.3
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_weather_stations request_id=98e49dcd-e8b6-420f-80ac-73a4bb6e2cb7 status=partial elapsed_ms=12.5
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_weather_stations request_id=9fdc2323-83fe-4e14-893c-a6336686db2a status=ok elapsed_ms=98.4
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=align_grid_weather_with_metric request_id=faadb1c2-8140-495c-8867-a1a4d8a7f6b5 status=ok elapsed_ms=2353.1
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=query_distribution_events request_id=ef6700a9-d1c5-4562-b1d6-d9aa5696ba9d status=partial elapsed_ms=634.5
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_transfer_routes request_id=2ce8ca5a-46e3-48be-888a-f23cf71a965b status=ok elapsed_ms=6.4
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=query_transfer_plans request_id=fced5ee2-c4eb-4cf3-8ece-fb628e7b1aec status=partial elapsed_ms=303.0
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_transfer_routes request_id=c9e8daac-5ec1-4d95-a4d1-ef6f984e49d6 status=ok elapsed_ms=8.1
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_transfer_route_paths request_id=2afa9db1-0eeb-4223-951c-4ef0844ec382 status=partial elapsed_ms=332.9
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=query_distribution_events request_id=8f3fe15b-d5ce-4b89-b910-de5a961dbc45 status=partial elapsed_ms=23.7
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=summarize_distribution_outages request_id=22c68bd0-f916-4bf1-9285-deec9bd957de status=partial elapsed_ms=22.3
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_business_services request_id=4aecf5cb-2ecd-423c-bb19-9e0cd6e2a408 status=ok elapsed_ms=9.2
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_business_objects request_id=e9f09f17-9dc9-4168-a896-940430bee302 status=ok elapsed_ms=81.0
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_business_object request_id=d079832c-1ac5-4282-821c-c8bc5e2ce75d status=ok elapsed_ms=30.1
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_business_object request_id=c4f94572-6540-446c-846f-241e143b1199 status=ok elapsed_ms=12.5
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_network_connectivity request_id=c1da800d-7547-4c1b-9db4-3b940ef37558 status=partial elapsed_ms=4677.3
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=search_data_catalog request_id=77f0b627-f8af-4d07-bd6d-0cfb328cf1ce status=ok elapsed_ms=149.8
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=describe_data_table request_id=37f28da2-8193-47a3-a8b2-f380598be232 status=ok elapsed_ms=25.6
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=prepare_data_query request_id=352cd3f6-683e-4823-bef9-372d3aebdc93 status=ok elapsed_ms=24.4
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=execute_data_query request_id=8b021f31-570f-4ce1-801e-1f4fdeaf12b6 status=ok elapsed_ms=27.0
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=profile_data_table request_id=05ce132f-9826-49a0-bbd3-ff3156bde7f4 status=ok elapsed_ms=26.8
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=check_data_relation request_id=9d6c7f2e-203a-4186-9ea2-0025a443b354 status=ok elapsed_ms=53.1
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=find_related_objects request_id=ab70e6b4-0da3-4cba-99ad-279d618d5452 status=ok elapsed_ms=41.2
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=get_metric_coverage_report request_id=1ede7a9b-e32c-450b-985d-3fcdc5191c41 status=ok elapsed_ms=1442.0
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_metric_coverage_index request_id=73f673c7-608b-40a6-a9c5-e7390fe7792c status=ok elapsed_ms=0.5
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=align_object_metrics request_id=eaf2eb42-6339-404f-a518-47bb9d5fa720 status=ok elapsed_ms=1461.9
+INFO:     127.0.0.1:65443 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+StreamableHTTP session manager shutting down
+INFO:     Application shutdown complete.
+INFO:     Finished server process [154]

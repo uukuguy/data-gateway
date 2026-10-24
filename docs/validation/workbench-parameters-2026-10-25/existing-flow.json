@@ -1,0 +1,78 @@
+{
+  "tools": 51,
+  "steps": [
+    "semantic catalog",
+    "declared relation",
+    "preflight",
+    "query",
+    "partial result",
+    "save case",
+    "invalid JSON",
+    "replay",
+    "history",
+    "evidence download"
+  ],
+  "layouts": [
+    {
+      "width": 375,
+      "page": "overview",
+      "overflow": false
+    },
+    {
+      "width": 375,
+      "page": "catalog",
+      "overflow": false
+    },
+    {
+      "width": 375,
+      "page": "tools",
+      "overflow": false
+    },
+    {
+      "width": 375,
+      "page": "history",
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "page": "overview",
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "page": "catalog",
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "page": "tools",
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "page": "history",
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "page": "overview",
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "page": "catalog",
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "page": "tools",
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "page": "history",
+      "overflow": false
+    }
+  ],
+  "errors": []
+}

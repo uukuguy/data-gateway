@@ -1,0 +1,1974 @@
+[
+  {
+    "id": "0101110000-crossday-period",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "above_count": 13,
+      "above_days": 1,
+      "count": 120,
+      "max": {
+        "value": 7651.2246,
+        "time": "2021-01-06T00:16:00+08:00"
+      },
+      "mean": 7361.3727825,
+      "min": {
+        "value": 7182.914,
+        "time": "2021-01-06T00:59:00+08:00"
+      }
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-05T23:00:00+08:00",
+      "observed_end": "2021-01-06T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "period",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 1,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-05T23:00:00+08:00",
+            "window_end": "2021-01-06T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.0006,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101110000-crossday-hour",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.ceee284033c9451e3430e577",
+      "unit": null,
+      "resolution": "hour",
+      "summary": {
+        "above_count": 13,
+        "above_days": 1,
+        "count": 120,
+        "max": {
+          "value": 7651.2246,
+          "time": "2021-01-06T00:16:00+08:00"
+        },
+        "mean": 7361.3727825,
+        "min": {
+          "value": 7182.914,
+          "time": "2021-01-06T00:59:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-05T23:00:00+08:00",
+          "end_time": "2021-01-06T00:00:00+08:00",
+          "window_start": "2021-01-05T23:00:00+08:00",
+          "window_end": "2021-01-06T00:00:00+08:00",
+          "partial_bucket": false,
+          "statistics": {
+            "above_count": 0,
+            "above_days": 0,
+            "count": 60,
+            "max": {
+              "value": 7411.719,
+              "time": "2021-01-05T23:03:00+08:00"
+            },
+            "mean": 7313.095983333334,
+            "min": {
+              "value": 7253.625,
+              "time": "2021-01-05T23:26:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-05T23:00:00+08:00",
+            "observed_end": "2021-01-05T23:59:00+08:00",
+            "coverage": "complete"
+          }
+        },
+        {
+          "start_time": "2021-01-06T00:00:00+08:00",
+          "end_time": "2021-01-06T01:00:00+08:00",
+          "window_start": "2021-01-06T00:00:00+08:00",
+          "window_end": "2021-01-06T01:00:00+08:00",
+          "partial_bucket": false,
+          "statistics": {
+            "above_count": 13,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 7651.2246,
+              "time": "2021-01-06T00:16:00+08:00"
+            },
+            "mean": 7409.6495816666675,
+            "min": {
+              "value": 7182.914,
+              "time": "2021-01-06T00:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-06T00:00:00+08:00",
+            "observed_end": "2021-01-06T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-05T23:00:00+08:00",
+      "observed_end": "2021-01-06T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "hour",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 1,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-05T23:00:00+08:00",
+            "window_end": "2021-01-06T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.001026,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101110000-crossday-day",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.ceee284033c9451e3430e577",
+      "unit": null,
+      "resolution": "day",
+      "summary": {
+        "above_count": 13,
+        "above_days": 1,
+        "count": 120,
+        "max": {
+          "value": 7651.2246,
+          "time": "2021-01-06T00:16:00+08:00"
+        },
+        "mean": 7361.3727825,
+        "min": {
+          "value": 7182.914,
+          "time": "2021-01-06T00:59:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-06T00:00:00+08:00",
+          "window_start": "2021-01-05T23:00:00+08:00",
+          "window_end": "2021-01-06T00:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 0,
+            "above_days": 0,
+            "count": 60,
+            "max": {
+              "value": 7411.719,
+              "time": "2021-01-05T23:03:00+08:00"
+            },
+            "mean": 7313.095983333334,
+            "min": {
+              "value": 7253.625,
+              "time": "2021-01-05T23:26:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-05T23:00:00+08:00",
+            "observed_end": "2021-01-05T23:59:00+08:00",
+            "coverage": "complete"
+          }
+        },
+        {
+          "start_time": "2021-01-06T00:00:00+08:00",
+          "end_time": "2021-01-07T00:00:00+08:00",
+          "window_start": "2021-01-06T00:00:00+08:00",
+          "window_end": "2021-01-06T01:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 13,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 7651.2246,
+              "time": "2021-01-06T00:16:00+08:00"
+            },
+            "mean": 7409.6495816666675,
+            "min": {
+              "value": 7182.914,
+              "time": "2021-01-06T00:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-06T00:00:00+08:00",
+            "observed_end": "2021-01-06T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-05T23:00:00+08:00",
+      "observed_end": "2021-01-06T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "day",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 1,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-05T23:00:00+08:00",
+            "window_end": "2021-01-06T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.001021,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101110000-crossday-month",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.ceee284033c9451e3430e577",
+      "unit": null,
+      "resolution": "month",
+      "summary": {
+        "above_count": 13,
+        "above_days": 1,
+        "count": 120,
+        "max": {
+          "value": 7651.2246,
+          "time": "2021-01-06T00:16:00+08:00"
+        },
+        "mean": 7361.3727825,
+        "min": {
+          "value": 7182.914,
+          "time": "2021-01-06T00:59:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-01T00:00:00+08:00",
+          "end_time": "2021-02-01T00:00:00+08:00",
+          "window_start": "2021-01-05T23:00:00+08:00",
+          "window_end": "2021-01-06T01:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 13,
+            "above_days": 1,
+            "count": 120,
+            "max": {
+              "value": 7651.2246,
+              "time": "2021-01-06T00:16:00+08:00"
+            },
+            "mean": 7361.3727825,
+            "min": {
+              "value": 7182.914,
+              "time": "2021-01-06T00:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 120,
+            "received_points": 120,
+            "valid_points": 120,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-05T23:00:00+08:00",
+            "observed_end": "2021-01-06T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-05T23:00:00+08:00",
+      "observed_end": "2021-01-06T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "month",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 1,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-05T23:00:00+08:00",
+            "window_end": "2021-01-06T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.001025,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101110000-crossmonth-period",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "above_count": 0,
+      "above_days": 0,
+      "count": 120,
+      "max": {
+        "value": 6644.366,
+        "time": "2021-01-31T23:19:00+08:00"
+      },
+      "mean": 6366.501849166667,
+      "min": {
+        "value": 6188.083,
+        "time": "2021-02-01T00:09:00+08:00"
+      }
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-31T23:00:00+08:00",
+      "observed_end": "2021-02-01T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "period",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 2,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-31T23:00:00+08:00",
+            "window_end": "2021-02-01T00:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          },
+          {
+            "month": "2021-02",
+            "window_start": "2021-02-01T00:00:00+08:00",
+            "window_end": "2021-02-01T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.006546,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101110000-crossmonth-hour",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.ceee284033c9451e3430e577",
+      "unit": null,
+      "resolution": "hour",
+      "summary": {
+        "above_count": 0,
+        "above_days": 0,
+        "count": 120,
+        "max": {
+          "value": 6644.366,
+          "time": "2021-01-31T23:19:00+08:00"
+        },
+        "mean": 6366.501849166667,
+        "min": {
+          "value": 6188.083,
+          "time": "2021-02-01T00:09:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-31T23:00:00+08:00",
+          "end_time": "2021-02-01T00:00:00+08:00",
+          "window_start": "2021-01-31T23:00:00+08:00",
+          "window_end": "2021-02-01T00:00:00+08:00",
+          "partial_bucket": false,
+          "statistics": {
+            "above_count": 0,
+            "above_days": 0,
+            "count": 60,
+            "max": {
+              "value": 6644.366,
+              "time": "2021-01-31T23:19:00+08:00"
+            },
+            "mean": 6387.915893333334,
+            "min": {
+              "value": 6190.097,
+              "time": "2021-01-31T23:56:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-31T23:00:00+08:00",
+            "observed_end": "2021-01-31T23:59:00+08:00",
+            "coverage": "complete"
+          }
+        },
+        {
+          "start_time": "2021-02-01T00:00:00+08:00",
+          "end_time": "2021-02-01T01:00:00+08:00",
+          "window_start": "2021-02-01T00:00:00+08:00",
+          "window_end": "2021-02-01T01:00:00+08:00",
+          "partial_bucket": false,
+          "statistics": {
+            "above_count": 0,
+            "above_days": 0,
+            "count": 60,
+            "max": {
+              "value": 6552.699,
+              "time": "2021-02-01T00:48:00+08:00"
+            },
+            "mean": 6345.087805,
+            "min": {
+              "value": 6188.083,
+              "time": "2021-02-01T00:09:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-02-01T00:00:00+08:00",
+            "observed_end": "2021-02-01T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-31T23:00:00+08:00",
+      "observed_end": "2021-02-01T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "hour",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 2,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-31T23:00:00+08:00",
+            "window_end": "2021-02-01T00:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          },
+          {
+            "month": "2021-02",
+            "window_start": "2021-02-01T00:00:00+08:00",
+            "window_end": "2021-02-01T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.006672,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101110000-crossmonth-day",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.ceee284033c9451e3430e577",
+      "unit": null,
+      "resolution": "day",
+      "summary": {
+        "above_count": 0,
+        "above_days": 0,
+        "count": 120,
+        "max": {
+          "value": 6644.366,
+          "time": "2021-01-31T23:19:00+08:00"
+        },
+        "mean": 6366.501849166667,
+        "min": {
+          "value": 6188.083,
+          "time": "2021-02-01T00:09:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-31T00:00:00+08:00",
+          "end_time": "2021-02-01T00:00:00+08:00",
+          "window_start": "2021-01-31T23:00:00+08:00",
+          "window_end": "2021-02-01T00:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 0,
+            "above_days": 0,
+            "count": 60,
+            "max": {
+              "value": 6644.366,
+              "time": "2021-01-31T23:19:00+08:00"
+            },
+            "mean": 6387.915893333334,
+            "min": {
+              "value": 6190.097,
+              "time": "2021-01-31T23:56:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-31T23:00:00+08:00",
+            "observed_end": "2021-01-31T23:59:00+08:00",
+            "coverage": "complete"
+          }
+        },
+        {
+          "start_time": "2021-02-01T00:00:00+08:00",
+          "end_time": "2021-02-02T00:00:00+08:00",
+          "window_start": "2021-02-01T00:00:00+08:00",
+          "window_end": "2021-02-01T01:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 0,
+            "above_days": 0,
+            "count": 60,
+            "max": {
+              "value": 6552.699,
+              "time": "2021-02-01T00:48:00+08:00"
+            },
+            "mean": 6345.087805,
+            "min": {
+              "value": 6188.083,
+              "time": "2021-02-01T00:09:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-02-01T00:00:00+08:00",
+            "observed_end": "2021-02-01T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-31T23:00:00+08:00",
+      "observed_end": "2021-02-01T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "day",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 2,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-31T23:00:00+08:00",
+            "window_end": "2021-02-01T00:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          },
+          {
+            "month": "2021-02",
+            "window_start": "2021-02-01T00:00:00+08:00",
+            "window_end": "2021-02-01T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.006595,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101110000-crossmonth-month",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.ceee284033c9451e3430e577",
+      "unit": null,
+      "resolution": "month",
+      "summary": {
+        "above_count": 0,
+        "above_days": 0,
+        "count": 120,
+        "max": {
+          "value": 6644.366,
+          "time": "2021-01-31T23:19:00+08:00"
+        },
+        "mean": 6366.501849166667,
+        "min": {
+          "value": 6188.083,
+          "time": "2021-02-01T00:09:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-01T00:00:00+08:00",
+          "end_time": "2021-02-01T00:00:00+08:00",
+          "window_start": "2021-01-31T23:00:00+08:00",
+          "window_end": "2021-02-01T00:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 0,
+            "above_days": 0,
+            "count": 60,
+            "max": {
+              "value": 6644.366,
+              "time": "2021-01-31T23:19:00+08:00"
+            },
+            "mean": 6387.915893333334,
+            "min": {
+              "value": 6190.097,
+              "time": "2021-01-31T23:56:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-31T23:00:00+08:00",
+            "observed_end": "2021-01-31T23:59:00+08:00",
+            "coverage": "complete"
+          }
+        },
+        {
+          "start_time": "2021-02-01T00:00:00+08:00",
+          "end_time": "2021-03-01T00:00:00+08:00",
+          "window_start": "2021-02-01T00:00:00+08:00",
+          "window_end": "2021-02-01T01:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 0,
+            "above_days": 0,
+            "count": 60,
+            "max": {
+              "value": 6552.699,
+              "time": "2021-02-01T00:48:00+08:00"
+            },
+            "mean": 6345.087805,
+            "min": {
+              "value": 6188.083,
+              "time": "2021-02-01T00:09:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-02-01T00:00:00+08:00",
+            "observed_end": "2021-02-01T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-31T23:00:00+08:00",
+      "observed_end": "2021-02-01T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "month",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 2,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-31T23:00:00+08:00",
+            "window_end": "2021-02-01T00:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          },
+          {
+            "month": "2021-02",
+            "window_start": "2021-02-01T00:00:00+08:00",
+            "window_end": "2021-02-01T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.006563,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101990000-crossday-period",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "above_count": 120,
+      "above_days": 2,
+      "count": 120,
+      "max": {
+        "value": 949067.7,
+        "time": "2021-01-05T23:00:00+08:00"
+      },
+      "mean": 894669.9627500001,
+      "min": {
+        "value": 858376.75,
+        "time": "2021-01-06T00:59:00+08:00"
+      }
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-05T23:00:00+08:00",
+      "observed_end": "2021-01-06T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "period",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 1,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-05T23:00:00+08:00",
+            "window_end": "2021-01-06T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.000564,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101990000-crossday-hour",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.25318fa6ebc6d74f7a5959aa",
+      "unit": null,
+      "resolution": "hour",
+      "summary": {
+        "above_count": 120,
+        "above_days": 2,
+        "count": 120,
+        "max": {
+          "value": 949067.7,
+          "time": "2021-01-05T23:00:00+08:00"
+        },
+        "mean": 894669.9627500001,
+        "min": {
+          "value": 858376.75,
+          "time": "2021-01-06T00:59:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-05T23:00:00+08:00",
+          "end_time": "2021-01-06T00:00:00+08:00",
+          "window_start": "2021-01-05T23:00:00+08:00",
+          "window_end": "2021-01-06T00:00:00+08:00",
+          "partial_bucket": false,
+          "statistics": {
+            "above_count": 60,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 949067.7,
+              "time": "2021-01-05T23:00:00+08:00"
+            },
+            "mean": 917643.3011666667,
+            "min": {
+              "value": 887097.9,
+              "time": "2021-01-05T23:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-05T23:00:00+08:00",
+            "observed_end": "2021-01-05T23:59:00+08:00",
+            "coverage": "complete"
+          }
+        },
+        {
+          "start_time": "2021-01-06T00:00:00+08:00",
+          "end_time": "2021-01-06T01:00:00+08:00",
+          "window_start": "2021-01-06T00:00:00+08:00",
+          "window_end": "2021-01-06T01:00:00+08:00",
+          "partial_bucket": false,
+          "statistics": {
+            "above_count": 60,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 886477.9,
+              "time": "2021-01-06T00:00:00+08:00"
+            },
+            "mean": 871696.6243333333,
+            "min": {
+              "value": 858376.75,
+              "time": "2021-01-06T00:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-06T00:00:00+08:00",
+            "observed_end": "2021-01-06T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-05T23:00:00+08:00",
+      "observed_end": "2021-01-06T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "hour",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 1,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-05T23:00:00+08:00",
+            "window_end": "2021-01-06T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.001067,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101990000-crossday-day",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.25318fa6ebc6d74f7a5959aa",
+      "unit": null,
+      "resolution": "day",
+      "summary": {
+        "above_count": 120,
+        "above_days": 2,
+        "count": 120,
+        "max": {
+          "value": 949067.7,
+          "time": "2021-01-05T23:00:00+08:00"
+        },
+        "mean": 894669.9627500001,
+        "min": {
+          "value": 858376.75,
+          "time": "2021-01-06T00:59:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-05T00:00:00+08:00",
+          "end_time": "2021-01-06T00:00:00+08:00",
+          "window_start": "2021-01-05T23:00:00+08:00",
+          "window_end": "2021-01-06T00:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 60,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 949067.7,
+              "time": "2021-01-05T23:00:00+08:00"
+            },
+            "mean": 917643.3011666667,
+            "min": {
+              "value": 887097.9,
+              "time": "2021-01-05T23:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-05T23:00:00+08:00",
+            "observed_end": "2021-01-05T23:59:00+08:00",
+            "coverage": "complete"
+          }
+        },
+        {
+          "start_time": "2021-01-06T00:00:00+08:00",
+          "end_time": "2021-01-07T00:00:00+08:00",
+          "window_start": "2021-01-06T00:00:00+08:00",
+          "window_end": "2021-01-06T01:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 60,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 886477.9,
+              "time": "2021-01-06T00:00:00+08:00"
+            },
+            "mean": 871696.6243333333,
+            "min": {
+              "value": 858376.75,
+              "time": "2021-01-06T00:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-06T00:00:00+08:00",
+            "observed_end": "2021-01-06T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-05T23:00:00+08:00",
+      "observed_end": "2021-01-06T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "day",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 1,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-05T23:00:00+08:00",
+            "window_end": "2021-01-06T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.001038,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101990000-crossday-month",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.25318fa6ebc6d74f7a5959aa",
+      "unit": null,
+      "resolution": "month",
+      "summary": {
+        "above_count": 120,
+        "above_days": 2,
+        "count": 120,
+        "max": {
+          "value": 949067.7,
+          "time": "2021-01-05T23:00:00+08:00"
+        },
+        "mean": 894669.9627500001,
+        "min": {
+          "value": 858376.75,
+          "time": "2021-01-06T00:59:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-01T00:00:00+08:00",
+          "end_time": "2021-02-01T00:00:00+08:00",
+          "window_start": "2021-01-05T23:00:00+08:00",
+          "window_end": "2021-01-06T01:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 120,
+            "above_days": 2,
+            "count": 120,
+            "max": {
+              "value": 949067.7,
+              "time": "2021-01-05T23:00:00+08:00"
+            },
+            "mean": 894669.9627500001,
+            "min": {
+              "value": 858376.75,
+              "time": "2021-01-06T00:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 120,
+            "received_points": 120,
+            "valid_points": 120,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-05T23:00:00+08:00",
+            "observed_end": "2021-01-06T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-05T23:00:00+08:00",
+      "observed_end": "2021-01-06T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "month",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 1,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-05T23:00:00+08:00",
+            "window_end": "2021-01-06T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.001005,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101990000-crossmonth-period",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "above_count": 120,
+      "above_days": 2,
+      "count": 120,
+      "max": {
+        "value": 790468.94,
+        "time": "2021-01-31T23:00:00+08:00"
+      },
+      "mean": 745102.5935,
+      "min": {
+        "value": 709771.7,
+        "time": "2021-02-01T00:59:00+08:00"
+      }
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-31T23:00:00+08:00",
+      "observed_end": "2021-02-01T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "period",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 2,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-31T23:00:00+08:00",
+            "window_end": "2021-02-01T00:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          },
+          {
+            "month": "2021-02",
+            "window_start": "2021-02-01T00:00:00+08:00",
+            "window_end": "2021-02-01T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.009034,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101990000-crossmonth-hour",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.25318fa6ebc6d74f7a5959aa",
+      "unit": null,
+      "resolution": "hour",
+      "summary": {
+        "above_count": 120,
+        "above_days": 2,
+        "count": 120,
+        "max": {
+          "value": 790468.94,
+          "time": "2021-01-31T23:00:00+08:00"
+        },
+        "mean": 745102.5935,
+        "min": {
+          "value": 709771.7,
+          "time": "2021-02-01T00:59:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-31T23:00:00+08:00",
+          "end_time": "2021-02-01T00:00:00+08:00",
+          "window_start": "2021-01-31T23:00:00+08:00",
+          "window_end": "2021-02-01T00:00:00+08:00",
+          "partial_bucket": false,
+          "statistics": {
+            "above_count": 60,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 790468.94,
+              "time": "2021-01-31T23:00:00+08:00"
+            },
+            "mean": 766351.5181666667,
+            "min": {
+              "value": 739767.8,
+              "time": "2021-01-31T23:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-31T23:00:00+08:00",
+            "observed_end": "2021-01-31T23:59:00+08:00",
+            "coverage": "complete"
+          }
+        },
+        {
+          "start_time": "2021-02-01T00:00:00+08:00",
+          "end_time": "2021-02-01T01:00:00+08:00",
+          "window_start": "2021-02-01T00:00:00+08:00",
+          "window_end": "2021-02-01T01:00:00+08:00",
+          "partial_bucket": false,
+          "statistics": {
+            "above_count": 60,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 738950.5,
+              "time": "2021-02-01T00:00:00+08:00"
+            },
+            "mean": 723853.6688333334,
+            "min": {
+              "value": 709771.7,
+              "time": "2021-02-01T00:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-02-01T00:00:00+08:00",
+            "observed_end": "2021-02-01T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-31T23:00:00+08:00",
+      "observed_end": "2021-02-01T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "hour",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 2,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-31T23:00:00+08:00",
+            "window_end": "2021-02-01T00:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          },
+          {
+            "month": "2021-02",
+            "window_start": "2021-02-01T00:00:00+08:00",
+            "window_end": "2021-02-01T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.008063,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101990000-crossmonth-day",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.25318fa6ebc6d74f7a5959aa",
+      "unit": null,
+      "resolution": "day",
+      "summary": {
+        "above_count": 120,
+        "above_days": 2,
+        "count": 120,
+        "max": {
+          "value": 790468.94,
+          "time": "2021-01-31T23:00:00+08:00"
+        },
+        "mean": 745102.5935,
+        "min": {
+          "value": 709771.7,
+          "time": "2021-02-01T00:59:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-31T00:00:00+08:00",
+          "end_time": "2021-02-01T00:00:00+08:00",
+          "window_start": "2021-01-31T23:00:00+08:00",
+          "window_end": "2021-02-01T00:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 60,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 790468.94,
+              "time": "2021-01-31T23:00:00+08:00"
+            },
+            "mean": 766351.5181666667,
+            "min": {
+              "value": 739767.8,
+              "time": "2021-01-31T23:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-31T23:00:00+08:00",
+            "observed_end": "2021-01-31T23:59:00+08:00",
+            "coverage": "complete"
+          }
+        },
+        {
+          "start_time": "2021-02-01T00:00:00+08:00",
+          "end_time": "2021-02-02T00:00:00+08:00",
+          "window_start": "2021-02-01T00:00:00+08:00",
+          "window_end": "2021-02-01T01:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 60,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 738950.5,
+              "time": "2021-02-01T00:00:00+08:00"
+            },
+            "mean": 723853.6688333334,
+            "min": {
+              "value": 709771.7,
+              "time": "2021-02-01T00:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-02-01T00:00:00+08:00",
+            "observed_end": "2021-02-01T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-31T23:00:00+08:00",
+      "observed_end": "2021-02-01T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "day",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 2,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-31T23:00:00+08:00",
+            "window_end": "2021-02-01T00:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          },
+          {
+            "month": "2021-02",
+            "window_start": "2021-02-01T00:00:00+08:00",
+            "window_end": "2021-02-01T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.008704,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  },
+  {
+    "id": "0101990000-crossmonth-month",
+    "raw_valid": 120,
+    "status": "partial",
+    "data": {
+      "data_ref": "source.25318fa6ebc6d74f7a5959aa",
+      "unit": null,
+      "resolution": "month",
+      "summary": {
+        "above_count": 120,
+        "above_days": 2,
+        "count": 120,
+        "max": {
+          "value": 790468.94,
+          "time": "2021-01-31T23:00:00+08:00"
+        },
+        "mean": 745102.5935,
+        "min": {
+          "value": 709771.7,
+          "time": "2021-02-01T00:59:00+08:00"
+        }
+      },
+      "points": [
+        {
+          "start_time": "2021-01-01T00:00:00+08:00",
+          "end_time": "2021-02-01T00:00:00+08:00",
+          "window_start": "2021-01-31T23:00:00+08:00",
+          "window_end": "2021-02-01T00:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 60,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 790468.94,
+              "time": "2021-01-31T23:00:00+08:00"
+            },
+            "mean": 766351.5181666667,
+            "min": {
+              "value": 739767.8,
+              "time": "2021-01-31T23:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-01-31T23:00:00+08:00",
+            "observed_end": "2021-01-31T23:59:00+08:00",
+            "coverage": "complete"
+          }
+        },
+        {
+          "start_time": "2021-02-01T00:00:00+08:00",
+          "end_time": "2021-03-01T00:00:00+08:00",
+          "window_start": "2021-02-01T00:00:00+08:00",
+          "window_end": "2021-02-01T01:00:00+08:00",
+          "partial_bucket": true,
+          "statistics": {
+            "above_count": 60,
+            "above_days": 1,
+            "count": 60,
+            "max": {
+              "value": 738950.5,
+              "time": "2021-02-01T00:00:00+08:00"
+            },
+            "mean": 723853.6688333334,
+            "min": {
+              "value": 709771.7,
+              "time": "2021-02-01T00:59:00+08:00"
+            }
+          },
+          "status": "ok",
+          "calculation": {
+            "expected_points": 60,
+            "received_points": 60,
+            "valid_points": 60,
+            "missing_points": 0,
+            "off_grid_points": 0,
+            "observed_start": "2021-02-01T00:00:00+08:00",
+            "observed_end": "2021-02-01T00:59:00+08:00",
+            "coverage": "complete"
+          }
+        }
+      ]
+    },
+    "calculation": {
+      "operation": "statistics",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-31T23:00:00+08:00",
+      "observed_end": "2021-02-01T00:59:00+08:00",
+      "coverage": "complete",
+      "statistics": [
+        "above_count",
+        "above_days",
+        "count",
+        "max",
+        "mean",
+        "min"
+      ],
+      "threshold": 7500.0,
+      "resolution": "month",
+      "cache_hit": false,
+      "cache": {
+        "mode": "bypass",
+        "hit": false,
+        "status": "bypassed",
+        "storage": "sqlite",
+        "granularity": "month",
+        "reused_months": 0,
+        "fetched_intervals": 2,
+        "months": [
+          {
+            "month": "2021-01",
+            "window_start": "2021-01-31T23:00:00+08:00",
+            "window_end": "2021-02-01T00:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          },
+          {
+            "month": "2021-02",
+            "window_start": "2021-02-01T00:00:00+08:00",
+            "window_end": "2021-02-01T01:00:00+08:00",
+            "reused": false,
+            "fetched_intervals": 1,
+            "stored": false
+          }
+        ],
+        "age_seconds": 0.008262,
+        "ttl_seconds": 0,
+        "expires_at": null
+      }
+    }
+  }
+]

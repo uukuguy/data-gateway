@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "purpose": "isolated_gateway_real_provider_zero_to_discovered",
+  "source_config_sha256": "6d82642e5d1d41b1bb6d850802594d23210381c55cad98f955d0d6d1c116ae6c",
+  "gateway_pid": 34693,
+  "before_service_count": 0,
+  "before_method_count": 0,
+  "after_service_count": 4,
+  "after_method_count": 52,
+  "source_config_unchanged": true,
+  "same_gateway_process": true,
+  "sample_records": 1,
+  "metadata_alignment": {
+    "aligned": true,
+    "missing_in_mcp": [],
+    "extra_in_mcp": [],
+    "differences": [],
+    "scope": "仅配置接入的元数据；不声明完整平台目录"
+  }
+}

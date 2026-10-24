@@ -2,15 +2,19 @@
 
 ## 人工验证工作台
 
-打开 <http://127.0.0.1:8787>，可以直接发现MCP工具与数据、编辑并执行请求、查看质量与来源、下载证据及保存人工验收意见。模型分析支持HTML/Markdown、运行进度、停止任务与历史恢复。人工MCP测试无需模型凭据。
+默认启动网络HTTP MCP网关及其验证工作台：
 
 ```sh
-./scripts/start_workbench.sh
-# 使用已运行的网关：
-DATA_GATEWAY_MCP_URL=http://127.0.0.1:8000/mcp ./scripts/start_workbench.sh
+make workbench-database
+# 指定客户端应访问的IP或域名：
+make workbench-database PUBLIC_HOST=192.168.1.10
 ```
 
-默认使用真实研发网配置，模型凭据仅从服务端环境读取。详见[MCP工作台人工验收](docs/MCP工作台人工验收.md)。
+默认MCP端口18001、工作台18787，两者监听网络接口；启动时打印实际访问地址。工作台经HTTP连接同一个网关，支持数据发现、参数选择、验证及证据下载，无需模型密钥。认证连接文件位于runtime/network-gateway/connection.json，权限0600，不在页面暴露令牌。
+
+仅研发时使用`make workbench-stdio`（回环18789）。`scripts/start_workbench.sh`默认连接已有HTTP服务；显式DATA_GATEWAY_WORKBENCH_STDIO=1才使用本地stdio。
+
+详见[网络部署与连接](docs/网络部署与连接.md)。
 
 
 Python MCP 数据网关，面向电网智能体提供数据发现、运行时序、区间统计、业务记录、网络快照和文档证据。数据侧维护对象、指标和源服务；网关维护数据语义和通用计算；应用侧负责迎峰度夏等专题编排、比较和报告。
@@ -291,3 +295,40 @@ data-gateway-client --gateway-config tmp/agent-fixture/gateway.json run \
 模型通过实际 MCP 发现工具与数据，自行调用、引用计算并提交文档；客户端检查引用、格式、章节、字数与合成数据权限，错误交回模型修正。网页可保存预设、导出任务、提示词或 Skill 草稿；草稿不自动安装。运行目录保留要求快照、工具定义、MCP轨迹、模型可见调用和报告，不保存密钥或隐藏推理。源码测试桩标为 test_stub，真实运行标为 real_model；轮数/时间耗尽与错误不会标为完成。
 
 已完成的真实模型报告：[HTML图表](docs/validation/autonomous-report/report.html)、[300字符约束Markdown](docs/validation/autonomous-brief-limited/report.md)。均为合成样本验证，不能作为真实全国用电结论。详见 [自主客户端验收](docs/validation/自主客户端验收.md)。
+
+
+### 已接入服务的独立事实扫描
+
+```sh
+make scan-data-services
+make scan-data-services-stdio
+make check-data-services
+make scan-data-services SCAN_CONFIG=path/to/scan.json
+```
+
+默认扫描自动发布服务发现目录、刷新元数据并验证正在运行的HTTP MCP，stdio入口对独立启动的网关执行相同流程。check-data-services只检查。源提供者实时登记、MCP服务方法/DTO/调用schema、配置元数据快照与可选准确源键样本分别留痕，生成facts.json/report.md/mcp-trace.jsonl；接口差异或调用错误非零退出。研发配置从空目录0服务开始，扫描后网关自动加载新目录，无需重启；未知协议仍须补适配，不能靠扫描猜测实现。目录覆盖与业务有数不合并评价。
+
+新增`discover_measurement_services`发现实际提供者完整量测/源特征服务及逐方法约束，`query_measurement_history`支持明确源编码调用，无需预绑定data_ref或先登记CSV；源记录不缓存或重采样。完整配置、应用流程和边界见[数据服务扫描与MCP发现](docs/数据服务扫描与MCP发现.md)。
+
+
+### amd64 / arm64 容器部署包
+
+```sh
+make container-package
+```
+
+生成`dist/container-deployment/data-gateway-0.1.0-linux-amd64-arm64.tar.gz`，包含两架构Docker镜像、Compose、配置、校验清单与自动导入脚本。目标Linux主机解压后执行`./install.sh`，核对源地址，再执行`docker compose up -d gateway`及`docker compose run --rm scan`。首次导入自动生成MCP令牌，扫描与网关共享持久化状态，不需重启即可更新发现目录。可选工作台用`docker compose --profile workbench up -d workbench`。
+
+配置/元数据与状态卷独立于镜像，不内置本机密钥、业务CSV或运行缓存。amd64在arm64 Docker主机上仿真验证，arm64原生验证，均覆盖真实MCP/源样本与持久化；离线导入及Compose演练另验。详见[部署说明](deploy/README.md)和[双架构运行证据](docs/validation/container-deployment-2026-10-23/report.md)。
+
+从源码使用Makefile启动Compose时，先将deploy/.env.example复制到deploy/.env，设置DATA_GATEWAY_IMAGE为构建的`data-gateway:0.1.0-amd64`或`data-gateway:0.1.0-arm64`并生成令牌；之后使用container-up/container-scan/container-workbench/container-down。离线包的install.sh会自动完成镜像选择及.env初始化。
+
+### 数据库后端（达梦 / SQLite）
+
+一套后端、两种驱动；配置及离线构建命令见[数据库后端与本地SQLite](docs/数据库后端与本地SQLite.md)。`make sqlite-build` 从本地导出构建或续建完整快照；`make database-validate` 执行真实子集MCP离线重放。完整构建完成前不切换生产配置。
+
+### 数据库 MCP 验证工作台
+
+运行 `make workbench-database` 后打开启动时打印的网络工作台地址（端口18787） ，使用完整本地SQLite验证当前配置发布的MCP工具。支持业务能力、语义目录、结构化查询预检/执行、参数表单、案例复跑及证据下载；不需要模型密钥。详见[工作台与自主探索](docs/MCP工作台与自主探索.md)。旧分析页保留 `/analysis`。
+
+工具按后端配置发布，以discover_data_capabilities的published_tools和实际MCP清单为准。数据库量测使用对象→指标→来源→曲线；总线原生入口只在总线提供者启用时发布。见[后端隔离验收](docs/validation/backend-isolation-2026-10-25/README.md)。

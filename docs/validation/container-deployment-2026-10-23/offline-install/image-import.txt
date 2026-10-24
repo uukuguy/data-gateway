@@ -1,0 +1,2 @@
+Loaded image: data-gateway:0.1.0-arm64
+Imported linux/arm64. Review config/gateway.json, then run: docker compose up -d gateway

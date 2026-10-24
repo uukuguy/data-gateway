@@ -1,0 +1,17 @@
+{
+  "platform": "linux/arm64",
+  "image": "data-gateway:0.1.0-arm64",
+  "status": "failed",
+  "checks": {
+    "health_does_not_claim_source": true,
+    "mcp_requires_token": true,
+    "scan_updates_running_gateway_without_restart": true,
+    "real_source_sample": true
+  },
+  "image_id": "sha256:904cda2341cdccd3216d22aabb3d94aab8f1d06e8f1e5bd194af88d9dcef3093",
+  "configured_user": "10001:10001",
+  "before_methods": 0,
+  "after_methods": 52,
+  "after_services": 4,
+  "error": "RuntimeError: Container readiness timed out: http://127.0.0.1:32768/health"
+}

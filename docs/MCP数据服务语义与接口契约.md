@@ -139,3 +139,12 @@ business_semantics_ready表示已确认语义（时序还需单位），应结�
 发现结果另声明default_statistics，与服务模型默认值一致。验收客户端可接收capstone导出的标准queries/cache_mode参数，逐项比对发现能力后执行并保留原序号；默认值补齐不改变原请求语义。客户端拒绝、网关整批拒绝及源数据缺口分开记录。
 
 原生源访问请求另外提供provenance.source_access：status为not_attempted/succeeded/failed，attempted_requests/successful_requests/failed_requests为本次量测适配器调用次数，scope=this_request_only。仅缓存统计为not_attempted，源成功返回空记录为succeeded且数据状态仍unavailable/no_records，连接或协议失败为failed。source_request_attempted表示是否调用量测适配器，served_from_cache另行标注历史采样复用；这两项不能互相替代，也不表示全局服务健康。源失败保留原对象和指标字段及缺口，不隐式补零或回退缓存。
+
+
+## 原生量测完整发现入口（当前扩展）
+
+当前共12项MCP工具。新增discover_measurement_services返回扫描已登记的当前提供者类型化方法、DTO、源对象类别、可调用性、公共request_schema及逐方法constraints；新增query_measurement_history按明确service/method与准确源编码访问源量测及源特征。批量对象、厂站、数据源、生熟/指标/电量、分钟/秒级与源特征参数按源规则表达；原生响应保留源字段，不缓存、不做分钟重采样。未知方法或DTO在发现中明确不可调用，未部署脱敏服务不虚报。
+
+该入口不要求CSV登记或语义data_ref；源编码必须来自真实目录或数据侧提供。现有目录只覆盖已接入表，不代表平台全量主数据。源特征为源桶口径，不冒充网关按窗口重算。独立扫描对齐直接提供者事实、实际MCP契约、配置元数据与可选样本；方法可调用不等于业务有数。详见数据服务扫描与MCP发现.md。
+
+配置measurement.discovery_manifest时，未扫描为0服务；默认扫描原子发布源方法目录并刷新元数据，运行网关下次发现/调用自动加载，随后核对实际MCP。--check-only不改变目录。未知方法/DTO仍标记未适配，不自动生成代码。

@@ -1,5 +1,217 @@
 [
   {
+    "name": "discover_region_scopes",
+    "description": "发现国调业务已确认的六区域和北三区/南三区/三华/国网组合、准确源编码及定义版本。无需扫描数据库。只表示业务定义，不证明数据覆盖或模型可计算；统计口径需另行确认。",
+    "inputSchema": {
+      "properties": {},
+      "title": "discover_region_scopesArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "resolve_region_scope",
+    "description": "按已登记名称或scope_id解析区域。全网/经营区在国调语境指国网范围，南三区=华东华中西南。未知名不猜；保留DATARANGE经营区/电网总加/直调区别，解析不会查询业务数据或验证历史覆盖。",
+    "inputSchema": {
+      "properties": {
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope"
+      ],
+      "title": "resolve_region_scopeArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "find_operation_data",
     "description": "发现已绑定的数据引用，默认排除未接入需求；include_unmapped=true仅用于需求诊断，不表示上游数据存在。原始数据侧目录优先使用list_source_tables/query_source_metadata。返回data_ref、定义、单位、粒度和接入状态。返回query_capabilities说明可调用工具、统计量、分组、输入粒度、阈值要求和限制，供应用按用户需求构造请求。availability是配置状态，live_data_verified=false不代表已经有数；business_semantics_ready及origin区分语义确认和合成输入。名称有歧义时返回候选，未确认的元数据不作为业务事实。",
     "inputSchema": {
@@ -836,14 +1048,392 @@
     }
   },
   {
+    "name": "discover_measurement_services",
+    "description": "发现扫描已登记的完整量测历史/源预计算特征服务与方法、参数schema及逐方法constraints；配置扫描目录时，首次扫描前0服务，扫描发布后本进程自动读取；未配置扫描目录时直接读取提供者。先调用本工具，再发现源表、指标与准确编码。callable不代表业务有数；CSV目录不完整不阻断已知准确编码查询。process_request不开放，未部署服务不声称可用。",
+    "inputSchema": {
+      "properties": {},
+      "title": "discover_measurement_servicesArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "query_measurement_history",
+    "description": "按discover_measurement_services实际发现的service/method及constraints调用源量测或源预计算特征。request保留源参数名；ids为准确编码列表，可附厂站，线路不传厂站。无需预绑定data_ref或CSV登记；编码由源目录或数据侧提供，不猜含义。时间带时区且[startTime,endTime)，最长31天/50对象，输出受网关限额。原生查询不缓存、不按分钟重采样；返回objects/records源字段、质量与source_access。特征值不等于网关重新统计；单位未知不作电量/地域替换。",
+    "inputSchema": {
+      "$defs": {
+        "MeasurementObject": {
+          "additionalProperties": false,
+          "properties": {
+            "sgDevId": {
+              "description": "准确源对象编码；保留前导零。线路传线端/线段ID。",
+              "minLength": 1,
+              "title": "Sgdevid",
+              "type": "string"
+            },
+            "sgStId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "厂站编码；线路不传。",
+              "title": "Sgstid"
+            }
+          },
+          "required": [
+            "sgDevId"
+          ],
+          "title": "MeasurementObject",
+          "type": "object"
+        },
+        "MeasurementRequest": {
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "items": {
+                "$ref": "#/$defs/MeasurementObject"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "title": "Ids",
+              "type": "array"
+            },
+            "measType": {
+              "description": "准确源量测/指标编码，不根据名称猜测。",
+              "minLength": 1,
+              "title": "Meastype",
+              "type": "string"
+            },
+            "startTime": {
+              "description": "带时区ISO时间；查询[startTime,endTime)。",
+              "title": "Starttime",
+              "type": "string"
+            },
+            "endTime": {
+              "description": "带时区ISO时间；右端不包含，最长31天。",
+              "title": "Endtime",
+              "type": "string"
+            },
+            "dataType": {
+              "default": 0,
+              "enum": [
+                0,
+                1,
+                2,
+                9,
+                10,
+                11
+              ],
+              "title": "Datatype",
+              "type": "integer"
+            },
+            "dataSourceId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "源机构ID；省略时由源解析，网关不声称知道实际选中机构。",
+              "title": "Datasourceid"
+            },
+            "interval": {
+              "anyOf": [
+                {
+                  "enum": [
+                    1,
+                    5,
+                    15,
+                    60,
+                    101
+                  ],
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "量测必填；分钟表周期，101为电网秒级。特征值不传。",
+              "title": "Interval"
+            },
+            "timeSpace": {
+              "anyOf": [
+                {
+                  "maximum": 86400,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "量测必填：通常为分钟步长；秒级按源规则，特征值不传。",
+              "title": "Timespace"
+            }
+          },
+          "required": [
+            "ids",
+            "measType",
+            "startTime",
+            "endTime"
+          ],
+          "title": "MeasurementRequest",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "service": {
+          "title": "Service",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "request": {
+          "$ref": "#/$defs/MeasurementRequest"
+        }
+      },
+      "required": [
+        "service",
+        "method",
+        "request"
+      ],
+      "title": "query_measurement_historyArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "list_source_tables",
-    "description": "列出实际加载的数据侧元数据表、原字段、主键、行数和快照版本。CSV为数据库元数据导出，不是量测值；目录存在不证明有量测。保留源侧分类，不统一成应用业务视角。refresh重新原子加载完整快照。",
+    "description": "列出实际加载的数据侧元数据表、原字段、主键、行数和快照版本。数据库模式直接发现配置范围内的源表；兼容模式读取CSV元数据快照。目录存在不证明有量测。保留源侧分类，不统一成应用业务视角。refresh重新原子加载完整快照。",
     "inputSchema": {
       "properties": {
         "refresh": {
           "default": false,
           "title": "Refresh",
           "type": "boolean"
+        },
+        "schema": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schema"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        },
+        "limit": {
+          "default": 50,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
         }
       },
       "title": "list_source_tablesArguments",
@@ -1434,6 +2024,108 @@
         "end_time"
       ],
       "title": "query_source_statisticsArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "discover_data_capabilities",
+    "description": "发现当前数据后端、元数据来源及真正可用工具；数据库元数据存在不等于服务总线可调用。数据库模式先发现表和结构，再构造受限查询；不开放任意SQL。",
+    "inputSchema": {
+      "properties": {},
+      "title": "discover_data_capabilitiesArguments",
       "type": "object"
     },
     "outputSchema": {

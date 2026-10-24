@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "url": "http://capstone-data-gateway:8000/mcp",
+  "tools": 12,
+  "services": 4,
+  "methods": 52,
+  "metadata_tables": 4,
+  "metadata_rows": 11486
+}

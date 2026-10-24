@@ -1,0 +1,69 @@
+{
+  "scope": "明确业务首批，仅SG_DATACENTER；其他模式待核准，不表示全平台覆盖",
+  "window_definition": "自然年：2025-2026、2024-2026；不是滚动24/36个月",
+  "source_page_bytes": 8192,
+  "scanned_capacity_tables": 9579,
+  "primary_capacity_tables": 2611,
+  "decisions": {
+    "defer": 13958,
+    "exclude": 4638,
+    "full_model": 515,
+    "exclude_old": 470,
+    "recent_history": 14,
+    "full_metadata": 530
+  },
+  "primary_decisions": {
+    "defer": 999,
+    "full_model": 515,
+    "exclude_old": 470,
+    "exclude": 83,
+    "recent_history": 14,
+    "full_metadata": 530
+  },
+  "sample_table_count": 42,
+  "sample_rows": 82976,
+  "sample_sqlite_total_bytes": 32591872,
+  "scenarios": [
+    {
+      "years": "2025-2026",
+      "tables": 1051,
+      "source_used_bytes": 81416593408,
+      "sqlite_point_bytes": 71151649925.12001,
+      "sqlite_low_bytes": 53752898461.69599,
+      "sqlite_high_bytes": 91579913638.39996,
+      "budget_with_10pct_reserve_bytes": 78266814917.63202,
+      "budget_low_with_10pct_reserve_bytes": 59128188307.86559,
+      "budget_high_with_10pct_reserve_bytes": 100737905002.23997,
+      "sample_calibrated_source_bytes": 70855188480
+    },
+    {
+      "years": "2024-2026",
+      "tables": 1059,
+      "source_used_bytes": 135468179456,
+      "sqlite_point_bytes": 135159276869.63197,
+      "sqlite_low_bytes": 104943745694.10562,
+      "sqlite_high_bytes": 171602159255.03998,
+      "budget_with_10pct_reserve_bytes": 148675204556.59518,
+      "budget_low_with_10pct_reserve_bytes": 115438120263.51619,
+      "budget_high_with_10pct_reserve_bytes": 188762375180.54398,
+      "sample_calibrated_source_bytes": 124855926784
+    }
+  ],
+  "selected_groups": {
+    "full_metadata": {
+      "tables": 530,
+      "source_used_bytes": 69861376,
+      "sqlite_point_estimate_bytes": 69097320.448
+    },
+    "full_model": {
+      "tables": 515,
+      "source_used_bytes": 46683848704,
+      "sqlite_point_estimate_bytes": 28717523574.784
+    },
+    "recent_history": {
+      "tables": 14,
+      "source_used_bytes": 88714469376,
+      "sqlite_point_estimate_bytes": 106372655974.40001
+    }
+  }
+}

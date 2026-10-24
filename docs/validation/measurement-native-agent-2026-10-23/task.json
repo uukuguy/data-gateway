@@ -1,0 +1,8 @@
+{
+  "question": "核查量测MCP的应用可用性。先通过discover_measurement_services获取当前服务/方法及约束，报告服务数及方法数；再经源元数据找到北京电网编码及发电有功、频率编码。必须使用query_measurement_history读取北京电网2021-01-05 00:00至00:01（北京时间）的原始发电有功和秒级频率，按发现的实际服务和方法构造参数。可再查询同日源特征值，生数据机构使用已提供准确源ID 0021110000。保留源原字段和isNull含义，不猜单位，不将源特征值当一分钟窗口重新计算统计。说明未接入对象目录不等于方法不存在，未取样方法只声明发现。输出简短Markdown，含结论及依据与局限。",
+  "overrides": [
+    "data.cache_mode=bypass",
+    "delivery.format=markdown",
+    "presentation.charts=false"
+  ]
+}

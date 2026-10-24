@@ -1,0 +1,704 @@
+{
+  "source": "full-20261024 SQLite; no remote access",
+  "dependencies": {
+    "SG_CON_SECTION_R_CONSTITUTE": {
+      "local_table_present": false,
+      "metadata_definition_present": true,
+      "properties": [
+        {
+          "field": "D5000DESCR",
+          "name": "设备名称",
+          "active": "N",
+          "notes": null
+        },
+        {
+          "field": "D5000KEYID",
+          "name": "设备编号",
+          "active": "N",
+          "notes": null
+        },
+        {
+          "field": "DEV_ID",
+          "name": "断面成员ID",
+          "active": "Y",
+          "notes": "引用变压器,交流线路,母线,直流线路,机组,断面,直流系统基本信息表.ID"
+        },
+        {
+          "field": "END_ID",
+          "name": "量测点设备ID",
+          "active": "Y",
+          "notes": "量测点"
+        },
+        {
+          "field": "ID",
+          "name": "断面ID",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "INFLOW_SUBSTATION_ID",
+          "name": "流入厂站",
+          "active": "N",
+          "notes": "引用SG_CON_COMMONSUBSTATION.ID"
+        },
+        {
+          "field": "LINEDESCR",
+          "name": "内部设备名称",
+          "active": "N",
+          "notes": null
+        },
+        {
+          "field": "LINEID",
+          "name": "内部设备编号",
+          "active": "N",
+          "notes": null
+        },
+        {
+          "field": "LINEKEYID",
+          "name": "设备序号",
+          "active": "N",
+          "notes": null
+        },
+        {
+          "field": "MEA_ID",
+          "name": "量测类型",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "MULTI",
+          "name": "系数作废",
+          "active": "N",
+          "notes": null
+        },
+        {
+          "field": "NUMERICAL_VALUE",
+          "name": "值",
+          "active": "N",
+          "notes": null
+        },
+        {
+          "field": "OBJECT_ID",
+          "name": "对象类型_作废",
+          "active": "N",
+          "notes": "根据关联对象保持一致"
+        },
+        {
+          "field": "OBJ_TYPE",
+          "name": "断面成员类型",
+          "active": "Y",
+          "notes": "引用SG_META_OBJECT.CODE"
+        },
+        {
+          "field": "OUTFLOW_SUBSTATION_ID",
+          "name": "流出厂站",
+          "active": "N",
+          "notes": "引用SG_CON_COMMONSUBSTATION.ID"
+        },
+        {
+          "field": "OWNER",
+          "name": "拥有者",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "RATIO",
+          "name": "系数",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "SECID",
+          "name": "内部断面编号",
+          "active": "N",
+          "notes": null
+        },
+        {
+          "field": "STAMP",
+          "name": "更新标志",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "ST_ID",
+          "name": "量测点所属厂站",
+          "active": "Y",
+          "notes": "引用SG_CON_COMMONSUBSTATION.ID "
+        },
+        {
+          "field": "SYMBOL",
+          "name": "符号",
+          "active": "Y",
+          "notes": null
+        }
+      ],
+      "remote_existence_and_rows_reverified": false
+    },
+    "SG_CON_SECTION_DYNLIMIT": {
+      "local_table_present": false,
+      "metadata_definition_present": true,
+      "properties": [
+        {
+          "field": "CODE",
+          "name": "动态变量编码",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "DESCRIPTION",
+          "name": "描述",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "FORMULA",
+          "name": "计算表达式",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "OWNER",
+          "name": "拥有者",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "SECTION_ID",
+          "name": "断面ID",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "STAMP",
+          "name": "更新标志",
+          "active": "Y",
+          "notes": ""
+        }
+      ],
+      "remote_existence_and_rows_reverified": false
+    },
+    "SG_CON_SECTION_P_LIMIT": {
+      "local_table_present": false,
+      "metadata_definition_present": true,
+      "properties": [
+        {
+          "field": "CONDITION_GROUP_ID",
+          "name": "监控条件组ID",
+          "active": "Y",
+          "notes": "引用监控条件组ID"
+        },
+        {
+          "field": "CONTROL_POINT",
+          "name": "控制点",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "DOWN_LIMIT",
+          "name": "下限",
+          "active": "N",
+          "notes": null
+        },
+        {
+          "field": "FORMULA_CODE",
+          "name": "控制模式定义",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "FORMULA_MODE",
+          "name": "公式描述",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "FORMULA_STR",
+          "name": "表达式",
+          "active": "Y",
+          "notes": "负荷稳定规程的表达式"
+        },
+        {
+          "field": "GROUP_NO",
+          "name": "组号",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "INFLOW_SUBSTATION_ID",
+          "name": "流入厂站",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "LIMIT_STATE",
+          "name": "状态",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "LIMIT_VALUE",
+          "name": "限值",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "OFF_TIME",
+          "name": "失效时间",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "ON_TIME",
+          "name": "生效时间",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "OUTFLOW_SUBSTATION_ID",
+          "name": "流出厂站",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "OWNER",
+          "name": "拥有者",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "PRIORITY",
+          "name": "文件优先级",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "RANK_IN_GRP",
+          "name": "组内优先级",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "RUNMODE_ID",
+          "name": "运行方式ID",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "SECTION_ID",
+          "name": "断面ID",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "STAMP",
+          "name": "更新标识",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "UP_LIMIT",
+          "name": "上限",
+          "active": "N",
+          "notes": null
+        }
+      ],
+      "remote_existence_and_rows_reverified": false
+    },
+    "SG_CON_SECTION_P_LIMITS": {
+      "local_table_present": false,
+      "metadata_definition_present": true,
+      "properties": [
+        {
+          "field": "CONDITION_CODE",
+          "name": "运行边界条件编码",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "DYNDOWN_VALUE",
+          "name": "下限动态值ID",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "DYNUP_VALUE",
+          "name": "上限动态值ID",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "IS_DYN_LIMIT",
+          "name": "是否是动态限值",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "LIMITDOWN_VALUE",
+          "name": "下限值",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "LIMITUP_VALUE",
+          "name": "上限值",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "OWNER",
+          "name": "拥有者",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "SECTION_ID",
+          "name": "断面ID",
+          "active": "Y",
+          "notes": null
+        },
+        {
+          "field": "STAMP",
+          "name": "更新标志",
+          "active": "Y",
+          "notes": null
+        }
+      ],
+      "remote_existence_and_rows_reverified": false
+    },
+    "SG_CON_CPSMCASE_B": {
+      "local_table_present": true,
+      "metadata_definition_present": true,
+      "properties": [
+        {
+          "field": "CASEDATE",
+          "name": "开市日期",
+          "active": "Y",
+          "notes": "出清时间"
+        },
+        {
+          "field": "CASEENDTIME",
+          "name": "闭市时间",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "CASEPUBTIME",
+          "name": "发布时间",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "CASESTARTTIME",
+          "name": "开市时间",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "CASE_ID",
+          "name": "方案ID",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "CASE_TYPE",
+          "name": "方案类型",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "ENDTIMEINT",
+          "name": "交易结束时段",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "MDATE",
+          "name": "交易日期",
+          "active": "Y",
+          "notes": "执行时间"
+        },
+        {
+          "field": "STARTTIMEINT",
+          "name": "交易开始时段",
+          "active": "Y",
+          "notes": ""
+        },
+        {
+          "field": "UPDATE_TIME",
+          "name": "更新时间",
+          "active": "Y",
+          "notes": ""
+        }
+      ],
+      "remote_existence_and_rows_reverified": false,
+      "catalog_row_count": 0
+    }
+  },
+  "plan_metric_evidence": {
+    "objects": [
+      {
+        "CODE": "0430",
+        "NAME_CHN": "省间现货输电通道",
+        "NAME_ENG": "CPSMCORRIDOR",
+        "SN_LENGTH": 8,
+        "EFFECT_FLAG": "Y",
+        "NOTES": null,
+        "CATEGORY": "CON",
+        "CREATE_USER": "杨笑宇",
+        "CREATE_TIME": "2022-03-17 20:18:22",
+        "MODIFY_USER": null,
+        "MODIFY_TIME": null
+      }
+    ],
+    "metric": [
+      {
+        "OBJ_ID": "0430",
+        "MEAS_ID": "53142132",
+        "TABLE_NAME_ENG": null,
+        "TABLE_NAME_CHN": null,
+        "AUTO_MEAS_TYPE": null,
+        "OWNER": "990100",
+        "DESCR": "省间现货通道成交::省间现货市场买入电量(CPsmktClearQua-Buy)",
+        "GEN_TYPE": "00000011",
+        "MEAS_TYPE": 2132,
+        "STA_CAL": 5314,
+        "STAMP": "990100_00619901000119_2022-11-16 16:30:53",
+        "NAME_CHN": "省间现货通道成交买入电量"
+      }
+    ],
+    "unit": [
+      {
+        "CODE": 2132,
+        "NAME": "CPsmktClearQua-Buy",
+        "EFFECT_FLAG": "Y",
+        "CREATE_TIME": "2021-08-12 11:11:33",
+        "NOTES": "",
+        "DIMENSION": "MWh",
+        "NAME_CHN": "省间现货市场买入电量",
+        "DISPINDEX": null
+      }
+    ],
+    "direction_binding": [
+      {
+        "TABLE_NAME": "SG_CON_CPSMPATH_B_GROUP",
+        "PROPERTY_NAME": "TLINE_DIRECTION",
+        "DIC_TABLE_NAME": "SG_DIC_CONNLINEDIR",
+        "DIC_CODE": "CODE",
+        "DIC_NAME": "NAME"
+      }
+    ],
+    "direction_dictionary": [
+      {
+        "CODE": 1001,
+        "NAME": "正向",
+        "EFFECT_FLAG": "Y",
+        "CREATE_TIME": "2022-03-16 17:34:24",
+        "NOTES": "正向",
+        "DISPINDEX": null
+      },
+      {
+        "CODE": 1002,
+        "NAME": "反向",
+        "EFFECT_FLAG": "Y",
+        "CREATE_TIME": "2022-03-16 17:34:32",
+        "NOTES": "反向",
+        "DISPINDEX": null
+      }
+    ]
+  },
+  "third_round": {
+    "object_bindings": [
+      {
+        "CODE": "0160",
+        "NAME_CHN": "储能单元",
+        "NAME_ENG": "ESUNIT",
+        "SN_LENGTH": 8,
+        "EFFECT_FLAG": "Y",
+        "NOTES": null,
+        "CATEGORY": "CON",
+        "CREATE_USER": "杨笑宇",
+        "CREATE_TIME": "2022-01-24 16:55:05",
+        "MODIFY_USER": null,
+        "MODIFY_TIME": null
+      },
+      {
+        "CODE": "1210",
+        "NAME_CHN": "交流线端",
+        "NAME_ENG": "ACLINEEND",
+        "SN_LENGTH": 8,
+        "EFFECT_FLAG": "Y",
+        "NOTES": "交流线路端点，虚拟对象",
+        "CATEGORY": "DEV",
+        "CREATE_USER": "杨笑宇",
+        "CREATE_TIME": "2017-09-04 10:34:17",
+        "MODIFY_USER": null,
+        "MODIFY_TIME": null
+      }
+    ],
+    "soc_definition": [
+      {
+        "OBJ_ID": "0160",
+        "MEAS_ID": "00006016",
+        "TABLE_NAME_ENG": null,
+        "TABLE_NAME_CHN": null,
+        "AUTO_MEAS_TYPE": null,
+        "OWNER": "990100",
+        "DESCR": "荷电状态(SOC)",
+        "GEN_TYPE": "00000011",
+        "MEAS_TYPE": 6016,
+        "STA_CAL": 0,
+        "STAMP": "990100_00619901000119_2023-06-06 09:13:03",
+        "NAME_CHN": "储能单元荷电状态"
+      }
+    ],
+    "soc_unit": [
+      {
+        "CODE": 6016,
+        "NAME": "SOC",
+        "EFFECT_FLAG": "Y",
+        "CREATE_TIME": "2020-08-27 09:31:14",
+        "NOTES": "",
+        "DIMENSION": "",
+        "NAME_CHN": "荷电状态",
+        "DISPINDEX": null
+      }
+    ],
+    "plant_primary_type_binding": [
+      {
+        "TABLE_NAME": "SG_CON_PLANT_B",
+        "PROPERTY_NAME": "PLANT_TYPE",
+        "DIC_TABLE_NAME": "SG_DIC_PLANTSTATIONTYPE",
+        "DIC_CODE": "CODE",
+        "DIC_NAME": "NAME"
+      }
+    ],
+    "event_2026_status_binding": [],
+    "grid_energy_stat_definitions": [
+      {
+        "TABLE_NAME_ENG": "SG_CON_PWRGRID_H_STA_QUA_2025",
+        "PROPERTY_NAME_CHN": "数据源标识",
+        "PROPERTY_NAME_ENG": "DATASOURCE_ID",
+        "DATA_TYPE": "VC(18)",
+        "CONSTRAINT": "PK、FK",
+        "MAINTENANCE_MODE": "M",
+        "EFFECT_FLAG": "Y",
+        "CREATE_USER": "ADMIN",
+        "CREATE_TIME": "2017-12-27 09:00:00",
+        "MODIFY_USER": "杨笑宇",
+        "MODIFY_TIME": "2021-12-27 08:37:10",
+        "NOTES": "",
+        "MANAGER_TYPE": null,
+        "DISPINDEX": null,
+        "DATADEFAULT": null
+      },
+      {
+        "TABLE_NAME_ENG": "SG_CON_PWRGRID_H_STA_QUA_2025",
+        "PROPERTY_NAME_CHN": "日期",
+        "PROPERTY_NAME_ENG": "DATE",
+        "DATA_TYPE": "D",
+        "CONSTRAINT": "PK",
+        "MAINTENANCE_MODE": "R",
+        "EFFECT_FLAG": "Y",
+        "CREATE_USER": "ADMIN",
+        "CREATE_TIME": "2017-12-27 09:00:00",
+        "MODIFY_USER": "",
+        "MODIFY_TIME": null,
+        "NOTES": "",
+        "MANAGER_TYPE": null,
+        "DISPINDEX": null,
+        "DATADEFAULT": null
+      },
+      {
+        "TABLE_NAME_ENG": "SG_CON_PWRGRID_H_STA_QUA_2025",
+        "PROPERTY_NAME_CHN": "对象ID",
+        "PROPERTY_NAME_ENG": "ID",
+        "DATA_TYPE": "VC(18)",
+        "CONSTRAINT": "PK、FK",
+        "MAINTENANCE_MODE": "M",
+        "EFFECT_FLAG": "Y",
+        "CREATE_USER": "ADMIN",
+        "CREATE_TIME": "2017-12-27 09:00:00",
+        "MODIFY_USER": "杨笑宇",
+        "MODIFY_TIME": "2021-12-27 08:37:06",
+        "NOTES": "",
+        "MANAGER_TYPE": null,
+        "DISPINDEX": null,
+        "DATADEFAULT": null
+      },
+      {
+        "TABLE_NAME_ENG": "SG_CON_PWRGRID_H_STA_QUA_2025",
+        "PROPERTY_NAME_CHN": "积分电量",
+        "PROPERTY_NAME_ENG": "INTEGRAL_VALUE",
+        "DATA_TYPE": "N(16,4)",
+        "CONSTRAINT": null,
+        "MAINTENANCE_MODE": "R",
+        "EFFECT_FLAG": "Y",
+        "CREATE_USER": "ADMIN",
+        "CREATE_TIME": "2017-12-27 09:00:00",
+        "MODIFY_USER": "",
+        "MODIFY_TIME": null,
+        "NOTES": "",
+        "MANAGER_TYPE": null,
+        "DISPINDEX": null,
+        "DATADEFAULT": null
+      },
+      {
+        "TABLE_NAME_ENG": "SG_CON_PWRGRID_H_STA_QUA_2025",
+        "PROPERTY_NAME_CHN": "上报电量值",
+        "PROPERTY_NAME_ENG": "REPORT_VALUE",
+        "DATA_TYPE": "N(16,4)",
+        "CONSTRAINT": "",
+        "MAINTENANCE_MODE": "M",
+        "EFFECT_FLAG": "Y",
+        "CREATE_USER": "ADMIN",
+        "CREATE_TIME": "2017-12-27 09:00:00",
+        "MODIFY_USER": "",
+        "MODIFY_TIME": null,
+        "NOTES": "",
+        "MANAGER_TYPE": null,
+        "DISPINDEX": null,
+        "DATADEFAULT": null
+      },
+      {
+        "TABLE_NAME_ENG": "SG_CON_PWRGRID_H_STA_QUA_2025",
+        "PROPERTY_NAME_CHN": "统计类型",
+        "PROPERTY_NAME_ENG": "STAT_TYPE",
+        "DATA_TYPE": "INT",
+        "CONSTRAINT": "PK",
+        "MAINTENANCE_MODE": "R",
+        "EFFECT_FLAG": "Y",
+        "CREATE_USER": "ADMIN",
+        "CREATE_TIME": "2017-12-27 09:00:00",
+        "MODIFY_USER": "",
+        "MODIFY_TIME": null,
+        "NOTES": "",
+        "MANAGER_TYPE": null,
+        "DISPINDEX": null,
+        "DATADEFAULT": null
+      },
+      {
+        "TABLE_NAME_ENG": "SG_CON_PWRGRID_H_STA_QUA_2025",
+        "PROPERTY_NAME_CHN": "更新时间",
+        "PROPERTY_NAME_ENG": "UPDATE_TIME",
+        "DATA_TYPE": "T",
+        "CONSTRAINT": null,
+        "MAINTENANCE_MODE": "R",
+        "EFFECT_FLAG": "Y",
+        "CREATE_USER": "杨笑宇",
+        "CREATE_TIME": "2019-04-17 16:54:03",
+        "MODIFY_USER": null,
+        "MODIFY_TIME": null,
+        "NOTES": "",
+        "MANAGER_TYPE": null,
+        "DISPINDEX": null,
+        "DATADEFAULT": null
+      }
+    ],
+    "limitations": [
+      "SOC source unit is empty; raw value is not automatically a fraction or percent",
+      "New storage adapter reports scale unverified even when a dictionary unit exists; no rescaling guessed",
+      "2026 event status field has no exact dictionary binding; no automatic cross-year fallback",
+      "Source grid integral/reported energy table has no confirmed STAT_TYPE binding or units; not promoted to calculated energy service"
+    ]
+  }
+}

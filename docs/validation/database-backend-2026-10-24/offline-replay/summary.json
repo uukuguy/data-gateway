@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "sqlite_mcp": true,
+  "dameng_mcp": false,
+  "engine_parity": false,
+  "native_minute_and_seconds_preserved": true,
+  "sqlite_validation_scope": "recorded export subset; not full annual coverage",
+  "checks": [
+    "catalog",
+    "composite_key",
+    "dictionary",
+    "unit",
+    "minute_points",
+    "second_points",
+    "shared_statistics"
+  ]
+}

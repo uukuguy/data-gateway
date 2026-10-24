@@ -1,0 +1,56 @@
+INFO:     Started server process [34693]
+INFO:     Waiting for application startup.
+StreamableHTTP session manager started
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:63069 (Press CTRL+C to quit)
+INFO:     127.0.0.1:63073 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:63074 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+INFO:     127.0.0.1:63074 - "POST /mcp HTTP/1.1" 202 Accepted
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_measurement_services request_id=f206b99f-be8a-49b4-b326-3b416fff77d0 status=unavailable elapsed_ms=1.1
+INFO:     127.0.0.1:63075 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type ListToolsRequest
+INFO:     127.0.0.1:63075 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+INFO:     127.0.0.1:63082 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+INFO:     127.0.0.1:63082 - "POST /mcp HTTP/1.1" 202 Accepted
+Terminating session: None
+Processing request of type ListToolsRequest
+INFO:     127.0.0.1:63083 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_measurement_services request_id=f58c667a-5cfa-4a84-aac8-f024d2d00620 status=unavailable elapsed_ms=0.8
+INFO:     127.0.0.1:63083 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+INFO:     127.0.0.1:63089 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+INFO:     127.0.0.1:63089 - "POST /mcp HTTP/1.1" 202 Accepted
+Terminating session: None
+Processing request of type ListToolsRequest
+INFO:     127.0.0.1:63090 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_measurement_services request_id=1aea360a-7ccd-4255-a39d-b1fabe3a9855 status=ok elapsed_ms=1.6
+INFO:     127.0.0.1:63090 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=list_source_tables request_id=78b05788-e853-42b0-8cbe-6ae42316671c status=ok elapsed_ms=327.6
+INFO:     127.0.0.1:63090 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=discover_measurement_services request_id=dd762e76-0247-455c-815f-d830beab2600 status=ok elapsed_ms=1.3
+INFO:     127.0.0.1:63075 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+Processing request of type CallToolRequest
+tool=query_measurement_history request_id=883c0292-4cb0-41e5-831c-5cc286513a04 status=partial elapsed_ms=17.1
+INFO:     127.0.0.1:63075 - "POST /mcp HTTP/1.1" 200 OK
+Terminating session: None
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+StreamableHTTP session manager shutting down
+INFO:     Application shutdown complete.
+INFO:     Finished server process [34693]

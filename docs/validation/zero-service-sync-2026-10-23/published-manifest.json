@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-10-23T08:27:55.924937+00:00",
+  "provider": {
+    "host": "192.168.40.232",
+    "port": 2030,
+    "group": "sh.BDP.epria.v2.ConMeasureHis"
+  },
+  "services": {
+    "dcloud.bigdata.measure.CalculateConMeasHis": {
+      "PwrgridCalConMeas": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "PlantCalConMeas": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "SubstationCalConMeas": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "SectionCalConMeas": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "HvdcsysCalConMeas": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "ConverterCalConMeas": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "ConversubstationCalConMeas": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "ConnectionLineCalConMeas": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "EsunitCalConMeas": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "GenericCalConMeas": "dcloud.bigdata.measure.CalMeasDataRequest"
+    },
+    "dcloud.bigdata.measure.CalculateDevMeasHis": {
+      "TransformerWindCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "GeneratorCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "BusbarCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "BreakerCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "DisconnectCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "GroundDisCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "SvcCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "AclineCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "SvgCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "ShuntReactorCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "ShuntCapacitorCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "SeriesCapacitorCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "SeriesReactorCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest",
+      "DclineCalDevMeasure": "dcloud.bigdata.measure.CalMeasDataRequest"
+    },
+    "dcloud.bigdata.measure.ConMeasureHis": {
+      "PwrgridConMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "PlantConMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "SubstationConMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "SectionConMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "HvdcsysConMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "ConverterConMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "ConversubstationConMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "ConnectionLineConMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "EsunitConMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "GenericConMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "IndustryConMeasure": "dcloud.bigdata.measure.MeasDataRequest"
+    },
+    "dcloud.bigdata.measure.DevMeasureHis": {
+      "GeneratorDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "AclineDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "BusbarDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "BreakerDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "DisconnectDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "GroundDisDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "ShuntReactorDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "ShuntCapacitorDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "SeriesCapacitorDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "SeriesReactorDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "PwrgridMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "PwrgridFMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "TransformerWindDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "SvcDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "SvgDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "SyncCondenserDevMeasure": "dcloud.bigdata.measure.MeasDataRequest",
+      "DclineDevMeasure": "dcloud.bigdata.measure.MeasDataRequest"
+    }
+  },
+  "scope": "scanned_provider_methods_not_business_data_availability"
+}

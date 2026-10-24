@@ -1,0 +1,103 @@
+{
+  "tool_count": 16,
+  "series": {
+    "status": "ok",
+    "data": {
+      "data_ref": "database.aa5d44f8834032f224d2946d",
+      "unit": "MW",
+      "points": [
+        {
+          "time": "2025-06-01T00:00:00+08:00",
+          "value": 6061.34,
+          "valid": true,
+          "source_value": "6061.3400",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-06-01T00:01:00+08:00",
+          "value": 5988.7686,
+          "valid": true,
+          "source_value": "5988.7686",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-06-01T00:02:00+08:00",
+          "value": 6005.376,
+          "valid": true,
+          "source_value": "6005.3760",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-06-01T00:03:00+08:00",
+          "value": 6017.081,
+          "valid": true,
+          "source_value": "6017.0810",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2025",
+          "source_id": "0021110000"
+        },
+        {
+          "time": "2025-06-01T00:04:00+08:00",
+          "value": 6034.627,
+          "valid": true,
+          "source_value": "6034.6270",
+          "source_table": "SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2025",
+          "source_id": "0021110000"
+        }
+      ]
+    },
+    "gaps": [],
+    "provenance": {
+      "request_id": "74c8124d-f500-4226-aae3-6301fce928c6",
+      "queried_at": "2026-10-24T20:35:03.861415+08:00",
+      "data_ref": "database.aa5d44f8834032f224d2946d",
+      "object_name": "北京电网",
+      "indicator": "电网发电有功",
+      "unit": "MW",
+      "origin": "source",
+      "metadata_source": "local-business-copy",
+      "source_group": null,
+      "data_revision": null,
+      "data_backend": "database",
+      "database_driver": "sqlite",
+      "source_instance": "local-business-copy",
+      "metadata_snapshot": "a1e1127c0a80e7fe2ecae71edba5414e0be47f7fa034a145e1d85ecf892f52ba",
+      "source_nature": "sqlite_snapshot",
+      "measurement_availability_verified": false,
+      "service": "database",
+      "source_id": "0021110000",
+      "source_selection": "explicit",
+      "start_time": "2025-06-01T00:00:00+08:00",
+      "end_time": "2025-06-01T00:05:00+08:00",
+      "database_mapping": "grid.minute",
+      "source_object_id": "0101110000",
+      "source_measurement_id": "11012001",
+      "metadata_semantics_verified": true,
+      "source_sample_seconds": 60,
+      "numeric_representation": "float64 statistics; exact source_value available from raw series/record queries"
+    },
+    "calculation": {
+      "operation": "series",
+      "location": "gateway",
+      "input_step_minutes": 1.0,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 5,
+      "received_points": 5,
+      "valid_points": 5,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2025-06-01T00:00:00+08:00",
+      "observed_end": "2025-06-01T00:04:00+08:00",
+      "coverage": "complete"
+    }
+  },
+  "status": "passed",
+  "snapshot_read_only": true,
+  "scope": "complete imported snapshot; sampled query windows only"
+}

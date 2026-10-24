@@ -1,0 +1,2 @@
+uv run --locked --extra dameng python scripts/verify_dameng_client.py --config "runtime/dameng/connection.local.json"
+{"client": "JDBC 8.1.5.45 / JayDeBeApi 1.2.3", "endpoint": "127.0.0.1:15236", "session": [["SYSDBA"]], "version": [["DM Database Server 64 V8\n"], ["DB Version: 0x7000b"]], "schemas": [[11]], "tables": [[20125]]}

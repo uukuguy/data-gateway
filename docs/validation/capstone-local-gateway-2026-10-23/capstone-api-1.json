@@ -1,0 +1,22 @@
+{
+  "status": "passed",
+  "url": "http://capstone-data-gateway:8000/mcp",
+  "tools": 12,
+  "services": 4,
+  "methods": 52,
+  "metadata_tables": 4,
+  "metadata_rows": 11486,
+  "sample": {
+    "status": "partial",
+    "records": 1,
+    "source_access": {
+      "status": "succeeded",
+      "attempted_requests": 1,
+      "successful_requests": 1,
+      "failed_requests": 0,
+      "scope": "this_request_only"
+    },
+    "unit": null,
+    "request_id": "4e60fe6d-fca6-4831-8fee-5ec14c0dc154"
+  }
+}

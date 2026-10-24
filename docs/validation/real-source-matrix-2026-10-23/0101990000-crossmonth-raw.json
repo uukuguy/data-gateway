@@ -1,0 +1,949 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"status\": \"partial\", \"data\": {\"data_ref\": \"source.25318fa6ebc6d74f7a5959aa\", \"unit\": null, \"points\": [{\"time\": \"2021-01-31T23:00:00+08:00\", \"value\": 790468.94, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:01:00+08:00\", \"value\": 789314.2, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:02:00+08:00\", \"value\": 788928.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:03:00+08:00\", \"value\": 787973.2, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:04:00+08:00\", \"value\": 787477.94, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:05:00+08:00\", \"value\": 786072.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:06:00+08:00\", \"value\": 786118.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:07:00+08:00\", \"value\": 785190.6, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:08:00+08:00\", \"value\": 785001.6, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:09:00+08:00\", \"value\": 784591.3, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:10:00+08:00\", \"value\": 783415.06, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:11:00+08:00\", \"value\": 783429.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:12:00+08:00\", \"value\": 782218.0, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:13:00+08:00\", \"value\": 781841.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:14:00+08:00\", \"value\": 780699.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:15:00+08:00\", \"value\": 779731.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:16:00+08:00\", \"value\": 778964.25, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:17:00+08:00\", \"value\": 777441.0, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:18:00+08:00\", \"value\": 777266.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:19:00+08:00\", \"value\": 776437.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:20:00+08:00\", \"value\": 776046.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:21:00+08:00\", \"value\": 774646.75, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:22:00+08:00\", \"value\": 773548.7, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:23:00+08:00\", \"value\": 772702.2, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:24:00+08:00\", \"value\": 771851.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:25:00+08:00\", \"value\": 770495.75, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:26:00+08:00\", \"value\": 769800.06, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:27:00+08:00\", \"value\": 768590.0, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:28:00+08:00\", \"value\": 768802.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:29:00+08:00\", \"value\": 767746.6, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:30:00+08:00\", \"value\": 766994.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:31:00+08:00\", \"value\": 765764.7, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:32:00+08:00\", \"value\": 764955.56, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:33:00+08:00\", \"value\": 763873.06, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:34:00+08:00\", \"value\": 762278.56, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:35:00+08:00\", \"value\": 761750.06, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:36:00+08:00\", \"value\": 760266.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:37:00+08:00\", \"value\": 759374.94, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:38:00+08:00\", \"value\": 758520.3, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:39:00+08:00\", \"value\": 757619.06, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:40:00+08:00\", \"value\": 756943.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:41:00+08:00\", \"value\": 756460.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:42:00+08:00\", \"value\": 755769.25, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:43:00+08:00\", \"value\": 754636.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:44:00+08:00\", \"value\": 754107.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:45:00+08:00\", \"value\": 753149.56, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:46:00+08:00\", \"value\": 752265.6, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:47:00+08:00\", \"value\": 750766.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:48:00+08:00\", \"value\": 749840.0, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:49:00+08:00\", \"value\": 748338.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:50:00+08:00\", \"value\": 748051.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:51:00+08:00\", \"value\": 746897.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:52:00+08:00\", \"value\": 745772.3, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:53:00+08:00\", \"value\": 745050.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:54:00+08:00\", \"value\": 744620.44, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:55:00+08:00\", \"value\": 744178.0, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:56:00+08:00\", \"value\": 743069.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:57:00+08:00\", \"value\": 741746.0, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:58:00+08:00\", \"value\": 741448.75, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-01-31T23:59:00+08:00\", \"value\": 739767.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:00:00+08:00\", \"value\": 738950.5, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:01:00+08:00\", \"value\": 738392.3, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:02:00+08:00\", \"value\": 737379.6, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:03:00+08:00\", \"value\": 736868.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:04:00+08:00\", \"value\": 736430.2, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:05:00+08:00\", \"value\": 735741.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:06:00+08:00\", \"value\": 735561.0, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:07:00+08:00\", \"value\": 734813.3, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:08:00+08:00\", \"value\": 734752.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:09:00+08:00\", \"value\": 733700.56, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:10:00+08:00\", \"value\": 733433.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:11:00+08:00\", \"value\": 732892.06, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:12:00+08:00\", \"value\": 732313.25, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:13:00+08:00\", \"value\": 731896.06, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:14:00+08:00\", \"value\": 731695.2, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:15:00+08:00\", \"value\": 731124.56, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:16:00+08:00\", \"value\": 730923.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:17:00+08:00\", \"value\": 730106.06, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:18:00+08:00\", \"value\": 730035.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:19:00+08:00\", \"value\": 729085.56, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:20:00+08:00\", \"value\": 729123.75, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:21:00+08:00\", \"value\": 728084.5, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:22:00+08:00\", \"value\": 727940.6, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:23:00+08:00\", \"value\": 727278.6, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:24:00+08:00\", \"value\": 726358.5, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:25:00+08:00\", \"value\": 725856.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:26:00+08:00\", \"value\": 725051.56, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:27:00+08:00\", \"value\": 724353.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:28:00+08:00\", \"value\": 724122.7, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:29:00+08:00\", \"value\": 724071.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:30:00+08:00\", \"value\": 723600.5, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:31:00+08:00\", \"value\": 722694.56, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:32:00+08:00\", \"value\": 722252.44, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:33:00+08:00\", \"value\": 721909.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:34:00+08:00\", \"value\": 721333.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:35:00+08:00\", \"value\": 720671.5, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:36:00+08:00\", \"value\": 720043.25, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:37:00+08:00\", \"value\": 719600.0, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:38:00+08:00\", \"value\": 719037.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:39:00+08:00\", \"value\": 719014.56, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:40:00+08:00\", \"value\": 718467.3, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:41:00+08:00\", \"value\": 717872.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:42:00+08:00\", \"value\": 717572.1, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:43:00+08:00\", \"value\": 717415.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:44:00+08:00\", \"value\": 716600.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:45:00+08:00\", \"value\": 715876.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:46:00+08:00\", \"value\": 715637.5, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:47:00+08:00\", \"value\": 715030.25, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:48:00+08:00\", \"value\": 715179.9, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:49:00+08:00\", \"value\": 713982.75, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:50:00+08:00\", \"value\": 713688.3, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:51:00+08:00\", \"value\": 713473.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:52:00+08:00\", \"value\": 713368.8, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:53:00+08:00\", \"value\": 713074.4, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:54:00+08:00\", \"value\": 711930.56, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:55:00+08:00\", \"value\": 711560.94, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:56:00+08:00\", \"value\": 710980.5, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:57:00+08:00\", \"value\": 710887.7, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:58:00+08:00\", \"value\": 710354.3, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}, {\"time\": \"2021-02-01T00:59:00+08:00\", \"value\": 709771.7, \"valid\": true, \"problem_type\": null, \"collect_time\": \"2022-04-28 17:41:48\"}]}, \"gaps\": [{\"reason\": \"source_unit_not_provided\", \"message\": \"Source metadata does not provide a unit; values and source labels are returned without business reinterpretation\", \"data_ref\": \"source.25318fa6ebc6d74f7a5959aa\", \"scope\": {}}], \"provenance\": {\"request_id\": \"245a9f68-9247-4356-acce-0f189353b77c\", \"queried_at\": \"2026-10-23T15:08:27.138557+08:00\", \"data_ref\": \"source.25318fa6ebc6d74f7a5959aa\", \"object_name\": \"全国电网\", \"indicator\": \"电网发电有功\", \"unit\": null, \"origin\": \"source\", \"metadata_source\": \"sg_con_pwrgrid_b:ID=0101990000; SG_SYS_MEAS_B:OBJ_ID=0101,MEAS_ID=11012001; snapshot=9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a\", \"source_group\": null, \"data_revision\": null, \"service\": \"dcloud.bigdata.measure.ConMeasureHis\", \"source_id\": null, \"source_selection\": \"provider_default_or_local\", \"start_time\": \"2021-01-31T23:00:00+08:00\", \"end_time\": \"2021-02-01T01:00:00+08:00\", \"metadata_origin\": \"csv_snapshot\", \"metadata_snapshot\": \"9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a\", \"measurement_availability_verified\": true, \"source_table\": \"sg_con_pwrgrid_b\", \"source_metadata\": {\"object\": {\"ID\": \"0101990000\", \"NAME\": \"全国电网\", \"NAME_ABBREVIATION\": \"全国电网\", \"PARENT_ID\": null, \"LEVEL\": \"1001\", \"STAMP\": \"990100_00619901000013_2017-09-21 17:01:56\", \"OWNER\": \"990100\", \"DISPINDEX\": null, \"REL_ID\": \"00000000-999\", \"CHECK_CODE\": \"bnVsbCswMTAxOTkwMDAwKzEwMDEr5YWo5Zu955S1572RK+WFqOWbveeUtee9kSs5OTAxMDArbnVsbCswMDAwMDAwMC05OTkrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTctMDktMjEgMTc6MDE6NTY=\", \"MANAGER\": null, \"TAG\": null, \"SYS_FLAG\": null}, \"measurement\": {\"OBJ_ID\": \"0101\", \"MEAS_ID\": \"11012001\", \"TABLE_NAME_ENG\": \"SG_CON_PWRGRID_B\", \"TABLE_NAME_CHN\": \"电网基本信息\", \"AUTO_MEAS_TYPE\": \"1\", \"OWNER\": \"990100\", \"DESCR\": \"发电有功\", \"GEN_TYPE\": \"00000010\", \"MEAS_TYPE\": \"2001\", \"STA_CAL\": \"1101\", \"STAMP\": \"xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:50:56\", \"NAME_CHN\": \"电网发电有功\"}}, \"source_query_method\": \"PwrgridConMeasure\", \"source_request_attempted\": true, \"source_access\": {\"status\": \"succeeded\", \"attempted_requests\": 1, \"successful_requests\": 1, \"failed_requests\": 0, \"scope\": \"this_request_only\"}, \"served_from_cache\": false, \"metadata_record_keys_verified\": true, \"business_classification_applied\": false, \"verification_scope\": \"requested_source_keys_and_window_only\"}, \"calculation\": {\"operation\": \"series\", \"location\": \"gateway\", \"input_step_minutes\": 1, \"basis\": \"source_samples\", \"mean_definition\": \"arithmetic mean of valid source samples\", \"extrema_ties\": \"earliest occurrence\", \"threshold_definition\": \"strictly greater; above_days counts distinct local dates\", \"interval\": \"[start_time, end_time)\", \"expected_points\": 120, \"received_points\": 120, \"valid_points\": 120, \"missing_points\": 0, \"off_grid_points\": 0, \"observed_start\": \"2021-01-31T23:00:00+08:00\", \"observed_end\": \"2021-02-01T00:59:00+08:00\", \"coverage\": \"complete\"}}"
+    }
+  ],
+  "structuredContent": {
+    "status": "partial",
+    "data": {
+      "data_ref": "source.25318fa6ebc6d74f7a5959aa",
+      "unit": null,
+      "points": [
+        {
+          "time": "2021-01-31T23:00:00+08:00",
+          "value": 790468.94,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:01:00+08:00",
+          "value": 789314.2,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:02:00+08:00",
+          "value": 788928.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:03:00+08:00",
+          "value": 787973.2,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:04:00+08:00",
+          "value": 787477.94,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:05:00+08:00",
+          "value": 786072.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:06:00+08:00",
+          "value": 786118.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:07:00+08:00",
+          "value": 785190.6,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:08:00+08:00",
+          "value": 785001.6,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:09:00+08:00",
+          "value": 784591.3,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:10:00+08:00",
+          "value": 783415.06,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:11:00+08:00",
+          "value": 783429.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:12:00+08:00",
+          "value": 782218.0,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:13:00+08:00",
+          "value": 781841.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:14:00+08:00",
+          "value": 780699.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:15:00+08:00",
+          "value": 779731.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:16:00+08:00",
+          "value": 778964.25,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:17:00+08:00",
+          "value": 777441.0,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:18:00+08:00",
+          "value": 777266.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:19:00+08:00",
+          "value": 776437.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:20:00+08:00",
+          "value": 776046.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:21:00+08:00",
+          "value": 774646.75,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:22:00+08:00",
+          "value": 773548.7,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:23:00+08:00",
+          "value": 772702.2,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:24:00+08:00",
+          "value": 771851.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:25:00+08:00",
+          "value": 770495.75,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:26:00+08:00",
+          "value": 769800.06,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:27:00+08:00",
+          "value": 768590.0,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:28:00+08:00",
+          "value": 768802.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:29:00+08:00",
+          "value": 767746.6,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:30:00+08:00",
+          "value": 766994.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:31:00+08:00",
+          "value": 765764.7,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:32:00+08:00",
+          "value": 764955.56,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:33:00+08:00",
+          "value": 763873.06,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:34:00+08:00",
+          "value": 762278.56,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:35:00+08:00",
+          "value": 761750.06,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:36:00+08:00",
+          "value": 760266.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:37:00+08:00",
+          "value": 759374.94,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:38:00+08:00",
+          "value": 758520.3,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:39:00+08:00",
+          "value": 757619.06,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:40:00+08:00",
+          "value": 756943.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:41:00+08:00",
+          "value": 756460.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:42:00+08:00",
+          "value": 755769.25,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:43:00+08:00",
+          "value": 754636.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:44:00+08:00",
+          "value": 754107.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:45:00+08:00",
+          "value": 753149.56,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:46:00+08:00",
+          "value": 752265.6,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:47:00+08:00",
+          "value": 750766.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:48:00+08:00",
+          "value": 749840.0,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:49:00+08:00",
+          "value": 748338.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:50:00+08:00",
+          "value": 748051.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:51:00+08:00",
+          "value": 746897.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:52:00+08:00",
+          "value": 745772.3,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:53:00+08:00",
+          "value": 745050.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:54:00+08:00",
+          "value": 744620.44,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:55:00+08:00",
+          "value": 744178.0,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:56:00+08:00",
+          "value": 743069.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:57:00+08:00",
+          "value": 741746.0,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:58:00+08:00",
+          "value": 741448.75,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-01-31T23:59:00+08:00",
+          "value": 739767.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:00:00+08:00",
+          "value": 738950.5,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:01:00+08:00",
+          "value": 738392.3,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:02:00+08:00",
+          "value": 737379.6,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:03:00+08:00",
+          "value": 736868.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:04:00+08:00",
+          "value": 736430.2,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:05:00+08:00",
+          "value": 735741.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:06:00+08:00",
+          "value": 735561.0,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:07:00+08:00",
+          "value": 734813.3,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:08:00+08:00",
+          "value": 734752.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:09:00+08:00",
+          "value": 733700.56,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:10:00+08:00",
+          "value": 733433.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:11:00+08:00",
+          "value": 732892.06,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:12:00+08:00",
+          "value": 732313.25,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:13:00+08:00",
+          "value": 731896.06,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:14:00+08:00",
+          "value": 731695.2,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:15:00+08:00",
+          "value": 731124.56,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:16:00+08:00",
+          "value": 730923.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:17:00+08:00",
+          "value": 730106.06,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:18:00+08:00",
+          "value": 730035.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:19:00+08:00",
+          "value": 729085.56,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:20:00+08:00",
+          "value": 729123.75,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:21:00+08:00",
+          "value": 728084.5,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:22:00+08:00",
+          "value": 727940.6,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:23:00+08:00",
+          "value": 727278.6,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:24:00+08:00",
+          "value": 726358.5,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:25:00+08:00",
+          "value": 725856.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:26:00+08:00",
+          "value": 725051.56,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:27:00+08:00",
+          "value": 724353.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:28:00+08:00",
+          "value": 724122.7,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:29:00+08:00",
+          "value": 724071.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:30:00+08:00",
+          "value": 723600.5,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:31:00+08:00",
+          "value": 722694.56,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:32:00+08:00",
+          "value": 722252.44,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:33:00+08:00",
+          "value": 721909.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:34:00+08:00",
+          "value": 721333.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:35:00+08:00",
+          "value": 720671.5,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:36:00+08:00",
+          "value": 720043.25,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:37:00+08:00",
+          "value": 719600.0,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:38:00+08:00",
+          "value": 719037.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:39:00+08:00",
+          "value": 719014.56,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:40:00+08:00",
+          "value": 718467.3,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:41:00+08:00",
+          "value": 717872.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:42:00+08:00",
+          "value": 717572.1,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:43:00+08:00",
+          "value": 717415.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:44:00+08:00",
+          "value": 716600.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:45:00+08:00",
+          "value": 715876.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:46:00+08:00",
+          "value": 715637.5,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:47:00+08:00",
+          "value": 715030.25,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:48:00+08:00",
+          "value": 715179.9,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:49:00+08:00",
+          "value": 713982.75,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:50:00+08:00",
+          "value": 713688.3,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:51:00+08:00",
+          "value": 713473.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:52:00+08:00",
+          "value": 713368.8,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:53:00+08:00",
+          "value": 713074.4,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:54:00+08:00",
+          "value": 711930.56,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:55:00+08:00",
+          "value": 711560.94,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:56:00+08:00",
+          "value": 710980.5,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:57:00+08:00",
+          "value": 710887.7,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:58:00+08:00",
+          "value": 710354.3,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        },
+        {
+          "time": "2021-02-01T00:59:00+08:00",
+          "value": 709771.7,
+          "valid": true,
+          "problem_type": null,
+          "collect_time": "2022-04-28 17:41:48"
+        }
+      ]
+    },
+    "gaps": [
+      {
+        "reason": "source_unit_not_provided",
+        "message": "Source metadata does not provide a unit; values and source labels are returned without business reinterpretation",
+        "data_ref": "source.25318fa6ebc6d74f7a5959aa",
+        "scope": {}
+      }
+    ],
+    "provenance": {
+      "request_id": "245a9f68-9247-4356-acce-0f189353b77c",
+      "queried_at": "2026-10-23T15:08:27.138557+08:00",
+      "data_ref": "source.25318fa6ebc6d74f7a5959aa",
+      "object_name": "全国电网",
+      "indicator": "电网发电有功",
+      "unit": null,
+      "origin": "source",
+      "metadata_source": "sg_con_pwrgrid_b:ID=0101990000; SG_SYS_MEAS_B:OBJ_ID=0101,MEAS_ID=11012001; snapshot=9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a",
+      "source_group": null,
+      "data_revision": null,
+      "service": "dcloud.bigdata.measure.ConMeasureHis",
+      "source_id": null,
+      "source_selection": "provider_default_or_local",
+      "start_time": "2021-01-31T23:00:00+08:00",
+      "end_time": "2021-02-01T01:00:00+08:00",
+      "metadata_origin": "csv_snapshot",
+      "metadata_snapshot": "9537d87dad4f719d83dbb35dc4b74f4a6aebee8a6e4214f17672f24683e21c4a",
+      "measurement_availability_verified": true,
+      "source_table": "sg_con_pwrgrid_b",
+      "source_metadata": {
+        "object": {
+          "ID": "0101990000",
+          "NAME": "全国电网",
+          "NAME_ABBREVIATION": "全国电网",
+          "PARENT_ID": null,
+          "LEVEL": "1001",
+          "STAMP": "990100_00619901000013_2017-09-21 17:01:56",
+          "OWNER": "990100",
+          "DISPINDEX": null,
+          "REL_ID": "00000000-999",
+          "CHECK_CODE": "bnVsbCswMTAxOTkwMDAwKzEwMDEr5YWo5Zu955S1572RK+WFqOWbveeUtee9kSs5OTAxMDArbnVsbCswMDAwMDAwMC05OTkrOTkwMTAwXzAwNjE5OTAxMDAwMDEzXzIwMTctMDktMjEgMTc6MDE6NTY=",
+          "MANAGER": null,
+          "TAG": null,
+          "SYS_FLAG": null
+        },
+        "measurement": {
+          "OBJ_ID": "0101",
+          "MEAS_ID": "11012001",
+          "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+          "TABLE_NAME_CHN": "电网基本信息",
+          "AUTO_MEAS_TYPE": "1",
+          "OWNER": "990100",
+          "DESCR": "发电有功",
+          "GEN_TYPE": "00000010",
+          "MEAS_TYPE": "2001",
+          "STA_CAL": "1101",
+          "STAMP": "xxxxxx_xxxxxxxxxxxxxx_2018-10-22 15:50:56",
+          "NAME_CHN": "电网发电有功"
+        }
+      },
+      "source_query_method": "PwrgridConMeasure",
+      "source_request_attempted": true,
+      "source_access": {
+        "status": "succeeded",
+        "attempted_requests": 1,
+        "successful_requests": 1,
+        "failed_requests": 0,
+        "scope": "this_request_only"
+      },
+      "served_from_cache": false,
+      "metadata_record_keys_verified": true,
+      "business_classification_applied": false,
+      "verification_scope": "requested_source_keys_and_window_only"
+    },
+    "calculation": {
+      "operation": "series",
+      "location": "gateway",
+      "input_step_minutes": 1,
+      "basis": "source_samples",
+      "mean_definition": "arithmetic mean of valid source samples",
+      "extrema_ties": "earliest occurrence",
+      "threshold_definition": "strictly greater; above_days counts distinct local dates",
+      "interval": "[start_time, end_time)",
+      "expected_points": 120,
+      "received_points": 120,
+      "valid_points": 120,
+      "missing_points": 0,
+      "off_grid_points": 0,
+      "observed_start": "2021-01-31T23:00:00+08:00",
+      "observed_end": "2021-02-01T00:59:00+08:00",
+      "coverage": "complete"
+    }
+  },
+  "isError": false
+}

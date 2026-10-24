@@ -1,0 +1,8 @@
+{
+  "question": "通过MCP自主发现真实源元数据，核对北京电网与全国电网2021年7月1日及2026年7月1日的电网发电有功、受电有功、发受有功。北京时间全天，实际查询每个对象指标窗口，统计count/min/max/mean。报告列出6组历史统计及6组2026缺口，明确source_access、空记录与失败区别，仅说明所测日期。禁止合成、不猜单位，不把发电或发受有功叫用电量。单位与跨层级口径未核准，不计算或解读两对象占比。包含结论、数据依据、缺口与局限。",
+  "overrides": [
+    "data.cache_mode=bypass",
+    "delivery.format=markdown",
+    "presentation.charts=false"
+  ]
+}
