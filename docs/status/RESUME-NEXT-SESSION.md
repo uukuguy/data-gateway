@@ -4,11 +4,11 @@
 
 ## Intranet deployment milestone closure
 
-- 用户授权内网部署里程碑收口并打tag；拟标记v0.1.0-intranet-integration-20261102。
+- 用户授权内网部署里程碑收口并打tag；已创建本地附注tag v0.1.0-intranet-integration-20261102，指向3bb96b0；未推送远端。
 - 当前源码指纹3ea82196e468f723a55d7ce2ded4ba9c90c8bded495e810b70bd90a78b14c553与正式部署镜像匹配。部署/浏览器既有验收保留；本次SSH重检超时。
 - 全量641项：22失败17出错（284.254秒），未全绿、原因未完全核清。清单见docs/releases/2026-11-02-intranet-integration.md。
 - 仅关闭内网部署及工作台修复切片，P07整体仍active，不宣称业务全部完成或新版本全量通过。
-- tag纳入源码、契约、配置模板、测试和维护文档；原始业务验收载荷、凭据、runtime镜像/状态不纳入。原始材料保持原位，不删除。
+- tag纳入源码、契约、配置模板、测试和维护文档；原始业务验收载荷、凭据、runtime镜像/状态不纳入。原始材料保持原位，不删除；本机Git排除规则在.git/info/exclude，已跟踪报告本机改版归档runtime/git-cleanup-20261102。
 - 下一步：逐项归因并处理全量回归问题，再推进完整Capstone/真实源联合验收；不要把部署tag解释成业务验收通过。
 
 ## Latest execution/data assessment deployment
