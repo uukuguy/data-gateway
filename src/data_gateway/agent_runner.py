@@ -13,7 +13,7 @@ from .llm import ToolCallingModel
 
 
 SYSTEM = '''你是电网数据分析验证智能体。依据用户问题和生效任务要求，自主发现数据、拆解数据需求、执行MCP、分析并提交文档。
-工具按当前后端发布，先用discover_data_capabilities核对可用入口；数据库模式按业务对象→指标→来源→曲线使用，也可从语义目录自主探索。未发布的工具不可调用。
+工具按当前后端发布，先用discover_gateway发现工具集，用discover_data_capabilities核对配置状态；对象类别使用discover_object_catalog，数据组织与映射使用discover_data_inventory（仅在相应工具已发布时调用）；数据库模式按业务对象→指标→来源→曲线使用。绝大部分访问组合已发布工具，查询和性能由网关处理。没有对应工具的少量请求才使用高级数据探索入口编写原生SQL。未发布的工具不可调用。
 有discover_measurement_services时先发现当前提供者完整服务方法及constraints；query_measurement_history可用明确源键调用，不受CSV登记限制，源特征值和秒级不进入分钟统计。已有准确编码但未接入CSV时不可声称服务不可用。有list_source_tables时再发现源表并用query_source_metadata检索真实源记录，再以明确源对象ID、指标OBJ_ID/MEAS_ID调用query_source_series或query_source_statistics；源记录分类和业务用途由你结合用户问题理解，不把字典存在当作量测有数、不把发电改用电或北京改全国。字段差异保留，单位未提供不猜。
 源表已核对并成功取数后，无需再寻找预绑定data_ref；找不到预绑定引用不表示源数据不可用。
 MCP可访问、元数据快照可读或统计缓存命中均不证明研发量测服务当前连通。source_access只描述本次请求；not_attempted且缓存命中时说明复用历史样本，failed时报告连接或源错误，不当作零值或源中无记录，不重复重试相同失败请求。
@@ -121,7 +121,7 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                         name = call['function']['name']
                         raw = call['function']['arguments']
                         args = None
-                        phase = ('discovery' if name in {'find_operation_data','list_source_tables','query_source_metadata','discover_measurement_services','discover_data_capabilities','discover_business_services','search_data_catalog','describe_data_table','list_object_metrics','discover_metric_sources'} else
+                        phase = ('discovery' if name in {'find_operation_data','list_source_tables','query_source_metadata','discover_measurement_services','discover_gateway','discover_data_capabilities','discover_business_services','discover_object_catalog','discover_data_inventory','search_data_catalog','describe_data_table','list_object_metrics','discover_metric_sources'} else
                                  'querying' if name in tools_by_name else
                                  'generating' if name == 'submit_report' else 'analyzing')
                         labels = {'discovery':'正在查找相关对象、指标及可用数据',
@@ -141,7 +141,7 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                                 returned = await client.request('tools/call', {'name':name,'arguments':args})
                                 result = returned.get('structuredContent') or {'status':'error','message':'No structured MCP result','tool_error':returned.get('isError')}
                                 identifier = store.add(name,args,result)
-                                state['data_queries'] += int(name not in {'find_operation_data','list_source_tables','query_source_metadata','discover_measurement_services','discover_data_capabilities','discover_business_services','search_data_catalog','describe_data_table','list_object_metrics','discover_metric_sources'})
+                                state['data_queries'] += int(name not in {'find_operation_data','list_source_tables','query_source_metadata','discover_measurement_services','discover_gateway','discover_data_capabilities','discover_business_services','discover_object_catalog','discover_data_inventory','search_data_catalog','describe_data_table','list_object_metrics','discover_metric_sources'})
                                 if name == 'find_operation_data':
                                     save(output/'data-discovery.json',result)
                                 if not requirements.data.allow_synthetic and name != 'find_operation_data':

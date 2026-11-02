@@ -6,6 +6,7 @@ import time
 
 from .contracts import parse_time
 from .measurement import SourceError
+from .diagnostics import span
 from .statistics import bucket_start, bucket_end, normalize_points
 
 
@@ -23,7 +24,7 @@ class MonthlySamples:
         self.fetched = 0
         self.persisted = True
         digest = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-        self.operation_lock = cache.operation_locks[int(digest[:8], 16) % len(cache.operation_locks)]
+        self.operation_lock = cache.operation_lock(digest)
         self.windows = []
         cursor = bucket_start(start, 'month')
         while cursor < end:
@@ -37,31 +38,36 @@ class MonthlySamples:
         enabled = self.mode != 'bypass' and self.limits.cache_entries > 0 and self.limits.cache_ttl_seconds != 0
         # Serialize monthly read/extend/refresh in this gateway process. Source IO
         # has a shared deadline; waiting also consumes that deadline.
-        if not self.operation_lock.acquire(timeout=max(0, self.deadline - time.monotonic())):
-            raise SourceError('source_timeout', 'Timed out waiting for monthly cache')
+        with span('cache.wait'):
+            if not self.operation_lock.acquire(timeout=max(0, self.deadline - time.monotonic())):
+                raise SourceError('source_timeout', 'Timed out waiting for monthly cache')
         try:
             if enabled and self.mode == 'refresh':
                 for key, *_ in self.windows:
-                    with self.cache.lock:
+                    with self.cache.guard():
                         self.cache._remove(key)
             for key, month, start, end in self.windows:
                 if time.monotonic() >= self.deadline:
                     raise SourceError('source_timeout', 'Monthly query time budget exceeded')
                 ttl = self.limits.cache_ttl_seconds
-                with self.cache.lock:
+                with span('cache.lookup') as cache_details, self.cache.guard():
                     cached = self.cache._read(key, self.limits.cache_entries, self.limits.cache_max_bytes) if enabled else None
-                segments = cached[0]['segments'] if cached else []
-                now = time.time()
-                segments = [s for s in segments if ttl is None or now - s['acquired'] < ttl]
-                relevant = [s for s in segments if parse_time(s['start']) < end and parse_time(s['end']) > start]
-                missing, cursor = [], start
-                for segment in sorted(relevant, key=lambda s: s['start']):
-                    left, right = parse_time(segment['start']), parse_time(segment['end'])
-                    if left > cursor:
-                        missing.append((cursor, min(left, end)))
-                    cursor = max(cursor, right)
-                if cursor < end:
-                    missing.append((cursor, end))
+                    cache_details['entry_found'] = bool(cached)
+                    cache_details['mode'] = self.mode
+                    cache_details['key'] = key
+                with span('cache.merge'):
+                    segments = cached[0]['segments'] if cached else []
+                    now = time.time()
+                    segments = [s for s in segments if ttl is None or now - s['acquired'] < ttl]
+                    relevant = [s for s in segments if parse_time(s['start']) < end and parse_time(s['end']) > start]
+                    missing, cursor = [], start
+                    for segment in sorted(relevant, key=lambda s: s['start']):
+                        left, right = parse_time(segment['start']), parse_time(segment['end'])
+                        if left > cursor:
+                            missing.append((cursor, min(left, end)))
+                        cursor = max(cursor, right)
+                    if cursor < end:
+                        missing.append((cursor, end))
                 reused = bool(relevant)
                 self.reused += int(reused)
                 self.fetched += len(missing)
@@ -76,20 +82,22 @@ class MonthlySamples:
                     # Do not retain an entirely unavailable interval.
                     if any(p['valid'] for p in rows):
                         segments.append(segment)
-                retained = False
-                if enabled and segments:
-                    remaining = None if ttl is None else max(0, ttl - (time.time() - min(s['acquired'] for s in segments)))
-                    if not missing and cached:
-                        retained = True
-                        if cached[2] is not None and ttl is not None and cached[2] > ttl:
-                            with self.cache.lock:
-                                self.cache._set_ttl(key, ttl)
-                    else:
-                        with self.cache.lock:
-                            retained = self.cache._store(key, {'segments': segments}, remaining,
-                                                        self.limits.cache_entries, self.limits.cache_max_bytes)
+                with span('cache.write'):
+                    retained = False
+                    if enabled and segments:
+                        remaining = None if ttl is None else max(0, ttl - (time.time() - min(s['acquired'] for s in segments)))
+                        if not missing and cached:
+                            retained = True
+                            if cached[2] is not None and ttl is not None and cached[2] > ttl:
+                                with self.cache.guard():
+                                    self.cache._set_ttl(key, ttl)
+                        else:
+                            with self.cache.guard():
+                                retained = self.cache._store(key, {'segments': segments}, remaining,
+                                                            self.limits.cache_entries, self.limits.cache_max_bytes)
                 self.persisted &= retained
-                rows = normalize_points([p for s in used for p in s['points']], start, end)
+                with span('statistics.normalize'):
+                    rows = normalize_points([p for s in used for p in s['points']], start, end)
                 for segment in used:
                     acquired = segment['acquired']
                     self.oldest = acquired if self.oldest is None else min(self.oldest, acquired)
@@ -109,6 +117,8 @@ class MonthlySamples:
         return {'mode': self.mode, 'hit': self.hit,
                 'status': 'hit' if self.hit else 'bypassed' if self.mode == 'bypass' else 'partial_hit' if self.reused else 'computed',
                 'storage': self.cache.storage, 'granularity': 'month', 'reused_months': self.reused,
+                'reuse_policy': 'Reuse retained overlapping raw samples; fetch only uncovered intervals. Capacity eviction or expiry can remove prior windows.',
+                'hit_semantics': 'hit requires no fetched intervals; partial_hit reports reused months with additional fetching. Summary resolution does not reduce source scan.',
                 'fetched_intervals': self.fetched, 'months': self.months,
                 'age_seconds': max(0, round(time.time() - acquired, 6)), 'ttl_seconds': ttl,
                 'expires_at': datetime.fromtimestamp(acquired + ttl, timezone(timedelta(hours=8))).isoformat() if ttl else None}

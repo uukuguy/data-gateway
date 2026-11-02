@@ -61,6 +61,7 @@ def metric_availability(backend, mapping, object_id, measurement_id, start_year,
         'bucket_seconds':mapping.bucket_seconds if mapping.value_columns else None,
         'continuous_coverage_verified':False,'non_null_samples_verified':False,
         'next_tool':'discover_metric_sources',
-        'limitations':['First/last refer to stored records, not first/last valid samples; wide values may all be null',
+        'limitations':['This method filters by object and measurement. An annual index that starts with the time column cannot serve that predicate, so the year table may be scanned.',
+                      'First/last refer to stored records, not first/last valid samples; wide values may all be null',
                       'Partition year is a storage label; actual record times are returned without relabeling',
                       'A query on a live database is not a historical snapshot or publication-time guarantee']}

@@ -93,14 +93,18 @@ class BusinessObjectsTests(unittest.TestCase):
 
     def test_mcp_name_argument_is_forwarded_without_dispatch_collision(self):
         import asyncio
-        from types import SimpleNamespace
+        import json
+        from data_gateway.service import Gateway
         from data_gateway.contracts import result
         from data_gateway.server import create_server
         calls = []
         def find(**kwargs):
             calls.append(kwargs)
             return result('ok', self.service.find(**kwargs))
-        gateway = SimpleNamespace(metadata_database=self.backend, database=None, find_business_objects=find)
+        config=Path(self.temp.name)/'gateway.json'
+        config.write_text(json.dumps({'data_backend':'database','database':{'driver':'sqlite','source_id':'fixture','data_path':'objects.sqlite','schemas':['main'],'origin':'synthetic'},'limits':{'cache_path':None}}))
+        gateway=Gateway.from_file(config)
+        gateway.find_business_objects=find
         async def invoke():
             return await create_server(gateway).call_tool('find_business_objects', {'object_type':'substation','name':'同名站'})
         asyncio.run(invoke())

@@ -242,7 +242,7 @@ class StatisticsQueriesTests(unittest.TestCase):
         self.assertEqual(second['data']['summary']['max']['value'], 3000)
 
     def test_batch_mixed_source_error_does_not_hide_good_query(self):
-        self.config['datasets'].append({'id': 'broken', 'object_name': 'broken', 'indicator': 'unknown', 'backend': 'local', 'path': 'missing.json'})
+        self.config['datasets'].append({'id': 'broken', 'object_name': 'broken', 'indicator': 'unknown', 'backend': 'local', 'path': 'missing.json', 'origin': 'synthetic'})
         result = self.gateway().get_operation_statistics(queries=[
             {'data_ref': 'load', 'start_time': self.start, 'end_time': self.end},
             {'data_ref': 'broken', 'start_time': self.start, 'end_time': self.end}])
@@ -350,6 +350,19 @@ class StatisticsQueriesTests(unittest.TestCase):
         self.assertEqual(first['data']['above_days'], 1)
         self.assertEqual(second['data']['above_days'], 2)
         self.assertTrue(second['calculation']['cache_hit'])
+
+    def test_cache_and_aggregation_stages_are_observable(self):
+        from data_gateway.diagnostics import Diagnostics
+        sink = Diagnostics(self.root / 'timings.jsonl')
+        self.addCleanup(sink.close)
+        gateway = self.gateway()
+        with sink.call('statistics'):
+            self.query(gateway)
+            self.query(gateway)
+        events = [json.loads(line) for line in sink.path.read_text().splitlines()]
+        stages = {e.get('stage') for e in events if e['event'] == 'finished'}
+        self.assertTrue({'cache.wait','cache.lock.wait','cache.lookup','cache.decode','cache.encode',
+                         'cache.merge','cache.write','statistics.normalize','statistics.aggregate'} <= stages, stages)
 
 
 if __name__ == '__main__':

@@ -52,7 +52,7 @@ class GatewayTests(unittest.TestCase):
 
     def test_malformed_record_source_does_not_leak_partial_rows(self):
         self.catalog['datasets'].append({'id': 'events', 'kind': 'records', 'object_name': '测试电网', 'indicator': '故障',
-                                        'record_type': 'fault', 'backend': 'local', 'path': 'events.json'})
+                                        'record_type': 'fault', 'backend': 'local', 'path': 'events.json', 'origin': 'synthetic'})
         (self.root / 'events.json').write_text(json.dumps([
             {'time': '2024-07-01T00:30:00+08:00', 'object_name': '测试电网'}, 'invalid']))
         self.save()
@@ -129,7 +129,7 @@ class GatewayTests(unittest.TestCase):
 
     def test_unconfirmed_record_semantics_are_partial(self):
         self.catalog['datasets'].append({'id': 'events', 'kind': 'records', 'object_name': '测试电网', 'indicator': '事件',
-                                        'record_type': 'fault', 'backend': 'local', 'path': 'events.json'})
+                                        'record_type': 'fault', 'backend': 'local', 'path': 'events.json', 'origin': 'synthetic'})
         (self.root / 'events.json').write_text(json.dumps([{'time': '2024-07-01T00:30:00+08:00', 'object_name': '测试电网'}]))
         self.save()
         response = self.gateway().query_operation_records('fault', '测试电网', self.window()['start_time'], self.window()['end_time'])

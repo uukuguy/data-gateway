@@ -14,6 +14,19 @@
 
 ## External anchors
 
+- ../reviews/2026-10-27-tianjin-shanghai-gateway-acceptance.md：天津/上海与五省回归、SQLite时间索引优化、固定20261027-05。
+
+- ../reviews/2026-10-27-hubei-zhejiang-gateway-acceptance.md：湖北/浙江220kV独立省级模型、业务与渐进取数验收，固定20261027-04。
+
+- ../superpowers/specs/2026-10-27-progressive-grid-view-loading.md：顶层概览先显示、细节异步分页、三类进度及冷构建边界。
+
+- ../validation/provincial-2026-10-27/：湖北/浙江独立省级模型及业务验收、北京并发热读回归。
+
+- ../reviews/2026-10-27-beijing-model-gateway-acceptance.md：北京源结构/业务验收、固定发布20261027-03及应用接入。
+
+- ../superpowers/plans/2026-10-27-prebuilt-model-cache.md：北京优先分批验收、双后端共享缓存与有界异步检查。
+- ../validation/model-inspection-2026-10-27/：冷检查耗时、共享缓存与真实HTTP验收证据。
+
 - ../WORKLIST.md：唯一工作包清单。
 - ../数据网关总体设计与推进思路.md：总体设计。
 - ../迎峰度夏总体运行分析最小贯通方案.md：应用验收场景。
@@ -121,7 +134,7 @@
 - [2021至2023历史数据量核查](../2021至2023历史数据量核查.md)：较早年度数据稀疏，表名与实际日期不一致的证据。
 
 - [数据库后端与本地SQLite](../数据库后端与本地SQLite.md)：统一驱动、命令、快照与验证边界。
-- [数据库MCP schema](../api/mcp-tools.database.json)：数据库配置的16项工具。
+- [数据库MCP schema](../api/mcp-tools.database.json)：数据库配置的实际工具schema。
 
 - [统一数据库后端验收](../validation/database-backend-2026-10-24/report.md)：全量快照建库、双驱动与容器证据及未完成边界。
 
@@ -137,7 +150,7 @@
 
 - [模型元件选择初定规则](../模型元件选择初定规则.md)：可编辑电压层级规则、调度/位串缺口及实库预览边界。
 
-- [研发网恢复后补导清单](../研发网恢复后补导清单.md)：DCC业务字段白名单补导及统计类候选核查；模型工作暂缓。
+- [研发网恢复后补导清单](../研发网恢复后补导清单.md)：DCC业务字段白名单补导及统计类候选核查；模型补导依赖与当前数据缺口。
 
 - ../业务服务完成情况与缺口.md：八类当前实现、实测证据和数据/语义/研发/部署缺口。
 
@@ -149,3 +162,116 @@
 - [网络部署与连接](../网络部署与连接.md)：HTTP默认、网络地址、认证文件、运行/研发入口及验证边界。
 
 - [后端工具发布隔离验收](../validation/backend-isolation-2026-10-25/README.md)：后端配置统一决定工具注册、能力说明和客户端发现；SQLite41工具及网络/浏览器回归。
+
+- [全网与六区域模型服务设计](../superpowers/specs/2026-10-25-grid-model-service-design.md)：P06双引擎模型、任务、MCP产物获取及真实验收范围（已实施，源缺口保留）。
+
+- ../superpowers/plans/2026-10-25-grid-model-service.md：P06实施与验证步骤。
+
+- ../validation/network-models-2026-10-25/source-audit.json：模型源字段、单位与状态缺口证据。
+
+- ../电网模型MCP服务.md：模型工具、双格式、七范围、获取步骤及拓扑/计算边界。
+- ../validation/network-models-2026-10-25/：实际七范围双格式MCP交付证据及模型数据审计。
+
+- ../用户电力Skill核查与复用.md：用户脚本复核、线路参数表历史有数、隔离/接地刀闸及口径差异。
+
+- ../validation/model-demo-2026-10-25/：显式演示模型的SDK对齐、MCP下载及客户端计算验证。
+- ../validation/topology-views-2026-10-25/：可选分层、原始视图、稳定ID与完整分页的真实HTTP证据。
+
+- ../superpowers/plans/2026-10-25-model-input-completion.md：场景输入、用途准备度及源参数转换实施与验收。
+
+- ../validation/model-inputs-2026-10-25/：自定义场景HTTP获取/求解、合成严格输入及用途准备度验收；D24为当前契约。
+
+- ../superpowers/plans/2026-10-25-agent-exploration-audit.md：SQLite/MCP自主探索审查范围与修补计划。
+- ../validation/agent-exploration-audit-2026-10-25/：实际目录、元数据/数据差异、MCP探索前后对照证据。
+
+- ../智能体表级自主探索与SQL取数.md：三条取数路径、原生SQL接口与客户端编程示例、实际类型/索引/布局边界。
+- ../superpowers/specs/2026-10-25-native-readonly-sql-design.md：D25原生SQL执行与无LLM网关设计。
+
+- ../validation/missing-business-subset-2026-10-25/：2764声明差集分类、26业务候选及3项有效声明之外的旁路核查；历史统计不是当前COUNT。
+
+- ../superpowers/plans/2026-10-25-offline-dual-backend-release.md：最新amd64/arm64双后端离线交付、启动参数与验收计划。
+
+- ../validation/offline-dual-backend-2026-10-25/：最新双架构离线包、后端切换、SDK实际隔离、本机完整快照部署与现场边界。
+
+- ../validation/business-supplement-2026-10-26/README.md：30表补导、1077表新版快照、模型简表及固定本机连接验收。
+
+- ../validation/dameng-primary-2026-10-26/：达梦主后端与SQLite辅助对照验证（进行中）。
+
+- ../研发联调与离线验收环境.md：D27三环境及在线/断网切换命令。
+
+- ../validation/dameng-primary-2026-10-26/rd-deployment.json：服务器最新离线包内网联调轻量验收通过（D28）。
+
+- ../validation/business-completion-2026-10-26/README.md：73候选源端复核、48表第二次补导、1130表快照与状态语义搜索证据。
+
+- ../validation/live-operating-inputs-2026-10-26/README.md：开关/机组/边界实际关联链与跨模式运行值完整性核查。
+
+- ../validation/sqlite-offline-baseline-2026-10-26/README.md：D29有限收口验收；1131表基线、221绑定和双后端轻量对照。
+
+- ../superpowers/specs/2026-10-26-purpose-grid-model-capstone-response.md：回复Capstone的模型数据契约设计稿，优先接线数据与计算结果身份映射；新增接口未发布。
+
+- ../superpowers/plans/2026-10-26-electrical-model-data.md：P06版本化电气结构及元素映射实施与验证计划。
+
+- ../validation/electrical-views-2026-10-26/：新MCP工具schema、两区域真实局部接线及版本错误证据；开发验收。
+
+- `docs/superpowers/specs/2026-10-26-multilevel-grid-model-design.md` — 组合范围及同版分层展示建议，含当前支持边界和工作台目录修复。
+- `docs/validation/electrical-views-2026-10-26/remaining-regions/` — 其余四区域结构验收、组合目录成员核验及工作台修复证据。
+
+- `docs/superpowers/plans/2026-10-26-multilevel-grid-implementation.md` — 组合与v2分层电网实施计划。
+- `docs/superpowers/specs/2026-10-26-capstone-multilevel-grid-integration.md` — Capstone可执行接入契约：10模型、opt-in v2、摘要成员、同版下钻。
+- `docs/validation/multilevel-views-2026-10-26/` — 组合/国网实际HTTP分页及分层验收，保留初次查询超时证据。
+
+- `docs/superpowers/plans/2026-10-27-gateway-self-description.md` — 全网关MCP自描述实施计划。
+- `docs/validation/agent-discovery-2026-10-27/` — 仅地址/认证客户端验收证据，含初次非结构化错误发现。
+
+- `docs/superpowers/specs/2026-10-27-capstone-mcp-self-discovery.md` — Capstone自发现及结构化错误保留约定；无应用代码改动。
+
+- `docs/superpowers/plans/2026-10-27-workbench-contracts.md` — 工作台实时指引、工具契约与错误恢复适配计划，无旧版兼容。
+- `docs/validation/workbench-contracts-2026-10-27/` — 工作台模块/路由测试、真实浏览器流程及固定联调MCP复验。
+
+- `docs/调控业务数据能力与测试指令.md` — 面向调控用户的业务能力说明、14条独立指令及5套20条递进指令；基于固定联调实际数据。
+- `docs/validation/dispatch-guide-2026-10-27/` — 编写指令时的MCP原始取数、复算对照值和复测脚本。
+
+- ../superpowers/specs/2026-10-28-gateway-call-diagnostics-design.md：调用日志、跨层关联、耗时归因及运维查询方案，待实施。
+
+- ../superpowers/plans/2026-10-28-gateway-diagnostics.md：任务关联诊断第一阶段实施及远端验收。
+
+- ../Capstone任务执行链诊断接入要求.md：应用调用层_meta注入、交互修订/重试/复用/取消、用户进度及联合验收要求。
+
+- ../superpowers/specs/2026-10-28-synthetic-grid-library-design.md：用户批准的合成经营区、8专项、业务配套设计。
+- ../superpowers/plans/2026-10-28-synthetic-grid-library.md：合成研究库实施与验证进度。
+- ../synthetic-model-fixtures.md：合成电网生成、运行、计算与覆盖边界。
+- ../confidential-offline-development.md：保密离线开发入口、隔离与真实数据处置边界。
+- ../reviews/synthetic-grid-library-generator-report.md：研究26/专项36次数值证据和实现说明。
+- ../reviews/synthetic-production-contract-map.md：实际工具/表契约与模拟扩展能力边界。
+- ../reviews/synthetic-suite-review.md：统一入口与业务数据审查及修复。
+- ../reviews/synthetic-model-library-review.md：模型/专项来源校验、同步区与计数审查。
+- ../reviews/synthetic-business-review.md：业务功率平衡、维护容量与对照口径审查。
+
+- ../superpowers/specs/2026-10-28-research-report-data-contract.md：三年迎峰度夏/天气/台风报告用例的MCP、数据与应用职责调整评估，新增需求尚未实施。
+
+- [统一业务工具集实施](../superpowers/plans/2026-10-28-stable-tool-catalog.md)：65项稳定契约、源能力分离、独立合成验收。
+
+- [数据源适配与团队MCP级联设计建议](../superpowers/specs/2026-10-28-source-adaptation-and-mcp-federation.md)：稳定核心、扩展包、交叉来源、路由与追踪；设计未实施。
+
+- [网关准备与外部接入工作记录](../superpowers/specs/2026-10-28-gateway-readiness-and-collaboration.md)：P07优先准备；P08 MCP协作、P09内网dsv4flash接入研发程序暂记录。
+- [Capstone网关实例标识](../Capstone网关实例标识.md)：握手扩展、持久UUID和兼容读取。
+
+- [提供者适配边界第一切片](../design/provider-adapter-boundary.md)：显式身份/渠道、records.query绑定、来源与诊断，外部协议尚未接入。
+- [第一切片实施](../superpowers/plans/2026-10-28-provider-boundary-first-slice.md)：P07范围与验证。
+
+- [提供者映射时序切片](../superpowers/plans/2026-10-28-provider-series-slice.md)：显式时序绑定、缓存与错误兼容；独立临时验收。
+
+- [数据网关架构设计（实施依据）](../architecture/数据网关架构设计.md)：工具集注册、唯一归属、数据环境、开关配置及首阶段边界；替代此前业务包中心方案。
+
+## 当前注册架构与发布锚点
+
+- ../architecture/工具集契约与发布设计.md：统一契约、默认预注册、持续发布和数据源边界。
+- ../validation/2026-10-29-registration-architecture.md：579项回归与真实客户端本地验收。
+- ../integration/capstone-toolset-registration.md：动态发现、契约接纳及应用配合边界。
+- ../../runtime/releases/rd-deployment-20261029/README.md：已验收离线包，远端尚未部署。
+
+- `DECISIONS.md` D35：验证日期粒度、省略边界及查询预算；当前有效。
+
+- `DECISIONS.md` D36：工具执行状态与数据完整性分开；未知/执行错误不提升成功。
+
+- [内网联调部署里程碑](../releases/2026-11-02-intranet-integration.md)：源码tag、部署指纹、验收与未关闭边界。

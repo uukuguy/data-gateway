@@ -1,0 +1,24 @@
+# Combine with compose.yaml; the credential file is prepared outside the image.
+services:
+  gateway:
+    environment:
+      DATA_GATEWAY_BACKEND: dameng
+      DATA_GATEWAY_CONFIG: /etc/data-gateway/gateway.dameng.json
+    volumes:
+      - type: bind
+        source: ${DATA_GATEWAY_DAMENG_CONFIG:?Set the protected Dameng connection file}
+        target: /run/secrets/dameng-connection.json
+        read_only: true
+        bind:
+          create_host_path: false
+  workbench:
+    environment:
+      DATA_GATEWAY_BACKEND: dameng
+      DATA_GATEWAY_CONFIG: /etc/data-gateway/gateway.dameng.json
+    volumes:
+      - type: bind
+        source: ${DATA_GATEWAY_DAMENG_CONFIG:?Set the protected Dameng connection file}
+        target: /run/secrets/dameng-connection.json
+        read_only: true
+        bind:
+          create_host_path: false

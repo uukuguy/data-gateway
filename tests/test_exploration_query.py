@@ -30,3 +30,77 @@ class ExplorationTests(unittest.TestCase):
         r=self.e.check_relation('OBJECTS','ID','LINKS','ID',sample_rows=3)
         self.assertEqual(r['multiple_match_keys'],1);self.assertEqual(r['unmatched_keys'],1)
         self.assertFalse(r['whole_table_verified'])
+
+    def test_profile_does_not_sort_whole_table_for_a_tiny_sample(self):
+        statements=[]
+        from contextlib import contextmanager
+        original=self.backend.driver.session
+        @contextmanager
+        def trace():
+            with original() as session:
+                session.connection.set_trace_callback(statements.append)
+                yield session
+        self.backend.driver.session=trace
+        result=self.e.profile('OBJECTS',['ID'],sample_rows=2)
+        selects=[q for q in statements if q.startswith('SELECT ') and 'FROM main."OBJECTS"' in q]
+        self.assertTrue(selects,statements)
+        self.assertTrue(all('ORDER BY' not in q for q in selects),selects)
+        self.assertIn('physical',result['sampling'])
+        self.assertFalse(result['whole_table_verified'])
+
+    def test_prepare_reports_actual_sqlite_plan_without_executing_query(self):
+        q={'table':'LINKS','columns':['t.ID','t.KIND'],'limit':2}
+        result=self.e.prepare(q)
+        self.assertIn('execution_plan',result)
+        self.assertFalse(result['query_executed'])
+        self.assertTrue(result['execution_plan']['full_scan'])
+        self.assertTrue(result['execution_plan']['temporary_sort'])
+
+    def test_large_scan_is_informational_and_agent_can_still_execute(self):
+        from dataclasses import replace
+        self.backend._catalog()
+        self.backend._tables=[replace(t,row_count=1000000) if t.name=='LINKS' else t for t in self.backend._tables]
+        q={'table':'LINKS','columns':['t.ID'],'limit':2}
+        plan=self.e.prepare(q)
+        self.assertTrue(plan['execution_allowed'])
+        self.assertEqual(plan['scan_risk'],'high')
+        self.assertTrue(plan['next_actions'])
+        result=self.e.query(q,plan['query_ref'])
+        self.assertEqual(result['returned_rows'],2)
+        q={'table':'OBJECTS','columns':['t.ID'],'filters':[{'field':'t.ID','op':'eq','value':'001'}],'limit':2}
+        self.assertTrue(self.e.prepare(q)['execution_allowed'])
+
+    def test_nested_unknown_attribute_has_exact_path(self):
+        from data_gateway.contracts import ArgumentRejection
+        with self.assertRaises(ArgumentRejection) as caught:
+            self.e.query({'table':'OBJECTS','order_by':['t.ID']})
+        self.assertEqual(caught.exception.scope['path'],'/request/order_by')
+        self.assertFalse(caught.exception.scope['executed'])
+
+    def test_unknown_base_and_join_tables_have_nested_paths(self):
+        from data_gateway.contracts import ArgumentRejection
+        for q,path in [({'table':'MISSING'},'/request/table'),
+            ({'table':'OBJECTS','joins':[{'table':'MISSING','alias':'l','left':'t.ID','right':'l.ID','kind':'left'}]},'/request/joins/0/table')]:
+            with self.assertRaises(ArgumentRejection) as caught:
+                self.e.prepare(q)
+            self.assertEqual(caught.exception.scope['path'],path)
+
+    def test_aggregate_projection_has_recovery_details(self):
+        from data_gateway.contracts import ArgumentRejection
+        with self.assertRaises(ArgumentRejection) as caught:
+            self.e.prepare({'table':'OBJECTS','columns':['t.ID'],'aggregates':[{'op':'count','field':'t.ID','as':'n'}]})
+        self.assertEqual(caught.exception.scope['path'],'/request/columns')
+        self.assertEqual(caught.exception.scope['example'],[])
+
+    def test_declared_only_table_preserves_recovery_for_base_and_join(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from data_gateway.contracts import ArgumentRejection
+        for q,path in [({'table':'DECLARED_ONLY'},'/request/table'),
+            ({'table':'OBJECTS','joins':[{'table':'DECLARED_ONLY','alias':'l','left':'t.ID','right':'l.ID','kind':'left'}]},'/request/joins/0/table')]:
+            with patch.object(self.backend,'_declaration',return_value=SimpleNamespace(key='main.DECLARED_ONLY')):
+                with self.assertRaises(ArgumentRejection) as caught:
+                    self.e.prepare(q)
+            self.assertEqual(caught.exception.scope['path'],path)
+            self.assertEqual(caught.exception.scope['next_action']['tool'],'describe_data_table')
+            self.assertFalse(caught.exception.scope['executed'])

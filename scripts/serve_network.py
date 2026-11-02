@@ -13,21 +13,15 @@ import sys
 import time
 
 import httpx
+from service_credentials import management_credential
 
 
 def advertised_url(host, port):
-    if not isinstance(host,str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]*',host) or host in {'0.0.0.0','127.0.0.1','localhost'}:
-        raise ValueError('Supply a network IP address or DNS hostname as --public-host')
+    if not isinstance(host,str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.\-]*',host) or host == '0.0.0.0':
+        raise ValueError('Supply a reachable IP address or DNS hostname as --public-host')
     if type(port) is not int or not 1<=port<=65535:
         raise ValueError('Port must be 1..65535')
     return f'http://{host}:{port}/mcp'
-
-
-def detect_public_host():
-    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:
-        # UDP connect selects a local route; no packet or external request is sent.
-        probe.connect(('192.0.2.1',9))
-        return probe.getsockname()[0]
 
 
 def connection_config(path,url,token=None):
@@ -71,30 +65,35 @@ def wait_ready(process,url):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config',type=Path,default=Path('config/gateway.database.sqlite.json'))
+    parser.add_argument('--config',type=Path,default=Path('config/gateway.database.dameng.json'))
     parser.add_argument('--host',default='0.0.0.0')
-    parser.add_argument('--port',type=int,default=18001)
-    parser.add_argument('--workbench-port',type=int,default=18787)
-    parser.add_argument('--public-host',default='')
-    parser.add_argument('--state',type=Path,default=Path('runtime/network-gateway'))
+    parser.add_argument('--port',type=int,default=18003)
+    parser.add_argument('--workbench-port',type=int,default=18789)
+    parser.add_argument('--public-host',default='127.0.0.1')
+    parser.add_argument('--state',type=Path,default=Path('runtime/development-gateway'))
+    parser.add_argument('--environment', choices=['local_development','local_integration','remote_integration','offline_install'])
+    parser.add_argument('--allow-real-source', action='store_true', help='Internal confidential environment only')
     args=parser.parse_args()
+    if not args.allow_real_source:parser.error('Legacy source launcher requires --allow-real-source; use scripts/serve_offline.py for synthetic development')
     if not args.config.is_file():parser.error('Gateway config does not exist')
-    host=args.public_host or detect_public_host()
+    host=args.public_host or '127.0.0.1'
     public=advertised_url(host,args.port)
     if args.port==args.workbench_port:parser.error('Gateway and workbench need different ports')
     for port in [args.port,args.workbench_port]:check_port(args.host,port)
     state=args.state.resolve();state.mkdir(parents=True,exist_ok=True)
     connection=connection_config(state/'connection.json',public,os.getenv('DATA_GATEWAY_TOKEN'))
-    env=dict(os.environ,DATA_GATEWAY_TOKEN=connection['headers']['Authorization'][7:],
+    env=dict(os.environ,DATA_GATEWAY_STATE_DIR=str(state),DATA_GATEWAY_TOKEN=connection['headers']['Authorization'][7:],
              DATA_GATEWAY_PUBLIC_URL=public,
-             DATA_GATEWAY_ALLOWED_HOSTS=','.join(filter(None,[os.getenv('DATA_GATEWAY_ALLOWED_HOSTS'),f'{host}:{args.port}'])))
+             DATA_GATEWAY_ENVIRONMENT=args.environment or os.getenv('DATA_GATEWAY_ENVIRONMENT',''),
+             DATA_GATEWAY_MANAGEMENT_TOKEN=os.getenv('DATA_GATEWAY_MANAGEMENT_TOKEN') or management_credential(state,connection['headers']['Authorization'][7:]),
+             DATA_GATEWAY_ALLOWED_HOSTS=','.join(filter(None,[os.getenv('DATA_GATEWAY_ALLOWED_HOSTS'),f'{host}:{args.port}',f'host.docker.internal:{args.port}'])))
     loopback='127.0.0.1' if args.host=='0.0.0.0' else args.host
     internal=f'http://{loopback}:{args.port}/mcp'
     commands=[('gateway',[sys.executable,'-m','data_gateway','--config',str(args.config.resolve()),
         '--transport','streamable-http','--host',args.host,'--port',str(args.port)],f'http://{loopback}:{args.port}/health'),
         ('workbench',[sys.executable,'-m','data_gateway.client','--gateway-config',str(args.config.resolve()),
         '--mcp-url',internal,'serve','--host',args.host,'--port',str(args.workbench_port),
-        '--runs-dir','runtime/workbench/runs','--presets-dir','runtime/workbench/presets'],
+        '--runs-dir',str(state/'runs'),'--presets-dir',str(state/'presets')],
         f'http://{loopback}:{args.workbench_port}/api/config')]
     processes=[];logs=[];stopping=False
     def stop(signum,frame):

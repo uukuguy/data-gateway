@@ -43,8 +43,14 @@ def scoped_resource_page(backend, schema, subtype_table, scope, limit, offset, e
             'stable_ordering': True, 'scope_ref': revision, 'total_resources': total}
 
 
-def primary_type_summary(backend, schema, scope):
+def primary_type_summary(backend, schema, scope, member_group_ref=None, expected_summary_ref=None, limit=50, offset=0):
     from .source_semantics import SourceSemantics
+    from .electrical_structure import digest, canonical
+    from .business import BusinessObjects
+    if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
+        raise ValueError('Member pages require limit 1..100 and nonnegative offset')
+    if member_group_ref is not None and expected_summary_ref is None:
+        raise ValueError('Members require expected_summary_ref from the summary')
     identity=backend.driver.cache_identity()
     service=RegionMembers(backend,schema)
     page=service.query(scope,limit=500)
@@ -60,15 +66,50 @@ def primary_type_summary(backend, schema, scope):
         raise SourceError('resource_schema_unsupported','Primary type summary requires unique plants and explicit classification')
     predicates=['"CONNECTIVE_PG_ID" IN ('+','.join('?' for _ in ids[i:i+500])+')' for i in range(0,len(ids),500)]
     where=' OR '.join(predicates) if predicates else '1=0'
-    sql='SELECT "PLANT_TYPE" AS TYPE_CODE, COUNT(*) AS PLANT_COUNT FROM '+table.physical+' WHERE ('+where+') GROUP BY "PLANT_TYPE" ORDER BY "PLANT_TYPE"'
-    with backend.driver.session() as session:
-        rows=session.read(sql,ids,1000)
-    semantics=SourceSemantics(backend,schema)
-    groups=[{'classification':semantics.dictionary('SG_CON_PLANT_B','PLANT_TYPE',r['TYPE_CODE']),
-             'plant_count':int(r['PLANT_COUNT'])} for r in rows]
+    sql = 'SELECT "ID", "NAME", "PLANT_TYPE", "CONNECTIVE_PG_ID" FROM '+table.physical+' WHERE ('+where+') ORDER BY "ID"'
+    inventory = []
+    position = 0
+    while True:
+        paged, params = backend.driver.page(sql, ids, 5000, position)
+        with backend.driver.session() as session:
+            batch = session.read(paged, params, 5000)
+        inventory.extend(batch)
+        if len(inventory) > 500000:
+            raise SourceError('resource_row_budget', 'Resource summary exceeds bounded inventory budget')
+        if len(batch) < 5000:
+            break
+        position += 5000
+    if len({row['ID'] for row in inventory}) != len(inventory):
+        raise SourceError('source_changed', 'Plant identities changed during summary paging')
+    summary_ref = 'resource-summary:' + digest([backend.source_id, ref, inventory])
+    if expected_summary_ref is not None and expected_summary_ref != summary_ref:
+        raise SourceError('resource_summary_changed', 'Inventory changed; reopen summary before reading members')
+    buckets = {}
+    for row in inventory:
+        buckets.setdefault(canonical(row['PLANT_TYPE']), []).append(row)
+    semantics = SourceSemantics(backend, schema)
+    groups, selected = [], None
+    for code, plants in sorted(buckets.items()):
+        group_ref = 'resource-group:' + digest([summary_ref, code])
+        groups.append({'classification': semantics.dictionary('SG_CON_PLANT_B', 'PLANT_TYPE', plants[0]['PLANT_TYPE']),
+                       'plant_count': len(plants), 'group_ref': group_ref,
+                       'members_action': {'tool': 'summarize_region_resources', 'arguments': {
+                           'scope': scope, 'member_group_ref': group_ref, 'expected_summary_ref': summary_ref}}})
+        if group_ref == member_group_ref:
+            selected = plants
+    if member_group_ref is not None and selected is None:
+        raise SourceError('invalid_resource_group', 'Choose a group returned by this summary')
+    membership = {}
+    if selected is not None:
+        objects = BusinessObjects(backend, schema)
+        membership = {'members': [objects._object('plant', row) for row in selected[offset:offset+limit]],
+                      'total_members': len(selected), 'returned_count': len(selected[offset:offset+limit]),
+                      'next_offset': offset+limit if offset+limit < len(selected) else None,
+                      'member_group_ref': member_group_ref}
     if identity!=backend.driver.cache_identity():
         raise SourceError('source_changed','Source changed while summarizing plant types')
-    return {'groups':groups,'total_plants':sum(g['plant_count'] for g in groups),
+    return {**membership, 'summary_ref':summary_ref, 'source_transaction_consistency_verified':False,
+        'groups':groups,'total_plants':sum(g['plant_count'] for g in groups),
         'groups_mutually_exclusive':True,'classification_basis':'SG_CON_PLANT_B.PLANT_TYPE',
         'region_scope_ref':ref,'operating_capacity_verified':False,'historical_membership_verified':False,
         'gaps':[{'reason':'classification_code_unresolved','message':'Some source primary classification codes are missing or inactive'}]

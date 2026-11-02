@@ -68,9 +68,17 @@ class LocalMCPClient:
             listing = await self.request('tools/list', {'cursor': listing['nextCursor']})
             tools.extend(listing['tools'])
         names={t['name'] for t in tools}
+        capabilities=None
+        profile={}
+        if 'discover_data_capabilities' in names:
+            capabilities=await self.request('tools/call', {'name':'discover_data_capabilities','arguments':{}})
+            profile=(capabilities.get('structuredContent') or {}).get('data') or {}
+            if isinstance(profile.get('configured_tools'),list):
+                names &= set(profile['configured_tools'])
         arguments={}
-        if 'discover_business_services' in names:
-            name='search_data_catalog' if query and 'search_data_catalog' in names else 'discover_business_services'
+        if 'discover_object_catalog' in names or ('discover_business_services' in names and 'discover_business_services' not in profile.get('platform_tools', [])):
+            catalog_tool='discover_object_catalog' if 'discover_object_catalog' in names else 'discover_business_services'
+            name='search_data_catalog' if query and 'search_data_catalog' in names else catalog_tool
             if name=='search_data_catalog':arguments={'query':query}
         elif 'discover_measurement_services' in names:
             name='discover_measurement_services'
@@ -82,7 +90,7 @@ class LocalMCPClient:
         else:
             raise ValueError('Connected MCP service has no supported gateway discovery entrypoint')
         data = await self.request('tools/call', {'name': name, 'arguments': arguments})
-        return {'tools': {'tools': tools}, 'data': data, 'discovery_tool':name}
+        return {'tools': {'tools': tools}, 'data': data, 'discovery_tool':name,'capabilities':capabilities}
 
 
 

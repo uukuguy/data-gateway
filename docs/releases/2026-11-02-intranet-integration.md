@@ -1,0 +1,87 @@
+# 内网联调部署里程碑
+
+- Git tag：`v0.1.0-intranet-integration-20261102`。
+- 部署镜像：`data-gateway:0.1.0-20261101-3ea82196-amd64`，linux/amd64。
+- 源码指纹：`3ea82196e468f723a55d7ce2ded4ba9c90c8bded495e810b70bd90a78b14c553`。
+- 四实例工作台源码版本：`8d919d2412e6`。
+- 内网入口：`http://192.168.72.63:18001/mcp`；工作台：`http://192.168.72.63:18787/`。
+- 正式实例：`714e7a93-2670-4e27-b729-32834a5e0dee`。
+- 契约时间：`2026-11-01T16:24:29.956678+08:00`。
+
+## 收口范围
+
+- 统一工具注册、契约发布、实例数据源隔离及平台诊断。
+- 内网达梦部署：55个工具、19个工具集，其中13个开通。实例配置决定目录数量。
+- 独立管理认证；远程目录可读，远程修改仍受受信管理入口限制。
+- 参数执行前拒绝、子错误上提、缓存身份锁及阶段诊断。
+- 对象/厂站选择、静态脚本版本、日期粒度和省略时间边界。
+- 三工具执行状态与数据完整性分开；保留原partial/gaps及未知执行问题。
+- 本机研发、本机联调、合成验证及内网联调保持相同源码版本，身份和连接配置保留。
+
+## 部署验收证据
+
+2026-11-01完成候选验收、正式切换及真实浏览器复验。网关和工作台healthy；MCP发现、达梦目录读取、独立管理鉴权通过。
+
+80项日期/契约/查询相关回归和27项执行状态/映射/界面针对性测试分别通过，不能相加当作互不重复测试总数。浏览器实测对象和厂站选择、空日期、断面定义、通道路径、厂站连接。
+
+2026-11-02 SSH重检超时。本里程碑引用既有部署验收，不宣称本次重新在线验证。当前工作区源码指纹与部署镜像匹配。
+
+## 回滚与凭据边界
+
+- 当前部署目录：`/opt/data-gateway/releases/data-gateway-0.1.0-20261101-a0d1ff10`；镜像版本以.env及上述镜像标记为准。
+- 原部署：`/opt/data-gateway/releases/build-id-20261028`。
+- 状态备份：`/opt/data-gateway/backups/20261101/state-before-promotion.tar.gz`。
+- 上次配置：当前部署目录中的`.env.before-assessment`等受保护副本。
+- 凭据、运行状态、镜像归档及业务原始验收载荷不纳入源码tag；本机部署材料位于被忽略的runtime/。
+
+## 未关闭事项
+
+P07整体保持active。本次只关闭内网部署及工作台修复切片，不宣称完整Capstone任务、真实团队接入、模型数据完整性或全部源数据告警已验收。
+
+历史浙江扩大窗口缓存miss仍未定因。数据质量问题单独处理；工具执行成功不表示电气模型或数据完整。
+
+## 全量回归
+
+2026-11-02运行`PYTHONPATH=src:tests .venv/bin/python -m unittest discover -s tests`：641项，284.254秒，22项失败、17项出错。全量未通过；本tag是部署快照，不是全量回归通过版。原因尚未全部核清，不能将全部失败归为旧测试。
+
+失败项（39项）：
+
+- `ERROR: test_external_mcp_gateway_has_no_database_and_matches_native_rows (test_basic_table_example.BasicTableExampleTests.test_external_mcp_gateway_has_no_database_and_matches_native_rows)`
+- `ERROR: test_external_service_publishes_same_three_contracts (test_basic_table_example.BasicTableExampleTests.test_external_service_publishes_same_three_contracts)`
+- `ERROR: test_native_registration_runs_real_table_discovery_and_query (test_basic_table_example.BasicTableExampleTests.test_native_registration_runs_real_table_discovery_and_query)`
+- `ERROR: test_database_mcp_sql_pagination_and_cache (test_confidential_offline.OfflineDatabaseMCPTests.test_database_mcp_sql_pagination_and_cache)`
+- `ERROR: test_stdio_discovery_statistics_and_cache (test_confidential_offline.OfflineMCPTests.test_stdio_discovery_statistics_and_cache)`
+- `ERROR: test_installed_toolset_publishes_as_local_mcp_and_http_with_the_same_result (test_default_toolset_extension.DefaultToolsetExtensionTests.test_installed_toolset_publishes_as_local_mcp_and_http_with_the_same_result)`
+- `ERROR: test_unconfigured_tool_contract_remains_discoverable (test_gateway_contracts.GatewayContractTests.test_unconfigured_tool_contract_remains_discoverable)`
+- `ERROR: test_universal_discovery_matches_actual_tools_and_schema (test_gateway_contracts.GatewayContractTests.test_universal_discovery_matches_actual_tools_and_schema)`
+- `ERROR: test_real_stdio_client_discovers_and_calls_contracts (test_mcp.MCPTests.test_real_stdio_client_discovers_and_calls_contracts)`
+- `ERROR: test_streamable_http_and_token (test_mcp.MCPTests.test_streamable_http_and_token)`
+- `ERROR: test_no_ambient_gateway_credentials_and_cleanup_owned_by_context (test_mcp_provider_connection.MCPProviderConnectionTests.test_no_ambient_gateway_credentials_and_cleanup_owned_by_context)`
+- `ERROR: test_network_serve (unittest.loader._FailedTest.test_network_serve)`
+- `ERROR: test_session_is_reused_reconnects_once_and_still_rejects_contract_changes (test_publication_and_upstream_session.UpstreamSessionTests.test_session_is_reused_reconnects_once_and_still_rejects_contract_changes)`
+- `ERROR: test_join_balance_storage_and_theme_evidence (test_synthetic_business.SyntheticBusinessTests.test_join_balance_storage_and_theme_evidence)`
+- `ERROR: test_business_statistics_and_pagination (test_synthetic_database_fixture.SyntheticDatabaseFixtureTests.test_business_statistics_and_pagination)`
+- `ERROR: test_full_suite_bytes_are_reproducible_across_python_hash_seeds (test_synthetic_specialists.SpecialistTests.test_full_suite_bytes_are_reproducible_across_python_hash_seeds)`
+- `ERROR: test_object_catalog_contains_data_definitions_not_toolset_catalog (test_uniform_toolsets.UniformToolsetsTests.test_object_catalog_contains_data_definitions_not_toolset_catalog)`
+- `FAIL: test_recorded_agent_session_replays_with_real_client_and_isolated_fixture (test_agent_replay.AgentReplayTests.test_recorded_agent_session_replays_with_real_client_and_isolated_fixture)`
+- `FAIL: test_real_mcp_loop_uses_model_decisions_and_ref_calculation_to_finish (test_autonomous_runner.AutonomousRunnerTests.test_real_mcp_loop_uses_model_decisions_and_ref_calculation_to_finish)`
+- `FAIL: test_batch_refusal_is_reported_with_raw_evidence (test_discovered_client.DiscoveredClientTests.test_batch_refusal_is_reported_with_raw_evidence)`
+- `FAIL: test_client_uses_discovered_refs_and_statistics_without_predefined_analysis_plan (test_discovered_client.DiscoveredClientTests.test_client_uses_discovered_refs_and_statistics_without_predefined_analysis_plan)`
+- `FAIL: test_exported_requests_keep_their_statistics_windows_and_cache_mode (test_discovered_client.DiscoveredClientTests.test_exported_requests_keep_their_statistics_windows_and_cache_mode)`
+- `FAIL: test_omitted_statistics_use_advertised_defaults (test_discovered_client.DiscoveredClientTests.test_omitted_statistics_use_advertised_defaults)`
+- `FAIL: test_partial_max_only_request_preserves_empty_groups (test_discovered_client.DiscoveredClientTests.test_partial_max_only_request_preserves_empty_groups)`
+- `FAIL: test_partial_samples_remain_partial_instead_of_becoming_contract_failure (test_discovered_client.DiscoveredClientTests.test_partial_samples_remain_partial_instead_of_becoming_contract_failure)`
+- `FAIL: test_placeholder_and_unknown_source_never_become_application_ready (test_discovered_client.DiscoveredClientTests.test_placeholder_and_unknown_source_never_become_application_ready)`
+- `FAIL: test_unsupported_query_and_unknown_reference_keep_good_requests (test_discovered_client.DiscoveredClientTests.test_unsupported_query_and_unknown_reference_keep_good_requests)`
+- `FAIL: test_source_payload_cannot_promote_arbitrary_next_actions (test_gateway_contracts.DatabaseContractTests.test_source_payload_cannot_promote_arbitrary_next_actions)`
+- `FAIL: test_standard_mcp_lists_new_tools_and_typed_request_schema (test_measurement_discovery.MeasurementDiscoveryTests.test_standard_mcp_lists_new_tools_and_typed_request_schema)`
+- `FAIL: test_real_mcp_validation_exports_all_checks_and_restart_evidence (test_monthly_validation.MonthlyValidationTests.test_real_mcp_validation_exports_all_checks_and_restart_evidence)`
+- `FAIL: test_scan_automatically_populates_running_http_gateway_from_zero (test_service_manifest.ServiceManifestTests.test_scan_automatically_populates_running_http_gateway_from_zero)`
+- `FAIL: test_configured_scan_uses_real_stdio_mcp_against_local_provider (test_service_scan.ServiceScanTests.test_configured_scan_uses_real_stdio_mcp_against_local_provider)`
+- `FAIL: test_eight_distinct_cases_prepare_strict_with_variants (test_synthetic_specialists.SpecialistTests.test_eight_distinct_cases_prepare_strict_with_variants)`
+- `FAIL: test_manual_mcp_call_history_review_and_download_survive_restart (test_task_ui.TaskUITests.test_manual_mcp_call_history_review_and_download_survive_restart)`
+- `FAIL: test_mixed_provider_and_external_registration (test_uniform_toolsets.UniformToolsetsTests.test_mixed_provider_and_external_registration)`
+- `FAIL: test_mcp_driver_exports_six_tools_and_no_false_business_claim (test_validation.ValidationTests.test_mcp_driver_exports_six_tools_and_no_false_business_claim)`
+- `FAIL: test_summer_statistics_batch_reuses_cache_and_keeps_missing_period (test_validation.ValidationTests.test_summer_statistics_batch_reuses_cache_and_keeps_missing_period)`
+- `FAIL: test_unknown_metadata_and_missing_data_still_complete_validation (test_validation.ValidationTests.test_unknown_metadata_and_missing_data_still_complete_validation)`
+- `FAIL: test_validation_driver_can_use_local_http_mcp (test_validation.ValidationTests.test_validation_driver_can_use_local_http_mcp)`

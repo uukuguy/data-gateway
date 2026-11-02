@@ -40,3 +40,10 @@ class ContainerCLITests(unittest.TestCase):
             with patch('sys.argv',args),patch('uvicorn.run') as run:
                 self.assertEqual(main(),0)
                 self.assertEqual(run.call_args.kwargs['host'],'0.0.0.0')
+
+    def test_backend_parameter_selects_matching_gateway_and_workbench_configuration(self):
+        for backend in ['sqlite','dameng']:
+            env={'DATA_GATEWAY_BACKEND':backend}
+            for role in ['gateway','workbench','client']:
+                self.assertIn('/etc/data-gateway/gateway.'+backend+'.json',command(role,[],env))
+        with self.assertRaises(ValueError):command('gateway',[],{'DATA_GATEWAY_BACKEND':'unknown'})

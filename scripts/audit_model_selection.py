@@ -11,7 +11,7 @@ from data_gateway.model_selection import load_rules, evaluate
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--snapshot',type=Path,default=Path('runtime/sqlite/full-20261024'))
+    parser.add_argument('--snapshot',type=Path,default=Path('runtime/sqlite/offline-baseline-20261026'))
     parser.add_argument('--rules',type=Path,default=Path('config/business/model-selection.json'))
     parser.add_argument('--output',type=Path,default=Path('docs/validation/model-selection-2026-10-24/preview.json'))
     args=parser.parse_args();rules=load_rules(args.rules)

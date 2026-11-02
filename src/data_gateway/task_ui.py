@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 import io
+import hashlib
 import json
 import logging
 import os
@@ -79,21 +80,76 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
             state['review'] = json.loads((path/'review.json').read_text())
         return state
 
+    async def toolset_management_page(request):
+        from starlette.responses import RedirectResponse
+        return RedirectResponse('/', status_code=302)
+
     async def home(request):
-        return HTMLResponse((Path(__file__).parent/'assets/workbench.html').read_text())
+        assets=Path(__file__).parent/'assets'
+        html=(assets/'workbench.html').read_text()
+        for name in ('workbench-parameters.js','workbench-contracts.js'):
+            version=hashlib.sha256((assets/name).read_bytes()).hexdigest()[:16]
+            html=html.replace('/assets/'+name, '/assets/'+name+'?v='+version)
+        return HTMLResponse(html,headers={'Cache-Control':'no-store'})
+
+    # Only read this deployment's explicitly configured local diagnostic store.
+    diagnostic_file = os.getenv('DATA_GATEWAY_DIAGNOSTICS_PATH')
+    if not diagnostic_file and os.getenv('DATA_GATEWAY_STATE_DIR'):
+        diagnostic_file = str(Path(os.environ['DATA_GATEWAY_STATE_DIR'])/'diagnostics/calls.jsonl')
+
+    async def diagnostics_page(request):
+        return HTMLResponse((Path(__file__).parent/'assets/diagnostics.html').read_text())
+
+    async def diagnostics_data(request):
+        from .diagnostics import identifier
+        from .diagnostic_reader import read_diagnostics
+        if set(request.query_params) - {'task_id','run_id'}:
+            return JSONResponse({'error':'只支持任务和运行标识查询'},400)
+        task_id, run_id = request.query_params.get('task_id'), request.query_params.get('run_id')
+        if any(value is not None and identifier(value) is None for value in (task_id,run_id)) or (run_id and not task_id):
+            return JSONResponse({'error':'任务/运行标识无效；运行标识须与任务一起使用'},400)
+        if not diagnostic_file:
+            return JSONResponse({'status':'not_configured','recent_tasks':[], 'summary':None})
+        import anyio
+        from functools import partial
+        try:
+            report = await anyio.to_thread.run_sync(partial(read_diagnostics,diagnostic_file,task_id,run_id))
+        except OSError:
+            return JSONResponse({'status':'unavailable','error':'本实例诊断日志暂时不可读'},503)
+        return JSONResponse(report,headers={'Cache-Control':'no-store'})
 
     async def analysis(request):
         return HTMLResponse((Path(__file__).parent/'assets/task-ui.html').read_text())
 
     async def parameter_asset(request):
-        return FileResponse(Path(__file__).parent/'assets/workbench-parameters.js', media_type='text/javascript')
+        return FileResponse(Path(__file__).parent/'assets/workbench-parameters.js', media_type='text/javascript',headers={'Cache-Control':'no-store'})
+
+    async def toolset_management_asset(request):
+        return FileResponse(Path(__file__).parent/'assets/toolset-management.js',headers={'Cache-Control':'no-store'})
+
+    async def contract_asset(request):
+        return FileResponse(Path(__file__).parent/'assets/workbench-contracts.js', media_type='text/javascript',headers={'Cache-Control':'no-store'})
+
+    # Capture build identity once; do not scan source files on each browser poll.
+    import hashlib
+    from importlib.metadata import version
+    digest = hashlib.sha256()
+    source_root = Path(__file__).parent
+    for source_file in sorted(source_root.rglob('*')):
+        if source_file.is_file() and '__pycache__' not in source_file.parts and source_file.suffix not in {'.pyc', '.pyo'}:
+            digest.update(str(source_file.relative_to(source_root)).encode() + b'\0' + source_file.read_bytes())
+    build_info = {'version': version('data-gateway'),
+                  'release': os.getenv('DATA_GATEWAY_RELEASE', ''),
+                  'source_revision': digest.hexdigest()[:12]}
+    build_info['display'] = 'v' + build_info['version'] + '+' + build_info['source_revision']
 
     async def config(request):
         from .catalog import Catalog
         settings = Catalog.from_file(gateway_config).settings if not mcp_url else None
         provider = os.getenv('GRID_AGENT_LLM_PROVIDER', 'deepseek')
         key_env = os.getenv('GRID_AGENT_LLM_KEY_ENV', 'DEEPSEEK_API_KEY' if provider == 'deepseek' else 'GRID_AGENT_LLM_API_KEY')
-        return JSONResponse({'model': os.getenv('GRID_AGENT_LLM_MODEL', 'deepseek-flash'),
+        from .instance_identity import deployment_environment
+        return JSONResponse({'build': build_info, 'environment': deployment_environment(), 'offline': os.getenv('DATA_GATEWAY_OFFLINE') == '1', 'model': os.getenv('GRID_AGENT_LLM_MODEL', 'deepseek-flash'),
             'configured': bool(os.getenv(key_env)),
             'gateway': {'transport': 'streamable-http' if mcp_url else 'stdio',
                         'url': public_mcp_url(mcp_url, request),
@@ -280,7 +336,32 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         path = directory/name
         return FileResponse(path) if path.is_file() and not path.is_symlink() else PlainTextResponse('Not found', 404)
 
-    app = Starlette(routes=[Route('/', home), Route('/assets/workbench-parameters.js', parameter_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
+    async def manage_toolsets(request):
+        if not mcp_url:
+            return JSONResponse({'error':'Registration requires a running HTTP gateway'},400)
+        import ipaddress
+        peer=request.client.host if request.client else ''
+        try:local=ipaddress.ip_address(peer).is_loopback
+        except ValueError:local=False
+        payload=await request.json()
+        # Reading the catalog is required by the remotely served overview.
+        # Registration mutations still require the trusted management boundary.
+        if not local and payload.get('action') != 'catalog' and os.getenv('DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT')!='1':
+            return JSONResponse({'error':'工具集管理默认仅允许本机访问；远程部署需配置受信管理入口'},403)
+        management_token=os.getenv('DATA_GATEWAY_MANAGEMENT_TOKEN')
+        if not management_token:
+            return JSONResponse({'error':'当前工作台未配置独立管理凭据'},403)
+        import httpx
+        address=urlsplit(mcp_url)
+        endpoint=address._replace(path='/admin/toolsets',query='',fragment='').geturl()
+        headers={}
+        headers['Authorization']='Bearer '+management_token
+        async with httpx.AsyncClient(trust_env=False,timeout=45) as client:
+            response=await client.post(endpoint,json=payload,headers=headers)
+        return JSONResponse(response.json(),status_code=response.status_code)
+
+    app = Starlette(routes=[Route('/', home), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
+        Route('/api/toolsets/manage', manage_toolsets, methods=['POST']),
         Route('/api/mcp/discover', mcp_discover, methods=['POST']),
         Route('/api/mcp/call', mcp_call, methods=['POST']), Route('/api/runs', history, methods=['GET']),
         Route('/api/runs/{identifier}/review', review, methods=['POST']),

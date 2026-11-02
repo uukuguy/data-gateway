@@ -1,0 +1,321 @@
+{
+  "status": "proposed_not_activated",
+  "platform_candidates": [
+    "describe_gateway_contract",
+    "discover_business_services",
+    "discover_data_capabilities",
+    "discover_gateway"
+  ],
+  "toolsets": [
+    {
+      "id": "objects",
+      "name": "对象与区域",
+      "tools": [
+        {
+          "name": "discover_region_scopes",
+          "purpose": "发现国调业务已确认的六区域和北三区/南三区/三华/国网组合、准确源编码及定义版本"
+        },
+        {
+          "name": "find_business_objects",
+          "purpose": "按业务类别及准确名称/编码检索对象；不传条件则分页浏览"
+        },
+        {
+          "name": "find_related_objects",
+          "purpose": "反向查询已登记业务关系，例如站→以该站为起点的线路"
+        },
+        {
+          "name": "get_business_object",
+          "purpose": "使用发现结果的完整object_ref(source_instance/object_type/object_id)读取对象资料和有源字段证据的直接关系"
+        },
+        {
+          "name": "get_region_members",
+          "purpose": "按已确认区域名称/scope_id或准确grid object_ref展开源电网目录子树，省/地级引用须验证归属国网，组合去重；全网使用国网根，不含南网"
+        },
+        {
+          "name": "list_region_objects",
+          "purpose": "按固化区域或省/地级grid object_ref取得区域设备目录"
+        },
+        {
+          "name": "resolve_region_scope",
+          "purpose": "按已登记名称或scope_id解析区域"
+        }
+      ]
+    },
+    {
+      "id": "operation",
+      "name": "运行量测",
+      "tools": [
+        {
+          "name": "align_object_metrics",
+          "purpose": "把最多5项{metric_ref,source_id}量测放到共同时间桶，最多24小时/2000桶；桶宽必须为各原生周期的整数倍，起点对齐原生采样，窗口为整桶"
+        },
+        {
+          "name": "discover_measurement_services",
+          "purpose": "发现扫描已登记的完整量测历史/源预计算特征服务与方法、参数schema及逐方法constraints；配置扫描目录时，首次扫描前0服务，扫描发布后本进程自动读取；未配置扫描目录时直接读取提供者"
+        },
+        {
+          "name": "discover_metric_sources",
+          "purpose": "按发现的指标引用和带时区的左闭右开时间窗，扫描实际数据来源，返回源编号、非空样本数、首末时间和缺失年表"
+        },
+        {
+          "name": "get_metric_availability",
+          "purpose": "按指标引用查1..10个年度中该对象/指标各来源的实际记录数与首末记录时间"
+        },
+        {
+          "name": "get_metric_coverage_report",
+          "purpose": "批量逐日覆盖报告，queries每项{metric_ref:已发现引用}"
+        },
+        {
+          "name": "get_operation_series",
+          "purpose": "查询运行指标的源采样序列，保留有效性和质量"
+        },
+        {
+          "name": "get_operation_statistics",
+          "purpose": "按queries执行通用运行统计，单项也使用列表"
+        },
+        {
+          "name": "list_metric_coverage_index",
+          "purpose": "检索已持久化的逐日覆盖证据，可按metric_ref筛选"
+        },
+        {
+          "name": "list_object_metrics",
+          "purpose": "用业务对象引用发现指标含义、源单位及可查询粒度，返回metric_ref和下一步调用方式，无需表名"
+        },
+        {
+          "name": "query_database_series",
+          "purpose": "依据discover_data_capabilities的明确表族/粒度映射查询准确源键，无需预绑定data_ref"
+        },
+        {
+          "name": "query_measurement_history",
+          "purpose": "按discover_measurement_services实际发现的service/method及constraints调用源量测或源预计算特征"
+        },
+        {
+          "name": "query_object_series",
+          "purpose": "用list_object_metrics返回的metric_ref查询原生时序；statistics非空时复用通用统计"
+        },
+        {
+          "name": "query_source_series",
+          "purpose": "按应用明确选择的源对象表/ID与指标字典OBJ_ID/MEAS_ID访问真实量测服务"
+        },
+        {
+          "name": "query_source_statistics",
+          "purpose": "按明确源记录标识计算通用统计，不预置应用业务映射"
+        }
+      ]
+    },
+    {
+      "id": "network_model",
+      "name": "电网模型",
+      "tools": [
+        {
+          "name": "build_network_model",
+          "purpose": "异步构建并缓存模型；返回job_ref，用get_network_model_job轮询"
+        },
+        {
+          "name": "discover_network_models",
+          "purpose": "列出数据网关有哪些电网模型"
+        },
+        {
+          "name": "get_network_connectivity",
+          "purpose": "按1..10个厂站object_ref获取关联交流线路、端点、源连接节点和外部厂站边界"
+        },
+        {
+          "name": "get_network_model_artifact",
+          "purpose": "获取模型包SHA256、字节数、SDK版本、原生文件名及质量"
+        },
+        {
+          "name": "get_network_model_job",
+          "purpose": "查询模型检查/视图/构建任务queued/running/succeeded/failed、阶段、源表进度及耗时"
+        },
+        {
+          "name": "get_network_snapshot",
+          "purpose": "获取指定对象、时点有效的网络快照，包含对象关系、通道和运行约束"
+        },
+        {
+          "name": "get_network_topology_view",
+          "purpose": "可选分层拓扑展示：不传level返回未分组设备/源节点；region显示厂站与站间线路/边界，station选择station:<ID>展开电压层/设备，equipment展开源节点/开关/端子"
+        },
+        {
+          "name": "inspect_network_model",
+          "purpose": "有界提交模型准备度检查，返回job_ref及queued/running/succeeded/failed"
+        },
+        {
+          "name": "locate_network_model_objects",
+          "purpose": "将1至100个精确业务object_ref或源source_ref定位到冻结模型，必须传当前model_revision"
+        },
+        {
+          "name": "open_network_model_view",
+          "purpose": "打开版本化电气结构数据"
+        },
+        {
+          "name": "read_network_model_artifact",
+          "purpose": "按字节偏移取回base64模型ZIP片段，最多196608字节；依next_offset续读至null，拼接后校验完整SHA256"
+        },
+        {
+          "name": "read_network_model_view",
+          "purpose": "按独立记录流读取冻结接线数据，每页最多1000项"
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "name": "电源与储能",
+      "tools": [
+        {
+          "name": "discover_power_resource_types",
+          "purpose": "发现已适配电源分类及当前源可用性"
+        },
+        {
+          "name": "get_power_resource",
+          "purpose": "读取电厂已适配的11类电源子类型、额定参数、明确源单位和所属电网关系"
+        },
+        {
+          "name": "list_power_resources",
+          "purpose": "按discover_power_resource_types返回的类别分页发现电源"
+        },
+        {
+          "name": "summarize_region_resources",
+          "purpose": "按区域或grid对象引用汇总电厂目录主分类PLANT_TYPE，核对源字典；每个电厂只计一次，未知码保留独立组"
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "name": "气象与量测关联",
+      "tools": [
+        {
+          "name": "align_grid_weather_with_metric",
+          "purpose": "同一电网对象的气象与量测精确时间对齐"
+        },
+        {
+          "name": "find_weather_stations",
+          "purpose": "按准确名称、国网区域/grid引用或common_station引用分页发现气象站"
+        },
+        {
+          "name": "query_grid_weather",
+          "purpose": "查询电网对象直接关联的气象观测：温度、湿度、气压、雨量、风向、风速，保留源单位及空值"
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "name": "配网事件与停电",
+      "tools": [
+        {
+          "name": "query_distribution_events",
+          "purpose": "查询配网开关信号、状态变位、配变停电记录，按发生/停电开始时间左闭右开筛选"
+        },
+        {
+          "name": "summarize_distribution_outages",
+          "purpose": "按设备和来源合并已有闭合配变停电区间，裁剪到请求窗口，返回观测到的区间并集秒数"
+        }
+      ]
+    },
+    {
+      "id": "forecasts",
+      "name": "输电计划",
+      "tools": [
+        {
+          "name": "query_transfer_plans",
+          "purpose": "按route_ref和交易日期YYYY-MM-DD查询日前/日内输电计划，分开返回来源、数据类型、方案和V0015..V2400曲线"
+        }
+      ]
+    },
+    {
+      "id": "corridors",
+      "name": "输电通道与断面",
+      "tools": [
+        {
+          "name": "find_transfer_routes",
+          "purpose": "按准确名称/编码分页发现输电通道或跨省区联络线，返回route_ref供query_transfer_plans使用"
+        },
+        {
+          "name": "get_section_definition",
+          "purpose": "读取断面业务定义、组成描述、声明成员数、公式原文及有效日期"
+        },
+        {
+          "name": "get_transfer_route_paths",
+          "purpose": "按发现的通道route_ref分页取得交易路径及其联络线成员、原始顺序和已核准方向字典"
+        }
+      ]
+    },
+    {
+      "id": "dataset_search",
+      "name": "数据集目录与检索",
+      "tools": [
+        {
+          "name": "find_operation_data",
+          "purpose": "发现已绑定的数据引用，默认排除未接入需求；include_unmapped=true仅用于需求诊断，不表示上游数据存在"
+        },
+        {
+          "name": "query_operation_records",
+          "purpose": "按对象、记录类型及时间查询事件/检修/风险/响应/容量/项目/计划/预测/约束记录"
+        },
+        {
+          "name": "search_operation_documents",
+          "purpose": "检索已登记文档文本，返回片段、原文来源和页码/段落定位"
+        }
+      ]
+    },
+    {
+      "id": "table_access",
+      "name": "数据表发现与查询",
+      "tools": [
+        {
+          "name": "check_data_relation",
+          "purpose": "结合两侧业务字段定义验证等值关联样本：最多100左侧行，统计NULL、0/1/多匹配键"
+        },
+        {
+          "name": "describe_data_table",
+          "purpose": "获取带业务元数据的表/字段：中文定义、源说明、对象类别、精确字典与关系绑定、主键、映射与未知/歧义"
+        },
+        {
+          "name": "describe_source_table",
+          "purpose": "获取发现目录中schema.table的原字段、类型和复合主键；保留源结构，不推断单位或时间粒度"
+        },
+        {
+          "name": "execute_data_query",
+          "purpose": "执行与prepare_data_query同结构的自主只读查询，可绑定预检query_ref防请求/快照变化"
+        },
+        {
+          "name": "list_source_tables",
+          "purpose": "列出实际加载的数据侧元数据表、原字段、主键、行数和快照版本"
+        },
+        {
+          "name": "prepare_data_query",
+          "purpose": "自主查询预检，不执行数据查询"
+        },
+        {
+          "name": "profile_data_table",
+          "purpose": "带字段业务定义的有界样本剖析：最多20字段/500行，空值数、样本不同值数及5个原值例子"
+        },
+        {
+          "name": "query_source_metadata",
+          "purpose": "检索list_source_tables发现的真实元数据表"
+        },
+        {
+          "name": "query_source_records",
+          "purpose": "读取已发现数据库表的原始业务记录"
+        },
+        {
+          "name": "search_data_catalog",
+          "purpose": "按表/字段中文业务名、说明或物理标识搜索目录；返回可读表及仅有元数据声明的表"
+        }
+      ]
+    },
+    {
+      "id": "readonly_sql",
+      "name": "原生只读SQL",
+      "tools": [
+        {
+          "name": "execute_readonly_sql",
+          "purpose": "执行与prepare_readonly_sql同结构的原生只读SQL"
+        },
+        {
+          "name": "prepare_readonly_sql",
+          "purpose": "预检智能体编写的原生只读SQLite SQL，无需LLM"
+        }
+      ]
+    }
+  ]
+}

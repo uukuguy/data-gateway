@@ -1,0 +1,21 @@
+{
+  "version": "initial-demo-v2",
+  "purpose": "Explicit numerical demonstration only; never a measured operating scenario",
+  "frequency_hz": 50,
+  "base_mva": 100,
+  "switch_policy": "assume_closed_same_voltage",
+  "ground_switch_policy": "assume_open",
+  "line_r_pu": 0.002,
+  "line_x_pu": 0.02,
+  "line_c_nf_per_km": 0,
+  "branch_rating_mva": 1000,
+  "transformer_r_pu": 0.005,
+  "transformer_x_pu": 0.05,
+  "load_per_bus_mw": 0.001,
+  "load_q_per_bus_mvar": 0.0002,
+  "generator_cost_per_mwh": 1,
+  "vm_pu": 1,
+  "min_vm_pu": 0.8,
+  "max_vm_pu": 1.2,
+  "isolated_node_policy": "exclude_with_report"
+}

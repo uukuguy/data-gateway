@@ -1,0 +1,53 @@
+"""运行量测数据工具实现。"""
+from ..shared import (ANNOTATIONS, CacheMode, Result, StatisticName, StatisticsResolution, bind_implementations, current_context, tool_definition)
+
+@tool_definition(annotations=ANNOTATIONS)
+async def align_object_metrics(queries: list[dict], bin_seconds: int, start_time: str | None=None, end_time: str | None=None) -> Result:
+    """把最多5项{metric_ref,source_id}量测放到共同时间桶，最多24小时/2000桶；桶宽必须为各原生周期的整数倍，起点对齐原生采样，窗口为整桶。各指标分别返回均值/最小/最大及覆盖、重复、冲突；不插值、不跨源补值，不计算电量或跨对象合计。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。"""
+    context = current_context()
+    return await context.execute('align_object_metrics', queries=queries, start_time=start_time, end_time=end_time, bin_seconds=bin_seconds)
+
+@tool_definition(annotations=ANNOTATIONS)
+async def discover_metric_sources(metric_ref: dict, start_time: str | None=None, end_time: str | None=None) -> Result:
+    """按发现的指标引用和带时区的左闭右开时间窗，扫描实际数据来源，返回源编号、非空样本数、首末时间和缺失年表。最多10万样本、30秒，超限请缩短窗口；逐来源返回预期点、有效/缺测/空值/重复/冲突、覆盖率和最长无效段，不跨来源凑覆盖。随后显式选择source_id调用query_object_series。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。"""
+    context = current_context()
+    return await context.execute('discover_metric_sources', metric_ref=metric_ref, start_time=start_time, end_time=end_time)
+
+@tool_definition(annotations=ANNOTATIONS)
+async def get_metric_availability(metric_ref: dict, start_year: int, end_year: int, source_id: str | None=None) -> Result:
+    """按指标引用查1..10个年度中该对象/指标各来源的实际记录数与首末记录时间。区分缺年表、未连接、无匹配记录。宽表首末是桶时间，不是有效采样覆盖；下一步discover_metric_sources核对具体窗口，禁止把时间跨度当连续有数。最多100来源/年，查询总限60秒。内部按对象和测点过滤；年表索引若以时间列开头，本次调用会扫描年表，调用方不能改写这条内部查询。"""
+    context = current_context()
+    return await context.execute('get_metric_availability', metric_ref=metric_ref, start_year=start_year, end_year=end_year, source_id=source_id)
+
+@tool_definition(annotations=ANNOTATIONS)
+async def get_metric_coverage_report(queries: list[dict], start_time: str | None=None, end_time: str | None=None, cache_mode: CacheMode='use') -> Result:
+    """批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。"""
+    context = current_context()
+    return await context.execute('get_metric_coverage_report', queries=queries, start_time=start_time, end_time=end_time, cache_mode=cache_mode)
+
+@tool_definition(annotations=ANNOTATIONS)
+async def list_metric_coverage_index(metric_ref: dict | None=None, limit: int=20, offset: int=0) -> Result:
+    """检索已持久化的逐日覆盖证据，可按metric_ref筛选。仅返回当前源快照/映射版本，保留观测时间；不是实时复验或全库覆盖。最多10000窗口/50MB，旧记录可能淘汰；并发写入时offset分页可能变化。用get_metric_coverage_report的refresh更新。"""
+    context = current_context()
+    return await context.execute('list_metric_coverage_index', metric_ref=metric_ref, limit=limit, offset=offset)
+
+@tool_definition(annotations=ANNOTATIONS)
+async def list_object_metrics(object_ref: dict[str, str], limit: int=50, offset: int=0, measurement_id: str | None=None, query: str='') -> Result:
+    """用业务对象引用发现指标含义、源单位及可查询粒度，返回metric_ref和下一步调用方式，无需表名。作废或未适配指标不发布可查询引用；映射可调用不表示窗口有数。返回next_offset用于分页；query按指标名称/定义/编码字面子串搜索，measurement_id用于准确编码筛选。"""
+    context = current_context()
+    return await context.execute('list_object_metrics', object_ref=object_ref, limit=limit, offset=offset, measurement_id=measurement_id, query=query)
+
+@tool_definition(annotations=ANNOTATIONS)
+async def query_database_series(mapping: str, object_id: str, measurement_id: str, start_time: str | None=None, end_time: str | None=None, source_id: str | None=None, statistics: list[StatisticName] | None=None, resolution: StatisticsResolution='period', threshold: float | None=None, cache_mode: CacheMode='use') -> Result:
+    """依据discover_data_inventory的明确表族/粒度映射查询准确源键，无需预绑定data_ref。同一实现供达梦和SQLite使用。原始秒/分钟采样保留source_value，统计复用通用统计/按月输入缓存；时间带时区且[start,end)。多数据源必须显式选择；不根据名字猜对象、单位或把缺测补零。statistics为空返回原始采样，不读写统计缓存；请求统计时数值计算为float64，原始精确字符串保留。多个数据源且未给 source_id 时返回 ambiguous_data_source，不替调用方选择；候选来自 list_object_metrics 之后的 discover_metric_sources 或 get_metric_availability。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。"""
+    context = current_context()
+    return await context.execute('query_database_series', mapping=mapping, object_id=object_id, measurement_id=measurement_id, start_time=start_time, end_time=end_time, source_id=source_id, statistics=statistics, resolution=resolution, threshold=threshold, cache_mode=cache_mode)
+
+@tool_definition(annotations=ANNOTATIONS)
+async def query_object_series(metric_ref: dict, start_time: str | None=None, end_time: str | None=None, source_id: str | None=None, statistics: list[StatisticName] | None=None, resolution: StatisticsResolution='period', threshold: float | None=None, cache_mode: CacheMode='use') -> Result:
+    """用list_object_metrics返回的metric_ref查询原生时序；statistics非空时复用通用统计。时间带时区且左闭右开。引用版本变化需重新发现，多来源要求显式选择，不猜单位、不补零、不跨区域自动加总。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。"""
+    context = current_context()
+    return await context.execute('query_object_series', metric_ref=metric_ref, start_time=start_time, end_time=end_time, source_id=source_id, statistics=statistics, resolution=resolution, threshold=threshold, cache_mode=cache_mode)
+
+def load(gateway, contract):
+    return bind_implementations(gateway, [align_object_metrics, discover_metric_sources, get_metric_availability, get_metric_coverage_report, list_metric_coverage_index, list_object_metrics, query_database_series, query_object_series], contract)

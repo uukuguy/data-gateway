@@ -20,13 +20,13 @@
 
 先调用discover_business_services。可以沿对象的exploration入口下钻，也可search_data_catalog→describe_data_table直接查未预置业务表族。表和字段含中文源定义、对象/量测映射、字典及关系证据；缺失解释保留未核准，不强行限于已注册业务对象。
 
-prepare_data_query/execute_data_query提供结构化只读关联与聚合；profile_data_table给出有界样本质量；check_data_relation核对有限样本关联基数。网关不接受任意SQL，支持2等值连接、30条件、40输出、1000返回行/2MB；更复杂组织由智能体拆成多步处理。结果携带语义上下文，业务可加性与单位转换不自动推断。
+prepare_data_query/execute_data_query提供结构化只读关联与聚合；profile_data_table给出有界样本质量；check_data_relation核对有限样本关联基数。结构化接口支持2等值连接、30条件、40输出、1000返回行/2MB；复杂SQL可改用prepare_readonly_sql/execute_readonly_sql，由SQLite原生执行CTE、窗口、子查询和多表关联，无需网关LLM。取数策略由智能体自行编程，扫描计划仅作信息。结果携带语义上下文，业务可加性与单位转换不自动推断。
 
 覆盖证据可用get_metric_coverage_report按需生成，再用list_metric_coverage_index检索；按快照隔离，只证明已查询范围。align_object_metrics提供共同时间桶的独立样本统计，缺测不填充、来源不合并。
 
 ## 验证边界
 
-源码数据库模式41项适用工具；本地SQLite HTTP和真实浏览器验证见[验收记录](validation/semantic-exploration-2026-10-25/README.md)。旧18000服务和旧离线包未升级；达梦联网复验及capstone实际自主验收另行推进。
+当前SQLite数据库模式50项适用工具；本地SQLite HTTP和真实浏览器验证见[验收记录](validation/semantic-exploration-2026-10-25/README.md)。旧18000服务和旧离线包未升级；达梦联网复验及capstone实际自主验收另行推进。
 
 ## 不知道必填参数时
 
@@ -41,3 +41,18 @@ prepare_data_query/execute_data_query提供结构化只读关联与聚合；prof
 默认网络启动方式和认证说明见[网络部署与连接](网络部署与连接.md)。
 
 工具按后端配置发布，以discover_data_capabilities的published_tools和实际MCP清单为准。数据库量测使用对象→指标→来源→曲线；总线原生入口只在总线提供者启用时发布。见[后端隔离验收](validation/backend-isolation-2026-10-25/README.md)。
+
+## 表级自主探索与原生 SQL
+
+语义目录已支持字段中文名、未导入声明及readable_only筛选。表描述提供真实索引、源/存储类型、宽表布局和可执行后续动作；完整说明与代码示例见[智能体表级自主探索与SQL取数](智能体表级自主探索与SQL取数.md)。结构化查询与原生SQL两种入口并存；后者不受两连接DSL限制。
+
+## MCP 使用指引与工具自描述（2026-10-27）
+
+工作台以当前网关自描述接口为必需能力，无旧版兼容分支。缺少 discover_gateway / describe_gateway_contract 时提示部署版本不匹配并停止工具执行。
+
+- **使用指引**：左侧导航进入，按需从MCP读取共同规则、业务概念和版本化Schema；刷新能力使旧契约失效。
+- **工具契约与使用指引**：工具验证的请求区展开后读取，查看用途、输入来源、组合条件、输出边界及完整Schema。Schema查询可载入工具验证。
+- **使用建议与错误处理**：结果区保留错误码、原因及请求追踪号，展示纠正/重新发现/前置条件/运维策略。服务建议操作只载入参数，点击“执行验证”才调用，不自动重试。
+- 工具属性来自实际MCP annotations；完整请求响应、契约查询和失败证据仍可在验证记录中追溯。
+
+研发环境18003/18789用于先行验证；应用固定联调18001/18787从独立发布副本运行。更新完成以固定联调复验为准，Capstone连接地址与认证不变。

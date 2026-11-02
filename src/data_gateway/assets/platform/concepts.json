@@ -1,0 +1,32 @@
+{
+  "diagnostics": {
+    "purpose": "Correlate gateway observations with application research tasks and revision runs.",
+    "transport": "MCP tools/call params._meta[\"gateway/diagnostics\"]; HTTP and stdio",
+    "fields": {
+      "task_id": "Application-generated stable research task identity across revisions.",
+      "run_id": "Application-generated identity of one execution/revision; change on a new run.",
+      "trace_id": "Optional application trace identity; defaults to task_id.",
+      "parent_span_id": "Optional application orchestration span, not a guessed timestamp relationship."
+    },
+    "identifier_format": "[A-Za-z0-9_.:-]{1,128}; no secrets or natural-language content",
+    "example_call_params": {
+      "name": "discover_gateway",
+      "arguments": {},
+      "_meta": {
+        "gateway/diagnostics": {
+          "task_id": "summer-study-1",
+          "run_id": "revision-2",
+          "trace_id": "trace-2",
+          "parent_span_id": "app-step-3"
+        }
+      }
+    },
+    "python_client": "await session.call_tool(name, arguments, meta={\"gateway/diagnostics\": context})",
+    "response": "provenance echoes task_id/run_id/trace_id and generated request_id/span_id/parent_span_id/chain_scope.",
+    "missing_or_invalid": "Invalid identifiers are discarded. Without both task_id and run_id, chain_scope=gateway_only.",
+    "application_responsibility": "Record model/planning/report spans, call dependencies, retries and reused results in the application. Preserve task_id, use a new run_id for revisions, record each actual retry as a separate call.",
+    "scope": "Gateway records invocation start/end, database.read (execute/fetch/convert combined), monthly cache.wait and cache.lookup spans. No claim of complete frontend chain, all cache paths, background job inheritance or critical-path diagnosis.",
+    "privacy": "No business arguments, result payloads, credentials or SQL values in diagnostic events.",
+    "operations": "Operators query persisted logs with python -m data_gateway.diagnostics --path PATH --task-id ID [--run-id ID]. Not a public log retrieval tool."
+  }
+}

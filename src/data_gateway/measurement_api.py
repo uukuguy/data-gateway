@@ -79,7 +79,7 @@ def discover(gateway):
     from .tool_profiles import publication
     profile=publication(gateway)
     if not profile['service_bus']['enabled']:
-        alternatives=[name for name in ['list_object_metrics','discover_metric_sources','query_object_series','find_operation_data'] if name in profile['published_tools']]
+        alternatives=[name for name in ['list_object_metrics','discover_metric_sources','query_object_series','query_database_series'] if name in profile['configured_tools']]
         return result('unavailable',{'backend':gateway.catalog.settings.data_backend,'alternative_tools':alternatives},
                       gaps=[gap('backend_not_applicable','当前后端未启用服务总线；请使用当前模式提供的指标发现与查询工具')])
     try:

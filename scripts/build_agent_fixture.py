@@ -24,7 +24,7 @@ def build(root):
                 a.append({**point, 'value': va})
                 b.append({**point, 'value': vb})
     current = [p for p in national if p['time'].startswith('2026')]
-    files = {'national.json': national, 'energy.json': energy, 'a.json': a, 'b.json': b,
+    files = {'conflict.json': current + [{**current[0], 'value': current[0]['value'] + 1}], 'national.json': national, 'energy.json': energy, 'a.json': a, 'b.json': b,
              'other.json': [{**p, 'value': p['value'] / 1000} for p in current],
              'generation.json': [{**p, 'value': p['value'] * 1.05} for p in energy],
              'partial.json': [p for p in current if p['time'][:10] in {'2026-06-01', '2026-08-31'}]}
@@ -50,10 +50,12 @@ def build(root):
     register('sim.unknown.load', '待核实对象（合成）', '用电负荷（口径未核实）', None, 'power', 'national.json', '仅有未知含义样本，不可按业务负荷使用。', False)
     register('sim.generation.energy', '全国合成范围', '发电量', 'MWh', 'energy', 'generation.json', '合成发电量，与用电量不同；不作为用电量替代。')
     register('sim.partial.load', '缺测测试电网（合成）', '用电负荷', 'MW', 'power', 'partial.json', '2026年6—8月仅首日与末日有数，其余缺测。')
+    register('sim.conflict.load', '冲突测试电网（合成）', '用电负荷', 'MW', 'power', 'conflict.json', '首个时间戳有两个不同值，用于重复冲突检查。')
     register('sim.broken.load', '故障测试电网（合成）', '用电负荷', 'MW', 'power', 'intentionally-missing.json', '故意缺失本地源文件，用于验证error与unavailable的区别。')
     (root / 'gateway.json').write_text(json.dumps({'measurement': {'mode': 'disabled'}, 'datasets': datasets}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     manifest = {'origin': 'synthetic', 'version': 1, 'current_window': ['2026-06-01', '2026-09-01'],
                 'comparison_window': ['2025-06-01', '2025-09-01'], 'files': hashes,
+                'oracle': {'count': len(current), 'max': max(p['value'] for p in current), 'min': min(p['value'] for p in current), 'energy_mwh': sum(p['value'] for p in current) / 4},
                 'scope': 'two fictional provinces; not actual national grid data',
                 'cases': ['period_comparison', 'scope_ambiguity', 'unit_mismatch', 'unconfirmed_metadata',
                           'partial_history', 'missing_period', 'source_failure', 'noncoincident_peaks']}

@@ -15,8 +15,8 @@ help:
 	  'make sqlite-build             Build/resume the full local SQLite snapshot' \
 	  'make sqlite-build-metadata    Build the independent metadata SQLite snapshot' \
 	  'make database-validate       Replay recorded data through SQLite MCP offline' \
-	  'make workbench-database       Start network HTTP MCP + workbench (18001 / 18787)' \
-	  'make workbench-stdio          Development only: stdio workbench on localhost:18789' \
+	  'make workbench-database       Start synthetic MCP + workbench (18003 / 18789)' \
+	  'make workbench-stdio          Synthetic stdio MCP (small fixture)' \
 	  'make business-services-validate Validate full SQLite business and exploration tools' \
 	  'make container-package        Build amd64/arm64 offline deployment bundle' \
 	  'make container-up             Start container gateway (deploy/.env required)' \
@@ -66,11 +66,13 @@ dameng-check:
 
 .PHONY: sqlite-build sqlite-build-metadata database-validate
 SQLITE_EXPORT ?= runtime/exports/dameng-20261023
-SQLITE_OUTPUT ?= runtime/sqlite/full-20261024
-SQLITE_METADATA_OUTPUT ?= runtime/sqlite/metadata-20261024
+SQLITE_SNAPSHOT ?= runtime/sqlite/offline-baseline-20261026
+# Build into staging; never overwrite the running baseline.
+SQLITE_OUTPUT ?= runtime/sqlite-build/staging
+SQLITE_METADATA_OUTPUT ?= runtime/sqlite-build/metadata-staging
 SQLITE_RESERVE_GIB ?= 5
-DATABASE_VALIDATE_CONFIG ?= runtime/validation/database-backend-20261024/gateway.sqlite.json
-DATABASE_VALIDATE_OUTPUT ?= docs/validation/database-backend-2026-10-24/offline-replay
+DATABASE_VALIDATE_CONFIG ?= config/gateway.database.sqlite.json
+DATABASE_VALIDATE_OUTPUT ?= runtime/validation/current-sqlite-baseline
 
 sqlite-build:
 	$(UV) run --locked python scripts/build_sqlite_snapshot.py --export "$(SQLITE_EXPORT)" --output "$(SQLITE_OUTPUT)" --reserve-gib "$(SQLITE_RESERVE_GIB)"
@@ -84,7 +86,7 @@ database-validate:
 
 .PHONY: sqlite-status
 sqlite-status:
-	$(UV) run --locked python scripts/sqlite_snapshot_status.py --output "$(SQLITE_OUTPUT)"
+	$(UV) run --locked python scripts/sqlite_snapshot_status.py --output "$(SQLITE_SNAPSHOT)"
 
 .PHONY: model-selection-preview
 MODEL_SELECTION_RULES ?= config/business/model-selection.json
@@ -93,18 +95,53 @@ model-selection-preview:
 	$(UV) run --locked python scripts/audit_model_selection.py --snapshot "$(SQLITE_OUTPUT)" --rules "$(MODEL_SELECTION_RULES)" --output "$(MODEL_SELECTION_REPORT)"
 
 .PHONY: workbench-database network-serve workbench-stdio business-services-validate
-WORKBENCH_CONFIG ?= config/gateway.database.sqlite.json
-WORKBENCH_PORT ?= 18787
-MCP_PORT ?= 18001
+WORKBENCH_CONFIG ?= config/gateway.database.dameng.json
+WORKBENCH_PORT ?= 18789
+MCP_PORT ?= 18003
 NETWORK_BIND ?= 0.0.0.0
-PUBLIC_HOST ?=
+PUBLIC_HOST ?= 127.0.0.1
+SYNTHETIC_PROFILE ?= research
+SYNTHETIC_SEED ?= 20261028
 workbench-database: network-serve
 
 network-serve:
-	$(UV) run --locked python scripts/serve_network.py --config "$(WORKBENCH_CONFIG)" --host "$(NETWORK_BIND)" --port "$(MCP_PORT)" --workbench-port "$(WORKBENCH_PORT)" --public-host "$(PUBLIC_HOST)"
+	.venv/bin/python scripts/serve_offline.py --fixture database --profile medium --port "$(MCP_PORT)" --workbench-port "$(WORKBENCH_PORT)"
 
 workbench-stdio:
-	$(UV) run --locked python -m data_gateway.client --gateway-config "$(WORKBENCH_CONFIG)" serve --stdio --host 127.0.0.1 --port 18789 --runs-dir runtime/workbench-dev/runs --presets-dir runtime/workbench-dev/presets
+	.venv/bin/python scripts/serve_offline.py --fixture database --profile small
 
 business-services-validate:
 	$(UV) run --locked python scripts/validate_business_services.py --config "$(WORKBENCH_CONFIG)" --output docs/validation/semantic-exploration-2026-10-25
+
+.PHONY: network-models-validate
+network-models-validate:
+	$(UV) run --locked --extra models python scripts/validate_network_models.py
+
+.PHONY: model-engines
+model-engines:
+	$(UV) sync --locked --extra models --extra dameng
+	$(UV) sync --locked --project engines/pypsa
+
+.PHONY: development-online development-offline integration-online integration-offline
+INTEGRATION_RELEASE ?= runtime/integration/releases/20261027-02
+development-online:
+	.venv/bin/python scripts/integration_gateway.py --environment development --backend dameng
+development-offline:
+	.venv/bin/python scripts/serve_offline.py --fixture database --profile medium --port 18003 --workbench-port 18789 --environment local_development
+integration-online:
+	.venv/bin/python scripts/integration_gateway.py --release "$(INTEGRATION_RELEASE)" --backend dameng
+integration-offline:
+	.venv/bin/python scripts/serve_offline.py --fixture database --profile medium --port 18001 --workbench-port 18787 --environment local_integration
+
+.PHONY: synthetic-serve
+synthetic-serve:
+	.venv/bin/python scripts/serve_offline.py --fixture research --research-profile "$(SYNTHETIC_PROFILE)" --seed "$(SYNTHETIC_SEED)" --port 18005 --workbench-port 18791 --environment synthetic_validation
+
+# Confidential-network-only: explicit real-source opt-in; never use for local synthetic work.
+.PHONY: internal-network-serve internal-development-online internal-integration-online
+internal-network-serve:
+	.venv/bin/python scripts/serve_network.py --allow-real-source --config "$(WORKBENCH_CONFIG)" --host "$(NETWORK_BIND)" --port "$(MCP_PORT)" --workbench-port "$(WORKBENCH_PORT)" --public-host "$(PUBLIC_HOST)"
+internal-development-online:
+	.venv/bin/python scripts/integration_gateway.py --allow-real-source --environment development --backend dameng
+internal-integration-online:
+	.venv/bin/python scripts/integration_gateway.py --allow-real-source --release "$(INTEGRATION_RELEASE)" --backend dameng

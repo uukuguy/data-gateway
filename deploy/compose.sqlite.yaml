@@ -2,6 +2,7 @@
 services:
   gateway:
     environment:
+      DATA_GATEWAY_BACKEND: sqlite
       DATA_GATEWAY_CONFIG: /etc/data-gateway/gateway.sqlite.json
     volumes:
       - type: bind
@@ -12,6 +13,7 @@ services:
           create_host_path: false
   workbench:
     environment:
+      DATA_GATEWAY_BACKEND: sqlite
       DATA_GATEWAY_CONFIG: /etc/data-gateway/gateway.sqlite.json
     volumes:
       - type: bind

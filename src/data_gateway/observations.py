@@ -44,7 +44,8 @@ class Observations:
                     limit=min(self.backend.max_rows, max_records), offset=offset)
                 rows.extend((name, r) for r in page['rows'])
                 if len(rows) > max_records or (len(rows) == max_records and page['next_offset'] is not None):
-                    raise SourceError('source_response_limit', 'Too many observations; narrow window or source/object selector')
+                    raise SourceError('source_response_limit',
+                        f'Observation result exceeded max_records={max_records}. The published maximum is 1000 and the window maximum is 31 days. Raise max_records up to 1000, or narrow the window, source or object. Do not reduce max_records as the correction.')
                 if page['next_offset'] is None:
                     break
                 if not page['stable_ordering']:
@@ -71,6 +72,85 @@ class Observations:
                         ([] if rows else [{'reason': 'no_observations', 'message': 'No weather records matched this window'}]),
                 'limitations': ['Source temperature unit is 度; no Celsius conversion inferred',
                     'Rain accumulation period and station aggregation method are unconfirmed', 'Sources are kept separate; null is not zero']}
+
+    def summarize_days(self, object_refs, start_time, end_time, source_id=None):
+        """Daily max/average temperature and rainfall for grids already discovered by region tools."""
+        if not isinstance(object_refs, list) or not 1 <= len(object_refs) <= 40 or len(object_refs) != len({r.get('object_id') for r in object_refs if isinstance(r, dict)}):
+            raise ValueError('object_refs must contain 1..40 distinct grid references')
+        start, end = validate_window(start_time, end_time)
+        if end - start > timedelta(days=31):
+            raise ValueError('Observation windows must not exceed 31 days')
+        if source_id is not None and (not isinstance(source_id, str) or not source_id or len(source_id) > 256):
+            raise ValueError('source_id must be a nonempty string up to 256 characters')
+        directory = BusinessObjects(self.backend, self.schema)
+        resolved, unresolved, identifiers = [], [], []
+        for ref in object_refs:
+            if not isinstance(ref, dict) or ref.get('object_type') != 'grid':
+                raise ValueError('Weather daily summary requires grid object_refs from region or object tools')
+            detail = directory.get(ref)
+            if detail['object'] is None:
+                unresolved.append(ref['object_id'])
+                continue
+            resolved.append(detail['object'])
+            identifiers.append(ref['object_id'])
+        tables = {t.key.casefold(): t for t in self.backend._catalog()}
+        days, missing = [], []
+        if identifiers:
+            years = range(start.astimezone(ZONE).year, (end.astimezone(ZONE) - timedelta(microseconds=1)).year + 1)
+            for year in years:
+                name = self.schema + '.SG_CON_PWRGRID_H_WEATHERLIVE_' + str(year)
+                table = tables.get(name.casefold())
+                if table is None:
+                    missing.append(name)
+                    continue
+                left = max(start.astimezone(ZONE), datetime(year, 1, 1, tzinfo=ZONE)).replace(tzinfo=None).isoformat(sep=' ', timespec='microseconds')
+                right = min(end.astimezone(ZONE), datetime(year + 1, 1, 1, tzinfo=ZONE)).replace(tzinfo=None).isoformat(sep=' ', timespec='microseconds')
+                days.extend(self._daily_weather(table, identifiers, left, right, source_id))
+        silent = [item for item in identifiers if item not in {day['object_id'] for day in days}]
+        gaps = ([{'reason': 'object_not_found', 'message': ', '.join(unresolved)}] if unresolved else [])
+        gaps += ([{'reason': 'annual_table_missing', 'message': ', '.join(missing)}] if missing else [])
+        gaps += ([{'reason': 'no_observations', 'message': ', '.join(silent)}] if silent else [])
+        return {'timezone': 'Asia/Shanghai', 'objects': resolved, 'days': days, 'missing_tables': missing,
+                'unresolved_object_ids': unresolved, 'coverage_complete': False,
+                'association': 'Explicit grid IDs from object or region tools; ID prefixes are not regions',
+                'gaps': gaps,
+                'limitations': ['Daily buckets are Asia/Shanghai calendar dates taken from stored DATE_TIME text',
+                    'Null and non-numeric source values are missing, not zero',
+                    'Sources stay separate; no spatial interpolation or causal claim',
+                    'Rain accumulation period is unconfirmed', 'Temperature unit remains 度']}
+
+    def _daily_weather(self, table, identifiers, left, right, source_id):
+        from .database.drivers import quote
+        def numeric(column):
+            quoted = quote(column)
+            return (f'CASE WHEN {quoted} IS NOT NULL AND TRIM({quoted}) != \'\' '
+                    f'AND TRIM({quoted}) NOT GLOB \'*[^0-9.+-]*\' AND TRIM({quoted}) GLOB \'*[0-9]*\' '
+                    f'THEN CAST(TRIM({quoted}) AS REAL) END')
+        temperature, rainfall = numeric('TEMPERATURE'), numeric('RAIN')
+        marks = ','.join('?' for _ in identifiers)
+        source_sql = ''
+        parameters = [*identifiers, left, right]
+        if source_id is not None:
+            source_sql = ' AND ' + quote('DATASOURCE_ID') + ' = ?'
+            parameters.append(source_id)
+        sql = (f'SELECT {quote("ID")} AS ID, {quote("DATASOURCE_ID")} AS DATASOURCE_ID, '
+               f'substr({quote("DATE_TIME")}, 1, 10) AS OBSERVED_DATE, COUNT(*) AS OBSERVATION_COUNT, '
+               f'MAX({temperature}) AS TEMPERATURE_MAX, AVG({temperature}) AS TEMPERATURE_AVG, COUNT({temperature}) AS TEMPERATURE_OBSERVED, '
+               f'SUM({rainfall}) AS RAINFALL_SUM, COUNT({rainfall}) AS RAINFALL_OBSERVED '
+               f'FROM {table.physical} WHERE {quote("ID")} IN ({marks}) '
+               f'AND {quote("DATE_TIME")} >= ? AND {quote("DATE_TIME")} < ?{source_sql} '
+               f'GROUP BY 1, 2, 3 ORDER BY 3, 1, 2')
+        with self.backend.driver.session() as session:
+            rows = session.read(sql, parameters, 5000)
+        if len(rows) == 5000:
+            raise SourceError('source_response_limit', 'Daily weather summary exceeded 5000 object-source-day groups; narrow the grids or window')
+        return [{'date': row['OBSERVED_DATE'], 'object_id': row['ID'], 'source_id': row['DATASOURCE_ID'],
+                 'observation_count': int(row['OBSERVATION_COUNT']),
+                 'temperature': {'max': row['TEMPERATURE_MAX'], 'average': row['TEMPERATURE_AVG'], 'unit': '度',
+                                 'observed_count': int(row['TEMPERATURE_OBSERVED']),
+                                 'missing_count': int(row['OBSERVATION_COUNT']) - int(row['TEMPERATURE_OBSERVED'])},
+                 'rainfall': {'sum': row['RAINFALL_SUM'], 'unit': 'mm', 'observed_count': int(row['RAINFALL_OBSERVED']),
+                              'missing_count': int(row['OBSERVATION_COUNT']) - int(row['RAINFALL_OBSERVED'])}} for row in rows]
 
     def events(self, event_type, start_time, end_time, device_id=None, feeder_id=None, source_id=None, max_records=500, time_selection='start'):
         if event_type not in EVENTS:

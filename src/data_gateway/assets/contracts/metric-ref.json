@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "object_ref": {
+      "type": "object",
+      "properties": {
+        "source_instance": {
+          "type": "string",
+          "minLength": 1
+        },
+        "object_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "source_instance",
+        "object_type",
+        "object_id"
+      ],
+      "additionalProperties": false
+    },
+    "measurement_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "measurement_object_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mapping_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "object_ref",
+    "measurement_id",
+    "measurement_object_type",
+    "mapping_id",
+    "revision"
+  ],
+  "additionalProperties": false
+}

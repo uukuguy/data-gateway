@@ -36,3 +36,44 @@ class SemanticCatalogTests(unittest.TestCase):
         with sqlite3.connect(self.b.driver.data_path) as c:
             c.execute("INSERT INTO SG_META_TABLE VALUES ('GRID','其它','9999','Y',NULL)")
         self.assertEqual(self.s.describe('GRID')['semantic_status'],'ambiguous')
+
+    def test_field_search_and_metadata_only_declaration_remain_discoverable(self):
+        with sqlite3.connect(self.b.driver.data_path) as c:
+            c.executescript("""INSERT INTO SG_META_TABLE VALUES ('PARAMS','线路电气参数','1200','Y','尚未导入');
+            INSERT INTO SG_META_PROPERTY VALUES ('PARAMS','X','短路阻抗','Y','单位：欧姆');""")
+        page=self.s.search(query='短路阻抗')
+        self.assertEqual(page['total'],1)
+        entry=page['tables'][0]
+        self.assertEqual(entry['table_ref'],'main.PARAMS')
+        self.assertFalse(entry['readable'])
+        self.assertEqual(entry['data_availability'],'declared_only')
+        self.assertEqual(entry['matched_columns'][0]['name'],'X')
+        description=self.s.describe('main.PARAMS')
+        self.assertFalse(description['physical_schema_verified'])
+        self.assertEqual(description['columns'][0]['name'],'X')
+        self.assertNotIn('execute_data_query',[x['tool'] for x in description['next_actions']])
+
+    def test_connected_index_prefixes_are_explicit(self):
+        with sqlite3.connect(self.b.driver.data_path) as connection:
+            connection.execute('CREATE INDEX idx_grid_state ON GRID(STATE, ID)')
+        described = self.s.describe('GRID')['index_use']
+        match = next(item for item in described['connected_indexes'] if item['columns'] == ['STATE', 'ID'])
+        self.assertEqual(match['usable_leading_prefixes'], [['STATE'], ['STATE', 'ID']])
+        self.assertIn('CAST', described['seek_rule'])
+        self.assertIn('高级数据探索', described['agent_action'])
+
+    def test_description_gives_actionable_next_calls_and_search_filters_readability(self):
+        d=self.s.describe('GRID')
+        self.assertIn('next_actions',d)
+        action=next(a for a in d['next_actions'] if a['tool']=='profile_data_table')
+        self.assertEqual(action['arguments']['table'],'main.GRID')
+        p=self.s.search(query='电网',readable_only=True)
+        self.assertTrue(all(t['readable'] for t in p['tables']))
+
+    def test_property_only_declaration_can_be_described_after_search(self):
+        with sqlite3.connect(self.b.driver.data_path) as c:
+            c.execute("INSERT INTO SG_META_PROPERTY VALUES ('ORPHAN','X','孤立字段定义','Y','')")
+        entry=self.s.search('孤立字段定义')['tables'][0]
+        description=self.s.describe(entry['table_ref'])
+        self.assertEqual(description['columns'][0]['name'],'X')
+        self.assertEqual(description['semantic_status'],'unresolved')

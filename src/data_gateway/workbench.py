@@ -28,7 +28,9 @@ async def discover(config, url, query='', refresh=False):
         result = await client.discover(query)
         names = {t['name'] for t in result['tools']['tools']}
         source_tables = await client.request('tools/call', {'name':'list_source_tables','arguments':{'refresh':refresh}}) if 'list_source_tables' in names else None
-        capabilities=await client.request('tools/call',{'name':'discover_data_capabilities','arguments':{}}) if 'discover_data_capabilities' in names else None
+        capabilities=result.get('capabilities')
+        if capabilities is None and 'discover_data_capabilities' in names:
+            capabilities=await client.request('tools/call',{'name':'discover_data_capabilities','arguments':{}})
         return {'capabilities':capabilities.get('structuredContent') if capabilities else None, 'discovery_tool':result.get('discovery_tool'), 'tools': result['tools']['tools'], 'source_tables': source_tables.get('structuredContent') if source_tables else None, 'data': result['data'].get('structuredContent'),
                 'isError': result['data'].get('isError', False)}
 

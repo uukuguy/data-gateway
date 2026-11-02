@@ -78,11 +78,10 @@ class SourceMetadataTests(unittest.TestCase):
         async def execute(path):
             async with connect(path) as session:
                 listed=await session.list_tools()
-                self.assertIn('query_source_series',[t.name for t in listed.tools])
-                tables=await session.call_tool('list_source_tables',{})
-                self.assertEqual(tables.structuredContent['data']['tables'][0]['row_count'],2)
-                found=await session.call_tool('query_source_metadata',{'table':'sg_con_pwrgrid_b','filters':{'ID':'0101110000'}})
-                self.assertEqual(found.structuredContent['data']['rows'][0]['NAME'],'北京电网')
+                names=[t.name for t in listed.tools]
+                self.assertNotIn('query_source_series',names)
+                self.assertNotIn('list_source_tables',names)
+                self.assertNotIn('query_source_metadata',names)
         with tempfile.TemporaryDirectory() as directory:
             asyncio.run(execute(self.fixture(Path(directory))))
 
@@ -221,20 +220,9 @@ class SourceMetadataTests(unittest.TestCase):
         from data_gateway.client import connect
         async def execute(path):
             async with connect(path) as session:
-                tables = await session.call_tool('list_source_tables', {})
-                self.assertEqual(tables.structuredContent['status'], 'ok')
-                args = dict(table='sg_con_pwrgrid_b', object_id='0101110000', measurement_obj_id='0101', measurement_id='11012001',
-                            start_time='2021-01-05T00:00:00+08:00', end_time='2021-01-05T00:01:00+08:00', step_minutes=1)
-                response = await session.call_tool('query_source_series', args)
-                self.assertTrue(response.isError)
-                value = response.structuredContent
-                self.assertEqual(value['status'], 'error')
-                self.assertIn(value['gaps'][0]['reason'], {'source_connection_error', 'source_timeout'})
-                self.assertEqual(value['provenance']['source_access']['failed_requests'], 1)
-                self.assertEqual(value['provenance']['object_name'], '北京电网')
-                self.assertIsNone(value['data'])
-                rows = await session.call_tool('query_source_metadata', {'table':'sg_con_pwrgrid_b','query':'北京'})
-                self.assertEqual(rows.structuredContent['data']['total'], 1)
+                names = [t.name for t in (await session.list_tools()).tools]
+                self.assertNotIn('list_source_tables', names)
+                self.assertNotIn('query_source_series', names)
         # Bound without listening: reserve a local unavailable endpoint, never contact the research server.
         with tempfile.TemporaryDirectory() as directory, socket.socket() as endpoint:
             endpoint.bind(('127.0.0.1', 0))

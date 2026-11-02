@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "table-data-provider"
+version = "1.1.0"
+description = "Independent MCP table data service for gateway registration"
+requires-python = ">=3.11"
+dependencies = ["data-gateway>=0.1.0", "mcp>=1.0", "uvicorn>=0.30", "anyio>=4"]
+
+[project.scripts]
+table-data-provider = "table_data_provider.server:main"
+table-data-api = "table_data_provider.api:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/table_data_provider"]

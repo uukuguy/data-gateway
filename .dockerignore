@@ -9,4 +9,15 @@
 !config/task-presets/**
 !deploy/
 !deploy/config/
-!deploy/config/**
+!deploy/config/gateway.json
+!deploy/config/gateway.sqlite.json
+!deploy/config/gateway.dameng.json
+!deploy/config/scan.json
+!deploy/config/dameng-connection.example.json
+
+!config/business/
+!config/business/*.json
+!engines/
+!engines/pypsa/
+!engines/pypsa/pyproject.toml
+!engines/pypsa/uv.lock

@@ -1,6 +1,2166 @@
 [
   {
+    "name": "discover_gateway",
+    "title": null,
+    "description": "全网关入口：返回本连接实际发布工具、用途、语义概念、契约查询及机器schema入口。不扫描业务数据，不证明在线/覆盖。按任务选择工具组合，不需要外部文档。",
+    "inputSchema": {
+      "properties": {},
+      "title": "discover_gatewayArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "describe_gateway_contract",
+    "title": null,
+    "description": "按需读取MCP契约。无参数返回使用总则；tool_name返回实际输入输出Schema、语义约束及输入来源绑定；concept返回身份/时间/质量等组合条件；schema_ref返回机器schema，record_type可选定义。前三参数互斥，名称均从discover_gateway获取。只描述本连接已发布能力，不把建议步骤当强制流程。",
+    "inputSchema": {
+      "properties": {
+        "tool_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Name"
+        },
+        "concept": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Concept"
+        },
+        "schema_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schema Ref"
+        },
+        "record_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Record Type"
+        }
+      },
+      "title": "describe_gateway_contractArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "get_network_topology_view",
+    "title": null,
+    "description": "可选分层拓扑展示：不传level返回未分组设备/源节点；region显示厂站与站间线路/边界，station选择station:<ID>展开电压层/设备，equipment展开源节点/开关/端子。按返回expand获取后续参数。稳定ID跨视图保留，节点/边分别分页，需读完next_*_offset，不能把首屏当完整图。显示分组不是电气等值，不改变原生计算模型。",
+    "inputSchema": {
+      "properties": {
+        "scope_id": {
+          "title": "Scope Id",
+          "type": "string"
+        },
+        "level": {
+          "anyOf": [
+            {
+              "enum": [
+                "region",
+                "station",
+                "equipment"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Level"
+        },
+        "selected_object_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Object Id"
+        },
+        "voltage_min_kv": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Voltage Min Kv"
+        },
+        "node_offset": {
+          "default": 0,
+          "title": "Node Offset",
+          "type": "integer"
+        },
+        "edge_offset": {
+          "default": 0,
+          "title": "Edge Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 200,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "expected_view_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected View Ref"
+        }
+      },
+      "required": [
+        "scope_id"
+      ],
+      "title": "get_network_topology_viewArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "open_network_model_view",
+    "title": null,
+    "description": "打开版本化电气结构数据。model_ref取自模型发现。初次返回preparing则按preparation_ref查询get_network_model_job，成功后再次open。默认v1先读groups；显式view_schema=gateway-electrical-view/2获取区域概览，先读summary_nodes/summary_edges并使用expand_target，再以parent_view_ref、expected_model_revision和返回对象id下钻。源接线保留母线条/绕组/端口和未知状态，不证明潮流可算；绘图归应用。默认复用冻结读取结果；refresh_source=true重新取源。源数据库跨表一致性未验证，读取时间见capture。v2仅支持source_node_breaker，子视图省略view_schema以继承。摘要边是源线路端点声明，不是已验证连通或电气等值。",
+    "inputSchema": {
+      "properties": {
+        "model_ref": {
+          "title": "Model Ref",
+          "type": "string"
+        },
+        "representation": {
+          "default": "source_node_breaker",
+          "title": "Representation",
+          "type": "string"
+        },
+        "expected_model_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Model Revision"
+        },
+        "selection_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selection Ref"
+        },
+        "parent_view_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent View Ref"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        },
+        "boundary_policy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Boundary Policy"
+        },
+        "selection_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selection Profile"
+        },
+        "artifact_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Artifact Ref"
+        },
+        "refresh_source": {
+          "default": false,
+          "title": "Refresh Source",
+          "type": "boolean"
+        },
+        "view_schema": {
+          "anyOf": [
+            {
+              "enum": [
+                "gateway-electrical-view/1",
+                "gateway-electrical-view/2"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "View Schema"
+        }
+      },
+      "required": [
+        "model_ref"
+      ],
+      "title": "open_network_model_viewArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "read_network_model_view",
+    "title": null,
+    "description": "按独立记录流读取冻结接线数据，每页最多1000项。沿next_cursor读取；跨流未加载引用不是源缺失。源连接connections与构成关系device_relations分开，问题在issues分页。游标绑定视图/流；过期须重新open，禁止混接不同model_revision。",
+    "inputSchema": {
+      "properties": {
+        "view_ref": {
+          "title": "View Ref",
+          "type": "string"
+        },
+        "stream": {
+          "enum": [
+            "devices",
+            "ports",
+            "connectivity_nodes",
+            "connections",
+            "device_relations",
+            "groups",
+            "boundaries",
+            "issues",
+            "summary_nodes",
+            "summary_edges"
+          ],
+          "title": "Stream",
+          "type": "string"
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cursor"
+        },
+        "limit": {
+          "default": 200,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "view_ref",
+        "stream"
+      ],
+      "title": "read_network_model_viewArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "discover_network_models",
+    "title": null,
+    "description": "列出数据网关有哪些电网模型。默认一次返回六区域、国网和三个组合范围的简洁名称/scope_id和后续操作入口；不扫描源数据、不检查SDK、不构建模型。仅问列表时调用一次即可回答，不需要inspect或build。选择模型后用inspect_network_model按用途检查准备度。detail=true才返回完整场景schema、规则及SDK检查信息。登记不等于计算就绪。",
+    "inputSchema": {
+      "properties": {
+        "detail": {
+          "default": false,
+          "title": "Detail",
+          "type": "boolean"
+        }
+      },
+      "title": "discover_network_modelsArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "inspect_network_model",
+    "title": null,
+    "description": "检查源覆盖和按用途准备度。可带与build相同的scenario，返回逐项缺失、无效或未实现原因；通过输入检查不保证求解收敛。",
+    "inputSchema": {
+      "$defs": {
+        "EquipmentState": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "in_service": {
+              "title": "In Service",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "in_service"
+          ],
+          "title": "EquipmentState",
+          "type": "object"
+        },
+        "Generator": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "node_id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Node Id",
+              "type": "string"
+            },
+            "p_mw": {
+              "title": "P Mw",
+              "type": "number"
+            },
+            "q_mvar": {
+              "title": "Q Mvar",
+              "type": "number"
+            },
+            "in_service": {
+              "default": true,
+              "title": "In Service",
+              "type": "boolean"
+            },
+            "control": {
+              "default": "PQ",
+              "enum": [
+                "PQ",
+                "PV",
+                "Slack"
+              ],
+              "title": "Control",
+              "type": "string"
+            },
+            "vm_pu": {
+              "default": 1.0,
+              "exclusiveMinimum": 0,
+              "maximum": 2,
+              "title": "Vm Pu",
+              "type": "number"
+            },
+            "p_min_mw": {
+              "default": 0,
+              "title": "P Min Mw",
+              "type": "number"
+            },
+            "p_max_mw": {
+              "exclusiveMinimum": 0,
+              "title": "P Max Mw",
+              "type": "number"
+            },
+            "q_min_mvar": {
+              "title": "Q Min Mvar",
+              "type": "number"
+            },
+            "q_max_mvar": {
+              "title": "Q Max Mvar",
+              "type": "number"
+            },
+            "cost": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Cost",
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "node_id",
+            "p_mw",
+            "q_mvar",
+            "p_max_mw",
+            "q_min_mvar",
+            "q_max_mvar"
+          ],
+          "title": "Generator",
+          "type": "object"
+        },
+        "Injection": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "node_id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Node Id",
+              "type": "string"
+            },
+            "p_mw": {
+              "title": "P Mw",
+              "type": "number"
+            },
+            "q_mvar": {
+              "title": "Q Mvar",
+              "type": "number"
+            },
+            "in_service": {
+              "default": true,
+              "title": "In Service",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "node_id",
+            "p_mw",
+            "q_mvar"
+          ],
+          "title": "Injection",
+          "type": "object"
+        },
+        "ModelScenario": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            },
+            "description": {
+              "default": "",
+              "maxLength": 2000,
+              "title": "Description",
+              "type": "string"
+            },
+            "loads": {
+              "items": {
+                "$ref": "#/$defs/Injection"
+              },
+              "maxItems": 100000,
+              "title": "Loads",
+              "type": "array"
+            },
+            "generators": {
+              "items": {
+                "$ref": "#/$defs/Generator"
+              },
+              "maxItems": 100000,
+              "title": "Generators",
+              "type": "array"
+            },
+            "switches": {
+              "items": {
+                "$ref": "#/$defs/SwitchState"
+              },
+              "maxItems": 100000,
+              "title": "Switches",
+              "type": "array"
+            },
+            "equipment": {
+              "items": {
+                "$ref": "#/$defs/EquipmentState"
+              },
+              "maxItems": 100000,
+              "title": "Equipment",
+              "type": "array"
+            },
+            "transformers": {
+              "items": {
+                "$ref": "#/$defs/TransformerState"
+              },
+              "maxItems": 100000,
+              "title": "Transformers",
+              "type": "array"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "title": "ModelScenario",
+          "type": "object"
+        },
+        "SwitchState": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "closed": {
+              "title": "Closed",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "closed"
+          ],
+          "title": "SwitchState",
+          "type": "object"
+        },
+        "TransformerState": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "tap_ratio": {
+              "exclusiveMinimum": 0,
+              "maximum": 2,
+              "title": "Tap Ratio",
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "tap_ratio"
+          ],
+          "title": "TransformerState",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "scope_id": {
+          "title": "Scope Id",
+          "type": "string"
+        },
+        "selection_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selection Profile"
+        },
+        "boundary_policy": {
+          "default": "retain_external_stub",
+          "enum": [
+            "retain_external_stub",
+            "internal_only"
+          ],
+          "title": "Boundary Policy",
+          "type": "string"
+        },
+        "model_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Time"
+        },
+        "purpose": {
+          "default": "topology",
+          "enum": [
+            "topology",
+            "power_flow",
+            "demo_power_flow"
+          ],
+          "title": "Purpose",
+          "type": "string"
+        },
+        "scenario": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelScenario"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "target_format": {
+          "default": "pandapower",
+          "enum": [
+            "pandapower",
+            "pypsa"
+          ],
+          "title": "Target Format",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope_id"
+      ],
+      "title": "inspect_network_modelArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "build_network_model",
+    "title": null,
+    "description": "异步构建并缓存模型；返回job_ref，用get_network_model_job轮询。默认topology保留未知参数并禁用计算，不是完整电气模型。power_flow要求真实参数和状态完备，否则任务失败。显式purpose=demo_power_flow构建带逐项假设的可执行演示场景；必须保留demo_only/source_gaps，不能用于真实运行结论。scenario可选：按源node_id指定完整负荷/机组场景、开关和设备状态；替换默认注入，纳入缓存指纹；每个带电岛需显式Slack。默认全网500kV、区域330kV工程初值，station配置可选全交流层；删低压不是等值。refresh_source显式刷新来源捕获；expected_model_revision约束共同基线，不匹配则任务失败。跨表事务一致性未验证。",
+    "inputSchema": {
+      "$defs": {
+        "EquipmentState": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "in_service": {
+              "title": "In Service",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "in_service"
+          ],
+          "title": "EquipmentState",
+          "type": "object"
+        },
+        "Generator": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "node_id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Node Id",
+              "type": "string"
+            },
+            "p_mw": {
+              "title": "P Mw",
+              "type": "number"
+            },
+            "q_mvar": {
+              "title": "Q Mvar",
+              "type": "number"
+            },
+            "in_service": {
+              "default": true,
+              "title": "In Service",
+              "type": "boolean"
+            },
+            "control": {
+              "default": "PQ",
+              "enum": [
+                "PQ",
+                "PV",
+                "Slack"
+              ],
+              "title": "Control",
+              "type": "string"
+            },
+            "vm_pu": {
+              "default": 1.0,
+              "exclusiveMinimum": 0,
+              "maximum": 2,
+              "title": "Vm Pu",
+              "type": "number"
+            },
+            "p_min_mw": {
+              "default": 0,
+              "title": "P Min Mw",
+              "type": "number"
+            },
+            "p_max_mw": {
+              "exclusiveMinimum": 0,
+              "title": "P Max Mw",
+              "type": "number"
+            },
+            "q_min_mvar": {
+              "title": "Q Min Mvar",
+              "type": "number"
+            },
+            "q_max_mvar": {
+              "title": "Q Max Mvar",
+              "type": "number"
+            },
+            "cost": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Cost",
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "node_id",
+            "p_mw",
+            "q_mvar",
+            "p_max_mw",
+            "q_min_mvar",
+            "q_max_mvar"
+          ],
+          "title": "Generator",
+          "type": "object"
+        },
+        "Injection": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "node_id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Node Id",
+              "type": "string"
+            },
+            "p_mw": {
+              "title": "P Mw",
+              "type": "number"
+            },
+            "q_mvar": {
+              "title": "Q Mvar",
+              "type": "number"
+            },
+            "in_service": {
+              "default": true,
+              "title": "In Service",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "node_id",
+            "p_mw",
+            "q_mvar"
+          ],
+          "title": "Injection",
+          "type": "object"
+        },
+        "ModelScenario": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            },
+            "description": {
+              "default": "",
+              "maxLength": 2000,
+              "title": "Description",
+              "type": "string"
+            },
+            "loads": {
+              "items": {
+                "$ref": "#/$defs/Injection"
+              },
+              "maxItems": 100000,
+              "title": "Loads",
+              "type": "array"
+            },
+            "generators": {
+              "items": {
+                "$ref": "#/$defs/Generator"
+              },
+              "maxItems": 100000,
+              "title": "Generators",
+              "type": "array"
+            },
+            "switches": {
+              "items": {
+                "$ref": "#/$defs/SwitchState"
+              },
+              "maxItems": 100000,
+              "title": "Switches",
+              "type": "array"
+            },
+            "equipment": {
+              "items": {
+                "$ref": "#/$defs/EquipmentState"
+              },
+              "maxItems": 100000,
+              "title": "Equipment",
+              "type": "array"
+            },
+            "transformers": {
+              "items": {
+                "$ref": "#/$defs/TransformerState"
+              },
+              "maxItems": 100000,
+              "title": "Transformers",
+              "type": "array"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "title": "ModelScenario",
+          "type": "object"
+        },
+        "SwitchState": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "closed": {
+              "title": "Closed",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "closed"
+          ],
+          "title": "SwitchState",
+          "type": "object"
+        },
+        "TransformerState": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Id",
+              "type": "string"
+            },
+            "tap_ratio": {
+              "exclusiveMinimum": 0,
+              "maximum": 2,
+              "title": "Tap Ratio",
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "tap_ratio"
+          ],
+          "title": "TransformerState",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "scope_id": {
+          "title": "Scope Id",
+          "type": "string"
+        },
+        "target_format": {
+          "default": "pandapower",
+          "enum": [
+            "pandapower",
+            "pypsa"
+          ],
+          "title": "Target Format",
+          "type": "string"
+        },
+        "selection_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selection Profile"
+        },
+        "boundary_policy": {
+          "default": "retain_external_stub",
+          "enum": [
+            "retain_external_stub",
+            "internal_only"
+          ],
+          "title": "Boundary Policy",
+          "type": "string"
+        },
+        "model_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Time"
+        },
+        "purpose": {
+          "default": "topology",
+          "enum": [
+            "topology",
+            "power_flow",
+            "demo_power_flow"
+          ],
+          "title": "Purpose",
+          "type": "string"
+        },
+        "scenario": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelScenario"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "refresh_source": {
+          "default": false,
+          "title": "Refresh Source",
+          "type": "boolean"
+        },
+        "expected_model_revision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Model Revision"
+        }
+      },
+      "required": [
+        "scope_id"
+      ],
+      "title": "build_network_modelArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "get_network_model_job",
+    "title": null,
+    "description": "查询模型任务queued/running/succeeded/failed、阶段和缺口。成功后用artifact_ref获取说明并分块下载；失败不可当作模型已就绪。",
+    "inputSchema": {
+      "properties": {
+        "job_ref": {
+          "title": "Job Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_ref"
+      ],
+      "title": "get_network_model_jobArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "get_network_model_artifact",
+    "title": null,
+    "description": "获取模型包SHA256、字节数、SDK版本、原生文件名及质量。partial表示拓扑未就绪或存在显式演示假设；请查看quality中的用途和readiness。用read_network_model_artifact取回ZIP；解包并按SDK加载，无需共享磁盘。",
+    "inputSchema": {
+      "properties": {
+        "artifact_ref": {
+          "title": "Artifact Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_ref"
+      ],
+      "title": "get_network_model_artifactArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "read_network_model_artifact",
+    "title": null,
+    "description": "按字节偏移取回base64模型ZIP片段，最多196608字节；依next_offset续读至null，拼接后校验完整SHA256。产物已过期/淘汰需重新构建。不接受文件路径。",
+    "inputSchema": {
+      "properties": {
+        "artifact_ref": {
+          "title": "Artifact Ref",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "length": {
+          "default": 196608,
+          "title": "Length",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_ref"
+      ],
+      "title": "read_network_model_artifactArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
     "name": "discover_region_scopes",
+    "title": null,
     "description": "发现国调业务已确认的六区域和北三区/南三区/三华/国网组合、准确源编码及定义版本。无需扫描数据库。只表示业务定义，不证明数据覆盖或模型可计算；统计口径需另行确认。",
     "inputSchema": {
       "properties": {},
@@ -94,15 +2254,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "resolve_region_scope",
+    "title": null,
     "description": "按已登记名称或scope_id解析区域。全网/经营区在国调语境指国网范围，南三区=华东华中西南。未知名不猜；保留DATARANGE经营区/电网总加/直调区别，解析不会查询业务数据或验证历史覆盖。",
     "inputSchema": {
       "properties": {
@@ -204,15 +2369,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "list_source_tables",
+    "title": null,
     "description": "列出实际加载的数据侧元数据表、原字段、主键、行数和快照版本。数据库模式直接发现配置范围内的源表；兼容模式读取CSV元数据快照。目录存在不证明有量测。保留源侧分类，不统一成应用业务视角。refresh重新原子加载完整快照。",
     "inputSchema": {
       "properties": {
@@ -339,15 +2509,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "query_source_metadata",
+    "title": null,
     "description": "检索list_source_tables发现的真实元数据表。filters按原字段精确匹配，编码传字符串保留前导零；query按原字段文本匹配。支持分页并返回total/next_offset。对象表ID与名称、指标字典OBJ_ID/MEAS_ID及定义原样返回，不猜单位，不修正源侧字段差异，不将字典存在解释为时段有数。",
     "inputSchema": {
       "properties": {
@@ -486,15 +2661,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "find_weather_stations",
+    "title": null,
     "description": "按准确名称、国网区域/grid引用或common_station引用分页发现气象站。关联依据源NEAR_STATION→统一厂站→电网，未关联站保留缺口；区域筛选只包含有明确关联的站。返回query_ref防混页、原始坐标，不按距离猜关联。站目录存在不表示站级观测已接入。",
     "inputSchema": {
       "properties": {
@@ -656,15 +2836,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "align_grid_weather_with_metric",
+    "title": null,
     "description": "同一电网对象的气象与量测精确时间对齐。两个来源必须显式选择；最多24小时/1000气象记录。仅以气象观测时刻为轴，保留缺测和重复，不前向填充或插值；量测其它时刻仅计数。非空间插值、区域聚合或因果分析。",
     "inputSchema": {
       "properties": {
@@ -787,15 +2972,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "summarize_distribution_outages",
+    "title": null,
     "description": "按设备和来源合并已有闭合配变停电区间，裁剪到请求窗口，返回观测到的区间并集秒数。最多31天/1000记录；结束未知、坏时间、冲突事件版本不估算、不选最新，不跨来源合并。不表示完整停电总时长、可靠性指标或当前停电状态。",
     "inputSchema": {
       "properties": {
@@ -943,15 +3133,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "query_grid_weather",
+    "title": null,
     "description": "查询电网对象直接关联的气象观测：温度、湿度、气压、雨量、风向、风速，保留源单位及空值。带时区的左闭右开窗口，最多31天/1000条，超限缩短范围；不同来源分开返回。非气象站空间插值，不保证完整覆盖。",
     "inputSchema": {
       "properties": {
@@ -1083,15 +3278,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "query_distribution_events",
+    "title": null,
     "description": "查询配网开关信号、状态变位、配变停电记录，按发生/停电开始时间左闭右开筛选。最多31天/1000条；设备/馈线/来源可选。附设备/馈线目录核验及目录RUNNING_STATE字典信息，缺身份明确保留；目录状态不是历史事件状态。事件码不猜含义，不推断当前状态，不声称全量事件覆盖；停电可选time_selection=overlap扫描已有年表筛选重叠，结束时间未知只列候选、不判仍停电。",
     "inputSchema": {
       "properties": {
@@ -1258,15 +3458,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "find_transfer_routes",
+    "title": null,
     "description": "按准确名称/编码分页发现输电通道或跨省区联络线，返回route_ref供query_transfer_plans使用。同名保留候选，不自动选择；市场路由不等于已核实的电气路径。",
     "inputSchema": {
       "properties": {
@@ -1406,15 +3611,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "query_transfer_plans",
+    "title": null,
     "description": "按route_ref和交易日期YYYY-MM-DD查询日前/日内输电计划，分开返回来源、数据类型、方案和V0015..V2400曲线。指标单位、方向按明确源字典解码；未核准时段边界保留缺口，不擅自选最新；更新时间不当发布时间。非通用负荷预测。",
     "inputSchema": {
       "properties": {
@@ -1574,15 +3784,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "summarize_region_resources",
+    "title": null,
     "description": "按区域或grid对象引用汇总电厂目录主分类PLANT_TYPE，核对源字典；每个电厂只计一次，未知码保留独立组。不同于可重叠的11种子类型；不推算在运、装机或可用容量。",
     "inputSchema": {
       "properties": {
@@ -1694,15 +3909,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "discover_power_resource_types",
+    "title": null,
     "description": "发现已适配电源分类及当前源可用性。覆盖储能、光伏、风电、火电、水电、核电、煤电、燃气、抽蓄、光热、新能源。子类型可重叠，不能直接相加统计装机。",
     "inputSchema": {
       "properties": {},
@@ -1796,15 +4016,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "get_transfer_route_paths",
+    "title": null,
     "description": "按发现的通道route_ref分页取得交易路径及其联络线成员、原始顺序和已核准方向字典。单次最多20条路径/200个成员，超限收窄。替代路径分别保留；不是断面成员或已验证电气路径。",
     "inputSchema": {
       "properties": {
@@ -1931,15 +4156,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "list_power_resources",
+    "title": null,
     "description": "按discover_power_resource_types返回的类别分页发现电源。可指定已登记区域scope或省/地级grid object_ref，按电厂电网归属筛选后分页，返回总数和scope_ref；翻页传expected_scope_ref。子类型可重叠，不能跨类型加总；不表示在运或历史成员。随后get_power_resource读取参数，list_object_metrics发现实测指标。",
     "inputSchema": {
       "properties": {
@@ -2081,15 +4311,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "get_power_resource",
+    "title": null,
     "description": "读取电厂已适配的11类电源子类型、额定参数、明确源单位和所属电网关系。保留多个子类型，不加总容量；未知单位或参数明确缺口。额定能量不是SOC，额定功率不是实时出力。",
     "inputSchema": {
       "properties": {
@@ -2194,15 +4429,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "get_section_definition",
+    "title": null,
     "description": "读取断面业务定义、组成描述、声明成员数、公式原文及有效日期。引用来自find_business_objects(object_type='section')。不把描述当设备清单，不执行未核准公式，不推断断面潮流或输送能力。",
     "inputSchema": {
       "properties": {
@@ -2307,15 +4547,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "list_object_metrics",
+    "title": null,
     "description": "用业务对象引用发现指标含义、源单位及可查询粒度，返回metric_ref和下一步调用方式，无需表名。作废或未适配指标不发布可查询引用；映射可调用不表示窗口有数。返回next_offset用于分页；query按指标名称/定义/编码字面子串搜索，measurement_id用于准确编码筛选。",
     "inputSchema": {
       "properties": {
@@ -2447,15 +4692,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "discover_metric_sources",
+    "title": null,
     "description": "按发现的指标引用和带时区的左闭右开时间窗，扫描实际数据来源，返回源编号、非空样本数、首末时间和缺失年表。最多10万样本、30秒，超限请缩短窗口；逐来源返回预期点、有效/缺测/空值/重复/冲突、覆盖率和最长无效段，不跨来源凑覆盖。随后显式选择source_id调用query_object_series。",
     "inputSchema": {
       "properties": {
@@ -2568,15 +4818,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "query_object_series",
+    "title": null,
     "description": "用list_object_metrics返回的metric_ref查询原生时序；statistics非空时复用通用统计。时间带时区且左闭右开。引用版本变化需重新发现，多来源要求显式选择，不猜单位、不补零、不跨区域自动加总。",
     "inputSchema": {
       "properties": {
@@ -2758,15 +5013,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "list_region_objects",
+    "title": null,
     "description": "按固化区域或省/地级grid object_ref取得区域设备目录。厂站按电网归属，其它设备按唯一厂站，线路任一端在范围内即入选（包括跨边界线路）。先筛选后分页；最多100条，翻页传scope_ref防混源。厂站身份冲突排除并报告，不表示在运、历史口径或完整电气模型。",
     "inputSchema": {
       "properties": {
@@ -2922,15 +5182,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "get_metric_availability",
+    "title": null,
     "description": "按指标引用查1..10个年度中该对象/指标各来源的实际记录数与首末记录时间。区分缺年表、未连接、无匹配记录。宽表首末是桶时间，不是有效采样覆盖；下一步discover_metric_sources核对具体窗口，禁止把时间跨度当连续有数。最多100来源/年，查询总限60秒。",
     "inputSchema": {
       "properties": {
@@ -3055,15 +5320,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "get_region_members",
+    "title": null,
     "description": "按已确认区域名称/scope_id或准确grid object_ref展开源电网目录子树，省/地级引用须验证归属国网，组合去重；全网使用国网根，不含南网。返回成员object_ref、总数、scope_ref和next_offset；翻页传expected_scope_ref避免版本混用。只核验源目录关系，保留源停用记录，不证明在运范围、历史统计覆盖或模型完整。缺根/循环/绑定变化明确失败。",
     "inputSchema": {
       "properties": {
@@ -3197,15 +5467,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "get_network_connectivity",
+    "title": null,
     "description": "按1..10个厂站object_ref获取关联交流线路、端点、源连接节点和外部厂站边界。返回station_line_connections且partial，未包含完整站内设备/开关状态，不是pandapower/PyPSA计算模型。at_time当前不支持历史还原，非空请求明确失败；超限需缩小范围，不静默截断。",
     "inputSchema": {
       "properties": {
@@ -3330,15 +5605,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "discover_business_services",
+    "title": null,
     "description": "首先发现业务服务的实现范围、可检索对象类别和下一步工具。对象/关系不等于完整区域模型或运行窗口有数；planned服务不可调用，partial须看scope。无需先了解数据库表。",
     "inputSchema": {
       "properties": {},
@@ -3432,15 +5712,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "find_business_objects",
+    "title": null,
     "description": "按业务类别及准确名称/编码检索对象；不传条件则分页浏览。name是精确匹配；query按源字段字面子串搜索候选。重复名称或关键词匹配不自动选择。将返回的完整object_ref传给get_business_object，无需物理表名；不推断区域归属或量测可用性。",
     "inputSchema": {
       "properties": {
@@ -3601,15 +5886,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "get_business_object",
+    "title": null,
     "description": "使用发现结果的完整object_ref(source_instance/object_type/object_id)读取对象资料和有源字段证据的直接关系。关系含resolved/ambiguous/unresolved/incomplete；歧义不合并。不是指定时点电气拓扑或完整递归区域范围。",
     "inputSchema": {
       "properties": {
@@ -3714,15 +6004,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "describe_source_table",
+    "title": null,
     "description": "获取发现目录中schema.table的原字段、类型和复合主键；保留源结构，不推断单位或时间粒度。目录存在不表示已有业务记录。",
     "inputSchema": {
       "properties": {
@@ -3824,15 +6119,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "query_source_records",
+    "title": null,
     "description": "读取已发现数据库表的原始业务记录。字段名取自结构发现；filters值为标量/NULL或{op:eq|ne|gt|gte|lt|lte|range,value:标量或range的[start,end]}，全部参数绑定。精确小数保留字符串；query为字面子串。按主键稳定分页；无唯一键时明确限制。total默认不扫描整表，通过next_offset继续；不接受任意SQL。",
     "inputSchema": {
       "properties": {
@@ -3992,15 +6292,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "query_database_series",
+    "title": null,
     "description": "依据discover_data_capabilities的明确表族/粒度映射查询准确源键，无需预绑定data_ref。同一实现供达梦和SQLite使用。原始秒/分钟采样保留source_value，统计复用通用统计/按月输入缓存；时间带时区且[start,end)。多数据源必须显式选择；不根据名字猜对象、单位或把缺测补零。statistics为空返回原始采样，不读写统计缓存；请求统计时数值计算为float64，原始精确字符串保留。",
     "inputSchema": {
       "properties": {
@@ -4191,15 +6496,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "list_metric_coverage_index",
+    "title": null,
     "description": "检索已持久化的逐日覆盖证据，可按metric_ref筛选。仅返回当前源快照/映射版本，保留观测时间；不是实时复验或全库覆盖。最多10000窗口/50MB，旧记录可能淘汰；并发写入时offset分页可能变化。用get_metric_coverage_report的refresh更新。",
     "inputSchema": {
       "properties": {
@@ -4317,15 +6627,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "align_object_metrics",
+    "title": null,
     "description": "把最多5项{metric_ref,source_id}量测放到共同时间桶，最多24小时/2000桶；桶宽必须为各原生周期的整数倍，起点对齐原生采样，窗口为整桶。各指标分别返回均值/最小/最大及覆盖、重复、冲突；不插值、不跨源补值，不计算电量或跨对象合计。",
     "inputSchema": {
       "properties": {
@@ -4446,15 +6761,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "get_metric_coverage_report",
+    "title": null,
     "description": "批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。",
     "inputSchema": {
       "properties": {
@@ -4580,15 +6900,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "find_related_objects",
+    "title": null,
     "description": "反向查询已登记业务关系，例如站→以该站为起点的线路。source_type和relation取自discover_business_services对象类别及direct_relation_types。保留厂站多类型ID冲突/缺表，不把候选关系当唯一关系或历史连接。",
     "inputSchema": {
       "properties": {
@@ -4711,16 +7036,21 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "search_data_catalog",
-    "description": "按业务中文名、定义说明或物理表名搜索语义目录。返回对象映射、业务定义来源、可读性及目录行数估计；定义不等于业务完整性证明。",
+    "title": null,
+    "description": "按表/字段中文业务名、说明或物理标识搜索目录；返回可读表及仅有元数据声明的表。readable_only=true仅找已连接记录；declared_only表示尚未导入/连接，不能当有数。按next_offset继续分页，next_actions指向详细字段和后续调用。",
     "inputSchema": {
       "properties": {
         "query": {
@@ -4737,6 +7067,11 @@
           "default": 0,
           "title": "Offset",
           "type": "integer"
+        },
+        "readable_only": {
+          "default": false,
+          "title": "Readable Only",
+          "type": "boolean"
         }
       },
       "title": "search_data_catalogArguments",
@@ -4829,15 +7164,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "describe_data_table",
+    "title": null,
     "description": "获取带业务元数据的表/字段：中文定义、源说明、对象类别、精确字典与关系绑定、主键、映射与未知/歧义。保留字段引用用于探索，不从名字猜单位，不跨年度套定义。",
     "inputSchema": {
       "properties": {
@@ -4939,16 +7279,21 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "prepare_data_query",
-    "description": "自主查询预检，不执行数据查询。request={table,columns:['t.ID'],filters:[{field:'t.ID',op:'eq',value:'...'}],joins:[{table,alias:'r',left:'t.ID',right:'r.ID',kind:'left'|'inner'}],group_by:[],aggregates:[{op:'count'|'count_distinct'|'min'|'max'|'sum'|'avg',field:'t.ID'或count用'*',as:'n'}],limit:100}。基础别名t，最多2连接/30条件/40输出，limit最多1000。条件eq/ne/gt/gte/lt/lte/range，range左闭右开；聚合columns必须等于group_by。返回语义上下文、指纹、目录规模估计和风险；输出上限不等于扫描上限，不接受任意SQL。",
+    "title": null,
+    "description": "自主查询预检，不执行数据查询。request={table,columns:['t.ID'],filters:[{field:'t.ID',op:'eq',value:'...'}],joins:[{table,alias:'r',left:'t.ID',right:'r.ID',kind:'left'|'inner'}],group_by:[],aggregates:[{op:'count'|'count_distinct'|'min'|'max'|'sum'|'avg',field:'t.ID'或count用'*',as:'n'}],limit:100}。基础别名t，最多2连接/30条件/40输出，limit最多1000。条件eq/ne/gt/gte/lt/lte/range，range左闭右开；聚合columns必须等于group_by。返回语义上下文、指纹、SQLite实际执行计划、execution_allowed及next_actions；大表扫描风险仅作信息提示，取数/编程策略由智能体自行决定；预检不保证耗时；输出上限不等于扫描上限，不接受任意SQL。",
     "inputSchema": {
       "properties": {
         "request": {
@@ -5050,15 +7395,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "execute_data_query",
+    "title": null,
     "description": "执行与prepare_data_query同结构的自主只读查询，可绑定预检query_ref防请求/快照变化。返回语义上下文、来源、最多1000行/2MB以及截断标记。聚合单位/可加性由应用核实，连接可能放大记录；数据库算术可能舍入。不自动把探索结果认定为已核准业务事实。",
     "inputSchema": {
       "properties": {
@@ -5173,16 +7523,21 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "profile_data_table",
-    "description": "带字段业务定义的有界样本剖析：最多20字段/500行，空值数、样本不同值数及5个原值例子。filters沿用query_source_records；有序前缀不是随机样本，不把结果外推全表。",
+    "title": null,
+    "description": "带字段业务定义的有界样本剖析：最多20字段/500行，空值数、样本不同值数及5个原值例子。filters沿用query_source_records；不做全局排序的物理前缀不是稳定、随机或代表性样本，不把结果外推全表；有筛选时仍可能扫描。",
     "inputSchema": {
       "properties": {
         "table": {
@@ -5309,15 +7664,20 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "check_data_relation",
+    "title": null,
     "description": "结合两侧业务字段定义验证等值关联样本：最多100左侧行，统计NULL、0/1/多匹配键。防止错误连接与重复计数；只核对样本，不证明全表完整性、业务关系或历史有效性。",
     "inputSchema": {
       "properties": {
@@ -5439,15 +7799,322 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "prepare_readonly_sql",
+    "title": null,
+    "description": "预检智能体编写的原生只读SQLite SQL，无需LLM。tables把SQL局部表名绑定到已发现table_ref，如{'g':'SG_DATACENTER.SG_CON_PWRGRID_B'}，SQL可写SELECT g.ID FROM g WHERE g.ID=:id；parameters={'id':'源ID'}，也支持?位置列表。支持SELECT/WITH、CTE、子查询、窗口函数、UNION和原生多表关联，不经过有限结构化DSL。返回计划/来源/query_ref，不执行结果查询；扫描风险仅供智能体选取数策略。max_rows为执行返回上限1..1000，单次2MB；源库只读且只能访问已绑定来源。当前仅SQLite发布，不代表达梦方言已实现。",
+    "inputSchema": {
+      "properties": {
+        "sql": {
+          "title": "Sql",
+          "type": "string"
+        },
+        "tables": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tables",
+          "type": "object"
+        },
+        "parameters": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "items": {},
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parameters"
+        },
+        "max_rows": {
+          "default": 200,
+          "title": "Max Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sql",
+        "tables"
+      ],
+      "title": "prepare_readonly_sqlArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
+  },
+  {
+    "name": "execute_readonly_sql",
+    "title": null,
+    "description": "执行与prepare_readonly_sql同结构的原生只读SQL。智能体负责SQL、分批、分页与后处理；网关只定位并执行，无LLM。可带expected_query_ref校验SQL/参数/快照；结果columns＋数组rows保留同名列，truncated/whole_result_returned仅描述提交SQL的结果，不证明全表/单位/业务口径。结果超行数/2MB为partial；时间超限报告query_timeout。无扫描策略拦截；禁止写入、外部文件和未绑定表。",
+    "inputSchema": {
+      "properties": {
+        "sql": {
+          "title": "Sql",
+          "type": "string"
+        },
+        "tables": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tables",
+          "type": "object"
+        },
+        "parameters": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "items": {},
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parameters"
+        },
+        "max_rows": {
+          "default": 200,
+          "title": "Max Rows",
+          "type": "integer"
+        },
+        "expected_query_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Query Ref"
+        }
+      },
+      "required": [
+        "sql",
+        "tables"
+      ],
+      "title": "execute_readonly_sqlArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "Gap": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            },
+            "data_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Data Ref"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "title": "Scope",
+              "type": "object"
+            }
+          },
+          "required": [
+            "reason",
+            "message"
+          ],
+          "title": "Gap",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "partial",
+            "unavailable",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "data": {
+          "default": null,
+          "title": "Data"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/Gap"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "provenance": {
+          "additionalProperties": true,
+          "title": "Provenance",
+          "type": "object"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Calculation"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Result",
+      "type": "object"
+    },
+    "icons": null,
+    "annotations": {
+      "title": null,
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "meta": null,
+    "execution": null
   },
   {
     "name": "discover_data_capabilities",
+    "title": null,
     "description": "发现当前数据后端、元数据来源及真正可用工具；数据库元数据存在不等于服务总线可调用。数据库模式先发现表和结构，再构造受限查询；不开放任意SQL。",
     "inputSchema": {
       "properties": {},
@@ -5541,11 +8208,15 @@
       "title": "Result",
       "type": "object"
     },
+    "icons": null,
     "annotations": {
+      "title": null,
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false
-    }
+    },
+    "meta": null,
+    "execution": null
   }
 ]

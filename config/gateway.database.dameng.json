@@ -435,5 +435,11 @@
   ],
   "limits": {
     "cache_path": "../.cache/database-dameng-statistics.sqlite3"
+  },
+  "network_models": {
+    "cache_path": "../runtime/network-models/shared",
+    "cache_dataset_id": "epri-grid",
+    "max_cache_bytes": 32000000000,
+    "rules_path": "business/model-selection.json"
   }
 }

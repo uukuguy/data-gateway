@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Build Docker-loadable amd64/arm64 images and assemble an offline deployment bundle."""
+"""Build matching multi-architecture images and checksum-only public offline payloads."""
 import argparse
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -9,62 +10,124 @@ import shutil
 import subprocess
 import tarfile
 import tomllib
+import tempfile
+import os
 
 ROOT=Path(__file__).resolve().parents[1]
+PUBLIC_CONFIG=['gateway.json','gateway.sqlite.json','gateway.dameng.json','scan.json','dameng-connection.example.json']
+BUSINESS_CONFIG=['model-selection.json','model-demo.json']
+HOST_FILES=['compose.yaml','compose.sqlite.yaml','compose.dameng.yaml','.env.example','install.sh','gateway.sh','README.md']
+
+
+def source_fingerprint():
+    paths=[ROOT/'Dockerfile',ROOT/'pyproject.toml',ROOT/'uv.lock',ROOT/'README.md',
+           ROOT/'engines/pypsa/pyproject.toml',ROOT/'engines/pypsa/uv.lock']
+    paths += [p for p in (ROOT/'src').rglob('*') if p.is_file() and '__pycache__' not in p.parts and p.suffix not in {'.pyc','.pyo'}]
+    paths += [p for p in (ROOT/'config/task-presets').glob('*.json')]
+    paths += [ROOT/'config/business'/name for name in BUSINESS_CONFIG]
+    paths += [ROOT/'deploy/config'/name for name in PUBLIC_CONFIG]
+    digest=hashlib.sha256()
+    for path in sorted(paths):
+        digest.update(str(path.relative_to(ROOT)).encode()+b'\0');digest.update(path.read_bytes());digest.update(b'\0')
+    return digest.hexdigest()
 
 
 def payload_paths(package, records):
-    """Ship only declared build outputs; never include an existing runtime .env/state."""
     paths=[Path(record['archive']) for record in records]
-    paths += [Path(name) for name in ['compose.yaml','compose.sqlite.yaml','.env.example','install.sh','README.md','image-ref.txt','package.json']]
-    paths += [Path('config')/name for name in ['gateway.json','gateway.sqlite.json','scan.json']]
+    paths += [Path(name) for name in [*HOST_FILES,'image-ref.txt','source-fingerprint.txt','package.json']]
+    paths += [Path('config')/name for name in PUBLIC_CONFIG]
+    paths += [Path('config/business')/name for name in BUSINESS_CONFIG]
     return paths
+
+
+def archive_payload(package, target, payload):
+    with tarfile.open(target,'w:gz',compresslevel=3) as tar:
+        for relative in [*payload,Path('SHA256SUMS')]:
+            tar.add(package/relative,arcname=str(Path(package.name)/relative),recursive=False)
 
 
 def main():
     version=tomllib.loads((ROOT/'pyproject.toml').read_text())['project']['version']
+    fingerprint=source_fingerprint()
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--image',default=f'data-gateway:{version}')
+    parser.add_argument('--release',default=version+'-'+datetime.now().strftime('%Y%m%d')+'-'+fingerprint[:8])
+    parser.add_argument('--image',help='Base image reference without the architecture suffix')
     parser.add_argument('--output-dir',type=Path,default=ROOT/'dist/container-deployment')
     parser.add_argument('--architectures',nargs='+',choices=['amd64','arm64'],default=['amd64','arm64'])
-    parser.add_argument('--skip-build', action='store_true', help='Package existing local architecture images after validation')
-    parser.add_argument('--base-image',help='Override Dockerfile base image, for an internal registry mirror')
+    parser.add_argument('--skip-build',action='store_true',help='Package existing images only if their source fingerprint matches')
+    parser.add_argument('--base-image',help='Override the pinned Docker base using a verified internal mirror')
     args=parser.parse_args()
-    if not re.fullmatch(r'[A-Za-z0-9./:_-]+',args.image):parser.error('Unsupported image reference characters')
-    output=args.output_dir.resolve();package=output/f'data-gateway-{version}'
+    image=args.image or 'data-gateway:'+args.release
+    if not re.fullmatch('[A-Za-z0-9._-]+',args.release):parser.error('Release must be a simple filename label')
+    if not re.fullmatch('[A-Za-z0-9./:_-]+',image):parser.error('Unsupported image reference characters')
+    output=args.output_dir.resolve();package=output/('data-gateway-'+args.release)
     images=package/'images';images.mkdir(parents=True,exist_ok=True)
     records=[]
     for arch in dict.fromkeys(args.architectures):
-        target=images/f'data-gateway-linux-{arch}.tar';tag=f'{args.image}-{arch}'
-        command=['docker','buildx','build','--platform',f'linux/{arch}','--tag',tag,
-                 '--provenance=false','--progress','plain','--load']
-        if args.base_image:command+=['--build-arg',f'PYTHON_IMAGE={args.base_image}']
+        target=images/f'data-gateway-linux-{arch}.tar';tag=image+'-'+arch
+        command=['docker','buildx','build','--platform','linux/'+arch,'--tag',tag,'--provenance=false',
+            '--progress','plain','--load','--build-arg','BUILD_FINGERPRINT='+fingerprint,
+            '--build-arg','RELEASE_VERSION='+args.release]
+        if args.base_image:command+=['--build-arg','PYTHON_IMAGE='+args.base_image]
         command.append(str(ROOT))
-        if not args.skip_build:
-            subprocess.run(command,check=True)
+        if not args.skip_build:subprocess.run(command,check=True)
         inspected=json.loads(subprocess.check_output(['docker','image','inspect',tag],text=True))[0]
-        if inspected['Architecture'] != arch or inspected['Os'] != 'linux':
-            raise ValueError('Image platform differs from requested archive: '+tag)
+        if inspected['Architecture']!=arch or inspected['Os']!='linux':raise ValueError('Image architecture mismatch: '+tag)
+        if inspected.get('Config',{}).get('Labels',{}).get('io.data-gateway.source-fingerprint')!=fingerprint:
+            raise ValueError('Image source fingerprint is stale; rebuild '+tag)
         subprocess.run(['docker','image','save','--output',str(target),tag],check=True)
-        records.append({'platform':f'linux/{arch}','image':tag,'archive':str(target.relative_to(package)), 'image_id':inspected['Id']})
-    shutil.copytree(ROOT/'deploy/config',package/'config',dirs_exist_ok=True)
-    for name in ['compose.yaml','compose.sqlite.yaml','.env.example','install.sh','README.md']:
+        records.append({'platform':'linux/'+arch,'image':tag,'archive':str(target.relative_to(package)),
+                        'image_id':inspected['Id'],'image_uncompressed_bytes':inspected['Size']})
+    for name in HOST_FILES:
         shutil.copyfile(ROOT/'deploy'/name,package/name)
-    (package/'install.sh').chmod(0o755)
-    (package/'image-ref.txt').write_text(args.image+'\n')
-    (package/'package.json').write_text(json.dumps({'version':version,'images':records},indent=2)+'\n')
-    entries=[]
+    readme=package/'README.md'
+    readme.write_text(readme.read_text().replace('@RELEASE@',args.release))
+    for name in ['install.sh','gateway.sh']:(package/name).chmod(0o755)
+    (package/'config/business').mkdir(parents=True,exist_ok=True)
+    for name in PUBLIC_CONFIG:shutil.copyfile(ROOT/'deploy/config'/name,package/'config'/name)
+    for name in BUSINESS_CONFIG:shutil.copyfile(ROOT/'config/business'/name,package/'config/business'/name)
+    (package/'image-ref.txt').write_text(image+'\n');(package/'source-fingerprint.txt').write_text(fingerprint+'\n')
+    info={'version':version,'release':args.release,'source_fingerprint':fingerprint,'images':records,
+          'backends':['sqlite','dameng'],'model_sdk_baseline':{'pandapower':'3.4.0','pypsa':'1.3.0'},
+          'dameng_driver':'dmPython==2.6.1','business_snapshot_included':False,'real_credentials_included':False}
+    (package/'package.json').write_text(json.dumps(info,indent=2)+'\n')
     payload=payload_paths(package,records)
+    entries=[]
     for relative in payload:
-        with (package/relative).open('rb') as handle: digest=hashlib.file_digest(handle,'sha256').hexdigest()
+        with (package/relative).open('rb') as f:digest=hashlib.file_digest(f,'sha256').hexdigest()
         entries.append(f'{digest}  {relative}')
     (package/'SHA256SUMS').write_text('\n'.join(entries)+'\n')
-    architecture_label='-'.join(record['platform'].split('/')[-1] for record in records)
-    archive=output/f'data-gateway-{version}-linux-{architecture_label}.tar.gz'
-    with tarfile.open(archive,'w:gz') as tar:
-        for relative in [*payload,Path('SHA256SUMS')]:
-            tar.add(package/relative,arcname=str(Path(package.name)/relative),recursive=False)
-    print(json.dumps({'package':str(archive),'platforms':[r['platform'] for r in records]},ensure_ascii=False))
+    label='-'.join(r['platform'].split('/')[-1] for r in records)
+    combined=output/('data-gateway-'+args.release+'-linux-'+label+'.tar.gz')
+    archive_payload(package,combined,payload)
+    archives=[combined]
+    if len(records)>1:
+        for record in records:
+            arch=record['platform'].split('/')[-1]
+            part=output/('data-gateway-'+args.release+'-linux-'+arch+'.tar.gz')
+            with tempfile.TemporaryDirectory(prefix='package-'+arch+'-',dir=output) as temp:
+                single=Path(temp)/package.name;single.mkdir()
+                subset=payload_paths(package,[record])
+                for relative in subset:
+                    target=single/relative;target.parent.mkdir(parents=True,exist_ok=True)
+                    if relative==Path(record['archive']):os.link(package/relative,target)
+                    else:shutil.copy2(package/relative,target)
+                single_info={**info,'images':[record]}
+                (single/'package.json').write_text(json.dumps(single_info,indent=2)+'\n')
+                sums=[]
+                for relative in subset:
+                    with (single/relative).open('rb') as f:digest=hashlib.file_digest(f,'sha256').hexdigest()
+                    sums.append(digest+'  '+str(relative))
+                (single/'SHA256SUMS').write_text('\n'.join(sums)+'\n')
+                archive_payload(single,part,subset)
+            archives.append(part)
+    checks=[]
+    for path in archives:
+        with path.open('rb') as f:digest=hashlib.file_digest(f,'sha256').hexdigest()
+        checks.append(digest+'  '+path.name)
+    (output/(args.release+'-SHA256SUMS')).write_text('\n'.join(checks)+'\n')
+    print(json.dumps({'package':str(combined),'archives':[str(p) for p in archives],
+        'release':args.release,'source_fingerprint':fingerprint,'platforms':[r['platform'] for r in records]},ensure_ascii=False))
 
 
 if __name__=='__main__':main()

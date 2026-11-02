@@ -116,10 +116,13 @@ class SnapshotBuilderTests(unittest.TestCase):
     def test_catalog_describes_source_declaration_not_jdbc_display_width(self):
         with tempfile.TemporaryDirectory()as tmp:
             root=Path(tmp);export=self.fixture(root/'export');out=root/'snapshot'
-            p=export/'data/GRID.MEAS/schema.json';schema=json.loads(p.read_text());schema['source_columns']=[{'COLUMN_NAME':'ID','DATA_TYPE':'VARCHAR','DATA_LENGTH':'30','DATA_PRECISION':None,'DATA_SCALE':'0','NULLABLE':'N'},{'COLUMN_NAME':'VALUE','DATA_TYPE':'DECIMAL','DATA_LENGTH':'22','DATA_PRECISION':'30','DATA_SCALE':'9','NULLABLE':'Y'}];p.write_text(json.dumps(schema));build_snapshot(export,out)
+            p=export/'data/GRID.MEAS/schema.json';schema=json.loads(p.read_text());schema['source_columns']=[{'COLUMN_NAME':'ID','DATA_TYPE':'VARCHAR','DATA_LENGTH':'30','DATA_PRECISION':None,'DATA_SCALE':'0','NULLABLE':'N'},{'COLUMN_NAME':'VALUE','DATA_TYPE':'DECIMAL','DATA_LENGTH':'22','DATA_PRECISION':'30','DATA_SCALE':'9','NULLABLE':'Y'}];schema['columns'][1]['encoding']='text';p.write_text(json.dumps(schema));build_snapshot(export,out)
             db=DatabaseBackend(SQLiteDriver(out/'data.sqlite',out/'metadata.sqlite'),schemas=['GRID']);columns=db.describe_table('MEAS')['columns']
             self.assertIsNone(columns[0]['precision']);self.assertEqual(columns[0]['length'],30);self.assertFalse(columns[0]['nullable'])
             self.assertEqual(columns[1]['precision'],30)
+            self.assertEqual(columns[1]['data_type'],'DECIMAL')
+            self.assertEqual(columns[1]['storage_data_type'],'TEXT')
+            self.assertEqual(columns[1]['source_encoding'],'text')
 
     def test_group_change_requires_new_output(self):
         with tempfile.TemporaryDirectory() as tmp:

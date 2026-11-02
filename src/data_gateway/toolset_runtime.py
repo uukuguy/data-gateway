@@ -1,0 +1,489 @@
+"""Toolset contract, loading and execution shared by every provider."""
+from dataclasses import dataclass, field, replace
+from copy import deepcopy
+import importlib
+import inspect
+import json
+import re
+from pathlib import Path
+
+import anyio
+from jsonschema import Draft202012Validator
+from referencing import Registry
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
+
+from .toolset_registry import ToolDefinition, ToolsetDefinition, ToolsetRegistry, ExecutionBinding
+
+PLATFORM_NAMES = frozenset({'discover_gateway', 'describe_gateway_contract',
+                            'discover_business_services', 'discover_data_capabilities',
+                            'check_gateway_contract'})
+
+
+@dataclass
+class RegisteredTool:
+    definition: ToolDefinition
+    handler: object
+    annotations: ToolAnnotations = field(default_factory=ToolAnnotations)
+    contract: dict = field(default_factory=dict)
+    availability: dict = field(default_factory=lambda: {'status': 'configured', 'live_data_verified': False})
+    provider: str | None = None
+    metadata: dict = field(default_factory=dict)
+    registration_id: str | None = None
+    provider_metadata: dict = field(default_factory=dict)
+    selection: dict = field(default_factory=dict)
+    operation: dict = field(default_factory=dict)
+
+
+@dataclass
+class RegisteredToolset:
+    definition: ToolsetDefinition
+    tools: list[RegisteredTool]
+    description: str
+    provider: str
+    version: str
+    schemas: dict = field(default_factory=dict)
+    concepts: dict = field(default_factory=dict)
+    extend: bool = False
+    metadata: dict = field(default_factory=dict)
+    registration_id: str | None = None
+    contract_document: dict = field(default_factory=dict)
+
+
+def import_callable(target):
+    module, separator, name = target.partition(':')
+    if not separator or not module or not name or name.startswith('_'):
+        raise ValueError('Expected explicit module:function execution target')
+    handler = getattr(importlib.import_module(module), name)
+    if not callable(handler):
+        raise ValueError('Execution target is not callable')
+    return handler
+
+
+def validate_effects(annotations):
+    """Require declarations; never infer safe effects from a tool name or transport."""
+    values = annotations.model_dump() if isinstance(annotations, ToolAnnotations) else annotations
+    if not isinstance(values, dict) or any(type(values.get(key)) is not bool
+            for key in ('readOnlyHint', 'destructiveHint', 'openWorldHint')):
+        raise ValueError('Explicit boolean effect annotations required: readOnlyHint, destructiveHint, openWorldHint')
+
+
+def validate_schema(schema):
+    Draft202012Validator.check_schema(schema)
+    def walk(value):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if key in {'$ref', '$dynamicRef'} and (not isinstance(child, str) or not child.startswith('#')):
+                    raise ValueError('Schemas must be self-contained; external references are forbidden')
+                walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+    walk(schema)
+
+
+def validator(schema):
+    return Draft202012Validator(schema, registry=Registry())
+
+
+def _closed_properties(schema):
+    """Top-level names that are closed.
+
+    Omitted additionalProperties is closed. True, or a subschema, stays open.
+    """
+    if not isinstance(schema, dict) or schema.get('type') != 'object':
+        return None
+    properties = schema.get('properties')
+    if not isinstance(properties, dict):
+        return None
+    extra = schema.get('additionalProperties', False)
+    if extra is True or isinstance(extra, dict):
+        return None
+    return properties
+
+
+def unknown_argument_message(arguments, schema):
+    """Reject undeclared top-level names before a handler can drop them."""
+    properties = _closed_properties(schema)
+    if properties is None or not isinstance(arguments, dict):
+        return None
+    unknown = [key for key in arguments if key not in properties]
+    if not unknown:
+        return None
+    from .contracts import close_names
+    legal = '合法参数来自 describe_gateway_contract 对该工具的 input_schema.properties。'
+    if len(unknown) == 1 and isinstance(unknown[0], str):
+        name = unknown[0]
+        token = name.replace('~', '~0').replace('/', '~1')
+        path = '/' + token
+        detail = f"Additional properties are not allowed ('{name}' was unexpected)"
+        found = close_names(name, list(properties))
+        if len(found) == 1:
+            extra = f' 未改写请求。唯一接近的参数名是 {found[0]}。'
+        elif len(found) > 1:
+            extra = ' 没有唯一的参数名改法。接近的参数名有 ' + '、'.join(found) + '。'
+        else:
+            extra = ' 没有唯一的参数名改法。'
+    else:
+        path = '/'
+        shown = ', '.join(repr(key) for key in unknown)
+        detail = f'Additional properties are not allowed ({shown} were unexpected)'
+        extra = ' 没有唯一的参数名改法。'
+    return f'Arguments do not match registered input contract。path={path}。{detail} 本调用未执行。{legal}{extra}'
+
+
+async def invoke(handler, arguments):
+    if inspect.iscoroutinefunction(handler):
+        return await handler(**arguments)
+    response = await anyio.to_thread.run_sync(lambda: handler(**arguments))
+    if inspect.isawaitable(response):
+        return await response
+    return response
+
+
+def record_business_status(observation, response):
+    """Copy the returned packet status onto the open tool.execute span."""
+    from .diagnostics import identifier
+    value = response_value(response)
+    if not isinstance(value, dict):
+        return
+    if value.get('status') in {'ok', 'partial', 'unavailable', 'error'}:
+        observation['status'] = value['status']
+    gaps = value.get('gaps')
+    if isinstance(gaps, list) and gaps and isinstance(gaps[0], dict):
+        code = identifier(gaps[0].get('reason'))
+        if code:
+            observation['error_code'] = code
+
+
+def response_value(response):
+    if isinstance(response, CallToolResult):
+        return response.structuredContent
+    if hasattr(response, 'model_dump'):
+        return response.model_dump(mode='json')
+    return response
+
+
+def as_result(value):
+    if isinstance(value, CallToolResult):
+        return value
+    value = response_value(value)
+    return CallToolResult(content=[TextContent(type='text', text=json.dumps(value, ensure_ascii=False, allow_nan=False))],
+                          structuredContent=value, isError=isinstance(value, dict) and value.get('status') == 'error')
+
+
+def manifest_toolset(path, gateway, document=None):
+    """An explicit local manifest is trusted configuration, never model-generated code."""
+    document = json.loads(Path(path).read_text()) if document is None else document
+    from .registration_contract import validate_contract
+    document=validate_contract(document)
+    connections=dict(gateway.catalog.settings.tool_connections)
+    for key,value in document.get('connections',{}).items():
+        if key in connections and connections[key]!=value:
+            raise ValueError('Conflicting instance connection definition')
+        connections[key]=value
+    for key in ('id', 'title', 'description', 'provider', 'version'):
+        if not isinstance(document.get(key), str) or not document[key].strip():
+            raise ValueError('Missing toolset ' + key)
+    factories={}
+    if document.get('implementation') and any(t['execution']['kind']=='local' for t in document['tools']):
+        factory=import_callable(document['implementation']['factory'])
+        factories=factory(gateway,deepcopy(document)) if len(inspect.signature(factory).parameters)==2 else factory(gateway)
+        if not isinstance(factories,dict):raise ValueError('Local factory must return a target-to-callable mapping')
+    tools = []
+    for item in document['tools']:
+        allowed_tool = {'name', 'description', 'input_schema', 'output_schema', 'execution', 'environment_required', 'annotations', 'contract', 'metadata', 'id', 'selection', 'operation'}
+        if set(item) - allowed_tool:
+            raise ValueError('Unknown tool contract field')
+        for key in ('name', 'description'):
+            if not isinstance(item.get(key), str) or not item[key].strip():
+                raise ValueError('Missing tool ' + key)
+        for schema in (item['input_schema'], item['output_schema']):
+            validate_schema(schema)
+        execution=dict(item['execution'])
+        if execution.pop('environment_ref',None)=='instance':execution['environment_id']=gateway.catalog.settings.data_environment
+        binding = ExecutionBinding(**execution)
+        independent = item.get('environment_required', True) is False
+        if type(item.get('environment_required', True)) is not bool:
+            raise ValueError('environment_required must be boolean')
+        if not independent and (gateway.catalog.settings.data_environment is None or binding.environment_id != gateway.catalog.settings.data_environment):
+            raise ValueError('Tool data environment must match instance environment')
+        if independent and binding.environment_id is not None:
+            raise ValueError('Independent tool cannot declare a data environment')
+        availability={'status':'configured','live_data_verified':False}
+        if binding.kind == 'local':
+            if document.get('implementation'):
+                from mcp.server.fastmcp.tools import Tool
+                function=factories.get(binding.target)
+                if function is None:raise ValueError('Local factory does not implement '+binding.target)
+                if isinstance(function,Tool):
+                    method=function
+                    if method.parameters!=item['input_schema'] or (method.fn_metadata.output_schema or {})!=item['output_schema'] or (method.annotations.model_dump(exclude_none=True) if method.annotations else {})!=item['annotations']:
+                        raise ValueError('Local implementation does not match registered contract: '+item['name'])
+                    declared_availability=(method.meta or {}).get('data-gateway/availability')
+                    if declared_availability is not None:
+                        if not isinstance(declared_availability,dict) or declared_availability.get('status') not in {'configured','not_configured','unknown'}:
+                            raise ValueError('Invalid local capability declaration')
+                        availability={**deepcopy(declared_availability),'live_data_verified':False}
+                    async def handler(_method=method,**arguments):
+                        response=await _method.run(arguments,convert_result=True)
+                        if isinstance(response,tuple) and len(response)==2:return as_result(response[1])
+                        return response
+                else:
+                    if not callable(function):raise ValueError('Local factory returned a non-callable implementation')
+                    handler=function
+            else:
+                handler = import_callable(binding.target)
+        else:
+            from .toolset_transports import transport_handler
+            handler = transport_handler(binding, item, connections)
+        definition = ToolDefinition(tool_id=item.get('id',item['name']), name=item['name'], toolset_id=document['id'],
+                                    description=item['description'], input_schema=item['input_schema'],
+                                    output_schema=item['output_schema'], execution=binding, environment_required=not independent)
+        tools.append(RegisteredTool(definition, handler, ToolAnnotations(**item.get('annotations', {})), item.get('contract', {}), availability=availability, metadata=item.get('metadata', {}), selection=item.get('selection') or {}, operation=item.get('operation') or {}))
+    definition = ToolsetDefinition(document['id'], document['title'], tuple(t.definition for t in tools), enabled=document.get('enabled', True))
+    return RegisteredToolset(definition, tools, document['description'], document['provider'], document['version'],
+                             document.get('schemas', {}), document.get('concepts', {}), document.get('extend', False), document.get('metadata', {}), document['registration_id'], document)
+
+
+class ToolsetRuntime:
+    def __init__(self, gateway, *, replacements=None, managed_policy=None):
+        settings = gateway.catalog.settings
+        gateway.__dict__.pop('_default_tool_context',None)
+        gateway.__dict__.pop('_grid_facade',None)
+        self.environment_id = settings.data_environment
+        self.data_sources=gateway.data_sources.describe() if hasattr(gateway,'data_sources') else []
+        self.registry = ToolsetRegistry()
+        self.max_seconds = settings.limits.max_query_seconds
+        self.tools = {}
+        self.groups = {}
+        self.schemas = {}
+        from .platform_contracts import concepts
+        self.concepts = concepts()
+        self.registrations = {}
+        replacements=replacements or {}
+        replaced=set()
+        for source in settings.toolset_sources:
+            if source.startswith('python:'):
+                groups=import_callable(source[len('python:'):])(gateway)
+                selected=[]
+                for group in groups:
+                    from .registration_contract import validate_contract,provider_contract
+                    identity=group.registration_id or validate_contract(provider_contract(group))['registration_id']
+                    if identity in replacements:
+                        group=manifest_toolset(replacements[identity],gateway);replaced.add(identity)
+                    selected.append(group)
+                groups=selected
+            else:
+                path=Path(source)
+                if not path.is_absolute():path=gateway.catalog.root/path
+                data=json.loads(path.read_text());documents=data.get('registrations',[data]);groups=[]
+                for document in documents:
+                    from .registration_contract import validate_contract
+                    identity=validate_contract(document)['registration_id']
+                    if identity in replacements:
+                        groups.append(manifest_toolset(replacements[identity],gateway));replaced.add(identity)
+                    else:groups.append(manifest_toolset(path,gateway,document))
+            for group in groups:self.register(group)
+        for identity,path in replacements.items():
+            if identity not in replaced:self.register(manifest_toolset(path,gateway))
+        managed_policy=managed_policy or {}
+        self.group_policy = {**settings.tool_selection.toolsets,**{k:v for k,v in managed_policy.get('toolsets',{}).items() if k in self.registry.toolsets}}
+        tool_policy={**settings.tool_selection.tools,**{k:v for k,v in managed_policy.get('tools',{}).items() if k in self.registry.tools}}
+        for key, group in self.groups.items():
+            if not self.provider_global(key):
+                continue
+            provider_id = (group.metadata or {}).get('provider_id')
+            if self._provider_admitted(provider_id):
+                self.group_policy[key] = True
+                for tool in group.tools:
+                    tool_policy.pop(tool.definition.tool_id, None)
+            else:
+                self.group_policy[key] = False
+        self.states = self.registry.states(toolsets=self.group_policy, tools=tool_policy)
+        # Store the effective startup policy in the registry snapshot as well.
+        snapshot = ToolsetRegistry()
+        for group in self.groups.values():
+            snapshot.register(replace(group.definition, enabled=self.group_enabled(group.definition.toolset_id),
+                tools=tuple(replace(t.definition, enabled=self.states[t.definition.tool_id]['enabled']) for t in group.tools)))
+        self.registry = snapshot
+        self.published = {name for name, tool in self.tools.items() if self.states[tool.definition.tool_id]['enabled'] and tool.availability.get('status') != 'not_configured'}
+        context=getattr(gateway,'_default_tool_context',None)
+        if context is not None:context.set_publication({tool.definition.execution.target:name for name,tool in self.tools.items() if name in self.published and tool.definition.execution.kind=='local'})
+
+    def register(self, group):
+        if not isinstance(group, RegisteredToolset) or not group.description or not group.provider or not group.version:
+            raise ValueError('Toolset must provide description, provider and version')
+        from .registration_contract import validate_contract,provider_contract
+        normalized=validate_contract(provider_contract(group))
+        group.registration_id=group.registration_id or normalized['registration_id']
+        if group.registration_id in self.registrations:raise ValueError('Duplicate registration identity')
+        if group.definition.references or any(t.definition.requires for t in group.tools):
+            raise ValueError('Cross-toolset references and dependency graphs are not supported')
+        if not re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', group.definition.toolset_id):
+            raise ValueError('Invalid toolset identity')
+        definitions = tuple(t.definition for t in group.tools)
+        if definitions != group.definition.tools:
+            raise ValueError('Toolset members and execution registrations disagree')
+        for tool in group.tools:
+            if not re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', tool.definition.name) or not tool.definition.tool_id:
+                raise ValueError('Tool identity must equal its unique public name')
+            if type(tool.definition.environment_required) is not bool:
+                raise ValueError('environment_required must be boolean')
+            if tool.definition.name in PLATFORM_NAMES:
+                raise ValueError('Tool collides with platform interface')
+            validate_effects(tool.annotations)
+            if not callable(tool.handler):
+                raise ValueError('Missing tool execution handler')
+            for schema in (tool.definition.input_schema, tool.definition.output_schema):
+                validate_schema(schema)
+            environment = tool.definition.execution.environment_id
+            if tool.definition.environment_required and (self.environment_id is None or environment != self.environment_id):
+                raise ValueError('Data-bound tool requires explicit matching environment')
+            if not tool.definition.environment_required and environment is not None:
+                raise ValueError('Independent tool cannot bind a data environment')
+            if environment is not None and environment != self.environment_id:
+                raise ValueError('Tool data environment must match instance environment')
+        for collection, incoming in ((self.schemas, group.schemas), (self.concepts, group.concepts)):
+            for key, value in incoming.items():
+                if key in collection and collection[key] != value:
+                    raise ValueError('Conflicting registered contract: ' + key)
+        for schema in group.schemas.values():
+            validate_schema(schema)
+        key = group.definition.toolset_id
+        if group.extend:
+            if key not in self.groups:
+                raise ValueError('Cannot extend an unregistered toolset')
+            current = self.groups[key]
+            combined = replace(current.definition, tools=current.definition.tools + group.definition.tools)
+            trial = ToolsetRegistry()
+            for existing in self.groups.values():
+                trial.register(combined if existing.definition.toolset_id == key else existing.definition)
+            trial.validate()
+            self.registry = trial
+            self.groups[key] = replace(current, definition=combined, tools=current.tools + group.tools)
+        else:
+            self.registry.register(group.definition)
+            self.groups[key] = group
+        self.registrations[group.registration_id]=group
+        for tool in group.tools:
+            tool.registration_id=group.registration_id
+            tool.provider_metadata=deepcopy(group.metadata)
+            tool.provider = tool.provider or group.provider
+        self.tools.update({tool.definition.name: tool for tool in group.tools})
+        self.schemas.update(deepcopy(group.schemas))
+        self.concepts.update(deepcopy(group.concepts))
+
+    def catalog(self):
+        groups = []
+        for key, group in self.groups.items():
+            enabled = self.group_enabled(key)
+            members = [tool.definition.name for tool in group.tools if enabled is False or tool.availability.get('status') != 'not_configured']
+            if not members:
+                continue
+            groups.append({'id': key, 'title': group.definition.title, 'description': group.description,
+                           'provider': group.provider, 'providers': sorted({t.provider for t in group.tools}), 'version': group.version,
+                           'metadata':deepcopy(group.metadata), 'metadata_verification':'provider_declared',
+                           'enabled': self.group_enabled(key), 'tools': members,
+                           'registrations': [{'registration_id':g.registration_id,'provider':g.provider,'version':g.version,'metadata':deepcopy(g.metadata)} for g in self.registrations.values() if g.definition.toolset_id==key],
+                           'published_tools': [n for n in members if n in self.published]})
+        availability = {}
+        for name, tool in self.tools.items():
+            state = self.states[tool.definition.tool_id]
+            if tool.availability.get('status') == 'not_configured':
+                continue
+            availability[name] = deepcopy(tool.availability)
+            if not state['enabled']:
+                availability[name].update(configuration_status=availability[name]['status'], status='disabled', reason=state['reason'])
+        for name in PLATFORM_NAMES:
+            availability[name] = {'status': 'configured', 'live_data_verified': False}
+        return {'toolsets': groups, 'platform_tools': sorted(PLATFORM_NAMES),
+                'published_tools': sorted(self.published | PLATFORM_NAMES),
+                'unpublished_tools': sorted(self.tools.keys() - self.published),
+                'configured_tools': sorted(n for n, a in availability.items() if a['status'] == 'configured'),
+                'tool_states':{name:{**self.states[tool.definition.tool_id],'id':tool.definition.tool_id} for name,tool in self.tools.items()},
+                'tool_availability': availability, 'data_environment': self.environment_id,
+                'data_sources':deepcopy(self.data_sources),
+                'live_data_verified': False, 'publication_basis': 'registered toolsets; enablement and data coverage are separate'}
+
+    def provider_global(self, key):
+        from .gateway_contracts import is_provider_global_document
+        group = self.groups.get(key)
+        return bool(group and is_provider_global_document(group.contract_document))
+
+    def _provider_admitted(self, provider_id):
+        if not provider_id:
+            return True
+        for key, group in self.groups.items():
+            if self.provider_global(key):
+                continue
+            if (group.metadata or {}).get('provider_id') != provider_id:
+                continue
+            if self.group_policy.get(key, group.definition.enabled):
+                return True
+        return False
+
+    def group_enabled(self, key):
+        if self.provider_global(key):
+            return self._provider_admitted((self.groups[key].metadata or {}).get('provider_id'))
+        return self.group_policy.get(key, self.groups[key].definition.enabled)
+
+    async def call(self, name, arguments, *, include_unpublished=False):
+        from .contracts import unique_near_name
+        if name not in self.tools or (name not in self.published and not include_unpublished):
+            from mcp.server.fastmcp.exceptions import ToolError
+            suggestion = unique_near_name(name, sorted(self.published if not include_unpublished else self.tools))
+            message = 'Unknown tool: ' + str(name) + '。本调用未执行。合法工具名来自 discover_gateway 的 tools[].name。'
+            if suggestion:
+                message += f' 未改写请求。唯一接近的已发布工具是 {suggestion}。'
+            else:
+                message += ' 没有唯一的工具名改法。'
+            raise ToolError(message)
+        tool = self.tools[name]
+        from mcp.server.fastmcp.exceptions import ToolError
+        from jsonschema.exceptions import ValidationError
+        from .diagnostics import span
+        rejected = unknown_argument_message(arguments, tool.definition.input_schema)
+        if rejected:
+            raise ToolError(rejected)
+        try:
+            validator(tool.definition.input_schema).validate(arguments)
+        except ValidationError as exc:
+            parts = [str(part).replace('~', '~0').replace('/', '~1') for part in exc.absolute_path]
+            path = '/' + '/'.join(parts) if parts else '/'
+            extra = ''
+            if exc.validator == 'additionalProperties' and isinstance(exc.instance, dict):
+                properties = list((exc.schema or {}).get('properties', {}))
+                unexpected = [key for key in exc.instance if key not in set(properties)]
+                if len(unexpected) == 1 and isinstance(unexpected[0], str):
+                    token = unexpected[0].replace('~', '~0').replace('/', '~1')
+                    path = '/' + token if path == '/' else path + '/' + token
+                    suggestion = unique_near_name(unexpected[0], properties)
+                    if suggestion:
+                        extra = f' 未改写请求。唯一接近的参数名是 {suggestion}。'
+                    else:
+                        extra = ' 没有唯一的参数名改法。'
+            message = f'Arguments do not match registered input contract。path={path}。{exc.message} 本调用未执行。合法参数来自 describe_gateway_contract 对该工具的 input_schema。' + extra
+            raise ToolError(message) from None
+        try:
+            with anyio.fail_after(self.max_seconds):
+                with span('tool.execute') as observation:
+                    observation.update(toolset_id=tool.definition.toolset_id, provider=tool.provider)
+                    response = await invoke(tool.handler, arguments)
+                    record_business_status(observation, response)
+            value = response_value(response)
+            if not (isinstance(response, CallToolResult) and response.isError):
+                validator(tool.definition.output_schema).validate(value)
+            return as_result(response)
+        except ToolError:
+            raise
+        except TimeoutError:
+            raise ToolError('Tool execution deadline exceeded') from None
+        except ValidationError:
+            raise ToolError('Response does not match registered output contract') from None
+        except Exception as exc:
+            leaves = [exc]
+            while len(leaves) == 1 and isinstance(leaves[0], BaseExceptionGroup):
+                leaves = list(leaves[0].exceptions)
+            if len(leaves) == 1 and isinstance(leaves[0], ToolError):
+                raise leaves[0] from None
+            raise ToolError('Tool execution failed; inspect gateway diagnostics') from None

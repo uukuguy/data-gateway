@@ -39,29 +39,29 @@ class DatabaseSeriesTests(unittest.TestCase):
 
     def test_configured_database_dataset_reuses_existing_statistics(self):
         cfg={'data_backend':'database','database':{'driver':'sqlite','data_path':'data.sqlite','schemas':['main'],'source_id':'fixture'},'database_series':[self.mapping.model_dump()],
-             'limits':{'cache_path':None},'datasets':[{'id':'power','backend':'database','database_mapping':'power','object_id':'001','measurement_id':'P','source_id':'A','object_name':'测试电网','indicator':'有功','unit':'MW','semantics_confirmed':True}]}
+             'limits':{'cache_path':None}}
         path=self.root/'gateway.json';path.write_text(json.dumps(cfg));g=Gateway.from_file(path)
-        response=g.get_operation_series('power','2025-01-01T00:00:00+08:00','2025-01-01T00:03:00+08:00')
+        response=g.query_database_series('power','001','P','2025-01-01T00:00:00+08:00','2025-01-01T00:03:00+08:00',source_id='A')
         self.assertEqual(response['status'],'partial');self.assertEqual(response['provenance']['database_driver'],'sqlite')
-        response=g.get_operation_statistics([{'data_ref':'power','start_time':'2025-01-01T00:00:00+08:00','end_time':'2025-01-01T00:03:00+08:00'}])['data'][0]['result']
+        response=g.query_database_series('power','001','P','2025-01-01T00:00:00+08:00','2025-01-01T00:03:00+08:00',source_id='A',statistics=['mean','count'])['data'][0]['result']
         self.assertEqual(response['data']['mean'],4);self.assertEqual(response['data']['count'],2)
 
     def test_seconds_statistics_do_not_count_minutes(self):
         cfg={'data_backend':'database','database':{'driver':'sqlite','data_path':'data.sqlite','schemas':['main'],'source_id':'fixture'},'database_series':[self.mapping.model_copy(update={'sample_seconds':1,'bucket_seconds':3}).model_dump()],
-             'limits':{'cache_path':None},'datasets':[{'id':'freq','backend':'database','database_mapping':'power','sample_seconds':1,'object_id':'001','measurement_id':'P','source_id':'A','object_name':'测试','indicator':'频率','unit':'Hz','semantics_confirmed':True}]}
+             'limits':{'cache_path':None}}
         path=self.root/'g.json';path.write_text(json.dumps(cfg));g=Gateway.from_file(path)
-        response=g.get_operation_statistics([{'data_ref':'freq','start_time':'2025-01-01T00:00:00+08:00','end_time':'2025-01-01T00:00:03+08:00'}])['data'][0]['result']
+        response=g.query_database_series('power','001','P','2025-01-01T00:00:00+08:00','2025-01-01T00:00:03+08:00',source_id='A',statistics=['count'])['data'][0]['result']
         self.assertEqual(response['calculation']['expected_points'],3)
         self.assertEqual(response['calculation']['input_step_minutes'],1/60)
 
     def test_database_file_change_invalidates_monthly_input_cache(self):
         cfg={'data_backend':'database','database':{'driver':'sqlite','data_path':'data.sqlite','schemas':['main'],'source_id':'fixture'},'database_series':[self.mapping.model_dump()],
-             'limits':{'cache_path':'stats.sqlite'},'datasets':[{'id':'power','backend':'database','database_mapping':'power','object_id':'001','measurement_id':'P','source_id':'A','object_name':'测试','indicator':'P','unit':'MW','semantics_confirmed':True}]}
+             'limits':{'cache_path':'stats.sqlite'}}
         path=self.root/'g.json';path.write_text(json.dumps(cfg));g=Gateway.from_file(path)
-        q={'data_ref':'power','start_time':'2025-01-01T00:00:00+08:00','end_time':'2025-01-01T00:03:00+08:00'}
-        self.assertEqual(g.get_operation_statistics([q])['data'][0]['result']['data']['max']['value'],5)
+        args=dict(mapping='power',object_id='001',measurement_id='P',start_time='2025-01-01T00:00:00+08:00',end_time='2025-01-01T00:03:00+08:00',source_id='A',statistics=['max'])
+        self.assertEqual(g.query_database_series(**args)['data'][0]['result']['data']['max']['value'],5)
         with sqlite3.connect(self.path)as c:c.execute("UPDATE H_2025 SET V02='9'")
-        response=g.get_operation_statistics([q])['data'][0]['result']
+        response=g.query_database_series(**args)['data'][0]['result']
         self.assertEqual(response['data']['max']['value'],9)
         self.assertFalse(response['provenance']['served_from_cache'])
 

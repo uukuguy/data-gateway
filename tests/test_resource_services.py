@@ -83,3 +83,23 @@ class ResourceServiceTests(unittest.TestCase):
         self.assertEqual(sum(g['plant_count'] for g in result['groups']),2)
         self.assertTrue(result['groups_mutually_exclusive'])
         self.assertFalse(result['operating_capacity_verified'])
+
+    def test_primary_group_members_match_counts_and_reject_changed_inventory(self):
+        from unittest.mock import patch
+        from data_gateway.measurement import SourceError
+        with sqlite3.connect(self.service.backend.driver.data_path) as c:
+            c.executescript("ALTER TABLE SG_CON_PLANT_B ADD COLUMN PLANT_TYPE INTEGER; UPDATE SG_CON_PLANT_B SET PLANT_TYPE=1001; INSERT INTO SG_CON_PLANT_B VALUES('q','第二个','g',1001);")
+        with patch('data_gateway.region_members.RegionMembers.query', return_value={
+            'scope_ref':'x','members':[{'object_ref':{'object_id':'g'}}],'next_offset':None}):
+            summary = self.service.summary('华北')
+            group = summary['groups'][0]
+            args = dict(member_group_ref=group['group_ref'], expected_summary_ref=summary['summary_ref'], limit=1)
+            first = self.service.summary('华北', **args)
+            second = self.service.summary('华北', offset=first['next_offset'], **args)
+            self.assertEqual(first['total_members'], group['plant_count'])
+            self.assertNotEqual(first['members'][0]['object_ref'], second['members'][0]['object_ref'])
+            self.assertIsNone(second['next_offset'])
+            with sqlite3.connect(self.service.backend.driver.data_path) as c:
+                c.execute("UPDATE SG_CON_PLANT_B SET PLANT_TYPE=1002 WHERE ID='q'")
+            with self.assertRaises(SourceError):
+                self.service.summary('华北', **args)

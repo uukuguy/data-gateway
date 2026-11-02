@@ -24,6 +24,22 @@ class TaskUITests(unittest.TestCase):
                 self.assertEqual(client.post('/api/runs',json={'question':'测试','requirements':{}},headers={'origin':'https://other.example'}).status_code,403)
                 self.assertEqual(client.get('/runs/not-a-run/report.html').status_code,404)
 
+    def test_explicit_environment_labels(self):
+        from unittest.mock import patch
+        from data_gateway.task_ui import create_task_app
+        labels = {'local_development':'本机研发', 'local_integration':'本机联调',
+                  'remote_integration':'内网联调', 'offline_install':'离线验证', 'unknown':'环境未标明'}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app = create_task_app(ROOT/'examples/synthetic/gateway.json', 'http://gateway:8000/mcp', root/'runs', root/'presets')
+            for key, label in labels.items():
+                with patch.dict('os.environ', {'DATA_GATEWAY_ENVIRONMENT':key}), TestClient(app) as client:
+                    payload=client.get('/api/config').json()
+                    self.assertEqual(payload['environment']['label'], label)
+                    self.assertTrue(payload['build']['version'])
+                    self.assertEqual(len(payload['build']['source_revision']), 12)
+                    self.assertIn(payload['build']['source_revision'], payload['build']['display'])
+
     def test_config_identifies_actual_mcp_endpoint_and_stdio(self):
         from data_gateway.task_ui import create_task_app
         with tempfile.TemporaryDirectory() as directory:

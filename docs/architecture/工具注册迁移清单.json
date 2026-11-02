@@ -1,0 +1,544 @@
+{
+  "basis": "Existing SERVICE_TOOLS and static direct calls; not a complete dependency contract",
+  "tools": [
+    {
+      "tool": "align_grid_weather_with_metric",
+      "existing_toolsets": [
+        "weather"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "align_object_metrics",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "build_network_model",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "check_data_relation",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "describe_data_table",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "describe_gateway_contract",
+      "existing_toolsets": [],
+      "platform_candidate": true,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "describe_source_table",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "discover_business_services",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "discover_data_capabilities",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "discover_gateway",
+      "existing_toolsets": [],
+      "platform_candidate": true,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "discover_measurement_services",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "discover_metric_sources",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "discover_network_models",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "discover_power_resource_types",
+      "existing_toolsets": [
+        "resources"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "discover_region_scopes",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "execute_data_query",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "execute_readonly_sql",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "find_business_objects",
+      "existing_toolsets": [
+        "objects"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "find_operation_data",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "find_related_objects",
+      "existing_toolsets": [
+        "objects"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "find_transfer_routes",
+      "existing_toolsets": [
+        "corridors"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "find_weather_stations",
+      "existing_toolsets": [
+        "weather"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_business_object",
+      "existing_toolsets": [
+        "objects"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_metric_availability",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_metric_coverage_report",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_network_connectivity",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_network_model_artifact",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_network_model_job",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_network_snapshot",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_network_topology_view",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_operation_series",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_operation_statistics",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_power_resource",
+      "existing_toolsets": [
+        "resources"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_region_members",
+      "existing_toolsets": [
+        "objects"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_section_definition",
+      "existing_toolsets": [
+        "corridors"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "get_transfer_route_paths",
+      "existing_toolsets": [
+        "corridors"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "inspect_network_model",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "list_metric_coverage_index",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "list_object_metrics",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "list_power_resources",
+      "existing_toolsets": [
+        "resources"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "list_region_objects",
+      "existing_toolsets": [
+        "objects"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "list_source_tables",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "locate_network_model_objects",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "open_network_model_view",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "prepare_data_query",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "prepare_readonly_sql",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "profile_data_table",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_database_series",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_distribution_events",
+      "existing_toolsets": [
+        "events"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_grid_weather",
+      "existing_toolsets": [
+        "weather"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_measurement_history",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_object_series",
+      "existing_toolsets": [
+        "operation"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_operation_records",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_source_metadata",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_source_records",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_source_series",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_source_statistics",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "query_transfer_plans",
+      "existing_toolsets": [
+        "forecasts"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "read_network_model_artifact",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "read_network_model_view",
+      "existing_toolsets": [
+        "network_model"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "resolve_region_scope",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "search_data_catalog",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "search_operation_documents",
+      "existing_toolsets": [],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "summarize_distribution_outages",
+      "existing_toolsets": [
+        "events"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    },
+    {
+      "tool": "summarize_region_resources",
+      "existing_toolsets": [
+        "resources"
+      ],
+      "platform_candidate": false,
+      "direct_calls_to_other_tools": [],
+      "dependency_audit_complete": false
+    }
+  ]
+}

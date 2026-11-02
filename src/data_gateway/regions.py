@@ -23,6 +23,11 @@ for key, (name, _) in GROUPS.items():
     ALIASES[name] = key
 
 
+def accepted_scope_values():
+    """Scope ids and aliases this resolver accepts. Grid object names are not included."""
+    return tuple(sorted(set(REGIONS) | set(GROUPS) | set(ALIASES)))
+
+
 def resolve_region_scope(scope):
     if not isinstance(scope, str):
         raise ValueError('scope must be a registered business name or scope_id')
@@ -59,3 +64,10 @@ def discover_region_scopes():
                                          {'code': '1003', 'name': '直调'}],
             'statistical_basis_evidence': 'SG_META_PROPERTY.DATARANGE annotations on designated statistical tables; not a universal field mapping',
             'historical_adjustments': 'Preserve source RUNINDEXRANGE and effective versions; do not infer historical comparability from current membership'}
+
+
+MODEL_SCOPES = ('state_grid', *REGIONS, 'north_three', 'south_three', 'three_hua')
+
+
+def default_selection_profile(scope_id):
+    return 'regional' if scope_id in REGIONS else 'national'

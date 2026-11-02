@@ -78,10 +78,22 @@ public class DamengExport {
       }
     }return "["+String.join(",",rows)+"]";
   }
+  static String projection(Properties cfg,String owner,String table) {
+    String value=cfg.getProperty("columns."+owner+"."+table);
+    if(value==null)return "*";
+    List<String> names=new ArrayList<>();Set<String> seen=new HashSet<>();
+    for(String column:value.split(",",-1)) {
+      if(!column.matches("[A-Za-z_][A-Za-z0-9_]*")||!seen.add(column.toUpperCase(Locale.ROOT)))
+        throw new IllegalArgumentException("Invalid or duplicate projection column");
+      names.add(ident(column));
+    }
+    return String.join(",",names);
+  }
   static void table(Properties cfg,String[] item,Path root,int limit)throws Exception{
     String owner=item[0],name=item[1],key=owner+"."+name;
     if(!owner.matches("[A-Za-z_][A-Za-z0-9_]*")||!name.matches("[A-Za-z_][A-Za-z0-9_]*"))throw new IllegalArgumentException("Invalid identifier");
-    String identity=hashText(cfg.getProperty("source_id")+"|"+cfg.getProperty("url")+"|"+String.join("\t",item)+"|limit="+limit);
+    String selected=projection(cfg,owner,name);
+    String identity=hashText((selected.equals("*")?"":selected+"|")+cfg.getProperty("source_id")+"|"+cfg.getProperty("url")+"|"+String.join("\t",item)+"|limit="+limit);
     Path dir=root.resolve(key),done=dir.resolve("table.json");
     if(Files.exists(done)&&Files.exists(dir.resolve("identity.txt"))&&new String(Files.readAllBytes(dir.resolve("identity.txt")),UTF8).equals(identity)){
       // Resume only completed tables whose every compressed chunk still matches its checksum.
@@ -101,7 +113,7 @@ public class DamengExport {
       String columns=catalog(c,"SELECT COLUMN_NAME,DATA_TYPE,DATA_LENGTH,DATA_PRECISION,DATA_SCALE,NULLABLE,DATA_DEFAULT,COLUMN_ID FROM ALL_TAB_COLUMNS WHERE OWNER=? AND TABLE_NAME=? ORDER BY COLUMN_ID",owner,name);
       String comments=catalog(c,"SELECT COLUMN_NAME,COMMENTS FROM ALL_COL_COMMENTS WHERE OWNER=? AND TABLE_NAME=? AND COMMENTS IS NOT NULL",owner,name);
       String tableComments=catalog(c,"SELECT TABLE_TYPE,COMMENTS FROM ALL_TAB_COMMENTS WHERE OWNER=? AND TABLE_NAME=?",owner,name);
-      String sql="SELECT * FROM "+ident(owner)+"."+ident(name)+(limit>0?" WHERE ROWNUM<="+limit:"");
+      String sql="SELECT "+selected+" FROM "+ident(owner)+"."+ident(name)+(limit>0?" WHERE ROWNUM<="+limit:"");
       try(Statement s=c.createStatement(ResultSet.TYPE_FORWARD_ONLY,ResultSet.CONCUR_READ_ONLY)){
         s.setQueryTimeout(7200);s.setFetchSize(2000);
         try(ResultSet rs=s.executeQuery(sql);Chunks chunks=new Chunks(dir,100000)){
@@ -125,7 +137,7 @@ public class DamengExport {
           try(DirectoryStream<Path> files=Files.newDirectoryStream(dir,"part-*.jsonl.gz")){for(Path file:files)sums.add(hash(file)+"  "+file.getFileName());}
           atomic(dir.resolve("SHA256SUMS"),String.join("\n",sums)+"\n");
           atomic(dir.resolve("identity.txt"),identity);
-          atomic(done,"{\"format_version\":1,\"schema\":"+json(owner)+",\"table\":"+json(name)+",\"scope_decision\":"+json(item.length>2?item[2]:"")+",\"source_id\":"+json(cfg.getProperty("source_id"))+",\"source_expected_rows_metadata\":"+json(item.length>3?item[3]:"")+",\"limit\":"+limit+",\"rows\":"+chunks.rows+",\"uncompressed_bytes\":"+chunks.uncompressed+",\"started_at\":"+json(started)+",\"completed_at\":"+json(Instant.now().toString())+",\"selection_policy\":\"full_selected_table_or_year_named_table\",\"consistency\":\"single_select_per_table_no_global_snapshot_claim\",\"chunks\":["+String.join(",",chunks.records)+"]}");
+          atomic(done,"{\"format_version\":1,\"schema\":"+json(owner)+",\"table\":"+json(name)+",\"scope_decision\":"+json(item.length>2?item[2]:"")+",\"source_id\":"+json(cfg.getProperty("source_id"))+",\"source_expected_rows_metadata\":"+json(item.length>3?item[3]:"")+",\"limit\":"+limit+",\"rows\":"+chunks.rows+",\"uncompressed_bytes\":"+chunks.uncompressed+",\"started_at\":"+json(started)+",\"completed_at\":"+json(Instant.now().toString())+",\"selection_policy\":"+json(selected.equals("*")?"full_selected_table_or_year_named_table":"explicit_business_columns")+",\"projection\":"+json(selected)+",\"consistency\":\"single_select_per_table_no_global_snapshot_claim\",\"chunks\":["+String.join(",",chunks.records)+"]}");
           log("DONE",key,"rows="+chunks.rows+" chunks="+chunks.records.size());
         }
       }finally{c.rollback();}

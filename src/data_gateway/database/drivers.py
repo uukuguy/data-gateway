@@ -1,5 +1,6 @@
 """Database engines: connection, dialect and physical catalog only; no business rules."""
 from contextlib import contextmanager
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -12,6 +13,7 @@ import threading
 import time
 
 from ..measurement import SourceError
+from ..diagnostics import traced_read
 
 
 def quote(name):
@@ -82,6 +84,7 @@ class DBAPISession:
     def __init__(self, connection):
         self.connection = connection
 
+    @traced_read
     def read(self, sql, parameters=(), max_rows=1000):
         if not sql.lstrip().upper().startswith('SELECT '):
             raise ValueError('Only generated SELECT statements are supported')
@@ -99,6 +102,7 @@ class DBAPISession:
 
 class SQLiteDriver:
     name = 'sqlite'
+    temporal_key_limit = 20000
 
     def __init__(self, data_path=None, metadata_path=None, timeout=20):
         self.data_path = Path(data_path).resolve() if data_path else None
@@ -106,6 +110,8 @@ class SQLiteDriver:
         if self.metadata_path is None:
             raise ValueError('SQLite metadata_path or data_path is required')
         self.timeout = timeout
+        self._temporal_keys = OrderedDict()
+        self._temporal_lock = threading.RLock()
 
     def cache_identity(self):
         paths = {str(p): p for p in [self.metadata_path, self.data_path] if p is not None}
@@ -113,17 +119,48 @@ class SQLiteDriver:
             raise SourceError('source_not_connected', 'Configured SQLite file is not available')
         return {name: [p.stat().st_ino, p.stat().st_size, p.stat().st_mtime_ns] for name, p in paths.items()}
 
+    def temporal_candidates(self, table, column, bounds):
+        """Exact native time keys allow an indexed prefilter without changing time semantics."""
+        identity = self.cache_identity()
+        key = (json.dumps(identity, sort_keys=True), table.physical, column)
+        with self._temporal_lock:
+            if key not in self._temporal_keys:
+                with self.session() as session:
+                    rows = session.read('SELECT DISTINCT '+quote(column)+' FROM '+table.physical+
+                        ' ORDER BY '+quote(column)+' LIMIT '+str(self.temporal_key_limit+1),
+                        max_rows=self.temporal_key_limit+1)
+                if identity != self.cache_identity():
+                    raise SourceError('source_changed', 'Source changed while indexing native time keys')
+                values = None
+                if len(rows) <= self.temporal_key_limit:
+                    try:
+                        values = [(row[column], _time_key(str(row[column]))) for row in rows if row[column] is not None]
+                    except (ValueError, TypeError, OverflowError):
+                        pass  # Preserve the original query behavior for unsupported source encodings.
+                self._temporal_keys[key] = values
+                while len(self._temporal_keys) > 8:
+                    self._temporal_keys.popitem(last=False)
+            values = self._temporal_keys[key]
+            self._temporal_keys.move_to_end(key)
+        if values is None:
+            return None
+        left, right = (_time_key(str(value)) for value in bounds)
+        selected = [raw for raw, stamp in values if left <= stamp < right]
+        return selected if len(selected) <= 500 else None
+
     @contextmanager
     def session(self):
-        connection = sqlite3.connect(self.metadata_path.as_uri() + '?mode=ro', uri=True, timeout=self.timeout)
+        from ..execution_budget import checkpoint, remaining_timeout, stop_requested
+        timeout = remaining_timeout(self.timeout)
+        connection = sqlite3.connect(self.metadata_path.as_uri() + '?mode=ro', uri=True, timeout=timeout)
         try:
             if self.data_path and self.data_path != self.metadata_path:
                 connection.execute('ATTACH DATABASE ? AS data', (self.data_path.as_uri() + '?mode=ro',))
             connection.create_collation('DG_TIME', _compare_time)
             connection.create_collation('DG_DECIMAL', lambda a, b: (Decimal(a) > Decimal(b)) - (Decimal(a) < Decimal(b)))
             connection.execute('PRAGMA query_only=ON')
-            deadline = time.monotonic() + self.timeout
-            connection.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
+            deadline = time.monotonic() + timeout
+            connection.set_progress_handler(lambda: int(stop_requested() or time.monotonic() > deadline), 1000)
             has_info = connection.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='_dg_info'").fetchone()
             if has_info:
                 info = dict(connection.execute('SELECT key,value FROM _dg_info'))
@@ -135,6 +172,11 @@ class SQLiteDriver:
                     if data_info.get('state') != 'complete' or data_info.get('snapshot_id') != info.get('snapshot_id') or data_info.get('bundle_id') != info.get('bundle_id'):
                         raise SourceError('snapshot_mismatch', 'Metadata and data must use the same completed snapshot')
             yield DBAPISession(connection)
+        except sqlite3.OperationalError as exc:
+            if getattr(exc,'sqlite_errorcode',None)==sqlite3.SQLITE_INTERRUPT:
+                checkpoint()
+                raise SourceError('query_timeout','Database query exceeded the time budget; inspect prepare_data_query and narrow indexed keys/time range') from exc
+            raise
         finally:
             connection.close()
 
@@ -153,7 +195,40 @@ class SQLiteDriver:
             return [Table('main', r['name'], 'main.' + quote(r['name']), kind=r['type']) for r in rows
                     if not r['name'].startswith(('sqlite_', '_dg_'))]
 
+    def query_plan(self, sql, parameters):
+        if not sql.startswith('SELECT '):raise ValueError('Only generated SELECTs can be explained')
+        with self.session() as session:
+            rows=session.connection.execute('EXPLAIN QUERY PLAN '+sql,tuple(parameters)).fetchall()
+        details=[str(r[3]) for r in rows]
+        scans=[]
+        for detail in details:
+            match=re.match(r'SCAN (?:TABLE )?([a-z][a-z0-9_]*)',detail)
+            if match:scans.append(match.group(1))
+        return {'kind':'sqlite_explain_query_plan','details':details,'full_scan':bool(scans),
+                'scan_aliases':sorted(set(scans)),'temporary_sort':any('TEMP B-TREE' in d for d in details),
+                'uses_index':any('USING' in d and 'INDEX' in d for d in details),
+                'estimated_runtime_seconds':None,'data_query_executed':False}
+
+    def indexes(self, table):
+        database='data' if table.physical.startswith('"data".') else 'main'
+        physical=table.physical.partition('.')[2]
+        output=[]
+        with self.session() as session:
+            for row in session.connection.execute('PRAGMA '+quote(database)+'.index_list('+physical+')').fetchall():
+                columns=[r[2] for r in session.connection.execute('PRAGMA '+quote(database)+'.index_info('+quote(row[1])+')').fetchall()]
+                output.append({'name':row[1],'columns':columns,'unique':bool(row[2]),
+                    'partial':bool(row[4]) if len(row)>4 else None,'evidence':'connected_sqlite_index',
+                    'note':'Column order matters; actual use depends on predicates and collations, inspect prepare_data_query'})
+        return output
+
     def describe(self, table):
+        connected_indexes=self.indexes(table) if table.available else []
+        storage_types={}
+        if table.available:
+            database='data' if table.physical.startswith('"data".') else 'main'
+            physical=table.physical.partition('.')[2]
+            with self.session() as session:
+                storage_types={r[1]:r[2] for r in session.connection.execute('PRAGMA '+quote(database)+'.table_info('+physical+')').fetchall()}
         if table.stored_schema is not None:
             raw = table.stored_schema
             primary = sorted((r for r in raw.get('primary_and_unique_keys', []) if r.get('CONSTRAINT_TYPE') == 'P'), key=lambda r: int(r['POSITION']))
@@ -161,13 +236,18 @@ class SQLiteDriver:
             fields = [_declared_column(declarations[c['name']]) if c['name'] in declarations else
                       dict(name=c['name'], data_type=c['type_name'], precision=c.get('precision'), scale=c.get('scale'))
                       for c in raw['columns']]
-            return {'columns': fields, 'primary_key': [r['COLUMN_NAME'] for r in primary], 'source_schema': raw}
+            encodings={c['name']:c.get('encoding') for c in raw['columns']}
+            for field in fields:
+                field['storage_data_type']=storage_types.get(field['name'])
+                field['source_encoding']=encodings.get(field['name'])
+            return {'columns': fields, 'primary_key': [r['COLUMN_NAME'] for r in primary], 'source_schema': raw,
+                    'connected_indexes':connected_indexes}
         with self.session() as s:
             # PRAGMA identifiers come only from the physical catalog, never request SQL.
             cursor = s.connection.execute('PRAGMA main.table_info(' + quote(table.name) + ')')
             fields = cursor.fetchall()
-            return {'columns': [{'name': r[1], 'data_type': r[2], 'nullable': not bool(r[3])} for r in fields],
-                    'primary_key': [r[1] for r in sorted(fields, key=lambda r: r[5]) if r[5]]}
+            return {'columns': [{'name': r[1], 'data_type': r[2], 'storage_data_type':r[2], 'source_encoding':None,'nullable': not bool(r[3])} for r in fields],
+                    'primary_key': [r[1] for r in sorted(fields, key=lambda r: r[5]) if r[5]],'connected_indexes':connected_indexes}
 
     @staticmethod
     def comparison(column, operator, data_type):
@@ -192,12 +272,14 @@ class JDBCSession:
     def __init__(self, connection, timeout):
         self.connection, self.timeout = connection, timeout
 
+    @traced_read
     def read(self, sql, parameters=(), max_rows=1000):
         if not sql.lstrip().upper().startswith('SELECT '):
             raise ValueError('Only generated SELECT statements are supported')
         statement = self.connection.prepareStatement(sql)
         try:
-            statement.setQueryTimeout(max(1, int(self.timeout)))
+            from ..execution_budget import checkpoint, remaining_timeout
+            statement.setQueryTimeout(max(1, int(remaining_timeout(self.timeout))))
             for i, value in enumerate(parameters, 1):
                 if value is None:
                     statement.setNull(i, 0)
@@ -214,6 +296,7 @@ class JDBCSession:
                 types = [int(meta.getColumnType(i)) for i in range(1, meta.getColumnCount() + 1)]
                 rows = []
                 while result.next():
+                    checkpoint()
                     if len(rows) >= max_rows:
                         raise SourceError('source_response_limit', 'Database row budget exceeded')
                     values = []
@@ -242,6 +325,8 @@ class DamengDriver:
 
     @contextmanager
     def session(self):
+        from ..execution_budget import checkpoint, remaining_timeout
+        checkpoint()
         cfg = json.loads(self.credentials_file.read_text())
         connection = None
         try:
@@ -255,13 +340,16 @@ class DamengDriver:
                     if cfg['server'] not in bypass.split('|'):
                         system.setProperty('socksNonProxyHosts', bypass + '|' + cfg['server'])
                     jpype.JClass('java.lang.Class').forName('dm.jdbc.driver.DmDriver')
+                checkpoint()
                 connection = jpype.JClass('java.sql.DriverManager').getConnection(
                     f"jdbc:dm://{cfg['server']}:{int(cfg['port'])}", cfg['user'], cfg['password'])
+                checkpoint()
                 connection.setAutoCommit(False)
                 yield JDBCSession(connection, self.timeout)
             else:
                 import dmPython
-                connection = dmPython.connect(**cfg, autoCommit=False, connection_timeout=max(1, int(self.timeout)))
+                connection = dmPython.connect(**cfg, autoCommit=False, connection_timeout=max(1, int(remaining_timeout(self.timeout))))
+                checkpoint()
                 yield DBAPISession(connection)
         finally:
             if connection is not None:

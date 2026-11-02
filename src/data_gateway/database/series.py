@@ -62,7 +62,8 @@ def read_series(backend, mapping, object_id, measurement_id, start_time, end_tim
                     raise SourceError('source_timeout', 'Database series query deadline exceeded')
                 try:
                     page = backend.query_records(table.key, columns=columns, filters=filters,
-                                                 limit=backend.max_rows, offset=offset)
+                                                 limit=backend.max_rows, offset=offset,
+                                                 _temporal_index=bool(mapping.value_columns and mapping.bucket_seconds >= 60))
                 except (SourceError, ValueError):
                     raise
                 except Exception as exc:

@@ -17,8 +17,8 @@ const explanations = {
  table:'按业务中文名称检索数据表，查看源定义后选择。',
  left_table:'先选左侧业务表，再选择关联字段。',right_table:'选择右侧业务表；字段名称相同不代表业务关系相同。',
  columns:'先选择表，再勾选需要返回的字段。',left_field:'从左侧表的实际字段选择。',right_field:'从右侧表的实际字段选择。',
- start_time:'按北京时间（UTC+08:00）输入。起点包含在查询范围内；当前快照不一定有近期数据。',
- end_time:'终点不包含在查询范围内。建议先验证短窗口，再逐步扩大。',at_time:'按北京时间选择需要核对的时点；有目录数据不等于有历史状态。',
+ start_time:'只需选择日期，从当天零点开始。留空取已登记数据来源的最早记录；查询预算仍适用。',
+ end_time:'包含所选日期当天；留空使用执行时的当前时间。',at_time:'按北京时间选择需要核对的时点；有目录数据不等于有历史状态。',
  start_year:'可先选指标，页面会使用已发现分区的年度；分区存在不证明记录完整。',end_year:'年度区间包含结束年；一次最多10年。',
  trading_date:'选择计划业务日期，并非计划发布时间；不要假定当前日期有数据。',
  bin_seconds:'时间桶宽度，必须是每项指标原生采样周期的整数倍。例如分钟数据可选300秒。',
@@ -59,6 +59,13 @@ function resolveType(property, schema) {
  const branch=(property.anyOf||[]).find(x=>x.type!=='null');
  return branch ? resolveType(branch,schema) : 'object';
 }
+function dateBound(value,key){
+ if(!value)return undefined;
+ if(value.length!==10)return value+(value.length===16?':00':'')+'+08:00';
+ const start=new Date(value+'T00:00:00+08:00');
+ if(key==='end_time')start.setTime(start.getTime()+86400000);
+ return localTime(start.toISOString()).slice(0,19)+'+08:00';
+}
 class ParameterAssistant {
  constructor(hooks) {
   this.hooks=hooks;this.names=new Map();this.metricOptions=new Map();this.generation=0;
@@ -86,6 +93,7 @@ class ParameterAssistant {
    const encoded=value===undefined?'':json?JSON.stringify(value):String(value);
    return `<input type="hidden" id="${escape(id)}" data-key="${escape(key)}" data-format="${json?'json':'string'}" value="${escape(encoded)}"><div class="chosen-value">${escape(this.label(value))}</div><button type="button" class="pick-button" data-pick="${escape(key)}">${escape(picker.label)}</button>${value!==undefined?` <button type="button" class="link-button" data-clear="${escape(key)}">清除</button>`:''}`;
   }
+  if(['start_time','end_time'].includes(key))return `<input type="date" id="${escape(id)}" data-key="${escape(key)}" data-timezone="shanghai" value="${escape(localTime(value).slice(0,10))}">`;
   if(key.endsWith('_time')) return `<input type="datetime-local" step="1" id="${escape(id)}" data-key="${escape(key)}" data-timezone="shanghai" value="${escape(localTime(value))}">`;
   if(key==='trading_date')return `<input type="date" id="${id}" data-key="${key}" value="${escape(value||'')}">`;
   if(enumeration)return `<select id="${id}" data-key="${key}"><option value="">请选择</option>${enumeration.map(o=>`<option value="${escape(o)}" ${value===o?'selected':''}>${escape(kindLabels[o]||optionLabels[o]||o)}</option>`).join('')}</select>`;
@@ -143,7 +151,7 @@ class ParameterAssistant {
    const key=e.dataset.key,type=resolveType(schema.properties[key],schema),raw=e.value;
    if(raw==='') {if(requireFields&&(schema.required||[]).includes(key))throw Error('请先填写或选择：'+(this.hooks.labels[key]||key));continue;}
    let value;
-   if(e.dataset.timezone)value=raw+(raw.length===16?':00':'')+'+08:00';
+   if(e.dataset.timezone)value=dateBound(raw,key);
    else if(e.dataset.format==='json') {try{value=JSON.parse(raw)}catch{throw Error((this.hooks.labels[key]||key)+'的JSON格式不正确')}}
    else if(e.dataset.format==='string')value=raw;
    else if(type==='boolean')value=raw==='true';
@@ -213,7 +221,7 @@ class ParameterAssistant {
  async pickObject(title,allowed,onChoose) {
   this.show(title,'<p class="muted">正在读取实际业务对象类型…</p>');
   try {
-   const catalog=await this.fetch('discover_business_services',{}), types=catalog.object_types.filter(t=>t.queryable&&(!allowed||allowed.includes(t.object_type)));
+   const catalog=await this.fetch('discover_object_catalog',{}), types=catalog.object_types.filter(t=>t.queryable&&(!allowed||allowed.includes(t.object_type)));
    if(!types.length)throw Error('当前数据源没有可查询的相应对象类型。');
    // Type order is presentation only; no object or identity is selected automatically.
    types.sort((a,b)=>(a.object_type==='grid'?-1:b.object_type==='grid'?1:0));
@@ -248,7 +256,7 @@ class ParameterAssistant {
     this.remember(ref,`${object.name} / ${metric.name||metric.measurement_id} / ${option.sample_seconds} 秒`);this.metricOptions.set(JSON.stringify(ref),option);
     if(key==='queries') {
      const entry={metric_ref:ref};
-     if(this.tool()==='align_object_metrics'){const selectSource=()=>this.pickSourceFor(ref,source=>{entry.source_id=source;this.appendQuery(entry)});const args=this.read(false);return args.start_time&&args.end_time?selectSource():this.pickDates(ref,selectSource);}
+     if(this.tool()==='align_object_metrics'){const selectSource=()=>this.pickSourceFor(ref,source=>{entry.source_id=source;this.appendQuery(entry)});const args=this.read(false);return selectSource();}
      return this.appendQuery(entry);
     }
     if(key==='metric_ref') {
@@ -274,7 +282,7 @@ class ParameterAssistant {
    const end=Math.max(...years),start=Math.max(Math.min(...years),end-9);
    const data=await this.fetch('get_metric_availability',{metric_ref:ref,start_year:start,end_year:end});
    const choices=data.years.flatMap(y=>(y.sources||[]).map(s=>({...s,year:y.year})));
-   this.show('选择实际记录窗口',`<p class="picker-note">查询年度 ${start}—${end}。下面是源记录的首末时间，不保证每个采样点有效。选择后先查记录起点的5分钟，再发现实际来源。</p>${choices.map((s,i)=>`<div class="picker-item"><div><strong>${s.year} · 来源 ${escape(s.source_id)}</strong><small>${escape(s.first_record_time)} 至 ${escape(s.last_record_time)}</small><small>${Number(s.record_count).toLocaleString()} 条源记录</small></div><button data-date="${i}">使用起点5分钟</button></div>`).join('')||'<div class="empty">已检查年度没有匹配记录。不要用空结果推断其它年度。</div>'}`);
+   this.show('选择实际记录窗口',`<p class="picker-note">查询年度 ${start}—${end}。下面是源记录的首末时间，不保证每个采样点有效。选择后先查记录起点的5分钟，再发现实际来源。</p>${choices.map((s,i)=>`<div class="picker-item"><div><strong>${s.year} · 来源 ${escape(s.source_id)}</strong><small>${escape(s.first_record_time)} 至 ${escape(s.last_record_time)}</small><small>${Number(s.record_count).toLocaleString()} 条源记录</small></div><button data-date="${i}">使用该日期</button></div>`).join('')||'<div class="empty">已检查年度没有匹配记录。不要用空结果推断其它年度。</div>'}`);
    document.querySelectorAll('[data-date]').forEach(b=>b.onclick=()=>{
     const s=choices[Number(b.dataset.date)],start=localTime(s.first_record_time)+'+08:00',date=new Date(start);
     if(!Number.isFinite(date.getTime()))return this.error(Error('源时间无法解析，请检查原始记录。'));
@@ -285,7 +293,6 @@ class ParameterAssistant {
  async pickSourceFor(ref,onChoose) {
   const args=this.read(false);
   this.show('选择实际数据来源','<p>正在查询指定窗口…</p>');
-  if(!args.start_time||!args.end_time)return this.error(Error('请先设置开始/结束时间，再选择来源。'));
   if(new Date(args.start_time)>=new Date(args.end_time))return this.error(Error('结束时间必须晚于开始时间。'));
   try {
    const data=await this.fetch('discover_metric_sources',{metric_ref:ref,start_time:args.start_time,end_time:args.end_time});
@@ -298,7 +305,7 @@ class ParameterAssistant {
   if(key==='weather_source_id') {
    this.show('选择天气来源','<p>正在查询天气记录…</p>');
    try {
-    if(!args.metric_ref||!args.start_time||!args.end_time)throw Error('请先选择电网指标和时间范围。');
+    if(!args.metric_ref)throw Error('请先选择电网指标。');
     const data=await this.fetch('query_grid_weather',{object_ref:args.metric_ref.object_ref,start_time:args.start_time,end_time:args.end_time,max_records:100});
     const rows=data.records||data.observations||[];const sources=[...new Set(rows.map(r=>r.source_id).filter(Boolean))];
     this.show('选择天气来源',sources.map((source,i)=>`<div class="picker-item"><strong>${escape(source)}</strong><button data-weather="${i}">选择此来源</button></div>`).join('')||'<div class="empty">当前返回记录中没有天气来源。可缩短或调整窗口。</div>');
@@ -306,7 +313,7 @@ class ParameterAssistant {
    }catch(e){this.error(e)}
    return;
   }
-  if(!args.metric_ref)return this.show('先选择指标','<div class="notice">请先选择对象和指标，然后设置时间范围，再发现来源。</div>');
+  if(!args.metric_ref)return this.show('先选择指标','<div class="notice">请先选择对象和指标，再发现来源。日期可留空。</div>');
   return this.pickSourceFor(args.metric_ref,source=>this.choose(key,source));
  }
  async pickScope() {
@@ -315,7 +322,42 @@ class ParameterAssistant {
    const data=await this.fetch('discover_region_scopes',{}),scopes=[...data.regions,...data.groups];
    this.show('选择业务区域',`<p class="picker-note">这些名称来自网关已确认的区域规则。经营区作为范围不等于统计口径。</p>${scopes.map((s,i)=>`<button class="scope-choice" data-scope="${i}">${escape(s.name)}<small>${escape(s.members.map(m=>m.name).join('、'))}</small></button>`).join('')}${this.tool()!=='resolve_region_scope'?'<button id="scope-object">选择省/地级电网 →</button>':''}`);
    document.querySelectorAll('[data-scope]').forEach(b=>b.onclick=()=>this.choose('scope',scopes[Number(b.dataset.scope)].scope_id,scopes[Number(b.dataset.scope)].name));
-   const button=document.getElementById('scope-object');if(button)button.onclick=()=>this.pickObject('选择范围电网',['grid'],object=>this.choose('scope',object.object_ref,object.name));
+   const button=document.getElementById('scope-object');if(button)button.onclick=()=>this.pickGridScope();
+  }catch(e){this.error(e)}
+ }
+ async pickGridScope() {
+  this.show('选择范围电网','<p>正在读取国网所属目录…</p>');
+  try {
+   const members=[],seen=new Set();let offset=0,scopeRef=null,rootIds=null;
+   while(offset!==null) {
+    const page=await this.fetch('get_region_members',{scope:'state_grid',limit:500,offset,...(scopeRef?{expected_scope_ref:scopeRef}:{})});
+    if(!page.directory_membership_verified)throw Error('当前源尚未验证电网目录归属。');
+    if(scopeRef&&page.scope_ref!==scopeRef)throw Error('目录版本已变化，请重新打开选择器。');
+    scopeRef=page.scope_ref;rootIds=page.root_grid_ids;
+    for(const member of page.members) {
+     if(seen.has(member.object_ref.object_id))throw Error('目录返回重复对象，请重新读取。');
+     seen.add(member.object_ref.object_id);members.push(member);
+    }
+    if(members.length>50000)throw Error('目录超出浏览范围，请使用区域成员查询。');
+    if(page.next_offset!==null&&page.next_offset<=offset)throw Error('目录分页未前进。');
+    offset=page.next_offset;
+   }
+   const byId=new Map(members.map(m=>[m.object_ref.object_id,m])),children=new Map();
+   for(const member of members) {
+    const parent=member.source_parent_id;
+    if(!children.has(parent))children.set(parent,[]);
+    children.get(parent).push(member);
+   }
+   if(rootIds?.length!==1||!byId.has(rootIds[0]))throw Error('国网目录根节点缺失。');
+   const root=rootIds[0];
+   const render=(parentId)=>{
+    const parent=byId.get(parentId),items=children.get(parentId)||[];
+    this.show('选择范围电网',`<p class="picker-note">当前：${escape(parent.name)}。按源目录逐级选择；目录归属不代表模型完整或设备在运。</p>${parentId!==root?'<button id="scope-up">返回上级</button>':''}<div id="grid-scope-results">${items.map((m,i)=>`<div class="picker-item"><div><strong>${escape(m.name||'未命名电网')}</strong><code>${escape(m.object_ref.object_id)}</code></div><button data-grid-select="${i}">选择此范围</button>${children.has(m.object_ref.object_id)?`<button data-grid-down="${i}">查看下级</button>`:''}</div>`).join('')||'<div class="empty">没有下级目录。</div>'}</div>`);
+    const up=document.getElementById('scope-up');if(up)up.onclick=()=>render(parent.source_parent_id);
+    document.querySelectorAll('[data-grid-select]').forEach(b=>b.onclick=()=>{const m=items[Number(b.dataset.gridSelect)];this.choose('scope',m.object_ref,m.name)});
+    document.querySelectorAll('[data-grid-down]').forEach(b=>b.onclick=()=>render(items[Number(b.dataset.gridDown)].object_ref.object_id));
+   };
+   render(root);
   }catch(e){this.error(e)}
  }
  async pickRoute() {
@@ -404,7 +446,7 @@ class ParameterAssistant {
  async pickRelation(key) {
   this.show('选择已登记关系','<p>正在读取业务关系…</p>');
   try {
-   const data=await this.fetch('discover_business_services',{}),args=this.read(false);
+   const data=await this.fetch('discover_object_catalog',{}),args=this.read(false);
    if(key==='source_type'){
     const types=data.object_types.filter(t=>t.queryable&&t.direct_relation_types.length&&(!args.object_ref||!t.direct_relations||t.direct_relations.some(r=>r.target_object_types.includes(args.object_ref.object_type))));
     this.show('选择关系起始类型',types.map((t,i)=>`<button class="scope-choice" data-type="${i}">${escape(t.label)}<small>${escape(t.direct_relation_types.map(r=>relationLabels[r]||r).join('、'))}</small></button>`).join(''));
@@ -439,5 +481,5 @@ class ParameterAssistant {
  }
 }
 globalThis.ParameterAssistant=ParameterAssistant;
-if(typeof module!=='undefined')module.exports={localTime,resolveType};
+if(typeof module!=='undefined')module.exports={localTime,resolveType,dateBound};
 })();

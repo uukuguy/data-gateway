@@ -4,124 +4,74 @@
 
 - Project: 电网智能体数据网关。
 - Current branch: main。
-- Theme-level focus: 通用数据能力经 MCP 接入内网智能体应用。
+- Theme-level focus: 统一数据工具注册、数据源隔离、合成离线研发及迎峰度夏应用验证。
 - Project route: managed
 - Canonical worklist: docs/WORKLIST.md
-- Active work package: P04（优先量测服务完整发现及独立事实扫描；正式capstone验收仍待完成）；P02 complete，P01源CSV目录已接入，单位/生产数据库待补，P03归capstone外部负责；P05双架构容器交付complete
+- Active work package: P07工具集统一注册与应用验收；完整智能体任务、真实团队接入及部署验收仍属未闭环范围。
 
 ## Current Architecture
 
-- 数据库核心：单一 DatabaseBackend + DamengDriver/SQLiteDriver，元数据来源独立配置；共用目录、记录、时序和统计，数据库当前配置41项适用MCP工具（含对象、区域、量测、资源、气象、配网事件、输电计划及断面定义），EPRI服务总线当前配置15项工具。SQLite采用同版metadata.sqlite/data.sqlite，构建与在线读取目录分离；CSV保留兼容。
+- 数据网关向智能体应用提供数据工具；Capstone负责研究任务、工具编排、求解及报告。工具集是工具的内聚组织，不使用“业务包”作为正式组件。
+- `server.py`提供平台入口；`toolset_runtime.py`统一加载和分发；`registration_contract.py`校验契约；`toolset_management.py`管理修订及发布；`registered_contracts.py`从运行注册目录提供自描述。
+- 默认契约共 20 个工具集文件、64 个工具条目，外加 5 个平台接口。主提供方 `grid-default`（显示名电科院达梦数据库）有 14 个工具集、52 个数据工具，缺省开通。扩展提供方 `epri-service-bus`（电科院服务总线）有 6 个工具集、12 个工具，`enabled` 为 false。默认集与扩展集使用同一注册契约。客户端可见目录以 `discover_gateway` 为准。`check_gateway_contract` 只返回本实例的 `instance_id` 和 `contract_updated_at`；该时间只在对外契约变化时更新。
+- 契约以registration_id、工具集id、工具id标识归属。支持完整/部分/批量导入、差异预览、移除确认、不可变修订、回退、反向导出及实例开关。公开工具名称唯一，不覆盖其他提供方的贡献。新导入的工具集默认未开通，不进入可调用目录。
+- 一个实例接纳一家主提供方和零到多个扩展提供方。`PROVIDER_RELATIONS` 中 `grid-default` 的 role 是主，`epri-service-bus` 的 role 是扩展且 `same_data` 为 false。互斥提供方不在同一实例开通。选择策略是 `provider-selection/1`。同一请求优先主提供方的业务工具，不同时调用两边，也不合并结果。
+- 执行绑定为 local、http、mcp。进程内实现目前使用 Python，HTTP 服务语言不限。电科院服务总线走扩展提供方契约，默认关闭，达梦工具不调用它的数据集目录或 CSV 路径。注册传输按连接复用上游 MCP 会话，传输失败重连一次并重新核对契约；发现导入仍是一次性会话。工作台的开通、禁用和已开通工具集的契约更新由收到请求的网关进程立即生效，不必重启。另一进程不会热加载这次变更。MCP 地址可导入整个服务，不要求对方提供工具集划分。未提供或划分不完整时，整个服务作为一个工具集；仅当 data-gateway://toolsets 完整覆盖全部工具时才按其划分。
+- 异步任务、分页和后续读取以当次返回的 `data.next_action` 或 `provenance.agent_guidance.next_actions` 为准。任务状态是 preparing、queued、running、succeeded、failed。视图载荷 `state=ready` 是 `gateway-electrical-view/1` 和 `/2` 的终态，读取入口在 `streams` 和 `next_actions`。
+- 每个默认工具集有独立`implementation.py`和`operations.py`及随软件契约。`service.Gateway`保留提供方兼容与共享资源；平台最小上下文是`InstanceContext`。`tool_profiles.py`仅为默认提供方能力要求的兼容入口，不决定整个网关的工具集。
+- 平台独立维护diagnostics约定，零工具集时也可发现。五个平台接口回传关联字段；数据工具集只引用通用约定，不能替换。Capstone需在调用适配层一次实现元数据注入，不能靠自描述自动修改客户端代码。
+- 实例拥有数据源配置与惰性共享适配；独立MCP/API服务拥有自己的数据库连接。实例区分历史、合成和生产环境，不跨环境自动补齐。注册存在、配置就绪、源端连通、数据覆盖分别表达。
+- 数据库公共库提供目录、记录、时序及统计，达梦与本地快照复用适配和工具契约。元数据可独立配置，来源、单位、时间口径及缺口随结果返回。统计统一queries，使用有界按月缓存、显式刷新/绕过及请求预算。
+- 电气模型由结构、参数、准备度、产物映射和异步作业组件组成；源结构、计算输入、demo与实测工况分开。模型捕获和分页绑定版本，事务一致性未自动获得保证；求解和专业结果归应用侧。
+- 合成研发由`scripts/build_synthetic_suite.py`统一生成模型、业务表、元数据和场景；包含省级、区域、经营区及8类专项。合成模型/业务数据不能被描述为真实生产覆盖，SYN扩展表不是生产接口承诺。
+- 离线启动器使用明确合成来源和网络隔离。只放行既有回环TCP响应所需的sendmsg；UDP、外部DNS及非许可新连接仍拒绝。
+- 非root容器镜像支持gateway/client/workbench等角色，依赖及两个模型引擎隔离。数据与凭据外置只读；状态按实例/后端管理。部署包不含真实业务库或私有凭据。
 
-- 业务映射：resource_services/resource_scope提供11类电源与区域清单；source_semantics核准指标单位和方向；transfer_plans提供市场路径成员；database/coverage按来源计算窗口覆盖；observations支持停电重叠。region_inventory提供10类区域设备，RegionMembers支持省/地级源引用；database/availability提供实际年度记录首末；储能单元/线路端点计入六个量测映射族。完成及缺口以docs/业务服务完成情况与缺口.md为准。
+- 数据库工具允许省略时间边界：开始取已登记来源最早记录，结束取执行时当前时间；实际边界随provenance返回。查询预算不变。工作台使用日期控件并按结束当天包含解释，静态脚本带内容版本与no-store。
 
-- 本地capstone服务：离线包部署的data-gateway-capstone项目，宿主18000、capstone_default网络别名capstone-data-gateway:8000；源CSV只读挂载，连接凭据位于被忽略runtime/capstone，状态位于独立命名卷。
+- 断面/路径/厂站连接工具通过provenance.result_assessment分开执行状态与数据发现；工作台已知完整读取显示执行成功，保留原partial/gaps。未知及执行错误不提升，异常根因不自动归为源数据。
 
-- 容器：同一非root镜像支持gateway/scan/check/client/workbench角色；Linux amd64/arm64各自镜像归档组成离线包，Compose共享外置配置和状态卷。源数据与密钥不进入镜像；工作台为可选本机入口，正式应用仍由capstone负责。
+## Runtime Boundaries
 
-- 数据侧：按自身权责、数据域和既有服务维护数据及权威口径。
-- 网关：语义数据服务与通用统计，底层统一量测历史访问；完整覆盖两份总体情况的数据需求，缺数据按契约返回。
-- 应用侧：capstone项目负责正式专题需求、跨源组合、智能体编排和业务报告；本仓库只提供测试驱动。
-- 迎峰度夏是应用侧验证场景；专题规则和工具不进入网关。
-- 实现语言：用户指定缺省 Python，后续考虑 Java。
-- 模块化Python实现：源CSV元数据目录与配置语义目录 → 十二项MCP工具 → 统一量测访问/本地来源；统计分段计算，不沿用展示抽样。
-- MCP支持stdio和Streamable HTTP；统计统一queries列表，分组同时输出多统计量及summary，时序只提供原始序列。
-- 原始取数直接访问源服务，不缓存量测；元数据采用可刷新快照。统计缓存默认SQLite持久化、默认保留1年，按数据映射/口径/版本与自然月区分，保存原始采样及已读区间，跨统计参数和重叠窗口复用，有界LRU、可配置保留期、刷新/绕过及并发合并；真实研发网量测链路已有历史证据。未知含义及单位保留partial，非量测远端未接入。
-- 容器和一次设备接口共用量测适配；CSV字典批量导入以template_ref继承语义路由，metadata_source保留核准出处。
-- 覆盖扫描可指定部署配置，区分目录映射与真实业务验证；不因导入字典自动提升环境状态。
-- 验证客户端：问题与任务预设驱动真实模型，通过标准MCP自主发现、取数、引用计算并生成HTML/Markdown；生产专题链路仍属capstone。
-- 原生源访问记录本次适配器尝试/成功/失败次数；目录快照、仅缓存、成功空记录与源请求失败分开呈现，不作为全局连通判断。
-- 服务原生层：读取扫描登记的量测提供者类型化方法、DTO与约束；准确源编码可调用原始量测及源预计算特征，无需CSV或语义引用绑定。秒级与特征字段原样保留，不缓存/重采样。
-- 独立扫描：scripts/scan_data_services.py按配置从真实提供者原子发布服务发现目录、刷新元数据；运行网关自动加载，初始未扫描为0服务。--check-only保留只检查。分别采集直接提供者、实际stdio/HTTP MCP与配置元数据快照，对齐方法、DTO、调用契约和目录哈希；可选样本与目录/能力事实分开记录。
-- 工作台支持本机网页、CLI、要求覆盖及草稿导出；人工经标准MCP发现/按schema调用，查看数据质量、导出请求、下载证据并记录验收。模型运行支持进度、取消、历史恢复与重复启动隔离。
-- 交付检查覆盖引用、格式、章节与结构化字数，不等于完整业务事实审稿。
-- 四层链路：业务问句 → 应用组合逻辑 → 网关数据语义 → 数据侧服务。研发网数据不全独立记录。
+- 本机联调：18001 / 18787，Capstone 使用的入口，实例 `3db5bb96-2c27-4d97-8584-346bc4a18656`。保留实例身份和连接令牌。不把联调当作实验场。
+- 本机研发：18003 / 18789，实例 `9afa2e62-3914-47a9-aa71-c6e13be743d9`。网关验证入口。保留实例身份、认证和数据源配置。
+- 常用合成：18005 / 18791，实例 `a81a7876-4cf4-4021-b159-2b1177a73901`。数据是虚构电网。不改成北京电网，不更换令牌，未经授权不重建研究夹具。
+- 隔离注册范例：18007 / 18793，数据方MCP18009、API18019；与现用应用入口分开。
+- 临时离线安装及研究测试实例按需运行，结束后关闭，保留验证材料。
+- 研发服务器内网联调：192.168.72.63:18001 / 18787。已部署 `0.1.0-20261101-3ea82196`；55工具/19工具集，达梦后端；部署记录 `runtime/releases/rd-deployment-20261101/deployment-status.json`。旧版及状态备份保留。
+- 真实业务内容及详细诊断留内网，不传本机或外网模型。历史快照留存路径不代表允许读取或外发；离线测试使用生成的合成数据。
 
 ## Open Problems
 
-- 研发网连通依赖运行环境；历史真实样本与缓存复用已有MCP证据，当前源访问以实际请求核对。
-- 已收到 data/epri_data 的量测接口、调用代码和历史结果；正式总线 SDK 依赖不完整。
-- 数据侧长期维护团队、内网部署与客户端支持情况尚不明确。
-- 源CSV已确认北京电网及电网发电有功等名称，工作台保留源字段，不将业务分类强加在网关。单位、数据源机构及生产元数据DB连接仍待补齐；历史样本不能证明2026年窗口可用。
+- 全量回归641项中22失败17出错，待逐项归因；部署里程碑不等于全量测试通过。
+
+- 完整Capstone研究任务与应用侧任务关联元数据尚未联合验收。
+- 电科院真实MCP、华东生产服务总线接入尚未验收。电科院内部数据库不是共享资源。
+- 服务总线内网接入研发程序需仅使用dsv4flash；与实际生产调用适配分开，尚未实施。
+- 真实模型数据覆盖、完整计算工况及源事务一致性不能由合成验收替代。
 
 ## Key Files
 
-- docs/本地capstone网关部署.md：已运行网关的接入地址与运维入口。
-
-- Dockerfile、.dockerignore：多架构镜像及受限构建上下文。
-- deploy/compose.yaml、deploy/config/、deploy/README.md：部署角色、外置配置和操作说明。
-- scripts/build_container_package.py、deploy/install.sh：双架构归档及离线包导入。
-- scripts/validate_containers.py、validate_offline_package.py：运行与实际交付包验证。
-- src/data_gateway/container_cli.py：镜像多角色启动入口。
-
-- Makefile：默认HTTP及独立stdio数据服务扫描入口，可覆盖扫描配置。
-
-- src/data_gateway/service_manifest.py：扫描目录的源身份校验、原子发布和请求时读取。
-- scripts/validate_service_discovery_sync.py：独立HTTP进程0服务到自动同步的真实源重放。
-- src/data_gateway/measurement_api.py：完整原生能力发现与有界源查询。
-- scripts/scan_data_services.py、src/data_gateway/service_scan.py：独立事实扫描入口与差异计算。
-- config/scans/epri.json、epri-http.json：stdio及实际HTTP扫描配置。
-- docs/数据服务扫描与MCP发现.md：扫描操作与应用侧完整发现/调用契约。
-- docs/superpowers/plans/2026-10-23-measurement-discovery.md：本切片设计与验收范围。
-
-- docs/数据网关总体设计与推进思路.md：总体方案和职责边界。
-- docs/迎峰度夏总体运行分析最小贯通方案.md：应用场景及联合验收。
-- docs/数据服务接入清单.md：现有服务资料收集模板。
-- docs/WORKLIST.md：唯一工作包清单。
-- docs/MCP数据服务语义与接口契约.md：当前完整范围和接口契约设计依据。
-- config/coverage/summer.json：覆盖评估唯一维护源。
-- scripts/scan_coverage.py：离线扫描及Markdown/JSON生成。
-- docs/coverage/README.md：更新流程及评价边界。
-- docs/迎峰度夏业务问句与数据接口覆盖分析.md：需求覆盖和当前接口设计讨论依据。
-- docs/status/INDEX.md：状态文件索引。
-- docs/status/DECISIONS.md：已确认边界及待定选型。
-- docs/status/JOURNAL.md：事件记录。
-- docs/status/RESUME-NEXT-SESSION.md：用户确认的会话交接。
-- docs/2026年迎峰度夏电力保供总结报告.pdf：第一部分参考。
-- docs/2024年迎峰度夏期间电网运行总结.pdf：第一部分参考。
-- data/epri_data/：本地忽略目录，含服务文档、诊断客户端、JAR 和同事联调记录。
-- pyproject.toml、uv.lock：Python3.12+、MCP1.x与Pydantic，锁定可安装依赖。
-- src/data_gateway/：契约、目录、统一量测适配、统计、语义服务与MCP入口。
-- config/gateway.example.json、gateway.epri.json：语义模板及研发网配置。
-- examples/synthetic/：明确标识的合成数据与配置。
-- src/data_gateway/client.py、agent_runner.py、agent_documents.py、task_requirements.py、task_ui.py：自主验证客户端及工作台。
-- docs/任务要求入口与自主验证客户端设计.md：任务要求与模型循环设计。
-- docs/validation/自主客户端验收.md：实际模型运行、边界与验证记录。
-- README.md：启动、接入、工具和验证说明。
-- scripts/start_workbench.sh、docs/MCP工作台人工验收.md：真实源人工工作台启动与用户操作。
-- src/data_gateway/workbench.py：标准MCP人工发现、参数验证和调用证据。
-- docs/validation/online-workbench-2026-10-22/report.md：真实源/模型/人工验证证据。
-- src/data_gateway/cache.py与monthly_cache.py：SQLite持久化、有界LRU、按月区间补取、可配置保留期及并发补取协调。
-- docs/全国用电分析数据能力实现方案.md：统计请求与缓存设计。
-- docs/网关联调与capstone接入.md：测试驱动和本机HTTP接入。
-- examples/validation/：合成、全国需求缺口及真实样本请求场景。
-- docs/api/mcp-tools.json：实际工具schema。
-- docs/evidence/2026-10-21-epri-mcp.json：真实MCP联调结果。
-- tests/：统计边界、源协议、MCP stdio/HTTP、字典导入和覆盖扫描测试（纳入Git）。
-- src/data_gateway/metadata.py：CSV字典导出、批次验证和原子导入。
-- docs/元数据接入与设备量测.md：数据侧填写、网关导入、部署扫描及设备路径说明。
-- config/metadata/：数据侧字典表头及待填写的当前目录。
-- docs/evidence/2026-10-21-epri-device-mcp.json：设备服务的真实空数据响应。
-- docs/evidence/2026-10-21-service-inventory.json：服务目录与提供者登记快照。
-- CLAUDE.md、MEMORY.md：当前仓库不存在，不假定自动加载。
+- `docs/architecture/工具集契约与发布设计.md`、`数据网关架构设计.md`：现行架构依据。
+- `src/data_gateway/assets/toolsets/registration.schema.json`：统一注册机器契约。
+- `src/data_gateway/assets/toolsets/defaults/`、`default_toolsets/`：默认契约及内聚实现。
+- `src/data_gateway/platform_contracts.py`、`assets/platform/concepts.json`：平台通用约定。
+- `src/data_gateway/gateway_contracts.py`：`PROVIDER_RELATIONS` 与工具选择层级。
+- `src/data_gateway/contract_publication.py`：对外契约指纹和 `contract_updated_at`。只在说明、Schema、提供方选择或运行规则变化时更新。
+- `src/data_gateway/instance_context.py`、`instance_data_sources.py`：实例资源和数据源配置边界。
+- `examples/table-data-provider/README.md`：可独立运行的三种接入范例。
+- `scripts/validate_capstone_local_architecture.py`：真实客户端本地验收。
+- `docs/validation/2026-10-29-registration-architecture.md`：新架构验收范围及证据。
+- `docs/Capstone任务执行链诊断接入要求.md`：应用侧一次性协议适配要求。
+- `docs/研发联调与离线验收环境.md`、`runtime/connections/`：实例分工及受限连接文件。
+- `docs/WORKLIST.md`：唯一工作包清单。
+- `docs/releases/2026-11-02-intranet-integration.md`：内网部署里程碑、源码指纹及全量回归边界。
+- `docs/status/INDEX.md`、`DECISIONS.md`、`JOURNAL.md`、`RESUME-NEXT-SESSION.md`：索引、决策、事件和交接。
+- `CLAUDE.md`、`MEMORY.md`：当前仓库无这两个文件，不假定自动加载。
 
 ## Resume Instructions
 
-1. 先读 INDEX，再读本文件、RESUME 和 JOURNAL 最近记录。
-2. 读 WORKLIST 的活动包，按需读设计和数据服务清单。
-3. 检查 git status --short 与 git log --oneline -5。
-4. 保留用户已有修改，不把未确认建议当作决策。
-
-### 达梦客户端运行环境
-
-Linux 镜像通过锁定的 dameng extra 提供 dmPython/DPI，macOS 开发环境通过官方 JDBC 与 JayDeBeApi 调试。`make dameng-check` 使用受保护配置直连数据库，并对 JDBC 目标设置精确 SOCKS 绕过。安装说明：docs/达梦数据库客户端.md。数据库表的 MCP 发布仍需单独适配。
-
-- src/data_gateway/regions.py：版本化国调区域与组合认知，MCP直接发现/解析，不依赖运行时猜测。
-
-语义探索与验证工作台：见[说明](../MCP工作台与自主探索.md)。共享DatabaseBackend；持久化覆盖证据与只读业务库分离。
-
-工作台参数获取由assets/workbench-parameters.js负责：真实对象/指标/区域/表字段/来源选择、上海时区日期、依赖失效清理；原生动态DTO保留高级模式。
-
-部署默认Streamable HTTP并监听网络接口；scripts/serve_network.py监督网关与HTTP工作台。stdio仅显式研发；对外PUBLIC_URL与内部MCP URL分开，令牌只在服务端和受限连接文件中。
-
-MCP发布统一由tool_profiles.py决定，能力说明与实际清单一致；总线原生入口、数据库映射/记录、元数据-only、预登记数据目录各有配置条件。数据行覆盖/源端连通性仍由查询核验。
+1. 先读INDEX，再读本文件、RESUME及JOURNAL最新记录。
+2. 按WORKLIST活动包恢复，当前发布状态以RESUME及机器回执为准。
+3. 检查git status和最近提交；保留工作区已有修改，禁止整体提交或回退。
+4. 不输出凭据、不读取真实业务基线，不把接口测试称为完整智能体或真实源验收。

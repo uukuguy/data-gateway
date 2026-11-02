@@ -1,5 +1,18 @@
 # 本地capstone数据网关
 
+## 当前开发联调连接（2026-10-26）
+
+网关以源码独立运行，应用只使用远程MCP，不依赖应用容器网络。
+
+- 开发MCP：`http://192.168.8.3:18001/mcp`；工作台：`http://192.168.8.3:18787`。
+- 通用连接文件：`runtime/data-gateway-mcp-connection.json`；显式开发文件：`runtime/data-gateway-dev-mcp-connection.json`。
+- 原交付入口`runtime/capstone/capstone-mcp-connection.json`同步指向开发地址。以上均含认证，权限0600；应用自行加载，不修改应用项目。
+- 源码入口：`.venv/bin/python scripts/serve_network.py --config config/gateway.database.sqlite.json --public-host 192.168.8.3`；当前由后台supervisor运行，状态及日志在`runtime/network-gateway/`。已验证双端点健康、认证MCP初始化及50工具发现。
+- 修改Python源码后需重启开发服务，无需构建离线包；启动器不提供自动热重载。主机IP变化后需更新发布地址与交付JSON。
+- 离线部署单独保留18002/18788，连接文件`runtime/data-gateway-offline-mcp-connection.json`。它不是默认开发联调入口。
+
+## 旧版部署（保留，非当前连接文件目标）
+
 运行目录：/Users/sujiangwen/sandbox/LLM/speechless.ai/SGAI/data-gateway/runtime/capstone/data-gateway-0.1.0
 
 - capstone容器地址：`http://capstone-data-gateway:8000/mcp`，Streamable HTTP。

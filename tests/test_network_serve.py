@@ -26,5 +26,8 @@ class NetworkServeTests(unittest.TestCase):
 
     def test_public_host_validation(self):
         self.assertEqual(advertised_url('gateway.example',8000),'http://gateway.example:8000/mcp')
+        self.assertEqual(advertised_url('127.0.0.1',18001),'http://127.0.0.1:18001/mcp')
+        self.assertEqual(advertised_url('localhost',18001),'http://localhost:18001/mcp')
+        self.assertEqual(advertised_url('host.docker.internal',18001),'http://host.docker.internal:18001/mcp')
         for host in ['0.0.0.0','http://x/mcp','x/path','x\nBad: header']:
             with self.assertRaises(ValueError):advertised_url(host,8000)

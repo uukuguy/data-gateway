@@ -1,9 +1,14 @@
 x-common: &common
   image: ${DATA_GATEWAY_IMAGE:-data-gateway:0.1.0}
   pull_policy: never
+  platform: ${DATA_GATEWAY_PLATFORM:-}
   init: true
   environment: &environment
+    DATA_GATEWAY_STATE_DIR: /var/lib/data-gateway
+    DATA_GATEWAY_RELEASE: ${DATA_GATEWAY_RELEASE:-}
+    DATA_GATEWAY_ENVIRONMENT: ${DATA_GATEWAY_ENVIRONMENT:-offline_install}
     DATA_GATEWAY_TOKEN: ${DATA_GATEWAY_TOKEN:?Set DATA_GATEWAY_TOKEN in .env}
+    DATA_GATEWAY_MANAGEMENT_TOKEN: ${DATA_GATEWAY_MANAGEMENT_TOKEN:-}
     DATA_GATEWAY_ALLOWED_HOSTS: ${DATA_GATEWAY_ALLOWED_HOSTS:-gateway:8000}
     DATA_GATEWAY_MCP_URL: http://gateway:8000/mcp
     DATA_GATEWAY_PUBLIC_URL: ${DATA_GATEWAY_PUBLIC_URL:-}
@@ -11,6 +16,7 @@ x-common: &common
   volumes:
     - ./config:/etc/data-gateway:ro
     - gateway-state:/var/lib/data-gateway
+    - gateway-models:/var/lib/data-gateway/network-models
   security_opt:
     - no-new-privileges:true
   cap_drop:
@@ -58,4 +64,7 @@ services:
       retries: 3
 
 volumes:
+  gateway-models:
+    name: ${DATA_GATEWAY_MODEL_VOLUME:-data-gateway-models}
   gateway-state:
+    name: ${DATA_GATEWAY_STATE_VOLUME:-data-gateway-state}

@@ -16,9 +16,12 @@ class ObservationTests(unittest.TestCase):
         with sqlite3.connect(path) as c:
             c.executescript('''
             CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY,NAME TEXT);
-            INSERT INTO SG_CON_PWRGRID_B VALUES('g','测试');
-            CREATE TABLE SG_CON_PWRGRID_H_WEATHERLIVE_2025(ID TEXT,DATASOURCE_ID TEXT,DATE_TIME TIMESTAMP,TEMPERATURE TEXT,HUMIDITY TEXT,PRIMARY KEY(ID,DATASOURCE_ID,DATE_TIME));
-            INSERT INTO SG_CON_PWRGRID_H_WEATHERLIVE_2025 VALUES('g','a','2025-12-31 23:59:00','0',NULL),('g','b','2025-12-31 23:59:00','2','73');
+            INSERT INTO SG_CON_PWRGRID_B VALUES('g','测试'),('h','邻网');
+            CREATE TABLE SG_CON_PWRGRID_H_WEATHERLIVE_2025(ID TEXT,DATASOURCE_ID TEXT,DATE_TIME TIMESTAMP,TEMPERATURE TEXT,HUMIDITY TEXT,RAIN TEXT,PRIMARY KEY(ID,DATASOURCE_ID,DATE_TIME));
+            INSERT INTO SG_CON_PWRGRID_H_WEATHERLIVE_2025 VALUES
+             ('g','a','2025-12-31 23:59:00','0',NULL,NULL),('g','b','2025-12-31 23:59:00','2','73','73'),
+             ('g','a','2025-12-31 10:00:00','10',NULL,'1'),('g','a','2025-12-31 11:00:00','20',NULL,NULL),
+             ('g','b','2025-12-31 10:00:00','abc',NULL,'3'),('h','a','2025-12-31 10:00:00','5',NULL,'2');
             CREATE TABLE SG_DEV_DBREAKER_H_SCHANGE_2026(ID TEXT, DATASOURCE_ID TEXT,OCCUR_TIME TIMESTAMP,FEEDER_ID TEXT,STATUS_VALUE TEXT,PRIMARY KEY(ID,DATASOURCE_ID,OCCUR_TIME));
             INSERT INTO SG_DEV_DBREAKER_H_SCHANGE_2026 VALUES('d','a','2026-01-01 00:00:00','f','1002');
             CREATE TABLE SG_CON_CPSMCORRIDOR_B(CORRIDROR_ID TEXT PRIMARY KEY,CORRIDROR_NAME TEXT);
@@ -36,10 +39,35 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(result['observations'][0]['metrics']['temperature']['source_value'],'0')
         self.assertIsNone(result['observations'][0]['metrics']['humidity']['source_value'])
         self.assertEqual(len(result['missing_tables']),1)
-        with self.assertRaises(SourceError):
+        with self.assertRaises(SourceError) as exceeded:
             self.observations.weather(self.ref,'2025-12-31T23:59:00+08:00','2026-01-01T00:01:00+08:00',max_records=1)
+        self.assertEqual(exceeded.exception.reason, 'source_response_limit')
+        self.assertIn('max_records=1', str(exceeded.exception))
+        self.assertIn('1000', str(exceeded.exception))
         with self.assertRaises(ValueError):
             self.observations.weather({**self.ref,'source_instance':'other'},'x','y')
+
+    def test_daily_weather_uses_grid_ids_and_keeps_missing_values(self):
+        other = {**self.ref, 'object_id': 'h'}
+        result = self.observations.summarize_days([self.ref, other], '2025-12-31T00:00:00+08:00', '2026-01-01T00:00:00+08:00')
+        days = {(row['object_id'], row['source_id']): row for row in result['days']}
+        first = days[('g', 'a')]
+        self.assertEqual(first['date'], '2025-12-31')
+        self.assertEqual(first['temperature']['max'], 20)
+        self.assertEqual(first['temperature']['average'], 10)
+        self.assertEqual(first['rainfall']['sum'], 1)
+        self.assertEqual(first['rainfall']['missing_count'], 2)
+        self.assertEqual(days[('g', 'b')]['temperature']['max'], 2)
+        self.assertEqual(days[('g', 'b')]['temperature']['missing_count'], 1)
+        self.assertEqual(days[('g', 'b')]['rainfall']['sum'], 76)
+        self.assertEqual(days[('h', 'a')]['temperature']['average'], 5)
+        self.assertNotIn('prefix', result)
+        self.assertIn('ID prefixes are not regions', result['association'])
+        missing = self.observations.summarize_days([{**self.ref, 'object_id': 'missing'}], '2025-12-31T00:00:00+08:00', '2026-01-01T00:00:00+08:00')
+        self.assertEqual(missing['days'], [])
+        self.assertEqual(missing['gaps'][0]['reason'], 'object_not_found')
+        with self.assertRaises(ValueError):
+            self.observations.summarize_days([{**self.ref, 'object_type': 'plant'}], '2025-12-31T00:00:00+08:00', '2026-01-01T00:00:00+08:00')
 
     def test_events_half_open_window_and_no_state_reconstruction(self):
         result = self.observations.events('breaker_change','2026-01-01T00:00:00+08:00','2026-01-01T00:01:00+08:00',feeder_id='f')

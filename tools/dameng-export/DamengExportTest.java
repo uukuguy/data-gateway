@@ -8,6 +8,16 @@ public class DamengExportTest {
     check(DamengExport.json(null).equals("null"));
     check(DamengExport.json("北京\n\"\\\t\u0000").equals("\"北京\\n\\\"\\\\\\t\\u0000\""));
     check(DamengExport.ident("A\"B").equals("\"A\"\"B\""));
+    Properties cfg=new Properties();
+    check(DamengExport.projection(cfg,"OWNER","TABLE").equals("*"));
+    cfg.setProperty("columns.OWNER.TABLE","ID,NAME,LEVEL");
+    check(DamengExport.projection(cfg,"OWNER","TABLE").equals("\"ID\",\"NAME\",\"LEVEL\""));
+    for(String invalid:new String[]{"", "ID,", "ID,ID", "ID;DELETE", "ID, NAME", "*"}) {
+      cfg.setProperty("columns.OWNER.TABLE",invalid);
+      boolean rejected=false;
+      try {DamengExport.projection(cfg,"OWNER","TABLE");} catch(IllegalArgumentException expected) {rejected=true;}
+      check(rejected);
+    }
     Path dir=Files.createTempDirectory("dm-export-test");
     try (DamengExport.Chunks c=new DamengExport.Chunks(dir, 2)) {
       c.row("[null,\"\",\"001\",\"1234567890.123456789\"]\n");

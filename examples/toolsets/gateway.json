@@ -1,0 +1,8 @@
+{
+  "limits": {
+    "cache_path": null
+  },
+  "toolset_sources": [
+    "text-demo.json"
+  ]
+}

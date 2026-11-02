@@ -70,3 +70,9 @@ class DatabaseBackendTests(unittest.TestCase):
         self.backend.list_tables(refresh=True)
         result=self.backend.query_records('TIMES',filters={'TS':{'op':'range','value':['2025-01-01 00:00:00.000000','2025-01-01 00:00:01']}})
         self.assertEqual([r['ID']for r in result['rows']],['1','2'])
+
+    def test_describe_distinguishes_actual_connected_indexes(self):
+        with sqlite3.connect(self.path) as c:
+            c.execute('CREATE INDEX idx_name ON OBJECTS(NAME,ID)')
+        indexes=self.backend.describe_table('OBJECTS')['connected_indexes']
+        self.assertTrue(any(i['columns']==['NAME','ID'] for i in indexes))

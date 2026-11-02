@@ -6,8 +6,9 @@
     "schemas": [
       "SG_DATACENTER"
     ],
-    "metadata_path": "../runtime/sqlite/full-20261024/metadata.sqlite",
-    "data_path": "../runtime/sqlite/full-20261024/data.sqlite"
+    "metadata_path": "../runtime/sqlite/offline-baseline-20261026/metadata.sqlite",
+    "data_path": "../runtime/sqlite/offline-baseline-20261026/data.sqlite",
+    "snapshot_id": "e92cb861ba0e5f54e6a08b6b5a2452081f9a040b34404f9ad9bdf2008b41f750"
   },
   "database_series": [
     {
@@ -435,5 +436,11 @@
   ],
   "limits": {
     "cache_path": "../.cache/database-sqlite-statistics.sqlite3"
+  },
+  "network_models": {
+    "cache_path": "../runtime/network-models/shared",
+    "cache_dataset_id": "epri-grid",
+    "max_cache_bytes": 32000000000,
+    "rules_path": "business/model-selection.json"
   }
 }

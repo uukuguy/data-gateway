@@ -12,9 +12,9 @@ make database-validate
 uv run --locked python -m data_gateway --config config/gateway.database.sqlite.json --transport stdio
 ```
 
-`sqlite-build` 默认读取 `runtime/exports/dameng-20261023`，输出 `runtime/sqlite/full-20261024`。可覆盖 `SQLITE_EXPORT`、`SQLITE_OUTPUT`、`SQLITE_RESERVE_GIB`。相同命令在中断后按分片账本续建，不重复导入已提交分片。源内容或构建范围改变时必须使用另一输出目录。
+运行及维护读取统一使用 `runtime/sqlite/offline-baseline-20261026`。`sqlite-build` 默认读取 `runtime/exports/dameng-20261023`，输出独立暂存目录 `runtime/sqlite-build/staging`，不得覆盖运行基线。可覆盖 `SQLITE_EXPORT`、`SQLITE_OUTPUT`、`SQLITE_RESERVE_GIB`。相同命令在中断后按分片账本续建，不重复导入已提交分片。源内容或构建范围改变时必须使用另一输出目录。
 
-独立元数据输出默认为 `runtime/sqlite/metadata-20261024`。`database-validate` 默认使用真实导出子集配置进行离线 MCP 重放，只证明该验证窗口，不证明全量年度覆盖。达梦配置为 `config/gateway.database.dameng.json`，凭据文件不进入 Git。
+独立元数据构建输出默认为 `runtime/sqlite-build/metadata-staging`。`database-validate` 默认使用真实导出子集配置进行离线 MCP 重放，只证明该验证窗口，不证明全量年度覆盖。达梦配置为 `config/gateway.database.dameng.json`，凭据文件不进入 Git。
 
 ## 文件和可用性
 
@@ -40,3 +40,5 @@ SQLite 与达梦 JDBC 已真实通过同一 MCP 样本对照，证据在 `valida
 全量导出已在本地校验完成：1047 表、299078399 行、3820 分片、34.06 GB 压缩文件。全量建库完成以输出 manifest 为准；导出完成不等于 SQLite 建库完成。已有 capstone 容器和旧离线包尚未升级到本次数据库后端。
 
 `make sqlite-status` 只读分片账本显示已提交行数、剩余表、文件尺寸和构建进程状态，不扫描业务数据或连接远端。行数导入完成后仍可能需要建索引和完整性检查；最终可用性以 manifest 和 MCP 验收结果为准。
+
+`sqlite-status`默认检查当前基线；`database-validate`默认使用config/gateway.database.sqlite.json并写入runtime/validation/current-sqlite-baseline。旧离线验证容器已移除，配置和数据卷保留，下次按待验包创建。历史full/supplement目录不是运行依赖，manifest内来源路径仅为历史构建证据；目录尚未删除。

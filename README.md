@@ -332,3 +332,11 @@ make container-package
 运行 `make workbench-database` 后打开启动时打印的网络工作台地址（端口18787） ，使用完整本地SQLite验证当前配置发布的MCP工具。支持业务能力、语义目录、结构化查询预检/执行、参数表单、案例复跑及证据下载；不需要模型密钥。详见[工作台与自主探索](docs/MCP工作台与自主探索.md)。旧分析页保留 `/analysis`。
 
 工具按后端配置发布，以discover_data_capabilities的published_tools和实际MCP清单为准。数据库量测使用对象→指标→来源→曲线；总线原生入口只在总线提供者启用时发布。见[后端隔离验收](docs/validation/backend-isolation-2026-10-25/README.md)。
+
+## 电网模型获取
+
+模型MCP工具、双格式下载及数据限制见[电网模型MCP服务](docs/电网模型MCP服务.md)。当前为真实源节点拓扑交付，尚不是完整可计算模型；运行`make network-models-validate`验证七范围双格式获取。
+
+版本化电气结构用`open_network_model_view`/`read_network_model_view`；原生计算包附元素映射，供应用关联分析结果。共同契约见[网关对Capstone的设计与实现回复](docs/superpowers/specs/2026-10-26-purpose-grid-model-capstone-response.md)。绘制电网图、求解和结果叠加由应用负责。
+
+组合电网与分层数据：见[Capstone分层接入契约](docs/superpowers/specs/2026-10-26-capstone-multilevel-grid-integration.md)，10个模型入口，v2显式选择，v1兼容。

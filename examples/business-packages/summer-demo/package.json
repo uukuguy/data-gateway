@@ -1,0 +1,14 @@
+{
+  "format_version": 1,
+  "package_id": "example.summer",
+  "version": "1.0.0",
+  "tools": [{
+    "name": "example_peak_load",
+    "title": "合成峰值负荷",
+    "description": "业务包开发示例，仅返回明确标记的合成负荷值。",
+    "read_only": true,
+    "handler": "handlers/peak.py:query",
+    "input_schema": {"type":"object","properties":{},"additionalProperties":false},
+    "output_schema": {"type":"object"}
+  }]
+}

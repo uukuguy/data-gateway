@@ -169,6 +169,9 @@ def build_snapshot(export_directory, output_directory, groups=None, reserve_byte
                 if lookup:
                     target.execute('CREATE INDEX IF NOT EXISTS ' + quote('idx_' + physical) + ' ON ' + quote(physical) + '(' + ','.join(quote(n) for n in lookup) + ')')
                     target.commit()
+                from .database.access_indexes import ensure_table_access_indexes
+                if ensure_table_access_indexes(target, physical, names):
+                    target.commit()
                 catalog.execute('UPDATE _dg_tables SET imported=1 WHERE source_schema=? AND source_table=?', (item['schema'], item['table']))
                 catalog.commit(); built += 1; total_rows += meta['rows']
             for role, c in connections.items():

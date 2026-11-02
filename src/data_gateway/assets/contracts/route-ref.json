@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "source_instance": {
+      "type": "string",
+      "minLength": 1
+    },
+    "route_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "route_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "source_instance",
+    "route_type",
+    "route_id"
+  ],
+  "additionalProperties": false
+}

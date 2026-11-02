@@ -1,0 +1,49 @@
+{
+  "contract_version": 1,
+  "id": "text_demo",
+  "title": "文本验证",
+  "description": "验证工具注册和调用，不读取数据源。",
+  "provider": "接入示例",
+  "version": "1.0",
+  "tools": [
+    {
+      "name": "echo_text",
+      "description": "返回传入文本，用于验证接入。",
+      "environment_required": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "kind": "local",
+        "target": "demo_tools:echo"
+      }
+    }
+  ]
+}

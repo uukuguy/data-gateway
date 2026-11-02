@@ -3,12 +3,19 @@ FROM ${PYTHON_IMAGE} AS build
 ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
 WORKDIR /opt/data-gateway
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --locked --extra dameng --no-dev --no-install-project
+RUN uv sync --locked --extra dameng --extra models --no-dev --no-install-project
+COPY engines/pypsa/pyproject.toml engines/pypsa/uv.lock ./engines/pypsa/
+RUN uv sync --locked --project engines/pypsa --no-dev
 COPY src ./src
-RUN uv sync --locked --extra dameng --no-dev --no-editable
+RUN uv sync --locked --extra dameng --extra models --no-dev --no-editable
 
 FROM ${PYTHON_IMAGE} AS runtime
+ARG BUILD_FINGERPRINT=unrecorded
+ARG RELEASE_VERSION=development
+LABEL io.data-gateway.source-fingerprint=$BUILD_FINGERPRINT org.opencontainers.image.version=$RELEASE_VERSION
 ENV PATH="/opt/data-gateway/.venv/bin:$PATH" \
+    DATA_GATEWAY_ENGINE_SOURCE_ROOT=/opt/data-gateway/src \
+    DATA_GATEWAY_PYPSA_PYTHON=/opt/data-gateway/engines/pypsa/.venv/bin/python \
     PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     LD_LIBRARY_PATH=/opt/data-gateway/.venv/lib/python3.12/site-packages/dmssl \
     DATA_GATEWAY_CONFIG=/etc/data-gateway/gateway.json \
@@ -20,7 +27,10 @@ RUN groupadd --gid 10001 gateway && useradd --uid 10001 --gid gateway --no-creat
     && mkdir -p /var/lib/data-gateway /etc/data-gateway \
     && chown gateway:gateway /var/lib/data-gateway
 COPY --from=build /opt/data-gateway/.venv ./.venv
+COPY --from=build /opt/data-gateway/src ./src
+COPY --from=build /opt/data-gateway/engines/pypsa/.venv ./engines/pypsa/.venv
 COPY config/task-presets ./config/task-presets
+COPY config/business /etc/data-gateway/business
 COPY deploy/config /etc/data-gateway
 USER 10001:10001
 EXPOSE 8000 8787

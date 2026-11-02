@@ -71,9 +71,9 @@ class ResourceServices:
                 'operating_status_verified': False, 'historical_membership_verified': False,
                 'detail_tool': 'get_power_resource', 'supported_resource_types': list(RESOURCE_TYPES)}
 
-    def summary(self, scope):
+    def summary(self, scope, **arguments):
         from .resource_scope import primary_type_summary
-        return primary_type_summary(self.backend,self.schema,scope)
+        return primary_type_summary(self.backend,self.schema,scope, **arguments)
 
     def get(self, object_ref):
         detail = self.objects.get(object_ref)

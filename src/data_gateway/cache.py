@@ -8,6 +8,8 @@ from pathlib import Path
 import sqlite3
 import threading
 import time
+import weakref
+from .diagnostics import span
 
 
 LOG = logging.getLogger('data_gateway')
@@ -17,9 +19,27 @@ class ResultCache:
     def __init__(self, path=None):
         self.path = Path(path) if path is not None else None
         self.entries = OrderedDict()
-        self.operation_locks = [threading.Lock() for _ in range(64)]
+        self.operation_locks = weakref.WeakValueDictionary()
         self.bytes = 0
         self.lock = threading.Lock()
+
+    def operation_lock(self, identity):
+        # Callers retain a strong reference while waiting or using the lock.
+        with self.lock:
+            lock = self.operation_locks.get(identity)
+            if lock is None:
+                lock = threading.Lock()
+                self.operation_locks[identity] = lock
+            return lock
+
+    @contextmanager
+    def guard(self):
+        with span('cache.lock.wait'):
+            self.lock.acquire()
+        try:
+            yield
+        finally:
+            self.lock.release()
 
     @property
     def storage(self):
@@ -49,7 +69,9 @@ class ResultCache:
             count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(size),0) FROM results').fetchone()
             if count <= entries and size <= max_bytes:
                 break
-            db.execute('DELETE FROM results WHERE key=(SELECT key FROM results ORDER BY accessed, key LIMIT 1)')
+            with span('cache.evict') as details:
+                details['reason'] = 'capacity'
+                db.execute('DELETE FROM results WHERE key=(SELECT key FROM results ORDER BY accessed, key LIMIT 1)')
 
     def _remove(self, key):
         if self.path is not None:
@@ -71,7 +93,8 @@ class ResultCache:
                     self._trim_database(db, now, entries, max_bytes)
                     row = db.execute('SELECT created, ttl, payload FROM results WHERE key=?', (key,)).fetchone()
                     if row:
-                        value = json.loads(row[2])
+                        with span('cache.decode'):
+                            value = json.loads(row[2])
                         db.execute('UPDATE results SET accessed=(SELECT COALESCE(MAX(accessed),0)+1 FROM results) WHERE key=?', (key,))
                         return value, max(0.0, now - row[0]), row[1]
                 return None
@@ -101,7 +124,8 @@ class ResultCache:
             self.entries[key] = (cached[0], ttl, cached[2], cached[3])
 
     def _store(self, key, value, ttl, entries, max_bytes):
-        payload = json.dumps(value, ensure_ascii=False, allow_nan=False)
+        with span('cache.encode'):
+            payload = json.dumps(value, ensure_ascii=False, allow_nan=False)
         size = len(payload.encode('utf-8'))
         if (ttl is not None and ttl <= 0) or size > max_bytes:
             return False

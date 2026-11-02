@@ -19,6 +19,9 @@ dameng = [
     "JayDeBeApi==1.2.3; sys_platform == 'darwin'",
     "JPype1==1.6.0; sys_platform == 'darwin'",
 ]
+models = [
+    "pandapower==3.4.0",
+]
 
 [project.scripts]
 data-gateway = "data_gateway.server:main"
