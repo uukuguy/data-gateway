@@ -21,10 +21,15 @@ class Operations:
 
 
     def list_source_tables(self, refresh=False, schema=None, query='', limit=50, offset=0):
-        access = self._csv_metadata()
-        if access is None:
-            return result('unavailable', gaps=[gap('metadata_not_connected', 'CSV source metadata is not configured')])
-        return access.tables(refresh)
+        if self.catalog.settings.source_metadata is not None:
+            access = self._csv_metadata()
+            if access is None:
+                return result('unavailable', gaps=[gap('metadata_not_connected', 'CSV source metadata is not configured')])
+            return access.tables(refresh)
+        if self.database is not None:
+            from ...database.source_access import DatabaseSourceAccess
+            return DatabaseSourceAccess(self.database).tables(refresh=refresh, schema=schema, query=query, limit=limit, offset=offset)
+        return result('unavailable', gaps=[gap('metadata_not_connected', 'CSV source metadata is not configured')])
 
 
     def query_source_metadata(self, table, query='', filters=None, limit=20, offset=0):
@@ -68,6 +73,10 @@ class Operations:
 
 
     def get_operation_series(self, data_ref, start_time, end_time):
+        bound = self._bound_database(data_ref)
+        if bound is not None:
+            from ...database.access import query_series
+            return query_series(self, bound.database_mapping, bound.object_id, bound.measurement_id, start_time, end_time, bound.source_id)
         start, end = validate_window(start_time, end_time)
         dataset, error = self._dataset(data_ref)
         if error:
@@ -146,6 +155,13 @@ class Operations:
             cached = SourceAccess(config, self.catalog.root)
             self._service_bus_metadata = cached
         return cached
+
+
+    def _bound_database(self, data_ref):
+        dataset = self.catalog.datasets.get(data_ref)
+        if dataset is None or dataset.backend != 'database':
+            return None
+        return dataset
 
 
     def _dataset(self, data_ref):
@@ -231,6 +247,15 @@ class Operations:
 
 
     def _single_statistics(self, query, cache_mode, timeout):
+        bound = self._bound_database(query.data_ref)
+        if bound is not None:
+            from ...database.access import query_series
+            response = query_series(self, bound.database_mapping, bound.object_id, bound.measurement_id,
+                                    query.start_time, query.end_time, bound.source_id, statistics=list(query.statistics),
+                                    resolution=query.resolution, threshold=query.threshold, cache_mode=cache_mode)
+            if isinstance(response.get('data'), list) and response['data']:
+                return response['data'][0]['result']
+            return response
         start, end = validate_window(query.start_time, query.end_time)
         statistics = sorted(set(query.statistics))
         dataset, error = self._dataset(query.data_ref)

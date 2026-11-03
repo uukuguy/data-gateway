@@ -97,7 +97,7 @@ class TableProviderAdmissionTests(unittest.TestCase):
                         self.assertEqual(imported.status_code, 200, imported.text)
                         body = imported.json()
                         self.assertEqual(body['status'], 'imported')
-                        self.assertEqual(body['held_toolsets'], ['table_catalog'])
+                        self.assertEqual(body['held_toolsets'], ['table_catalog', 'table_records'])
                         self.assertNotIn('catalog_list_tables', body['published_tools'])
                         self.assertNotIn(token, json.dumps(body))
                         names = lambda: {tool.name for tool in asyncio.run(server.list_tools())}
@@ -108,6 +108,7 @@ class TableProviderAdmissionTests(unittest.TestCase):
                         opened = client.post('/admin/toolsets', json={'action': 'set_activation', 'toolset_id': 'table_catalog', 'enabled': True})
                         self.assertEqual(opened.status_code, 200, opened.text)
                         self.assertIn('catalog_list_tables', names())
+                        self.assertNotIn('native_records', names())
                         self.assertEqual(id(server), identity)
                         async def call_and_release():
                             response = await server.call_tool('catalog_list_tables', {})
@@ -119,7 +120,8 @@ class TableProviderAdmissionTests(unittest.TestCase):
                         self.assertIn('SYN_GRID', json.dumps(response.structuredContent, ensure_ascii=False))
                         updated = client.post('/admin/toolsets', json={'action': 'import_mcp', 'url': f'http://127.0.0.1:{port}/mcp', 'headers_env': {'Authorization': 'TABLE_MCP_AUTH'}})
                         self.assertEqual(updated.status_code, 200, updated.text)
-                        self.assertEqual(updated.json()['status'], 'updated')
+                        self.assertEqual(updated.json()['status'], 'imported')
+                        self.assertEqual(updated.json()['held_toolsets'], ['table_records'])
                         self.assertIn('catalog_list_tables', names())
                         closed = client.post('/admin/toolsets', json={'action': 'set_activation', 'toolset_id': 'table_catalog', 'enabled': False})
                         self.assertEqual(closed.status_code, 200, closed.text)

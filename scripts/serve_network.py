@@ -13,7 +13,10 @@ import sys
 import time
 
 import httpx
-from service_credentials import management_credential
+if __package__:
+    from .service_credentials import management_credential
+else:
+    from service_credentials import management_credential
 
 
 def advertised_url(host, port):

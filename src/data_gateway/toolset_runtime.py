@@ -17,6 +17,13 @@ from .toolset_registry import ToolDefinition, ToolsetDefinition, ToolsetRegistry
 PLATFORM_NAMES = frozenset({'discover_gateway', 'describe_gateway_contract',
                             'discover_business_services', 'discover_data_capabilities',
                             'check_gateway_contract'})
+# These live in extension toolsets that stay disabled. Publish one only when its
+# capability is configured and neither toolset nor tool policy turned it off.
+CONFIGURED_EXTENSION_TOOLS = frozenset({
+    'find_operation_data', 'get_operation_series', 'get_operation_statistics',
+    'query_operation_records', 'get_network_snapshot', 'search_operation_documents',
+    'discover_measurement_services', 'query_measurement_history',
+    'list_source_tables', 'query_source_metadata', 'query_source_series', 'query_source_statistics'})
 
 
 @dataclass
@@ -300,6 +307,21 @@ class ToolsetRuntime:
             else:
                 self.group_policy[key] = False
         self.states = self.registry.states(toolsets=self.group_policy, tools=tool_policy)
+        selected_toolsets = {**settings.tool_selection.toolsets, **managed_policy.get('toolsets', {})}
+        selected_tools = {**settings.tool_selection.tools, **managed_policy.get('tools', {})}
+        explicit_off_toolsets = {key for key, enabled in selected_toolsets.items() if enabled is False}
+        explicit_off_tools = {key for key, enabled in selected_tools.items() if enabled is False}
+        for tool in self.tools.values():
+            name = tool.definition.name
+            state = self.states.get(tool.definition.tool_id)
+            if name not in CONFIGURED_EXTENSION_TOOLS or state is None:
+                continue
+            if state.get('reason') != 'toolset_disabled' or tool.availability.get('status') != 'configured':
+                continue
+            if (tool.definition.toolset_id in explicit_off_toolsets or tool.definition.tool_id in explicit_off_tools
+                    or name in explicit_off_tools):
+                continue
+            self.states[tool.definition.tool_id] = {'enabled': True, 'reason': None}
         # Store the effective startup policy in the registry snapshot as well.
         snapshot = ToolsetRegistry()
         for group in self.groups.values():
@@ -413,14 +435,19 @@ class ToolsetRuntime:
     def _provider_admitted(self, provider_id):
         if not provider_id:
             return True
+        specific = []
+        only_global = []
         for key, group in self.groups.items():
-            if self.provider_global(key):
-                continue
             if (group.metadata or {}).get('provider_id') != provider_id:
                 continue
-            if self.group_policy.get(key, group.definition.enabled):
-                return True
-        return False
+            enabled = self.group_policy.get(key, group.definition.enabled)
+            if self.provider_global(key):
+                only_global.append(enabled)
+            else:
+                specific.append(enabled)
+        # A provider that also has business toolsets opens its global tools only with one of those.
+        # A registration that is entirely provider_global opens when that toolset itself is enabled.
+        return any(specific) if specific else any(only_global)
 
     def group_enabled(self, key):
         if self.provider_global(key):

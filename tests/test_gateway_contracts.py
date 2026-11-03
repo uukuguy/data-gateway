@@ -23,16 +23,9 @@ class GatewayContractTests(unittest.TestCase):
             self.assertFalse(data['live_data_verified'])
             levels={item['name']:item['selection']['level'] for item in data['tools']}
             self.assertEqual(levels['discover_gateway'],'gateway')
-            self.assertEqual(levels['execute_data_query'],'provider_fallback')
-            self.assertEqual(levels['execute_readonly_sql'],'provider_fallback')
-            self.assertEqual(levels['search_data_catalog'],'provider_global')
-            self.assertEqual(levels['find_business_objects'],'business')
-            provider=next(item for item in data['tool_levels']['providers'] if item['id']=='grid-default')
-            self.assertEqual(provider['preference'], ['business','provider_global','provider_fallback'])
-            self.assertEqual([item['order'] for item in provider['fallback']], [1, 2])
-            described=await self.server.call_tool('describe_gateway_contract',{'tool_name':'execute_data_query'})
-            self.assertEqual(described.structuredContent['data']['selection']['level'],'provider_fallback')
-            self.assertEqual(described.structuredContent['data']['selection']['fallback_order'], 1)
+            for absent in ('execute_data_query','execute_readonly_sql','search_data_catalog','find_business_objects'):
+                self.assertNotIn(absent, tools)
+            self.assertIn('grid-default', [item['id'] for item in data['tool_levels']['providers']])
             for name in tools:
                 r=await self.server.call_tool('describe_gateway_contract',{'tool_name':name})
                 c=r.structuredContent['data']
@@ -44,10 +37,12 @@ class GatewayContractTests(unittest.TestCase):
 
     def test_unconfigured_tool_contract_remains_discoverable(self):
         async def run():
-            r=await self.server.call_tool('describe_gateway_contract',{'tool_name':'execute_readonly_sql'})
-            self.assertFalse(r.isError)
+            names={t.name for t in await self.server.list_tools()}
+            self.assertNotIn('execute_readonly_sql', names)
+            with self.assertRaisesRegex(Exception, 'Unknown or disabled tool'):
+                await self.server.call_tool('describe_gateway_contract', {'tool_name': 'execute_readonly_sql'})
             r=await self.server.call_tool('describe_gateway_contract',{'concept':'tables'})
-            self.assertTrue(any(t=='execute_readonly_sql' for t in r.structuredContent['data']['available_tools']))
+            self.assertNotIn('execute_readonly_sql', r.structuredContent['data']['available_tools'])
         asyncio.run(run())
 
     def test_guide_is_also_available_as_mcp_resource(self):
@@ -77,6 +72,17 @@ class DatabaseContractTests(unittest.TestCase):
             response=await self.server.call_tool('discover_gateway',{})
             data=response.structuredContent['data']
             self.assertEqual({r['name'] for r in data['tools']},set(tools))
+            levels={item['name']:item['selection']['level'] for item in data['tools']}
+            self.assertEqual(levels['execute_data_query'],'provider_fallback')
+            self.assertEqual(levels['execute_readonly_sql'],'provider_fallback')
+            self.assertEqual(levels['search_data_catalog'],'provider_global')
+            self.assertEqual(levels['find_business_objects'],'business')
+            provider=next(item for item in data['tool_levels']['providers'] if item['id']=='grid-default')
+            self.assertEqual(provider['preference'], ['business','provider_global','provider_fallback'])
+            self.assertEqual([item['order'] for item in provider['fallback']], [1, 2])
+            described=await self.server.call_tool('describe_gateway_contract',{'tool_name':'execute_data_query'})
+            self.assertEqual(described.structuredContent['data']['selection']['level'],'provider_fallback')
+            self.assertEqual(described.structuredContent['data']['selection']['fallback_order'], 1)
             for item in data['tools']:
                 r=await self.server.call_tool(**{'name':item['contract']['tool'],'arguments':item['contract']['arguments']})
                 contract=r.structuredContent['data']

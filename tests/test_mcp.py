@@ -26,10 +26,12 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
                 async with ClientSession(reader, writer) as session:
                     await session.initialize()
                     listing = await session.list_tools()
-                    from data_gateway.default_installation import definitions
-                    from data_gateway.toolset_runtime import PLATFORM_NAMES
-                    expected={tool['name'] for group in definitions() for tool in group['tools']} | PLATFORM_NAMES
-                    self.assertEqual({t.name for t in listing.tools},expected)
+                    names = {t.name for t in listing.tools}
+                    for required in ('find_operation_data', 'get_operation_statistics', 'get_operation_series',
+                                     'get_network_snapshot', 'resolve_region_scope', 'discover_gateway'):
+                        self.assertIn(required, names)
+                    for absent in ('execute_readonly_sql', 'search_data_catalog', 'query_object_series', 'list_source_tables'):
+                        self.assertNotIn(absent, names)
                     scope = await session.call_tool('resolve_region_scope', {'scope': '南三区'})
                     self.assertEqual([x['name'] for x in scope.structuredContent['data']['members']], ['华东', '华中', '西南'])
                     for tool in listing.tools:

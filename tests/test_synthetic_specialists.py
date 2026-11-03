@@ -82,7 +82,7 @@ sys.path.insert(0,'scripts')
 from build_synthetic_suite import build
 from synthetic_grid_library import sha
 root=Path(sys.argv[1]);build(root,profile='quick')
-print(json.dumps({str(p.relative_to(root)):sha(p) for p in root.rglob('*') if p.is_file()},sort_keys=True))
+print(json.dumps({str(p.relative_to(root)):sha(p) for p in root.rglob('*') if p.is_file() and not p.name.endswith(('-wal','-shm'))},sort_keys=True))
 """
         with tempfile.TemporaryDirectory() as tmp:
             digests=[]

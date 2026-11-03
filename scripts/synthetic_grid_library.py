@@ -67,8 +67,8 @@ CREATE TABLE SYN_DC_EQUIVALENT(ID TEXT PRIMARY KEY,FROM_GRID TEXT,TO_GRID TEXT,T
                 node=f'{id}:{level}{section}';self.db.execute('INSERT INTO SG_CON_PWRGRID_P_NODE VALUES(?,?)',(node,'synthetic'))
                 self.equipment('SG_DEV_BUSBAR_B',node+':bus',id,code,node)
             switch=f'{id}:{level}:section';self.equipment('SG_DEV_BREAKER_B',switch,id,code,f'{id}:{level}a',f'{id}:{level}b');switches.append(dict(id=switch,closed=True))
-            self.db.execute('INSERT INTO SG_DEV_DIS_B VALUES(?,?,?,?)',(switch+':ds','合成刀闸 '+switch,id,code))
-        self.db.execute('INSERT INTO SG_DEV_GROUNDDIS_B VALUES(?,?,?,?)',(id+':gd','合成接地刀 '+id,id,1008))
+            disconnector=switch+':ds';self.equipment('SG_DEV_DIS_B',disconnector,id,code,f'{id}:{level}a',f'{id}:{level}b');switches.append(dict(id=disconnector,closed=True))
+        ground=id+':gd';self.db.execute('INSERT INTO SG_DEV_GROUNDDIS_B VALUES(?,?,?,?)',(ground,'合成接地刀 '+id,id,1008));switches.append(dict(id=ground,closed=False))
         specs=[('hm',500,220,1003,1005,'ha','ma',600),('ml',220,110,1005,1006,'ma','la',240)] if hub else [('hm',220,110,1005,1006,'ha','ma',180),('ml',110,35,1006,1008,'ma','la',90)]
         for suffix,hv,lv,hcode,lcode,hn,ln,mva in specs:
             tid=f'{id}:t{suffix}';self.equipment('SG_DEV_PWRTRANSFM_B',tid,id,hcode)

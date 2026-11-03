@@ -6,6 +6,7 @@ Line-end and winding series cover equipment at generation stations, where the pl
 """
 import json
 import sqlite3
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / 'runtime/synthetic-grid-library/service-v7/fixture'
@@ -49,7 +50,7 @@ def series(db, table, key_name, pairs, times):
     ensure(db, f'CREATE TABLE IF NOT EXISTS {table}({MEA if key_name=="ID" else LINE_MEA})')
     existing = db.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
     if existing:
-        print(table, 'already', existing)
+        print(table, 'already', existing, file=sys.stderr)
         return
     vals = columns()
     sql = f'INSERT INTO {table}({key_name},MEAS_TYPE,DATASOURCE_ID,CREATE_TIME,{vals}) VALUES (?,?,?,?,' + ','.join('?'*60) + ')'
@@ -64,11 +65,11 @@ def series(db, table, key_name, pairs, times):
                 batch.clear()
         if index and index % 200 == 0:
             db.commit()
-            print(table, index)
+            print(table, index, file=sys.stderr)
     if batch:
         db.executemany(sql, batch)
     db.commit()
-    print(table, 'rows', db.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0])
+    print(table, 'rows', db.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0], file=sys.stderr)
 
 
 def register_metadata(data, meta, names):
@@ -92,10 +93,23 @@ def fill_history(root):
     _fill_history()
 
 
+def _table_exists(data, name):
+    return data.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
+
+
 def _fill_history():
     data = sqlite3.connect(ROOT / 'data.sqlite')
     data.execute('PRAGMA journal_mode=WAL')
     data.execute('PRAGMA synchronous=OFF')
+    # A business-only fixture has grids and generators, not the plant equipment library.
+    required = ('SG_DEV_GENERATOR_B', 'SG_CON_SUBSTATION_B', 'SG_DEV_BREAKER_B', 'SG_DEV_DIS_B',
+                'SG_DEV_GROUNDDIS_B', 'SG_CON_ESUNIT_B', 'SG_DEV_TRANSFMWD_B', 'SG_DEV_ACLINEEND_B',
+                'SG_CON_PWRGRID_H1_MEA_2026')
+    if not all(_table_exists(data, name) for name in required):
+        data.close()
+        return
+    if not _table_exists(data, 'SG_CON_PLANT_B'):
+        data.execute('CREATE TABLE SG_CON_PLANT_B(ID TEXT PRIMARY KEY, NAME TEXT, CONNECTIVE_PG_ID TEXT, PLANT_TYPE INTEGER)')
     cols = [row[1] for row in data.execute('PRAGMA table_info(SG_CON_PLANT_B)')]
     if 'PLANT_TYPE' not in cols:
         data.execute('ALTER TABLE SG_CON_PLANT_B ADD COLUMN PLANT_TYPE INTEGER')
@@ -154,8 +168,8 @@ def _fill_history():
         meta = sqlite3.connect(ROOT / 'metadata.sqlite')
         register_metadata(data, meta, names)
         meta.commit()
-    print('plants', data.execute('SELECT COUNT(*) FROM SG_CON_PLANT_B').fetchone()[0])
-    print('disconnectors', data.execute('SELECT COUNT(*) FROM SG_DEV_DIS_B').fetchone()[0])
+    print('plants', data.execute('SELECT COUNT(*) FROM SG_CON_PLANT_B').fetchone()[0], file=sys.stderr)
+    print('disconnectors', data.execute('SELECT COUNT(*) FROM SG_DEV_DIS_B').fetchone()[0], file=sys.stderr)
     data.close()
 
 

@@ -1,5 +1,6 @@
 """Configuration and common result contracts. All query intervals are [start, end)."""
 from datetime import datetime, timedelta, timezone
+import re
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -169,6 +170,30 @@ class ToolSelection(StrictModel):
     tools: dict[str, StrictBool] = Field(default_factory=dict)
 
 
+class ExternalMCPProvider(StrictModel):
+    """One reviewed native MCP. The adapter module holds the schema fingerprint."""
+    provider_id: str = Field(min_length=1, max_length=128)
+    label: str = Field(min_length=1)
+    endpoint: str = Field(min_length=1)
+    headers_env: dict[str, str] = Field(default_factory=dict)
+    timeout_seconds: float = Field(default=30, gt=0, le=120)
+    source_id: str | None = Field(default=None, min_length=1)
+    adapter: str = Field(min_length=1)
+    origin: Literal['source', 'synthetic'] = 'source'
+
+    @model_validator(mode='after')
+    def explicit_adapter(self):
+        if not re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', self.provider_id):
+            raise ValueError('External MCP provider id is invalid')
+        module, separator, name = self.adapter.partition(':')
+        if not separator or not module or not name or name.startswith('_') or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.]*', module):
+            raise ValueError('external_mcp adapter must be module:function')
+        for header, variable in self.headers_env.items():
+            if not re.fullmatch(r'[A-Za-z0-9-]{1,64}', header) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', variable):
+                raise ValueError('external_mcp credential must name a header and an environment variable')
+        return self
+
+
 from .default_installation import sources as default_toolset_sources, includes_defaults
 
 
@@ -176,6 +201,7 @@ class Settings(StrictModel):
     toolset_sources: list[str] = Field(default_factory=default_toolset_sources)
     data_environment: str | None = None
     tool_connections: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    external_mcp: list[ExternalMCPProvider] = Field(default_factory=list)
     tool_selection: ToolSelection = Field(default_factory=ToolSelection)
     network_models: NetworkModelConfig | None = None
     data_backend: Literal['service_bus', 'database'] = 'service_bus'
@@ -217,6 +243,9 @@ class Settings(StrictModel):
         ids = [d.id for d in self.datasets]
         if len(ids) != len(set(ids)):
             raise ValueError('duplicate data_ref')
+        providers = [item.provider_id for item in self.external_mcp]
+        if len(providers) != len(set(providers)):
+            raise ValueError('Duplicate external MCP provider')
         return self
 
 

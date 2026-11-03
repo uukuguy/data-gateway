@@ -80,6 +80,18 @@ HTTP契约绑定的是固定POST路径，原始JSON参数进入操作，返回�
 
 原生模式要求实现包已在网关运行环境部署，并配置实例数据源。工厂只初始化和绑定处理函数，不应在导入时提交业务任务或修改数据。契约导入不会安装Python包，也不能跨机器调用进程内函数。
 
+## 作为电科院 MCP 的接入范例
+
+数据方要遵守的交接面见[数据方 MCP 交接](../../docs/integration/数据方MCP交接.md)。
+
+工具集导入会把 `catalog_*` 原样登记为网关工具。电科院不需要先把原生工具改成网关名称。同一服务另外发布 `native_records`：输入是 `code`，输出是 `{code, columns, rows, next_offset}`，不是网关的 Result。
+
+网关侧适配在 `src/table_data_provider/binding.py`。它把已有的 `query_source_records` 映到 `native_records`，并保存核对过的 schema 指纹。指纹变更后启动会拒绝绑定，不会自动接受新契约。文本搜索和指定排序不在这个切片里，调用会被拒绝，不会悄悄丢掉。
+
+实例配置见 `gateway-binding.example.json`。`external_mcp` 只写地址、认证变量名和适配模块。认证值放在 `TABLE_MCP_AUTH`，内容是完整的 `Bearer` 头，不写进配置，也不使用网关自己的令牌。网关进程启动时连接并核对指纹，进程退出时关闭连接。网关不打开数据方的数据库。
+
+真实电科院接入沿用这一份形状：换成对方地址、对方认证变量，并按对方字段重写 `to_native` / `to_gateway` 后重新保存指纹。仓库里不填写真实地址或凭据。运行网关时把本示例源码放到 `PYTHONPATH`，适配模块才能被导入。
+
 ## 验证与边界
 
 ```sh

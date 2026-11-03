@@ -1,0 +1,16 @@
+{
+  "limits": {"cache_path": null},
+  "data_environment": "synthetic",
+  "external_mcp": [
+    {
+      "provider_id": "table-data-provider",
+      "label": "数据表服务",
+      "endpoint": "http://127.0.0.1:18009/mcp",
+      "headers_env": {"Authorization": "TABLE_MCP_AUTH"},
+      "timeout_seconds": 30,
+      "source_id": "table-data-provider",
+      "adapter": "table_data_provider.binding:bindings",
+      "origin": "synthetic"
+    }
+  ]
+}

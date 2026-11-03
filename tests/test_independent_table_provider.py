@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'examples/table-data-provider/src'))
-from table_data_provider.partition import TOOLSET
+from table_data_provider.partition import NATIVE, TOOLSET
 from table_data_provider.server import create_server
 
 class IndependentProviderTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class IndependentProviderTests(unittest.TestCase):
    with patch('data_gateway.service.Gateway.from_file',side_effect=AssertionError('gateway bootstrapped')):
     server=create_server(p)
    async def check():
-    self.assertEqual({tool.name for tool in await server.list_tools()},set(TOOLSET['tools']))
+    self.assertEqual({tool.name for tool in await server.list_tools()},set(TOOLSET['tools'])|set(NATIVE['tools']))
     response=await server.call_tool('catalog_read_rows',{'table':'main.SYN_SAMPLE'})
     value=response.structuredContent if hasattr(response,'structuredContent') else response[1]
     self.assertEqual(value['data']['rows'][0]['ID'],'SYN-1')

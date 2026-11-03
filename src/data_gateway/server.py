@@ -297,6 +297,23 @@ class BearerMiddleware:
         await self.app(scope, receive, send)
 
 
+async def _serve_external(gateway, args):
+    """Connect the reviewed MCP before publishing tools, and close it when the process stops."""
+    from .external_mcp import install_external_mcp
+    async with install_external_mcp(gateway):
+        mcp = create_server(gateway, args.host, args.port)
+        if args.export_schema:
+            tools = await mcp.list_tools()
+            args.export_schema.parent.mkdir(parents=True, exist_ok=True)
+            args.export_schema.write_text(json.dumps([t.model_dump(mode='json', exclude_none=True) for t in tools], ensure_ascii=False, indent=2) + '\n')
+            return
+        if args.transport == 'stdio':
+            await mcp.run_stdio_async()
+            return
+        app = BearerMiddleware(mcp.streamable_http_app(), os.getenv('DATA_GATEWAY_TOKEN'), os.getenv('DATA_GATEWAY_MANAGEMENT_TOKEN'))
+        await uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port)).serve()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Semantic grid data MCP gateway')
     parser.add_argument('--config', type=Path, default=Path(os.getenv('DATA_GATEWAY_CONFIG', 'config/gateway.example.json')))
@@ -306,6 +323,12 @@ def main(argv=None):
     parser.add_argument('--export-schema', type=Path)
     args = parser.parse_args(argv)
     gateway = InstanceContext.from_file(args.config)
+    if gateway.catalog.settings.external_mcp:
+        if args.transport != 'stdio' and not args.export_schema and args.host not in {'127.0.0.1', 'localhost', '::1'} and not os.getenv('DATA_GATEWAY_TOKEN'):
+            parser.error('Set DATA_GATEWAY_TOKEN before listening on an external interface')
+        import anyio
+        anyio.run(_serve_external, gateway, args)
+        return
     mcp = create_server(gateway, args.host, args.port)
     if args.export_schema:
         tools = asyncio.run(mcp.list_tools())

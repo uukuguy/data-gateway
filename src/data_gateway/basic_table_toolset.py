@@ -32,9 +32,12 @@ def load(gateway):
         definition = ToolDefinition(name, name, 'basic_tables', method.description,
             method.parameters, method.fn_metadata.output_schema,
             ExecutionBinding('local', name, gateway.catalog.settings.data_environment))
+        availability = profile['tool_availability'][name]
+        if name == 'list_source_tables' and gateway.database is not None and availability.get('status') != 'configured':
+            availability = {'status': 'configured', 'live_data_verified': False}
         tools.append(RegisteredTool(definition, invoke, method.annotations,
             {'usage': '先列出可见表，再读取表结构，最后使用已发现的表引用读取记录；不猜测表名或字段含义。'},
-            profile['tool_availability'][name]))
+            availability))
     return [RegisteredToolset(ToolsetDefinition('basic_tables', TITLE, tuple(t.definition for t in tools)),
                              tools, DESCRIPTION, '基础表访问示例', '1.0')]
 

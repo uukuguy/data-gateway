@@ -99,9 +99,12 @@ class UniformToolsetsTests(unittest.TestCase):
         server = self.server(['python:data_gateway.grid_toolsets:load', self.manifest()])
         async def check():
             names = {t.name for t in await server.list_tools()}
-            self.assertIn('query_object_series', names)
             self.assertIn('echo', names)
-            self.assertEqual(len(names), 68)
+            self.assertIn('discover_data_inventory', names)
+            self.assertIn('resolve_region_scope', names)
+            self.assertNotIn('query_object_series', names)
+            self.assertNotIn('execute_readonly_sql', names)
+            self.assertEqual(len(names), 9)
             response = await server.call_tool('discover_data_capabilities', {})
             self.assertNotIn('database_series', response.structuredContent['data'])
             self.assertIn('discover_data_inventory', names)
@@ -149,9 +152,13 @@ class UniformToolsetsTests(unittest.TestCase):
             Settings.model_validate({'data_environment': 'synthetic', 'database': {'driver': 'sqlite', 'data_path': 'never-opened.db', 'source_id': 'fixture'}})
 
     def test_object_catalog_contains_data_definitions_not_toolset_catalog(self):
+        import sqlite3
         from data_gateway.contracts import result
+        with sqlite3.connect(self.root / 'objects.sqlite') as connection:
+            connection.execute('CREATE TABLE SYN_GRID(ID TEXT PRIMARY KEY, NAME TEXT)')
         path = self.root / 'config.json'
-        path.write_text(json.dumps({'limits': {'cache_path': None}}))
+        path.write_text(json.dumps({'limits': {'cache_path': None}, 'data_backend': 'database',
+            'database': {'driver': 'sqlite', 'source_id': 'fixture', 'data_path': 'objects.sqlite', 'schemas': ['main']}}))
         gateway = Gateway.from_file(path)
         server = create_server(gateway)
         async def check():

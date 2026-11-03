@@ -65,10 +65,10 @@ async def connect_mcp_provider(url, *, headers=None, timeout=30, message_handler
                 try:
                     with anyio.fail_after(remaining_timeout(timeout)):
                         initialized = await session.initialize()
-                    info = initialized.serverInfo
-                    owner.server_info = {'name': info.name if info is not None else '',
-                                         'version': info.version if info is not None else '',
-                                         'instructions': initialized.instructions or ''}
+                    info = getattr(initialized, 'serverInfo', None)
+                    owner.server_info = {'name': getattr(info, 'name', '') or '',
+                                         'version': getattr(info, 'version', '') or '',
+                                         'instructions': getattr(initialized, 'instructions', None) or ''}
                     yield owner
                 finally:
                     owner.close()

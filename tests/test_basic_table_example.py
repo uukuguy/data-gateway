@@ -26,7 +26,7 @@ class BasicTableExampleTests(unittest.TestCase):
     def test_native_registration_runs_real_table_discovery_and_query(self):
         server=create_server(Gateway.from_file(self.path))
         async def check():
-            self.assertEqual(len(await server.list_tools()),7)
+            self.assertEqual(len(await server.list_tools()),8)
             response=await server.call_tool('list_source_tables',{})
             self.assertFalse(response.isError)
             response=await server.call_tool('describe_source_table',{'table':'main.SAMPLE_GRID'})

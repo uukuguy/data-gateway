@@ -191,9 +191,12 @@ class GatewayContracts:
                         if data.get(returned) and expected in props:next_args[expected]=data[returned]
                     add(name,next_args,'next_page; preserve filters and baseline')
             if isinstance(data.get('next_action'),dict):
-                a=data['next_action'];add(a.get('tool'),a.get('arguments',{}),'suggested_by_result')
-                if actions and data.get('poll_after_seconds'):
-                    actions[-1]['not_before_seconds'] = data['poll_after_seconds']
+                a=data['next_action'];hinted=a.get('tool')
+                # A source payload must not promote provider-fallback tools such as execute_readonly_sql.
+                if selection_for(hinted if isinstance(hinted,str) else '').get('level')!='provider_fallback':
+                    add(hinted,a.get('arguments',{}),'suggested_by_result')
+                    if actions and data.get('poll_after_seconds'):
+                        actions[-1]['not_before_seconds'] = data['poll_after_seconds']
             if name=='find_business_objects':
                 for obj in data.get('objects',[])[:8]:
                     if obj.get('object_ref'):

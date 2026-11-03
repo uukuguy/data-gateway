@@ -24,10 +24,13 @@ class SemanticCatalog:
         self.published_tools=None if published_tools is None else set(published_tools)
 
     def _metadata(self, schema, name, filters=None, query=''):
-        target = next((t for t in self.backend._catalog()
-                       if t.schema == schema and t.name == name and t.available), None)
+        catalog = self.backend._catalog()
+        target = next((t for t in catalog if t.schema == schema and t.name == name and t.available), None)
         if target is None:
-            return [], False
+            # No visible metadata table means there are no declarations, not a truncated search.
+            # A listed but unreadable table stays incomplete.
+            present = any(t.schema == schema and t.name == name for t in catalog)
+            return [], not present
         rows = []
         for offset in range(0, 20000, self.backend.max_rows):
             page = self.backend.query_records(target.key, filters=filters, query=query,
