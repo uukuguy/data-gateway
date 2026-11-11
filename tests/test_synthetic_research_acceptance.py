@@ -19,5 +19,8 @@ class ResearchAcceptanceTests(unittest.TestCase):
             self.assertIn(item['status'], {'ok', 'partial'})
             self.assertEqual(item['origin'], 'synthetic')
             self.assertGreater(item['row_count'], 0)
+        series = next(item for item in report['tools'] if item['tool'] == 'query_database_series')
+        self.assertEqual(series['object_id'], 'SYN-PROVINCE-0')
+        self.assertEqual(series['measurement_id'], 'LOAD_MW')
         self.assertIn('metadata.sqlite', report['logical_hashes'])
         self.assertIn('data.sqlite', report['logical_hashes'])

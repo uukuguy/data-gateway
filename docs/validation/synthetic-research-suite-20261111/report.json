@@ -100,7 +100,8 @@
       ],
       "mapping": "grid.minute",
       "object_id": "SYN-PROVINCE-0",
-      "measurement_id": "LOAD_MW"
+      "measurement_id": "LOAD_MW",
+      "source_id": "synthetic:baseline"
     }
   ]
 }

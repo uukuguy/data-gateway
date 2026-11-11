@@ -23,6 +23,7 @@ SEED = 20261028
 ORIGIN = 'synthetic'
 SOURCE_ID = 'synthetic-grid-library-v1'
 MEASUREMENT_CANDIDATE = '21032001'
+FALLBACK_MAPPING_ID = 'grid.minute'
 FALLBACK_OBJECT_ID = 'SYN-PROVINCE-0'
 FALLBACK_MEASUREMENT_ID = 'LOAD_MW'
 FALLBACK_SOURCE_ID = 'synthetic:baseline'
@@ -103,28 +104,6 @@ def published_object_type(mapping):
     return 'grid'
 
 
-def named_measurement(response, attempted):
-    found = []
-
-    def walk(value):
-        if isinstance(value, dict):
-            for key, item in value.items():
-                if key in {'measurement_id', 'measurement', 'MEAS_ID', 'meas_id'} and isinstance(item, str) and item:
-                    found.append(item)
-                else:
-                    walk(item)
-        elif isinstance(value, list):
-            for item in value:
-                walk(item)
-
-    if isinstance(response, dict):
-        walk(response.get('gaps'))
-        data = response.get('data')
-        if isinstance(data, dict):
-            walk(data)
-    return next((item for item in found if item != attempted), None)
-
-
 async def call(manager, name, arguments):
     from mcp.server.fastmcp.exceptions import ToolError
     try:
@@ -150,52 +129,16 @@ def series_arguments(mapping_id, object_id, measurement_id, source_id):
     return arguments
 
 
-async def measurement_from_discovery(manager, object_ref, mapping_id):
-    """Return a measurement discover_metric_sources shows has samples, or none."""
-    offset = 0
-    while offset is not None:
-        listed = await call(manager, 'list_object_metrics', {'object_ref': object_ref, 'limit': 50, 'offset': offset})
-        data = listed.get('data') if isinstance(listed.get('data'), dict) else {}
-        for metric in data.get('metrics') or []:
-            for option in metric.get('query_options') or []:
-                metric_ref = option.get('metric_ref') or {}
-                if metric_ref.get('mapping_id') != mapping_id or not metric_ref.get('measurement_id'):
-                    continue
-                discovered = await call(manager, 'discover_metric_sources', {
-                    'metric_ref': metric_ref, 'start_time': START, 'end_time': END,
-                })
-                sources = []
-                if isinstance(discovered.get('data'), dict):
-                    sources = discovered['data'].get('sources') or []
-                usable = [item for item in sources if isinstance(item, dict) and ((item.get('non_null_records') or 0) > 0 or (item.get('sample_records') or 0) > 0)]
-                if not usable:
-                    continue
-                named = named_measurement(discovered, MEASUREMENT_CANDIDATE) or metric_ref['measurement_id']
-                return named, usable[0].get('source_id')
-        offset = data.get('next_offset') if listed.get('status') in {'ok', 'partial'} else None
-    return None, None
-
-
-async def query_series(manager, mapping_id, object_id, object_ref):
-    measurement_id = MEASUREMENT_CANDIDATE
-    response = await call(manager, 'query_database_series', series_arguments(mapping_id, object_id, measurement_id, None))
+async def query_series(manager, mapping_id, object_id):
+    """Try 21032001 on the selected object, then exactly one synthetic minute call."""
+    response = await call(manager, 'query_database_series', series_arguments(mapping_id, object_id, MEASUREMENT_CANDIDATE, None))
     if accepted('query_database_series', response):
-        return response, object_id, measurement_id
-    # 21032001 gaps on this suite. Keep a sample-backed discovery id; do not replace it with the fallback.
-    replacement, source_id = await measurement_from_discovery(manager, object_ref, mapping_id)
-    if replacement:
-        response = await call(manager, 'query_database_series', series_arguments(mapping_id, object_id, replacement, source_id))
-        return response, object_id, replacement
-    named = named_measurement(response, measurement_id)
-    if named:
-        response = await call(manager, 'query_database_series', series_arguments(mapping_id, object_id, named, None))
-        if accepted('query_database_series', response):
-            return response, object_id, named
-    # Discovery did not name a measurement that has samples. Minute rows are on the synthetic province.
-    object_id = FALLBACK_OBJECT_ID
-    measurement_id = FALLBACK_MEASUREMENT_ID
-    response = await call(manager, 'query_database_series', series_arguments(mapping_id, object_id, measurement_id, FALLBACK_SOURCE_ID))
-    return response, object_id, measurement_id
+        return response, mapping_id, object_id, MEASUREMENT_CANDIDATE, None
+    # 21032001 gaps on this suite. Do not substitute a discovery id or a gap-named id.
+    response = await call(manager, 'query_database_series', series_arguments(
+        FALLBACK_MAPPING_ID, FALLBACK_OBJECT_ID, FALLBACK_MEASUREMENT_ID, FALLBACK_SOURCE_ID,
+    ))
+    return response, FALLBACK_MAPPING_ID, FALLBACK_OBJECT_ID, FALLBACK_MEASUREMENT_ID, FALLBACK_SOURCE_ID
 
 
 async def exercise(directory, series):
@@ -241,12 +184,16 @@ async def exercise(directory, series):
         items.append(summarize('get_business_object', loaded, object_id=object_id))
         records = await call(manager, 'query_source_records', {'table': table}) if table else {'status': 'error', 'data': None, 'gaps': [{'reason': 'not_called', 'message': 'search_data_catalog returned no table'}], 'provenance': {}}
         items.append(summarize('query_source_records', records, table=table))
+        series_mapping, series_source_id = mapping['id'], None
         if object_id and isinstance(object_ref, dict):
-            series_response, series_object_id, measurement_id = await query_series(manager, mapping['id'], object_id, object_ref)
+            series_response, series_mapping, series_object_id, measurement_id, series_source_id = await query_series(manager, mapping['id'], object_id)
         else:
             series_response = {'status': 'error', 'data': None, 'gaps': [{'reason': 'not_called', 'message': 'find_business_objects returned no object id'}], 'provenance': {}}
             series_object_id, measurement_id = object_id, None
-        items.append(summarize('query_database_series', series_response, mapping=mapping['id'], object_id=series_object_id, measurement_id=measurement_id))
+        series_fields = {'mapping': series_mapping, 'object_id': series_object_id, 'measurement_id': measurement_id}
+        if series_source_id:
+            series_fields['source_id'] = series_source_id
+        items.append(summarize('query_database_series', series_response, **series_fields))
     return items
 
 
