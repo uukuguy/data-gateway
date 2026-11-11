@@ -1,27 +1,4 @@
-"""Data operations owned by this toolset."""
-from ...contracts import gap, result
-
-
-
-class Operations:
-    def prepare_readonly_sql(self, sql, tables, parameters=None, max_rows=200):
-        return self._readonly_sql('prepare',sql=sql,tables=tables,parameters=parameters,max_rows=max_rows)
-
-
-    def execute_readonly_sql(self, sql, tables, parameters=None, max_rows=200, expected_query_ref=None):
-        return self._readonly_sql('query',sql=sql,tables=tables,parameters=parameters,max_rows=max_rows,
-            expected_query_ref=expected_query_ref)
-
-
-    def _readonly_sql(self, operation, **arguments):
-        from ...database.readonly_sql import ReadonlySQL
-        from ...database.source_access import DatabaseSourceAccess
-        if self.database is None:
-            return result('unavailable',gaps=[gap('source_not_connected','SQL data access is not configured')])
-        response=DatabaseSourceAccess(self.database).response('readonly_sql_'+operation,
-            getattr(ReadonlySQL(self.database),operation),**arguments)
-        if response['status']=='ok' and response['data'].get('truncated'):
-            response['status']='partial'
-            response['gaps']=[gap('sql_result_truncated','Only a bounded prefix of the submitted SQL result was returned; inspect truncation_reasons')]
-        return response
-
+"""Compatibility alias for the database provider toolset."""
+import sys
+from grid_database.toolsets.readonly_sql import operations as _implementation
+sys.modules[__name__] = _implementation
