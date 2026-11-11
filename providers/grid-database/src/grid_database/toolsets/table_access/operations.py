@@ -5,10 +5,16 @@ from data_gateway.contracts import gap, result
 
 class Operations:
     def describe_source_table(self, table):
-        if self.metadata_database is None:
-            return result('unavailable', gaps=[gap('metadata_not_connected', 'Database metadata is not configured')])
-        self.metadata_database.require_physical_table(table)
-        return self.source_access.response('database_table_schema', self.metadata_database.describe_table, table=table)
+        from data_gateway.instance_data_sources import call_binding_failure, captured_backends
+        from grid_database.database.source_access import DatabaseSourceAccess
+        with captured_backends(self) as held:
+            failure=call_binding_failure(held)
+            if failure is not None:return failure
+            backend=held.metadata
+            if backend is None:
+                return result('unavailable', gaps=[gap('metadata_not_connected', 'Database metadata is not configured')])
+            backend.require_physical_table(table)
+            return DatabaseSourceAccess(backend).response('database_table_schema', backend.describe_table, table=table)
 
 
     def query_source_records(self, table, columns=None, filters=None, query='', order_by=None, limit=20, offset=0):
@@ -46,78 +52,83 @@ class Operations:
 
 
     def discover_data_capabilities(self):
+        from data_gateway.instance_data_sources import call_binding_failure, captured_backends
         from data_gateway.tool_profiles import publication
-        profile=publication(self)
-        from data_gateway.exploration_guidance import guidance
-        cache_on = getattr(self, 'limits', None) is not None and self.limits.cache_path is not None and (self.database or self.metadata_database).driver.name in {'sqlite', 'dameng'}
-        return result('ok', {'autonomous_exploration':guidance(self.database or self.metadata_database,profile['configured_tools'],aggregate_cache=cache_on) if self.database or self.metadata_database else None,
-            'data_backend': self.catalog.settings.data_backend,
-            'providers': self.providers.describe(),
-            'agent_discovery':{'tool':'discover_gateway','arguments':{}},
-            'agent_contract':{'tool':'describe_gateway_contract','arguments':{}},
-            **profile,
-            'database_driver': self.database.driver.name if self.database else None,
-            'metadata_provider': 'database:' + self.metadata_database.driver.name if self.metadata_database else 'not_connected',
-            'metadata_tools': [name for name in ['describe_source_table','search_data_catalog','discover_data_inventory'] if name in profile['configured_tools']],
-            'record_tool': 'query_source_records' if self.database else None,
-            'semantic_exploration_tools': [name for name in ['search_data_catalog','describe_data_table','prepare_data_query','execute_data_query','profile_data_table','check_data_relation','prepare_readonly_sql','execute_readonly_sql'] if name in profile['configured_tools']],
-            'database_series': [m.model_dump(mode='json') for m in self.catalog.settings.database_series] if self.database else [],
-            'database_series_tool': 'query_database_series' if 'query_database_series' in profile['configured_tools'] else None,
-            'series_statistics': ['min','max','mean','count','above_count','above_days'],
-            'live_data_verified': False,
-            'arbitrary_sql':False,'arbitrary_sql_semantics':'Unrestricted DDL/DML is disabled; native read-only SQL availability is in autonomous_exploration.sql_execution',
-            'source_series_requires_explicit_mapping': bool(self.database)})
+        with captured_backends(self) as held:
+            failure=call_binding_failure(held)
+            if failure is not None:return failure
+            database,metadata=held.database,held.metadata
+            profile=publication(self)
+            from data_gateway.exploration_guidance import guidance
+            backend=database or metadata
+            cache_on = getattr(self, 'limits', None) is not None and self.limits.cache_path is not None and backend is not None and backend.driver.name in {'sqlite', 'dameng'}
+            return result('ok', {'autonomous_exploration':guidance(backend,profile['configured_tools'],aggregate_cache=cache_on) if backend else None,
+                'data_backend': self.catalog.settings.data_backend,
+                'providers': self.providers.describe(),
+                'agent_discovery':{'tool':'discover_gateway','arguments':{}},
+                'agent_contract':{'tool':'describe_gateway_contract','arguments':{}},
+                **profile,
+                'database_driver': database.driver.name if database else None,
+                'metadata_provider': 'database:' + metadata.driver.name if metadata else 'not_connected',
+                'metadata_tools': [name for name in ['describe_source_table','search_data_catalog','discover_data_inventory'] if name in profile['configured_tools']],
+                'record_tool': 'query_source_records' if database else None,
+                'semantic_exploration_tools': [name for name in ['search_data_catalog','describe_data_table','prepare_data_query','execute_data_query','profile_data_table','check_data_relation','prepare_readonly_sql','execute_readonly_sql'] if name in profile['configured_tools']],
+                'database_series': [m.model_dump(mode='json') for m in self.catalog.settings.database_series] if database else [],
+                'database_series_tool': 'query_database_series' if 'query_database_series' in profile['configured_tools'] else None,
+                'series_statistics': ['min','max','mean','count','above_count','above_days'],
+                'live_data_verified': False,
+                'arbitrary_sql':False,'arbitrary_sql_semantics':'Unrestricted DDL/DML is disabled; native read-only SQL availability is in autonomous_exploration.sql_execution',
+                'source_series_requires_explicit_mapping': bool(database)})
 
 
     def _exploration(self, operation, **kwargs):
         from grid_database.database.source_access import DatabaseSourceAccess
         from grid_database.database.exploration import Exploration
         from grid_database.domain.semantic_catalog import SemanticCatalog
-        from data_gateway.source_errors import SourceError
-        try:
-            backend = self.database or self.metadata_database
-        except SourceError as error:
-            if error.reason != 'binding_unavailable':
-                raise
-            return result('unavailable', gaps=[gap(error.reason, str(error))])
-        if backend is None:
-            return result('unavailable', gaps=[gap('source_not_connected', 'Database exploration is not configured')])
-        from data_gateway.tool_profiles import publication
-        semantic = SemanticCatalog(backend,self.catalog.settings.database_series,published_tools=publication(self)['configured_tools'])
-        cache_path = None
-        if getattr(self, 'limits', None) is not None and self.limits.cache_path is not None:
-            cache_path = (self.catalog.root / self.limits.cache_path).resolve().with_name('table-aggregates.sqlite3')
-        service = semantic if operation in {'search', 'describe'} else Exploration(backend, cache_path)
-        response = DatabaseSourceAccess(backend).response('semantic_exploration_' + operation, getattr(service, operation), **kwargs)
-        if response['status'] == 'ok':
-            data = response['data']
-            if operation in {'prepare', 'query'}:
-                data['semantic_context'] = []
-                for item in data['tables']:
-                    description = semantic.describe(item['table_ref'])
-                    # Include fields used by the query, including filter and join keys.
-                    request = kwargs['request']
-                    refs = set(request.get('columns', [])) | set(request.get('group_by', []))
-                    refs.update(x['field'] for x in request.get('filters', []))
-                    refs.update(x['field'] for x in request.get('aggregates', []))
-                    for join in request.get('joins', []):
-                        refs.update([join['left'], join['right']])
-                    if not request.get('columns') and not request.get('aggregates'):
-                        refs.update(data['outputs'])
-                    description['columns'] = [c for c in description['columns'] if item['alias']+'.'+c['name'] in refs]
-                    data['semantic_context'].append({'alias':item['alias'], **description})
-            elif operation == 'profile':
-                description = semantic.describe(kwargs['table'])
-                description['columns'] = [c for c in description['columns'] if c['name'].casefold() in {str(x).casefold() for x in kwargs['columns']}]
-                data['semantic_context'] = description
-            elif operation == 'check_relation':
-                data['semantic_context'] = []
-                for side in ['left', 'right']:
-                    description = semantic.describe(kwargs[side+'_table'])
-                    description['columns'] = [c for c in description['columns'] if c['name'].casefold() == kwargs[side+'_field'].casefold()]
-                    data['semantic_context'].append({'side':side, **description})
-            if data.get('truncated') or data.get('metadata_search_complete') is False:
-                response['status'] = 'partial'
-                response['gaps'] = [gap('bounded_exploration', 'Result or metadata search is incomplete; inspect returned scope')]
-        return response
+        from data_gateway.instance_data_sources import call_binding_failure, captured_backends
+        with captured_backends(self) as held:
+            failure=call_binding_failure(held)
+            if failure is not None:return failure
+            backend = held.database or held.metadata
+            if backend is None:
+                return result('unavailable', gaps=[gap('source_not_connected', 'Database exploration is not configured')])
+            from data_gateway.tool_profiles import publication
+            # publication reads the database property; the capture above keeps that on this backend.
+            semantic = SemanticCatalog(backend,self.catalog.settings.database_series,published_tools=publication(self)['configured_tools'])
+            cache_path = None
+            if getattr(self, 'limits', None) is not None and self.limits.cache_path is not None:
+                cache_path = (self.catalog.root / self.limits.cache_path).resolve().with_name('table-aggregates.sqlite3')
+            service = semantic if operation in {'search', 'describe'} else Exploration(backend, cache_path)
+            response = DatabaseSourceAccess(backend).response('semantic_exploration_' + operation, getattr(service, operation), **kwargs)
+            if response['status'] == 'ok':
+                data = response['data']
+                if operation in {'prepare', 'query'}:
+                    data['semantic_context'] = []
+                    for item in data['tables']:
+                        description = semantic.describe(item['table_ref'])
+                        # Include fields used by the query, including filter and join keys.
+                        request = kwargs['request']
+                        refs = set(request.get('columns', [])) | set(request.get('group_by', []))
+                        refs.update(x['field'] for x in request.get('filters', []))
+                        refs.update(x['field'] for x in request.get('aggregates', []))
+                        for join in request.get('joins', []):
+                            refs.update([join['left'], join['right']])
+                        if not request.get('columns') and not request.get('aggregates'):
+                            refs.update(data['outputs'])
+                        description['columns'] = [c for c in description['columns'] if item['alias']+'.'+c['name'] in refs]
+                        data['semantic_context'].append({'alias':item['alias'], **description})
+                elif operation == 'profile':
+                    description = semantic.describe(kwargs['table'])
+                    description['columns'] = [c for c in description['columns'] if c['name'].casefold() in {str(x).casefold() for x in kwargs['columns']}]
+                    data['semantic_context'] = description
+                elif operation == 'check_relation':
+                    data['semantic_context'] = []
+                    for side in ['left', 'right']:
+                        description = semantic.describe(kwargs[side+'_table'])
+                        description['columns'] = [c for c in description['columns'] if c['name'].casefold() == kwargs[side+'_field'].casefold()]
+                        data['semantic_context'].append({'side':side, **description})
+                if data.get('truncated') or data.get('metadata_search_complete') is False:
+                    response['status'] = 'partial'
+                    response['gaps'] = [gap('bounded_exploration', 'Result or metadata search is incomplete; inspect returned scope')]
+            return response
 

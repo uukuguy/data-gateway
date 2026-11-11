@@ -13,6 +13,10 @@ def register_database_provider(registry, backend, config, gateway):
 
     def opened():
         # One call keeps the backend it opened. Do not retarget an access already in flight.
+        from data_gateway.instance_data_sources import pinned_backend
+        pinned, active = pinned_backend(gateway, 'database')
+        if active:
+            return pinned
         sources = getattr(gateway, 'data_sources', None)
         if sources is None:
             return backend

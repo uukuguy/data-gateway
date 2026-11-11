@@ -1,5 +1,81 @@
 """Instance-owned source configuration; adapters are created only when requested."""
+from contextlib import contextmanager
+from contextvars import ContextVar
 from threading import RLock
+
+# One in-flight call keeps the backends it opened. A later call opens the active generation.
+_call_backends=ContextVar('grid_call_backends',default=None)
+
+
+class CapturedBackends:
+    def __init__(self,database,metadata):
+        self.database=database
+        self.metadata=metadata
+
+
+def _read_backend(gateway,name):
+    from .source_errors import SourceError
+    try:
+        return getattr(gateway,name)
+    except SourceError as error:
+        if error.reason!='binding_unavailable':
+            raise
+        return error
+
+
+def capture_call_backends(gateway):
+    """Open database and metadata once. Nested calls on this gateway reuse that pair."""
+    current=_call_backends.get()
+    if current is not None and current[0] is gateway and current[1]>0:
+        _call_backends.set((gateway,current[1]+1,current[2]))
+        return current[2]
+    database=_read_backend(gateway,'database')
+    if isinstance(database,BaseException):
+        return database
+    if gateway.catalog.settings.metadata_database is None:
+        metadata=database
+    else:
+        metadata=_read_backend(gateway,'metadata_database')
+        if isinstance(metadata,BaseException):
+            return metadata
+    binding=CapturedBackends(database,metadata)
+    _call_backends.set((gateway,1,binding))
+    return binding
+
+
+def release_call_backends(gateway):
+    current=_call_backends.get()
+    if current is None or current[0] is not gateway:
+        return
+    if current[1]<=1:
+        _call_backends.set(None)
+        return
+    _call_backends.set((gateway,current[1]-1,current[2]))
+
+
+def pinned_backend(gateway,role):
+    current=_call_backends.get()
+    if current is None or current[0] is not gateway or current[1]<=0:
+        return None,False
+    binding=current[2]
+    return (binding.database if role=='database' else binding.metadata),True
+
+
+def call_binding_failure(held):
+    from .contracts import gap, result
+    from .source_errors import SourceError
+    if isinstance(held,SourceError):
+        return result('unavailable',gaps=[gap(held.reason,str(held))])
+    return None
+
+
+@contextmanager
+def captured_backends(gateway):
+    held=capture_call_backends(gateway)
+    try:
+        yield held
+    finally:
+        release_call_backends(gateway)
 
 class InstanceDataSources:
     def __init__(self,settings,root):

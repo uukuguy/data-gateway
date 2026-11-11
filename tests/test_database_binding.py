@@ -248,3 +248,61 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual(before.backend.provenance()['binding'], 'sqlite')
             self.assertEqual(after.backend.provenance()['binding'], 'synthetic')
             self.assertIs(after.backend, host.data_sources.open_primary())
+
+    def test_service_bus_host_keeps_gateway_and_measurement_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host = host_for(Path(tmp), None, data_backend='service_bus', measurement={
+                'mode': 'dubbo_diagnostic', 'host': 'must-not-connect.invalid',
+            })
+            from data_gateway.default_toolsets.facade import provider_context
+            from data_gateway.service import Gateway
+            with patch('data_gateway.measurement.MeasurementHistoryService.__init__', side_effect=AssertionError('live bus')):
+                facade = provider_context(host)
+            self.assertIsInstance(facade, Gateway)
+            self.assertTrue(hasattr(facade, 'query_measurement_history'))
+            self.assertIs(facade.catalog, host.catalog)
+            self.assertEqual(facade.catalog.settings.measurement.mode, 'dubbo_diagnostic')
+            self.assertNotEqual(facade.catalog.settings.measurement.mode, 'disabled')
+
+    def test_unavailable_binding_publication_does_not_raise(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host, first, state = prepared_capture(tmp)
+            first.unlink()
+            from grid_database.context import DatabaseContext
+            from data_gateway.default_toolsets.shared import DefaultToolContext
+            context = DatabaseContext.from_host(host)
+            from data_gateway.service import Gateway
+            Gateway(context.catalog, data_sources=context.data_sources)
+            profile = publication(context)
+            DefaultToolContext(context)
+            self.assertNotEqual(profile['tool_availability']['search_data_catalog']['status'], 'not_configured')
+            self.assertNotIn('prepare_readonly_sql', profile['published_tools'])
+            response = context.search_data_catalog()
+            self.assertEqual(response['status'], 'unavailable')
+            self.assertEqual(response['gaps'][0]['reason'], 'binding_unavailable')
+            self.assertEqual(response['gaps'][0]['message'], 'sqlite 绑定不可用')
+            saved = json.loads((state / 'providers/grid-default/active-binding.json').read_text())
+            self.assertEqual(saved['name'], 'sqlite')
+
+    def test_describe_source_table_keeps_the_backend_captured_at_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host, _first, _state = prepared_capture(tmp)
+            from grid_database.context import DatabaseContext
+            context = DatabaseContext.from_host(host)
+            calls = []
+            original = host.data_sources.open_primary
+            def open_primary():
+                backend = original()
+                calls.append(backend.provenance()['binding'])
+                if len(calls) == 1:
+                    host.data_sources.binding_store.switch('synthetic')
+                return backend
+            host.data_sources.open_primary = open_primary
+            response = context.describe_source_table('ITEMS')
+            self.assertEqual(response['status'], 'ok')
+            self.assertEqual(calls[0], 'sqlite')
+            self.assertEqual(response['provenance']['binding'], 'sqlite')
+            if len(calls) > 1:
+                self.assertEqual(calls[1], 'synthetic')
+                self.assertNotEqual(response['provenance']['binding'], calls[1])
+            self.assertEqual(host.data_sources.binding_store.active()['name'], 'synthetic')

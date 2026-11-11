@@ -10,26 +10,34 @@ class Operations:
 
 
     def list_region_objects(self, scope, object_type, limit=20, offset=0, expected_scope_ref=None):
+        from data_gateway.instance_data_sources import call_binding_failure, captured_backends
         from grid_database.domain.region_inventory import RegionInventory
         from grid_database.database.source_access import DatabaseSourceAccess
-        if self.metadata_database is None:
-            return result('unavailable', gaps=[gap('metadata_not_connected','Regional objects are not configured')])
-        response=DatabaseSourceAccess(self.metadata_database).response('region_inventory',RegionInventory(self.metadata_database).list,
-            scope=scope,object_type=object_type,limit=limit,offset=offset,expected_scope_ref=expected_scope_ref)
-        if response['status']=='ok' and response['data'].get('gaps'):
-            response['status']='partial'
-            response['gaps']=[gap(g['reason'],g['message']) for g in response['data']['gaps']]
-        return response
+        with captured_backends(self) as held:
+            failure=call_binding_failure(held)
+            if failure is not None:return failure
+            if held.metadata is None:
+                return result('unavailable', gaps=[gap('metadata_not_connected','Regional objects are not configured')])
+            response=DatabaseSourceAccess(held.metadata).response('region_inventory',RegionInventory(held.metadata).list,
+                scope=scope,object_type=object_type,limit=limit,offset=offset,expected_scope_ref=expected_scope_ref)
+            if response['status']=='ok' and response['data'].get('gaps'):
+                response['status']='partial'
+                response['gaps']=[gap(g['reason'],g['message']) for g in response['data']['gaps']]
+            return response
 
 
     def get_region_members(self, scope, limit=50, offset=0, expected_scope_ref=None):
-        if self.metadata_database is None:
-            return result('unavailable', gaps=[gap('metadata_not_connected', 'Region hierarchy source is not configured')])
-        from grid_database.domain.region_members import RegionMembers
-        from grid_database.database.source_access import DatabaseSourceAccess
-        service = RegionMembers(self.metadata_database, timeout=self.limits.max_query_seconds)
-        return DatabaseSourceAccess(self.metadata_database).response('region_members', service.query,
-            scope=scope, limit=limit, offset=offset, expected_scope_ref=expected_scope_ref)
+        from data_gateway.instance_data_sources import call_binding_failure, captured_backends
+        with captured_backends(self) as held:
+            failure=call_binding_failure(held)
+            if failure is not None:return failure
+            if held.metadata is None:
+                return result('unavailable', gaps=[gap('metadata_not_connected', 'Region hierarchy source is not configured')])
+            from grid_database.domain.region_members import RegionMembers
+            from grid_database.database.source_access import DatabaseSourceAccess
+            service = RegionMembers(held.metadata, timeout=self.limits.max_query_seconds)
+            return DatabaseSourceAccess(held.metadata).response('region_members', service.query,
+                scope=scope, limit=limit, offset=offset, expected_scope_ref=expected_scope_ref)
 
 
     def discover_region_scopes(self):

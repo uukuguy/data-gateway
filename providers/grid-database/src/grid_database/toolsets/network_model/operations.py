@@ -55,17 +55,21 @@ class Operations:
 
 
     def get_network_connectivity(self, station_refs, at_time=None, max_lines=20):
-        if self.metadata_database is None:
-            return result('unavailable', gaps=[gap('metadata_not_connected', 'Model source is not configured')])
-        from grid_database.domain.network import NetworkConnectivity
-        from grid_database.database.source_access import DatabaseSourceAccess
-        service = NetworkConnectivity(self.metadata_database, timeout=self.limits.max_query_seconds)
-        response = DatabaseSourceAccess(self.metadata_database).response('network_connectivity', service.query,
-            station_refs=station_refs, at_time=at_time, max_lines=max_lines)
-        if response['status'] == 'ok':
-            response['status'] = 'partial'
-            response['gaps'] = [gap(g['reason'], g['message']) for g in response['data']['gaps']]
-        return response
+        from data_gateway.instance_data_sources import call_binding_failure, captured_backends
+        with captured_backends(self) as held:
+            failure=call_binding_failure(held)
+            if failure is not None:return failure
+            if held.metadata is None:
+                return result('unavailable', gaps=[gap('metadata_not_connected', 'Model source is not configured')])
+            from grid_database.domain.network import NetworkConnectivity
+            from grid_database.database.source_access import DatabaseSourceAccess
+            service = NetworkConnectivity(held.metadata, timeout=self.limits.max_query_seconds)
+            response = DatabaseSourceAccess(held.metadata).response('network_connectivity', service.query,
+                station_refs=station_refs, at_time=at_time, max_lines=max_lines)
+            if response['status'] == 'ok':
+                response['status'] = 'partial'
+                response['gaps'] = [gap(g['reason'], g['message']) for g in response['data']['gaps']]
+            return response
 
 
     def _model_response(self, operation, **arguments):

@@ -45,6 +45,9 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
 
     @property
     def database(self):
+        from data_gateway.instance_data_sources import pinned_backend
+        pinned,active=pinned_backend(self,'database')
+        if active:return pinned
         if getattr(self.data_sources,'binding_store',None) is not None:
             backend=self.data_sources.open_primary()
         else:
@@ -62,6 +65,9 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
 
     @property
     def metadata_database(self):
+        from data_gateway.instance_data_sources import pinned_backend
+        pinned,active=pinned_backend(self,'metadata')
+        if active:return pinned
         # No separate metadata database: table search and business objects use this primary binding.
         if self.catalog.settings.metadata_database is None:return self.database
         return self.data_sources.metadata()

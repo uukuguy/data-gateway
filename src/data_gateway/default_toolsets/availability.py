@@ -6,6 +6,16 @@ ALL_TOOLS = set().union(*GROUPS.values())
 from ..grid_tool_catalog import GRID_TOOLSETS as TOOLSETS, selection
 SERVICE_TOOLS = {key: set(group['tools']) for key, group in TOOLSETS.items()}
 
+def _probe_backend(gateway, name):
+    # getattr does not catch a raising property. Only this reason is an unavailable saved binding.
+    from ..source_errors import SourceError
+    try:
+        return getattr(gateway, name), False
+    except SourceError as error:
+        if error.reason != 'binding_unavailable':
+            raise
+        return None, True
+
 def publication(gateway):
     from .facade import provider_context
     gateway=provider_context(gateway)
@@ -16,13 +26,16 @@ def _source_publication(gateway):
     settings = getattr(getattr(gateway, 'catalog', None), 'settings', None)
     if settings is None:
         return {'label': '未提供后端配置', 'published_tools': sorted(ALL_TOOLS), 'unpublished_tools': [], 'configured_tools': sorted(ALL_TOOLS), 'tool_availability': {n: {'status': 'unknown', 'live_data_verified': False} for n in sorted(ALL_TOOLS)}, 'service_bus': {'enabled': False}}
-    database = getattr(gateway, 'database', None) is not None
-    metadata = getattr(gateway, 'metadata_database', None) is not None
+    database_backend, database_down = _probe_backend(gateway, 'database')
+    metadata_backend, metadata_down = _probe_backend(gateway, 'metadata_database')
+    # The saved binding is still the configured backend. Do not publish those tools as not_configured.
+    database = database_backend is not None or database_down
+    metadata = metadata_backend is not None or metadata_down
     bus = settings.data_backend == 'service_bus' and settings.measurement.mode != 'disabled'
     source_metadata = settings.source_metadata is not None
     mappings = database and bool(settings.database_series)
     dataset_catalog = bool(settings.datasets)
-    enabled = {'agent_contracts': True, 'readonly_sql': database and gateway.database.driver.name == 'sqlite', 'network_models': database and settings.network_models is not None, 'rules': True, 'datasets': dataset_catalog, 'timeseries': dataset_catalog, 'records': dataset_catalog, 'snapshot': dataset_catalog, 'documents': dataset_catalog, 'service_bus': bus, 'source_metadata': source_metadata, 'source_series': bus and source_metadata and (not metadata), 'metadata': metadata, 'database_records': database, 'database_metrics': mappings, 'coverage_index': mappings and settings.limits.cache_path is not None}
+    enabled = {'agent_contracts': True, 'readonly_sql': database_backend is not None and database_backend.driver.name == 'sqlite', 'network_models': database and settings.network_models is not None, 'rules': True, 'datasets': dataset_catalog, 'timeseries': dataset_catalog, 'records': dataset_catalog, 'snapshot': dataset_catalog, 'documents': dataset_catalog, 'service_bus': bus, 'source_metadata': source_metadata, 'source_series': bus and source_metadata and (not metadata), 'metadata': metadata, 'database_records': database, 'database_metrics': mappings, 'coverage_index': mappings and settings.limits.cache_path is not None}
     replacements = {'service_bus': ['list_object_metrics', 'discover_metric_sources', 'query_object_series'] if mappings else [], 'datasets': ['discover_business_services'] if metadata else [], 'timeseries': ['query_object_series'] if mappings else [], 'records': ['query_distribution_events'] if database else [], 'snapshot': ['get_network_connectivity'] if metadata else []}
     unavailable = []
     for group, names in GROUPS.items():
@@ -38,8 +51,8 @@ def _source_publication(gateway):
             if registry.has_operation(getattr(gateway, attribute, None), operation):
                 provider_tools.add(tool)
     published = sorted(set(published) | provider_tools)
-    driver_label = {'sqlite': 'SQLite', 'dameng': '达梦'}.get(gateway.database.driver.name, gateway.database.driver.name) if database else None
-    label = f'{driver_label} 数据库后端' if database else '服务总线后端（数据库元数据）' if bus and metadata else '服务总线后端' if bus else '数据库元数据后端' if metadata else '本地配置数据'
+    driver_label = {'sqlite': 'SQLite', 'dameng': '达梦'}.get(database_backend.driver.name, database_backend.driver.name) if database_backend is not None else None
+    label = f'{driver_label} 数据库后端' if database_backend is not None else '服务总线后端（数据库元数据）' if bus and metadata_backend is not None else '服务总线后端' if bus else '数据库元数据后端' if metadata_backend is not None else '数据库后端' if database_down else '本地配置数据'
     synthetic = getattr(gateway, 'synthetic_context', None) is not None or (settings.database is not None and settings.database.origin == 'synthetic') or (bool(settings.datasets) and all((d.origin == 'synthetic' for d in settings.datasets)))
     if provider_tools and (not database) and (not bus) and (not metadata):
         label = '外部适配数据源'

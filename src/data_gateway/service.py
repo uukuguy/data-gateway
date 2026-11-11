@@ -38,7 +38,14 @@ class Gateway(CorridorsOperations,DatasetSearchOperations,EventsOperations,Forec
         self.cache = ResultCache(cache_path)
         # Explicit provider-library construction retains its historical ready bindings.
         # The platform's zero-tool InstanceContext never constructs this facade.
-        if catalog.settings.data_backend=='database':self.database
+        # An unavailable saved binding does not abort construction or select another binding.
+        if catalog.settings.data_backend=='database':
+            from .source_errors import SourceError as BindingError
+            try:
+                self.database
+            except BindingError as error:
+                if error.reason!='binding_unavailable':
+                    raise
 
     @property
     def measurement(self):
@@ -51,6 +58,9 @@ class Gateway(CorridorsOperations,DatasetSearchOperations,EventsOperations,Forec
 
     @property
     def database(self):
+        from .instance_data_sources import pinned_backend
+        pinned,active=pinned_backend(self,'database')
+        if active:return pinned
         backend=self.data_sources.primary()
         if backend is not None:
             with self._source_lock:
@@ -65,6 +75,9 @@ class Gateway(CorridorsOperations,DatasetSearchOperations,EventsOperations,Forec
 
     @property
     def metadata_database(self):
+        from .instance_data_sources import pinned_backend
+        pinned,active=pinned_backend(self,'metadata')
+        if active:return pinned
         if self.catalog.settings.metadata_database is None:return self.database
         return self.data_sources.metadata()
 
