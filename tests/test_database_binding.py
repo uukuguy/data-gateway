@@ -191,6 +191,89 @@ class CaptureTests(unittest.TestCase):
             })
             self.assertIn('prepare_readonly_sql', publication(sqlite_host)['published_tools'])
 
+    def test_readonly_sql_follows_the_active_database_binding(self):
+        import asyncio
+        from data_gateway.default_toolsets.readonly_sql.implementation import execute_readonly_sql, prepare_readonly_sql
+        from data_gateway.default_toolsets.shared import DefaultToolContext, bind_implementations
+        from data_gateway.default_toolsets.table_access.implementation import search_data_catalog
+        from grid_database.context import DatabaseContext
+
+        def enable_dameng(root):
+            credentials = root / 'dameng-credentials.json'
+            credentials.write_text(json.dumps({
+                'server': '127.0.0.1', 'port': 1, 'user': 'unused', 'password': 'unused',
+            }))
+            (root / 'config' / 'gateway.database.dameng.json').write_text(json.dumps({'database': {
+                'driver': 'dameng', 'origin': 'source', 'source_id': 'internal-service-copy',
+                'schemas': ['SG_DATACENTER'], 'credentials_file': str(credentials),
+            }}))
+
+        def context_for(host):
+            context = DatabaseContext.from_host(host)
+            tool_context = DefaultToolContext(context)
+            bind_implementations(context, [prepare_readonly_sql, execute_readonly_sql, search_data_catalog], context=tool_context)
+            return tool_context
+
+        async def call(tool_context, name, sql, tables):
+            response = await tool_context.execute(name, sql=sql, tables=tables)
+            return response.structuredContent
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            host, _first, state = prepared_capture(root)
+            enable_dameng(root)
+            bindings = state / 'providers/grid-default/bindings.json'
+            bindings.unlink()
+            host.data_sources.binding_store.prepare(defaults={'name': 'sqlite'})
+            with patch('grid_database.database.drivers.DamengDriver.session', side_effect=AssertionError('live connection')):
+                started = context_for(host)
+                self.assertIn('prepare_readonly_sql', started.tool_profile['published_tools'])
+                self.assertIn('search_data_catalog', started.tool_profile['published_tools'])
+                self.assertIn('discover_data_inventory', started.tool_profile['published_tools'])
+                host.data_sources.binding_store.switch('dameng')
+                denied = asyncio.run(call(started, 'execute_readonly_sql', 'SELECT ID FROM t', {'t': 'main.ITEMS'}))
+                self.assertEqual(started.tool_profile['tool_availability']['execute_readonly_sql']['status'], 'not_configured')
+                self.assertEqual(started.tool_profile['tool_availability']['prepare_readonly_sql']['status'], 'not_configured')
+                self.assertEqual(denied['status'], 'unavailable')
+                self.assertEqual(denied['gaps'][0]['reason'], 'source_capability_not_configured')
+                self.assertNotEqual(denied['gaps'][0]['reason'], 'internal_error')
+                self.assertEqual(denied['provenance']['source_access']['status'], 'not_attempted')
+                self.assertEqual(denied['gaps'][0]['scope']['requirement'], 'readonly_sql')
+                self.assertNotIn('prepare_readonly_sql', started.tool_profile['published_tools'])
+                self.assertNotIn('execute_readonly_sql', started.tool_profile['published_tools'])
+                self.assertIn('search_data_catalog', started.tool_profile['published_tools'])
+                self.assertIn('discover_data_inventory', started.tool_profile['published_tools'])
+                host.data_sources.binding_store.switch('sqlite')
+                opened = asyncio.run(call(started, 'prepare_readonly_sql', 'SELECT ID FROM t', {'t': 'main.ITEMS'}))
+                self.assertNotEqual(started.tool_profile['tool_availability']['prepare_readonly_sql']['status'], 'not_configured')
+                self.assertNotEqual(started.tool_profile['tool_availability']['execute_readonly_sql']['status'], 'not_configured')
+                self.assertIn('prepare_readonly_sql', started.tool_profile['published_tools'])
+                self.assertIn('execute_readonly_sql', started.tool_profile['published_tools'])
+                self.assertIn('search_data_catalog', started.tool_profile['published_tools'])
+                self.assertEqual(opened['status'], 'ok')
+                self.assertEqual(opened['data']['table_bindings'][0]['table_ref'], 'main.ITEMS')
+                host.data_sources.binding_store.switch('synthetic')
+                synthetic = asyncio.run(call(started, 'execute_readonly_sql', 'SELECT ID FROM t', {'t': 'SG_DATACENTER.ITEMS'}))
+                self.assertNotEqual(started.tool_profile['tool_availability']['execute_readonly_sql']['status'], 'not_configured')
+                self.assertIn('execute_readonly_sql', started.tool_profile['published_tools'])
+                self.assertEqual(synthetic['status'], 'ok')
+                self.assertEqual(synthetic['data']['rows'], [['TWO']])
+                excluded_gateway = DatabaseContext.from_host(host)
+                narrowed = DefaultToolContext(excluded_gateway, published_names={'search_data_catalog'})
+                bind_implementations(excluded_gateway, [prepare_readonly_sql, execute_readonly_sql, search_data_catalog], context=narrowed)
+                host.data_sources.binding_store.switch('sqlite')
+                asyncio.run(call(narrowed, 'prepare_readonly_sql', 'SELECT ID FROM t', {'t': 'main.ITEMS'}))
+                self.assertEqual(narrowed.tool_profile['published_tools'], ['search_data_catalog'])
+                self.assertNotEqual(narrowed.tool_profile['tool_availability']['prepare_readonly_sql']['status'], 'not_configured')
+                targets = {tool.meta['data-gateway/target']: name for name, tool in started.declared_tools.items() if name == 'search_data_catalog'}
+                started.set_publication(targets)
+                self.assertEqual(started.tool_profile['published_tools'], ['search_data_catalog'])
+                host.data_sources.binding_store.switch('synthetic')
+                restored = asyncio.run(call(started, 'execute_readonly_sql', 'SELECT ID FROM t', {'t': 'SG_DATACENTER.ITEMS'}))
+                self.assertEqual(restored['status'], 'ok')
+                self.assertEqual(set(started.tool_profile['published_tools']), {'search_data_catalog', 'prepare_readonly_sql', 'execute_readonly_sql'})
+                self.assertNotIn('discover_data_inventory', started.tool_profile['published_tools'])
+
     def test_unavailable_binding_stays_unavailable(self):
         with tempfile.TemporaryDirectory() as tmp:
             host, first, state = prepared_capture(tmp)

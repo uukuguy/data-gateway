@@ -31,22 +31,60 @@ class DefaultToolContext:
         self.gateway=provider_context(gateway)
         gateway=self.gateway
         self.tool_profile=publication(gateway)
+        availability=self._normalized_availability(self.tool_profile)
+        self.tool_profile={**self.tool_profile,'tool_availability':availability,
+                           'configured_tools':sorted(name for name,item in availability.items() if item['status']=='configured')}
+
+        self._published_names=None if published_names is None else set(published_names)
+        if published_names is not None:
+            self.tool_profile={**self.tool_profile,'published_tools':sorted(published_names),'configured_tools':sorted(set(self.tool_profile['configured_tools']) & set(published_names))}
+        self._availability_generation=self._binding_generation()
+        self.limiter=anyio.CapacityLimiter(4)
+        self.declared_tools={}
+        self.contracts=None
+    def _normalized_availability(self, profile):
         availability={}
-        for name,declared in self.tool_profile['tool_availability'].items():
+        for name,declared in profile['tool_availability'].items():
             item=dict(declared)
             if item.get('status')=='disabled':
                 item['status']=item.pop('configuration_status','unknown')
                 item.pop('reason',None)
                 if item['status']=='not_configured':item['reason']='required_backend_or_adapter_not_configured'
             availability[name]=item
-        self.tool_profile={**self.tool_profile,'tool_availability':availability,
-                           'configured_tools':sorted(name for name,item in availability.items() if item['status']=='configured')}
-
-        if published_names is not None:
-            self.tool_profile={**self.tool_profile,'published_tools':sorted(published_names),'configured_tools':sorted(set(self.tool_profile['configured_tools']) & set(published_names))}
-        self.limiter=anyio.CapacityLimiter(4)
-        self.declared_tools={}
+        return availability
+    def _binding_generation(self):
+        sources=getattr(self.gateway,'data_sources',None)
+        store=getattr(sources,'binding_store',None) if sources is not None else None
+        if store is None:return None
+        from grid_database.binding import BindingError
+        try:active=store.active()
+        except BindingError:return None
+        return active.get('generation') if isinstance(active,dict) else None
+    def _refresh_binding_availability(self):
+        # No store keeps the startup snapshot. Only readonly SQL follows a new generation.
+        sources=getattr(self.gateway,'data_sources',None)
+        store=getattr(sources,'binding_store',None) if sources is not None else None
+        if store is None:return
+        generation=self._binding_generation()
+        if generation is None or generation==self._availability_generation:return
+        from ..tool_profiles import READONLY_SQL_TOOLS, publication
+        fresh=publication(self.gateway)
+        availability=self._normalized_availability(fresh)
+        published=set(self.tool_profile['published_tools'])
+        enabled=set(fresh['published_tools'])
+        excluded=READONLY_SQL_TOOLS-self._published_names if self._published_names is not None else set()
+        for name in READONLY_SQL_TOOLS:
+            if name in enabled and name not in excluded:published.add(name)
+            elif name not in enabled:published.discard(name)
+        configured=sorted(name for name,item in availability.items() if item['status']=='configured')
+        if self._published_names is not None:configured=sorted(set(configured)&self._published_names)
+        self.tool_profile={**self.tool_profile,'tool_availability':availability,'published_tools':sorted(published),'configured_tools':configured}
+        self._availability_generation=generation
         self.contracts=None
+    def _mcp_tools(self, names):
+        from mcp.types import Tool as MCPTool
+        return [MCPTool(name=tool.name,description=tool.description,inputSchema=tool.parameters,outputSchema=tool.fn_metadata.output_schema)
+                for tool in self.declared_tools.values() if tool.name in names]
     def set_publication(self, targets):
         self.public_names={name:targets[tool.meta['data-gateway/target']] for name,tool in self.declared_tools.items() if tool.meta['data-gateway/target'] in targets}
         self.tool_profile={**self.tool_profile,'published_tools':sorted(self.public_names)}
@@ -54,18 +92,20 @@ class DefaultToolContext:
 
     async def contract_service(self):
         if self.contracts is None:
-            from mcp.types import Tool as MCPTool
             from ..gateway_contracts import GatewayContracts
-            tools=[MCPTool(name=t.name,description=t.description,inputSchema=t.parameters,outputSchema=t.fn_metadata.output_schema)
-                   for t in self.declared_tools.values() if t.name in self.tool_profile['published_tools']]
-            self.contracts=GatewayContracts(tools,self.tool_profile)
+            self.contracts=GatewayContracts(self._mcp_tools(set(self.tool_profile['published_tools'])),self.tool_profile)
         return self.contracts
 
     async def wrap_response(self, name, arguments, response):
         response = Result.model_validate(response).model_dump(mode='json')
         from ..diagnostics import current_trace
         response['provenance'].update(current_trace())
-        guidance = (await self.contract_service()).guidance(name, arguments, response)
+        service=await self.contract_service()
+        # A driver switch can unpublish the tool before this gap is explained.
+        if name not in service.tools and name in self.declared_tools:
+            from ..gateway_contracts import GatewayContracts
+            service=GatewayContracts(self._mcp_tools(set(self.tool_profile['published_tools'])|{name}),self.tool_profile)
+        guidance = service.guidance(name, arguments, response)
         names=getattr(self,'public_names',{})
         def translate(value):
             if isinstance(value,list):return [translate(item) for item in value]
@@ -78,6 +118,7 @@ class DefaultToolContext:
         start = time.monotonic()
         from ..contracts import ArgumentRejection, result, gap
         from ..measurement import SourceError
+        self._refresh_binding_availability()
         availability = self.tool_profile['tool_availability'].get(tool_name, {})
         if availability.get('status') == 'not_configured':
             return await self.wrap_response(tool_name, kwargs, result('unavailable', gaps=[gap('source_capability_not_configured', '当前数据源未配置此工具所需能力；不能据此判断业务数据不存在。', tool=tool_name, requirement=availability.get('requirement'), configuration_reason=availability.get('reason'), alternatives=availability.get('alternatives', []))], provenance={'source_access': {'status': 'not_attempted'}, 'availability': availability}))
