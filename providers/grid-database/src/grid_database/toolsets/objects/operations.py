@@ -76,12 +76,19 @@ class Operations:
 
 
     def _business_response(self, operation, **kwargs):
-        if self.metadata_database is None:
+        from data_gateway.source_errors import SourceError
+        try:
+            backend = self.metadata_database
+        except SourceError as error:
+            if error.reason != 'binding_unavailable':
+                raise
+            return result('unavailable', gaps=[gap(error.reason, str(error))])
+        if backend is None:
             return result('unavailable', gaps=[gap('metadata_not_connected', 'Business object source is not configured')])
         from grid_database.domain.business import BusinessObjects
         from grid_database.database.source_access import DatabaseSourceAccess
-        service = BusinessObjects(self.metadata_database)
-        response = DatabaseSourceAccess(self.metadata_database).response('business_' + operation, getattr(service, operation), **kwargs)
+        service = BusinessObjects(backend)
+        response = DatabaseSourceAccess(backend).response('business_' + operation, getattr(service, operation), **kwargs)
         if response['status'] == 'ok' and isinstance(response['data'], dict) and response['data'].get('gaps'):
             response['gaps'] = [gap(g['reason'], g['message']) for g in response['data']['gaps']]
             response['status'] = 'partial' if response['data'].get('object') else 'unavailable'

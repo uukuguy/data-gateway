@@ -11,11 +11,14 @@ from data_gateway.statistics import Accumulator, bucket_end, bucket_start, expec
 
 
 def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end_time,
-                 source_id=None, statistics=None, resolution='period', threshold=None, cache_mode='use'):
-    try:
-        database = gateway.database
-    except SourceError as error:
-        return _failure(error, None)
+                 source_id=None, statistics=None, resolution='period', threshold=None, cache_mode='use', *, opened_backend=None):
+    if opened_backend is None:
+        try:
+            database = gateway.database
+        except SourceError as error:
+            return _failure(error, None)
+    else:
+        database = opened_backend
     if database is None:
         return result('unavailable', gaps=[gap('source_not_connected', 'Database data access is not enabled')])
     mapping = next((m for m in gateway.catalog.settings.database_series if m.id == mapping_id), None)

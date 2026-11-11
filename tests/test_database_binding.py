@@ -62,15 +62,62 @@ class BindingStoreTests(unittest.TestCase):
             self.assertEqual(json.loads((state / 'providers/grid-default/active-binding.json').read_text())['name'], 'synthetic')
 
 
-def host_for(root, database):
+def host_for(root, database, **extra):
     path = root / 'gateway.json'
-    path.write_text(json.dumps({
+    document = {
         'data_backend': 'database', 'database': database,
         'measurement': {'mode': 'disabled'},
         'toolset_sources': [p for p in sources() if not Path(p).stem.startswith('epri_')],
         'limits': {'cache_path': None},
-    }))
+    }
+    document.update(extra)
+    path.write_text(json.dumps(document))
     return InstanceContext.from_file(path)
+
+
+def prepared_capture(root, **extra):
+    """Same passed-report fixture as CaptureTests, with separate synthetic sqlite files."""
+    root = Path(root)
+    first = root / 'first.sqlite'
+    suite = root / 'suite'
+    suite.mkdir()
+    data = suite / 'data.sqlite'
+    metadata = suite / 'metadata.sqlite'
+    with sqlite3.connect(first) as db:
+        db.execute('CREATE TABLE ITEMS(ID TEXT)')
+        db.execute('INSERT INTO ITEMS VALUES(?)', ('ONE',))
+    with sqlite3.connect(data) as db:
+        db.execute('CREATE TABLE ITEMS(ID TEXT)')
+        db.execute('INSERT INTO ITEMS VALUES(?)', ('TWO',))
+    schema = {'columns': [{'name': 'ID', 'type_name': 'TEXT'}], 'primary_and_unique_keys': []}
+    with sqlite3.connect(metadata) as db:
+        db.execute('CREATE TABLE ITEMS(ID TEXT)')
+        db.execute(
+            'CREATE TABLE _dg_tables(source_schema TEXT, source_table TEXT, physical_name TEXT, storage TEXT, '
+            'category TEXT, row_count INTEGER, schema_json TEXT, imported INTEGER)')
+        db.execute(
+            'INSERT INTO _dg_tables VALUES(?,?,?,?,?,?,?,?)',
+            ('SG_DATACENTER', 'ITEMS', 'ITEMS', 'data', 'source_records', 1, json.dumps(schema), 1))
+    state = root / 'state'
+    state.mkdir()
+    (state / '.gateway.applied.json').write_text('{}')
+    report_dir = root / 'docs/validation/synthetic-research-suite-20261111'
+    report_dir.mkdir(parents=True)
+    (report_dir / 'report.json').write_text(json.dumps({
+        'status': 'passed', 'directory': str(suite), 'origin': 'synthetic',
+        'logical_hashes': {'metadata.sqlite': 'abc', 'data.sqlite': 'def'},
+    }))
+    config_dir = root / 'config'
+    config_dir.mkdir()
+    database = {
+        'driver': 'sqlite', 'origin': 'source', 'source_id': 'local-business-copy',
+        'schemas': ['main'], 'data_path': str(first), 'metadata_path': str(first),
+    }
+    (config_dir / 'gateway.database.sqlite.json').write_text(json.dumps({'database': database}))
+    host = host_for(root, database, **extra)
+    host.data_sources.attach_binding_store(state, root, hashes=hash_stub)
+    host.data_sources.binding_store.prepare(defaults={'name': 'sqlite'})
+    return host, first, state
 
 
 def hash_stub(path):
@@ -143,3 +190,61 @@ class CaptureTests(unittest.TestCase):
                 'schemas': ['main'], 'data_path': str(sqlite_file), 'metadata_path': str(sqlite_file),
             })
             self.assertIn('prepare_readonly_sql', publication(sqlite_host)['published_tools'])
+
+    def test_unavailable_binding_stays_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host, first, state = prepared_capture(tmp)
+            first.unlink()
+            self.assertFalse(host.data_sources.binding_store.capture()['available'])
+            from grid_database.context import DatabaseContext
+            context = DatabaseContext.from_host(host)
+            response = context.search_data_catalog()
+            self.assertEqual(response['status'], 'unavailable')
+            self.assertEqual(response['gaps'][0]['reason'], 'binding_unavailable')
+            self.assertEqual(response['gaps'][0]['message'], 'sqlite 绑定不可用')
+            saved = json.loads((state / 'providers/grid-default/active-binding.json').read_text())
+            self.assertEqual(saved['name'], 'sqlite')
+
+    def test_query_source_records_provider_matches_the_opened_backend(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host, _first, _state = prepared_capture(tmp)
+            from grid_database.context import DatabaseContext
+            context = DatabaseContext.from_host(host)
+            opened = context.database
+            first = context.query_source_records('main.ITEMS')
+            sqlite_identity = {
+                'origin': opened.origin,
+                'source_id': opened.source_id,
+                'driver': opened.driver.name,
+            }
+            self.assertEqual({key: first['provenance']['provider'][key] for key in sqlite_identity}, sqlite_identity)
+            host.data_sources.binding_store.switch('synthetic')
+            second = context.query_source_records('SG_DATACENTER.ITEMS')
+            current = host.data_sources.open_primary()
+            self.assertEqual(opened.provenance()['binding'], 'sqlite')
+            synthetic_identity = {
+                'origin': current.origin,
+                'source_id': current.source_id,
+                'driver': current.driver.name,
+            }
+            self.assertEqual(current.provenance()['binding'], 'synthetic')
+            self.assertEqual({key: second['provenance']['provider'][key] for key in synthetic_identity}, synthetic_identity)
+            self.assertEqual({key: first['provenance']['provider'][key] for key in sqlite_identity}, sqlite_identity)
+
+    def test_network_models_follow_the_binding_generation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host, _first, _state = prepared_capture(tmp, network_models={
+                'cache_path': 'model-cache',
+                'rules_path': 'model-rules.json',
+            })
+            from grid_database.context import DatabaseContext
+            context = DatabaseContext.from_host(host)
+            before = context.network_models
+            self.addCleanup(before.close)
+            host.data_sources.binding_store.switch('synthetic')
+            after = context.network_models
+            self.addCleanup(after.close)
+            self.assertIsNot(before, after)
+            self.assertEqual(before.backend.provenance()['binding'], 'sqlite')
+            self.assertEqual(after.backend.provenance()['binding'], 'synthetic')
+            self.assertIs(after.backend, host.data_sources.open_primary())

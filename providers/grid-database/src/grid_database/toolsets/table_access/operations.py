@@ -73,7 +73,13 @@ class Operations:
         from grid_database.database.source_access import DatabaseSourceAccess
         from grid_database.database.exploration import Exploration
         from grid_database.domain.semantic_catalog import SemanticCatalog
-        backend = self.database or self.metadata_database
+        from data_gateway.source_errors import SourceError
+        try:
+            backend = self.database or self.metadata_database
+        except SourceError as error:
+            if error.reason != 'binding_unavailable':
+                raise
+            return result('unavailable', gaps=[gap(error.reason, str(error))])
         if backend is None:
             return result('unavailable', gaps=[gap('source_not_connected', 'Database exploration is not configured')])
         from data_gateway.tool_profiles import publication

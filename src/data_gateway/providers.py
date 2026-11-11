@@ -131,8 +131,24 @@ class ProviderRegistry:
             response = Result.model_validate(raw).model_dump(mode='json')
             checkpoint()
             trace['result_status'] = response['status']
-        response['provenance']['provider'] = asdict(descriptor)
+        # The handler records the backend this call opened. Other providers keep the registered descriptor.
+        identity = response['provenance'].pop('_call_provider', None)
+        response['provenance']['provider'] = identity if isinstance(identity, dict) else asdict(descriptor)
         return response
+
+
+def opened_provider(descriptor, backend):
+    """Snapshot of the backend this call opened. Does not mutate the frozen descriptor."""
+    origin = backend.origin
+    driver = backend.driver.name
+    synthetic = origin == 'synthetic'
+    identity = asdict(descriptor)
+    identity['label'] = '合成数据源' if synthetic else {'sqlite': 'SQLite 数据库后端', 'dameng': '达梦 数据库后端'}.get(driver, descriptor.label)
+    identity['kind'] = 'synthetic' if synthetic else driver
+    identity['source_id'] = backend.source_id
+    identity['driver'] = driver
+    identity['origin'] = origin
+    return identity
 
 
 def register_database_provider(registry, backend, config, gateway):
@@ -160,14 +176,26 @@ def register_database_provider(registry, backend, config, gateway):
         except SourceError as error:
             unavailable = error.reason in {'source_not_connected', 'method_not_supported', 'statistic_not_supported', 'binding_unavailable'}
             return result('unavailable' if unavailable else 'error', gaps=[gap(error.reason, str(error))])
-        return DatabaseSourceAccess(active).response('database_records', active.query_records, **arguments)
+        response = DatabaseSourceAccess(active).response('database_records', active.query_records, **arguments)
+        response['provenance']['_call_provider'] = opened_provider(descriptor, active)
+        return response
 
     from .provider_contracts import OperationDefinition
     operations = {'records.query': OperationDefinition(query_records, '1')}
     if gateway.catalog.settings.database_series:
         def query_timeseries(mapping, **arguments):
+            from .contracts import gap, result
             from .database.access import query_series
-            return query_series(gateway, mapping_id=mapping, **arguments)
+            from .source_errors import SourceError
+            try:
+                active = opened()
+            except SourceError as error:
+                unavailable = error.reason in {'source_not_connected', 'method_not_supported', 'statistic_not_supported', 'binding_unavailable'}
+                return result('unavailable' if unavailable else 'error', gaps=[gap(error.reason, str(error))])
+            response = query_series(gateway, mapping_id=mapping, opened_backend=active, **arguments)
+            if isinstance(response, dict) and isinstance(response.get('provenance'), dict):
+                response['provenance']['_call_provider'] = opened_provider(descriptor, active)
+            return response
         operations['series.query'] = OperationDefinition(query_timeseries, '1')
     registry.register(descriptor, operations)
     return descriptor.provider_id

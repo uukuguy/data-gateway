@@ -100,9 +100,14 @@ class DefaultToolContext:
             response = result('error', gaps=[gap('invalid_arguments', str(exc), **exc.scope)])
         except ValueError as exc:
             response = result('error', gaps=[gap('invalid_arguments', str(exc))])
-        except Exception:
-            response = result('error', gaps=[gap('internal_error', 'Tool execution failed; inspect gateway diagnostics before retrying')])
-            LOG.exception('tool=%s request_id=%s failed', tool_name, response['provenance']['request_id'])
+        except Exception as exc:
+            from ..source_errors import SourceError as GatewaySourceError
+            # Only this leaked reason is unavailable. Other source_errors stay internal_error.
+            if isinstance(exc, GatewaySourceError) and exc.reason == 'binding_unavailable':
+                response = result('unavailable', gaps=[gap(exc.reason, str(exc))])
+            else:
+                response = result('error', gaps=[gap('internal_error', 'Tool execution failed; inspect gateway diagnostics before retrying')])
+                LOG.exception('tool=%s request_id=%s failed', tool_name, response['provenance']['request_id'])
         response = Result.model_validate(response).model_dump(mode='json')
         from ..result_assessment import assess
         assess(tool_name,response)

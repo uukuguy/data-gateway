@@ -16,10 +16,17 @@ class Operations:
     def _readonly_sql(self, operation, **arguments):
         from grid_database.database.readonly_sql import ReadonlySQL
         from grid_database.database.source_access import DatabaseSourceAccess
-        if self.database is None:
+        from data_gateway.source_errors import SourceError
+        try:
+            backend = self.database
+        except SourceError as error:
+            if error.reason != 'binding_unavailable':
+                raise
+            return result('unavailable', gaps=[gap(error.reason, str(error))])
+        if backend is None:
             return result('unavailable',gaps=[gap('source_not_connected','SQL data access is not configured')])
-        response=DatabaseSourceAccess(self.database).response('readonly_sql_'+operation,
-            getattr(ReadonlySQL(self.database),operation),**arguments)
+        response=DatabaseSourceAccess(backend).response('readonly_sql_'+operation,
+            getattr(ReadonlySQL(backend),operation),**arguments)
         if response['status']=='ok' and response['data'].get('truncated'):
             response['status']='partial'
             response['gaps']=[gap('sql_result_truncated','Only a bounded prefix of the submitted SQL result was returned; inspect truncation_reasons')]

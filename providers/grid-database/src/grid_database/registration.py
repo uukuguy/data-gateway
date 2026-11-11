@@ -1,5 +1,5 @@
 """Database-specific operation bindings, hosted by the shared registry."""
-from data_gateway.providers import ProviderDescriptor
+from data_gateway.providers import ProviderDescriptor, opened_provider
 
 
 def register_database_provider(registry, backend, config, gateway):
@@ -27,14 +27,26 @@ def register_database_provider(registry, backend, config, gateway):
         except SourceError as error:
             unavailable = error.reason in {'source_not_connected', 'method_not_supported', 'statistic_not_supported', 'binding_unavailable'}
             return result('unavailable' if unavailable else 'error', gaps=[gap(error.reason, str(error))])
-        return DatabaseSourceAccess(active).response('database_records', active.query_records, **arguments)
+        response = DatabaseSourceAccess(active).response('database_records', active.query_records, **arguments)
+        response['provenance']['_call_provider'] = opened_provider(descriptor, active)
+        return response
 
     from data_gateway.provider_contracts import OperationDefinition
     operations = {'records.query': OperationDefinition(query_records, '1')}
     if gateway.catalog.settings.database_series:
         def query_timeseries(mapping, **arguments):
+            from data_gateway.contracts import gap, result
+            from data_gateway.source_errors import SourceError
             from grid_database.database.access import query_series
-            return query_series(gateway, mapping_id=mapping, **arguments)
+            try:
+                active = opened()
+            except SourceError as error:
+                unavailable = error.reason in {'source_not_connected', 'method_not_supported', 'statistic_not_supported', 'binding_unavailable'}
+                return result('unavailable' if unavailable else 'error', gaps=[gap(error.reason, str(error))])
+            response = query_series(gateway, mapping_id=mapping, opened_backend=active, **arguments)
+            if isinstance(response, dict) and isinstance(response.get('provenance'), dict):
+                response['provenance']['_call_provider'] = opened_provider(descriptor, active)
+            return response
         operations['series.query'] = OperationDefinition(query_timeseries, '1')
     registry.register(descriptor, operations)
     return descriptor.provider_id

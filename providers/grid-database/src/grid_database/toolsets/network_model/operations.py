@@ -69,11 +69,19 @@ class Operations:
 
 
     def _model_response(self, operation, **arguments):
-        if self.network_models is None:
+        from data_gateway.source_errors import SourceError
+        try:
+            models = self.network_models
+        except SourceError as error:
+            if error.reason != 'binding_unavailable':
+                raise
+            return result('unavailable', gaps=[gap(error.reason, str(error))])
+        if models is None:
             return result('unavailable', gaps=[gap('model_service_not_configured','Network model service is not configured')])
         from grid_database.database.source_access import DatabaseSourceAccess
-        response = DatabaseSourceAccess(self.database).response('network_model_'+operation,
-            getattr(self.network_models, operation), **arguments)
+        backend = models.backend
+        response = DatabaseSourceAccess(backend).response('network_model_'+operation,
+            getattr(models, operation), **arguments)
         data = response.get('data') or {}
         if response['status']=='ok' and operation in {'inspect','job','open_view'} and data.get('state') == 'failed':
             response['status'] = 'error'

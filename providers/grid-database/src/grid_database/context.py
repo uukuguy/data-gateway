@@ -26,6 +26,7 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
         self._source_lock=RLock()
         self._database_provider_initialized=False
         self._network_models=None
+        self._network_model_key=None
         self.providers=ProviderRegistry()
         self.record_provider_id=None
         self.series_provider_id=None
@@ -34,7 +35,13 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
         self.cache = ResultCache(cache_path)
         # Explicit provider-library construction retains its historical ready bindings.
         # The platform's zero-tool InstanceContext never constructs this facade.
-        if catalog.settings.data_backend=='database':self.database
+        # Construction must not abort or select another binding when the active one is unavailable.
+        if catalog.settings.data_backend=='database':
+            try:
+                self.database
+            except SourceError as error:
+                if error.reason!='binding_unavailable':
+                    raise
 
     @property
     def database(self):
@@ -68,14 +75,19 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
         model_config=self.catalog.settings.network_models
         if model_config is None:return None
         with self._source_lock:
-            if self._network_models is None:
+            # A returned holder keeps the backend it was built with. The next generation builds another.
+            backend=self.database
+            if backend is None:return None
+            key=(getattr(self.data_sources,'_binding_generation',None),id(backend))
+            if self._network_models is None or self._network_model_key!=key:
                 from data_gateway.network_models import NetworkModels
                 root=self.catalog.root
-                self._network_models=NetworkModels(self.database,root/model_config.cache_path,root/model_config.rules_path,
+                self._network_models=NetworkModels(backend,root/model_config.cache_path,root/model_config.rules_path,
                     schema=model_config.schema_name,max_bytes=model_config.max_cache_bytes,ttl_seconds=model_config.ttl_seconds,
                     max_rows=model_config.max_source_rows,timeout=model_config.max_build_seconds,cache_dataset_id=model_config.cache_dataset_id,
                     source_cache_max_bytes=model_config.source_cache_max_bytes,
                     scope_catalog_path=root/model_config.scope_catalog_path if model_config.scope_catalog_path else None)
+                self._network_model_key=key
             return self._network_models
 
     @classmethod
@@ -89,10 +101,15 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
         from grid_database.domain.weather_services import WeatherServices
         from grid_database.domain.outage_summary import OutageSummary
         from .database.source_access import DatabaseSourceAccess
-        if self.database is None:
+        try:
+            backend=self.database
+        except SourceError as error:
+            if error.reason!='binding_unavailable':raise
+            return result('unavailable', gaps=[gap(error.reason, str(error))])
+        if backend is None:
             return result('unavailable', gaps=[gap('source_not_connected', 'Database is not configured')])
-        service = {'observations': Observations, 'plans': TransferPlans, 'weather': WeatherServices, 'outages': OutageSummary}[module](self.database)
-        response = DatabaseSourceAccess(self.database).response(operation, getattr(service, operation), **arguments)
+        service = {'observations': Observations, 'plans': TransferPlans, 'weather': WeatherServices, 'outages': OutageSummary}[module](backend)
+        response = DatabaseSourceAccess(backend).response(operation, getattr(service, operation), **arguments)
         if response['status'] == 'ok' and response['data'].get('gaps'):
             response['status'] = 'partial'
             response['gaps'] = [gap(g['reason'], g['message']) for g in response['data']['gaps']]
@@ -102,10 +119,15 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
     def _resource_service(self, operation, **arguments):
         from grid_database.domain.resource_services import ResourceServices
         from .database.source_access import DatabaseSourceAccess
-        if self.metadata_database is None:
+        try:
+            backend=self.metadata_database
+        except SourceError as error:
+            if error.reason!='binding_unavailable':raise
+            return result('unavailable', gaps=[gap(error.reason, str(error))])
+        if backend is None:
             return result('unavailable', gaps=[gap('metadata_not_connected', 'Business metadata is not configured')])
-        service = ResourceServices(self.metadata_database)
-        response = DatabaseSourceAccess(self.metadata_database).response(operation, getattr(service, operation), **arguments)
+        service = ResourceServices(backend)
+        response = DatabaseSourceAccess(backend).response(operation, getattr(service, operation), **arguments)
         if response['status'] == 'ok' and response['data'].get('gaps'):
             response['status'] = 'partial'
             response['gaps'] = [gap(g['reason'], g['message']) for g in response['data']['gaps']]

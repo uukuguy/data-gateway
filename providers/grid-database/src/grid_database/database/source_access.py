@@ -17,7 +17,7 @@ class DatabaseSourceAccess:
         except ValueError:
             raise
         except SourceError as exc:
-            return result('unavailable' if exc.reason in {'source_not_connected', 'snapshot_incomplete'} else 'error',
+            return result('unavailable' if exc.reason in {'source_not_connected', 'snapshot_incomplete', 'binding_unavailable'} else 'error',
                           gaps=[gap(exc.reason, str(exc), **getattr(exc, 'scope', {}))], provenance=provenance)
         except Exception:
             return result('error', gaps=[gap('database_read_error', 'Configured database could not be read')], provenance=provenance)

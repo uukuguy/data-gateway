@@ -28,6 +28,7 @@ class Gateway(CorridorsOperations,DatasetSearchOperations,EventsOperations,Forec
         self._source_lock=RLock()
         self._database_provider_initialized=False
         self._network_models=None
+        self._network_model_key=None
         self.providers=ProviderRegistry()
         self.record_provider_id=None
         self.series_provider_id=None
@@ -75,14 +76,19 @@ class Gateway(CorridorsOperations,DatasetSearchOperations,EventsOperations,Forec
         model_config=self.catalog.settings.network_models
         if model_config is None:return None
         with self._source_lock:
-            if self._network_models is None:
+            # Same generation key as DatabaseContext. A returned holder is not retargeted.
+            backend=self.database
+            if backend is None:return None
+            key=(getattr(self.data_sources,'_binding_generation',None),id(backend))
+            if self._network_models is None or self._network_model_key!=key:
                 from .network_models import NetworkModels
                 root=self.catalog.root
-                self._network_models=NetworkModels(self.database,root/model_config.cache_path,root/model_config.rules_path,
+                self._network_models=NetworkModels(backend,root/model_config.cache_path,root/model_config.rules_path,
                     schema=model_config.schema_name,max_bytes=model_config.max_cache_bytes,ttl_seconds=model_config.ttl_seconds,
                     max_rows=model_config.max_source_rows,timeout=model_config.max_build_seconds,cache_dataset_id=model_config.cache_dataset_id,
                     source_cache_max_bytes=model_config.source_cache_max_bytes,
                     scope_catalog_path=root/model_config.scope_catalog_path if model_config.scope_catalog_path else None)
+                self._network_model_key=key
             return self._network_models
 
     @classmethod
