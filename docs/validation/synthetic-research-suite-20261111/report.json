@@ -1,0 +1,106 @@
+{
+  "status": "passed",
+  "directory": "/Users/sujiangwen/sandbox/LLM/speechless.ai/SGAI/data-gateway/.worktrees/grid-database-backend-switch/runtime/synthetic-grid-library/research-20261111",
+  "profile": "research",
+  "seed": 20261028,
+  "origin": "synthetic",
+  "source_id": "synthetic-grid-library-v1",
+  "source_notes": [
+    "2026年夏季窗口",
+    "SYN_扩展表",
+    "分钟值由15分钟信号零阶保持"
+  ],
+  "parameters": {
+    "profile": "research",
+    "seed": 20261028,
+    "specialists": true
+  },
+  "logical_hashes": {
+    "metadata.sqlite": "3276479d8535649d0dea4fc6f80792b71e3e4b5698894c30eed12ecac2eaf1ad",
+    "data.sqlite": "0249d236d06a6880df665db09d015c88910755c3fd31783e27590a817debe5cc"
+  },
+  "tools": [
+    {
+      "tool": "search_data_catalog",
+      "status": "ok",
+      "origin": "synthetic",
+      "source_instance": "synthetic-grid-library-v1",
+      "row_count": 20,
+      "source_notes": [
+        "2026年夏季窗口",
+        "SYN_扩展表",
+        "分钟值由15分钟信号零阶保持"
+      ],
+      "table": "SG_DATACENTER.SG_COM_WEATHERSTATION_B"
+    },
+    {
+      "tool": "describe_data_table",
+      "status": "ok",
+      "origin": "synthetic",
+      "source_instance": "synthetic-grid-library-v1",
+      "row_count": 5,
+      "source_notes": [
+        "2026年夏季窗口",
+        "SYN_扩展表",
+        "分钟值由15分钟信号零阶保持"
+      ],
+      "table": "SG_DATACENTER.SG_COM_WEATHERSTATION_B"
+    },
+    {
+      "tool": "find_business_objects",
+      "status": "ok",
+      "origin": "synthetic",
+      "source_instance": "synthetic-grid-library-v1",
+      "row_count": 20,
+      "source_notes": [
+        "2026年夏季窗口",
+        "SYN_扩展表",
+        "分钟值由15分钟信号零阶保持"
+      ],
+      "object_type": "grid",
+      "source_object_type": "0101",
+      "object_id": "0101990100"
+    },
+    {
+      "tool": "get_business_object",
+      "status": "partial",
+      "origin": "synthetic",
+      "source_instance": "synthetic-grid-library-v1",
+      "row_count": 1,
+      "source_notes": [
+        "2026年夏季窗口",
+        "SYN_扩展表",
+        "分钟值由15分钟信号零阶保持"
+      ],
+      "object_id": "0101990100"
+    },
+    {
+      "tool": "query_source_records",
+      "status": "ok",
+      "origin": "synthetic",
+      "source_instance": "synthetic-grid-library-v1",
+      "row_count": 18,
+      "source_notes": [
+        "2026年夏季窗口",
+        "SYN_扩展表",
+        "分钟值由15分钟信号零阶保持"
+      ],
+      "table": "SG_DATACENTER.SG_COM_WEATHERSTATION_B"
+    },
+    {
+      "tool": "query_database_series",
+      "status": "ok",
+      "origin": "synthetic",
+      "source_instance": "synthetic-grid-library-v1",
+      "row_count": 1440,
+      "source_notes": [
+        "2026年夏季窗口",
+        "SYN_扩展表",
+        "分钟值由15分钟信号零阶保持"
+      ],
+      "mapping": "grid.minute",
+      "object_id": "SYN-PROVINCE-0",
+      "measurement_id": "LOAD_MW"
+    }
+  ]
+}
