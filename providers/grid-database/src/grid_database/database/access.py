@@ -1,0 +1,220 @@
+"""Database series reads. Dameng, its SQLite snapshot, and synthetic sqlite are the source."""
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import time
+from data_gateway.diagnostics import span
+
+from data_gateway.contracts import StatisticsQuery, gap, result, subquery_gaps, validate_window, parse_time
+from data_gateway.source_errors import SourceError
+from data_gateway.statistics import Accumulator, bucket_end, bucket_start, expected_points, normalize_points
+
+
+def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end_time,
+                 source_id=None, statistics=None, resolution='period', threshold=None, cache_mode='use'):
+    if gateway.database is None:
+        return result('unavailable', gaps=[gap('source_not_connected', 'Database data access is not enabled')])
+    mapping = next((m for m in gateway.catalog.settings.database_series if m.id == mapping_id), None)
+    if mapping is None:
+        raise ValueError('Choose a discovered database series mapping')
+    object_row, measure_row, unit, metadata_verified = _dictionary(gateway, mapping, object_id, measurement_id)
+    metadata = gateway.metadata_database
+    identity = {'source': gateway.database.source_id, 'mapping': mapping.model_dump(mode='json'),
+                'object': object_id, 'measurement': measurement_id, 'source_id': source_id,
+                'metadata_source': metadata.source_id if metadata else None,
+                'metadata_identity': metadata.driver.cache_identity() if metadata else None,
+                'driver_identity': gateway.database.driver.cache_identity()}
+    ref = 'database.' + hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:24]
+    labels = {'object_name': (object_row or {}).get('NAME') or (object_row or {}).get('NAME_CHN') or f'Source object {object_id}',
+              'indicator': (measure_row or {}).get('NAME_CHN') or f'Source measurement {measurement_id}',
+              'unit': unit, 'origin': gateway.catalog.settings.database.origin,
+              'metadata_source': metadata.source_id if metadata else None,
+              'data_revision': gateway.database.snapshot_id}
+    if statistics is None:
+        response = _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified)
+        targets = [response]
+    else:
+        response = _read_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity,
+                                    start_time, end_time, statistics, resolution, threshold, cache_mode, labels, metadata_verified)
+        inner = response['data'][0]['result'] if response.get('data') else response
+        targets = [response] if inner is response else [response, inner]
+    for target in targets:
+        target['provenance'].update(gateway.database.provenance())
+        target['provenance'].update(database_mapping=mapping.id, source_object_id=object_id,
+                                    source_measurement_id=measurement_id, source_id=source_id, unit=unit,
+                                    metadata_semantics_verified=metadata_verified,
+                                    source_sample_seconds=mapping.sample_seconds,
+                                    numeric_representation='float64 statistics; exact source_value available from raw series/record queries')
+    return response
+
+
+def _dictionary(gateway, mapping, object_id, measurement_id):
+    metadata = gateway.metadata_database
+    if metadata is None or not mapping.object_table or not mapping.object_type:
+        return None, None, None, False
+    try:
+        desc = metadata.describe_table(mapping.object_table)
+        fields = {c['name'] for c in desc['columns']}
+        projection = [n for n in ['ID', 'NAME', 'NAME_CHN', 'PARENT_ID'] if n in fields]
+        objects = metadata.query_records(mapping.object_table, columns=projection, filters={'ID': object_id}, limit=2)['rows']
+        measures = metadata.query_records('SG_SYS_MEAS_B', filters={'OBJ_ID': mapping.object_type, 'MEAS_ID': measurement_id}, limit=2)['rows']
+        if len(objects) == len(measures) == 1:
+            object_row, measure_row = objects[0], measures[0]
+            kinds = metadata.query_records('SG_DIC_MEASTYPE', filters={'CODE': str(measure_row['MEAS_TYPE'])}, limit=2)['rows']
+            unit = kinds[0].get('DIMENSION') if len(kinds) == 1 else None
+            verified = bool(unit and (object_row.get('NAME') or object_row.get('NAME_CHN')) and (measure_row.get('DESCR') or measure_row.get('NAME_CHN')))
+            return object_row, measure_row, unit, verified
+    except Exception:
+        # Exact-key reads remain possible when metadata is incomplete; never invent a label/unit.
+        return None, None, None, False
+    return None, None, None, False
+
+
+def _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, timeout):
+    from grid_database.database.series import read_series
+    deadline = time.monotonic() + timeout
+    cursor = start
+    while cursor < end:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise SourceError('source_timeout', 'Total query time budget exceeded')
+        stop = min(end, cursor + timedelta(days=gateway.limits.chunk_days))
+        batch = read_series(gateway.database, mapping, object_id, measurement_id, cursor, stop, source_id,
+                            max_points=gateway.limits.max_scan_points, timeout=remaining)
+        yield normalize_points(batch, cursor, stop)
+        cursor = stop
+
+
+def _step_minutes(mapping):
+    return mapping.sample_seconds / 60
+
+
+def _budget(gateway, mapping, ref, start, end):
+    if expected_points(start, end, _step_minutes(mapping)) > gateway.limits.max_scan_points:
+        return result('unavailable', gaps=[gap('query_limit_exceeded', 'Requested interval exceeds scan budget; split the time range', ref)])
+    return None
+
+
+def _failure(error, ref):
+    reason = error.reason if isinstance(error, SourceError) else 'source_read_error'
+    unavailable = reason in {'source_not_connected', 'method_not_supported', 'statistic_not_supported'}
+    message = str(error) if isinstance(error, SourceError) else 'Configured source data could not be read or validated'
+    return result('unavailable' if unavailable else 'error', gaps=[gap(reason, message, ref)])
+
+
+def _finish(gateway, mapping, ref, start, end, accumulator, data, operation, labels, metadata_verified):
+    step = _step_minutes(mapping)
+    quality = accumulator.quality(start, end, step)
+    gaps = []
+    if not accumulator.count:
+        gaps.append(gap('no_records', 'No valid samples in requested interval; no inference about platform capability', ref))
+        status, data = 'unavailable', None
+    else:
+        status = 'ok' if quality['coverage'] == 'complete' else 'partial'
+        if status == 'partial':
+            gaps.append(gap('insufficient_coverage', 'Result describes available source samples only', ref, start=start.isoformat(), end=end.isoformat()))
+    if not metadata_verified:
+        gaps.append(gap('metadata_unconfirmed', 'Object/indicator meaning or unit has not been confirmed', ref))
+        if status == 'ok':
+            status = 'partial'
+    calculation = {'operation': operation, 'location': 'gateway', 'input_step_minutes': step,
+                   'basis': 'source_samples', 'mean_definition': 'arithmetic mean of valid source samples',
+                   'extrema_ties': 'earliest occurrence', 'threshold_definition': 'strictly greater; above_days counts distinct local dates',
+                   'interval': '[start_time, end_time)', **quality}
+    return result(status, data, gaps, {'data_ref': ref, **labels, 'service': 'database',
+                                      'source_selection': 'explicit',
+                                      'start_time': start.isoformat(), 'end_time': end.isoformat(),
+                                      **gateway.database.provenance()}, calculation)
+
+
+def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified):
+    start, end = validate_window(start_time, end_time)
+    budget = _budget(gateway, mapping, ref, start, end)
+    if budget:
+        return budget
+    accumulator, output = Accumulator(), []
+    try:
+        for batch in _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, gateway.limits.max_query_seconds):
+            for point in batch:
+                accumulator.add(point, _step_minutes(mapping))
+                output.append(point)
+                if len(output) > gateway.limits.max_output_points:
+                    return result('unavailable', gaps=[gap('result_limit_exceeded', 'Use statistics or a shorter interval', ref)])
+        return _finish(gateway, mapping, ref, start, end, accumulator, {'data_ref': ref, 'unit': labels['unit'], 'points': output}, 'series', labels, metadata_verified)
+    except (SourceError, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        return _failure(error, ref)
+
+
+def _read_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity, start_time, end_time,
+                     statistics, resolution, threshold, cache_mode, labels, metadata_verified):
+    if cache_mode not in {'use', 'refresh', 'bypass'}:
+        raise ValueError('cache_mode must be use, refresh or bypass')
+    if 'sum' in set(statistics or []):
+        return result('unavailable', gaps=[gap('statistic_not_supported', 'sum requires confirmed additive energy bucket semantics', ref)])
+    query = StatisticsQuery.model_validate({'data_ref': ref, 'start_time': start_time, 'end_time': end_time,
+                                           'statistics': statistics, 'resolution': resolution, 'threshold': threshold})
+    start, end = validate_window(query.start_time, query.end_time)
+    budget = _budget(gateway, mapping, ref, start, end)
+    if budget:
+        return budget
+    if query.resolution != 'period':
+        cursor, groups = bucket_start(start, query.resolution), 0
+        while cursor < end:
+            groups += 1
+            if groups > gateway.limits.max_output_points:
+                return result('unavailable', gaps=[gap('result_limit_exceeded', 'Too many statistic buckets', ref)])
+            cursor = bucket_end(cursor, query.resolution)
+    try:
+        response = _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity, query, start, end, cache_mode, labels, metadata_verified)
+    except (SourceError, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        response = _failure(error, ref)
+    status = response['status']
+    return result(status, [{'query': query.model_dump(mode='json'), 'result': response}],
+                  subquery_gaps(response, ref, 0),
+                  calculation={'operation': 'batch_statistics', 'query_count': 1, 'cache_mode': cache_mode,
+                               'cache_hits': int(bool((response.get('calculation') or {}).get('cache_hit')))})
+
+
+def _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity, query, start, end, cache_mode, labels, metadata_verified):
+    from data_gateway.monthly_cache import MonthlySamples
+    requested = sorted(set(query.statistics))
+    mode = 'bypass' if gateway.limits.cache_ttl_seconds == 0 or gateway.limits.cache_entries == 0 else cache_mode
+    if gateway.database.driver.name == 'dameng' and not gateway.database.snapshot_id:
+        mode = 'bypass'
+    initial = result('ok')
+    monthly = MonthlySamples(gateway.cache, gateway.limits, identity, start, end, mode, initial['provenance']['request_id'],
+                             lambda left, right, remaining: _chunks(gateway, mapping, object_id, measurement_id, source_id, left, right, remaining),
+                             gateway.limits.max_query_seconds)
+    accumulator, buckets = Accumulator(query.threshold), {}
+    step = _step_minutes(mapping)
+    for batch in monthly.batches():
+        with span('statistics.aggregate'):
+            for point in batch:
+                accumulator.add(point, step)
+                if query.resolution != 'period':
+                    bucket = bucket_start(parse_time(point['time']), query.resolution)
+                    buckets.setdefault(bucket, Accumulator(query.threshold)).add(point, step)
+    data = accumulator.values(requested)
+    if query.resolution != 'period':
+        points, cursor = [], bucket_start(start, query.resolution)
+        while cursor < end:
+            until = bucket_end(cursor, query.resolution)
+            window_start, window_end = max(start, cursor), min(end, until)
+            group = buckets.get(cursor, Accumulator(query.threshold))
+            quality = group.quality(window_start, window_end, step)
+            points.append({'start_time': cursor.isoformat(), 'end_time': until.isoformat(),
+                           'window_start': window_start.isoformat(), 'window_end': window_end.isoformat(),
+                           'partial_bucket': window_start != cursor or window_end != until,
+                           'statistics': group.values(requested),
+                           'status': 'ok' if quality['coverage'] == 'complete' else 'partial', 'calculation': quality})
+            cursor = until
+        data = {'data_ref': ref, 'unit': labels['unit'], 'resolution': query.resolution, 'summary': data, 'points': points}
+    saved = _finish(gateway, mapping, ref, start, end, accumulator, data, 'statistics', labels, metadata_verified)
+    saved['provenance'].update(initial['provenance'])
+    saved['provenance']['served_from_cache'] = monthly.reused > 0
+    if monthly.reused:
+        saved['provenance']['source_query_ids'] = monthly.source_ids
+        saved['provenance']['source_query_id'] = monthly.source_ids[0]
+        saved['provenance']['source_queried_at'] = datetime.fromtimestamp(monthly.oldest, timezone(timedelta(hours=8))).isoformat()
+    saved['calculation'].update(statistics=requested, threshold=query.threshold, resolution=query.resolution, cache_hit=monthly.hit, cache=monthly.metadata())
+    return saved

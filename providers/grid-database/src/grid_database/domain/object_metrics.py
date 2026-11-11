@@ -1,0 +1,121 @@
+"""Business object → source metric definition → explicit shared series adapter."""
+import hashlib
+import json
+import re
+from grid_database.domain.business import BusinessObjects
+from data_gateway.source_errors import SourceError
+
+
+class ObjectMetrics:
+    def __init__(self, gateway, schema='SG_DATACENTER'):
+        self.gateway, self.schema = gateway, schema
+        self.metadata = gateway.metadata_database
+        self.objects = BusinessObjects(self.metadata, schema) if self.metadata else None
+
+    def _revision(self):
+        value = {'metadata_source': self.metadata.source_id, 'metadata': self.metadata.driver.cache_identity(),
+                 'data_source': self.gateway.database.source_id if self.gateway.database else None,
+                 'mappings': [m.model_dump(mode='json') for m in self.gateway.catalog.settings.database_series]}
+        return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+    def list(self, object_ref, limit=50, offset=0, measurement_id=None, query=''):
+        if self.metadata is None:
+            raise SourceError('metadata_not_connected', 'Business metric definitions are not configured')
+        detail = self.objects.get(object_ref)
+        if detail['object'] is None:
+            raise SourceError('object_not_found', 'Metric discovery requires one verified business object')
+        table = self.objects._table(object_ref['object_type'])
+        explicit_identities = {'storage_unit':('0160','ESUNIT'), 'line_end':('1210','ACLINEEND')}
+        if object_ref['object_type'] in explicit_identities:
+            code, name = explicit_identities[object_ref['object_type']]
+            definitions = self.metadata.query_records(self.schema+'.SG_META_OBJECT', filters={'CODE':code},limit=2)['rows']
+            if len(definitions)!=1 or definitions[0].get('NAME_ENG')!=name or definitions[0].get('EFFECT_FLAG')!='Y':
+                raise SourceError('metric_object_binding_unverified','Source object type differs from the approved adapter')
+            filters = {'OBJ_ID':code}
+        else:
+            filters = {'TABLE_NAME_ENG': table.rsplit('.', 1)[-1]}
+        if measurement_id is not None:
+            filters['MEAS_ID'] = measurement_id
+        page = self.metadata.query_records(self.schema + '.SG_SYS_MEAS_B', filters=filters, query=query, limit=limit, offset=offset)
+        same_identity_domain = bool(self.gateway.database and self.gateway.database.source_id == self.metadata.source_id)
+        revision = self._revision()
+        metrics = []
+        for row in page['rows']:
+            label = row.get('NAME_CHN') or row.get('DESCR')
+            obsolete = any('作废' in str(row.get(k) or '') for k in ['NAME_CHN', 'DESCR'])
+            unit = None
+            unit_table = self.schema + '.SG_DIC_MEASTYPE'
+            if any(t.key.casefold() == unit_table.casefold() and t.available for t in self.metadata._catalog()):
+                units = self.metadata.query_records(unit_table, filters={'CODE': str(row['MEAS_TYPE'])}, limit=2)['rows']
+                if len(units) == 1:
+                    unit = units[0].get('DIMENSION')
+            options = []
+            if same_identity_domain and not obsolete:
+                for mapping in self.gateway.catalog.settings.database_series:
+                    if mapping.object_table and mapping.object_table.casefold() == table.casefold() and mapping.object_type == row['OBJ_ID']:
+                        pattern = re.compile(re.escape(mapping.table_pattern).replace(r'\{year\}', r'(\d{4})'), re.IGNORECASE)
+                        years = []
+                        for source_table in self.gateway.database._catalog():
+                            match = pattern.fullmatch(source_table.key) or pattern.fullmatch(source_table.name)
+                            if match and match.lastindex and source_table.available:
+                                years.append(int(match.group(1)))
+                        options.append({'sample_seconds': mapping.sample_seconds,
+                                        'available_partition_years': sorted(set(years)), 'object_records_verified': False,
+                                        'metric_ref': {'object_ref': object_ref, 'measurement_id': row['MEAS_ID'],
+                                                       'measurement_object_type': row['OBJ_ID'], 'mapping_id': mapping.id,
+                                                       'revision': revision},
+                                        'tool': 'query_object_series', 'statistics': ['min', 'max', 'mean', 'count'],
+                                        'data_source_selection': 'Explicit source_id when multiple sources exist; no silent merge'})
+            metrics.append({'measurement_id': row['MEAS_ID'], 'name': label, 'definition': row.get('DESCR'),
+                            'unit': unit, 'obsolete': obsolete, 'query_options': options,
+                            'queryability': 'mapped_window_unverified' if options else 'not_mapped_or_obsolete',
+                            'window_data_verified': False,
+                            'source_evidence': {'table': self.schema + '.SG_SYS_MEAS_B',
+                                                'key': {'OBJ_ID': row['OBJ_ID'], 'MEAS_ID': row['MEAS_ID']}},
+                            'gaps': (['storage_measurement_scale_unverified'] if object_ref['object_type']=='storage_unit' else []) +
+                                    ([] if unit else ['unit_not_confirmed']) +
+                                    ([] if same_identity_domain else ['data_identity_domain_not_verified'])})
+        return {'object': detail['object'], 'metrics': metrics, 'next_offset': page['next_offset'],
+                'stable_ordering': page['stable_ordering'], 'definition_revision': revision,
+                'limitations': ['Metric definition and adapter availability do not prove records in a requested window',
+                               'Source units are preserved, not converted; no summability inferred']}
+
+    def _validate_ref(self, metric_ref):
+        if not isinstance(metric_ref, dict) or set(metric_ref) != {'object_ref', 'measurement_id', 'measurement_object_type', 'mapping_id', 'revision'}:
+            raise ValueError('Use the complete discovered metric_ref')
+        if self.metadata is None:
+            raise SourceError('metadata_not_connected', 'Business metric definitions are not configured')
+        if metric_ref['revision'] != self._revision():
+            raise ValueError('Metric definition or mapping changed; discover metrics again')
+        page = self.list(metric_ref['object_ref'], limit=min(50, self.metadata.max_rows), measurement_id=metric_ref['measurement_id'])
+        valid = any(o['metric_ref'] == metric_ref for m in page['metrics'] for o in m['query_options'])
+        if not valid:
+            raise ValueError('Metric reference is not an active mapped definition for this object')
+        return next(m for m in self.gateway.catalog.settings.database_series if m.id == metric_ref['mapping_id'])
+
+    def sources(self, metric_ref, start_time, end_time):
+        from grid_database.database.series import read_series
+        mapping = self._validate_ref(metric_ref)
+        return read_series(self.gateway.database, mapping, metric_ref['object_ref']['object_id'],
+                           metric_ref['measurement_id'], start_time, end_time,
+                           max_points=100_000, timeout=30, discover_sources=True)
+
+    def availability(self, metric_ref, start_year, end_year, source_id=None):
+        from grid_database.database.availability import metric_availability
+        mapping=self._validate_ref(metric_ref)
+        return metric_availability(self.gateway.database,mapping,metric_ref['object_ref']['object_id'],
+            metric_ref['measurement_id'],start_year,end_year,source_id)
+
+    def query(self, metric_ref, start_time, end_time, source_id=None, statistics=None,
+              resolution='period', threshold=None, cache_mode='use'):
+        self._validate_ref(metric_ref)
+        response = self.gateway.query_database_series(mapping=metric_ref['mapping_id'],
+            object_id=metric_ref['object_ref']['object_id'], measurement_id=metric_ref['measurement_id'],
+            start_time=start_time, end_time=end_time, source_id=source_id, statistics=statistics,
+            resolution=resolution, threshold=threshold, cache_mode=cache_mode)
+
+        if metric_ref['object_ref']['object_type']=='storage_unit' and response['status'] in {'ok','partial'}:
+            response['status']='partial'
+            response.setdefault('gaps',[]).append({'reason':'storage_measurement_scale_unverified',
+                'message':'Raw storage values and source dictionary units are retained; scale and SOC fraction/percent calibration are not verified'})
+        return response

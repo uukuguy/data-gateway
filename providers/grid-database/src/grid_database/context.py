@@ -1,0 +1,122 @@
+"""Database-only execution context managed by the gateway host."""
+from data_gateway.cache import ResultCache
+from data_gateway.catalog import Catalog
+from data_gateway.contracts import gap, result
+from data_gateway.source_errors import SourceError
+from grid_database.toolsets.corridors.operations import Operations as CorridorsOperations
+from grid_database.toolsets.events.operations import Operations as EventsOperations
+from grid_database.toolsets.forecasts.operations import Operations as ForecastsOperations
+from grid_database.toolsets.network_model.operations import Operations as NetworkModelOperations
+from grid_database.toolsets.objects.operations import Operations as ObjectsOperations
+from grid_database.toolsets.operation.operations import Operations as OperationOperations
+from grid_database.toolsets.readonly_sql.operations import Operations as ReadonlySqlOperations
+from grid_database.toolsets.resources.operations import Operations as ResourcesOperations
+from grid_database.toolsets.table_access.operations import Operations as TableAccessOperations
+from grid_database.toolsets.weather.operations import Operations as WeatherOperations
+
+
+
+class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,NetworkModelOperations,ObjectsOperations,OperationOperations,ReadonlySqlOperations,ResourcesOperations,TableAccessOperations,WeatherOperations):
+    def __init__(self, catalog, data_sources=None):
+        self.catalog = catalog
+        from data_gateway.instance_data_sources import InstanceDataSources
+        from data_gateway.providers import ProviderRegistry
+        from threading import RLock
+        self.data_sources=data_sources or InstanceDataSources(catalog.settings,catalog.root)
+        self._source_lock=RLock()
+        self._database_provider_initialized=False
+        self._network_models=None
+        self.providers=ProviderRegistry()
+        self.record_provider_id=None
+        self.series_provider_id=None
+        self.limits = catalog.settings.limits
+        cache_path = (self.catalog.root / self.limits.cache_path).resolve() if self.limits.cache_path is not None else None
+        self.cache = ResultCache(cache_path)
+        # Explicit provider-library construction retains its historical ready bindings.
+        # The platform's zero-tool InstanceContext never constructs this facade.
+        if catalog.settings.data_backend=='database':self.database
+
+    @property
+    def database(self):
+        backend=self.data_sources.primary()
+        if backend is not None:
+            with self._source_lock:
+                if not self._database_provider_initialized:
+                    from .registration import register_database_provider
+                    provider_id=('database.primary' if self.providers.has_operation('database.primary','records.query')
+                        else register_database_provider(self.providers,backend,self.catalog.settings.database,self))
+                    if self.record_provider_id is None:self.record_provider_id=provider_id
+                    if self.series_provider_id is None:self.series_provider_id=provider_id
+                    self._database_provider_initialized=True
+        return backend
+
+    @property
+    def metadata_database(self):
+        if self.catalog.settings.metadata_database is None:return self.database
+        return self.data_sources.metadata()
+
+    @property
+    def source_access(self):
+        return self.data_sources.source_access() if self.metadata_database is not None else None
+
+    @property
+    def network_models(self):
+        model_config=self.catalog.settings.network_models
+        if model_config is None:return None
+        with self._source_lock:
+            if self._network_models is None:
+                from data_gateway.network_models import NetworkModels
+                root=self.catalog.root
+                self._network_models=NetworkModels(self.database,root/model_config.cache_path,root/model_config.rules_path,
+                    schema=model_config.schema_name,max_bytes=model_config.max_cache_bytes,ttl_seconds=model_config.ttl_seconds,
+                    max_rows=model_config.max_source_rows,timeout=model_config.max_build_seconds,cache_dataset_id=model_config.cache_dataset_id,
+                    source_cache_max_bytes=model_config.source_cache_max_bytes,
+                    scope_catalog_path=root/model_config.scope_catalog_path if model_config.scope_catalog_path else None)
+            return self._network_models
+
+    @classmethod
+    def from_file(cls, path):
+        return cls(Catalog.from_file(path))
+
+
+    def _business_records(self, module, operation, **arguments):
+        from grid_database.domain.observations import Observations
+        from grid_database.domain.transfer_plans import TransferPlans
+        from grid_database.domain.weather_services import WeatherServices
+        from grid_database.domain.outage_summary import OutageSummary
+        from .database.source_access import DatabaseSourceAccess
+        if self.database is None:
+            return result('unavailable', gaps=[gap('source_not_connected', 'Database is not configured')])
+        service = {'observations': Observations, 'plans': TransferPlans, 'weather': WeatherServices, 'outages': OutageSummary}[module](self.database)
+        response = DatabaseSourceAccess(self.database).response(operation, getattr(service, operation), **arguments)
+        if response['status'] == 'ok' and response['data'].get('gaps'):
+            response['status'] = 'partial'
+            response['gaps'] = [gap(g['reason'], g['message']) for g in response['data']['gaps']]
+        return response
+
+
+    def _resource_service(self, operation, **arguments):
+        from grid_database.domain.resource_services import ResourceServices
+        from .database.source_access import DatabaseSourceAccess
+        if self.metadata_database is None:
+            return result('unavailable', gaps=[gap('metadata_not_connected', 'Business metadata is not configured')])
+        service = ResourceServices(self.metadata_database)
+        response = DatabaseSourceAccess(self.metadata_database).response(operation, getattr(service, operation), **arguments)
+        if response['status'] == 'ok' and response['data'].get('gaps'):
+            response['status'] = 'partial'
+            response['gaps'] = [gap(g['reason'], g['message']) for g in response['data']['gaps']]
+        return response
+
+    @classmethod
+    def from_host(cls, host):
+        from data_gateway.contracts import MeasurementConfig
+        settings=host.catalog.settings.model_copy(deep=True,update={
+            'measurement':MeasurementConfig(), 'source_metadata':None,
+            'datasets':[d.model_copy(deep=True) for d in host.catalog.settings.datasets if d.backend=='database']})
+        return cls(Catalog(settings,host.catalog.root),data_sources=host.data_sources)
+
+    def _failure(self, error, data_ref=None):
+        reason=error.reason if isinstance(error,SourceError) else 'source_read_error'
+        unavailable=reason in {'source_not_connected','method_not_supported','statistic_not_supported'}
+        message=str(error) if isinstance(error,SourceError) else 'Configured source data could not be read or validated'
+        return result('unavailable' if unavailable else 'error',gaps=[gap(reason,message,data_ref)])
