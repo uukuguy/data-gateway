@@ -38,7 +38,10 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
 
     @property
     def database(self):
-        backend=self.data_sources.primary()
+        if getattr(self.data_sources,'binding_store',None) is not None:
+            backend=self.data_sources.open_primary()
+        else:
+            backend=self.data_sources.primary()
         if backend is not None:
             with self._source_lock:
                 if not self._database_provider_initialized:
@@ -52,6 +55,7 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
 
     @property
     def metadata_database(self):
+        # No separate metadata database: table search and business objects use this primary binding.
         if self.catalog.settings.metadata_database is None:return self.database
         return self.data_sources.metadata()
 
@@ -117,6 +121,6 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
 
     def _failure(self, error, data_ref=None):
         reason=error.reason if isinstance(error,SourceError) else 'source_read_error'
-        unavailable=reason in {'source_not_connected','method_not_supported','statistic_not_supported'}
+        unavailable=reason in {'source_not_connected','method_not_supported','statistic_not_supported','binding_unavailable'}
         message=str(error) if isinstance(error,SourceError) else 'Configured source data could not be read or validated'
         return result('unavailable' if unavailable else 'error',gaps=[gap(reason,message,data_ref)])

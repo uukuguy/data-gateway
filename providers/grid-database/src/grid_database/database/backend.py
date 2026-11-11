@@ -34,7 +34,7 @@ class DatabaseBackend:
         }
 
     def _catalog(self, refresh=False):
-        identity = self.driver.cache_identity()
+        identity = (self.binding, self.origin, self.source_id, self.driver.cache_identity())
         if refresh or self._tables is None or identity != self._catalog_identity:
             self._tables = self.driver.tables(self.schemas)
             self._descriptions.clear()

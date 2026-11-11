@@ -12,34 +12,40 @@ from data_gateway.statistics import Accumulator, bucket_end, bucket_start, expec
 
 def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end_time,
                  source_id=None, statistics=None, resolution='period', threshold=None, cache_mode='use'):
-    if gateway.database is None:
+    try:
+        database = gateway.database
+    except SourceError as error:
+        return _failure(error, None)
+    if database is None:
         return result('unavailable', gaps=[gap('source_not_connected', 'Database data access is not enabled')])
     mapping = next((m for m in gateway.catalog.settings.database_series if m.id == mapping_id), None)
     if mapping is None:
         raise ValueError('Choose a discovered database series mapping')
-    object_row, measure_row, unit, metadata_verified = _dictionary(gateway, mapping, object_id, measurement_id)
-    metadata = gateway.metadata_database
-    identity = {'source': gateway.database.source_id, 'mapping': mapping.model_dump(mode='json'),
+    metadata = database if gateway.catalog.settings.metadata_database is None else gateway.metadata_database
+    object_row, measure_row, unit, metadata_verified = _dictionary(gateway, mapping, object_id, measurement_id, metadata)
+    provenance = database.provenance()
+    identity = {'source': database.source_id, 'mapping': mapping.model_dump(mode='json'),
                 'object': object_id, 'measurement': measurement_id, 'source_id': source_id,
                 'metadata_source': metadata.source_id if metadata else None,
                 'metadata_identity': metadata.driver.cache_identity() if metadata else None,
-                'driver_identity': gateway.database.driver.cache_identity()}
+                'driver_identity': database.driver.cache_identity(),
+                'binding': provenance['binding'], 'origin': provenance['origin']}
     ref = 'database.' + hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:24]
     labels = {'object_name': (object_row or {}).get('NAME') or (object_row or {}).get('NAME_CHN') or f'Source object {object_id}',
               'indicator': (measure_row or {}).get('NAME_CHN') or f'Source measurement {measurement_id}',
-              'unit': unit, 'origin': gateway.catalog.settings.database.origin,
+              'unit': unit, 'origin': provenance['origin'],
               'metadata_source': metadata.source_id if metadata else None,
-              'data_revision': gateway.database.snapshot_id}
+              'data_revision': database.snapshot_id}
     if statistics is None:
-        response = _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified)
+        response = _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified, database)
         targets = [response]
     else:
         response = _read_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity,
-                                    start_time, end_time, statistics, resolution, threshold, cache_mode, labels, metadata_verified)
+                                    start_time, end_time, statistics, resolution, threshold, cache_mode, labels, metadata_verified, database)
         inner = response['data'][0]['result'] if response.get('data') else response
         targets = [response] if inner is response else [response, inner]
     for target in targets:
-        target['provenance'].update(gateway.database.provenance())
+        target['provenance'].update(database.provenance())
         target['provenance'].update(database_mapping=mapping.id, source_object_id=object_id,
                                     source_measurement_id=measurement_id, source_id=source_id, unit=unit,
                                     metadata_semantics_verified=metadata_verified,
@@ -48,8 +54,9 @@ def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end
     return response
 
 
-def _dictionary(gateway, mapping, object_id, measurement_id):
-    metadata = gateway.metadata_database
+def _dictionary(gateway, mapping, object_id, measurement_id, metadata=None):
+    if metadata is None:
+        metadata = gateway.metadata_database
     if metadata is None or not mapping.object_table or not mapping.object_type:
         return None, None, None, False
     try:
@@ -70,8 +77,9 @@ def _dictionary(gateway, mapping, object_id, measurement_id):
     return None, None, None, False
 
 
-def _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, timeout):
+def _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, timeout, database=None):
     from grid_database.database.series import read_series
+    backend = gateway.database if database is None else database
     deadline = time.monotonic() + timeout
     cursor = start
     while cursor < end:
@@ -79,7 +87,7 @@ def _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, 
         if remaining <= 0:
             raise SourceError('source_timeout', 'Total query time budget exceeded')
         stop = min(end, cursor + timedelta(days=gateway.limits.chunk_days))
-        batch = read_series(gateway.database, mapping, object_id, measurement_id, cursor, stop, source_id,
+        batch = read_series(backend, mapping, object_id, measurement_id, cursor, stop, source_id,
                             max_points=gateway.limits.max_scan_points, timeout=remaining)
         yield normalize_points(batch, cursor, stop)
         cursor = stop
@@ -97,12 +105,12 @@ def _budget(gateway, mapping, ref, start, end):
 
 def _failure(error, ref):
     reason = error.reason if isinstance(error, SourceError) else 'source_read_error'
-    unavailable = reason in {'source_not_connected', 'method_not_supported', 'statistic_not_supported'}
+    unavailable = reason in {'source_not_connected', 'method_not_supported', 'statistic_not_supported', 'binding_unavailable'}
     message = str(error) if isinstance(error, SourceError) else 'Configured source data could not be read or validated'
     return result('unavailable' if unavailable else 'error', gaps=[gap(reason, message, ref)])
 
 
-def _finish(gateway, mapping, ref, start, end, accumulator, data, operation, labels, metadata_verified):
+def _finish(gateway, mapping, ref, start, end, accumulator, data, operation, labels, metadata_verified, database=None):
     step = _step_minutes(mapping)
     quality = accumulator.quality(start, end, step)
     gaps = []
@@ -121,32 +129,33 @@ def _finish(gateway, mapping, ref, start, end, accumulator, data, operation, lab
                    'basis': 'source_samples', 'mean_definition': 'arithmetic mean of valid source samples',
                    'extrema_ties': 'earliest occurrence', 'threshold_definition': 'strictly greater; above_days counts distinct local dates',
                    'interval': '[start_time, end_time)', **quality}
+    backend = gateway.database if database is None else database
     return result(status, data, gaps, {'data_ref': ref, **labels, 'service': 'database',
                                       'source_selection': 'explicit',
                                       'start_time': start.isoformat(), 'end_time': end.isoformat(),
-                                      **gateway.database.provenance()}, calculation)
+                                      **backend.provenance()}, calculation)
 
 
-def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified):
+def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified, database=None):
     start, end = validate_window(start_time, end_time)
     budget = _budget(gateway, mapping, ref, start, end)
     if budget:
         return budget
     accumulator, output = Accumulator(), []
     try:
-        for batch in _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, gateway.limits.max_query_seconds):
+        for batch in _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, gateway.limits.max_query_seconds, database):
             for point in batch:
                 accumulator.add(point, _step_minutes(mapping))
                 output.append(point)
                 if len(output) > gateway.limits.max_output_points:
                     return result('unavailable', gaps=[gap('result_limit_exceeded', 'Use statistics or a shorter interval', ref)])
-        return _finish(gateway, mapping, ref, start, end, accumulator, {'data_ref': ref, 'unit': labels['unit'], 'points': output}, 'series', labels, metadata_verified)
+        return _finish(gateway, mapping, ref, start, end, accumulator, {'data_ref': ref, 'unit': labels['unit'], 'points': output}, 'series', labels, metadata_verified, database)
     except (SourceError, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         return _failure(error, ref)
 
 
 def _read_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity, start_time, end_time,
-                     statistics, resolution, threshold, cache_mode, labels, metadata_verified):
+                     statistics, resolution, threshold, cache_mode, labels, metadata_verified, database=None):
     if cache_mode not in {'use', 'refresh', 'bypass'}:
         raise ValueError('cache_mode must be use, refresh or bypass')
     if 'sum' in set(statistics or []):
@@ -165,7 +174,7 @@ def _read_statistics(gateway, mapping, object_id, measurement_id, source_id, ref
                 return result('unavailable', gaps=[gap('result_limit_exceeded', 'Too many statistic buckets', ref)])
             cursor = bucket_end(cursor, query.resolution)
     try:
-        response = _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity, query, start, end, cache_mode, labels, metadata_verified)
+        response = _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity, query, start, end, cache_mode, labels, metadata_verified, database)
     except (SourceError, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         response = _failure(error, ref)
     status = response['status']
@@ -175,15 +184,16 @@ def _read_statistics(gateway, mapping, object_id, measurement_id, source_id, ref
                                'cache_hits': int(bool((response.get('calculation') or {}).get('cache_hit')))})
 
 
-def _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity, query, start, end, cache_mode, labels, metadata_verified):
+def _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity, query, start, end, cache_mode, labels, metadata_verified, database=None):
     from data_gateway.monthly_cache import MonthlySamples
+    backend = gateway.database if database is None else database
     requested = sorted(set(query.statistics))
     mode = 'bypass' if gateway.limits.cache_ttl_seconds == 0 or gateway.limits.cache_entries == 0 else cache_mode
-    if gateway.database.driver.name == 'dameng' and not gateway.database.snapshot_id:
+    if backend.driver.name == 'dameng' and not backend.snapshot_id:
         mode = 'bypass'
     initial = result('ok')
     monthly = MonthlySamples(gateway.cache, gateway.limits, identity, start, end, mode, initial['provenance']['request_id'],
-                             lambda left, right, remaining: _chunks(gateway, mapping, object_id, measurement_id, source_id, left, right, remaining),
+                             lambda left, right, remaining: _chunks(gateway, mapping, object_id, measurement_id, source_id, left, right, remaining, database),
                              gateway.limits.max_query_seconds)
     accumulator, buckets = Accumulator(query.threshold), {}
     step = _step_minutes(mapping)
@@ -209,7 +219,7 @@ def _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, r
                            'status': 'ok' if quality['coverage'] == 'complete' else 'partial', 'calculation': quality})
             cursor = until
         data = {'data_ref': ref, 'unit': labels['unit'], 'resolution': query.resolution, 'summary': data, 'points': points}
-    saved = _finish(gateway, mapping, ref, start, end, accumulator, data, 'statistics', labels, metadata_verified)
+    saved = _finish(gateway, mapping, ref, start, end, accumulator, data, 'statistics', labels, metadata_verified, database)
     saved['provenance'].update(initial['provenance'])
     saved['provenance']['served_from_cache'] = monthly.reused > 0
     if monthly.reused:

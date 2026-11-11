@@ -6,14 +6,54 @@ class InstanceDataSources:
         self.settings,self.root=settings,root
         self._primary=None;self._metadata=None;self._source_access=None
         self._lock=RLock()
+        self.binding_store=None
+        self._binding_generation=None
+        self._source_access_generation=None
+
+    def attach_binding_store(self,state_dir,repo_root,hashes=None):
+        from grid_database.binding import BindingStore
+        self.binding_store=BindingStore(state_dir,repo_root,hashes=hashes)
+        return self.binding_store
 
     def primary(self):
         if self.settings.data_backend!='database':return None
+        return self.open_primary()
+
+    def open_primary(self):
+        """Return the backend for the active generation. A returned object is not retargeted."""
+        if self.settings.data_backend!='database':return None
+        if self.binding_store is None:
+            with self._lock:
+                if self._primary is None:
+                    from .database.factory import create_backend
+                    self._primary=create_backend(self.settings.database,self.root)
+                return self._primary
         with self._lock:
-            if self._primary is None:
-                from .database.factory import create_backend
-                self._primary=create_backend(self.settings.database,self.root)
+            captured=self.binding_store.capture()
+            if not captured.get('available'):
+                from .source_errors import SourceError
+                raise SourceError('binding_unavailable',f"{captured.get('name')} 绑定不可用")
+            if self._primary is None or self._binding_generation!=captured['generation']:
+                self._primary=self._backend_from_capture(captured)
+                self._binding_generation=captured['generation']
             return self._primary
+
+    def _backend_from_capture(self,captured):
+        from types import SimpleNamespace
+        from .database.factory import create_backend
+        # production and snapshot stay result markers. They are not DatabaseConfig.origin values.
+        config=SimpleNamespace(
+            driver=captured.get('driver'),origin=captured.get('origin') or 'source',
+            source_id=captured.get('source_id') or 'database',schemas=list(captured.get('schemas') or []),
+            snapshot_id=captured.get('snapshot_id'),data_path=captured.get('data_path'),
+            metadata_path=captured.get('metadata_path'),credentials_file=captured.get('credentials_file'),
+            jdbc_jar=captured.get('jdbc_jar'),timeout_seconds=captured.get('timeout_seconds') or 20,
+            max_rows=captured.get('max_rows') or 1000)
+        backend=create_backend(config,self.root)
+        backend.binding=captured.get('name')
+        backend.source_nature=captured.get('source_nature')
+        backend.source_notes=list(captured.get('source_notes') or [])
+        return backend
 
     def metadata(self):
         if self.settings.metadata_database is None:return self.primary()
@@ -25,14 +65,18 @@ class InstanceDataSources:
 
     def source_access(self):
         with self._lock:
-            if self._source_access is None:
-                backend=self.metadata()
+            separate=self.settings.metadata_database is not None
+            backend=self.metadata()
+            generation=None if separate else self._binding_generation
+            # A new generation gets a new access. An access already handed out keeps its backend.
+            if self._source_access is None or self._source_access_generation!=generation:
                 if backend is not None:
                     from .database.source_access import DatabaseSourceAccess
                     self._source_access=DatabaseSourceAccess(backend)
                 else:
                     from .source_access import SourceAccess
                     self._source_access=SourceAccess(self.settings.source_metadata,self.root)
+                self._source_access_generation=generation
             return self._source_access
 
     def describe(self):

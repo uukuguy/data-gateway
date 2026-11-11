@@ -1,8 +1,13 @@
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from data_gateway.default_installation import sources
+from data_gateway.instance_context import InstanceContext
+from data_gateway.tool_profiles import publication
 from grid_database.binding import BindingError, BindingStore
 from grid_database.database.backend import DatabaseBackend
 
@@ -55,3 +60,86 @@ class BindingStoreTests(unittest.TestCase):
                 store.switch('dameng')
             self.assertEqual(raised.exception.reason, 'binding_unavailable')
             self.assertEqual(json.loads((state / 'providers/grid-default/active-binding.json').read_text())['name'], 'synthetic')
+
+
+def host_for(root, database):
+    path = root / 'gateway.json'
+    path.write_text(json.dumps({
+        'data_backend': 'database', 'database': database,
+        'measurement': {'mode': 'disabled'},
+        'toolset_sources': [p for p in sources() if not Path(p).stem.startswith('epri_')],
+        'limits': {'cache_path': None},
+    }))
+    return InstanceContext.from_file(path)
+
+
+def hash_stub(path):
+    return 'abc' if path.name.startswith('metadata') else 'def'
+
+
+class CaptureTests(unittest.TestCase):
+    def test_open_primary_keeps_the_backend_captured_before_switch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = root / 'first.sqlite'
+            suite = root / 'suite'
+            suite.mkdir()
+            data = suite / 'data.sqlite'
+            metadata = suite / 'metadata.sqlite'
+            with sqlite3.connect(first) as db:
+                db.execute('CREATE TABLE ITEMS(ID TEXT)')
+                db.execute('INSERT INTO ITEMS VALUES(?)', ('ONE',))
+            with sqlite3.connect(data) as db:
+                db.execute('CREATE TABLE ITEMS(ID TEXT)')
+                db.execute('INSERT INTO ITEMS VALUES(?)', ('TWO',))
+            with sqlite3.connect(metadata) as db:
+                db.execute('CREATE TABLE ITEMS(ID TEXT)')
+            state = root / 'state'
+            state.mkdir()
+            (state / '.gateway.applied.json').write_text('{}')
+            report_dir = root / 'docs/validation/synthetic-research-suite-20261111'
+            report_dir.mkdir(parents=True)
+            (report_dir / 'report.json').write_text(json.dumps({
+                'status': 'passed', 'directory': str(suite), 'origin': 'synthetic',
+                'logical_hashes': {'metadata.sqlite': 'abc', 'data.sqlite': 'def'},
+            }))
+            config_dir = root / 'config'
+            config_dir.mkdir()
+            (config_dir / 'gateway.database.sqlite.json').write_text(json.dumps({
+                'database': {
+                    'driver': 'sqlite', 'origin': 'source', 'source_id': 'local-business-copy',
+                    'schemas': ['main'], 'data_path': str(first), 'metadata_path': str(first),
+                },
+            }))
+            host = host_for(root, {
+                'driver': 'sqlite', 'origin': 'source', 'source_id': 'local-business-copy',
+                'schemas': ['main'], 'data_path': str(first), 'metadata_path': str(first),
+            })
+            host.data_sources.attach_binding_store(state, root, hashes=hash_stub)
+            host.data_sources.binding_store.prepare(defaults={'name': 'sqlite'})
+            captured = host.data_sources.open_primary()
+            self.assertEqual(captured.provenance()['binding'], 'sqlite')
+            host.data_sources.binding_store.switch('synthetic')
+            current = host.data_sources.open_primary()
+            self.assertEqual(captured.provenance()['binding'], 'sqlite')
+            self.assertEqual(current.provenance()['binding'], 'synthetic')
+            self.assertNotEqual(captured.driver.cache_identity(), current.driver.cache_identity())
+
+    def test_dameng_publication_disables_readonly_sql(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sqlite_file = root / 'data.sqlite'
+            with sqlite3.connect(sqlite_file) as db:
+                db.execute('CREATE TABLE ITEMS(ID TEXT)')
+            dameng = host_for(root, {
+                'driver': 'dameng', 'origin': 'source', 'source_id': 'internal-service-copy',
+                'schemas': ['SG_DATACENTER'], 'credentials_file': 'missing-credentials.json',
+            })
+            with patch('grid_database.database.drivers.DamengDriver.session', side_effect=AssertionError('live connection')):
+                published = publication(dameng)['published_tools']
+            self.assertNotIn('prepare_readonly_sql', published)
+            sqlite_host = host_for(root, {
+                'driver': 'sqlite', 'origin': 'source', 'source_id': 'local-business-copy',
+                'schemas': ['main'], 'data_path': str(sqlite_file), 'metadata_path': str(sqlite_file),
+            })
+            self.assertIn('prepare_readonly_sql', publication(sqlite_host)['published_tools'])

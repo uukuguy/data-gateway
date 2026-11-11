@@ -143,7 +143,7 @@ class RecordRejectionTests(unittest.TestCase):
 
     def test_ambiguous_physical_name_lists_matches(self):
         self.backend._tables = [Table('SG_DATACENTER', 'OBJECTS', '"data"."A"'), Table('SG_OTHER', 'OBJECTS', '"data"."B"')]
-        self.backend._catalog_identity = self.backend.driver.cache_identity()
+        self.backend._catalog_identity = (self.backend.binding, self.backend.origin, self.backend.source_id, self.backend.driver.cache_identity())
         with self.assertRaises(ArgumentRejection) as caught:
             self.backend.require_physical_table('OBJECTS')
         self.assertEqual(caught.exception.scope['example'], ['SG_DATACENTER.OBJECTS', 'SG_OTHER.OBJECTS'])

@@ -143,10 +143,24 @@ def register_database_provider(registry, backend, config, gateway):
         '合成数据源' if synthetic else {'sqlite':'SQLite 数据库后端','dameng':'达梦 数据库后端'}[config.driver],
         'synthetic' if synthetic else config.driver, 'database',
         source_id=config.source_id, driver=config.driver, origin=config.origin)
-    access = DatabaseSourceAccess(backend)
+
+    def opened():
+        # One call keeps the backend it opened. Do not retarget an access already in flight.
+        sources = getattr(gateway, 'data_sources', None)
+        if sources is None:
+            return backend
+        current = sources.open_primary()
+        return backend if current is None else current
 
     def query_records(**arguments):
-        return access.response('database_records', backend.query_records, **arguments)
+        from .contracts import gap, result
+        from .source_errors import SourceError
+        try:
+            active = opened()
+        except SourceError as error:
+            unavailable = error.reason in {'source_not_connected', 'method_not_supported', 'statistic_not_supported', 'binding_unavailable'}
+            return result('unavailable' if unavailable else 'error', gaps=[gap(error.reason, str(error))])
+        return DatabaseSourceAccess(active).response('database_records', active.query_records, **arguments)
 
     from .provider_contracts import OperationDefinition
     operations = {'records.query': OperationDefinition(query_records, '1')}
