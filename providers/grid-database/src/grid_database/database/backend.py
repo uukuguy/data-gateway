@@ -6,19 +6,32 @@ from data_gateway.source_errors import SourceError
 
 
 class DatabaseBackend:
-    def __init__(self, driver, source_id='database', schemas=None, snapshot_id=None, max_rows=1000):
+    def __init__(self, driver, source_id='database', schemas=None, snapshot_id=None, max_rows=1000, origin='source', binding=None, source_nature=None, source_notes=None):
         self.driver, self.source_id = driver, source_id
         self.schemas = list(schemas or [])
         self.snapshot_id, self.max_rows = snapshot_id, max_rows
+        self.origin, self.binding, self.source_nature, self.source_notes = origin, binding, source_nature, source_notes
         self._tables = None
         self._descriptions = {}
         self._catalog_identity = None
 
     def provenance(self):
-        return {'data_backend': 'database', 'database_driver': self.driver.name,
-                'source_instance': self.source_id, 'metadata_snapshot': self.snapshot_id or getattr(self.driver, '_loaded_snapshot_id', None),
-                'source_nature': 'sqlite_snapshot' if self.driver.name == 'sqlite' else 'configured_database',
-                'measurement_availability_verified': False}
+        nature = self.source_nature or ('sqlite_snapshot' if self.driver.name == 'sqlite' else 'configured_database')
+        binding = self.binding or ('synthetic' if self.origin == 'synthetic' else self.driver.name)
+        notes = list(self.source_notes or [])
+        if self.origin == 'synthetic' and not notes:
+            notes = ['2026年夏季窗口', 'SYN_扩展表', '分钟值由15分钟信号零阶保持']
+        return {
+            'data_backend': 'database',
+            'database_driver': self.driver.name,
+            'source_instance': self.source_id,
+            'metadata_snapshot': self.snapshot_id or getattr(self.driver, '_loaded_snapshot_id', None),
+            'source_nature': 'synthetic_research' if self.origin == 'synthetic' else nature,
+            'origin': self.origin,
+            'binding': binding,
+            'source_notes': notes,
+            'measurement_availability_verified': False,
+        }
 
     def _catalog(self, refresh=False):
         identity = self.driver.cache_identity()

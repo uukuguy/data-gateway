@@ -13,4 +13,5 @@ def create_backend(config, root):
     else:
         driver = DamengDriver(path(config.credentials_file), jdbc_jar=path(config.jdbc_jar), timeout=config.timeout_seconds)
     return DatabaseBackend(driver, source_id=config.source_id, schemas=config.schemas,
-                           snapshot_id=config.snapshot_id, max_rows=config.max_rows)
+                           snapshot_id=config.snapshot_id, max_rows=config.max_rows,
+                           origin=getattr(config, 'origin', 'source'))
