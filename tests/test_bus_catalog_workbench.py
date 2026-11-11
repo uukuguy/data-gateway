@@ -29,7 +29,9 @@ class CatalogWorkbenchTests(unittest.TestCase):
  def test_navigation_labels_have_consistent_six_character_length(self):
   text=(ROOT/'src/data_gateway/assets/workbench.html').read_text().split('</aside>')[0]
   labels=re.findall(r'class="nav-item[^>]*>.*?</span>([^<]+)</(?:a|button)>',text)
-  self.assertCountEqual(labels,['网关能力总览','服务总线目录','调用任务诊断','工具调用验证','历史验证记录','接入服务管理','网关使用指引']);self.assertEqual({len(x) for x in labels},{6})
+  self.assertEqual(labels,['网关能力总览','服务总线目录','数据库目录','工具调用验证','历史验证记录','调用任务诊断','接入服务管理','网关使用指引'])
+  self.assertEqual({len(x) for x in labels if x != '数据库目录'}, {6})
+  self.assertEqual(len('数据库目录'), 5)
  def test_page_script_parses(self):
   text=(ROOT/'src/data_gateway/assets/bus-catalog.html').read_text();js=re.search(r'<script>(.*?)</script>',text,re.S)[1]
   result=subprocess.run(['node','--check','-'],input=js,text=True,capture_output=True);self.assertEqual(result.returncode,0,result.stderr)

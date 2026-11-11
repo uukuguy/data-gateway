@@ -102,6 +102,72 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         from .workbench_layout import render_page
         return HTMLResponse(render_page('bus-catalog.html','服务总线目录','/bus-catalog'),headers={'Cache-Control':'no-store'})
 
+    async def database_catalog_page(request):
+        from .workbench_layout import render_page
+        return HTMLResponse(render_page('database-catalog.html','数据库目录','/database-catalog'),headers={'Cache-Control':'no-store'})
+
+    # One store per state directory so synthetic hash checks are not repeated every page turn.
+    # active() still re-reads active-binding.json. Root follows the gateway file, not this checkout.
+    binding_stores = {}
+
+    def binding_store():
+        from .server import _binding_repo_root
+        from grid_database.binding import BindingStore
+        state_dir = Path(os.getenv('DATA_GATEWAY_STATE_DIR', 'runtime'))
+        repo_root = _binding_repo_root(Path(gateway_config).parent)
+        key = (str(state_dir), str(repo_root))
+        store = binding_stores.get(key)
+        if store is None:
+            store = BindingStore(state_dir, repo_root)
+            binding_stores[key] = store
+        return store
+
+    def default_binding_name():
+        from .catalog import Catalog
+        settings = Catalog.from_file(gateway_config).settings
+        if settings.data_backend != 'database' or settings.database is None:
+            return 'sqlite'
+        return 'dameng' if settings.database.driver == 'dameng' else 'sqlite'
+
+    def public_binding(record):
+        payload = {
+            'name': record.get('name'),
+            'origin': record.get('result_origin'),
+            'source_id': record.get('source_id'),
+            'source_nature': record.get('source_nature'),
+            'driver': record.get('driver'),
+            'source_notes': list(record.get('source_notes') or []),
+            'available': bool(record.get('available')),
+        }
+        reason = record.get('unavailable_reason')
+        if reason:
+            payload['unavailable_reason'] = reason
+        return payload
+
+    async def database_bindings(request):
+        from grid_database.binding import BINDING_NAMES, BindingError
+        store = binding_store()
+        try:
+            store.prepare(defaults={'name': default_binding_name()})
+        except BindingError as exc:
+            return JSONResponse({'reason': exc.reason, 'message': exc.message, 'active': None}, status_code=409)
+        if request.method == 'GET':
+            return JSONResponse({'active': store.active(), 'bindings': [public_binding(store._record(name)) for name in BINDING_NAMES]})
+        try:
+            data = await request.json()
+        except ValueError:
+            raise ValueError('name必须为dameng、sqlite或synthetic') from None
+        if not isinstance(data, dict) or data.get('name') not in BINDING_NAMES:
+            raise ValueError('name必须为dameng、sqlite或synthetic')
+        try:
+            return JSONResponse(store.switch(data['name']))
+        except BindingError as exc:
+            try:
+                active = store.active()
+            except BindingError:
+                active = None
+            return JSONResponse({'reason': exc.reason, 'message': exc.message, 'active': active}, status_code=409)
+
     async def diagnostics_page(request):
         from .workbench_layout import render_page
         return HTMLResponse(render_page('diagnostics.html', '调用任务诊断', '/diagnostics'), headers={'Cache-Control':'no-store'})
@@ -394,7 +460,7 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
             response=await client.post(endpoint,json=payload,headers=headers)
         return JSONResponse(response.json(),status_code=response.status_code)
 
-    app = Starlette(routes=[Route('/', home), Route('/cache', aggregate_page), Route('/bus-catalog',bus_catalog_page), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
+    app = Starlette(routes=[Route('/', home), Route('/cache', aggregate_page), Route('/bus-catalog',bus_catalog_page), Route('/database-catalog', database_catalog_page), Route('/api/database-bindings', database_bindings, methods=['GET', 'POST']), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
         Route('/api/toolsets/manage', manage_toolsets, methods=['POST']),
         Route('/mcp-services',mcp_services_page), Route('/assets/mcp-services.js',mcp_services_asset),
         Route('/api/mcp-services/manage',manage_mcp_services,methods=['POST']),
