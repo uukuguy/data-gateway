@@ -77,7 +77,10 @@ class AsyncProviderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)
             with sqlite3.connect(root/'fixture.sqlite') as db:db.execute('CREATE TABLE fixture(id TEXT)')
-            (root/'gateway.json').write_text(json.dumps({'data_backend':'database','database':{'driver':'sqlite','data_path':'fixture.sqlite','origin':'synthetic','source_id':'fixture','schemas':['main']},'limits':{'cache_path':None}}))
+            database={'driver':'sqlite','data_path':'fixture.sqlite','origin':'synthetic','source_id':'fixture','schemas':['main']}
+            from tests.binding_fixture import write_saved_binding
+            write_saved_binding(root, database)
+            (root/'gateway.json').write_text(json.dumps({'data_backend':'database','database':database,'limits':{'cache_path':None}}))
             gateway=Gateway.from_file(root/'gateway.json')
             observed=[]
             async def read(**arguments):
@@ -85,7 +88,7 @@ class AsyncProviderTests(unittest.TestCase):
                 return result('ok',{'rows':[{'id':'synthetic'}]})
             gateway.providers.register(ProviderDescriptor('fake-mcp','Fixture','synthetic','mcp'),{'records.query':read})
             gateway.record_provider_id='fake-mcp'
-            with patch.dict('os.environ',{'DATA_GATEWAY_DIAGNOSTICS_PATH':str(root/'trace.jsonl')}):
+            with patch.dict('os.environ',{'DATA_GATEWAY_DIAGNOSTICS_PATH':str(root/'trace.jsonl'),'DATA_GATEWAY_STATE_DIR':str(root/'state')}):
                 server=create_server(gateway)
             async def main():
                 with patch.object(gateway.database,'query_records',side_effect=AssertionError('must not fall back to database')):

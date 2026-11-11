@@ -102,10 +102,14 @@ class BusinessObjectsTests(unittest.TestCase):
             calls.append(kwargs)
             return result('ok', self.service.find(**kwargs))
         config=Path(self.temp.name)/'gateway.json'
-        config.write_text(json.dumps({'data_backend':'database','database':{'driver':'sqlite','source_id':'fixture','data_path':'objects.sqlite','schemas':['main'],'origin':'synthetic'},'limits':{'cache_path':None}}))
+        database={'driver':'sqlite','source_id':'fixture','data_path':'objects.sqlite','schemas':['main'],'origin':'synthetic'}
+        from tests.binding_fixture import isolated_state, write_saved_binding
+        write_saved_binding(Path(self.temp.name), database)
+        config.write_text(json.dumps({'data_backend':'database','database':database,'limits':{'cache_path':None}}))
         gateway=Gateway.from_file(config)
         gateway.find_business_objects=find
         async def invoke():
-            return await create_server(gateway).call_tool('find_business_objects', {'object_type':'substation','name':'同名站'})
+            with isolated_state(Path(self.temp.name)):
+                return await create_server(gateway).call_tool('find_business_objects', {'object_type':'substation','name':'同名站'})
         asyncio.run(invoke())
         self.assertEqual(calls[0]['name'], '同名站')

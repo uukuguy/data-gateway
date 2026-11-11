@@ -80,11 +80,15 @@ class DefaultContractInstallationTests(unittest.TestCase):
    root=Path(d)
    with sqlite3.connect(root/'synthetic.db') as connection:connection.execute('CREATE TABLE EXAMPLE(ID TEXT)')
    events=next(path for path in sources() if path.endswith('/events.json'))
+   database={'driver':'sqlite','data_path':'synthetic.db','source_id':'fixture','origin':'synthetic','schemas':['main']}
+   from tests.binding_fixture import write_saved_binding
+   write_saved_binding(root, database)
    p=root/'gateway.json';p.write_text(json.dumps({'limits':{'cache_path':None},'toolset_sources':[events],
-    'data_backend':'database','database':{'driver':'sqlite','data_path':'synthetic.db','source_id':'fixture','origin':'synthetic','schemas':['main']},
+    'data_backend':'database','database':database,
     'network_models':{'cache_path':'models','rules_path':'not-present.json','schema_name':'main'}}))
    with patch('data_gateway.network_models.NetworkModels',side_effect=AssertionError('unrelated model service initialized')):
-    create_server(InstanceContext.from_file(p))
+    with patch.dict('os.environ',{'DATA_GATEWAY_STATE_DIR':str(root/'state')}):
+     create_server(InstanceContext.from_file(p))
 
  def test_renaming_default_tool_keeps_stable_id_and_callable_guidance(self):
   import asyncio

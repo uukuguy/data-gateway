@@ -43,9 +43,14 @@ class ProviderContractModeTests(unittest.TestCase):
         doc=await module.export(config,url,'',execution)
         (root/(execution+'.json')).write_text(json.dumps(doc))
         settings={'limits':{'cache_path':None},'data_environment':'synthetic','toolset_sources':[execution+'.json']}
-        if execution=='local':settings.update(data_backend='database',database=database)
+        if execution=='local':
+         from tests.binding_fixture import write_saved_binding
+         write_saved_binding(root, database)
+         settings.update(data_backend='database',database=database)
         path=root/(execution+'-gateway.json');path.write_text(json.dumps(settings));gateway=Gateway.from_file(path)
-        server=create_server(gateway)
+        from tests.binding_fixture import isolated_state
+        with isolated_state(root, 'state-'+execution):
+         server=create_server(gateway)
         response=await server.call_tool('catalog_read_rows',{'table':'main.SYN_GRID','filters':{'ID':'SYN-1'}})
         self.assertFalse(response.isError)
         observed.append(response.structuredContent['data']['rows'])

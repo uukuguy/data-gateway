@@ -121,9 +121,14 @@ class InstanceDataSources:
                     self._primary=create_backend(self.settings.database,self.root)
                 return self._primary
         with self._lock:
-            captured=self.binding_store.capture()
+            from grid_database.binding import BindingError
+            from .source_errors import SourceError
+            try:
+                captured=self.binding_store.capture()
+            except BindingError as error:
+                # Missing or malformed active file. Do not open settings.database or another binding.
+                raise SourceError('binding_unavailable',error.message) from error
             if not captured.get('available'):
-                from .source_errors import SourceError
                 raise SourceError('binding_unavailable',f"{captured.get('name')} 绑定不可用")
             if self._primary is None or self._binding_generation!=captured['generation']:
                 self._primary=self._backend_from_capture(captured)

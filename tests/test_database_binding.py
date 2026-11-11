@@ -362,3 +362,131 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual(response['gaps'][0]['message'], 'sqlite 绑定不可用')
             saved = json.loads((state / 'providers/grid-default/active-binding.json').read_text())
             self.assertEqual(saved['name'], 'sqlite')
+
+
+def startup_files(root):
+    """Separate gateway.json sqlite from the sqlite binding files. Repo root is temporary."""
+    root = Path(root)
+    gateway_db = root / 'gateway.sqlite'
+    binding_db = root / 'binding.sqlite'
+    with sqlite3.connect(gateway_db) as db:
+        db.execute('CREATE TABLE MARKER(ID TEXT)')
+        db.execute('INSERT INTO MARKER VALUES(?)', ('GATEWAY',))
+    with sqlite3.connect(binding_db) as db:
+        db.execute('CREATE TABLE ITEMS(ID TEXT)')
+        db.execute('INSERT INTO ITEMS VALUES(?)', ('ONE',))
+    suite = root / 'suite'
+    suite.mkdir()
+    data = suite / 'data.sqlite'
+    metadata = suite / 'metadata.sqlite'
+    with sqlite3.connect(data) as db:
+        db.execute('CREATE TABLE ITEMS(ID TEXT)')
+        db.execute('INSERT INTO ITEMS VALUES(?)', ('TWO',))
+    with sqlite3.connect(metadata) as db:
+        db.execute('CREATE TABLE ITEMS(ID TEXT)')
+    from grid_database.binding import logical_sqlite_hash
+    report_dir = root / 'docs/validation/synthetic-research-suite-20261111'
+    report_dir.mkdir(parents=True)
+    (report_dir / 'report.json').write_text(json.dumps({
+        'status': 'passed', 'directory': str(suite), 'origin': 'synthetic',
+        'logical_hashes': {
+            'metadata.sqlite': logical_sqlite_hash(metadata),
+            'data.sqlite': logical_sqlite_hash(data),
+        },
+    }))
+    config_dir = root / 'config'
+    config_dir.mkdir()
+    (config_dir / 'gateway.database.sqlite.json').write_text(json.dumps({'database': {
+        'driver': 'sqlite', 'origin': 'source', 'source_id': 'local-business-copy',
+        'schemas': ['main'], 'data_path': str(binding_db), 'metadata_path': str(binding_db),
+    }}))
+    state = root / 'state'
+    state.mkdir()
+    host = host_for(root, {
+        'driver': 'sqlite', 'origin': 'source', 'source_id': 'gateway-json',
+        'schemas': ['main'], 'data_path': str(gateway_db), 'metadata_path': str(gateway_db),
+    })
+    return host, state, binding_db, gateway_db
+
+
+class StartupBindingTests(unittest.TestCase):
+    def test_startup_prepares_the_default_binding_and_keeps_the_opened_object(self):
+        import inspect
+        from data_gateway.server import attach_startup_binding, create_server
+        source = inspect.getsource(create_server)
+        self.assertLess(source.index('attach_startup_binding('), source.index('ToolsetManagement('))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            host, state, binding_db, gateway_db = startup_files(root)
+            store = attach_startup_binding(host, state)
+            self.assertIs(host.data_sources.binding_store, store)
+            active_path = state / 'providers/grid-default/active-binding.json'
+            self.assertEqual(json.loads(active_path.read_text()), {'name': 'sqlite', 'generation': 1})
+            opened = host.data_sources.open_primary()
+            self.assertEqual(opened.provenance()['binding'], 'sqlite')
+            self.assertEqual(opened.source_id, 'local-business-copy')
+            self.assertEqual(opened.driver.data_path, binding_db.resolve())
+            self.assertNotEqual(opened.driver.data_path, gateway_db.resolve())
+            store.switch('synthetic')
+            current = host.data_sources.open_primary()
+            self.assertEqual(current.provenance()['binding'], 'synthetic')
+            self.assertEqual(opened.provenance()['binding'], 'sqlite')
+            self.assertIsNot(opened, current)
+            dameng_root = root / 'dameng'
+            dameng_root.mkdir()
+            dameng_state = dameng_root / 'state'
+            dameng_state.mkdir()
+            dameng = host_for(dameng_root, {
+                'driver': 'dameng', 'origin': 'source', 'source_id': 'internal-service-copy',
+                'schemas': ['SG_DATACENTER'], 'credentials_file': 'missing-credentials.json',
+            })
+            self.assertIs(attach_startup_binding(dameng, dameng_state), dameng.data_sources.binding_store)
+            self.assertEqual(
+                json.loads((dameng_state / 'providers/grid-default/active-binding.json').read_text()),
+                {'name': 'dameng', 'generation': 1})
+            bus_root = root / 'bus'
+            bus_root.mkdir()
+            bus = host_for(bus_root, None, data_backend='service_bus')
+            self.assertIsNone(attach_startup_binding(bus, bus_root / 'state'))
+            self.assertIsNone(bus.data_sources.binding_store)
+
+    def test_startup_keeps_an_unavailable_sqlite_binding(self):
+        from data_gateway.server import attach_startup_binding
+        from data_gateway.source_errors import SourceError
+        with tempfile.TemporaryDirectory() as tmp:
+            host, state, binding_db, gateway_db = startup_files(tmp)
+            active_path = state / 'providers/grid-default/active-binding.json'
+            active_path.parent.mkdir(parents=True)
+            active_path.write_text(json.dumps({'name': 'sqlite', 'generation': 4}) + '\n')
+            binding_db.unlink()
+            before = active_path.read_bytes()
+            attach_startup_binding(host, state)
+            self.assertEqual(active_path.read_bytes(), before)
+            self.assertTrue(gateway_db.is_file())
+            try:
+                backend = host.data_sources.open_primary()
+            except SourceError as error:
+                self.assertEqual(error.reason, 'binding_unavailable')
+                self.assertEqual(str(error), 'sqlite 绑定不可用')
+            else:
+                self.fail(f'gateway database returned: {backend.driver.data_path}')
+
+    def test_missing_or_malformed_active_file_is_binding_unavailable(self):
+        from data_gateway.source_errors import SourceError
+        with tempfile.TemporaryDirectory() as tmp:
+            host, state, _binding_db, gateway_db = startup_files(tmp)
+            host.data_sources.attach_binding_store(state, Path(tmp), hashes=hash_stub)
+            host.data_sources.binding_store.prepare(defaults={'name': 'sqlite'})
+            active_path = state / 'providers/grid-default/active-binding.json'
+            active_path.write_text('{', encoding='utf-8')
+            with self.assertRaises(SourceError) as raised:
+                host.data_sources.open_primary()
+            self.assertEqual(raised.exception.reason, 'binding_unavailable')
+            self.assertEqual(str(raised.exception), '未保存活动绑定')
+            self.assertEqual(active_path.read_text(encoding='utf-8'), '{')
+            self.assertTrue(gateway_db.is_file())
+            active_path.unlink()
+            with self.assertRaises(SourceError) as raised:
+                host.data_sources.open_primary()
+            self.assertEqual(raised.exception.reason, 'binding_unavailable')
+            self.assertEqual(str(raised.exception), '未保存活动绑定')

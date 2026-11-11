@@ -333,6 +333,8 @@ class ModelPublicationTest(unittest.TestCase):
         with sqlite3.connect(root/'source.sqlite') as c:c.execute('CREATE TABLE EXAMPLE(ID TEXT PRIMARY KEY)')
         config={'data_backend':'database','database':{'driver':'sqlite','data_path':'source.sqlite','schemas':['main'],'source_id':'fixture'},
                 'network_models':{'cache_path':'models','rules_path':str(Path('config/business/model-selection.json').resolve())}}
+        from tests.binding_fixture import write_saved_binding
+        write_saved_binding(root, config['database'])
         (root/'gateway.json').write_text(json.dumps(config))
         gateway=Gateway.from_file(root/'gateway.json')
         tools=set(publication(gateway)['published_tools'])
@@ -343,7 +345,9 @@ class ModelPublicationTest(unittest.TestCase):
         self.assertIn('read_network_model_artifact',tools)
         import asyncio
         from data_gateway.server import create_server
-        published = asyncio.run(create_server(gateway).list_tools())
+        from tests.binding_fixture import isolated_state
+        with isolated_state(root):
+            published = asyncio.run(create_server(gateway).list_tools())
         discovery = next(t for t in published if t.name == 'discover_network_models')
         self.assertFalse(discovery.inputSchema['properties']['detail']['default'])
         self.assertNotIn('detail', discovery.inputSchema.get('required', []))

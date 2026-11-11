@@ -10,11 +10,16 @@ from data_gateway.server import create_server
 class ToolProfileTests(unittest.TestCase):
     def gateway(self,root,**settings):
         path=root/'config.json';path.write_text(json.dumps({'limits':{'cache_path':None},**settings}))
+        if settings.get('data_backend')=='database':
+            from tests.binding_fixture import write_saved_binding
+            write_saved_binding(root, settings.get('database'))
         return Gateway.from_file(path)
     def names(self,gateway):
         from data_gateway.gateway_contracts import GatewayContracts
         from data_gateway.tool_profiles import publication
-        tools=asyncio.run(create_server(gateway).list_tools())
+        from tests.binding_fixture import isolated_state
+        with isolated_state(gateway.catalog.root, f'state-{id(gateway)}'):
+            tools=asyncio.run(create_server(gateway).list_tools())
         service=GatewayContracts(tools,publication(gateway))
         names={t.name for t in tools}
         for name in names:
@@ -116,7 +121,9 @@ class ToolProfileTests(unittest.TestCase):
             for settings in modes:
                 if 'database' in settings: settings['database']['source_id']='test-source'
                 gateway=self.gateway(root,**settings)
-                tools=asyncio.run(create_server(gateway).list_tools())
+                from tests.binding_fixture import isolated_state
+                with isolated_state(root, f'state-{id(gateway)}'):
+                    tools=asyncio.run(create_server(gateway).list_tools())
                 contracts.append({t.name:(t.inputSchema,t.outputSchema) for t in tools})
                 profile=publication(gateway)
                 self.assertTrue(set(contracts[-1]) <= set(ALL_TOOLS))

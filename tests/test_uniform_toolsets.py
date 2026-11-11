@@ -157,10 +157,13 @@ class UniformToolsetsTests(unittest.TestCase):
         with sqlite3.connect(self.root / 'objects.sqlite') as connection:
             connection.execute('CREATE TABLE SYN_GRID(ID TEXT PRIMARY KEY, NAME TEXT)')
         path = self.root / 'config.json'
-        path.write_text(json.dumps({'limits': {'cache_path': None}, 'data_backend': 'database',
-            'database': {'driver': 'sqlite', 'source_id': 'fixture', 'data_path': 'objects.sqlite', 'schemas': ['main']}}))
+        database = {'driver': 'sqlite', 'source_id': 'fixture', 'data_path': 'objects.sqlite', 'schemas': ['main']}
+        from tests.binding_fixture import isolated_state, write_saved_binding
+        write_saved_binding(self.root, database)
+        path.write_text(json.dumps({'limits': {'cache_path': None}, 'data_backend': 'database', 'database': database}))
         gateway = Gateway.from_file(path)
-        server = create_server(gateway)
+        with isolated_state(self.root):
+            server = create_server(gateway)
         async def check():
             with patch.object(gateway, '_business_response', return_value=result('ok', {'services': [{'id': 'old-group'}], 'object_types': [{'object_type': 'fixture'}]})):
                 response = await server.call_tool('discover_object_catalog', {})

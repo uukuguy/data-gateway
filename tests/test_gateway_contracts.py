@@ -61,9 +61,16 @@ class DatabaseContractTests(unittest.TestCase):
         root=Path(self.tmp.name)
         with sqlite3.connect(root/'data.sqlite') as c:
             c.executescript('CREATE TABLE objects(ID TEXT PRIMARY KEY, NAME TEXT); INSERT INTO objects VALUES ("1","A"),("2","B");')
+        database={'driver':'sqlite','source_id':'fixture','data_path':'data.sqlite','schemas':['main']}
+        from tests.binding_fixture import write_saved_binding
+        write_saved_binding(root, database)
         config=root/'config.json';config.write_text(json.dumps({'data_backend':'database','limits':{'cache_path':None},
-            'database':{'driver':'sqlite','source_id':'fixture','data_path':'data.sqlite','schemas':['main']}}))
-        self.gateway=Gateway.from_file(config);self.server=create_server(self.gateway)
+            'database':database}))
+        self.gateway=Gateway.from_file(config)
+        from unittest.mock import patch
+        self._state=patch.dict('os.environ',{'DATA_GATEWAY_STATE_DIR':str(root/'state')})
+        self._state.start();self.addCleanup(self._state.stop)
+        self.server=create_server(self.gateway)
 
     def test_all_published_contracts_and_schemas_are_self_contained(self):
         import jsonschema

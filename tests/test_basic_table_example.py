@@ -22,6 +22,12 @@ class BasicTableExampleTests(unittest.TestCase):
             'toolset_sources':['python:data_gateway.basic_table_toolset:load']}
         self.path=self.root/'gateway.json'
         self.path.write_text(json.dumps(self.config))
+        from tests.binding_fixture import write_saved_binding
+        write_saved_binding(self.root, self.config['database'])
+        from unittest.mock import patch
+        state=patch.dict('os.environ',{'DATA_GATEWAY_STATE_DIR':str(self.root/'state')})
+        state.start()
+        self.addCleanup(state.stop)
 
     def test_native_registration_runs_real_table_discovery_and_query(self):
         server=create_server(Gateway.from_file(self.path))

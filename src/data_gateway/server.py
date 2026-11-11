@@ -42,9 +42,23 @@ class RegisteredToolManager:
         return await self.runtime.call(name, arguments)
 
 
+def attach_startup_binding(gateway, state_dir):
+    """One saved binding for a database gateway, before tools load. Other backends get no store."""
+    settings = gateway.catalog.settings
+    if settings.data_backend != 'database':
+        return None
+    store = gateway.data_sources.attach_binding_store(state_dir, gateway.catalog.root)
+    # An existing active file is left as saved. A first start is dameng or sqlite, never synthetic.
+    driver = settings.database.driver if settings.database is not None else None
+    store.prepare(defaults={'name': 'dameng' if driver == 'dameng' else 'sqlite'})
+    return store
+
+
 def create_server(gateway, host='127.0.0.1', port=8000):
     from .toolset_management import ToolsetManagement
-    management = ToolsetManagement(gateway, Path(os.getenv('DATA_GATEWAY_STATE_DIR', 'runtime')) )
+    state_dir = Path(os.getenv('DATA_GATEWAY_STATE_DIR', 'runtime'))
+    attach_startup_binding(gateway, state_dir)
+    management = ToolsetManagement(gateway, state_dir)
     runtime = management.runtime
     allowed_hosts = ['127.0.0.1:*', 'localhost:*', '[::1]:*', f'{host}:*']
     # Docker Desktop clients reach the host through this name, retaining the

@@ -141,13 +141,17 @@ class ModelInspectionTests(unittest.TestCase):
         from data_gateway.service import Gateway
         from data_gateway.server import create_server
         config = self.fixture.root/'gateway.json'
+        database = {'driver': 'sqlite', 'data_path': str(self.fixture.db), 'source_id': 'fixture', 'schemas': ['main']}
+        from tests.binding_fixture import isolated_state, write_saved_binding
+        write_saved_binding(self.fixture.root, database)
         config.write_text(json.dumps({'data_backend': 'database', 'limits': {'cache_path': None},
-            'database': {'driver': 'sqlite', 'data_path': str(self.fixture.db), 'source_id': 'fixture', 'schemas': ['main']},
+            'database': database,
             'network_models': {'cache_path': str(self.fixture.root/'mcp-models'),
                                'rules_path': str(self.fixture.rules), 'schema_name': 'main'}}))
         gateway = Gateway.from_file(config)
         self.addCleanup(gateway.network_models.close)
-        server = create_server(gateway)
+        with isolated_state(self.fixture.root):
+            server = create_server(gateway)
         async def run():
             with patch.object(ModelSource, 'extract', side_effect=SourceError('query_timeout', 'Fixture timeout')):
                 response = await server.call_tool('inspect_network_model', {'scope_id': 'north'})
