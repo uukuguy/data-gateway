@@ -237,17 +237,58 @@ class CaptureTests(unittest.TestCase):
                 'cache_path': 'model-cache',
                 'rules_path': 'model-rules.json',
             })
+            from data_gateway.service import Gateway
             from grid_database.context import DatabaseContext
             context = DatabaseContext.from_host(host)
+            gateway = Gateway(context.catalog, data_sources=host.data_sources)
             before = context.network_models
+            gateway_before = gateway.network_models
             self.addCleanup(before.close)
+            self.addCleanup(gateway_before.close)
+            again = context.network_models
+            self.assertIs(again, before)
+            self.assertIs(gateway.network_models, gateway_before)
             host.data_sources.binding_store.switch('synthetic')
             after = context.network_models
+            gateway_after = gateway.network_models
             self.addCleanup(after.close)
+            self.addCleanup(gateway_after.close)
             self.assertIsNot(before, after)
+            self.assertIsNot(gateway_before, gateway_after)
+            self.assertEqual(before.root, context.catalog.root / 'model-cache' / 'sqlite')
+            self.assertEqual(after.root, context.catalog.root / 'model-cache' / 'synthetic')
+            self.assertEqual(gateway_before.root, before.root)
+            self.assertEqual(gateway_after.root, after.root)
+            self.assertNotEqual(before.root, after.root)
+            self.assertTrue(before.executor._shutdown)
+            self.assertTrue(gateway_before.executor._shutdown)
+            self.assertFalse(after.executor._shutdown)
+            self.assertFalse(gateway_after.executor._shutdown)
             self.assertEqual(before.backend.provenance()['binding'], 'sqlite')
+            self.assertEqual(gateway_before.backend.provenance()['binding'], 'sqlite')
             self.assertEqual(after.backend.provenance()['binding'], 'synthetic')
+            self.assertEqual(gateway_after.backend.provenance()['binding'], 'synthetic')
             self.assertIs(after.backend, host.data_sources.open_primary())
+
+    def test_network_models_without_a_binding_store_keep_one_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            database = root / 'data.sqlite'
+            with sqlite3.connect(database) as db:
+                db.execute('CREATE TABLE ITEMS(ID TEXT)')
+            host = host_for(root, {
+                'driver': 'sqlite', 'origin': 'source', 'source_id': 'local-business-copy',
+                'schemas': ['main'], 'data_path': str(database), 'metadata_path': str(database),
+            }, network_models={'cache_path': 'model-cache', 'rules_path': 'model-rules.json'})
+            from grid_database.context import DatabaseContext
+            context = DatabaseContext.from_host(host)
+            self.assertIsNone(host.data_sources.binding_store)
+            first = context.network_models
+            self.addCleanup(first.close)
+            second = context.network_models
+            self.assertIs(first, second)
+            self.assertEqual(first.root, context.catalog.root / 'model-cache' / 'sqlite')
+            self.assertEqual(second.root, first.root)
 
     def test_service_bus_host_keeps_gateway_and_measurement_mode(self):
         with tempfile.TemporaryDirectory() as tmp:
