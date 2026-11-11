@@ -5,6 +5,7 @@ from threading import RLock
 
 # One in-flight call keeps the backends it opened. A later call opens the active generation.
 _call_backends=ContextVar('grid_call_backends',default=None)
+_NO_CAPTURE=object()
 
 
 class CapturedBackends:
@@ -61,6 +62,17 @@ def pinned_backend(gateway,role):
     return (binding.database if role=='database' else binding.metadata),True
 
 
+def _captured_database(sources):
+    """Database opened for the in-flight call on this source owner. Not a new generation."""
+    current=_call_backends.get()
+    if current is None or current[1]<=0:
+        return _NO_CAPTURE
+    gateway=current[0]
+    if getattr(gateway,'data_sources',None) is not sources:
+        return _NO_CAPTURE
+    return current[2].database
+
+
 def call_binding_failure(held):
     from .contracts import gap, result
     from .source_errors import SourceError
@@ -98,6 +110,10 @@ class InstanceDataSources:
     def open_primary(self):
         """Return the backend for the active generation. A returned object is not retargeted."""
         if self.settings.data_backend!='database':return None
+        # A capture already opened this object. Do not build or cache the next generation.
+        captured=_captured_database(self)
+        if captured is not _NO_CAPTURE:
+            return captured
         if self.binding_store is None:
             with self._lock:
                 if self._primary is None:

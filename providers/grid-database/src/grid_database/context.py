@@ -102,24 +102,24 @@ class DatabaseContext(CorridorsOperations,EventsOperations,ForecastsOperations,N
 
 
     def _business_records(self, module, operation, **arguments):
+        from data_gateway.instance_data_sources import call_binding_failure, captured_backends
         from grid_database.domain.observations import Observations
         from grid_database.domain.transfer_plans import TransferPlans
         from grid_database.domain.weather_services import WeatherServices
         from grid_database.domain.outage_summary import OutageSummary
         from .database.source_access import DatabaseSourceAccess
-        try:
-            backend=self.database
-        except SourceError as error:
-            if error.reason!='binding_unavailable':raise
-            return result('unavailable', gaps=[gap(error.reason, str(error))])
-        if backend is None:
-            return result('unavailable', gaps=[gap('source_not_connected', 'Database is not configured')])
-        service = {'observations': Observations, 'plans': TransferPlans, 'weather': WeatherServices, 'outages': OutageSummary}[module](backend)
-        response = DatabaseSourceAccess(backend).response(operation, getattr(service, operation), **arguments)
-        if response['status'] == 'ok' and response['data'].get('gaps'):
-            response['status'] = 'partial'
-            response['gaps'] = [gap(g['reason'], g['message']) for g in response['data']['gaps']]
-        return response
+        with captured_backends(self) as held:
+            failure=call_binding_failure(held)
+            if failure is not None:return failure
+            backend=held.database
+            if backend is None:
+                return result('unavailable', gaps=[gap('source_not_connected', 'Database is not configured')])
+            service = {'observations': Observations, 'plans': TransferPlans, 'weather': WeatherServices, 'outages': OutageSummary}[module](backend)
+            response = DatabaseSourceAccess(backend).response(operation, getattr(service, operation), **arguments)
+            if response['status'] == 'ok' and response['data'].get('gaps'):
+                response['status'] = 'partial'
+                response['gaps'] = [gap(g['reason'], g['message']) for g in response['data']['gaps']]
+            return response
 
 
     def _resource_service(self, operation, **arguments):

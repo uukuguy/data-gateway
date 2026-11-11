@@ -306,3 +306,59 @@ class CaptureTests(unittest.TestCase):
                 self.assertEqual(calls[1], 'synthetic')
                 self.assertNotEqual(response['provenance']['binding'], calls[1])
             self.assertEqual(host.data_sources.binding_store.active()['name'], 'synthetic')
+
+    def test_open_primary_stays_on_the_captured_binding_until_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host, _first, _state = prepared_capture(tmp)
+            from grid_database.context import DatabaseContext
+            from data_gateway.instance_data_sources import captured_backends
+            context = DatabaseContext.from_host(host)
+            before = context.data_sources.open_primary()
+            generation = context.data_sources._binding_generation
+            self.assertEqual(before.provenance()['binding'], 'sqlite')
+            with captured_backends(context):
+                host.data_sources.binding_store.switch('synthetic')
+                self.assertEqual(context.database.provenance()['binding'], 'sqlite')
+                opened = context.data_sources.open_primary()
+                self.assertEqual(opened.provenance()['binding'], 'sqlite')
+                self.assertIs(opened, before)
+                self.assertEqual(context.data_sources._binding_generation, generation)
+                self.assertIs(context.data_sources._primary, before)
+            self.assertEqual(context.data_sources.open_primary().provenance()['binding'], 'synthetic')
+            self.assertEqual(before.provenance()['binding'], 'sqlite')
+
+    def test_business_records_domain_call_keeps_the_entry_binding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host, _first, _state = prepared_capture(tmp)
+            from grid_database.context import DatabaseContext
+            context = DatabaseContext.from_host(host)
+            seen = {}
+
+            class StubWeather:
+                def __init__(self, backend):
+                    seen['entry'] = backend.provenance()['binding']
+
+                def align(self, **_kwargs):
+                    host.data_sources.binding_store.switch('synthetic')
+                    seen['during'] = context.data_sources.open_primary().provenance()['binding']
+                    return {}
+
+            with patch('grid_database.domain.weather_services.WeatherServices', StubWeather):
+                context._business_records('weather', 'align')
+            self.assertEqual(seen['entry'], 'sqlite')
+            self.assertEqual(seen['during'], 'sqlite')
+            self.assertEqual(context.data_sources.open_primary().provenance()['binding'], 'synthetic')
+            self.assertEqual(context.database.provenance()['binding'], 'synthetic')
+
+    def test_gateway_business_records_unavailable_binding_does_not_raise(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host, first, state = prepared_capture(tmp)
+            first.unlink()
+            from data_gateway.service import Gateway
+            gateway = Gateway(host.catalog, data_sources=host.data_sources)
+            response = gateway._business_records('weather', 'find')
+            self.assertEqual(response['status'], 'unavailable')
+            self.assertEqual(response['gaps'][0]['reason'], 'binding_unavailable')
+            self.assertEqual(response['gaps'][0]['message'], 'sqlite 绑定不可用')
+            saved = json.loads((state / 'providers/grid-default/active-binding.json').read_text())
+            self.assertEqual(saved['name'], 'sqlite')
