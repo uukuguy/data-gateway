@@ -471,6 +471,49 @@ class StartupBindingTests(unittest.TestCase):
             else:
                 self.fail(f'gateway database returned: {backend.driver.data_path}')
 
+    def test_startup_resolves_the_repository_root_when_the_gateway_file_is_in_config(self):
+        from data_gateway.server import attach_startup_binding
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config_dir = root / 'config'
+            config_dir.mkdir()
+            binding_db = root / 'binding.sqlite'
+            gateway_db = root / 'gateway.sqlite'
+            with sqlite3.connect(binding_db) as db:
+                db.execute('CREATE TABLE ITEMS(ID TEXT)')
+                db.execute('INSERT INTO ITEMS VALUES(?)', ('ONE',))
+            with sqlite3.connect(gateway_db) as db:
+                db.execute('CREATE TABLE MARKER(ID TEXT)')
+                db.execute('INSERT INTO MARKER VALUES(?)', ('GATEWAY',))
+            (config_dir / 'gateway.database.sqlite.json').write_text(json.dumps({'database': {
+                'driver': 'sqlite', 'origin': 'source', 'source_id': 'local-business-copy',
+                'schemas': ['main'], 'data_path': str(binding_db), 'metadata_path': str(binding_db),
+            }}))
+            gateway_path = config_dir / 'gateway.json'
+            gateway_path.write_text(json.dumps({
+                'data_backend': 'database',
+                'database': {
+                    'driver': 'sqlite', 'origin': 'source', 'source_id': 'gateway-json',
+                    'schemas': ['main'], 'data_path': str(gateway_db), 'metadata_path': str(gateway_db),
+                },
+                'measurement': {'mode': 'disabled'},
+                'toolset_sources': [p for p in sources() if not Path(p).stem.startswith('epri_')],
+                'limits': {'cache_path': None},
+            }))
+            host = InstanceContext.from_file(gateway_path)
+            self.assertEqual(host.catalog.root.name, 'config')
+            state = root / 'state'
+            state.mkdir()
+            store = attach_startup_binding(host, state)
+            self.assertEqual(store.repo_root.resolve(), root.resolve())
+            self.assertNotEqual(store.repo_root.resolve(), host.catalog.root.resolve())
+            opened = host.data_sources.open_primary()
+            self.assertEqual(opened.provenance()['binding'], 'sqlite')
+            self.assertTrue(store.active()['available'])
+            self.assertEqual(opened.source_id, 'local-business-copy')
+            self.assertEqual(opened.driver.data_path, binding_db.resolve())
+            self.assertNotEqual(opened.driver.data_path, gateway_db.resolve())
+
     def test_missing_or_malformed_active_file_is_binding_unavailable(self):
         from data_gateway.source_errors import SourceError
         with tempfile.TemporaryDirectory() as tmp:

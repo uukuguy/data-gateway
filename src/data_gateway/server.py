@@ -47,11 +47,22 @@ def attach_startup_binding(gateway, state_dir):
     settings = gateway.catalog.settings
     if settings.data_backend != 'database':
         return None
-    store = gateway.data_sources.attach_binding_store(state_dir, gateway.catalog.root)
+    store = gateway.data_sources.attach_binding_store(state_dir, _binding_repo_root(gateway.catalog.root))
     # An existing active file is left as saved. A first start is dameng or sqlite, never synthetic.
     driver = settings.database.driver if settings.database is not None else None
     store.prepare(defaults={'name': 'dameng' if driver == 'dameng' else 'sqlite'})
     return store
+
+
+def _binding_repo_root(catalog_root):
+    # catalog.root is the gateway file's parent. Binding files live at <repo>/config/.
+    catalog_root = Path(catalog_root)
+    marker = Path('config/gateway.database.sqlite.json')
+    if (catalog_root / marker).is_file():
+        return catalog_root
+    if (catalog_root.parent / marker).is_file():
+        return catalog_root.parent
+    return catalog_root
 
 
 def create_server(gateway, host='127.0.0.1', port=8000):
