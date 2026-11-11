@@ -86,7 +86,8 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
 
     async def home(request):
         assets=Path(__file__).parent/'assets'
-        html=(assets/'workbench.html').read_text()
+        from .workbench_layout import inject_provider_view
+        html=inject_provider_view((assets/'workbench.html').read_text())
         for name in ('workbench-parameters.js','workbench-contracts.js'):
             version=hashlib.sha256((assets/name).read_bytes()).hexdigest()[:16]
             html=html.replace('/assets/'+name, '/assets/'+name+'?v='+version)
@@ -97,8 +98,13 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
     if not diagnostic_file and os.getenv('DATA_GATEWAY_STATE_DIR'):
         diagnostic_file = str(Path(os.environ['DATA_GATEWAY_STATE_DIR'])/'diagnostics/calls.jsonl')
 
+    async def bus_catalog_page(request):
+        from .workbench_layout import render_page
+        return HTMLResponse(render_page('bus-catalog.html','服务总线目录','/bus-catalog'),headers={'Cache-Control':'no-store'})
+
     async def diagnostics_page(request):
-        return HTMLResponse((Path(__file__).parent/'assets/diagnostics.html').read_text())
+        from .workbench_layout import render_page
+        return HTMLResponse(render_page('diagnostics.html', '调用任务诊断', '/diagnostics'), headers={'Cache-Control':'no-store'})
 
     async def diagnostics_data(request):
         from .diagnostics import identifier
@@ -336,6 +342,34 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         path = directory/name
         return FileResponse(path) if path.is_file() and not path.is_symlink() else PlainTextResponse('Not found', 404)
 
+    async def aggregate_page(request):
+        from .workbench_layout import render_page
+        return HTMLResponse(render_page('aggregate-cache.html', '预处理缓存', '/cache'), headers={'Cache-Control': 'no-store'})
+
+    async def mcp_services_page(request):
+        from .workbench_layout import render_page
+        return HTMLResponse(render_page('mcp-services.html','接入服务管理','/mcp-services'),headers={'Cache-Control':'no-store'})
+
+    async def mcp_services_asset(request):
+        return FileResponse(Path(__file__).parent/'assets/mcp-services.js',media_type='text/javascript',headers={'Cache-Control':'no-store'})
+
+    async def manage_mcp_services(request):
+        if not mcp_url:return JSONResponse({'error':'需要运行中的HTTP网关'},400)
+        payload=await request.json()
+        if not isinstance(payload,dict):return JSONResponse({'error':'请求须为JSON对象'},400)
+        import ipaddress
+        try:local=ipaddress.ip_address(request.client.host if request.client else '').is_loopback
+        except ValueError:local=False
+        if not local and payload.get('action')!='list' and os.getenv('DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT')=='0':
+            return JSONResponse({'error':'当前实例未允许远程管理'},403)
+        token=os.getenv('DATA_GATEWAY_MANAGEMENT_TOKEN')
+        if not token:return JSONResponse({'error':'工作台未配置独立管理凭据'},403)
+        import httpx
+        endpoint=urlsplit(mcp_url)._replace(path='/admin/mcp-services',query='',fragment='').geturl()
+        async with httpx.AsyncClient(trust_env=False,timeout=45) as client:
+            response=await client.post(endpoint,json=payload,headers={'Authorization':'Bearer '+token})
+        return JSONResponse(response.json(),status_code=response.status_code)
+
     async def manage_toolsets(request):
         if not mcp_url:
             return JSONResponse({'error':'Registration requires a running HTTP gateway'},400)
@@ -360,8 +394,10 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
             response=await client.post(endpoint,json=payload,headers=headers)
         return JSONResponse(response.json(),status_code=response.status_code)
 
-    app = Starlette(routes=[Route('/', home), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
+    app = Starlette(routes=[Route('/', home), Route('/cache', aggregate_page), Route('/bus-catalog',bus_catalog_page), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
         Route('/api/toolsets/manage', manage_toolsets, methods=['POST']),
+        Route('/mcp-services',mcp_services_page), Route('/assets/mcp-services.js',mcp_services_asset),
+        Route('/api/mcp-services/manage',manage_mcp_services,methods=['POST']),
         Route('/api/mcp/discover', mcp_discover, methods=['POST']),
         Route('/api/mcp/call', mcp_call, methods=['POST']), Route('/api/runs', history, methods=['GET']),
         Route('/api/runs/{identifier}/review', review, methods=['POST']),
