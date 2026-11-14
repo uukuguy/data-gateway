@@ -1,0 +1,543 @@
+{
+  "source": "192.168.72.63 gateway retained diagnostics",
+  "files": 1,
+  "retained_time_utc": {
+    "first": "2026-10-28T08:02:02.963295+00:00",
+    "last": "2026-11-05T07:12:47.770672+00:00"
+  },
+  "requests": 771,
+  "requests_with_task_identity": 405,
+  "requests_with_database_reads": 395,
+  "database_read_spans": 4090,
+  "database_read_success_spans": 4082,
+  "database_read_failed_spans": 8,
+  "per_tool": {
+    "check_gateway_contract": {
+      "requests": 104,
+      "finished": 104,
+      "statuses": {
+        "ok": 104
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "discover_object_catalog": {
+      "requests": 62,
+      "finished": 62,
+      "statuses": {
+        "ok": 62
+      },
+      "requests_with_db_reads": 14,
+      "database_read_spans": 514,
+      "database_read_success_spans": 514,
+      "database_read_failed_spans": 0
+    },
+    "discover_data_capabilities": {
+      "requests": 61,
+      "finished": 61,
+      "statuses": {
+        "ok": 61
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "search_data_catalog": {
+      "requests": 59,
+      "finished": 59,
+      "statuses": {
+        "ok": 59
+      },
+      "requests_with_db_reads": 59,
+      "database_read_spans": 308,
+      "database_read_success_spans": 308,
+      "database_read_failed_spans": 0
+    },
+    "query_database_series": {
+      "requests": 53,
+      "finished": 53,
+      "statuses": {
+        "error": 4,
+        "ok": 41,
+        "unavailable": 7,
+        "partial": 1
+      },
+      "requests_with_db_reads": 53,
+      "database_read_spans": 262,
+      "database_read_success_spans": 262,
+      "database_read_failed_spans": 0
+    },
+    "query_object_series": {
+      "requests": 52,
+      "finished": 52,
+      "statuses": {
+        "error": 37,
+        "unavailable": 9,
+        "ok": 4,
+        "partial": 2
+      },
+      "requests_with_db_reads": 51,
+      "database_read_spans": 491,
+      "database_read_success_spans": 491,
+      "database_read_failed_spans": 0
+    },
+    "execute_data_query": {
+      "requests": 49,
+      "finished": 49,
+      "statuses": {
+        "error": 13,
+        "ok": 32,
+        "partial": 4
+      },
+      "requests_with_db_reads": 38,
+      "database_read_spans": 169,
+      "database_read_success_spans": 167,
+      "database_read_failed_spans": 2
+    },
+    "discover_gateway": {
+      "requests": 40,
+      "finished": 40,
+      "statuses": {
+        "ok": 40
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "describe_gateway_contract": {
+      "requests": 39,
+      "finished": 39,
+      "statuses": {
+        "ok": 33,
+        "failed": 6
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "find_business_objects": {
+      "requests": 31,
+      "finished": 31,
+      "statuses": {
+        "ok": 31
+      },
+      "requests_with_db_reads": 31,
+      "database_read_spans": 31,
+      "database_read_success_spans": 31,
+      "database_read_failed_spans": 0
+    },
+    "discover_business_services": {
+      "requests": 24,
+      "finished": 24,
+      "statuses": {
+        "ok": 24
+      },
+      "requests_with_db_reads": 6,
+      "database_read_spans": 196,
+      "database_read_success_spans": 196,
+      "database_read_failed_spans": 0
+    },
+    "list_power_resources": {
+      "requests": 23,
+      "finished": 23,
+      "statuses": {
+        "ok": 23
+      },
+      "requests_with_db_reads": 23,
+      "database_read_spans": 312,
+      "database_read_success_spans": 312,
+      "database_read_failed_spans": 0
+    },
+    "list_object_metrics": {
+      "requests": 18,
+      "finished": 18,
+      "statuses": {
+        "ok": 18
+      },
+      "requests_with_db_reads": 18,
+      "database_read_spans": 553,
+      "database_read_success_spans": 553,
+      "database_read_failed_spans": 0
+    },
+    "discover_data_inventory": {
+      "requests": 17,
+      "finished": 17,
+      "statuses": {
+        "ok": 17
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "prepare_data_query": {
+      "requests": 17,
+      "finished": 17,
+      "statuses": {
+        "error": 1,
+        "ok": 16
+      },
+      "requests_with_db_reads": 16,
+      "database_read_spans": 174,
+      "database_read_success_spans": 174,
+      "database_read_failed_spans": 0
+    },
+    "get_region_members": {
+      "requests": 16,
+      "finished": 16,
+      "statuses": {
+        "ok": 16
+      },
+      "requests_with_db_reads": 16,
+      "database_read_spans": 98,
+      "database_read_success_spans": 98,
+      "database_read_failed_spans": 0
+    },
+    "list_source_tables": {
+      "requests": 12,
+      "finished": 12,
+      "statuses": {
+        "ok": 12
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "describe_data_table": {
+      "requests": 12,
+      "finished": 12,
+      "statuses": {
+        "ok": 11,
+        "error": 1
+      },
+      "requests_with_db_reads": 12,
+      "database_read_spans": 96,
+      "database_read_success_spans": 96,
+      "database_read_failed_spans": 0
+    },
+    "discover_region_scopes": {
+      "requests": 11,
+      "finished": 11,
+      "statuses": {
+        "ok": 11
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "discover_metric_sources": {
+      "requests": 8,
+      "finished": 8,
+      "statuses": {
+        "error": 1,
+        "ok": 7
+      },
+      "requests_with_db_reads": 7,
+      "database_read_spans": 433,
+      "database_read_success_spans": 433,
+      "database_read_failed_spans": 0
+    },
+    "summarize_grid_weather_days": {
+      "requests": 8,
+      "finished": 8,
+      "statuses": {
+        "error": 6,
+        "partial": 2
+      },
+      "requests_with_db_reads": 8,
+      "database_read_spans": 53,
+      "database_read_success_spans": 47,
+      "database_read_failed_spans": 6
+    },
+    "find_transfer_routes": {
+      "requests": 7,
+      "finished": 7,
+      "statuses": {
+        "ok": 7
+      },
+      "requests_with_db_reads": 7,
+      "database_read_spans": 15,
+      "database_read_success_spans": 15,
+      "database_read_failed_spans": 0
+    },
+    "query_source_records": {
+      "requests": 6,
+      "finished": 6,
+      "statuses": {
+        "ok": 6
+      },
+      "requests_with_db_reads": 5,
+      "database_read_spans": 9,
+      "database_read_success_spans": 9,
+      "database_read_failed_spans": 0
+    },
+    "discover_power_resource_types": {
+      "requests": 4,
+      "finished": 4,
+      "statuses": {
+        "ok": 4
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "get_transfer_route_paths": {
+      "requests": 4,
+      "finished": 4,
+      "statuses": {
+        "partial": 4
+      },
+      "requests_with_db_reads": 4,
+      "database_read_spans": 51,
+      "database_read_success_spans": 51,
+      "database_read_failed_spans": 0
+    },
+    "get_metric_availability": {
+      "requests": 4,
+      "finished": 4,
+      "statuses": {
+        "ok": 1,
+        "error": 3
+      },
+      "requests_with_db_reads": 2,
+      "database_read_spans": 16,
+      "database_read_success_spans": 16,
+      "database_read_failed_spans": 0
+    },
+    "get_section_definition": {
+      "requests": 3,
+      "finished": 3,
+      "statuses": {
+        "partial": 3
+      },
+      "requests_with_db_reads": 3,
+      "database_read_spans": 7,
+      "database_read_success_spans": 7,
+      "database_read_failed_spans": 0
+    },
+    "get_business_object": {
+      "requests": 3,
+      "finished": 3,
+      "statuses": {
+        "partial": 2,
+        "ok": 1
+      },
+      "requests_with_db_reads": 3,
+      "database_read_spans": 4,
+      "database_read_success_spans": 4,
+      "database_read_failed_spans": 0
+    },
+    "find_weather_stations": {
+      "requests": 3,
+      "finished": 3,
+      "statuses": {
+        "partial": 2,
+        "ok": 1
+      },
+      "requests_with_db_reads": 3,
+      "database_read_spans": 6,
+      "database_read_success_spans": 6,
+      "database_read_failed_spans": 0
+    },
+    "describe_source_table": {
+      "requests": 3,
+      "finished": 3,
+      "statuses": {
+        "ok": 3
+      },
+      "requests_with_db_reads": 3,
+      "database_read_spans": 6,
+      "database_read_success_spans": 6,
+      "database_read_failed_spans": 0
+    },
+    "query_grid_weather": {
+      "requests": 3,
+      "finished": 3,
+      "statuses": {
+        "error": 2,
+        "ok": 1
+      },
+      "requests_with_db_reads": 3,
+      "database_read_spans": 9,
+      "database_read_success_spans": 9,
+      "database_read_failed_spans": 0
+    },
+    "get_network_connectivity": {
+      "requests": 2,
+      "finished": 2,
+      "statuses": {
+        "partial": 2
+      },
+      "requests_with_db_reads": 2,
+      "database_read_spans": 148,
+      "database_read_success_spans": 148,
+      "database_read_failed_spans": 0
+    },
+    "list_metric_coverage_index": {
+      "requests": 2,
+      "finished": 2,
+      "statuses": {
+        "ok": 2
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "resolve_region_scope": {
+      "requests": 2,
+      "finished": 2,
+      "statuses": {
+        "ok": 2
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "summarize_region_resources": {
+      "requests": 2,
+      "finished": 2,
+      "statuses": {
+        "ok": 2
+      },
+      "requests_with_db_reads": 2,
+      "database_read_spans": 101,
+      "database_read_success_spans": 101,
+      "database_read_failed_spans": 0
+    },
+    "query_distribution_events": {
+      "requests": 2,
+      "finished": 2,
+      "statuses": {
+        "error": 2
+      },
+      "requests_with_db_reads": 2,
+      "database_read_spans": 6,
+      "database_read_success_spans": 6,
+      "database_read_failed_spans": 0
+    },
+    "list_region_objects": {
+      "requests": 1,
+      "finished": 1,
+      "statuses": {
+        "ok": 1
+      },
+      "requests_with_db_reads": 1,
+      "database_read_spans": 15,
+      "database_read_success_spans": 15,
+      "database_read_failed_spans": 0
+    },
+    "query_transfer_plans": {
+      "requests": 1,
+      "finished": 1,
+      "statuses": {
+        "error": 1
+      },
+      "requests_with_db_reads": 1,
+      "database_read_spans": 1,
+      "database_read_success_spans": 1,
+      "database_read_failed_spans": 0
+    },
+    "find_related_objects": {
+      "requests": 1,
+      "finished": 1,
+      "statuses": {
+        "ok": 1
+      },
+      "requests_with_db_reads": 1,
+      "database_read_spans": 3,
+      "database_read_success_spans": 3,
+      "database_read_failed_spans": 0
+    },
+    "discover_network_models": {
+      "requests": 1,
+      "finished": 1,
+      "statuses": {
+        "ok": 1
+      },
+      "requests_with_db_reads": 0,
+      "database_read_spans": 0,
+      "database_read_success_spans": 0,
+      "database_read_failed_spans": 0
+    },
+    "summarize_distribution_outages": {
+      "requests": 1,
+      "finished": 1,
+      "statuses": {
+        "error": 1
+      },
+      "requests_with_db_reads": 1,
+      "database_read_spans": 3,
+      "database_read_success_spans": 3,
+      "database_read_failed_spans": 0
+    }
+  },
+  "stages": {
+    "database.read": 4090,
+    "tool.execute": 483,
+    "execution.budget": 113,
+    "cache.wait": 103,
+    "cache.lock.wait": 131,
+    "cache.lookup": 131,
+    "cache.merge": 131,
+    "cache.write": 91,
+    "statistics.normalize": 91,
+    "statistics.aggregate": 91,
+    "provider.execute": 108
+  },
+  "sql_text_recorded": false,
+  "request_arguments_recorded": false,
+  "malformed_lines": 0,
+  "workbench_requests": 61,
+  "workbench_tools": {
+    "discover_region_scopes": 4,
+    "list_region_objects": 1,
+    "discover_power_resource_types": 1,
+    "list_power_resources": 1,
+    "get_region_members": 1,
+    "find_transfer_routes": 7,
+    "discover_business_services": 6,
+    "get_transfer_route_paths": 4,
+    "discover_object_catalog": 14,
+    "find_business_objects": 13,
+    "get_section_definition": 3,
+    "get_network_connectivity": 2,
+    "query_transfer_plans": 1,
+    "find_related_objects": 1,
+    "discover_gateway": 1,
+    "describe_gateway_contract": 1
+  },
+  "workbench_table_families": {},
+  "workbench_request_fields": {
+    "scope": 3,
+    "object_type": 14,
+    "limit": 28,
+    "offset": 27,
+    "resource_type": 1,
+    "route_type": 7,
+    "route_ref": 5,
+    "object_ref": 4,
+    "station_refs": 2,
+    "max_lines": 1,
+    "trading_date": 1,
+    "plan_type": 1,
+    "max_records": 1,
+    "source_type": 1,
+    "relation": 1
+  },
+  "limitations": [
+    "Includes test, smoke and user calls; not uniquely a production workload",
+    "Rotation limits historical coverage",
+    "A database.read span is a statement attempt, not rows scanned or table coverage",
+    "SQL text and business argument values are not exported"
+  ]
+}

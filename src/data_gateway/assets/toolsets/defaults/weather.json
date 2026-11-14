@@ -23,7 +23,24 @@
         "origin": "unknown",
         "description": "由实例选择历史或合成数据源，实际来源性质与覆盖见执行结果。"
       }
-    ]
+    ],
+    "self_description": {
+      "version": "provider-description/1",
+      "purpose": "电科院达梦数据库的数据访问与工具组合约定",
+      "runtime_rules": {
+        "catalog_and_query": "先使用已发布的目录工具集定位对象、区域、指标、表及字段，保留实际来源和引用；再按任务使用业务数据工具或结构化查询工具集。结构化查询按契约准备/预检、确认查询引用后执行。查询范围有界，不隐式全库扫描；跨提供方组合核对身份、时间、单位与数据来源。",
+        "identifiers": "同一套数据上的扩展提供方可以接受主提供方全局工具定位到的标识。访问路径不同的扩展提供方不默认接用这些标识。取数只发生在选定的那一家。",
+        "contracts": "工具参数和输出以 describe_gateway_contract 为准。异步任务、分页和后续读取以当次返回的 next_action 或 provenance.agent_guidance.next_actions 为准，不要求每个业务工具登记操作角色。任务状态是 preparing、queued、running、succeeded、failed。视图载荷的 state 为 ready 时表示视图已就绪，读取入口在 streams 和 agent_guidance.next_actions。",
+        "evidence_stages": "分开表达定义登记、键/记录存在、单位和采样语义确认、时间覆盖及已完成计算；未验证不是不具备。方法和模型包的示例数据不代表整个网关的数据边界。单次/单任务预算不自动缩减研究对象或月份，应先检查分片估算和预算作用范围。",
+        "tool_usage": "对象、指标、来源及时间范围按数据库工具契约定位；引用及组合约束以具体工具契约为准。",
+        "failure_diagnostics": "失败时先读取gaps及provenance.execution_diagnostics：reason/message、stage、source_accessed/source_outcome、源错误码与消息、实际提供的预算与耗时、result_state及可复用引用、recommendations和retry_policy。缺失诊断字段表示未知。先按推荐修改范围、参数或执行位置，不原样盲重试；超时不证明源端已取消，也不等于无数据。诊断须保留request_id供运维定位。",
+        "data_environment_scope": "实例或数据库的data_environment、snapshot_id及local-business-copy标签只描述对应数据源，不自动描述其它provider。按实际源返回的origin与data_environment识别真实业务来源和历史副本/实时环境；发现未验证在线不等于从未成功。",
+        "ambiguous_source": "同一窗口出现多个数据源且调用未给出 source_id 时返回 ambiguous_data_source，不替调用方选择。候选由 list_object_metrics 再 discover_metric_sources 或 get_metric_availability 给出。子查询状态为 error 或 unavailable 时，外层 gaps 复制子缺口的 reason、message 和 scope，并带上 query_index。partial 仍保留 query_partial 摘要。"
+      }
+    },
+    "role": "主",
+    "coexistence": "epri",
+    "access": "database"
   },
   "schemas": {
     "object-ref": {
@@ -982,6 +999,9 @@
         "source_ids": [
           "instance.primary"
         ]
+      },
+      "selection": {
+        "level": "business"
       }
     },
     {
@@ -1643,6 +1663,9 @@
         "source_ids": [
           "instance.primary"
         ]
+      },
+      "selection": {
+        "level": "business"
       }
     },
     {
@@ -2275,6 +2298,9 @@
         "source_ids": [
           "instance.primary"
         ]
+      },
+      "selection": {
+        "level": "business"
       }
     },
     {
@@ -2903,6 +2929,9 @@
         "source_ids": [
           "instance.primary"
         ]
+      },
+      "selection": {
+        "level": "business"
       }
     }
   ]

@@ -1,0 +1,367 @@
+{
+  "thread": "thr_96ac2a4a7364c66b0abb",
+  "task_id": "work_4cd4898f2f42c9d5c6ff",
+  "run_id": "attempt_d487dd3df13db759",
+  "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+  "job_id": "c9a482ba74bf42e4b8460cbbc7565a62",
+  "original_evidence_path": "/var/lib/data-gateway/national-bus/measurements/source-pages/c9a482ba74bf42e4b8460cbbc7565a62/0.json",
+  "original_evidence_sha256": "59d8f99049755f496098a624a5b45a8e7efd923944cc3ddd3db4a22150c5c724",
+  "original_source_request": {
+    "service": "dcloud.bigdata.measure.ConMeasureHis",
+    "method": "PwrgridConMeasure",
+    "params": {
+      "ids": [
+        {
+          "sgDevId": "0101110000"
+        }
+      ],
+      "measType": "11012001",
+      "dataSourceId": "national-sg",
+      "startTime": 1609776000000,
+      "endTime": 1609779600000,
+      "dataType": 0,
+      "interval": 1,
+      "timeSpace": 1
+    }
+  },
+  "original_source_response": {
+    "result": {
+      "{\"sgDevId\":\"0101110000\"}": []
+    },
+    "code": 200,
+    "message": "获取成功"
+  },
+  "original_assessment": {
+    "excluded_endpoints": 0,
+    "collection_time_outside_query": 0,
+    "unit": null,
+    "unit_basis": "not_provided_by_source",
+    "business_quality": "unknown",
+    "numeric_validity_basis": "bundled_MeasDataUtil:1=number_present_and_parsed;0=empty_or_parse_failure",
+    "time_axis": "source_time_not_collectTime"
+  },
+  "original_job": {
+    "id": "c9a482ba74bf42e4b8460cbbc7565a62",
+    "state": "succeeded",
+    "source_calls": 1,
+    "error": null,
+    "failure": null
+  },
+  "persisted_point_count": 0,
+  "source_response_point_count": 0,
+  "expected_minute_grid_slots": 60,
+  "control": {
+    "control_changed_only": "dataSourceId",
+    "request": {
+      "service": "dcloud.bigdata.measure.ConMeasureHis",
+      "method": "PwrgridConMeasure",
+      "params": {
+        "ids": [
+          {
+            "sgDevId": "0101110000"
+          }
+        ],
+        "measType": "11012001",
+        "dataSourceId": "0021110000",
+        "startTime": 1609776000000,
+        "endTime": 1609779600000,
+        "dataType": 0,
+        "interval": 1,
+        "timeSpace": 1
+      }
+    },
+    "proxy_success": true,
+    "business_code": 200,
+    "source_point_count": 61,
+    "normalized_point_count": 60,
+    "numeric_valid_count": 60,
+    "excluded_endpoints": 1,
+    "first_time": "2021-01-05T00:00:00+08:00",
+    "last_time": "2021-01-05T00:59:00+08:00",
+    "source_calls": 1
+  },
+  "correlation_basis": "run/task plus ordered calls and evidence write time; no persisted job_id-to-request_id link",
+  "related_calls": [
+    {
+      "at": "2026-11-09T10:58:08.145436+00:00",
+      "request_id": "f394de86d6b4483c87b43dcea2ae5b22",
+      "span_id": "1a2328b130b249239705c5a8c231b4dc",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "9633524098c748638beb3e3da8b5b0fd",
+      "tool": "prepare_national_measurement_query",
+      "event": "started"
+    },
+    {
+      "at": "2026-11-09T10:58:08.271094+00:00",
+      "request_id": "f394de86d6b4483c87b43dcea2ae5b22",
+      "span_id": "1a2328b130b249239705c5a8c231b4dc",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "9633524098c748638beb3e3da8b5b0fd",
+      "tool": "prepare_national_measurement_query",
+      "event": "finished",
+      "status": "partial",
+      "error_code": null,
+      "elapsed_ms": 125.715
+    },
+    {
+      "at": "2026-11-09T10:58:11.123527+00:00",
+      "request_id": "e241a50ca49548d1b464e49cd2f8e6ef",
+      "span_id": "ac5e41d82b4b4076bcce293356834944",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "3ccbd554697c453294123315824104b4",
+      "tool": "fetch_national_measurements",
+      "event": "started"
+    },
+    {
+      "at": "2026-11-09T10:58:11.180722+00:00",
+      "request_id": "e241a50ca49548d1b464e49cd2f8e6ef",
+      "span_id": "ac5e41d82b4b4076bcce293356834944",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "3ccbd554697c453294123315824104b4",
+      "tool": "fetch_national_measurements",
+      "event": "finished",
+      "status": "partial",
+      "error_code": null,
+      "elapsed_ms": 57.261
+    },
+    {
+      "at": "2026-11-09T10:58:11.492377+00:00",
+      "request_id": "44abc7eadb9f4a8ebc72f6f329029b5d",
+      "span_id": "6cad20a59c0f4201bc48a3140d169491",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "2ed7329edccc496b881b9d011b0b6765",
+      "tool": "get_national_measurement_query",
+      "event": "started"
+    },
+    {
+      "at": "2026-11-09T10:58:11.558309+00:00",
+      "request_id": "44abc7eadb9f4a8ebc72f6f329029b5d",
+      "span_id": "6cad20a59c0f4201bc48a3140d169491",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "2ed7329edccc496b881b9d011b0b6765",
+      "tool": "get_national_measurement_query",
+      "event": "finished",
+      "status": "ok",
+      "error_code": null,
+      "elapsed_ms": 65.993
+    },
+    {
+      "at": "2026-11-09T10:58:23.999630+00:00",
+      "request_id": "a38acf6b06e0434e98df72e5f84f17cf",
+      "span_id": "8c70f14ef251453f8b08fecf05a586a2",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "1a9b8b0acd9345c68697dbdcf6e6fc85",
+      "tool": "read_national_measurements",
+      "event": "started"
+    },
+    {
+      "at": "2026-11-09T10:58:24.055908+00:00",
+      "request_id": "a38acf6b06e0434e98df72e5f84f17cf",
+      "span_id": "8c70f14ef251453f8b08fecf05a586a2",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "1a9b8b0acd9345c68697dbdcf6e6fc85",
+      "tool": "read_national_measurements",
+      "event": "finished",
+      "status": "ok",
+      "error_code": null,
+      "elapsed_ms": 56.327
+    }
+  ],
+  "background_fetch_source_spans": 0,
+  "history_job": {
+    "id": "72b9cb4c360345cd9c675fd63ddf3f28",
+    "state": "failed",
+    "page": 1,
+    "attempts": 2,
+    "expected": null,
+    "error": "{\"reason\": \"bridge_unavailable\", \"source_code\": null, \"remote_cancellation_confirmed\": false, \"explicit_retry_required\": true}",
+    "stored_rows": 0,
+    "filters": [
+      {
+        "field": "ID",
+        "op": "eq",
+        "value": "0101110000"
+      },
+      {
+        "field": "MEAS_TYPE",
+        "op": "eq",
+        "value": "11012001"
+      },
+      {
+        "field": "CREATE_TIME",
+        "op": "gte",
+        "value": "2021-01-05 00:00:00"
+      },
+      {
+        "field": "CREATE_TIME",
+        "op": "lt",
+        "value": "2021-01-05 01:00:00"
+      }
+    ],
+    "data_source_filter_present": false
+  },
+  "history_field_count": 64,
+  "history_fields": [
+    "CREATE_TIME",
+    "DATASOURCE_ID",
+    "ID",
+    "MEAS_TYPE",
+    "V00",
+    "V01",
+    "V02",
+    "V03",
+    "V04",
+    "V05",
+    "V06",
+    "V07",
+    "V08",
+    "V09",
+    "V10",
+    "V11",
+    "V12",
+    "V13",
+    "V14",
+    "V15",
+    "V16",
+    "V17",
+    "V18",
+    "V19",
+    "V20",
+    "V21",
+    "V22",
+    "V23",
+    "V24",
+    "V25",
+    "V26",
+    "V27",
+    "V28",
+    "V29",
+    "V30",
+    "V31",
+    "V32",
+    "V33",
+    "V34",
+    "V35",
+    "V36",
+    "V37",
+    "V38",
+    "V39",
+    "V40",
+    "V41",
+    "V42",
+    "V43",
+    "V44",
+    "V45",
+    "V46",
+    "V47",
+    "V48",
+    "V49",
+    "V50",
+    "V51",
+    "V52",
+    "V53",
+    "V54",
+    "V55",
+    "V56",
+    "V57",
+    "V58",
+    "V59"
+  ],
+  "history_related_calls": [
+    {
+      "at": "2026-11-09T10:59:06.169599+00:00",
+      "request_id": "da9611fbd9634823a5b82d842088227a",
+      "span_id": "14c6f34ec5a043f89e94549aa425ec01",
+      "parent_span_id": "937a95248cfb4a368cc2a60580881812",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "5b90be7783a84920be6df69c8bb395e7",
+      "tool": "prepare_national_query",
+      "stage": "source.read",
+      "event": "finished",
+      "status": "ok",
+      "elapsed_ms": 69.72,
+      "source_response_received": true,
+      "source_outcome": "response_received"
+    },
+    {
+      "at": "2026-11-09T10:59:06.174309+00:00",
+      "request_id": "da9611fbd9634823a5b82d842088227a",
+      "span_id": "bea0c3262d0c4a89973e53930e803e1d",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "5b90be7783a84920be6df69c8bb395e7",
+      "tool": "prepare_national_query",
+      "event": "finished",
+      "status": "partial",
+      "error_code": null,
+      "elapsed_ms": 132.529
+    },
+    {
+      "at": "2026-11-09T10:59:31.631225+00:00",
+      "request_id": "02ad107410c84f5db81d4ca13662ad5b",
+      "span_id": "e64b968a37824d4da08c3112b4e30555",
+      "parent_span_id": "6f890a8726d94938afdfd234efa8bd83",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "1af067da79724abfbd1c9625a2a0629e",
+      "tool": "advance_national_query",
+      "stage": "source.read",
+      "event": "finished",
+      "status": "failed",
+      "error_code": "bridge_unavailable",
+      "elapsed_ms": 25123.801,
+      "source_outcome": "unknown"
+    },
+    {
+      "at": "2026-11-09T10:59:31.636950+00:00",
+      "request_id": "02ad107410c84f5db81d4ca13662ad5b",
+      "span_id": "2a3060de494e439489fe296744cef853",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "1af067da79724abfbd1c9625a2a0629e",
+      "tool": "advance_national_query",
+      "event": "finished",
+      "status": "error",
+      "error_code": null,
+      "elapsed_ms": 25188.524
+    },
+    {
+      "at": "2026-11-09T11:00:01.891689+00:00",
+      "request_id": "c32245289c65477f858438501e8b37f4",
+      "span_id": "e7daf3bcd7524066a58b1d372c211d40",
+      "parent_span_id": "4e7442a8747e455ca96b2e05b8095225",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "9c5f893f88a54b129f2234d28c87c51d",
+      "tool": "advance_national_query",
+      "stage": "source.read",
+      "event": "finished",
+      "status": "failed",
+      "error_code": "bridge_unavailable",
+      "elapsed_ms": 25110.141,
+      "source_outcome": "unknown"
+    },
+    {
+      "at": "2026-11-09T11:00:01.897925+00:00",
+      "request_id": "c32245289c65477f858438501e8b37f4",
+      "span_id": "3f5f6b4f127f45a38af6585d00625cb0",
+      "parent_span_id": "attempt:10aabbcd9cd30114c046c684eefde4b3",
+      "trace_id": "10aabbcd9cd30114c046c684eefde4b3",
+      "client_call_id": "9c5f893f88a54b129f2234d28c87c51d",
+      "tool": "advance_national_query",
+      "event": "finished",
+      "status": "error",
+      "error_code": null,
+      "elapsed_ms": 25186.419
+    }
+  ],
+  "live_business_calls_during_investigation": 1,
+  "dictionary_calls_during_investigation": 1,
+  "original_task_or_parameters_mutated": false
+}

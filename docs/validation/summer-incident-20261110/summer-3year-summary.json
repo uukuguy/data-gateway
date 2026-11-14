@@ -1,0 +1,53 @@
+[
+  {
+    "job_id": "351f24a4b9ba4032b2c362b12f0b27e6",
+    "state": "succeeded",
+    "source_calls": 45,
+    "reported_count": 8928,
+    "stored_rows": 8928,
+    "error": null,
+    "year": 2026,
+    "elapsed_seconds": 17.08,
+    "numeric_V00_cells": 8928,
+    "metric_names": [
+      "电网发电有功",
+      "电网受电有功",
+      "电网发受有功"
+    ],
+    "count_scope": "source hour rows and one raw V00 slot; not validated minute coverage or load equivalence"
+  },
+  {
+    "job_id": "c952f5d1b942446aaa1d42c3d761eda6",
+    "state": "cancelled",
+    "source_calls": 17,
+    "reported_count": 8928,
+    "stored_rows": 3200,
+    "error": null,
+    "year": 2025,
+    "elapsed_seconds": 196.17,
+    "numeric_V00_cells": 3200,
+    "metric_names": [
+      "电网发电有功",
+      "电网受电有功",
+      "电网发受有功"
+    ],
+    "count_scope": "source hour rows and one raw V00 slot; not validated minute coverage or load equivalence"
+  },
+  {
+    "job_id": "351ab7426da04e2ebbbb99e283933380",
+    "state": "cancelled",
+    "source_calls": 2,
+    "reported_count": 8928,
+    "stored_rows": 200,
+    "error": null,
+    "year": 2024,
+    "elapsed_seconds": 18.56,
+    "numeric_V00_cells": 200,
+    "metric_names": [
+      "电网发电有功",
+      "电网受电有功",
+      "电网发受有功"
+    ],
+    "count_scope": "source hour rows and one raw V00 slot; not validated minute coverage or load equivalence"
+  }
+]

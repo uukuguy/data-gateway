@@ -49,7 +49,8 @@ def fixture(root, step):
             'indicator': '合成' + name, 'definition': '验证缓存与统计，不代表实际电网',
             'unit': unit, 'value_kind': kind, 'semantics_confirmed': True,
             'origin': 'synthetic', 'backend': 'local', 'path': 'points.json', 'step_minutes': step})
-    config = {'datasets': datasets}
+    examples = Path(__import__('data_gateway').__file__).parent / 'assets/toolsets/examples'
+    config = {'datasets': datasets, 'toolset_sources': ['python:data_gateway.grid_toolsets:load'] + [str(examples / (name + '.json')) for name in ('catalog', 'series', 'snapshot')]}
     path = root / 'gateway.json'
     path.write_text(json.dumps(config, ensure_ascii=False), encoding='utf-8')
     config['limits'] = {'cache_entries': 1, 'cache_path': '.cache/pressure.sqlite3'}

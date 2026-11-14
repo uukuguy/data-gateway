@@ -1,0 +1,71 @@
+{
+  "task_id": "validation_instruction_support_20261110",
+  "tool_calls": 704,
+  "source_calls": 193,
+  "runs": {
+    "instruction_support_v1": {
+      "tool_calls": 454,
+      "source_calls": 122,
+      "transport_failed": 0,
+      "bus_declared_error": 0
+    },
+    "instruction_devices_v1": {
+      "tool_calls": 36,
+      "source_calls": 30,
+      "transport_failed": 0,
+      "bus_declared_error": 0
+    },
+    "instruction_metric_paths_v1": {
+      "tool_calls": 154,
+      "source_calls": 3,
+      "transport_failed": 1,
+      "bus_declared_error": 0
+    },
+    "instruction_metric_targeted_v1": {
+      "tool_calls": 7,
+      "source_calls": 2,
+      "transport_failed": 0,
+      "bus_declared_error": 0
+    },
+    "instruction_frequency_seconds_v1": {
+      "tool_calls": 4,
+      "source_calls": 2,
+      "transport_failed": 0,
+      "bus_declared_error": 0
+    },
+    "instruction_capacity_v1": {
+      "tool_calls": 4,
+      "source_calls": 2,
+      "transport_failed": 0,
+      "bus_declared_error": 0
+    },
+    "instruction_wind_regions_v1": {
+      "tool_calls": 20,
+      "source_calls": 10,
+      "transport_failed": 0,
+      "bus_declared_error": 0
+    },
+    "instruction_days_v1": {
+      "tool_calls": 20,
+      "source_calls": 20,
+      "transport_failed": 0,
+      "bus_declared_error": 0
+    },
+    "instruction_empty_capacity_v1": {
+      "tool_calls": 4,
+      "source_calls": 2,
+      "transport_failed": 0,
+      "bus_declared_error": 0
+    },
+    "instruction_support_snapshot_v1": {
+      "tool_calls": 1,
+      "source_calls": 0,
+      "transport_failed": 0,
+      "bus_declared_error": 0
+    }
+  },
+  "source_count_basis": "unique finished source.read span IDs, includes background and preparation; separate from root tool requests",
+  "transport_failed_call_count": 1,
+  "numeric_raw_jobs_checked": 18,
+  "root_durations_are_not_source_durations": true
+}

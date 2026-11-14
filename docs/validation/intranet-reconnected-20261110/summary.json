@@ -1,0 +1,30 @@
+{
+  "provider_id": "epri-service-bus",
+  "provider_enabled": true,
+  "published_toolsets": 9,
+  "published_tools": 43,
+  "policy_preserved": true,
+  "source_probe": {
+    "kind": "tables",
+    "query": "SG_CON_PWRGRID_B",
+    "access_mode": "source",
+    "status": "ok",
+    "rows": 1,
+    "total": 1,
+    "source_accessed": true,
+    "elapsed_seconds": 0.41
+  },
+  "index_hit": {
+    "read_from": "local_index",
+    "rows": 1,
+    "source_accessed": false
+  },
+  "index_miss": {
+    "read_from": "source",
+    "rows": 0,
+    "source_accessed": true,
+    "query": "__validation_absent_20261110__"
+  },
+  "limitation": "Intranet auto lookup does not currently use index age to force source lookup; scheduled synchronization is separate.",
+  "activation": "Workbench request timed out; subsequent status and catalog verified activation committed; not resubmitted."
+}

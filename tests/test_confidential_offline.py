@@ -156,10 +156,16 @@ class OfflineDatabaseMCPTests(unittest.IsolatedAsyncioTestCase):
                     self.assertFalse(page.isError, page.structuredContent)
                     pages.extend(page.structuredContent['data']['rows'])
                 self.assertEqual(pages, [['SYN000'], ['SYN001'], ['SYN002']])
-                query = {'queries': [{'data_ref': 'sim.0.complete', 'start_time': '2026-01-01T00:00:00+08:00', 'end_time': '2026-01-03T00:00:00+08:00'}]}
-                first = await session.call_tool('get_operation_statistics', query)
+                # Database statistics belong to the database provider; the bus
+                # provider must not regain a hidden database fallback.
+                query = {'mapping': 'synthetic.power', 'object_id': 'SYN000',
+                         'measurement_id': 'P', 'source_id': 'synthetic.complete',
+                         'start_time': '2026-01-01T00:00:00+08:00',
+                         'end_time': '2026-01-03T00:00:00+08:00', 'statistics': ['count']}
+                first = await session.call_tool('query_database_series', query)
+                self.assertFalse(first.isError, first.structuredContent)
                 self.assertEqual(first.structuredContent['data'][0]['result']['data']['count'], 192)
-                cached = await session.call_tool('get_operation_statistics', query)
+                cached = await session.call_tool('query_database_series', query)
                 self.assertTrue(cached.structuredContent['data'][0]['result']['provenance']['served_from_cache'])
 
 class OfflineRegressionTests(unittest.TestCase):

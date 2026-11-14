@@ -1,0 +1,142 @@
+{
+  "files": {
+    "epri-national-dispatch-bus/src/epri_national_dispatch_bus/operations.py": "a010972889c0ddc31c854ac0be3c1fe696c3abfc316437a252e43c07a8bbc3fa",
+    "epri-national-dispatch-bus/src/epri_national_dispatch_bus/source.py": "66dcebadc4c6f34d7e94d539cd7722b60f1b8d2bbab30f3c029c18566a91f577",
+    "epri-national-dispatch-bus/src/epri_national_dispatch_bus/implementation.py": "1c275f5888cb13eada137c529e47b1fddc5c3ca5f68957811308ddaeb47ebf7e",
+    "epri-national-dispatch-bus/contracts/national_model_data.json": "681da0624f85f7593a400b8ec0245dc8a55ae88bec4e1afe5fe3519ef1829e10",
+    "epri-national-dispatch-bus/src/epri_national_dispatch_bus/planning.py": "bd125aa6468b13f016a4ae757d5d5794eceda95a5375b68457ba0305a70db804",
+    "epri-national-dispatch-bus/src/epri_national_dispatch_bus/bridge_server.py": "608f14d02edd09871a7ed22e9e8a6c666bfbcf45789d7fd772f95bf24317382b",
+    "epri-national-dispatch-bus/contracts/national_structured_query.json": "d5770d72ce8f4615cf44dcb93c03885a86a3982d179ac273cb9b316ae16788fa",
+    "epri-national-dispatch-bus/acceptance/user-query-cases.json": "37c4885627d435a4f3bee248831562c53d36a07e57f3646fc1532d4b19729db7",
+    "epri-national-dispatch-bus/contracts/national_service_discovery.json": "c49cc56ee5db045e359e6e7a7987cb2c0ccf5328a678af21cdfa894cc165b8db",
+    "epri-national-dispatch-bus/src/epri_national_dispatch_bus/__init__.py": "4e17c374eb9a2d74164c023d2c39b2c0c13bc3eb6abfd530540ca20f27b1c798",
+    "epri-national-dispatch-bus/src/epri_national_dispatch_bus/execution.py": "3e032880d870133ca343a47772a198f94aaa01b32101b606f775ea109d973a1d",
+    "epri-national-dispatch-bus/java/NationalBusReadBridge.java": "21558584f0779d6aaad3f12accde9222685735c99ddb36fe284f6b9e34e497cf",
+    "epri-national-dispatch-bus/java/NationalBusReadBridge.class": "53959374554b8151b3119a3a63bbbf44ba4ea62fb17635b84dd49f5a5529efa7"
+  },
+  "toolsets": 3,
+  "provider_id": "epri-national-dispatch-bus",
+  "provider_policy_preserved": true,
+  "source_values": "national_only",
+  "saved_registrations_preserved": true,
+  "acceptance": {
+    "national_values_only": true,
+    "total_tools": 56,
+    "provider_id": "epri-national-dispatch-bus",
+    "calls": [
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.344,
+        "tool": "discover_gateway"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.456,
+        "tool": "discover_national_bus"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.324,
+        "tool": "search_national_directory"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.257,
+        "tool": "search_national_directory"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.367,
+        "tool": "query_national_model_records"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.315,
+        "tool": "query_national_model_records"
+      },
+      {
+        "status": "partial",
+        "elapsed_seconds": 0.327,
+        "tool": "prepare_national_query"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.306,
+        "tool": "advance_national_query"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.192,
+        "tool": "read_national_result"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.185,
+        "tool": "get_national_query"
+      },
+      {
+        "status": "partial",
+        "elapsed_seconds": 0.19,
+        "tool": "prepare_national_query"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.217,
+        "tool": "advance_national_query"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.225,
+        "tool": "read_national_result"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.269,
+        "tool": "query_national_model_records"
+      },
+      {
+        "status": "partial",
+        "elapsed_seconds": 0.219,
+        "tool": "prepare_national_query"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.228,
+        "tool": "advance_national_query"
+      },
+      {
+        "status": "ok",
+        "elapsed_seconds": 0.154,
+        "tool": "read_national_result"
+      },
+      {
+        "status": "partial",
+        "elapsed_seconds": 0.208,
+        "tool": "prepare_national_query"
+      },
+      {
+        "status": "partial",
+        "elapsed_seconds": 0.227,
+        "tool": "cancel_national_query"
+      }
+    ],
+    "durable_record_query": true,
+    "instance_identity_preserved": true,
+    "grouped_count_matches_native_model": true,
+    "published_national_tools": 8,
+    "cancel_verified": true,
+    "directory_read": true,
+    "source_aggregate_count": true,
+    "model_name_and_station_unique": true,
+    "existing_bus_still_published": true
+  },
+  "base_config_migrated": true,
+  "sdk_bridge_bind": "172.17.0.1:19021",
+  "health": {
+    "national-bus-sdk-bridge": "healthy",
+    "data-gateway-sanqu-workbench-1": "healthy",
+    "data-gateway-sanqu-gateway-1": "healthy"
+  },
+  "release": "national-provider-20261109",
+  "tools": 8
+}

@@ -70,7 +70,7 @@ class ServiceManifestTests(unittest.TestCase):
             gateway_config=root/'gateway.json';gateway_config.write_text(json.dumps({
                 'measurement':{'mode':'dubbo_diagnostic','host':'127.0.0.1','port':source.getsockname()[1],
                                'discovery_manifest':'registered.json'},
-                'source_metadata':{'directory':'metadata'},'datasets':[]}))
+                'source_metadata':{'directory':'metadata'},'datasets':[], 'toolset_sources':['python:data_gateway.grid_toolsets:load', str(Path(__import__('data_gateway').__file__).parent / 'assets/toolsets/examples/legacy_source_metadata.json')]}))
             gateway=Gateway.from_file(gateway_config);gateway.list_source_tables()
             self.assertEqual(gateway.discover_measurement_services()['data']['method_count'],0)
             csv.write_text('ID,NAME\n0001,new\n')

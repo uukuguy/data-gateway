@@ -7,7 +7,7 @@ name = "table-data-provider"
 version = "1.1.0"
 description = "Independent MCP table data service for gateway registration"
 requires-python = ">=3.11"
-dependencies = ["data-gateway>=0.1.0", "mcp>=1.0", "uvicorn>=0.30", "anyio>=4"]
+dependencies = ["mcp>=1.0", "uvicorn>=0.30", "anyio>=4", "pydantic>=2"]
 
 [project.scripts]
 table-data-provider = "table_data_provider.server:main"

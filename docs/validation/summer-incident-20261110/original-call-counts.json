@@ -1,0 +1,18 @@
+{
+  "thread_id": "thr_1937327e870d788d78d8",
+  "attempt_id": "attempt_b12805721862dc14",
+  "scope": "original instruction only; excludes later investigation and repair validation",
+  "gateway_tool_calls": 51,
+  "national_provider_tool_calls": 45,
+  "platform_tool_calls": 6,
+  "source_read_calls": 36,
+  "source_calls_by_operation": {
+    "search_national_directory": 23,
+    "prepare_national_query": 6,
+    "advance_national_query": 7
+  },
+  "source_outcomes": {
+    "response_received": 36
+  },
+  "counting": "unique finished source.read span_id with exact run_id; tool calls deduplicated by request_id; excludes initialization, local reads, caches and SDK internal transport packets"
+}

@@ -1,0 +1,7 @@
+{
+  "job_id": "351f24a4b9ba4032b2c362b12f0b27e6",
+  "rows": 8928,
+  "distinct_data_source_ids": 2,
+  "distinct_observed_composite_keys": 8928,
+  "key_contract_verified": false
+}

@@ -1,0 +1,142 @@
+{
+  "note": "Actual local integration handshake; provider policy and revision may change. No credentials included.",
+  "capabilities": {
+    "experimental": {
+      "data-gateway/progressive-discovery": {
+        "version": "1",
+        "identity": {
+          "schema_version": 1,
+          "instance_id": "3db5bb96-2c27-4d97-8584-346bc4a18656",
+          "instance_name": "本机联调",
+          "environment": {
+            "id": "local_integration",
+            "label": "本机联调"
+          },
+          "offline": false,
+          "data_environment": "historical",
+          "data_source": {
+            "label": "SQLite 数据库后端"
+          }
+        },
+        "publication_revision": "5410c80a81005f55c002586f96f32f137c4244cfd3c337fa18a879e9c6008dad",
+        "access_view_id": "a69ccd7ddc966bb2da5b661f9ff116c6a64b4e1b1ee83fcc587f9fa79c45e684",
+        "fingerprint_version": "canonical-json-sha256/1",
+        "transport": "resources/read",
+        "request_encoding": "base64url-unpadded-utf8-json",
+        "entries": {
+          "catalog": {
+            "uri_template": "gateway://discovery/v1/catalog/{request}",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "publication_revision": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "view": {
+                  "enum": [
+                    "toolsets",
+                    "tools"
+                  ]
+                },
+                "toolset_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "cursor": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "contracts": {
+            "uri_template": "gateway://discovery/v1/contracts/{request}",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "publication_revision": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "requests": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "tool_key": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "tool_contract_revision": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sections": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 4,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "usage",
+                            "input_schema",
+                            "output_schema",
+                            "complete"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "tool_key",
+                      "tool_contract_revision",
+                      "sections"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "publication_revision",
+                "requests"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "check": {
+            "uri_template": "gateway://discovery/v1/check/{request}",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "publication_revision": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "publication_revision"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "limits": {
+          "catalog_items": 50,
+          "catalog_bytes": 131072,
+          "batch_items": 8,
+          "batch_bytes": 524288,
+          "request_bytes": 16384
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 [project]
 name = "data-gateway"
-version = "0.1.0"
+version = "1.1.0"
 description = "Semantic MCP data gateway for power-grid analysis"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -11,6 +11,7 @@ dependencies = [
     "jsonschema>=4.20,<5",
     "starlette>=0.52,<2",
     "uvicorn>=0.35,<1",
+    "sqlglot==30.30.0",
 ]
 
 [project.optional-dependencies]
@@ -32,4 +33,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/data_gateway"]
+packages = ["src/data_gateway", "providers/epri-service-bus/src/epri_service_bus", "providers/grid-database/src/grid_database", "providers/epri-national-dispatch-bus/src/epri_national_dispatch_bus"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"providers/epri-national-dispatch-bus/contracts" = "epri_national_dispatch_bus/contracts"

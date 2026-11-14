@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 def deployment_environment():
     labels = {'local_development':'本机研发', 'local_integration':'本机联调',
               'remote_integration':'内网联调', 'offline_install':'离线验证',
-              'synthetic_validation':'合成验证'}
+              'synthetic_validation':'合成验证', 'sanqu_development':'三区研发'}
     environment = os.getenv('DATA_GATEWAY_ENVIRONMENT', '')
     if os.getenv('DATA_GATEWAY_OFFLINE') == '1':
         environment = 'synthetic_validation'
@@ -17,8 +17,15 @@ def deployment_environment():
     return {'id': environment if environment in labels else 'unknown', 'label': label}
 
 
-def data_source_label(settings):
+def data_source_label(settings, runtime=None):
     """Label published to Capstone. Absence of this field drops the whole instance identity."""
+    if runtime is not None:
+        names = set()
+        for group in runtime.catalog()['toolsets']:
+            if set(group.get('published_tools', ())) & set(runtime.published):
+                names.add(group.get('provider') or group.get('metadata', {}).get('provider_id') or '来源未声明')
+        label = '、'.join(sorted(names)) if names else '未发布业务数据提供方'
+        return {'label': label if len(label)<=256 else f'已发布{len(names)}个数据提供方，来源详见提供方声明'}
     database = settings.database if settings.data_backend == 'database' else None
     metadata = settings.metadata_database is not None
     bus = settings.data_backend == 'service_bus' and settings.measurement.mode != 'disabled'
@@ -38,6 +45,21 @@ def data_source_label(settings):
     if synthetic:
         label = '合成数据源'
     return {'label': label}
+
+
+def published_data_environment(runtime):
+    environments = set()
+    unknown = False
+    for name in runtime.published:
+        tool = runtime.tools[name]
+        environment = (getattr(tool,'provider_metadata',None) or {}).get('data_environment') or getattr(tool.definition.execution,'environment_id',None)
+        if environment:
+            environments.add(environment)
+        else:
+            unknown = True
+    if not runtime.published:
+        return None
+    return next(iter(environments)) if len(environments)==1 and not unknown else 'provider_scoped'
 
 
 def instance_identity(default_state='runtime/gateway'):

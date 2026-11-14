@@ -1,0 +1,41 @@
+{
+  "provider_id": "epri-national-dispatch-bus",
+  "overview": {
+    "published_provider_tools": 14,
+    "published_toolsets": 4,
+    "gateway_tools": 5,
+    "all_published_tools": 19,
+    "source_reported_tables": 4059,
+    "source_reported_types": 577,
+    "services_total": null,
+    "objects_total": null,
+    "read_mode": "direct_source",
+    "old_intranet_numbers_not_reused": true
+  },
+  "provider_switch": {
+    "clear_before_load": true,
+    "late_response_ignored": true,
+    "explicit_offline_intranet_cache_view": true,
+    "scope_shared_with_directory": true
+  },
+  "directory": {
+    "table_search": true,
+    "field_drilldown": true,
+    "object_name_lookup": true,
+    "type_second_page": true,
+    "exact_table_query_rows": 1,
+    "paged_table_query_rows": 40,
+    "paged_source_calls": 2,
+    "cancel_and_read_saved_previous_page": true,
+    "no_index_prerequisite": true
+  },
+  "viewport_widths_verified": [
+    390,
+    768,
+    1440
+  ],
+  "frontend_unit_tests_passed": 15,
+  "source_timeout_observed_and_explicitly_reported": true,
+  "page_source_requests_serialized": true,
+  "raw_business_records_exported": false
+}

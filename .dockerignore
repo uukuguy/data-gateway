@@ -21,3 +21,12 @@
 !engines/pypsa/
 !engines/pypsa/pyproject.toml
 !engines/pypsa/uv.lock
+
+!providers/
+!providers/epri-service-bus/
+!providers/epri-service-bus/src/
+!providers/epri-service-bus/src/**
+
+!providers/grid-database/
+!providers/grid-database/src/
+!providers/grid-database/src/**

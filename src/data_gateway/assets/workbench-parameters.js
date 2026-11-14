@@ -133,7 +133,7 @@ class ParameterAssistant {
    const html=`<div class="parameter-field" data-field="${escape(key)}"><label for="arg-${escape(key)}">${escape(this.hooks.labels[key]||p.title||key)}${required.includes(key)?'<span class="required">必填</span>':''}</label>${this.control(key,args[key],p)}<div class="field-help">${escape(help)} <code>${escape(key)}</code></div></div>`;
    (required.includes(key)||important.has(key)?primary:secondary).push(html);
   }
-  const legacy=['query_source_series','query_source_statistics','query_database_series','query_measurement_history','get_operation_statistics'].includes(this.tool());
+  const legacy=['query_database_series','query_measurement_history','get_operation_statistics'].includes(this.tool());
   let intro=legacy?'<div class="notice">这是底层接口，面向已有准确源定义的验证。常规取数可使用“对象指标曲线”的选择流程。<button type="button" id="guided-alternative" class="link-button">切换到对象指标流程 →</button></div>':'';
   document.getElementById('tool-fields').innerHTML=intro+primary.join('')+(secondary.length?`<details class="optional-fields"><summary>其它可选参数（${secondary.length}）</summary><div class="fields" style="margin-top:16px">${secondary.join('')}</div></details>`:'')||'<div class="notice">这个工具无需参数，可以直接执行。</div>';
   if(schema.properties?.start_time&&schema.properties?.metric_ref) {

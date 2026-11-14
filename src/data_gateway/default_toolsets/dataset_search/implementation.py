@@ -20,4 +20,5 @@ async def search_operation_documents(query: str, object_name: str | None=None, l
     return await context.execute('search_operation_documents', query=query, object_name=object_name, limit=limit, offset=offset)
 
 def load(gateway, contract):
-    return bind_implementations(gateway, [find_operation_data, query_operation_records, search_operation_documents], contract)
+    from ..shared import bound_dataset_tool_context
+    return bind_implementations(gateway, [find_operation_data, query_operation_records, search_operation_documents], contract, context=bound_dataset_tool_context(gateway))

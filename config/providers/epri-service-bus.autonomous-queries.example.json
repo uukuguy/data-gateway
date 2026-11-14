@@ -1,0 +1,10 @@
+{
+  "service_bus_queries": {
+    "epri-production-models": {
+      "enabled": true,
+      "service": "dcloud.model.common.ConModel",
+      "max_rows": 5000,
+      "timeout_seconds": 20
+    }
+  }
+}

@@ -35,7 +35,14 @@ def worker_environment():
     if root.name in {'site-packages','dist-packages'} or not (root/'data_gateway/model_engine_worker.py').is_file():
         raise ValueError('Set DATA_GATEWAY_ENGINE_SOURCE_ROOT to an application-only source directory')
     env=dict(os.environ,DATA_GATEWAY_ENGINE_WORKER='1')
-    env['PYTHONPATH']=str(root)
+    sources = [root]
+    # Exporters share database model definitions. Keep application packages
+    # together without exposing the host SDK's site-packages to PyPSA.
+    for project, package in (('grid-database', 'grid_database'), ('epri-service-bus', 'epri_service_bus')):
+        provider = root.parent / 'providers' / project / 'src'
+        if (provider / package).is_dir():
+            sources.append(provider)
+    env['PYTHONPATH']=os.pathsep.join(map(str, sources))
     return env
 
 

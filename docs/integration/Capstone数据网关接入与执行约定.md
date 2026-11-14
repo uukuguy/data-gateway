@@ -1,0 +1,67 @@
+# Capstone数据网关接入与执行约定
+
+2026-11-08。面向Capstone适配器与任务执行者。这是接入必读入口；不需把全部架构、研究和工具Schema放入系统提示。地址与凭据通过实例连接配置交接，不写入通用指导。
+
+## 1. 职责与环境
+
+Capstone负责用户目标、研究范围、候选解释、基线、分支、复核及报告。网关提供授权发现、精确契约、确定性数据操作、预算与诊断。工具说明不会自动修改客户端代码；请求关联元数据、缓存和恢复需适配器实现。
+
+分别读取：部署用途、实例默认环境、每个provider源的origin和data_environment、实际时间覆盖。production表示真实业务来源，不等于实时生产；historical_copy表示历史副本。本机联调总线目前为历史副本，但通用指导不能把所有实例写成历史副本。数据库local-business-copy/snapshot_id不代表bus。合成、历史、实时不互相补齐或静默回退。
+
+目录定义、已配置路由、已发布工具、源连通、窗口有记录、口径已确认是不同事实。live_data_verified=false若来自发现，仅表示本次发现没有验证取数。不能据两条专用路由限定整个报告年份，也不能由表年份推断真实覆盖。
+
+## 2. 发现、契约与缓存
+
+任务选中此服务后再initialize。支持渐进发现v1时，使用握手声明的轻量分页目录定位工具，按需取得精确input_schema/output_schema和usage；不拼接工具公开名称。已有同版本缓存则复用，避免SDK隐式tools/list；参考客户端用公开send_request并保留Schema校验。
+
+缓存至少区分实例、授权视图、工具身份和精确工具版本。publication_revision、单工具版本、summary_revision和旧全局contract_revision用途不同，不能互换。调用携带扩展版本约束，版本或授权变化时更新快照后重新评估计划；已执行的非幂等源请求不能因此原样重发。标准客户端可用discover_gateway/describe_gateway_contract/check_gateway_contract。
+
+摘要足够时直接读精确输入契约；组合不清楚才补usage，解析结构需要时取输出契约。unknown_fields不猜，truncated_fields按需补读。输出Schema缺失的原生MCP保留内容及未知，不伪造结构保证。
+
+## 3. 选择与组合
+
+按问题、语义、源策略和实测成本选择目录、专用业务、结构化查询或只读SQL；不要依次失败后才使用通用入口，也不越过提供方权限。bus已有自己的目录和通用查询；独立目录/查询MCP是可选且另行授权的服务。
+
+| 引用 | 使用边界 |
+|---|---|
+| 生产query_ref | 明确量测查询；用于生产fetch、生产探索或匹配的源聚合任务 |
+| bus_query_plan的query_ref | 仅用于对应结构化/SQL execute，不能直接当量测query |
+| dataset_ref | 时序制品；计算前核对kind、series_kind、来源、指标、单位、窗口和步长 |
+| result_ref | 保存位置；可能是records、analysis、events、dataset等，不是通用时序参数 |
+| 探索plan_ref | 预算及覆盖账本；不能交start_measurement_analysis |
+| 分析/聚合/特征plan_ref、job_ref | start创建任务，显式advance推进，get只读；检查任务state而不只看外层status |
+
+原始源端records可通过convert_bus_records_to_measurements声明准确字段/槽位、身份、时间和单位依据后转dataset；派生网关records不适用。不得仅因都有result_ref就随意串接。已有制品优先在网关复用，只按需读取摘要与少量证据。
+
+## 4. 长范围、预算与失败
+
+七天是单个量测源查询边界。split_long_range=true可准备同一明确年表内最多366天的不重叠query_refs；先prepare，再规划预算。不同指标分别规划，引用数、源请求数、展开样本数和输出组数分开核算。跨年选择明确已配置年表；不自动猜表或保证不同路由指纹可直接比较。
+
+超过直接计算预算时用检查点聚合或特征。当地日统计须显式给bucket_origin对齐带时区午夜，默认UTC；固定秒宽不是自动日历。均值按sum/count合并；持续时间、积分、爬坡保留跨片状态，不把局部最长时长相加。超过单任务预算后分任务仍须保留边界，当前没有任意跨任务连续状态合并工具。生产探索额度只约束显式关联fetch，不是整个研究的全局配额；Capstone另记全任务成本。
+
+源错误先读reason/message、stage、request_sent/source_outcome、elapsed/timeout、可复用引用和retry_policy。连接未建立不等于无数据，超时不证明远端取消。同页失败/未知不盲重试，源聚合不确定请求停止；恢复网络或修改合法范围后再明确规划。缺页、缺测、截断和未知单位不提升为完整。
+
+恢复保存：任务目标、源与环境、契约版本、准确输入、当前累计分支、计划/任务/输出引用、预算、失败状态及下一步。先核对上下文，再恢复；不因重连重新取全部数据。引用是证据地址，不是逐用户授权令牌。
+
+## 5. 交付及材料导航
+
+每条定量结论关联对象/指标/实际窗口、单位依据、dataset/result引用、请求诊断request_id、算法和覆盖结论。事实、计算结果、解释线索、待验证问题分别表达；目录/缓存/多个接口访问同一底层数据不算独立证据。源业务内容留在授权环境，不直接交外网模型。
+
+| 需要解决的问题 | 按需阅读 |
+|---|---|
+| 迎峰度夏报告如何组织 | [任务指导](Capstone迎峰度夏分析任务指导.md) |
+| 适配握手、缓存和版本约束 | [渐进发现协议](Capstone渐进契约发现协议-v1.md)与[scripts/progressive_mcp_client.py](../../scripts/progressive_mcp_client.py) |
+| 参数示例、引用与失败细节 | [调查与长程执行指南](Capstone服务总线调查工具与长程执行指南.md)；精确参数仍读运行契约 |
+| 为什么这样组合 | [Provider设计逻辑](服务总线Provider设计逻辑与组合使用指引.md) |
+| 宿主与注册实现 | [网关架构](../architecture/数据网关架构设计.md)、[契约发布设计](../architecture/工具集契约与发布设计.md)；开发者参考 |
+| BI方法与未实现建议 | [研究稿](../research/2026-11-06-BI实践与服务总线探索设计.md)；不要求每次任务加载 |
+
+流程验收、模型自主编排、Capstone实际适配器联合验收和真实业务覆盖分别记账，不互相替代。
+
+## MCP 服务命名与实例识别
+
+- 握手 `serverInfo.name` 固定为 `sgai-grid-data-gateway`，所有实例一致。
+- `serverInfo.title` 为 `电网运行数据网关 · <实例名>`，实例名取部署环境名称。
+- 客户端通过 `capabilities.experimental["data-gateway/identity"].instance_id` 区分实例，不以名称或地址作为唯一身份。
+- 更新部署保留已有 UUID；新建独立实例使用独立状态目录生成新 UUID，不复制原身份文件。
+- Python 包名及启动命令仍为 `data-gateway`。现有运行实例需随下一次部署生效。

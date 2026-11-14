@@ -1,0 +1,6497 @@
+{
+  "contract_version": 1,
+  "id": "epri_test_measurements",
+  "registration_id": "default.epri_test_measurements",
+  "title": "原量测测试源",
+  "description": "原研发测试量测服务的发现、查询、分页取数与测试探索；数据不完整，仅显式接入测试时使用，默认停用，不进入客户端工具目录。",
+  "provider": "电科院内网服务总线",
+  "version": "1.0",
+  "enabled": false,
+  "metadata": {
+    "provider_id": "epri-service-bus",
+    "owner": {
+      "team": "电科院内网服务总线"
+    },
+    "data_sources": [
+      {
+        "id": "instance.primary",
+        "name": "原研发测试量测源",
+        "type": "instance_binding",
+        "origin": "source",
+        "description": "仅显式启用的研发测试服务，非生产源"
+      }
+    ],
+    "self_description": {
+      "version": "provider-description/1",
+      "purpose": "电科院内网服务总线的数据访问与工具组合约定",
+      "runtime_rules": {
+        "catalog_and_query": "按当前任务已有条件补齐最少证据，不要求先遍历对象、指标、表和字段目录。已有准确网关引用可直接复用；缺对象身份时按名称和所属关系定位。原始表、关联或适配未覆盖的需求可选择结构化查询/只读SQL，先准备再执行。各入口是有条件的替代选择，不是必须逐级失败的流程。",
+        "identifiers": "同一套数据上的扩展提供方可以接受主提供方全局工具定位到的标识。访问路径不同的扩展提供方不默认接用这些标识。取数只发生在选定的那一家。",
+        "contracts": "工具精确参数和输出以describe_gateway_contract为准。当前工具后续动作位于provenance.next_actions，是否适用仍须按用户目标判断；不是固定流水线。异步任务和分页使用该次工具的已声明状态、引用及续取参数，不混用其它工具参数。",
+        "exploration_navigation": "provenance.next_actions是候选建议，不是必须依次执行的待办。applicable_when声明适用条件，addresses_missing_inputs声明所补证据，alternative_group相同表示候选路线而非全部前置步骤。只根据当前返回无法判定用户分支时，不自动发行样本或全目录动作。对象关键词不转用为指标关键词；只使用用户的指标语义和对象表上下文。准备/取数的准确返回动作按已发行引用继续，目标已完成就停止额外发现或分析。",
+        "evidence_stages": "分开表达定义登记、键/记录存在、单位和采样语义确认、时间覆盖及已完成计算；未验证不是不具备。方法和模型包的示例数据不代表整个网关的数据边界。单次/单任务预算不自动缩减研究对象或月份，应先检查分片估算和预算作用范围。",
+        "tool_usage": "工具契约声明usage时，先读purpose、selection、tool_semantics、reference_rules、performance_rules及failure_rules。引用按实际kind和metadata.series_kind核对，result_ref不等于可传入任意dataset_ref。只有契约或返回中明确且已发布的下一步才可调用；不假设所有工具都有统一next_action。",
+        "execution_performance": "源端聚合指总线后端执行，不能由此推断索引、扫描量或性能优于网关。LIMIT只约束返回规模。先限定对象、指标、时间和字段；根据实际计划、预算与耗时选择源端计算或基于已有结果引用的网关计算，避免全量传到客户端。网关制品计算须核对输入完整性，不能把部分分页当作完整总体。",
+        "failure_diagnostics": "失败时先读取gaps及provenance.execution_diagnostics：reason/message、stage、source_accessed/source_outcome、源错误码与消息、实际提供的预算与耗时、result_state及可复用引用、recommendations和retry_policy。缺失诊断字段表示未知。先按推荐修改范围、参数或执行位置，不原样盲重试；超时不证明源端已取消，也不等于无数据。诊断须保留request_id供运维定位。",
+        "data_environment_scope": "实例或数据库的data_environment、snapshot_id及local-business-copy标签只描述对应数据源，不自动描述其它provider。按实际源返回的origin与data_environment识别真实业务来源和历史副本/实时环境；发现未验证在线不等于从未成功。",
+        "long_range_analysis": "单次查询窗口上限不是研究跨度上限。按各provider的显式分片及检查点能力准备不重叠范围；预算分别核对输入引用数、源请求数、样本量与输出组数，不同指标各自规划。统计均值按有效样本数合并，不平均各片均值；持续时间/积分/爬坡使用跨片状态，不简单相加局部结果。",
+        "ambiguous_source": "同一窗口出现多个数据源且调用未给出 source_id 时返回 ambiguous_data_source，不替调用方选择。候选由 list_object_metrics 再 discover_metric_sources 或 get_metric_availability 给出。子查询状态为 error 或 unavailable 时，外层 gaps 复制子缺口的 reason、message 和 scope，并带上 query_index。partial 仍保留 query_partial 摘要。",
+        "measurement_request_selection": "已知设备和时间的准确量测查询：保留用户指定对象、指标及窗口，只定位尚未知的身份/适配；路由、键及口径已明确时直接准备、取数、按目标读取。数据源键不足时在该准确对象/窗口发现键；不改为任意设备/时点样本。未知设备或实际时点且用户允许寻找任意有数值记录时，才选择样本发现。缺适用路由或用户明确要表级表达时选择有界通用查询；不因其存在就绕行SQL，也不禁止SQL。"
+      }
+    },
+    "role": "扩展",
+    "coexistence": "epri",
+    "access": "service_bus",
+    "same_data": false
+  },
+  "implementation": {
+    "factory": "epri_service_bus.implementation:load"
+  },
+  "tools": [
+    {
+      "id": "query_measurement_history",
+      "name": "query_measurement_history",
+      "description": "按已发现服务和准确源编码读取单次历史量测；保留源记录与缺口。",
+      "input_schema": {
+        "$defs": {
+          "MeasurementObject": {
+            "additionalProperties": false,
+            "properties": {
+              "sgDevId": {
+                "description": "准确源对象编码；保留前导零。线路传线端/线段ID。",
+                "minLength": 1,
+                "title": "Sgdevid",
+                "type": "string"
+              },
+              "sgStId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "厂站编码；线路不传。",
+                "title": "Sgstid"
+              }
+            },
+            "required": [
+              "sgDevId"
+            ],
+            "title": "MeasurementObject",
+            "type": "object"
+          },
+          "MeasurementRequest": {
+            "additionalProperties": false,
+            "properties": {
+              "ids": {
+                "items": {
+                  "$ref": "#/$defs/MeasurementObject"
+                },
+                "maxItems": 50,
+                "minItems": 1,
+                "title": "Ids",
+                "type": "array"
+              },
+              "measType": {
+                "description": "准确源量测/指标编码，不根据名称猜测。",
+                "minLength": 1,
+                "title": "Meastype",
+                "type": "string"
+              },
+              "startTime": {
+                "description": "带时区ISO时间；查询[startTime,endTime)。",
+                "title": "Starttime",
+                "type": "string"
+              },
+              "endTime": {
+                "description": "带时区ISO时间；右端不包含，最长31天。",
+                "title": "Endtime",
+                "type": "string"
+              },
+              "dataType": {
+                "default": 0,
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  9,
+                  10,
+                  11
+                ],
+                "title": "Datatype",
+                "type": "integer"
+              },
+              "dataSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "源机构ID；省略时由源解析，网关不声称知道实际选中机构。",
+                "title": "Datasourceid"
+              },
+              "interval": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      1,
+                      5,
+                      15,
+                      60,
+                      101
+                    ],
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "量测必填；分钟表周期，101为电网秒级。特征值不传。",
+                "title": "Interval"
+              },
+              "timeSpace": {
+                "anyOf": [
+                  {
+                    "maximum": 86400,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "量测必填：通常为分钟步长；秒级按源规则，特征值不传。",
+                "title": "Timespace"
+              }
+            },
+            "required": [
+              "ids",
+              "measType",
+              "startTime",
+              "endTime"
+            ],
+            "title": "MeasurementRequest",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/$defs/MeasurementRequest"
+          }
+        },
+        "required": [
+          "service",
+          "method",
+          "request"
+        ],
+        "title": "query_measurement_historyArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "BusData": {
+            "additionalProperties": true,
+            "description": "Stable result navigation; dynamic model columns live in rows and metadata.",
+            "properties": {
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              },
+              "dataset_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dataset Ref"
+              },
+              "exploration_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exploration Ref"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "query_refs": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Refs"
+              },
+              "query_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Count"
+              },
+              "estimated_points": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Estimated Points"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "plan_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Plan Ref"
+              },
+              "job_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Job Ref"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Kind"
+              },
+              "row_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Row Count"
+              },
+              "returned_rows": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Returned Rows"
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rows"
+              },
+              "metadata": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Metadata"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "preparing",
+                      "queued",
+                      "running",
+                      "interrupted",
+                      "succeeded",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "State"
+              },
+              "outputs": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Outputs"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "next_page": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Page"
+              },
+              "execution_location": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "source",
+                      "gateway"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Execution Location"
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "title": "BusData",
+            "type": "object"
+          },
+          "BusProvenance": {
+            "additionalProperties": true,
+            "properties": {
+              "request_id": {
+                "title": "Request Id",
+                "type": "string"
+              },
+              "exploration_guidance": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExplorationGuidance"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "queried_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Queried At"
+              },
+              "execution_diagnostics": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExecutionDiagnostic"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "required": [
+              "request_id"
+            ],
+            "title": "BusProvenance",
+            "type": "object"
+          },
+          "ExecutionDiagnostic": {
+            "additionalProperties": true,
+            "properties": {
+              "transport_phase": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "connect",
+                      "send",
+                      "receive"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Transport Phase"
+              },
+              "connection_established": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Connection Established"
+              },
+              "request_sent": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Request Sent"
+              },
+              "remote_execution_possible": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Remote Execution Possible"
+              },
+              "bytes_received": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bytes Received"
+              },
+              "source_endpoint": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Endpoint"
+              },
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "stage": {
+                "title": "Stage",
+                "type": "string"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "source_outcome": {
+                "default": "unknown",
+                "title": "Source Outcome",
+                "type": "string"
+              },
+              "result_state": {
+                "default": "unknown",
+                "title": "Result State",
+                "type": "string"
+              },
+              "automatic_retry": {
+                "default": false,
+                "title": "Automatic Retry",
+                "type": "boolean"
+              },
+              "remote_cancellation_confirmed": {
+                "default": false,
+                "title": "Remote Cancellation Confirmed",
+                "type": "boolean"
+              },
+              "retry_policy": {
+                "title": "Retry Policy",
+                "type": "string"
+              },
+              "recommendations": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Recommendations",
+                "type": "array"
+              },
+              "source_code": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Code"
+              },
+              "source_message": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Message"
+              },
+              "elapsed_ms": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Elapsed Ms"
+              },
+              "timeout_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timeout Seconds"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "stage",
+              "retry_policy",
+              "recommendations"
+            ],
+            "title": "ExecutionDiagnostic",
+            "type": "object"
+          },
+          "ExplorationGuidance": {
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "title": "Scope",
+                "type": "string"
+              },
+              "evidence_rule": {
+                "title": "Evidence Rule",
+                "type": "string"
+              },
+              "notes": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Notes",
+                "type": "array"
+              },
+              "missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing Inputs",
+                "type": "array"
+              },
+              "parameter_sources": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Parameter Sources",
+                "type": "object"
+              }
+            },
+            "required": [
+              "scope",
+              "evidence_rule",
+              "notes",
+              "missing_inputs",
+              "parameter_sources"
+            ],
+            "title": "ExplorationGuidance",
+            "type": "object"
+          },
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          },
+          "NextAction": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable_when": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Applicable When"
+              },
+              "addresses_missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Addresses Missing Inputs",
+                "type": "array"
+              },
+              "alternative_group": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Alternative Group"
+              },
+              "tool": {
+                "title": "Tool",
+                "type": "string"
+              },
+              "arguments": {
+                "additionalProperties": true,
+                "title": "Arguments",
+                "type": "object"
+              },
+              "purpose": {
+                "title": "Purpose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "tool",
+              "purpose"
+            ],
+            "title": "NextAction",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BusData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/$defs/BusProvenance"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status",
+          "provenance"
+        ],
+        "title": "BusResult",
+        "type": "object"
+      },
+      "execution": {
+        "kind": "local",
+        "target": "epri_service_bus.implementation:query_measurement_history",
+        "environment_ref": "instance"
+      },
+      "environment_required": true,
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "metadata": {
+        "source_ids": [
+          "instance.primary"
+        ]
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "显式启用的旧研发测试源",
+          "selection": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "tool_semantics": "仅适用于显式开启的研发测试通道；保留来源、分页状态和原始错误，不混生产。",
+          "reference_rules": "按kind及metadata.series_kind核对引用类型；result_ref是保存位置，不保证可作为dataset_ref使用。完整性、时间、单位、身份、分页分支须符合下一工具约束。",
+          "performance_rules": "先限定源范围并复用已有结果。单次分析通常最多5万输入行；大输入按具体工具预算用检查点任务。源端聚合不保证更快，LIMIT不限制扫描量。",
+          "failure_rules": "先读gaps和provenance.execution_diagnostics；按建议修正参数/范围/执行位置。超时不等于无数据或远端已取消，缺失字段是未知。",
+          "tool_name_resolution": "本文工具名为提供方内部短名；实际调用使用discover_gateway返回的完整名字空间标识，只选当前已发布工具。"
+        },
+        "capability_summary": {
+          "purpose": "显式启用的旧研发测试源",
+          "applicable_questions": [
+            "显式启用的旧研发测试源"
+          ],
+          "prerequisites": [
+            "仅显式启用且公开的研发测试通道可用；不用于生产补齐或回退。"
+          ],
+          "input_reference_kinds": [],
+          "output_reference_kinds": [],
+          "composition_constraints": [
+            "核对kind、series_kind、来源、时间与单位；result_ref不保证可作dataset_ref。",
+            "一条累计分支只选择一个版本，不重复统计祖先与后代。"
+          ],
+          "pagination": null,
+          "budgets": null,
+          "data_access": {
+            "business_records": true,
+            "source_access": "test_only; per-tool contract governs whether a call occurs"
+          },
+          "execution_choice": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "exploration": null
+        }
+      }
+    },
+    {
+      "id": "query_measurement_batch",
+      "name": "query_measurement_batch",
+      "description": "分片读取量测；续取时保持请求不变并传回 plan_id 与 next_offset。",
+      "input_schema": {
+        "$defs": {
+          "BatchRequest": {
+            "additionalProperties": false,
+            "properties": {
+              "ids": {
+                "items": {
+                  "$ref": "#/$defs/MeasurementObject"
+                },
+                "maxItems": 500,
+                "minItems": 1,
+                "title": "Ids",
+                "type": "array"
+              },
+              "measType": {
+                "description": "准确源量测/指标编码，不根据名称猜测。",
+                "minLength": 1,
+                "title": "Meastype",
+                "type": "string"
+              },
+              "startTime": {
+                "description": "带时区ISO时间；查询[startTime,endTime)。",
+                "title": "Starttime",
+                "type": "string"
+              },
+              "endTime": {
+                "description": "带时区ISO时间；右端不包含，最长31天。",
+                "title": "Endtime",
+                "type": "string"
+              },
+              "dataType": {
+                "default": 0,
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  9,
+                  10,
+                  11
+                ],
+                "title": "Datatype",
+                "type": "integer"
+              },
+              "dataSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "源机构ID；省略时由源解析，网关不声称知道实际选中机构。",
+                "title": "Datasourceid"
+              },
+              "interval": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      1,
+                      5,
+                      15,
+                      60,
+                      101
+                    ],
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "量测必填；分钟表周期，101为电网秒级。特征值不传。",
+                "title": "Interval"
+              },
+              "timeSpace": {
+                "anyOf": [
+                  {
+                    "maximum": 86400,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "量测必填：通常为分钟步长；秒级按源规则，特征值不传。",
+                "title": "Timespace"
+              }
+            },
+            "required": [
+              "ids",
+              "measType",
+              "startTime",
+              "endTime"
+            ],
+            "title": "BatchRequest",
+            "type": "object"
+          },
+          "MeasurementObject": {
+            "additionalProperties": false,
+            "properties": {
+              "sgDevId": {
+                "description": "准确源对象编码；保留前导零。线路传线端/线段ID。",
+                "minLength": 1,
+                "title": "Sgdevid",
+                "type": "string"
+              },
+              "sgStId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "厂站编码；线路不传。",
+                "title": "Sgstid"
+              }
+            },
+            "required": [
+              "sgDevId"
+            ],
+            "title": "MeasurementObject",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/$defs/BatchRequest"
+          },
+          "max_chunks": {
+            "default": 4,
+            "title": "Max Chunks",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Plan Id"
+          }
+        },
+        "required": [
+          "service",
+          "method",
+          "request"
+        ],
+        "title": "query_measurement_batchArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "BusData": {
+            "additionalProperties": true,
+            "description": "Stable result navigation; dynamic model columns live in rows and metadata.",
+            "properties": {
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              },
+              "dataset_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dataset Ref"
+              },
+              "exploration_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exploration Ref"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "query_refs": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Refs"
+              },
+              "query_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Count"
+              },
+              "estimated_points": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Estimated Points"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "plan_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Plan Ref"
+              },
+              "job_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Job Ref"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Kind"
+              },
+              "row_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Row Count"
+              },
+              "returned_rows": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Returned Rows"
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rows"
+              },
+              "metadata": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Metadata"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "preparing",
+                      "queued",
+                      "running",
+                      "interrupted",
+                      "succeeded",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "State"
+              },
+              "outputs": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Outputs"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "next_page": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Page"
+              },
+              "execution_location": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "source",
+                      "gateway"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Execution Location"
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "title": "BusData",
+            "type": "object"
+          },
+          "BusProvenance": {
+            "additionalProperties": true,
+            "properties": {
+              "request_id": {
+                "title": "Request Id",
+                "type": "string"
+              },
+              "exploration_guidance": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExplorationGuidance"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "queried_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Queried At"
+              },
+              "execution_diagnostics": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExecutionDiagnostic"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "required": [
+              "request_id"
+            ],
+            "title": "BusProvenance",
+            "type": "object"
+          },
+          "ExecutionDiagnostic": {
+            "additionalProperties": true,
+            "properties": {
+              "transport_phase": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "connect",
+                      "send",
+                      "receive"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Transport Phase"
+              },
+              "connection_established": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Connection Established"
+              },
+              "request_sent": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Request Sent"
+              },
+              "remote_execution_possible": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Remote Execution Possible"
+              },
+              "bytes_received": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bytes Received"
+              },
+              "source_endpoint": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Endpoint"
+              },
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "stage": {
+                "title": "Stage",
+                "type": "string"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "source_outcome": {
+                "default": "unknown",
+                "title": "Source Outcome",
+                "type": "string"
+              },
+              "result_state": {
+                "default": "unknown",
+                "title": "Result State",
+                "type": "string"
+              },
+              "automatic_retry": {
+                "default": false,
+                "title": "Automatic Retry",
+                "type": "boolean"
+              },
+              "remote_cancellation_confirmed": {
+                "default": false,
+                "title": "Remote Cancellation Confirmed",
+                "type": "boolean"
+              },
+              "retry_policy": {
+                "title": "Retry Policy",
+                "type": "string"
+              },
+              "recommendations": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Recommendations",
+                "type": "array"
+              },
+              "source_code": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Code"
+              },
+              "source_message": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Message"
+              },
+              "elapsed_ms": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Elapsed Ms"
+              },
+              "timeout_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timeout Seconds"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "stage",
+              "retry_policy",
+              "recommendations"
+            ],
+            "title": "ExecutionDiagnostic",
+            "type": "object"
+          },
+          "ExplorationGuidance": {
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "title": "Scope",
+                "type": "string"
+              },
+              "evidence_rule": {
+                "title": "Evidence Rule",
+                "type": "string"
+              },
+              "notes": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Notes",
+                "type": "array"
+              },
+              "missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing Inputs",
+                "type": "array"
+              },
+              "parameter_sources": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Parameter Sources",
+                "type": "object"
+              }
+            },
+            "required": [
+              "scope",
+              "evidence_rule",
+              "notes",
+              "missing_inputs",
+              "parameter_sources"
+            ],
+            "title": "ExplorationGuidance",
+            "type": "object"
+          },
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          },
+          "NextAction": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable_when": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Applicable When"
+              },
+              "addresses_missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Addresses Missing Inputs",
+                "type": "array"
+              },
+              "alternative_group": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Alternative Group"
+              },
+              "tool": {
+                "title": "Tool",
+                "type": "string"
+              },
+              "arguments": {
+                "additionalProperties": true,
+                "title": "Arguments",
+                "type": "object"
+              },
+              "purpose": {
+                "title": "Purpose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "tool",
+              "purpose"
+            ],
+            "title": "NextAction",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BusData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/$defs/BusProvenance"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status",
+          "provenance"
+        ],
+        "title": "BusResult",
+        "type": "object"
+      },
+      "execution": {
+        "kind": "local",
+        "target": "epri_service_bus.implementation:query_measurement_batch",
+        "environment_ref": "instance"
+      },
+      "environment_required": true,
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "metadata": {
+        "source_ids": [
+          "instance.primary"
+        ]
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "显式启用的旧研发测试源",
+          "selection": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "tool_semantics": "仅适用于显式开启的研发测试通道；保留来源、分页状态和原始错误，不混生产。",
+          "reference_rules": "按kind及metadata.series_kind核对引用类型；result_ref是保存位置，不保证可作为dataset_ref使用。完整性、时间、单位、身份、分页分支须符合下一工具约束。",
+          "performance_rules": "先限定源范围并复用已有结果。单次分析通常最多5万输入行；大输入按具体工具预算用检查点任务。源端聚合不保证更快，LIMIT不限制扫描量。",
+          "failure_rules": "先读gaps和provenance.execution_diagnostics；按建议修正参数/范围/执行位置。超时不等于无数据或远端已取消，缺失字段是未知。",
+          "tool_name_resolution": "本文工具名为提供方内部短名；实际调用使用discover_gateway返回的完整名字空间标识，只选当前已发布工具。"
+        },
+        "capability_summary": {
+          "purpose": "显式启用的旧研发测试源",
+          "applicable_questions": [
+            "显式启用的旧研发测试源"
+          ],
+          "prerequisites": [
+            "仅显式启用且公开的研发测试通道可用；不用于生产补齐或回退。"
+          ],
+          "input_reference_kinds": [],
+          "output_reference_kinds": [],
+          "composition_constraints": [
+            "核对kind、series_kind、来源、时间与单位；result_ref不保证可作dataset_ref。",
+            "一条累计分支只选择一个版本，不重复统计祖先与后代。"
+          ],
+          "pagination": null,
+          "budgets": null,
+          "data_access": {
+            "business_records": true,
+            "source_access": "test_only; per-tool contract governs whether a call occurs"
+          },
+          "execution_choice": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "exploration": null
+        }
+      }
+    },
+    {
+      "id": "prepare_measurement_query",
+      "name": "prepare_measurement_query",
+      "description": "按本地适配器约束验证服务、方法与批量请求并保存查询计划；取数时才验证实时服务。单位必须附明确证据；未知单位留空。",
+      "input_schema": {
+        "$defs": {
+          "BatchRequest": {
+            "additionalProperties": false,
+            "properties": {
+              "ids": {
+                "items": {
+                  "$ref": "#/$defs/MeasurementObject"
+                },
+                "maxItems": 500,
+                "minItems": 1,
+                "title": "Ids",
+                "type": "array"
+              },
+              "measType": {
+                "description": "准确源量测/指标编码，不根据名称猜测。",
+                "minLength": 1,
+                "title": "Meastype",
+                "type": "string"
+              },
+              "startTime": {
+                "description": "带时区ISO时间；查询[startTime,endTime)。",
+                "title": "Starttime",
+                "type": "string"
+              },
+              "endTime": {
+                "description": "带时区ISO时间；右端不包含，最长31天。",
+                "title": "Endtime",
+                "type": "string"
+              },
+              "dataType": {
+                "default": 0,
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  9,
+                  10,
+                  11
+                ],
+                "title": "Datatype",
+                "type": "integer"
+              },
+              "dataSourceId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "源机构ID；省略时由源解析，网关不声称知道实际选中机构。",
+                "title": "Datasourceid"
+              },
+              "interval": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      1,
+                      5,
+                      15,
+                      60,
+                      101
+                    ],
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "量测必填；分钟表周期，101为电网秒级。特征值不传。",
+                "title": "Interval"
+              },
+              "timeSpace": {
+                "anyOf": [
+                  {
+                    "maximum": 86400,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "量测必填：通常为分钟步长；秒级按源规则，特征值不传。",
+                "title": "Timespace"
+              }
+            },
+            "required": [
+              "ids",
+              "measType",
+              "startTime",
+              "endTime"
+            ],
+            "title": "BatchRequest",
+            "type": "object"
+          },
+          "MeasurementObject": {
+            "additionalProperties": false,
+            "properties": {
+              "sgDevId": {
+                "description": "准确源对象编码；保留前导零。线路传线端/线段ID。",
+                "minLength": 1,
+                "title": "Sgdevid",
+                "type": "string"
+              },
+              "sgStId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "厂站编码；线路不传。",
+                "title": "Sgstid"
+              }
+            },
+            "required": [
+              "sgDevId"
+            ],
+            "title": "MeasurementObject",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/$defs/BatchRequest"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unit"
+          },
+          "unit_evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unit Evidence"
+          }
+        },
+        "required": [
+          "service",
+          "method",
+          "request"
+        ],
+        "title": "prepare_measurement_queryArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "BusData": {
+            "additionalProperties": true,
+            "description": "Stable result navigation; dynamic model columns live in rows and metadata.",
+            "properties": {
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              },
+              "dataset_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dataset Ref"
+              },
+              "exploration_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exploration Ref"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "query_refs": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Refs"
+              },
+              "query_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Count"
+              },
+              "estimated_points": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Estimated Points"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "plan_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Plan Ref"
+              },
+              "job_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Job Ref"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Kind"
+              },
+              "row_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Row Count"
+              },
+              "returned_rows": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Returned Rows"
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rows"
+              },
+              "metadata": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Metadata"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "preparing",
+                      "queued",
+                      "running",
+                      "interrupted",
+                      "succeeded",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "State"
+              },
+              "outputs": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Outputs"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "next_page": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Page"
+              },
+              "execution_location": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "source",
+                      "gateway"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Execution Location"
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "title": "BusData",
+            "type": "object"
+          },
+          "BusProvenance": {
+            "additionalProperties": true,
+            "properties": {
+              "request_id": {
+                "title": "Request Id",
+                "type": "string"
+              },
+              "exploration_guidance": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExplorationGuidance"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "queried_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Queried At"
+              },
+              "execution_diagnostics": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExecutionDiagnostic"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "required": [
+              "request_id"
+            ],
+            "title": "BusProvenance",
+            "type": "object"
+          },
+          "ExecutionDiagnostic": {
+            "additionalProperties": true,
+            "properties": {
+              "transport_phase": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "connect",
+                      "send",
+                      "receive"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Transport Phase"
+              },
+              "connection_established": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Connection Established"
+              },
+              "request_sent": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Request Sent"
+              },
+              "remote_execution_possible": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Remote Execution Possible"
+              },
+              "bytes_received": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bytes Received"
+              },
+              "source_endpoint": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Endpoint"
+              },
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "stage": {
+                "title": "Stage",
+                "type": "string"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "source_outcome": {
+                "default": "unknown",
+                "title": "Source Outcome",
+                "type": "string"
+              },
+              "result_state": {
+                "default": "unknown",
+                "title": "Result State",
+                "type": "string"
+              },
+              "automatic_retry": {
+                "default": false,
+                "title": "Automatic Retry",
+                "type": "boolean"
+              },
+              "remote_cancellation_confirmed": {
+                "default": false,
+                "title": "Remote Cancellation Confirmed",
+                "type": "boolean"
+              },
+              "retry_policy": {
+                "title": "Retry Policy",
+                "type": "string"
+              },
+              "recommendations": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Recommendations",
+                "type": "array"
+              },
+              "source_code": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Code"
+              },
+              "source_message": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Message"
+              },
+              "elapsed_ms": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Elapsed Ms"
+              },
+              "timeout_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timeout Seconds"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "stage",
+              "retry_policy",
+              "recommendations"
+            ],
+            "title": "ExecutionDiagnostic",
+            "type": "object"
+          },
+          "ExplorationGuidance": {
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "title": "Scope",
+                "type": "string"
+              },
+              "evidence_rule": {
+                "title": "Evidence Rule",
+                "type": "string"
+              },
+              "notes": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Notes",
+                "type": "array"
+              },
+              "missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing Inputs",
+                "type": "array"
+              },
+              "parameter_sources": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Parameter Sources",
+                "type": "object"
+              }
+            },
+            "required": [
+              "scope",
+              "evidence_rule",
+              "notes",
+              "missing_inputs",
+              "parameter_sources"
+            ],
+            "title": "ExplorationGuidance",
+            "type": "object"
+          },
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          },
+          "NextAction": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable_when": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Applicable When"
+              },
+              "addresses_missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Addresses Missing Inputs",
+                "type": "array"
+              },
+              "alternative_group": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Alternative Group"
+              },
+              "tool": {
+                "title": "Tool",
+                "type": "string"
+              },
+              "arguments": {
+                "additionalProperties": true,
+                "title": "Arguments",
+                "type": "object"
+              },
+              "purpose": {
+                "title": "Purpose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "tool",
+              "purpose"
+            ],
+            "title": "NextAction",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BusData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/$defs/BusProvenance"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status",
+          "provenance"
+        ],
+        "title": "BusResult",
+        "type": "object"
+      },
+      "execution": {
+        "kind": "local",
+        "target": "epri_service_bus.implementation:prepare_measurement_query",
+        "environment_ref": "instance"
+      },
+      "environment_required": true,
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "metadata": {
+        "source_ids": [
+          "instance.primary"
+        ]
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "显式启用的旧研发测试源",
+          "selection": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "tool_semantics": "仅适用于显式开启的研发测试通道；保留来源、分页状态和原始错误，不混生产。",
+          "reference_rules": "按kind及metadata.series_kind核对引用类型；result_ref是保存位置，不保证可作为dataset_ref使用。完整性、时间、单位、身份、分页分支须符合下一工具约束。",
+          "performance_rules": "先限定源范围并复用已有结果。单次分析通常最多5万输入行；大输入按具体工具预算用检查点任务。源端聚合不保证更快，LIMIT不限制扫描量。",
+          "failure_rules": "先读gaps和provenance.execution_diagnostics；按建议修正参数/范围/执行位置。超时不等于无数据或远端已取消，缺失字段是未知。",
+          "tool_name_resolution": "本文工具名为提供方内部短名；实际调用使用discover_gateway返回的完整名字空间标识，只选当前已发布工具。"
+        },
+        "capability_summary": {
+          "purpose": "显式启用的旧研发测试源",
+          "applicable_questions": [
+            "显式启用的旧研发测试源"
+          ],
+          "prerequisites": [
+            "仅显式启用且公开的研发测试通道可用；不用于生产补齐或回退。"
+          ],
+          "input_reference_kinds": [],
+          "output_reference_kinds": [],
+          "composition_constraints": [
+            "核对kind、series_kind、来源、时间与单位；result_ref不保证可作dataset_ref。",
+            "一条累计分支只选择一个版本，不重复统计祖先与后代。"
+          ],
+          "pagination": null,
+          "budgets": null,
+          "data_access": {
+            "business_records": false,
+            "source_access": "test_only; per-tool contract governs whether a call occurs"
+          },
+          "execution_choice": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "exploration": null
+        }
+      }
+    },
+    {
+      "id": "fetch_measurements",
+      "name": "fetch_measurements",
+      "description": "按查询引用读取有限数量的分片并保存数据集；续取传回 dataset_ref，检查 next_offset 与缺口，不自动重试失败分片。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "query_ref": {
+            "title": "Query Ref",
+            "type": "string"
+          },
+          "max_chunks": {
+            "default": 4,
+            "title": "Max Chunks",
+            "type": "integer"
+          },
+          "dataset_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Dataset Ref"
+          }
+        },
+        "required": [
+          "query_ref"
+        ],
+        "title": "fetch_measurementsArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "BusData": {
+            "additionalProperties": true,
+            "description": "Stable result navigation; dynamic model columns live in rows and metadata.",
+            "properties": {
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              },
+              "dataset_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dataset Ref"
+              },
+              "exploration_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exploration Ref"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "query_refs": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Refs"
+              },
+              "query_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Count"
+              },
+              "estimated_points": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Estimated Points"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "plan_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Plan Ref"
+              },
+              "job_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Job Ref"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Kind"
+              },
+              "row_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Row Count"
+              },
+              "returned_rows": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Returned Rows"
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rows"
+              },
+              "metadata": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Metadata"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "preparing",
+                      "queued",
+                      "running",
+                      "interrupted",
+                      "succeeded",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "State"
+              },
+              "outputs": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Outputs"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "next_page": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Page"
+              },
+              "execution_location": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "source",
+                      "gateway"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Execution Location"
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "title": "BusData",
+            "type": "object"
+          },
+          "BusProvenance": {
+            "additionalProperties": true,
+            "properties": {
+              "request_id": {
+                "title": "Request Id",
+                "type": "string"
+              },
+              "exploration_guidance": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExplorationGuidance"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "queried_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Queried At"
+              },
+              "execution_diagnostics": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExecutionDiagnostic"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "required": [
+              "request_id"
+            ],
+            "title": "BusProvenance",
+            "type": "object"
+          },
+          "ExecutionDiagnostic": {
+            "additionalProperties": true,
+            "properties": {
+              "transport_phase": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "connect",
+                      "send",
+                      "receive"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Transport Phase"
+              },
+              "connection_established": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Connection Established"
+              },
+              "request_sent": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Request Sent"
+              },
+              "remote_execution_possible": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Remote Execution Possible"
+              },
+              "bytes_received": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bytes Received"
+              },
+              "source_endpoint": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Endpoint"
+              },
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "stage": {
+                "title": "Stage",
+                "type": "string"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "source_outcome": {
+                "default": "unknown",
+                "title": "Source Outcome",
+                "type": "string"
+              },
+              "result_state": {
+                "default": "unknown",
+                "title": "Result State",
+                "type": "string"
+              },
+              "automatic_retry": {
+                "default": false,
+                "title": "Automatic Retry",
+                "type": "boolean"
+              },
+              "remote_cancellation_confirmed": {
+                "default": false,
+                "title": "Remote Cancellation Confirmed",
+                "type": "boolean"
+              },
+              "retry_policy": {
+                "title": "Retry Policy",
+                "type": "string"
+              },
+              "recommendations": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Recommendations",
+                "type": "array"
+              },
+              "source_code": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Code"
+              },
+              "source_message": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Message"
+              },
+              "elapsed_ms": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Elapsed Ms"
+              },
+              "timeout_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timeout Seconds"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "stage",
+              "retry_policy",
+              "recommendations"
+            ],
+            "title": "ExecutionDiagnostic",
+            "type": "object"
+          },
+          "ExplorationGuidance": {
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "title": "Scope",
+                "type": "string"
+              },
+              "evidence_rule": {
+                "title": "Evidence Rule",
+                "type": "string"
+              },
+              "notes": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Notes",
+                "type": "array"
+              },
+              "missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing Inputs",
+                "type": "array"
+              },
+              "parameter_sources": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Parameter Sources",
+                "type": "object"
+              }
+            },
+            "required": [
+              "scope",
+              "evidence_rule",
+              "notes",
+              "missing_inputs",
+              "parameter_sources"
+            ],
+            "title": "ExplorationGuidance",
+            "type": "object"
+          },
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          },
+          "NextAction": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable_when": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Applicable When"
+              },
+              "addresses_missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Addresses Missing Inputs",
+                "type": "array"
+              },
+              "alternative_group": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Alternative Group"
+              },
+              "tool": {
+                "title": "Tool",
+                "type": "string"
+              },
+              "arguments": {
+                "additionalProperties": true,
+                "title": "Arguments",
+                "type": "object"
+              },
+              "purpose": {
+                "title": "Purpose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "tool",
+              "purpose"
+            ],
+            "title": "NextAction",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BusData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/$defs/BusProvenance"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status",
+          "provenance"
+        ],
+        "title": "BusResult",
+        "type": "object"
+      },
+      "execution": {
+        "kind": "local",
+        "target": "epri_service_bus.implementation:fetch_measurements",
+        "environment_ref": "instance"
+      },
+      "environment_required": true,
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "metadata": {
+        "source_ids": [
+          "instance.primary"
+        ]
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "显式启用的旧研发测试源",
+          "selection": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "tool_semantics": "仅适用于显式开启的研发测试通道；保留来源、分页状态和原始错误，不混生产。",
+          "reference_rules": "按kind及metadata.series_kind核对引用类型；result_ref是保存位置，不保证可作为dataset_ref使用。完整性、时间、单位、身份、分页分支须符合下一工具约束。",
+          "performance_rules": "先限定源范围并复用已有结果。单次分析通常最多5万输入行；大输入按具体工具预算用检查点任务。源端聚合不保证更快，LIMIT不限制扫描量。",
+          "failure_rules": "先读gaps和provenance.execution_diagnostics；按建议修正参数/范围/执行位置。超时不等于无数据或远端已取消，缺失字段是未知。",
+          "tool_name_resolution": "本文工具名为提供方内部短名；实际调用使用discover_gateway返回的完整名字空间标识，只选当前已发布工具。"
+        },
+        "capability_summary": {
+          "purpose": "显式启用的旧研发测试源",
+          "applicable_questions": [
+            "显式启用的旧研发测试源"
+          ],
+          "prerequisites": [
+            "仅显式启用且公开的研发测试通道可用；不用于生产补齐或回退。"
+          ],
+          "input_reference_kinds": [
+            {
+              "parameter": "query_ref",
+              "kind": "test query"
+            },
+            {
+              "parameter": "dataset_ref",
+              "kind": "optional same-query cumulative dataset"
+            }
+          ],
+          "output_reference_kinds": [
+            {
+              "field": "dataset_ref",
+              "kind": "dataset"
+            }
+          ],
+          "composition_constraints": [
+            "核对kind、series_kind、来源、时间与单位；result_ref不保证可作dataset_ref。",
+            "一条累计分支只选择一个版本，不重复统计祖先与后代。"
+          ],
+          "pagination": null,
+          "budgets": null,
+          "data_access": {
+            "business_records": true,
+            "source_access": "test_only; per-tool contract governs whether a call occurs"
+          },
+          "execution_choice": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "exploration": null
+        }
+      }
+    },
+    {
+      "id": "plan_measurement_exploration",
+      "name": "plan_measurement_exploration",
+      "description": "依据已保存查询引用生成有界探索计划；max_requests 只限制预计业务量测分片调用数。发现与连接开销另计且可能未知；这不是跨客户端全局执行配额。仅规划，不访问源数据。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "query_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Query Refs",
+            "type": "array"
+          },
+          "max_requests": {
+            "default": 128,
+            "title": "Max Requests",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query_refs"
+        ],
+        "title": "plan_measurement_explorationArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "BusData": {
+            "additionalProperties": true,
+            "description": "Stable result navigation; dynamic model columns live in rows and metadata.",
+            "properties": {
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              },
+              "dataset_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dataset Ref"
+              },
+              "exploration_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exploration Ref"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "query_refs": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Refs"
+              },
+              "query_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Count"
+              },
+              "estimated_points": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Estimated Points"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "plan_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Plan Ref"
+              },
+              "job_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Job Ref"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Kind"
+              },
+              "row_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Row Count"
+              },
+              "returned_rows": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Returned Rows"
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rows"
+              },
+              "metadata": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Metadata"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "preparing",
+                      "queued",
+                      "running",
+                      "interrupted",
+                      "succeeded",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "State"
+              },
+              "outputs": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Outputs"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "next_page": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Page"
+              },
+              "execution_location": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "source",
+                      "gateway"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Execution Location"
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "title": "BusData",
+            "type": "object"
+          },
+          "BusProvenance": {
+            "additionalProperties": true,
+            "properties": {
+              "request_id": {
+                "title": "Request Id",
+                "type": "string"
+              },
+              "exploration_guidance": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExplorationGuidance"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "queried_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Queried At"
+              },
+              "execution_diagnostics": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExecutionDiagnostic"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "required": [
+              "request_id"
+            ],
+            "title": "BusProvenance",
+            "type": "object"
+          },
+          "ExecutionDiagnostic": {
+            "additionalProperties": true,
+            "properties": {
+              "transport_phase": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "connect",
+                      "send",
+                      "receive"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Transport Phase"
+              },
+              "connection_established": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Connection Established"
+              },
+              "request_sent": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Request Sent"
+              },
+              "remote_execution_possible": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Remote Execution Possible"
+              },
+              "bytes_received": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bytes Received"
+              },
+              "source_endpoint": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Endpoint"
+              },
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "stage": {
+                "title": "Stage",
+                "type": "string"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "source_outcome": {
+                "default": "unknown",
+                "title": "Source Outcome",
+                "type": "string"
+              },
+              "result_state": {
+                "default": "unknown",
+                "title": "Result State",
+                "type": "string"
+              },
+              "automatic_retry": {
+                "default": false,
+                "title": "Automatic Retry",
+                "type": "boolean"
+              },
+              "remote_cancellation_confirmed": {
+                "default": false,
+                "title": "Remote Cancellation Confirmed",
+                "type": "boolean"
+              },
+              "retry_policy": {
+                "title": "Retry Policy",
+                "type": "string"
+              },
+              "recommendations": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Recommendations",
+                "type": "array"
+              },
+              "source_code": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Code"
+              },
+              "source_message": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Message"
+              },
+              "elapsed_ms": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Elapsed Ms"
+              },
+              "timeout_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timeout Seconds"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "stage",
+              "retry_policy",
+              "recommendations"
+            ],
+            "title": "ExecutionDiagnostic",
+            "type": "object"
+          },
+          "ExplorationGuidance": {
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "title": "Scope",
+                "type": "string"
+              },
+              "evidence_rule": {
+                "title": "Evidence Rule",
+                "type": "string"
+              },
+              "notes": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Notes",
+                "type": "array"
+              },
+              "missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing Inputs",
+                "type": "array"
+              },
+              "parameter_sources": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Parameter Sources",
+                "type": "object"
+              }
+            },
+            "required": [
+              "scope",
+              "evidence_rule",
+              "notes",
+              "missing_inputs",
+              "parameter_sources"
+            ],
+            "title": "ExplorationGuidance",
+            "type": "object"
+          },
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          },
+          "NextAction": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable_when": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Applicable When"
+              },
+              "addresses_missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Addresses Missing Inputs",
+                "type": "array"
+              },
+              "alternative_group": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Alternative Group"
+              },
+              "tool": {
+                "title": "Tool",
+                "type": "string"
+              },
+              "arguments": {
+                "additionalProperties": true,
+                "title": "Arguments",
+                "type": "object"
+              },
+              "purpose": {
+                "title": "Purpose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "tool",
+              "purpose"
+            ],
+            "title": "NextAction",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BusData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/$defs/BusProvenance"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status",
+          "provenance"
+        ],
+        "title": "BusResult",
+        "type": "object"
+      },
+      "execution": {
+        "kind": "local",
+        "target": "epri_service_bus.implementation:plan_measurement_exploration",
+        "environment_ref": "instance"
+      },
+      "environment_required": true,
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "metadata": {
+        "source_ids": [
+          "instance.primary"
+        ]
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "显式启用的旧研发测试源",
+          "selection": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "tool_semantics": "仅适用于显式开启的研发测试通道；保留来源、分页状态和原始错误，不混生产。",
+          "reference_rules": "按kind及metadata.series_kind核对引用类型；result_ref是保存位置，不保证可作为dataset_ref使用。完整性、时间、单位、身份、分页分支须符合下一工具约束。",
+          "performance_rules": "先限定源范围并复用已有结果。单次分析通常最多5万输入行；大输入按具体工具预算用检查点任务。源端聚合不保证更快，LIMIT不限制扫描量。",
+          "failure_rules": "先读gaps和provenance.execution_diagnostics；按建议修正参数/范围/执行位置。超时不等于无数据或远端已取消，缺失字段是未知。",
+          "tool_name_resolution": "本文工具名为提供方内部短名；实际调用使用discover_gateway返回的完整名字空间标识，只选当前已发布工具。"
+        },
+        "capability_summary": {
+          "purpose": "显式启用的旧研发测试源",
+          "applicable_questions": [
+            "显式启用的旧研发测试源"
+          ],
+          "prerequisites": [
+            "仅显式启用且公开的研发测试通道可用；不用于生产补齐或回退。"
+          ],
+          "input_reference_kinds": [],
+          "output_reference_kinds": [],
+          "composition_constraints": [
+            "核对kind、series_kind、来源、时间与单位；result_ref不保证可作dataset_ref。",
+            "一条累计分支只选择一个版本，不重复统计祖先与后代。"
+          ],
+          "pagination": null,
+          "budgets": null,
+          "data_access": {
+            "business_records": false,
+            "source_access": "test_only; per-tool contract governs whether a call occurs"
+          },
+          "execution_choice": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "exploration": null
+        }
+      }
+    },
+    {
+      "id": "read_measurement_exploration_coverage",
+      "name": "read_measurement_exploration_coverage",
+      "description": "仅根据显式提供的数据集引用核对计划覆盖和缺口，不检索全部数据集；每个查询只选一个所需数据集（通常选最新累计结果），不要同时传入祖先和分支。已获取不等于有数据或完整覆盖。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "plan_ref": {
+            "title": "Plan Ref",
+            "type": "string"
+          },
+          "dataset_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dataset Refs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan_ref",
+          "dataset_refs"
+        ],
+        "title": "read_measurement_exploration_coverageArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "BusData": {
+            "additionalProperties": true,
+            "description": "Stable result navigation; dynamic model columns live in rows and metadata.",
+            "properties": {
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              },
+              "dataset_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dataset Ref"
+              },
+              "exploration_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exploration Ref"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "query_refs": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Refs"
+              },
+              "query_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Count"
+              },
+              "estimated_points": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Estimated Points"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "plan_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Plan Ref"
+              },
+              "job_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Job Ref"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Kind"
+              },
+              "row_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Row Count"
+              },
+              "returned_rows": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Returned Rows"
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rows"
+              },
+              "metadata": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Metadata"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "preparing",
+                      "queued",
+                      "running",
+                      "interrupted",
+                      "succeeded",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "State"
+              },
+              "outputs": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Outputs"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "next_page": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Page"
+              },
+              "execution_location": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "source",
+                      "gateway"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Execution Location"
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "title": "BusData",
+            "type": "object"
+          },
+          "BusProvenance": {
+            "additionalProperties": true,
+            "properties": {
+              "request_id": {
+                "title": "Request Id",
+                "type": "string"
+              },
+              "exploration_guidance": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExplorationGuidance"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "queried_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Queried At"
+              },
+              "execution_diagnostics": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExecutionDiagnostic"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "required": [
+              "request_id"
+            ],
+            "title": "BusProvenance",
+            "type": "object"
+          },
+          "ExecutionDiagnostic": {
+            "additionalProperties": true,
+            "properties": {
+              "transport_phase": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "connect",
+                      "send",
+                      "receive"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Transport Phase"
+              },
+              "connection_established": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Connection Established"
+              },
+              "request_sent": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Request Sent"
+              },
+              "remote_execution_possible": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Remote Execution Possible"
+              },
+              "bytes_received": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bytes Received"
+              },
+              "source_endpoint": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Endpoint"
+              },
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "stage": {
+                "title": "Stage",
+                "type": "string"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "source_outcome": {
+                "default": "unknown",
+                "title": "Source Outcome",
+                "type": "string"
+              },
+              "result_state": {
+                "default": "unknown",
+                "title": "Result State",
+                "type": "string"
+              },
+              "automatic_retry": {
+                "default": false,
+                "title": "Automatic Retry",
+                "type": "boolean"
+              },
+              "remote_cancellation_confirmed": {
+                "default": false,
+                "title": "Remote Cancellation Confirmed",
+                "type": "boolean"
+              },
+              "retry_policy": {
+                "title": "Retry Policy",
+                "type": "string"
+              },
+              "recommendations": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Recommendations",
+                "type": "array"
+              },
+              "source_code": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Code"
+              },
+              "source_message": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Message"
+              },
+              "elapsed_ms": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Elapsed Ms"
+              },
+              "timeout_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timeout Seconds"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "stage",
+              "retry_policy",
+              "recommendations"
+            ],
+            "title": "ExecutionDiagnostic",
+            "type": "object"
+          },
+          "ExplorationGuidance": {
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "title": "Scope",
+                "type": "string"
+              },
+              "evidence_rule": {
+                "title": "Evidence Rule",
+                "type": "string"
+              },
+              "notes": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Notes",
+                "type": "array"
+              },
+              "missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing Inputs",
+                "type": "array"
+              },
+              "parameter_sources": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Parameter Sources",
+                "type": "object"
+              }
+            },
+            "required": [
+              "scope",
+              "evidence_rule",
+              "notes",
+              "missing_inputs",
+              "parameter_sources"
+            ],
+            "title": "ExplorationGuidance",
+            "type": "object"
+          },
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          },
+          "NextAction": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable_when": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Applicable When"
+              },
+              "addresses_missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Addresses Missing Inputs",
+                "type": "array"
+              },
+              "alternative_group": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Alternative Group"
+              },
+              "tool": {
+                "title": "Tool",
+                "type": "string"
+              },
+              "arguments": {
+                "additionalProperties": true,
+                "title": "Arguments",
+                "type": "object"
+              },
+              "purpose": {
+                "title": "Purpose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "tool",
+              "purpose"
+            ],
+            "title": "NextAction",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BusData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/$defs/BusProvenance"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status",
+          "provenance"
+        ],
+        "title": "BusResult",
+        "type": "object"
+      },
+      "execution": {
+        "kind": "local",
+        "target": "epri_service_bus.implementation:read_measurement_exploration_coverage",
+        "environment_ref": "instance"
+      },
+      "environment_required": true,
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "metadata": {
+        "source_ids": [
+          "instance.primary"
+        ]
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "显式启用的旧研发测试源",
+          "selection": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "tool_semantics": "仅适用于显式开启的研发测试通道；保留来源、分页状态和原始错误，不混生产。",
+          "reference_rules": "按kind及metadata.series_kind核对引用类型；result_ref是保存位置，不保证可作为dataset_ref使用。完整性、时间、单位、身份、分页分支须符合下一工具约束。",
+          "performance_rules": "先限定源范围并复用已有结果。单次分析通常最多5万输入行；大输入按具体工具预算用检查点任务。源端聚合不保证更快，LIMIT不限制扫描量。",
+          "failure_rules": "先读gaps和provenance.execution_diagnostics；按建议修正参数/范围/执行位置。超时不等于无数据或远端已取消，缺失字段是未知。",
+          "tool_name_resolution": "本文工具名为提供方内部短名；实际调用使用discover_gateway返回的完整名字空间标识，只选当前已发布工具。"
+        },
+        "capability_summary": {
+          "purpose": "显式启用的旧研发测试源",
+          "applicable_questions": [
+            "显式启用的旧研发测试源"
+          ],
+          "prerequisites": [
+            "仅显式启用且公开的研发测试通道可用；不用于生产补齐或回退。"
+          ],
+          "input_reference_kinds": [],
+          "output_reference_kinds": [],
+          "composition_constraints": [
+            "核对kind、series_kind、来源、时间与单位；result_ref不保证可作dataset_ref。",
+            "一条累计分支只选择一个版本，不重复统计祖先与后代。"
+          ],
+          "pagination": null,
+          "budgets": null,
+          "data_access": {
+            "business_records": false,
+            "source_access": "test_only; per-tool contract governs whether a call occurs"
+          },
+          "execution_choice": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "exploration": null
+        }
+      }
+    },
+    {
+      "id": "discover_measurement_services",
+      "name": "discover_measurement_services",
+      "description": "发现已配置服务总线的可调用量测方法及请求约束。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "discover_measurement_servicesArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "BusData": {
+            "additionalProperties": true,
+            "description": "Stable result navigation; dynamic model columns live in rows and metadata.",
+            "properties": {
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              },
+              "dataset_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dataset Ref"
+              },
+              "exploration_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Exploration Ref"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "query_refs": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Refs"
+              },
+              "query_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Count"
+              },
+              "estimated_points": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Estimated Points"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "plan_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Plan Ref"
+              },
+              "job_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Job Ref"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Kind"
+              },
+              "row_count": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Row Count"
+              },
+              "returned_rows": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Returned Rows"
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rows"
+              },
+              "metadata": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Metadata"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "preparing",
+                      "queued",
+                      "running",
+                      "interrupted",
+                      "succeeded",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "State"
+              },
+              "outputs": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Outputs"
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Error"
+              },
+              "next_offset": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Offset"
+              },
+              "next_page": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Page"
+              },
+              "execution_location": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "source",
+                      "gateway"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Execution Location"
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "title": "BusData",
+            "type": "object"
+          },
+          "BusProvenance": {
+            "additionalProperties": true,
+            "properties": {
+              "request_id": {
+                "title": "Request Id",
+                "type": "string"
+              },
+              "exploration_guidance": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExplorationGuidance"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "queried_at": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Queried At"
+              },
+              "execution_diagnostics": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ExecutionDiagnostic"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "next_actions": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/NextAction"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Next Actions"
+              }
+            },
+            "required": [
+              "request_id"
+            ],
+            "title": "BusProvenance",
+            "type": "object"
+          },
+          "ExecutionDiagnostic": {
+            "additionalProperties": true,
+            "properties": {
+              "transport_phase": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "connect",
+                      "send",
+                      "receive"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Transport Phase"
+              },
+              "connection_established": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Connection Established"
+              },
+              "request_sent": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Request Sent"
+              },
+              "remote_execution_possible": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Remote Execution Possible"
+              },
+              "bytes_received": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bytes Received"
+              },
+              "source_endpoint": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Endpoint"
+              },
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "stage": {
+                "title": "Stage",
+                "type": "string"
+              },
+              "source_accessed": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Accessed"
+              },
+              "source_outcome": {
+                "default": "unknown",
+                "title": "Source Outcome",
+                "type": "string"
+              },
+              "result_state": {
+                "default": "unknown",
+                "title": "Result State",
+                "type": "string"
+              },
+              "automatic_retry": {
+                "default": false,
+                "title": "Automatic Retry",
+                "type": "boolean"
+              },
+              "remote_cancellation_confirmed": {
+                "default": false,
+                "title": "Remote Cancellation Confirmed",
+                "type": "boolean"
+              },
+              "retry_policy": {
+                "title": "Retry Policy",
+                "type": "string"
+              },
+              "recommendations": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "title": "Recommendations",
+                "type": "array"
+              },
+              "source_code": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Code"
+              },
+              "source_message": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Source Message"
+              },
+              "elapsed_ms": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Elapsed Ms"
+              },
+              "timeout_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Timeout Seconds"
+              },
+              "query_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Query Ref"
+              },
+              "result_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Result Ref"
+              }
+            },
+            "required": [
+              "reason",
+              "message",
+              "stage",
+              "retry_policy",
+              "recommendations"
+            ],
+            "title": "ExecutionDiagnostic",
+            "type": "object"
+          },
+          "ExplorationGuidance": {
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "title": "Scope",
+                "type": "string"
+              },
+              "evidence_rule": {
+                "title": "Evidence Rule",
+                "type": "string"
+              },
+              "notes": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Notes",
+                "type": "array"
+              },
+              "missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Missing Inputs",
+                "type": "array"
+              },
+              "parameter_sources": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "title": "Parameter Sources",
+                "type": "object"
+              }
+            },
+            "required": [
+              "scope",
+              "evidence_rule",
+              "notes",
+              "missing_inputs",
+              "parameter_sources"
+            ],
+            "title": "ExplorationGuidance",
+            "type": "object"
+          },
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          },
+          "NextAction": {
+            "additionalProperties": false,
+            "properties": {
+              "applicable_when": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Applicable When"
+              },
+              "addresses_missing_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Addresses Missing Inputs",
+                "type": "array"
+              },
+              "alternative_group": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Alternative Group"
+              },
+              "tool": {
+                "title": "Tool",
+                "type": "string"
+              },
+              "arguments": {
+                "additionalProperties": true,
+                "title": "Arguments",
+                "type": "object"
+              },
+              "purpose": {
+                "title": "Purpose",
+                "type": "string"
+              }
+            },
+            "required": [
+              "tool",
+              "purpose"
+            ],
+            "title": "NextAction",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BusData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "$ref": "#/$defs/BusProvenance"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status",
+          "provenance"
+        ],
+        "title": "BusResult",
+        "type": "object"
+      },
+      "execution": {
+        "kind": "local",
+        "target": "epri_service_bus.implementation:discover_measurement_services",
+        "environment_ref": "instance"
+      },
+      "environment_required": true,
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "metadata": {
+        "source_ids": [
+          "instance.primary"
+        ]
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "显式启用的旧研发测试源",
+          "selection": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "tool_semantics": "仅适用于显式开启的研发测试通道；保留来源、分页状态和原始错误，不混生产。",
+          "reference_rules": "按kind及metadata.series_kind核对引用类型；result_ref是保存位置，不保证可作为dataset_ref使用。完整性、时间、单位、身份、分页分支须符合下一工具约束。",
+          "performance_rules": "先限定源范围并复用已有结果。单次分析通常最多5万输入行；大输入按具体工具预算用检查点任务。源端聚合不保证更快，LIMIT不限制扫描量。",
+          "failure_rules": "先读gaps和provenance.execution_diagnostics；按建议修正参数/范围/执行位置。超时不等于无数据或远端已取消，缺失字段是未知。",
+          "tool_name_resolution": "本文工具名为提供方内部短名；实际调用使用discover_gateway返回的完整名字空间标识，只选当前已发布工具。"
+        },
+        "capability_summary": {
+          "purpose": "显式启用的旧研发测试源",
+          "applicable_questions": [
+            "显式启用的旧研发测试源"
+          ],
+          "prerequisites": [
+            "仅显式启用且公开的研发测试通道可用；不用于生产补齐或回退。"
+          ],
+          "input_reference_kinds": [],
+          "output_reference_kinds": [],
+          "composition_constraints": [
+            "核对kind、series_kind、来源、时间与单位；result_ref不保证可作dataset_ref。",
+            "一条累计分支只选择一个版本，不重复统计祖先与后代。"
+          ],
+          "pagination": null,
+          "budgets": null,
+          "data_access": {
+            "business_records": false,
+            "source_access": "test_only; per-tool contract governs whether a call occurs"
+          },
+          "execution_choice": "缺省停用，仅测试环境使用；不得作为生产数据补齐、连通证据或自动回退。",
+          "exploration": null
+        }
+      }
+    }
+  ]
+}

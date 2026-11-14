@@ -1,4 +1,4 @@
-"""Independent table provider using only the shared database access library."""
+"""独立的表数据 MCP 服务。只读取配置里的 sqlite 文件，不导入 data-gateway。"""
 import argparse
 from functools import partial
 import hmac
@@ -11,10 +11,6 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from starlette.responses import JSONResponse
 
-from data_gateway.contracts import DatabaseConfig, Result
-from data_gateway.database.factory import create_backend
-from data_gateway.database.source_access import DatabaseSourceAccess
-
 from .partition import NATIVE, TOOLSET, tool_names
 
 EFFECTS = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -25,7 +21,7 @@ def create_server(config_path, host='127.0.0.1', port=18009):
     config = json.loads(path.read_text())
     from .operations import TableOperations
     operations=TableOperations.from_file(path)
-    server=FastMCP('数据表服务',host=host,port=port,stateless_http=True,json_response=True,
+    server=FastMCP('接入示范',host=host,port=port,stateless_http=True,json_response=True,
         instructions='先发现可见表，再读取结构和记录；单位与覆盖未知时保持未知。')
     for name in tool_names():
         server.add_tool(getattr(operations,name),annotations=EFFECTS,meta={'data-gateway/toolset':TOOLSET['id']})
@@ -38,7 +34,7 @@ def create_server(config_path, host='127.0.0.1', port=18009):
             return {'id':toolset['id'],'registration_id':'table-data-provider:'+toolset['id'],'title':toolset['title'],
                 'description':toolset['description'],'version':toolset.get('version','1.3.0'),
                 'tools':[{'name':name,'level':toolset['level']} for name in toolset['tools']]}
-        return json.dumps({'contract_version':1,'provider':'数据表服务','provider_id':'table-data-provider','version':'1.3.0',
+        return json.dumps({'contract_version':1,'provider':'接入示范','provider_id':'table-data-provider','version':'1.3.0',
             'toolsets':[entry(TOOLSET), entry(NATIVE)]},ensure_ascii=False)
 
     @server.custom_route('/health',methods=['GET'])

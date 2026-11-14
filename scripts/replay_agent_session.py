@@ -24,7 +24,11 @@ async def replay(output, plan):
         return json.loads((output / name).read_text(encoding='utf-8'))
     def save(name, value):
         (output / name).write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    async with connect(ROOT / 'config/gateway.example.json') as session:
+    source_config = json.loads((ROOT / 'config/gateway.example.json').read_text())
+    source_config['toolset_sources'] = ['python:data_gateway.grid_toolsets:load'] + [str(ROOT / 'src/data_gateway/assets/toolsets/examples' / ('local_' + name + '.json')) for name in ('catalog', 'series', 'snapshot')]
+    source_path = fixture / 'source-gateway.json'
+    source_path.write_text(json.dumps(source_config, ensure_ascii=False))
+    async with connect(source_path) as session:
         client = LocalMCPClient(session, output / 'source-trace.jsonl')
         save('source-discovery.json', await client.discover('用电'))
         save('source-results.json', await client.request('tools/call', {'name': 'get_operation_statistics', 'arguments': read('source-requests.json')}))

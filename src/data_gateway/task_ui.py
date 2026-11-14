@@ -106,7 +106,7 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         from .workbench_layout import render_page
         return HTMLResponse(render_page('database-catalog.html','数据库目录','/database-catalog'),headers={'Cache-Control':'no-store'})
 
-    # One store per state directory so synthetic hash checks are not repeated every page turn.
+    # One store per state directory. Active binding is re-read from disk.
     # active() still re-reads active-binding.json. Root follows the gateway file, not this checkout.
     binding_stores = {}
 
@@ -202,17 +202,12 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
     async def contract_asset(request):
         return FileResponse(Path(__file__).parent/'assets/workbench-contracts.js', media_type='text/javascript',headers={'Cache-Control':'no-store'})
 
-    # Capture build identity once; do not scan source files on each browser poll.
-    import hashlib
+    # Capture gateway and provider identity once, not on each browser poll.
     from importlib.metadata import version
-    digest = hashlib.sha256()
-    source_root = Path(__file__).parent
-    for source_file in sorted(source_root.rglob('*')):
-        if source_file.is_file() and '__pycache__' not in source_file.parts and source_file.suffix not in {'.pyc', '.pyo'}:
-            digest.update(str(source_file.relative_to(source_root)).encode() + b'\0' + source_file.read_bytes())
+    from .source_revision import source_revision
     build_info = {'version': version('data-gateway'),
                   'release': os.getenv('DATA_GATEWAY_RELEASE', ''),
-                  'source_revision': digest.hexdigest()[:12]}
+                  'source_revision': source_revision()}
     build_info['display'] = 'v' + build_info['version'] + '+' + build_info['source_revision']
 
     async def config(request):
@@ -444,9 +439,19 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         try:local=ipaddress.ip_address(peer).is_loopback
         except ValueError:local=False
         payload=await request.json()
-        # Reading the catalog is required by the remotely served overview.
-        # Registration mutations still require the trusted management boundary.
-        if not local and payload.get('action') != 'catalog' and os.getenv('DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT')!='1':
+        origin=request.headers.get('origin')
+        if origin and urlsplit(origin).netloc != request.headers.get('host'):
+            return JSONResponse({'error':'不允许跨站执行管理操作'},403)
+        cache_operation=payload.get('action') in {'aggregate_check','aggregate_rebuild'}
+        remote_cache_allowed=cache_operation and os.getenv('DATA_GATEWAY_ALLOW_REMOTE_CACHE_MANAGEMENT')=='1'
+        refresh_fields={'refresh_mcp':{'action','connection_id'},'apply_mcp_refresh':{'action','ticket','generation','allow_removals'}}
+        allowed_fields=refresh_fields.get(payload.get('action'))
+        remote_refresh_allowed=(os.getenv('DATA_GATEWAY_ALLOW_REMOTE_MCP_REFRESH')=='1'
+            and allowed_fields is not None and set(payload)<=allowed_fields
+            and bool(payload.get('connection_id') if payload.get('action')=='refresh_mcp' else payload.get('ticket')))
+        # The workbench page is the management UI, and a published port is not a loopback peer.
+        # Set DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=0 to keep mutations on loopback only.
+        if not local and not remote_cache_allowed and not remote_refresh_allowed and payload.get('action') not in {'catalog', 'aggregate_status'} and os.getenv('DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT')=='0':
             return JSONResponse({'error':'工具集管理默认仅允许本机访问；远程部署需配置受信管理入口'},403)
         management_token=os.getenv('DATA_GATEWAY_MANAGEMENT_TOKEN')
         if not management_token:

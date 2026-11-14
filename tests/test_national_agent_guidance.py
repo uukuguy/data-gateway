@@ -1,0 +1,167 @@
+"""Client-visible guidance and evidence-scoped bindings; synthetic records only."""
+import contextvars
+import json
+from pathlib import Path
+import sys
+import threading
+import time
+import unittest
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'providers/epri-national-dispatch-bus/src'))
+import test_national_measurements as fixtures
+
+class GuidanceTests(unittest.TestCase):
+    setUp=fixtures.MeasurementJobTests.setUp
+    prepare=fixtures.MeasurementJobTests.prepare
+    def test_discovery_returns_evidence_binding_and_original_window(self):
+        job=self.prepare()['job_id'];self.service.fetch(job)
+        before=len(self.calls)
+        r=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture',
+            start_time='2020-12-31T23:59:00+08:00',end_time='2021-01-01T00:02:00+08:00')
+        self.assertEqual(len(self.calls),before)
+        self.assertEqual(r['binding_status'],'unique_observed')
+        self.assertEqual(r['verified_bindings'][0]['data_source_id'],'source-fixture')
+        self.assertEqual(r['next_actions'][0]['tool'],'prepare_national_measurement_query')
+        self.assertEqual(r['next_actions'][0]['arguments']['start_time'],'2020-12-31T23:59:00+08:00')
+        self.assertEqual(r['next_actions'][0]['arguments']['sample_minutes'],1)
+    def test_no_evidence_does_not_invent_binding_or_next_prepare(self):
+        r=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')
+        self.assertEqual(r['binding_status'],'not_observed');self.assertEqual(r['verified_bindings'],[])
+        self.assertFalse(r.get('next_actions'))
+    def test_empty_response_does_not_become_verified_binding(self):
+        original=self.service.call
+        def empty(req,timeout):
+            if req['method']=='getDataListBySQL':return original(req,timeout)
+            return {'success':True,'body':{'code':200,'result':{'{"sgDevId":"fixture-grid"}':[]}}}
+        self.service.call=empty
+        job=self.prepare()['job_id'];r=self.service.fetch(job)
+        self.assertEqual(r['state'],'succeeded');self.assertEqual(r['data_status'],'empty_unverified')
+        self.assertEqual(r['expected_point_count'],3)
+        self.assertEqual(r['gaps'][0]['reason'],'empty_measurement_result')
+        read=self.service.read(job)
+        self.assertEqual(read['data_status'],'empty_unverified');self.assertTrue(read['gaps'])
+        self.assertEqual(self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')['verified_bindings'],[])
+    def test_two_data_sources_are_not_arbitrarily_selected(self):
+        p=self.prepare();self.service.fetch(p['job_id'])
+        p=self.service.prepare('PwrgridConMeasure',['fixture-grid'],'metric-fixture','other-source','2020-12-31T23:59:00+08:00','2021-01-01T00:02:00+08:00');self.service.fetch(p['job_id'])
+        r=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')
+        self.assertEqual(r['binding_status'],'ambiguous');self.assertEqual(len(r['verified_bindings']),2)
+        self.assertFalse(r.get('next_actions'))
+    def test_tampered_request_and_other_source_evidence_are_not_bindings(self):
+        job=self.prepare()['job_id'];self.service.fetch(job)
+        for path in (self.service.root/'source-pages'/job).glob('*.json'):
+            page=json.loads(path.read_text());page['request']['params']['dataSourceId']='tampered'
+            path.write_text(json.dumps(page))
+        r=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')
+        self.assertEqual(r['binding_status'],'not_observed')
+        with self.service.engine._db() as db:
+            plan=json.loads(db.execute('SELECT plan FROM jobs WHERE id=?',(job,)).fetchone()['plan'])
+            plan['source_fingerprint']='other-source'
+            db.execute('UPDATE jobs SET plan=? WHERE id=?',(json.dumps(plan),job))
+        r=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')
+        self.assertEqual(r['verified_bindings'],[])
+    def test_truncated_evidence_does_not_issue_prepare_action(self):
+        from unittest.mock import patch
+        job=self.prepare()['job_id'];self.service.fetch(job)
+        with patch('epri_national_dispatch_bus.bindings.MAX_PAGES',1):
+            r=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture',
+                start_time='2020-12-31T23:59:00+08:00',end_time='2021-01-01T00:02:00+08:00')
+        self.assertEqual(r['binding_status'],'scan_incomplete');self.assertFalse(r['next_actions'])
+    def test_connection_label_is_rejected_before_source_access(self):
+        before=len(self.calls)
+        with self.assertRaisesRegex(Exception,'data_source_is_provider_label'):
+            self.service.prepare('PwrgridConMeasure',['fixture-grid'],'metric-fixture','national-sg','2021-01-01T00:00:00Z','2021-01-01T01:00:00Z')
+        self.assertEqual(len(self.calls),before)
+    def test_background_inherits_context_without_sharing_request_counter(self):
+        from epri_national_dispatch_bus.operations import SOURCE_CALLS
+        marker=contextvars.ContextVar('fixture_trace',default=None);marker.set('trace-fixture');counter=[0];token=SOURCE_CALLS.set(counter)
+        original=self.service.call;observed=[]
+        def call(req,timeout):
+            if req['method']!='getDataListBySQL':
+                observed.append((marker.get(),SOURCE_CALLS.get()))
+            return original(req,timeout)
+        self.service.call=call
+        try:
+            job=self.prepare()['job_id'];self.service.fetch(job,background=True)
+            until=time.monotonic()+3
+            while self.service.status(job)['state']!='succeeded' and time.monotonic()<until:time.sleep(.01)
+        finally:SOURCE_CALLS.reset(token)
+        self.assertTrue(observed);self.assertEqual(observed[0][0],'trace-fixture');self.assertIsNone(observed[0][1])
+        page=json.loads((self.service.root/'source-pages'/job/'0.json').read_text())
+        self.assertEqual(page['correlation']['job_id'],job)
+
+class DeclarationTests(unittest.TestCase):
+    def test_self_description_shared_and_business_workflow_visible(self):
+        root=Path(__file__).resolve().parents[1]/'providers/epri-national-dispatch-bus'
+        desc=json.loads((root/'src/epri_national_dispatch_bus/self_description.json').read_text())
+        for p in (root/'contracts').glob('*.json'):
+            self.assertEqual(json.loads(p.read_text())['metadata']['self_description'],desc)
+        text=json.dumps(desc,ensure_ascii=False)
+        for term in ['query_national_model_records','search_national_directory','discover_national_measurements','data_source_id','national-sg','空结果']:
+            self.assertIn(term,text)
+        c=json.loads((root/'contracts/national_measurement_data.json').read_text())
+        prepare=next(t for t in c['tools'] if t['name']=='prepare_national_measurement_query')
+        for key in ('object_ids','metric_id','data_source_id'):
+            self.assertTrue(prepare['input_schema']['properties'][key].get('description'))
+
+class ClientContractTests(unittest.TestCase):
+    def test_client_discovery_schema_next_actions_and_empty_gap(self):
+        import asyncio
+        import tempfile
+        from data_gateway.instance_context import InstanceContext
+        from data_gateway.toolset_runtime import ToolsetRuntime
+        from data_gateway.registered_contracts import RegisteredContracts
+        root=Path(__file__).resolve().parents[1]
+        fixture=GuidanceTests();fixture.setUp()
+        try:
+            seed=fixture.prepare()['job_id'];fixture.service.fetch(seed)
+            with tempfile.TemporaryDirectory() as tmp:
+                config=Path(tmp)/'gateway.json';config.write_text(json.dumps({'toolset_sources':[str(p) for p in (root/'providers/epri-national-dispatch-bus/contracts').glob('*.json')],
+                  'tool_connections':{'epri-national-dispatch-bus':{'url':'http://fixture','token_file':str(Path(tmp)/'token'),'state_path':str(Path(tmp)/'state')}}}))
+                context=InstanceContext.from_file(config)
+                from epri_national_dispatch_bus.operations import NationalBus
+                bus=NationalBus(context.catalog.settings.tool_connections['epri-national-dispatch-bus'],call=fixture.service.call)
+                bus._measurement_service=fixture.service;context._resources['epri-national-dispatch-bus']=bus
+                runtime=ToolsetRuntime(context)
+                catalog=RegisteredContracts(runtime,[]).discover()
+                self.assertIn('business_step_3',catalog['providers'][0]['self_description']['runtime_rules'])
+                schema=runtime.tools['discover_national_measurements'].definition.input_schema
+                self.assertIn('metric_id',schema['properties'])
+                async def run():
+                    reply=await runtime.call('discover_national_measurements',{'method':'PwrgridConMeasure','object_ids':['fixture-grid'],'metric_id':'metric-fixture','start_time':'2020-12-31T23:59:00+08:00','end_time':'2021-01-01T00:02:00+08:00'})
+                    data=reply.structuredContent;self.assertEqual(data['provenance']['next_action_scope'],'published')
+                    next_call=data['provenance']['next_actions'][0]
+                    self.assertEqual(next_call['tool'],'prepare_national_measurement_query')
+                    prepared=(await runtime.call(next_call['tool'],next_call['arguments'])).structuredContent
+                    self.assertEqual(prepared['provenance']['next_actions'][0]['tool'],'fetch_national_measurements')
+                    job=prepared['data']['job_id']
+                    original=fixture.service.call
+                    def empty(req,timeout):
+                        if req['method']=='getDataListBySQL':return original(req,timeout)
+                        return {'success':True,'body':{'code':200,'result':{'{"sgDevId":"fixture-grid"}':[]}}}
+                    fixture.service.call=empty
+                    finished=(await runtime.call('fetch_national_measurements',{'job_id':job})).structuredContent
+                    self.assertEqual(finished['status'],'partial');self.assertEqual(finished['gaps'][0]['reason'],'empty_measurement_result')
+                    read=(await runtime.call('read_national_measurements',{'job_id':job})).structuredContent
+                    self.assertEqual(read['status'],'partial');self.assertEqual(read['data']['point_count'],0)
+                asyncio.run(run())
+        finally:fixture.doCleanups()
+    def test_background_diagnostics_persist_job_and_request(self):
+        from data_gateway.diagnostics import Diagnostics
+        from epri_national_dispatch_bus.operations import NationalBus
+        fixture=GuidanceTests();fixture.setUp()
+        try:
+            config={'url':'http://fixture','state_path':str(Path(fixture.tmp.name)/'bus'),'source_fingerprint':'fixture-national-v1'}
+            bus=NationalBus(config,call=fixture.service.call);service=bus.measurements()
+            sink=Diagnostics(Path(fixture.tmp.name)/'calls.jsonl')
+            with sink.call('fetch_national_measurements',{'task_id':'work_fixture','run_id':'attempt_fixture'}) as caller:
+                p=service.prepare('PwrgridConMeasure',['fixture-grid'],'metric-fixture','source-fixture','2020-12-31T23:59:00+08:00','2021-01-01T00:02:00+08:00')
+                job=p['job_id'];service.fetch(job,background=True)
+            until=time.monotonic()+3
+            while time.monotonic()<until and service.status(job)['background_running']:time.sleep(.01)
+            rows=[json.loads(l) for l in (Path(fixture.tmp.name)/'calls.jsonl').read_text().splitlines()]
+            spans=[r for r in rows if r.get('stage')=='source.read' and r.get('job_id')==job]
+            self.assertTrue(spans);self.assertTrue(all(r['request_id']==caller['request_id'] for r in spans))
+            page=json.loads((service.root/'source-pages'/job/'0.json').read_text())
+            self.assertEqual(page['correlation']['request_id'],caller['request_id'])
+            self.assertEqual(page['correlation']['job_id'],job)
+        finally:fixture.doCleanups()

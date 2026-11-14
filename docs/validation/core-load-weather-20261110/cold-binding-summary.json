@@ -1,0 +1,75 @@
+{
+  "business_goal": "旋转备用容量",
+  "metric_id": "11082001",
+  "prior_verified_binding_count": 0,
+  "candidate_sources": 2,
+  "source_key_scan_complete": true,
+  "actual": [
+    {
+      "job_id": "b118ec328b8f4ed4a30ae8dcb6957399",
+      "state": "succeeded",
+      "point_count": 60,
+      "expected_point_count": 60,
+      "data_coverage": "verified",
+      "source_calls": 1
+    },
+    {
+      "job_id": "70bb53406d564df396a4286060a2eb85",
+      "state": "succeeded",
+      "point_count": 60,
+      "expected_point_count": 60,
+      "data_coverage": "verified",
+      "source_calls": 1
+    }
+  ],
+  "calls": [
+    {
+      "tool": "discover_national_bus",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "b46c7e1adcfd44f39f9a072bedf44cff"
+    },
+    {
+      "tool": "discover_national_measurements",
+      "status": "partial",
+      "source_requests": 3,
+      "request_id": "bccd35c4f5c74298824a4c24f678d772"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "4bc126b40f5146d1b2b5a5bd3d166c35"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "4a29f9ab9e9d425b9c5654e35fe7c36f"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "103f8b3c1baf4d39bef1ab1f060ceb48"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "ef73e8d56ad041c5a13b736b6b2ff9a7"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "88eaa94c9ab149b493605b530200f6c1"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "7d1cb6938171429d93e952b9b95cb15f"
+    }
+  ]
+}

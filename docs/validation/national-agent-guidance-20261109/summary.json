@@ -1,0 +1,22 @@
+{
+  "national_tools": 14,
+  "provider_description_visible": true,
+  "tool_parameter_origins_visible": true,
+  "business_name_resolved_in_national_model": true,
+  "metric_resolved_in_object_dictionary": true,
+  "binding_from_source_evidence": true,
+  "data_source_id": "0021110000",
+  "original_window_preserved": true,
+  "sample_minutes": 1,
+  "point_count": 60,
+  "displayed_points": 10,
+  "old_empty_job_preserved": true,
+  "old_empty_job_returns_gap": true,
+  "provider_label_rejected": true,
+  "background_source_span_linked": true,
+  "job_id": "52f52425fcc742c29c1ea3d45173c23e",
+  "source_request_id": "b0bc7cad916945d8b511884483f78a8d",
+  "source_span_id": "ec5ebec40c294f85b06fb31359b78270",
+  "calls": 13,
+  "llm_autonomous_acceptance": false
+}

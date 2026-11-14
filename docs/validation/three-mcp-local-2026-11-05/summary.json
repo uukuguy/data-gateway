@@ -1,0 +1,44 @@
+{
+  "status": "passed",
+  "transport": "three separate loopback HTTP MCP processes + synthetic Dubbo TCP",
+  "tool_counts": {
+    "catalog": 11,
+    "query": 5,
+    "bus": 8
+  },
+  "directory_objects": 3,
+  "batch_pages": 4,
+  "source_attempts": 6,
+  "returned_source_records": 2,
+  "failed_chunks": 2,
+  "same_name_candidates": 2,
+  "cross_checked_records": 2,
+  "explicit_discrepancy": {
+    "object_id": "0002",
+    "bus_records": 0,
+    "database_records": 1,
+    "automatically_filled": false
+  },
+  "calls_verified": 23,
+  "schema_validation": "all discovered schemas and every recorded call input/output",
+  "checks": [
+    "separate credentials",
+    "provider scope",
+    "directory pagination and source identity",
+    "batch continuation without retries",
+    "zero and missing-quality preservation",
+    "unit uncertainty retained",
+    "query fingerprint and table authorization",
+    "gateway stopped: independent services still work",
+    "catalog stopped: query service still works"
+  ],
+  "limitations": [
+    "synthetic mapping only; no real bus ID or metric binding validation",
+    "shared synthetic source is not independent evidence",
+    "no Capstone model or full agent task run",
+    "no intranet access or deployment"
+  ],
+  "process_cleanup": "all three MCP child processes exited",
+  "command": "make three-mcp-validate THREE_MCP_OUTPUT=runtime/validation/three-mcp-local/verified",
+  "evidence": "runtime/validation/three-mcp-local/verified/calls.json (synthetic only, ignored)"
+}

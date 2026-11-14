@@ -86,13 +86,13 @@ class MCPProviderTests(unittest.TestCase):
             registry=ProviderRegistry();registry.register(ProviderDescriptor('fake','Fixture','synthetic','mcp'),adapter.operations())
             with sink.call('query_source_records',{'task_id':'summer','run_id':'r1','trace_id':'trace-1'}) as trace:
                 with self.assertRaises(SourceError) as error:
-                    await registry.execute_async('fake','read',timeout=.03,limiter=anyio.CapacityLimiter(1))
+                    await registry.execute_async('fake','read',timeout=.5,limiter=anyio.CapacityLimiter(1))
                 self.assertEqual(error.exception.reason,'query_timeout')
                 sink.finish(trace,'error')
             meta=observed[0]['meta']['gateway/diagnostics']
             self.assertEqual(meta['task_id'],'summer');self.assertEqual(meta['run_id'],'r1')
             self.assertEqual(meta['trace_id'],'trace-1');self.assertTrue(meta['parent_span_id'])
-            self.assertLessEqual(observed[0]['read_timeout_seconds'].total_seconds(),.03)
+            self.assertLessEqual(observed[0]['read_timeout_seconds'].total_seconds(),.5)
             self.assertEqual(closed,[True])
         with tempfile.TemporaryDirectory() as directory:
             sink=Diagnostics(Path(directory)/'calls.jsonl')

@@ -1,0 +1,220 @@
+"""Versioned, source-free discovery over standard MCP resources/read."""
+from base64 import urlsafe_b64decode, urlsafe_b64encode
+from copy import deepcopy
+import hashlib
+import json
+from .capability_summary import capability_for, contract_section
+
+EXTENSION = 'data-gateway/progressive-discovery'
+BASE = 'gateway://discovery/v1/'
+SECTIONS = ['usage', 'input_schema', 'output_schema', 'complete']
+LIMITS = {'catalog_items': 50, 'catalog_bytes': 131072, 'batch_items': 8,
+          'batch_bytes': 524288, 'request_bytes': 16384}
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode()
+
+
+def fingerprint(value):
+    return hashlib.sha256(canonical(value)).hexdigest()
+
+
+class ProtocolError(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+    def packet(self):
+        return {'code': self.code, 'message': str(self), 'retryable': False, 'executed': False}
+
+
+def encode_request(value):
+    raw = canonical(value)
+    if len(raw) > LIMITS['request_bytes']:
+        raise ProtocolError('capacity_exceeded', 'Request exceeds 16384 UTF-8 bytes')
+    return urlsafe_b64encode(raw).decode().rstrip('=')
+
+
+def decode_request(value):
+    if len(value) > 21848:
+        raise ProtocolError('capacity_exceeded', 'Encoded request too large')
+    try:
+        raw = urlsafe_b64decode(value + '=' * (-len(value) % 4))
+        if len(raw) > LIMITS['request_bytes']:
+            raise ProtocolError('capacity_exceeded', 'Request too large')
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError('Object required')
+        return data
+    except (ValueError, UnicodeError) as exc:
+        if isinstance(exc, ProtocolError):
+            raise
+        raise ProtocolError('invalid_request', 'Invalid base64url JSON object') from exc
+
+
+def _object(properties, required=()):
+    return {'type': 'object', 'properties': properties, 'required': list(required), 'additionalProperties': False}
+
+
+STRING = {'type': 'string', 'minLength': 1}
+INPUTS = {
+    'catalog': _object({'publication_revision': STRING, 'view': {'enum': ['toolsets', 'tools']},
+                        'toolset_id': STRING, 'cursor': STRING,
+                        'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50}}),
+    'contracts': _object({'publication_revision': STRING, 'requests': {'type': 'array', 'minItems': 1, 'maxItems': 8,
+        'items': _object({'tool_key': STRING, 'tool_contract_revision': STRING,
+                         'sections': {'type': 'array', 'minItems': 1, 'maxItems': 4, 'uniqueItems': True, 'items': {'enum': SECTIONS}}},
+                         ['tool_key', 'tool_contract_revision', 'sections'])}}, ['publication_revision', 'requests']),
+    'check': _object({'publication_revision': STRING}, ['publication_revision']),
+}
+
+
+class Snapshot:
+    def __init__(self, service, identity, access_view_id):
+        self.service = service
+        self.identity = deepcopy(identity)
+        self.access_view_id = access_view_id
+        self.entries = {}
+        self.bodies = {}
+        for name in sorted(service.runtime.published | service.platform.keys()):
+            full = deepcopy(service.describe(tool_name=name))
+            full.pop('contract_revision', None)
+            usage = contract_section(service, name, 'usage', None)
+            for key in ['contract_revision', 'complete_contract']:
+                usage.pop(key, None)
+            platform = name in service.platform
+            if platform:
+                tool = service.platform[name]
+                identity_fields = {'name': name, 'id': name, 'provider_id': None, 'registration_id': None, 'toolset_id': None}
+                summary = {'semantics': {'purpose': tool.description}, 'unknown_fields': [], 'truncated_fields': []}
+                summary['summary_revision'] = fingerprint(summary)
+                annotations = tool.annotations
+                binding = {'kind': 'platform'}
+            else:
+                tool = service.runtime.tools[name]
+                summary = capability_for(tool)
+                identity_fields = {k: summary[k] for k in ['name', 'id', 'provider_id', 'registration_id', 'toolset_id']}
+                annotations = getattr(tool, 'annotations', None)
+                binding = vars(tool.definition.execution)
+            effects = annotations.model_dump(mode='json', exclude_none=True) if hasattr(annotations, 'model_dump') else deepcopy(annotations)
+            key = fingerprint(identity_fields)
+            bodies = {'usage': usage, 'input_schema': full['input_schema'], 'output_schema': full.get('output_schema'), 'complete': full}
+            hashes = {section: fingerprint(body) for section, body in bodies.items()}
+            revision = fingerprint({'identity': identity_fields, 'sections': hashes, 'effects': effects, 'binding': binding})
+            self.entries[key] = {**identity_fields, 'tool_key': key, 'tool_contract_revision': revision,
+                                 'summary_revision': summary['summary_revision'], 'capability': summary,
+                                 'effects': effects, 'effects_basis': 'declared' if effects is not None else 'unknown',
+                                 'output_schema_state': 'declared' if full.get('output_schema') is not None else 'absent',
+                                 'section_fingerprints': hashes}
+            self.bodies[key] = bodies
+        from .registered_contracts import published_runtime_rules
+        self.providers = service.tool_levels(sorted(service.runtime.published))['providers']
+        self.revision = fingerprint({'providers': self.providers, 'gateway_rules': published_runtime_rules(), 'instance': self.identity, 'access_view_id': access_view_id, 'entries': self.entries})
+
+    def envelope(self, **fields):
+        return {'protocol_version': '1', 'status': 'ok', 'publication_revision': self.revision,
+                'access_view_id': self.access_view_id, 'source_accessed': False, **fields}
+
+    def declaration(self):
+        return {'version': '1', 'identity': self.identity, 'publication_revision': self.revision,
+                'access_view_id': self.access_view_id, 'fingerprint_version': 'canonical-json-sha256/1',
+                'transport': 'resources/read', 'request_encoding': 'base64url-unpadded-utf8-json',
+                'entries': {key: {'uri_template': BASE + key + '/{request}', 'input_schema': schema}
+                            for key, schema in INPUTS.items()}, 'limits': LIMITS}
+
+    def validate(self, method, request):
+        from jsonschema import Draft202012Validator
+        errors = list(Draft202012Validator(INPUTS[method]).iter_errors(request))
+        if errors:
+            raise ProtocolError('capacity_exceeded' if errors[0].validator in {'maxItems', 'maximum'} else 'invalid_request', errors[0].message[:400])
+        revision = request.get('publication_revision')
+        if method != 'check' and revision is not None and revision != self.revision:
+            raise ProtocolError('publication_changed', 'Refresh the current authorized catalog')
+
+    def catalog(self, request):
+        self.validate('catalog', request)
+        view, group = request.get('view', 'toolsets'), request.get('toolset_id')
+        entries = list(self.entries.values())
+        if view == 'tools':
+            items = [entry for entry in entries if group is None or entry['toolset_id'] == group]
+        else:
+            groups = {}
+            for entry in entries:
+                key = (entry['provider_id'], entry['toolset_id'])
+                if group is not None and key[1] != group:
+                    continue
+                item = groups.setdefault(key, {'provider_id': key[0], 'toolset_id': key[1], 'tool_count': 0,
+                                               'entry_tools': [], 'purpose_samples': []})
+                item['tool_count'] += 1
+                if len(item['entry_tools']) < 2:
+                    item['entry_tools'].append({'tool_key': entry['tool_key'], 'name': entry['name']})
+                    item['purpose_samples'].append(entry['capability']['semantics'].get('purpose'))
+            items = list(groups.values())
+        signature = {'publication_revision': self.revision, 'access_view_id': self.access_view_id, 'view': view, 'toolset_id': group}
+        offset = 0
+        if request.get('cursor'):
+            cursor = decode_request(request['cursor'])
+            if request.get('publication_revision') != self.revision or any(cursor.get(k) != v for k, v in signature.items()):
+                raise ProtocolError('invalid_cursor', 'Cursor does not match publication, authorization view or filter')
+            offset = cursor.get('offset')
+            if type(offset) is not int or not 0 <= offset <= len(items):
+                raise ProtocolError('invalid_cursor', 'Invalid cursor offset')
+        limit = request.get('limit', 20)
+        selected = items[offset:offset + limit]
+        while True:
+            end = offset + len(selected)
+            response = self.envelope(providers=deepcopy(self.providers), view=view, items=deepcopy(selected), total=len(items), truncated=end < len(items),
+                                     next_cursor=encode_request({**signature, 'offset': end}) if end < len(items) else None,
+                                     source_reachability='unknown')
+            if len(canonical(response)) <= LIMITS['catalog_bytes']:
+                return response
+            if len(selected) <= 1:
+                raise ProtocolError('capacity_exceeded', 'Catalog item exceeds response capacity')
+            selected.pop()
+
+    def contracts(self, request):
+        self.validate('contracts', request)
+        items = []
+        for query in request['requests']:
+            entry = self.entries.get(query['tool_key'])
+            error = None
+            if entry is None:
+                error = ProtocolError('tool_not_available', 'Tool is not in this authorized publication')
+            elif entry['tool_contract_revision'] != query['tool_contract_revision']:
+                error = ProtocolError('tool_contract_changed', 'Refresh this tool contract')
+            if error:
+                items.append({'tool_key': query['tool_key'], 'status': 'error', 'error': error.packet()})
+            else:
+                items.append({**{k: deepcopy(entry[k]) for k in ['tool_key','name','id','registration_id','provider_id','toolset_id','tool_contract_revision','output_schema_state']},
+                              'status': 'ok', 'sections': {s: deepcopy(self.bodies[query['tool_key']][s]) for s in query['sections']},
+                              'section_fingerprints': {s: entry['section_fingerprints'][s] for s in query['sections']}})
+        response = self.envelope(status='partial' if any(i['status']=='error' for i in items) else 'ok', items=items)
+        if len(canonical(response)) > LIMITS['batch_bytes']:
+            raise ProtocolError('capacity_exceeded', 'Exact contracts exceed response capacity; request fewer tools or sections')
+        return response
+
+    def validate_call(self, name, metadata):
+        required = {'version','access_view_id','expected_publication_revision','expected_tool_contract_revision'}
+        if not isinstance(metadata, dict) or set(metadata) != required or metadata.get('version') != '1':
+            raise ProtocolError('invalid_version_binding', 'Full v1 version binding required')
+        if metadata['access_view_id'] != self.access_view_id:
+            raise ProtocolError('authorization_view_changed', 'Refresh authorized publication')
+        if metadata['expected_publication_revision'] != self.revision:
+            raise ProtocolError('publication_changed', 'Publication changed before dispatch')
+        entry = next((e for e in self.entries.values() if e['name'] == name), None)
+        if entry is None:
+            raise ProtocolError('tool_not_available', 'Tool is not available')
+        if entry['tool_contract_revision'] != metadata['expected_tool_contract_revision']:
+            raise ProtocolError('tool_contract_changed', 'Tool contract changed before dispatch')
+
+    def handle(self, method, request):
+        try:
+            if method == 'catalog':
+                return self.catalog(request)
+            if method == 'contracts':
+                return self.contracts(request)
+            self.validate('check', request)
+            return self.envelope(changed=request['publication_revision'] != self.revision)
+        except ProtocolError as exc:
+            return self.envelope(status='error', error=exc.packet())

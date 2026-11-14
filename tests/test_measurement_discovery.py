@@ -47,7 +47,7 @@ class MeasurementDiscoveryTests(unittest.TestCase):
         self.assertEqual(len(r['data']['services']), 4)
         self.assertEqual(r['data']['method_count'], 5)
         self.assertFalse(r['provenance']['measurement_availability_verified'])
-        self.assertEqual(r['data']['metadata_discovery']['tools'], ['list_source_tables', 'query_source_metadata'])
+        self.assertEqual(r['data']['metadata_discovery']['tools'], [])
         for service in r['data']['services']:
             for method in service['methods']:
                 self.assertTrue(method['callable'])
@@ -67,6 +67,20 @@ class MeasurementDiscoveryTests(unittest.TestCase):
         self.assertEqual(req['endTime']-req['startTime'], 59999)
         self.assertEqual(r['provenance']['source_access']['status'], 'succeeded')
         self.assertFalse(r['provenance']['served_from_cache'])
+
+    def test_device_response_without_station_matches_only_unique_device(self):
+        self.args['service'] = PREFIX+'DevMeasureHis'; self.args['method'] = 'BusbarDevMeasure'
+        self.args['request']['ids'] = [{'sgDevId': 'device', 'sgStId': 'station'}]
+        self.provider.invoke = lambda *a, **kw: (json.dumps({'code': 200, 'result': {json.dumps({'sgDevId': 'device'}): self.provider.records}})+'\ndubbo>').encode()
+        r = self.gateway.query_measurement_history(**self.args)
+        self.assertEqual(r['status'], 'partial')
+        self.assertEqual(len(r['data']['objects']), 1)
+        self.assertEqual(r['data']['objects'][0]['object'], {'sgDevId': 'device'})
+        self.provider.invoke = lambda *a, **kw: (json.dumps({'code': 200, 'result': {json.dumps({'sgDevId': 'device', 'sgStId': 'wrong'}): self.provider.records}})+'\ndubbo>').encode()
+        self.assertEqual(self.gateway.query_measurement_history(**self.args)['status'], 'error')
+        self.provider.invoke = lambda *a, **kw: (json.dumps({'code': 200, 'result': {json.dumps({'sgDevId': 'device'}): self.provider.records}})+'\ndubbo>').encode()
+        self.args['request']['ids'].append({'sgDevId': 'device', 'sgStId': 'other'})
+        self.assertEqual(self.gateway.query_measurement_history(**self.args)['status'], 'error')
 
     def test_features_use_native_dto_and_preserve_precomputed_fields(self):
         self.provider.records = [{'average': 12, 'max_value': 19, 'integral_power': 123,

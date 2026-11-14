@@ -1,0 +1,41 @@
+import asyncio
+import importlib.util
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+import httpx
+from jsonschema import Draft202012Validator
+
+class ProtocolTests(unittest.TestCase):
+    def test_schemas_auth_and_dispatch(self):
+        self.assertIsNotNone(importlib.util.find_spec('epri_catalog.server'),'MCP server entrypoint must exist')
+        from epri_catalog.server import create_app
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'data.sqlite'
+            with sqlite3.connect(path) as db:db.execute('CREATE TABLE example(ID INTEGER PRIMARY KEY)')
+            config={'driver':'sqlite','data_path':str(path),'source_id':'synthetic','schemas':['main'],'allowed_tables':['main.example']}
+            app,server=create_app(config,'a'*32)
+            async def check():
+                definitions=await server.list_tools()
+                resource = await server.read_resource('data-gateway://toolsets')
+                descriptor = json.loads(resource[0].content)
+                self.assertTrue(all(g['title'] != g['id'] and any('\u4e00' <= c <= '\u9fff' for c in g['description']) for g in descriptor['toolsets']))
+                self.assertTrue(all(t['level'] in {'business', 'provider_global', 'provider_fallback'} for group in descriptor['toolsets'] for t in group['tools']))
+                self.assertEqual(len(definitions),11)
+                self.assertNotIn('execute_data_query',{t.name for t in definitions})
+                for tool in definitions:
+                    self.assertIsNotNone(tool.outputSchema)
+                    self.assertTrue(tool.annotations.readOnlyHint)
+                    Draft202012Validator.check_schema(tool.inputSchema)
+                    Draft202012Validator.check_schema(tool.outputSchema)
+                async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://127.0.0.1') as client:
+                    self.assertEqual((await client.post('/mcp',json={})).status_code,401)
+                    self.assertEqual((await client.get('/health')).status_code,200)
+                response=await server.call_tool('describe_service',{})
+                structured=response[1]
+                self.assertEqual(structured['status'],'ok',structured)
+                schema=next(t.outputSchema for t in definitions if t.name=='describe_service')
+                Draft202012Validator(schema).validate(structured)
+            asyncio.run(check())

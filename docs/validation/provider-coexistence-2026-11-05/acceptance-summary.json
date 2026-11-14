@@ -1,0 +1,44 @@
+{
+  "catalog": {
+    "initialize": true,
+    "tool_count": 11,
+    "all_output_schemas": true,
+    "types_status": "ok",
+    "object_detail_status": "ok",
+    "metric_candidates": 1,
+    "metric_unit_present": true,
+    "semantic_description_status": "ok",
+    "region_status": "ok",
+    "region_page_rows": 2,
+    "region_has_next_page": true,
+    "classification_resource": true
+  },
+  "query": {
+    "initialize": true,
+    "tool_count": 5,
+    "all_output_schemas": true,
+    "same_directory_identity": true,
+    "prepared_execution_rows": 1,
+    "changed_request_rejected": true,
+    "outside_schema_rejected": true,
+    "join_aggregate_status": "ok"
+  },
+  "bus": {
+    "initialize": true,
+    "tool_count": 57,
+    "all_output_schemas": true,
+    "original_database_query_ok": true,
+    "reused_original_gateway": true,
+    "discovery_status": "ok",
+    "native_methods": 52,
+    "sample_status": "partial",
+    "sample_records": 8,
+    "source_access": "succeeded",
+    "unit_preserved_as_unverified": true,
+    "sample_gap_reasons": [
+      "source_unit_not_provided"
+    ]
+  },
+  "all_auth_checks_passed": true,
+  "combo_nonempty": true
+}

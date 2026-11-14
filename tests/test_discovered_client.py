@@ -13,13 +13,23 @@ class DiscoveredClientTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         output = Path(directory.name)
+        config_path = ROOT / config
+        document = json.loads(config_path.read_text())
+        if str(config).endswith('config/gateway.example.json'):
+            document['toolset_sources'] = ['python:data_gateway.grid_toolsets:load'] + [str(ROOT / 'src/data_gateway/assets/toolsets/examples' / ('local_' + name + '.json')) for name in ('catalog', 'series', 'snapshot')]
+            config_path = output / 'source-gateway.json'
+            config_path.write_text(json.dumps(document))
+        if document.get('datasets') and all(d.get('origin') == 'synthetic' for d in document['datasets']):
+            document['toolset_sources'] = ['python:data_gateway.grid_toolsets:load'] + [str(ROOT / 'src/data_gateway/assets/toolsets/examples' / (name + '.json')) for name in ('catalog', 'series', 'snapshot')]
+            if config_path.parent != ROOT / 'examples/synthetic':
+                config_path.write_text(json.dumps(document))
         extra = []
         if arguments is not None:
             request_file = output / 'requests.json'
             request_file.write_text(json.dumps(arguments))
             extra = ['--requests-file', str(request_file)]
         run = subprocess.run([sys.executable, str(ROOT / 'scripts/validate_discovered_requests.py'),
-            '--gateway-config', str(ROOT / config), '--query', query,
+            '--gateway-config', str(config_path), '--query', query,
             '--start-time', '2024-07-01T00:00:00+08:00', '--end-time', '2024-07-03T00:00:00+08:00',
             '--output-dir', str(output), *extra], capture_output=True, text=True, timeout=30)
         self.assertEqual(run.returncode, 0, run.stderr + run.stdout)

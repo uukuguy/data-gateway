@@ -1,0 +1,61 @@
+import importlib.util
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+
+class QueryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name)/'data.sqlite'
+        with sqlite3.connect(self.path) as db:
+            db.executescript('CREATE TABLE stations(ID TEXT PRIMARY KEY, NAME TEXT); CREATE TABLE readings(ID TEXT, VALUE REAL); CREATE TABLE secrets(password TEXT);')
+            db.executemany('INSERT INTO stations VALUES(?,?)', [('s1','north'),('s2',"x' OR 1=1 --")])
+            db.executemany('INSERT INTO readings VALUES(?,?)', [('s1',2),('s1',3),('s2',7)])
+        self.assertIsNotNone(importlib.util.find_spec('epri_query'), 'Independent query package must exist')
+        from epri_query.service import QueryService
+        self.service=QueryService({'driver':'sqlite','data_path':str(self.path),'source_id':'synthetic','schemas':['main'],'allowed_tables':['main.stations','main.readings']})
+
+    def test_authorization(self):
+        tables=self.service.search_data_catalog()['data']['tables']
+        self.assertEqual({t['table_ref'] for t in tables},{'main.stations','main.readings'})
+        self.assertEqual(self.service.execute_data_query({'table':'main.secrets'})['status'],'error')
+        self.assertEqual(self.service.execute_data_query({'table':'main.stations; DROP TABLE stations'})['status'],'error')
+
+    def test_join_aggregation_and_fingerprint(self):
+        request={'table':'main.stations','columns':['t.NAME'],'joins':[{'table':'main.readings','alias':'r','left':'t.ID','right':'r.ID','kind':'inner'}],'group_by':['t.NAME'],'aggregates':[{'op':'sum','field':'r.VALUE','as':'total'}]}
+        prepared=self.service.prepare_data_query(request)
+        self.assertEqual(prepared['status'],'ok',prepared)
+        result=self.service.execute_data_query(request,prepared['data']['query_ref'])
+        self.assertEqual(result['status'],'ok',result)
+        self.assertEqual(sorted(r['total'] for r in result['data']['rows']),[5,7])
+        request['limit']=1
+        self.assertEqual(self.service.execute_data_query(request,prepared['data']['query_ref'])['status'],'error')
+
+    def test_bound_values_and_truncation(self):
+        q={'table':'main.stations','columns':['t.ID'],'filters':[{'field':'t.NAME','op':'eq','value':"x' OR 1=1 --"}]}
+        self.assertEqual(self.service.execute_data_query(q)['data']['rows'],[{'t.ID':'s2'}])
+        result=self.service.execute_data_query({'table':'main.stations','limit':1})['data']
+        self.assertTrue(result['truncated'])
+        self.assertFalse(result['whole_result_returned'])
+
+    def test_invalid_queries(self):
+        for q in [{'table':'main.stations','sql':'DELETE FROM stations'}, {'table':'main.stations','limit':True}, {'table':'main.stations','columns':['t.password']}, {'table':'main.stations','joins':[{'table':'main.secrets','alias':'r','left':'t.ID','right':'r.password','kind':'inner'}]}]:
+            self.assertEqual(self.service.execute_data_query(q)['status'],'error',q)
+
+    def test_native_timeout(self):
+        from epri_query.errors import SourceError
+        driver=self.service.backend.driver
+        with self.assertRaises(SourceError) as error:
+            with driver.session(timeout=.001) as session:
+                session.read('SELECT sum(a.x*b.x) FROM (WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<10000) SELECT x FROM n) a CROSS JOIN (WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<10000) SELECT x FROM n) b',max_rows=1)
+        self.assertEqual(error.exception.reason,'query_timeout')
+
+    def test_no_gateway_imports(self):
+        import epri_query
+        for p in Path(epri_query.__file__).parent.rglob('*.py'):
+            self.assertNotRegex(p.read_text(),r'(?:from|import)\s+data_gateway')
+
+if __name__=='__main__':unittest.main()

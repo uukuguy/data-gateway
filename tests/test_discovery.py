@@ -42,14 +42,14 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIn('sum', energy['query_capabilities']['statistics']['unsupported_statistics'])
 
     def test_native_source_sampling_is_distinct_from_display_sampling(self):
-        sample=next(d for d in Gateway.from_file(ROOT/'config/gateway.epri.json').find_operation_data()['data'] if d['data_ref']=='epri.sample')
+        sample=next(d for d in Gateway.from_file(ROOT/'config/gateway.epri-test.json').find_operation_data()['data'] if d['data_ref']=='epri.sample')
         self.assertEqual(sample['source_step_minutes'],1)
         self.assertEqual(sample['display_step_minutes'],15)
         self.assertEqual(sample['query_capabilities']['series']['step_minutes'],15)
         self.assertEqual(sample['query_capabilities']['statistics']['input_step_minutes'],1)
 
     def test_discovery_distinguishes_local_requirements_from_bound_source_data(self):
-        gateway=Gateway.from_file(ROOT/'config/gateway.epri.json')
+        gateway=Gateway.from_file(ROOT/'config/gateway.epri-test.json')
         found=gateway.find_operation_data(include_unmapped=True)
         sample=next(d for d in found['data'] if d['data_ref']=='epri.sample')
         load=next(d for d in found['data'] if d['data_ref']=='grid.load')

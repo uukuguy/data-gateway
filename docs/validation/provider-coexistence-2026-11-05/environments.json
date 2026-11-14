@@ -1,0 +1,32 @@
+{
+  "all_same_version": true,
+  "environments": [
+    {
+      "environment": "本地联调",
+      "release": "0.1.0-20261105-0e074f29",
+      "source_revision": "a0a3f52e3ac4",
+      "tools": 57,
+      "instance_id": "3db5bb96-2c27-4d97-8584-346bc4a18656",
+      "authenticated_mcp": true,
+      "cache_page_current": true
+    },
+    {
+      "environment": "内网联调",
+      "release": "0.1.0-20261105-0e074f29",
+      "source_revision": "a0a3f52e3ac4",
+      "tools": 7,
+      "instance_id": "714e7a93-2670-4e27-b729-32834a5e0dee",
+      "authenticated_mcp": true,
+      "cache_page_current": true
+    },
+    {
+      "environment": "三区研发",
+      "release": "0.1.0-20261105-0e074f29",
+      "source_revision": "a0a3f52e3ac4",
+      "tools": 57,
+      "instance_id": "0c266ac6-bf86-4137-ab7c-0e283331ab1f",
+      "authenticated_mcp": true,
+      "cache_page_current": true
+    }
+  ]
+}

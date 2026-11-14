@@ -54,12 +54,12 @@ class ToolProfileTests(unittest.TestCase):
             self.assertNotIn('query_source_series',names)
             self.assertNotIn('query_source_statistics',names)
 
-    def test_enabled_bus_keeps_database_contracts(self):
+    def test_enabled_bus_publishes_without_database_backend(self):
         with tempfile.TemporaryDirectory() as d:
             gateway=self.gateway(Path(d),measurement={'mode':'dubbo_diagnostic'})
             names=self.names(gateway)
-            self.assertNotIn('discover_measurement_services',names)
-            self.assertNotIn('query_measurement_history',names)
+            self.assertIn('discover_measurement_services',names)
+            self.assertIn('query_measurement_history',names)
             self.assertNotIn('execute_readonly_sql',names)
     def test_metadata_only_publishes_observation_contracts_but_marks_unconfigured(self):
         with tempfile.TemporaryDirectory() as d:
@@ -79,11 +79,12 @@ class ToolProfileTests(unittest.TestCase):
             self.assertEqual(services['operation']['implementation'],'metadata_only')
     def test_local_timeseries_keeps_generic_dataset_tools(self):
         with tempfile.TemporaryDirectory() as d:
-            gateway=self.gateway(Path(d),datasets=[{'id':'x','backend':'local','path':'unused.json','object_name':'网','indicator':'负荷'}])
+            gateway=self.gateway(Path(d),datasets=[{'id':'x','backend':'local','path':'unused.json','object_name':'网','indicator':'负荷'}],
+                toolset_sources=['python:data_gateway.grid_toolsets:load'] + [str(Path(__import__('data_gateway').__file__).parent / 'assets/toolsets/examples' / (name+'.json')) for name in ('catalog','series','snapshot')])
             names=self.names(gateway)
-            self.assertNotIn('get_operation_series',names)
-            self.assertNotIn('get_operation_statistics',names)
-            self.assertNotIn('find_operation_data',names)
+            self.assertIn('get_operation_series',names)
+            self.assertIn('get_operation_statistics',names)
+            self.assertIn('find_operation_data',names)
             self.assertNotIn('discover_measurement_services',names)
 
     def test_dameng_capability_discovery_does_not_require_a_live_connection(self):

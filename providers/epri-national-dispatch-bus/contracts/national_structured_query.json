@@ -1,0 +1,993 @@
+{
+  "contract_version": 1,
+  "id": "national_structured_query",
+  "registration_id": "national.national_structured_query",
+  "title": "结构化查询与任务",
+  "description": "国调真实在线源的独立只读查询与执行状态；不使用内网数据补齐。",
+  "provider": "国调总线 · 电科院",
+  "version": "1.2",
+  "enabled": true,
+  "metadata": {
+    "provider_id": "epri-national-dispatch-bus",
+    "owner": {
+      "team": "电科院"
+    },
+    "self_description": {
+      "version": "provider-description/1",
+      "purpose": "国调电网运行数据业务地图：先了解供需负荷、发电构成、安全裕度、设备状态、气象灾害，再沿实际源目录定位对象、指标、数据源与快速取数路径。不是工具名清单，索引/适配未完整不定义源数据边界。",
+      "runtime_rules": {
+        "identity": "data_source_id是国调业务数据源原编码，来自准确对象/指标的实际记录键候选或已成功RPC绑定；记录键候选不证明正式RPC及整窗数值覆盖。provider_id、连接标签national-sg、source_fingerprint和对象编码不能冒充数据源。多个实际来源分别列出，不擅自选第一个或混算。",
+        "time": "用户时间默认按业务要求明确北京时间，传带时区且分钟对齐的[start,end)。保持用户时间和采样，不擅自改日期、放宽条件或把长任务缩为样本。 原始量测dataType=0；sample_minutes=60为原始采样，整点覆盖需核对实际源时间轴，不等于小时均值。默认文件交付保留原始点；显式source_kind=hourly_mean可从已完成亚小时采样任务独立计算小时有效样本算术均值，披露输入步长、有效/未知/无效点数及不完整桶，空桶不补零。",
+        "empty": "空结果只表示该准确参数下返回0点。succeeded仅表示执行结束；coverage unknown不等于完整无数据。出现空结果及绑定缺口须停止并报告，不反复改参数重试。",
+        "history": "未验收的历史宽表不得自动回退；V00…V59分钟偏移、CREATE_TIME锚点、DATASOURCE_ID、单位及与量测原始版本的等价性须有契约及实数核对。表定义不是覆盖证据。",
+        "quality": "time为记录时间，collectTime另列；isNull=1为SDK数值存在，工程质量未知。单位未知不猜MW，功率样本sum不是电量。",
+        "authorization": "组织模型暂未授权，不透明使用内网组织关系或设备名单替代；不混用内网引用和数据。",
+        "retry": "失败报告具体阶段及已完成范围；源请求预算不自动扩大，失败显式retry_failed；不承诺取消源端正在运行的请求。",
+        "entrypoints": "capabilities=discover_national_bus；measurements=discover_national_measurements；objects=query_national_model_records；definitions=search_national_directory",
+        "object_models": "{\"电网\":{\"domain\":\"container\",\"table\":\"SG_CON_PWRGRID_B\",\"columns\":[\"ID\",\"NAME\"],\"name_field\":\"NAME\",\"method\":\"PwrgridConMeasure\"},\"电厂\":{\"domain\":\"container\",\"table\":\"SG_CON_PLANT_B\",\"columns\":[\"ID\",\"NAME\"],\"name_field\":\"NAME\",\"method\":\"PlantConMeasure\"},\"发电机\":{\"domain\":\"generation\",\"table\":\"SG_DEV_GENERATOR_B\",\"columns\":[\"ID\",\"NAME\",\"ST_ID\"],\"name_field\":\"NAME\",\"station_field\":\"ST_ID\",\"method\":\"GeneratorDevMeasure\",\"disambiguation\":\"先按厂站名称查SG_CON_PLANT_B获得厂站原ID，再以ST_ID和NAME共同定位机组。\"}}",
+        "business_step_1": "用户给出对象名称、指标和时间后，按下面模型映射调用query_national_model_records，filters为源字段等值条件，取codes[].ID原编码。不要把显示名称填进编码参数。重名须结合厂站消歧，不能选第一条。",
+        "business_step_2": "用search_national_directory(kind=metrics,table=对象基础表,query=业务指标名)查适用指标。query支持NAME_CHN或MEAS_ID，没匹配时有界列出同表指标再按DESCR解释，不跨对象类型套码。",
+        "business_step_3": "得到method、object_ids、metric_id后，调用discover_national_measurements，并附原start_time/end_time/sample_minutes与lookup_source=true，有界从总线实际记录发现候选数据源，不依赖先有成功缓存。candidate_bindings是记录键证据，verified_bindings是既有成功RPC证据，两者都不保证原窗覆盖。多个候选需明确来源；字段/表/扫描未确认时报告具体缺项，不猜编码或换日期。",
+        "business_step_4": "唯一且未截断的数据源候选可按next_actions调用prepare_national_measurement_query，再fetch_national_measurements(background=true)，get_national_measurement_query看实际进度、覆盖和计数，read_national_measurements读前10点。候选键的正式RPC仍须本次取数验收；参数/源错误/空结果分别报告。已有准确引用可复用，不强制重查目录。",
+        "business_step_5": "回答实际点数使用任务point_count，均值极值用完整任务aggregates；展示前10点不等于只取或只统计10点。续读用next_cursor，不重新取源。",
+        "catalog_acceleration": "目录与模型先用完整且在有效期的本地索引或原条件的正查询页缓存；未建/未完整/过期/零命中自动核对总线。源失败是未能确认，不得解释为没有记录。read_from、cache_checked_at、max_age_seconds说明读取路径和新鲜度；目录核对时间不等于量测时间，索引不是源业务授权或事务快照。",
+        "query_budgets": "结构化查询准备结果包含execution_policy：目录默认10秒、普通模型明细30秒、历史明细和普通聚合60秒、历史大表聚合120秒；实例可在有界范围配置。计划同时限制累计源执行时间与源调用次数。recommended_execution=background时用advance_national_query(background=true)启动一次，然后get_national_query只查进度，read_national_result只读已存页。失败/进程中断结果未知须显式retry_failed，不自动重发；取消不保证远端SQL已终止。",
+        "historical_rows": "历史量测宽表、气象和台风路径的ID通常只是对象/序列编码，不是唯一观测键。同ID多个时刻/指标/路径点必须保留，不能去重丢行。row_identity_unverified表示未核实唯一行键/跨页稳定性，不表示源不可用；本工具会按页位置保留全部返回行。宽表V列分钟槽位、有效值、单位及与正式量测接口的等价性未核实，不擅自折算或断言覆盖。",
+        "failure_evidence": "明确区分参数拒绝、网关解析/持久化错误、源端错误、成功空结果和未执行查询。aggregate_columns_must_match_group_by、source_fields_not_declared属于构造问题，不能解释为环境无数据；只查目录的表不得写成业务读取失败。只有同一准确条件的真实源响应才能支持本次取数结论，不能把多次同类网关失败外推为所有业务表不可读。",
+        "data_origin": "本提供方声明live_production，走国调总线SDK；网关实例遗留的达梦/历史默认配置不描述本提供方。在线生产来源不等于每个时段有数据或值实时，实际覆盖以源响应为准。",
+        "source_paging": "源分页page_size与本地结果读取limit不同。窄列完整取数默认源页200，查看前5/10行使用read_national_result.limit；有界探查可把max_source_calls设1，不要用5/10源小页启动后台全年扫描。首批结果会估算总源调用及响应体成本；异常低效计划暂停、保留已存页，next_actions建议按相同来源/字段/范围重新准备适当源页，不自动变更在途页大小或业务条件。统计优先评估源聚合，别名用大写标识符。",
+        "sql_time_types": "SQL时间列的比较值按源字段类型/契约构造；T/D/DATE/TIMESTAMP列不直接接受Unix毫秒数字，原始量测RPC的毫秒单位不是SQL字面量单位。先查fields，source_time_requires_date_literal和invalid_aggregate_alias是参数构造问题，不是源不可用；不通过删除时间条件或换日期掩盖错误。",
+        "load_navigation": "电网运行负荷、行业负荷、负荷对象模型是不同业务口径。行业负荷某日为空不能推断电网运行负荷无数据；对象模型查询不是量测可用性检验。区域问题先定位电网对象，在该表查实际适用量测指标/定义和数据源绑定，优先验证原始量测路径；发受有功不能未经口径依据直接改名为负荷。只有目录定义或未执行取数的维度不得标成已证实硬缺口。",
+        "business_entry": "常用业务先调用discover_national_bus(business_goal=指标名,object_type=对象类型,object_name=用户名称,start_time/end_time=原窗口,business_scope=明确口径)，由provider用当前国调目录解析实际指标和对象，读取business_resolution及有条件next_actions。无business_goal是零源发现。已有准确引用可复用，不强制重新发现。适用同表所有已登记指标，不限示例指标。",
+        "business_scope": "电网运行指标须区分对象层级、调度/全社会/含低压分布式口径及实绩/预测/计划/调控。区域负荷分析的发受有功候选须披露源原名及选用口径；发电有功、行业负荷、负荷管理/需求响应、厂站负荷不是可互换序列。指标编码必须同时保留适用对象类型、TABLE_NAME_ENG、OBJ_ID/GEN_TYPE等上下文。 business_scope=全口径优先时仅选当前对象表唯一的全口径发受指标；缺失、同名多指标或目录未完整时停止并报告，不自动回退调度口径，不证明全社会终端用电。",
+        "conditional_navigation": "借鉴内网provider的导航约定：next_actions是候选，不是固定待办。applicable_when说明条件，addresses_missing_inputs说明补什么证据，alternative_group相同是替代路线。缺项不等于源无数据；目录未完整、未绑定、索引缺失或过期应核对源，不要求先全量索引。不从第一个同名对象、指标或数据源中擅自选一条。",
+        "weather_navigation": "气象先区分电网/城市/站点及实况/预测、瞬时/时段平均/累计。电网实况SG_CON_PWRGRID_H_WEATHERLIVE_年含ID/DATE_TIME/DATASOURCE_ID/TEMPERATURE/RAIN；城市实况SG_COM_WEATHERSTATION_H_CITY_LIVE_年含CITY_CODE/TIME_TYPE/AVGTMP/HIGH_TEMPERATURE/LOW_TEMPERATURE/RAIN；站点实况SG_COM_WEATHERSTATION_H_LIVE_年含ID/TEMPERATURE/RAIN/LAST_3H_RAIN。以上表族和字段来自国调目录，具体年表仍核对目录/源；城市小时宽表空不证明其他实况无数据。雨量累计时段、空间代表性、单位未确认前，不做降水累计、区域气候判定或负荷相关性结论。",
+        "indicator_system": "以下主题为网关组织的业务导航，非已核实的国调总线正式主分类：运行状态、供需负荷、发电构成、安全裕度、气象灾害。实际指标以源MEAS_ID/NAME_CHN/DESCR及TABLE_NAME_ENG/OBJ_ID/GEN_TYPE/MEAS_TYPE等上下文定位，未知编码含义不擅自扩写。CATEGORY仅是源对象类型目录的属性，不是业务指标主分类。单位、质量、实绩/预测/计划/调控及不同业务口径均须独立核实。",
+        "evidence_stages": "分开报告目录定义已登记、对象/指标键已定位、数值已取得、时间/空间覆盖、单位/质量契约、完整计算已完成。未知或当前接口空不能泛化为整类指标硬缺口。未完成索引只是网关加速状态，不是服务总线数据边界。",
+        "business_indicator_families": "[{\"name\":\"电网运行状态\",\"distinctions\":[\"有功/无功\",\"频率/电压\",\"对象与适用指标\"],\"resolution\":\"current_source_directory; no invented metric IDs\"},{\"name\":\"供需与负荷\",\"distinctions\":[\"发电/受电/发受\",\"调度/全社会/含低压分布式\",\"行业/区域/厂站\",\"实绩/预测/计划/调控\"],\"resolution\":\"current_source_directory; no invented metric IDs\"},{\"name\":\"发电构成\",\"distinctions\":[\"火/水/核/风/光/储\",\"全口径/调度口径\",\"功率/电量\"],\"resolution\":\"current_source_directory; no invented metric IDs\"},{\"name\":\"安全裕度\",\"distinctions\":[\"旋转备用/可调出力\",\"检修/非停/受阻\",\"容量/功率/比率\"],\"resolution\":\"current_source_directory; no invented metric IDs\"},{\"name\":\"气象与灾害\",\"distinctions\":[\"实况/预测\",\"电网/城市/站点\",\"温度/湿度/降水/风/台风\",\"瞬时/时段/累计\"],\"resolution\":\"current_source_directory; no invented metric IDs\"}]",
+        "map_entry": "discover_national_bus返回结构化business_map：业务区域、对象类型（测谁）与指标（测什么）的关系、源目录依据、按条件选择的取数路径、参数来源和证据关口。先看地图再选路线；需要业务解析时给business_goal等目标参数。",
+        "index_scope": "四类字典（表/对象类型/字段/指标）的完整索引用于目录导航；具体对象名录另管。默认仅电网等小型高频名录自动全量同步，大型设备名录按条件直查与短期正查询页缓存。model_sync_tables明确自动全量名录，显式维护可另选；这不限制源查询、授权或数据可见范围。对象索引只含定位字段，不加速量测曲线/业务聚合；任务结果存储又是另一类，不能与全量业务数据复制混淆。",
+        "bus_call_observation": "每次工具返回provenance.service_bus_calls说明本次工具实际触发的SDK桥接尝试；attempt_count计尝试，response_count计收到桥接响应，bus_declared_error_count区分业务拒绝，transport_error_count区分连接/超时；次数不证明数据库执行。details最多保留最近10次，含服务/方法/表、用途、分页、响应码、返回记录数、耗时、request_id/span_id。耗时含桥接/网络等待，不是数据库纯SQL时间；记录数为源包解析前/归一化前口径，不替代任务point_count或已存行数。后台任务data.service_bus_calls为累计业务取数，不含准备期目录读取；与本次调用重叠，不能相加。读取结果/查进度本次为0，不重新取源；旧任务缺少历史明细时history_complete=false，不补造耗时或响应。原始SQL、凭据和业务值不放入调用摘要。"
+      }
+    },
+    "data_environment": "live_production",
+    "task_contract": {
+      "version": 1,
+      "result_path": "data.task",
+      "returned_by": [
+        "prepare_national_query",
+        "advance_national_query",
+        "get_national_query",
+        "read_national_result",
+        "cancel_national_query"
+      ],
+      "schema": {
+        "$defs": {
+          "TaskProgress": {
+            "additionalProperties": false,
+            "properties": {
+              "completed": {
+                "minimum": 0,
+                "title": "Completed",
+                "type": "integer"
+              },
+              "total": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Total"
+              },
+              "unit": {
+                "enum": [
+                  "rows",
+                  "tasks",
+                  "pages",
+                  "shards"
+                ],
+                "title": "Unit",
+                "type": "string"
+              }
+            },
+            "required": [
+              "completed",
+              "unit"
+            ],
+            "title": "TaskProgress",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "contract_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Contract Version",
+            "type": "integer"
+          },
+          "task_ref": {
+            "minLength": 1,
+            "title": "Task Ref",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "export",
+              "delivery",
+              "measurement_query",
+              "record_query"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "interrupted",
+              "cancelled",
+              "failed",
+              "succeeded",
+              "unavailable",
+              "paused",
+              "budget_exhausted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/$defs/TaskProgress"
+          },
+          "execution_complete": {
+            "title": "Execution Complete",
+            "type": "boolean"
+          },
+          "terminal": {
+            "title": "Terminal",
+            "type": "boolean"
+          },
+          "recovery": {
+            "enum": [
+              "advance",
+              "explicit_retry",
+              "new_task",
+              "none"
+            ],
+            "title": "Recovery",
+            "type": "string"
+          },
+          "delivery_availability": {
+            "enum": [
+              "pending",
+              "available",
+              "unavailable",
+              "partial"
+            ],
+            "title": "Delivery Availability",
+            "type": "string"
+          },
+          "cancellation_scope": {
+            "const": "future_steps_only",
+            "default": "future_steps_only",
+            "title": "Cancellation Scope",
+            "type": "string"
+          },
+          "remote_cancellation_confirmed": {
+            "const": false,
+            "default": false,
+            "title": "Remote Cancellation Confirmed",
+            "type": "boolean"
+          },
+          "completion_scope": {
+            "const": "execution_only_not_business_coverage",
+            "default": "execution_only_not_business_coverage",
+            "title": "Completion Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_ref",
+          "kind",
+          "state",
+          "progress",
+          "execution_complete",
+          "terminal",
+          "recovery",
+          "delivery_availability"
+        ],
+        "title": "TaskStatus",
+        "type": "object"
+      }
+    }
+  },
+  "implementation": {
+    "factory": "epri_national_dispatch_bus.implementation:load"
+  },
+  "tools": [
+    {
+      "id": "prepare_national_query",
+      "name": "prepare_national_query",
+      "description": "准备国调结构化明细或源端聚合任务。先读取所需字段定义；不读业务记录。filters每项field/op/value，op支持eq/ne/gt/gte/lt/lte/like/in。聚合时columns等于group_by，aggregates每项function/column/alias，function=count/sum/avg/min/max；count可用*。显式时间字段条件用于跨年范围，源扫描成本未知，LIMIT不保证成本。源端返回才证明本次聚合可用，样本sum不当电量。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "table": {
+            "title": "Table",
+            "type": "string",
+            "description": "search_national_directory(kind=tables)返回的原TABLE_NAME_ENG，大小写及年份保持源定义；基础对象表与历史量测/气象年表用途不同。"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array",
+            "description": "从该表fields取得的实际字段名，不填中文显示名。只选任务需要字段；历史宽表V槽位与单位未核实不自动转时序。"
+          },
+          "filters": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Filters",
+            "description": "结构化查询条件列表，每项field/op/value；op=eq/ne/gt/gte/lt/lte/like/in，字段来自本表定义。T/D时间列使用源支持日期时间字面量，不能填量测RPC的Unix毫秒。"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "enum": [
+                  "container",
+                  "generation",
+                  "transformation",
+                  "transmission",
+                  "dc",
+                  "distribution"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Domain",
+            "description": "对象模型访问域：container=电网厂站容器、generation=发电设备、transformation=变电、transmission=输电、dc=直流、distribution=配电；按对象表和已核实路由选择，不猜服务。"
+          },
+          "group_by": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Group By",
+            "description": "源端分组字段名列表，须来自本表；聚合时columns必须与group_by一致。不分组全表聚合用空列表，预算仍按实际源扫描评估。"
+          },
+          "aggregates": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Aggregates",
+            "description": "源端聚合列表，每项function/column/alias；function=count/sum/avg/min/max，count可用*；alias用大写标识符如ROW_COUNT。聚合必须核对单位和完整范围，功率样本sum不是电量。"
+          },
+          "page_size": {
+            "default": 200,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer",
+            "description": "单次源返回行数上限1–200。完整窄列取数通常200；不是用户展示条数，查看前10行用结果read.limit，不启动小页全年扫描。"
+          },
+          "max_source_calls": {
+            "default": 1000,
+            "maximum": 10000,
+            "minimum": 1,
+            "title": "Max Source Calls",
+            "type": "integer",
+            "description": "该业务取数任务累计源调用上限；prepare所做目录校验另计。按计划分片/分页估算，不自动扩大预算或缩短用户范围。"
+          }
+        },
+        "required": [
+          "table",
+          "columns"
+        ],
+        "title": "prepare_national_queryArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:prepare_national_query"
+      },
+      "selection": {
+        "level": "provider_fallback",
+        "fallback_order": 1
+      },
+      "contract": {
+        "usage": {
+          "purpose": "准备国调结构化明细或源端聚合任务。先读取所需字段定义；不读业务记录。filters每项field/op/value，op支持eq/ne/gt/gte/lt/lte/like/in。聚合时columns等于group_by，aggregates每项function/column/alias，function=count/sum/avg/min/max；count可用*。显式时间字段条件用于跨年范围，源扫描成本未知，LIMIT不保证成本。源端返回才证明本次聚合可用，样本sum不当电量。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "source_scope": "national_dispatch_only"
+        }
+      }
+    },
+    {
+      "id": "advance_national_query",
+      "name": "advance_national_query",
+      "description": "推进国调持久查询。同步最多8页/30秒；按计划execution_policy区分目录10秒、模型30秒、聚合或历史明细60秒、历史聚合120秒。长查询用background=true启动后台并立即返回，后台按累计时间及源调用预算推进；get_national_query查看进度，read_national_result只读已存结果。失败必须显式retry_failed，不自动重试。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string",
+            "description": "对应prepare工具返回的任务引用。结构化任务和量测任务各用自己的get/read/advance或fetch/cancel工具，不跨任务类型混用。"
+          },
+          "max_pages": {
+            "default": 1,
+            "maximum": 8,
+            "minimum": 1,
+            "title": "Max Pages",
+            "type": "integer",
+            "description": "本次同步推进最多源页数1–8，并受30秒同步预算及任务累计预算约束；长查询可用background。"
+          },
+          "retry_failed": {
+            "default": false,
+            "title": "Retry Failed",
+            "type": "boolean",
+            "description": "默认false；只有已核查失败原因、明确允许重试原任务时设true，不盲目重复超时或结果未知的源调用。"
+          },
+          "background": {
+            "default": false,
+            "title": "Background",
+            "type": "boolean",
+            "description": "默认false；true由网关后台按原计划/累计预算持续推进，立即返回。随后get看进度、read读已保存结果，不反复启动。"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "advance_national_queryArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:advance_national_query"
+      },
+      "selection": {
+        "level": "provider_fallback",
+        "fallback_order": 1
+      },
+      "contract": {
+        "usage": {
+          "purpose": "推进国调持久查询。同步最多8页/30秒；按计划execution_policy区分目录10秒、模型30秒、聚合或历史明细60秒、历史聚合120秒。长查询用background=true启动后台并立即返回，后台按累计时间及源调用预算推进；get_national_query查看进度，read_national_result只读已存结果。失败必须显式retry_failed，不自动重试。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "source_scope": "national_dispatch_only"
+        }
+      }
+    },
+    {
+      "id": "get_national_query",
+      "name": "get_national_query",
+      "description": "读取国调查询计划、进度、源调用数及失败原因；只查本地任务，不触发源请求。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string",
+            "description": "对应prepare工具返回的任务引用。结构化任务和量测任务各用自己的get/read/advance或fetch/cancel工具，不跨任务类型混用。"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "get_national_queryArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:get_national_query"
+      },
+      "selection": {
+        "level": "provider_fallback",
+        "fallback_order": 1
+      },
+      "contract": {
+        "usage": {
+          "purpose": "读取国调查询计划、进度、源调用数及失败原因；只查本地任务，不触发源请求。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "source_scope": "national_dispatch_only"
+        }
+      }
+    },
+    {
+      "id": "read_national_result",
+      "name": "read_national_result",
+      "description": "按本任务游标读取国调结果及原编码。遵循next_cursor，保留partial和state；不混用内网引用，不重新取源。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string",
+            "description": "对应prepare工具返回的任务引用。结构化任务和量测任务各用自己的get/read/advance或fetch/cancel工具，不跨任务类型混用。"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cursor",
+            "description": "该任务上次read返回的next_cursor，不透明字符串；首次不传。保持同job_id续读，不自行构造，不用于源page_index。"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer",
+            "description": "本次读取的展示记录上限，范围以schema为准；本地结果读取不再取源。目录limit是当次目录页大小，不是总体统计范围。"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "read_national_resultArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:read_national_result"
+      },
+      "selection": {
+        "level": "provider_fallback",
+        "fallback_order": 1
+      },
+      "contract": {
+        "usage": {
+          "purpose": "按本任务游标读取国调结果及原编码。遵循next_cursor，保留partial和state；不混用内网引用，不重新取源。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "source_scope": "national_dispatch_only"
+        }
+      }
+    },
+    {
+      "id": "cancel_national_query",
+      "name": "cancel_national_query",
+      "description": "取消国调任务后续推进，保留已提交结果；不声称已取消源端运行中的SQL或RPC。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string",
+            "description": "对应prepare工具返回的任务引用。结构化任务和量测任务各用自己的get/read/advance或fetch/cancel工具，不跨任务类型混用。"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "cancel_national_queryArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:cancel_national_query"
+      },
+      "selection": {
+        "level": "provider_fallback",
+        "fallback_order": 1
+      },
+      "contract": {
+        "usage": {
+          "purpose": "取消国调任务后续推进，保留已提交结果；不声称已取消源端运行中的SQL或RPC。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "source_scope": "national_dispatch_only"
+        }
+      }
+    }
+  ]
+}

@@ -83,9 +83,10 @@ def transport_handler(binding, item, connections):
     async def call_mcp(**arguments):
         from .diagnostics import current_trace
         from .mcp_session_pool import POOL
+        from .connection_secrets import lookup
         headers = {}
         for name, variable in header_env.items():
-            value = os.environ.get(variable)
+            value = lookup(variable)
             if not value:
                 raise ToolError('MCP connection credential is not configured')
             headers[name] = value

@@ -73,14 +73,16 @@ class ContractPublicationTests(unittest.TestCase):
         self._assert_change_then_restore(
             lambda: setattr(tool, 'selection', {'level': 'provider_fallback', 'fallback_order': 9}),
             lambda: setattr(tool, 'selection', {}))
-        from data_gateway.gateway_contracts import PROVIDER_RELATIONS
         current = read_contract_updated_at()
-        original_relation = dict(PROVIDER_RELATIONS['grid-default'])
-        PROVIDER_RELATIONS['grid-default'] = {**original_relation, 'role': '扩展'}
+        provider_tools = [t for t in self.runtime.tools.values() if (t.provider_metadata or {}).get('provider_id') == 'grid-default']
+        original_relations = [(t, dict(t.provider_metadata)) for t in provider_tools]
+        for t, metadata in original_relations:
+            t.provider_metadata = {**metadata, 'role': '扩展'}
         try:
             moved = self.publish()
         finally:
-            PROVIDER_RELATIONS['grid-default'] = original_relation
+            for t, metadata in original_relations:
+                t.provider_metadata = metadata
         self.assertNotEqual(moved, current)
         restored = self.publish()
         self.assertNotEqual(restored, moved)
@@ -121,7 +123,7 @@ class ContractPublicationTests(unittest.TestCase):
                 response = await self.server.call_tool('check_gateway_contract', {})
             self.assertFalse(response.isError)
             data = response.structuredContent['data']
-            self.assertEqual(set(data), {'instance_id', 'contract_updated_at'})
+            self.assertEqual(set(data), {'instance_id', 'contract_updated_at', 'mcp_services_revision'})
             self.assertEqual(data['contract_updated_at'], read_contract_updated_at())
             self.assertNotEqual(data['contract_updated_at'], response.structuredContent['provenance']['queried_at'])
             self.assertTrue(response.structuredContent['provenance']['request_id'])
@@ -129,6 +131,7 @@ class ContractPublicationTests(unittest.TestCase):
             full = (await self.server.call_tool('describe_gateway_contract', {})).structuredContent['data']
             sliced = (await self.server.call_tool('describe_gateway_contract', {'tool_name': 'discover_region_scopes'})).structuredContent['data']
             self.assertEqual(discovery['contract_updated_at'], data['contract_updated_at'])
+            self.assertEqual(discovery['mcp_services_revision'], data['mcp_services_revision'])
             self.assertEqual(full['contract_updated_at'], data['contract_updated_at'])
             self.assertNotIn('contract_updated_at', discovery['instance'])
             self.assertNotIn('contract_updated_at', sliced)

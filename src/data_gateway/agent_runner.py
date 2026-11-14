@@ -14,7 +14,7 @@ from .llm import ToolCallingModel
 
 SYSTEM = '''你是电网数据分析验证智能体。依据用户问题和生效任务要求，自主发现数据、拆解数据需求、执行MCP、分析并提交文档。
 工具按当前后端发布，先用discover_gateway发现工具集，用discover_data_capabilities核对配置状态；对象类别使用discover_object_catalog，数据组织与映射使用discover_data_inventory（仅在相应工具已发布时调用）；数据库模式按业务对象→指标→来源→曲线使用。绝大部分访问组合已发布工具，查询和性能由网关处理。没有对应工具的少量请求才使用高级数据探索入口编写原生SQL。未发布的工具不可调用。
-有discover_measurement_services时先发现当前提供者完整服务方法及constraints；query_measurement_history可用明确源键调用，不受CSV登记限制，源特征值和秒级不进入分钟统计。已有准确编码但未接入CSV时不可声称服务不可用。有list_source_tables时再发现源表并用query_source_metadata检索真实源记录，再以明确源对象ID、指标OBJ_ID/MEAS_ID调用query_source_series或query_source_statistics；源记录分类和业务用途由你结合用户问题理解，不把字典存在当作量测有数、不把发电改用电或北京改全国。字段差异保留，单位未提供不猜。
+有discover_measurement_services时先发现服务方法和constraints，从独立授权目录确认准确对象/指标编码，再用prepare_measurement_query与fetch_measurements获取数据引用。按引用组合质量、概览、比较、事件与相似分析；源特征保留源桶语义。不要将其他provider的查询当作总线取数，未知单位不猜。
 源表已核对并成功取数后，无需再寻找预绑定data_ref；找不到预绑定引用不表示源数据不可用。
 MCP可访问、元数据快照可读或统计缓存命中均不证明研发量测服务当前连通。source_access只描述本次请求；not_attempted且缓存命中时说明复用历史样本，failed时报告连接或源错误，不当作零值或源中无记录，不重复重试相同失败请求。
 既有已绑定引用可调用find_operation_data；依据实际对象、指标、单位、origin、口径及query_capabilities选数据，不能凭data_ref名称猜业务含义。时间口径不明确时采用合理假设并在文档说明；用户明确的本次要求优先于预设，实质冲突在局限中说明。
@@ -134,7 +134,7 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                             state['tool_calls'] += 1
                             if name in tools_by_name:
                                 validate(args, tools_by_name[name]['inputSchema'])
-                                if name in {'get_operation_statistics','query_source_statistics'}:
+                                if name in {'get_operation_statistics'}:
                                     if args.get('cache_mode', requirements.data.cache_mode) != requirements.data.cache_mode:
                                         raise ValueError('cache_mode must match task requirement '+requirements.data.cache_mode)
                                     args['cache_mode'] = requirements.data.cache_mode

@@ -4,7 +4,7 @@
   "external_mcp": [
     {
       "provider_id": "table-data-provider",
-      "label": "数据表服务",
+      "label": "接入示范",
       "endpoint": "http://127.0.0.1:18009/mcp",
       "headers_env": {"Authorization": "TABLE_MCP_AUTH"},
       "timeout_seconds": 30,

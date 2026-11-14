@@ -1,0 +1,21 @@
+{
+  "scope": "Offline provider-scoped HTTP bearer authorization on existing gateway",
+  "status": "passed",
+  "checks": {
+    "provider_access": 5,
+    "toolset_management": 4,
+    "gateway_contracts": 10,
+    "contract_publication": 7,
+    "installed_wheel_provider_access": 5
+  },
+  "coverage": [
+    "request-local discovery and call authorization",
+    "restricted contract and resource reads",
+    "concurrent scope isolation and unknown provider denial",
+    "unchanged full reader and management access",
+    "invalid/missing configuration fails closed"
+  ],
+  "deployment": "not deployed; no intranet access; existing connection files unchanged",
+  "build": "offline wheel and sdist passed",
+  "test_isolation": "Temporary state directory retained for entire request lifetime; wheel tests run outside repository"
+}

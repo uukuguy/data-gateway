@@ -8,8 +8,8 @@ from .gateway_semantics import VERSION, CONCEPTS, BINDINGS, ERROR_RECOVERY, conc
 
 SCHEMAS = {'object-ref':'identity','metric-ref':'measurements','route-ref':'plans',
            'structured-query':'tables','electrical-view-v1':'models','electrical-view-v2':'models'}
-STRUCTURED_QUERY_TOOLS = frozenset({'prepare_data_query', 'execute_data_query'})
-NATIVE_SQL_TOOLS = frozenset({'prepare_readonly_sql', 'execute_readonly_sql'})
+STRUCTURED_QUERY_TOOLS = frozenset({'prepare_data_query', 'execute_data_query','prepare_bus_query','execute_bus_query'})
+NATIVE_SQL_TOOLS = frozenset({'prepare_readonly_sql', 'execute_readonly_sql','prepare_bus_readonly_sql','execute_bus_readonly_sql'})
 GLOBAL_TOOLS = frozenset({
     'discover_data_inventory', 'describe_data_table', 'describe_source_table',
     'profile_data_table', 'search_data_catalog', 'check_data_relation',
@@ -19,18 +19,16 @@ TOOL_LEVELS = (
     {'id': 'gateway', 'title': '网关级', 'order': 0,
      'use': '发现本实例、读取契约。不取业务数据。'},
     {'id': 'business', 'title': '业务工具', 'order': 1,
-     'use': '表达业务结果时优先使用。查询由该提供方编写并优化。'},
+     'use': '常见业务的快捷入口，保留业务口径；执行成本仍需核验。'},
     {'id': 'provider_global', 'title': '全局工具', 'order': 2,
      'use': '该提供方跨业务的正常入口，用来定位对象、表、字段或服务。'},
     {'id': 'provider_fallback', 'title': '补充入口', 'order': 3,
-     'use': '业务工具和全局工具都表达不了时才使用。顺序由提供方声明。'},
+     'use': '结构化与高级探索入口，按任务表达、证据及执行成本选择，先准备再执行。'},
 )
 LEVEL_PREFERENCE = ('business', 'provider_global', 'provider_fallback')
 # One instance has one 主提供方. Every other admitted provider is marked 扩展.
-PROVIDER_RELATIONS = {
-    'grid-default': {'role': '主', 'coexistence': 'epri', 'access': 'database'},
-    'epri-service-bus': {'role': '扩展', 'coexistence': 'epri', 'access': 'service_bus', 'same_data': False},
-}
+PROVIDER_RELATIONS = {}  # Relations are declared by each registration.
+
 
 
 def selection_for(name, *, provider_id=None, declared=None, is_gateway=False):
@@ -40,14 +38,6 @@ def selection_for(name, *, provider_id=None, declared=None, is_gateway=False):
     declared = declared or {}
     if declared.get('level') in {'business', 'provider_global', 'provider_fallback'}:
         return {'level': declared['level'], 'provider_id': provider_id, 'fallback_order': declared.get('fallback_order')}
-    if name in STRUCTURED_QUERY_TOOLS:
-        return {'level': 'provider_fallback', 'provider_id': provider_id, 'fallback_order': 1}
-    if name in NATIVE_SQL_TOOLS:
-        return {'level': 'provider_fallback', 'provider_id': provider_id, 'fallback_order': 2}
-    if name in GLOBAL_TOOLS and provider_id:
-        return {'level': 'provider_global', 'provider_id': provider_id, 'fallback_order': None}
-    if provider_id:
-        return {'level': 'business', 'provider_id': provider_id, 'fallback_order': None}
     return {'level': 'unspecified', 'provider_id': None, 'fallback_order': None}
 
 
@@ -100,7 +90,7 @@ class GatewayContracts:
                     'preference': list(LEVEL_PREFERENCE),
                     'fallback': [{'order': 1, 'level': 'provider_fallback', 'tools': sorted(STRUCTURED_QUERY_TOOLS)},
                                  {'order': 2, 'level': 'provider_fallback', 'tools': sorted(NATIVE_SQL_TOOLS)}]}],
-                'meaning': '业务工具优先。全局工具是提供方的跨业务入口。补充入口仅在二者都表达不了时使用，并按提供方声明的顺序。未标明层级的工具不套用此顺序。'},
+                'meaning': '业务工具、全局目录与自主查询协同使用；按语义、表达能力及实测成本选择，层级顺序是导航提示，不是强制调用链。'},
             'live_data_verified':False,'publication_basis':self.profile.get('publication_basis','configured_tools'),
             'tools':[{'name':n,'purpose':t.get('description','').split('。')[0],
                       'concepts':concepts_for(n),'selection':self.tool_selection(n),
@@ -109,7 +99,7 @@ class GatewayContracts:
             'schemas':[{'id':s,'contract':self.lookup(schema_ref=s)} for s,c in SCHEMAS.items() if c in self.concepts()],
             'guide':self.lookup(),'resource':'gateway://guide',
             'availability_details':{'tool':'discover_data_capabilities','arguments':{}} if 'discover_data_capabilities' in self.tools else None,
-            'composition_policy':'Read tool_levels. Use a provider\'s business tools and global tools before its declared fallback entries. Fallback order belongs to that provider. Gateway tools discover the instance. Unspecified tools are not placed in this order.'}
+            'composition_policy':'Read tool_levels and actual contracts. Business shortcuts, catalogs and autonomous queries are complementary; choose by semantics, expression and measured execution cost. Prepare expensive queries first. The level order is navigation guidance, not a forced workflow.'}
 
     def describe(self, tool_name=None, concept=None, schema_ref=None, record_type=None):
         if sum(x is not None for x in (tool_name,concept,schema_ref))>1:
@@ -147,6 +137,9 @@ class GatewayContracts:
                     expected={'execute_data_query':'prepare_data_query','execute_readonly_sql':'prepare_readonly_sql'}.get(tool_name)
                     candidates=[(n,p) for n,p in candidates if n==expected]
                 links=[{'tool':n,'output_path':p} for n,p in candidates if n in self.tools]
+                if parameter=='query_ref' and tool_name in {'execute_bus_query','execute_bus_readonly_sql'}:
+                    expected='prepare_bus_query' if tool_name=='execute_bus_query' else 'prepare_bus_readonly_sql'
+                    links=[{'tool':expected,'output_path':'data.query_ref'}] if expected in self.tools else []
                 if links:bindings[parameter]={'candidates':links,'selection':'Select evidence matching required object type, source, revision, time and task; never auto-select first candidate.'}
             schema_refs=[]
             for parameter,ref in [('object_ref','object-ref'),('metric_ref','metric-ref'),('route_ref','route-ref')]:
@@ -167,7 +160,7 @@ class GatewayContracts:
                         'semantics':'Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic.'},
                     'guidance_location':'provenance.agent_guidance; optional valid operations, not a required workflow'}
         return {'contract_version':VERSION,'contract_revision':self.revision,
-                'rules':{c:copy.deepcopy(CONCEPTS[c]) for c in ['gateway','identity','time','quality','pagination']},
+                'rules':{c:copy.deepcopy(CONCEPTS[c]) for c in ['gateway','identity','time','quality','pagination','performance']},
                 'usage':'Discover the current tool inventory, inspect relevant contracts and concepts, discover exact source identities/schema, then compose only when identity/time/unit/version constraints agree.',
                 'details':self.discover()['concepts'],
                 'response_guidance':'provenance.agent_guidance links contracts and bounded optional next_actions. Business payload data is unchanged.',
@@ -187,7 +180,7 @@ class GatewayContracts:
             for result_key,input_key in [('next_offset','offset'),('next_cursor','cursor')]:
                 if data.get(result_key) is not None and input_key in props:
                     next_args={**args,input_key:data[result_key]}
-                    for returned,expected in [('query_ref','expected_query_ref'),('scope_ref','expected_scope_ref')]:
+                    for returned,expected in [('query_ref','expected_query_ref'),('scope_ref','expected_scope_ref'),('plan_id','plan_id')]:
                         if data.get(returned) and expected in props:next_args[expected]=data[returned]
                     add(name,next_args,'next_page; preserve filters and baseline')
             if isinstance(data.get('next_action'),dict):
@@ -197,6 +190,12 @@ class GatewayContracts:
                     add(hinted,a.get('arguments',{}),'suggested_by_result')
                     if actions and data.get('poll_after_seconds'):
                         actions[-1]['not_before_seconds'] = data['poll_after_seconds']
+            if data.get('next_page') is not None and 'page_index' in props:
+                add(name,{**args,'page_index':data['next_page']},'next_source_page; preserve preparation and page_size')
+            if name in {'prepare_bus_query','prepare_bus_readonly_sql'} and data.get('query_ref'):
+                add('execute_bus_query' if name=='prepare_bus_query' else 'execute_bus_readonly_sql',{'query_ref':data['query_ref']},'execute reviewed prepared scope; inspect execution_location and budget first')
+            if name in {'execute_bus_query','execute_bus_readonly_sql'} and data.get('result_ref'):
+                add('read_measurement_result',{'result_ref':data['result_ref'],'limit':100},'read bounded saved result page without reexecuting source')
             if name=='find_business_objects':
                 for obj in data.get('objects',[])[:8]:
                     if obj.get('object_ref'):
@@ -231,6 +230,9 @@ class GatewayContracts:
                 recovery.append({'reason':code, **ERROR_RECOVERY.get(code, {
                     'retry_policy':'unknown',
                     'instruction':'Inspect the gap message and tool contract. Determine the cause before retrying; no automatic recovery is asserted.'})})
+                diagnostics=(item.get('scope') or {}).get('diagnostics')
+                if isinstance(diagnostics,dict):
+                    recovery[-1].update(diagnostics=copy.deepcopy(diagnostics),recommendations=copy.deepcopy(diagnostics.get('recommendations',[])))
             if recovery:
                 for action in [self.lookup(tool_name=name), self.lookup(concept='quality')]:
                     if action['tool'] in self.tools:

@@ -1,0 +1,23 @@
+{
+  "job_id": "053b5f54c8324c4fb3e3a04c3a2b506d",
+  "sources": {
+    "0021990100": {
+      "rows": 60,
+      "finite_selected_slots": 180,
+      "unique_anchors": 60,
+      "anchor_steps_seconds": [
+        60
+      ]
+    },
+    "0021990101": {
+      "rows": 60,
+      "finite_selected_slots": 180,
+      "unique_anchors": 60,
+      "anchor_steps_seconds": [
+        60
+      ]
+    }
+  },
+  "unit": null,
+  "slot_semantics": "source declares seconds; V slot conversion and minute RPC equivalence not certified"
+}

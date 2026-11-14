@@ -70,7 +70,10 @@
                 "type": "object"
               },
               "output_schema": {
-                "type": "object"
+                "type": [
+                  "object",
+                  "null"
+                ]
               },
               "execution": {
                 "type": "object",
@@ -109,11 +112,6 @@
               },
               "annotations": {
                 "type": "object",
-                "required": [
-                  "readOnlyHint",
-                  "destructiveHint",
-                  "openWorldHint"
-                ],
                 "properties": {
                   "readOnlyHint": {
                     "type": "boolean"
@@ -132,25 +130,62 @@
               "operation": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["id", "semantics", "result"],
+                "required": [
+                  "id",
+                  "semantics",
+                  "result"
+                ],
                 "properties": {
-                  "id": {"type": "string", "pattern": "^[a-z][a-z0-9.-]{1,64}$"},
-                  "semantics": {"type": "string", "minLength": 1},
-                  "result": {"type": "string", "minLength": 1},
-                  "payload_schema": {"type": ["string", "null"]},
-                  "page": {"type": "object"},
-                  "follow": {"type": "array"},
-                  "poll": {"type": "object"},
-                  "identity": {"type": "object"}
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9.-]{1,64}$"
+                  },
+                  "semantics": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "result": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "payload_schema": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "page": {
+                    "type": "object"
+                  },
+                  "follow": {
+                    "type": "array"
+                  },
+                  "poll": {
+                    "type": "object"
+                  },
+                  "identity": {
+                    "type": "object"
+                  }
                 }
               },
               "selection": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["level"],
+                "required": [
+                  "level"
+                ],
                 "properties": {
-                  "level": {"enum": ["business", "provider_global", "provider_fallback"]},
-                  "fallback_order": {"type": "integer", "minimum": 1}
+                  "level": {
+                    "enum": [
+                      "business",
+                      "provider_global",
+                      "provider_fallback"
+                    ]
+                  },
+                  "fallback_order": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
                 }
               },
               "contract": {
@@ -190,6 +225,26 @@
                     "items": {
                       "type": "string",
                       "minLength": 1
+                    }
+                  },
+                  "mcp_adapter": {
+                    "type": "object",
+                    "required": [
+                      "native_contract",
+                      "output_mode",
+                      "review_note"
+                    ],
+                    "properties": {
+                      "native_contract": {
+                        "type": "object"
+                      },
+                      "output_mode": {
+                        "const": "text_json_object"
+                      },
+                      "review_note": {
+                        "type": "string",
+                        "minLength": 1
+                      }
                     }
                   }
                 }
@@ -296,6 +351,178 @@
                       "minLength": 1
                     }
                   }
+                }
+              }
+            },
+            "mcp_refresh": {
+              "type": "object",
+              "required": [
+                "connection_id",
+                "classification",
+                "pending_tools"
+              ],
+              "properties": {
+                "connection_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                },
+                "classification": {
+                  "type": "object"
+                },
+                "pending_tools": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "reason"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "overrides": {
+                  "type": "object"
+                },
+                "observed": {
+                  "type": "object"
+                },
+                "retired": {
+                  "type": "boolean"
+                },
+                "unclassified": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "provider_type": {
+              "const": "mcp_service"
+            },
+            "mcp_service_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "role": {
+              "type": "string"
+            },
+            "coexistence": {
+              "type": "string"
+            },
+            "access": {
+              "type": "string"
+            },
+            "extends": {
+              "type": "string"
+            },
+            "same_data": {
+              "type": "boolean"
+            },
+            "self_description": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "purpose",
+                "runtime_rules"
+              ],
+              "properties": {
+                "version": {
+                  "const": "provider-description/1"
+                },
+                "purpose": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "runtime_rules": {
+                  "type": "object",
+                  "maxProperties": 32,
+                  "additionalProperties": {
+                    "type": "string",
+                    "maxLength": 2048
+                  }
+                }
+              }
+            },
+            "data_environment": {
+              "enum": [
+                "live_production",
+                "historical_copy",
+                "historical",
+                "synthetic",
+                "recorded_sample",
+                "unknown"
+              ]
+            },
+            "task_contract": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "result_path",
+                "returned_by",
+                "schema"
+              ],
+              "properties": {
+                "version": {
+                  "const": 1
+                },
+                "result_path": {
+                  "const": "data.task"
+                },
+                "returned_by": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "artifact_contract": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "result_path",
+                "describe_tool",
+                "read_tool",
+                "metadata_schema",
+                "chunk_schema"
+              ],
+              "properties": {
+                "version": {
+                  "const": 1
+                },
+                "result_path": {
+                  "const": "data"
+                },
+                "describe_tool": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "read_tool": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "metadata_schema": {
+                  "type": "object"
+                },
+                "chunk_schema": {
+                  "type": "object"
                 }
               }
             }

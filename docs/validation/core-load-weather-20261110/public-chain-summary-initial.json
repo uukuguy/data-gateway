@@ -1,0 +1,159 @@
+{
+  "published_tools": 19,
+  "national_tools_covered": 14,
+  "tool_call_count": 22,
+  "raw_series": [
+    {
+      "job_id": "bf45ddc3c1ce4e6c940c030df5f67084",
+      "data_source_id": "0021110000",
+      "point_count": 60,
+      "source_calls": 1
+    },
+    {
+      "job_id": "bfc6938c4b554cdeb7317ff2900718a8",
+      "data_source_id": "0021990100",
+      "point_count": 60,
+      "source_calls": 1
+    }
+  ],
+  "weather_job": "5a6320bdc44b40f08a068bebdbeb73fe",
+  "weather_stored_rows": 200,
+  "weather_state": "budget_exhausted",
+  "elapsed_seconds": 7.29,
+  "calls": [
+    {
+      "tool": "discover_national_bus",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "7e5e7ffb95ff457f89a82fd6c95bf522"
+    },
+    {
+      "tool": "search_national_directory",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "13cbe0553b4a4e8984446e2811d60f9b"
+    },
+    {
+      "tool": "query_national_model_records",
+      "status": "ok",
+      "source_requests": 1,
+      "request_id": "891cb2ab8458421187ad0c832202f26c"
+    },
+    {
+      "tool": "search_national_directory",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "043982450e6549b7921c8c3800035441"
+    },
+    {
+      "tool": "discover_national_bus",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "70cbe555a0384a319418dea3fa89507a"
+    },
+    {
+      "tool": "discover_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "7a80940f167a44ab9483538b90f177e9"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "96d7f368f43c49088e8efe75e7cfd9d4"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "9b1e5cd145cb4fcd85d0061a704bb31c"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "889895ec40be477792e26f3b1596582a"
+    },
+    {
+      "tool": "read_national_measurements",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "495051902fc145eab8dcc9a5ae5b738c"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "90b943bf5a2447b3b5d4843ad6c4a5ec"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "31b05142572b4d2798cb2f7b99563efb"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "d39b5ffc995a4ea0b4756e72a2eafae6"
+    },
+    {
+      "tool": "read_national_measurements",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "c293d583ac95478c95c5f6ad502f4450"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "e0316ed5190e43ef872276c6f7fd8bbb"
+    },
+    {
+      "tool": "cancel_national_measurement_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "b7d47585ec0140d9a6822ef360feb2aa"
+    },
+    {
+      "tool": "discover_national_bus",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "aad2a0b0c37c462ab903aab553d5b2e8"
+    },
+    {
+      "tool": "prepare_national_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "d72e5306a0cd4cae88dd9268a058425b"
+    },
+    {
+      "tool": "advance_national_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "c4d97bae77b1464ca011746fd498493d"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "4d9a6267269f4d2d9b1896ff15cb506b"
+    },
+    {
+      "tool": "read_national_result",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "a4405f5f9ff3473b97f9c1933c36694c"
+    },
+    {
+      "tool": "cancel_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ead07640878c48be9af7863b3ec1a2b6"
+    }
+  ],
+  "task_id": "validation_core_business_20261110",
+  "run_id": "validation_business_map_v1"
+}

@@ -91,6 +91,8 @@ class Diagnostics:
                  'parent_span_id': identifier(metadata.get('parent_span_id')),
                  'trace_id': identifier(metadata.get('trace_id')) or task or uuid4().hex,
                  'chain_scope': 'task_correlated' if task and run else 'gateway_only', 'tool': tool}
+        client_call = identifier(metadata.get('client_call_id') or metadata.get('call_id'))
+        if client_call:trace['client_call_id']=client_call
         token = _context.set(trace)
         sink_token = _sink.set(self)
         started = time.monotonic()

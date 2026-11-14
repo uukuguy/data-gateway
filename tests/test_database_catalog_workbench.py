@@ -26,7 +26,10 @@ class DatabaseCatalogPageTests(unittest.TestCase):
         self.assertIn('describe_data_table', text)
         self.assertIn('find_business_objects', text)
         self.assertIn('get_business_object', text)
-        self.assertNotIn('query_source_records', text)
+        self.assertIn('query_source_records', text)
+        self.assertNotIn('id="query-current-table"', text)
+        self.assertIn('query-workspace', text)
+        self.assertNotIn('不在此页查询记录', text)
         self.assertNotIn('目录维护', text)
         self.assertIn('2026年夏季窗口', text)
         nav = (ROOT / 'src/data_gateway/assets/workbench.html').read_text().split('</aside>')[0]
@@ -42,6 +45,9 @@ class DatabaseCatalogPageTests(unittest.TestCase):
         self.assertIn('id="catalog-message"', text)
         self.assertIn('总数未知', text)
         self.assertIn('没有匹配记录', text)
+        self.assertNotIn('未选择', text)
+        self.assertIn('ensureObjectType', text)
+        self.assertNotIn('name:query||null', text)
         self.assertIn('limit: 50', text)
         self.assertIn("origin==='synthetic'", text)
         self.assertIn('SYN_扩展表', text)
@@ -53,7 +59,7 @@ class DatabaseCatalogPageTests(unittest.TestCase):
         result = subprocess.run(['node', '--check', '-'], input=js, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_unselected_object_type_is_not_sent_and_failed_search_clears_rows(self):
+    def test_object_catalog_lists_grid_and_failed_search_clears_rows(self):
         script = r"""
 const fs = require('fs');
 const vm = require('vm');
@@ -67,10 +73,32 @@ const problems = [];
 function makeEl(id, dataset) {
   const el = {
     id, dataset: dataset || {}, textContent: '', innerHTML: '', hidden: false, value: '',
-    disabled: false, title: '', className: '', onclick: null, onsubmit: null, options: [], small: null,
-    setAttribute() {},
-    querySelector(selector) { return selector === 'small' ? el.small : null; },
+    disabled: false, title: '', className: '', onclick: null, onsubmit: null, oninput: null, options: [], small: null,
+    attributes: {}, children: [], parentNode: null, checked: false, type: '',
+    setAttribute(name, value) { el.attributes[name] = value; },
+    appendChild(child) { child.parentNode = el; el.children.push(child); return child; },
+    append(...nodes) { for (const node of nodes) el.appendChild(node); },
+    removeChild(child) { el.children.splice(el.children.indexOf(child), 1); return child; },
+    remove() { if (el.parentNode) el.parentNode.removeChild(el); },
+    querySelector(selector) {
+      if (selector === 'small') return el.small;
+      const name = /^\[([^\]=]+)\]$/.exec(selector);
+      if (!name) return null;
+      return [el, ...walk(el)].find(node => node.attributes && Object.prototype.hasOwnProperty.call(node.attributes, name[1])) || null;
+    },
+    querySelectorAll(selector) {
+      const nodes = walk(el);
+      if (selector === 'input' || selector === 'input:checked') {
+        return nodes.filter(node => node.type === 'checkbox' && (selector === 'input' || node.checked));
+      }
+      return [];
+    },
   };
+  Object.defineProperty(el, 'firstChild', {get() { return el.children[0] || null; }});
+  function walk(node, out = []) {
+    for (const child of node.children || []) { out.push(child); walk(child, out); }
+    return out;
+  }
   el.classList = {toggle(name, on) {
     const classes = new Set(el.className.split(/\s+/).filter(Boolean));
     if (on) classes.add(name); else classes.delete(name);
@@ -87,7 +115,7 @@ function payload(kind) {
       {table_ref: 'SG_CON_PWRGRID_B', estimated_rows: 3, business_definitions: [{EFFECT_FLAG: 'Y', TABLE_NAME_CHN: '电网'}]},
     ]}}}};
   }
-  return {response: {structuredContent: {gaps: [], data: {total: 1, objects: [
+  return {response: {structuredContent: {gaps: [], data: {total: 1, next_offset: 50, objects: [
     {name: '北京电网', object_type_label: '电网', object_ref: {object_id: '0101', object_type: 'grid'}},
   ]}}}};
 }
@@ -95,7 +123,7 @@ async function boot() {
   const calls = [];
   let failSearch = false;
   const elements = {};
-  for (const id of ['catalog-message','binding-name','binding-facts','binding-notes','catalog-total','record-detail','catalog-columns','catalog-rows','object-type-field','catalog-search','catalog-query','object-type','catalog-prev','catalog-next']) {
+  for (const id of ['catalog-message','binding-name','binding-facts','binding-notes','catalog-total','record-detail','catalog-columns','catalog-rows','object-type-field','catalog-search','catalog-query','object-type','catalog-prev','catalog-next','table-query','table-query-title','query-table-name','query-close','query-state','query-form','query-fields','query-field-search','query-fields-all','query-fields-none','query-conditions','query-add-condition','query-order','query-limit','query-run','query-result','query-prev','query-next']) {
     elements[id] = makeEl(id);
   }
   elements['object-type'].options = optionValues.map(value => ({value}));
@@ -112,6 +140,8 @@ async function boot() {
       if (selector === '[data-kind]') return kinds;
       return [];
     },
+    createElement() { return makeEl('node'); },
+    createTextNode(text) { const node = makeEl('text'); node.textContent = text; return node; },
   };
   global.fetch = async (path, options) => {
     const body = options && options.body ? JSON.parse(options.body) : null;
@@ -136,6 +166,29 @@ async function boot() {
       }
       return {ok: true, status: 200, json: async () => payload(body.tool === 'search_data_catalog' ? 'tables' : 'objects')};
     }
+    if (path === '/api/mcp/call' && body && body.tool === 'describe_data_table') {
+      return {ok: true, status: 200, json: async () => ({response: {structuredContent: {gaps: [], data: {
+        table_ref: body.arguments.table, estimated_rows: 3,
+        business_definitions: [{EFFECT_FLAG: 'Y', TABLE_NAME_CHN: '电网'}],
+        columns: [
+          {name: 'PARENT_ID', business_definitions: []},
+          {name: 'ID', business_definitions: [{PROPERTY_NAME_CHN: '编码'}]},
+          {name: 'NAME', business_definitions: [{PROPERTY_NAME_CHN: '名称'}]},
+        ],
+      }}}})};
+    }
+    if (path === '/api/mcp/call' && body && body.tool === 'get_business_object') {
+      return {ok: true, status: 200, json: async () => ({response: {structuredContent: {gaps: [], data: {object: {
+        name: '北京电网', object_type_label: '电网',
+        object_ref: {object_id: '0101', object_type: 'grid'},
+        source_evidence: {table: 'SG_DATACENTER.SG_CON_PWRGRID_B'},
+      }}}}})};
+    }
+    if (path === '/api/mcp/call' && body && body.tool === 'query_source_records') {
+      return {ok: true, status: 200, json: async () => ({response: {structuredContent: {gaps: [], data: {
+        rows: [{ID: '0101', NAME: '北京电网'}], next_offset: null,
+      }}}})};
+    }
     return {ok: false, status: 500, json: async () => ({message: 'unexpected ' + path})};
   };
   vm.runInThisContext(js);
@@ -149,13 +202,32 @@ async function boot() {
   const beforeObjects = page.calls.length;
   page.kinds[1].onclick();
   await flush();
-  const unselected = page.calls.slice(beforeObjects).filter(call => call.body && call.body.tool === 'find_business_objects');
-  for (const call of unselected) {
-    problems.push('unselected type sent object_type: ' + JSON.stringify(call.body.arguments && call.body.arguments.object_type));
+  const opened = page.calls.slice(beforeObjects).filter(call => call.body && call.body.tool === 'find_business_objects');
+  if (opened.length !== 1) problems.push('opening objects calls: ' + opened.length);
+  else {
+    const args = opened[0].body.arguments;
+    if (args.object_type !== 'grid' || args.limit !== 50 || args.offset !== 0 || Object.prototype.hasOwnProperty.call(args, 'name') || Object.prototype.hasOwnProperty.call(args, 'query')) {
+      problems.push('opening objects args: ' + JSON.stringify(args));
+    }
   }
-  if (rows.innerHTML !== '') problems.push('unselected type left #catalog-rows');
-  if (page.elements['catalog-message'].textContent !== '请先选择对象类型') {
-    problems.push('unselected type message: ' + JSON.stringify(page.elements['catalog-message'].textContent));
+  if (page.elements['object-type'].value !== 'grid') problems.push('opening objects left type ' + JSON.stringify(page.elements['object-type'].value));
+  if (!rows.innerHTML.includes('北京电网')) problems.push('opening objects did not paint rows');
+  if (page.elements['catalog-message'].textContent !== '') problems.push('opening objects message: ' + JSON.stringify(page.elements['catalog-message'].textContent));
+  page.elements['catalog-next'].onclick();
+  await flush();
+  const paged = page.calls.slice(beforeObjects).filter(call => call.body && call.body.tool === 'find_business_objects');
+  if (paged.length !== 2 || paged[1].body.arguments.offset !== 50) problems.push('object next page: ' + JSON.stringify(paged.map(call => call.body.arguments)));
+  page.elements['object-type'].value = 'plant';
+  const beforePlant = page.calls.length;
+  page.elements['object-type'].onchange();
+  await flush();
+  const planted = page.calls.slice(beforePlant).filter(call => call.body && call.body.tool === 'find_business_objects');
+  if (planted.length !== 1) problems.push('type change calls: ' + planted.length);
+  else {
+    const args = planted[0].body.arguments;
+    if (args.object_type !== 'plant' || args.offset !== 0 || Object.prototype.hasOwnProperty.call(args, 'name') || Object.prototype.hasOwnProperty.call(args, 'query')) {
+      problems.push('type change args: ' + JSON.stringify(args));
+    }
   }
   page.elements['object-type'].value = 'nope';
   const beforeNope = page.calls.length;
@@ -163,6 +235,10 @@ async function boot() {
   await flush();
   const outside = page.calls.slice(beforeNope).filter(call => call.body && call.body.tool === 'find_business_objects');
   if (outside.length) problems.push('type outside the 18 options sent object_type: ' + JSON.stringify(outside[0].body.arguments && outside[0].body.arguments.object_type));
+  if (rows.innerHTML !== '') problems.push('invalid type left #catalog-rows');
+  if (page.elements['catalog-message'].textContent !== '请先选择对象类型') {
+    problems.push('invalid type message: ' + JSON.stringify(page.elements['catalog-message'].textContent));
+  }
   page.elements['object-type'].value = 'grid';
   page.elements['catalog-query'].value = '北京电网';
   const beforeTyped = page.calls.length;
@@ -172,7 +248,7 @@ async function boot() {
   if (typed.length !== 1) problems.push('typed object search calls: ' + typed.length);
   else {
     const args = typed[0].body.arguments;
-    if (args.object_type !== 'grid' || args.name !== '北京电网' || args.limit !== 50 || Object.prototype.hasOwnProperty.call(args, 'query') || !Object.prototype.hasOwnProperty.call(args, 'object_type')) {
+    if (args.object_type !== 'grid' || args.query !== '北京电网' || args.limit !== 50 || args.offset !== 0 || Object.prototype.hasOwnProperty.call(args, 'name')) {
       problems.push('typed object search args: ' + JSON.stringify(args));
     }
   }
@@ -181,6 +257,42 @@ async function boot() {
   page.kinds[0].onclick();
   await flush();
   if (tableCalls() !== tablesBefore + 1) problems.push('setKind(tables) did not search');
+  const rowClick = {target: {closest(selector) { return selector === '[data-index]' ? {dataset: {index: '0'}} : null; }}};
+  const queryClick = {target: {closest(selector) { return selector === '#query-current-table' ? {id: 'query-current-table'} : null; }}};
+  const beforeTableQuery = page.calls.length;
+  page.elements['catalog-rows'].onclick(rowClick);
+  await flush();
+  if (page.elements['table-query'].hidden) problems.push('selecting table did not open query settings');
+  await flush();
+  page.elements['query-run'].onclick();
+  await flush();
+  const tableQuery = page.calls.slice(beforeTableQuery).filter(call => call.body && call.body.tool === 'query_source_records');
+  if (tableQuery.length !== 1) problems.push('table record query calls: ' + tableQuery.length);
+  else {
+    const args = tableQuery[0].body.arguments;
+    if (args.table !== 'SG_CON_PWRGRID_B' || args.limit !== 50 || args.offset !== 0 || args.filters || args.order_by || JSON.stringify(args.columns) !== JSON.stringify(['NAME', 'ID', 'PARENT_ID'])) {
+      problems.push('table record query args: ' + JSON.stringify(args));
+    }
+  }
+  if (!page.elements['query-result'].innerHTML.includes('北京电网')) problems.push('table query did not paint rows');
+  page.kinds[1].onclick();
+  await flush();
+  if (!page.elements['table-query'].hidden) problems.push('changing directory left the table query open');
+  const beforeObjectQuery = page.calls.length;
+  page.elements['catalog-rows'].onclick(rowClick);
+  await flush();
+  if (page.elements['table-query'].hidden) problems.push('selecting object did not open query settings');
+  await flush();
+  page.elements['query-run'].onclick();
+  await flush();
+  const objectQuery = page.calls.slice(beforeObjectQuery).filter(call => call.body && call.body.tool === 'query_source_records');
+  if (objectQuery.length !== 1) problems.push('object record query calls: ' + objectQuery.length);
+  else {
+    const args = objectQuery[0].body.arguments;
+    if (args.table !== 'SG_DATACENTER.SG_CON_PWRGRID_B' || args.filters.ID !== '0101' || args.limit !== 50 || args.offset !== 0) {
+      problems.push('object record query args: ' + JSON.stringify(args));
+    }
+  }
 
   const failed = await boot();
   if (!failed.elements['catalog-rows'].innerHTML) throw Error('harness: failed-search setup painted no rows');

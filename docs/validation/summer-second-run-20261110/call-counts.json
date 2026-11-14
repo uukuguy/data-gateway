@@ -1,0 +1,30 @@
+{
+  "attempt_id": "attempt_1da1d9adbdd1a835",
+  "gateway_tool_calls": 126,
+  "source_calls": 1188,
+  "source_breakdown": {
+    "directory": 11,
+    "prepare_definitions": 13,
+    "query_pages": 1164
+  },
+  "typhoon_pages": {
+    "2024": {
+      "rows": 3606,
+      "page_size": 5,
+      "calls": 722
+    },
+    "2025": {
+      "rows": 4041,
+      "page_size": 10,
+      "calls": 405
+    },
+    "2026": {
+      "rows": 5690,
+      "page_size": 200,
+      "calls": 29
+    }
+  },
+  "source_business_501": 3,
+  "transport_responses_received": 1188,
+  "counting": "original attempt only; excludes later two 200-row diagnostic probes"
+}

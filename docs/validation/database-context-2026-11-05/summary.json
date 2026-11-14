@@ -1,0 +1,19 @@
+{
+  "test_counts_by_run": {
+    "domain-baseline": 38,
+    "database-tests": 114,
+    "bus-tests": 64,
+    "domain-tests": 71,
+    "external-install-tests": 4,
+    "external-only-tests": 1
+  },
+  "suites_overlap": true,
+  "installed_wheel_database_context_tests_passed": 2,
+  "standard_host_mixed_database_and_bus_mcp_calls_passed": true,
+  "standard_database_context_does_not_construct_legacy_gateway_or_bus": true,
+  "hot_publication_preserves_database_resources": true,
+  "domain_modules_migrated": 14,
+  "legacy_gateway_library_api_preserved": true,
+  "intranet_access_attempted": false,
+  "deployed": false
+}

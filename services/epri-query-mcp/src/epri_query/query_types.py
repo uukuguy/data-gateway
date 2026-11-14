@@ -1,0 +1,37 @@
+"""Discoverable structured-query grammar; no SQL strings or inferred identifiers."""
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, StrictInt, StrictFloat, StrictBool
+
+Scalar = StrictStr | StrictInt | StrictFloat | StrictBool | None
+class StrictModel(BaseModel):
+    model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
+class Filter(StrictModel):
+    field: str = Field(description='Discovered alias.field; base alias is t')
+    op: Literal['eq','ne','gt','gte','lt','lte','range']
+    value: Scalar | list[Scalar]
+class Join(StrictModel):
+    table: str
+    alias: str = Field(pattern='^[a-z][a-z0-9_]{0,15}$')
+    left: str
+    right: str
+    kind: Literal['inner','left']
+class Aggregate(StrictModel):
+    op: Literal['count','count_distinct','min','max','sum','avg']
+    field: str = Field(description='alias.field; * is allowed only for count')
+    output: str = Field(alias='as',pattern='^[A-Za-z][A-Za-z0-9_]{0,31}$')
+class QueryRequest(StrictModel):
+    table: str
+    columns: list[str] | None = Field(default=None,max_length=40)
+    filters: list[Filter] = Field(default_factory=list,max_length=30)
+    joins: list[Join] = Field(default_factory=list,max_length=2)
+    group_by: list[str] = Field(default_factory=list,max_length=40)
+    aggregates: list[Aggregate] = Field(default_factory=list,max_length=40)
+    limit: int = Field(default=100,strict=True,ge=1,le=1000)
+
+def query_dict(value):
+    # Python callers and MCP callers use the same validation and default behavior.
+    model=QueryRequest.model_validate(value)
+    result=model.model_dump(by_alias=True,exclude_unset=True)
+    if result.get('columns',1) is None:
+        result.pop('columns')
+    return result

@@ -1,0 +1,60 @@
+import importlib.util
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+
+class CatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        path=Path(self.tmp.name)/'data.sqlite'
+        with sqlite3.connect(path) as db:
+            db.executescript('CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY, NAME TEXT, PARENT_ID TEXT, PHONE TEXT); CREATE TABLE SG_CON_SUBSTATION_B(ID TEXT PRIMARY KEY,NAME TEXT,PG_ID TEXT); CREATE TABLE SG_SYS_MEAS_B(MEAS_ID TEXT,OBJ_ID TEXT,TABLE_NAME_ENG TEXT,NAME_CHN TEXT,DESCR TEXT,MEAS_TYPE TEXT); CREATE TABLE SG_DIC_MEASTYPE(CODE TEXT,DIMENSION TEXT);')
+            db.executemany('INSERT INTO SG_CON_PWRGRID_B VALUES(?,?,?,?)',[('0101990100','国家电网',None,'secret'),('0101990101','华北电网','0101990100','secret'),('g2','child','0101990101','secret')])
+            db.execute("INSERT INTO SG_CON_SUBSTATION_B VALUES('s1','station','g2')")
+            db.execute("INSERT INTO SG_SYS_MEAS_B VALUES('m1','obj','SG_CON_PWRGRID_B','发电有功','definition','p')")
+            db.execute("INSERT INTO SG_DIC_MEASTYPE VALUES('p','MW')")
+        self.assertIsNotNone(importlib.util.find_spec('epri_catalog'),'Independent catalog package must exist')
+        from epri_catalog.service import CatalogService
+        self.service=CatalogService({'driver':'sqlite','data_path':str(path),'source_id':'synthetic','schemas':['main'],'catalog_schema':'main','allowed_tables':['main.*']})
+        self.ref={'source_instance':'synthetic','object_type':'grid','object_id':'0101990101'}
+
+    def test_objects_and_sensitive_fields(self):
+        result=self.service.find_business_objects('grid',limit=1)
+        self.assertEqual(result['status'],'ok',result)
+        self.assertIsNotNone(result['data']['next_offset'])
+        detail=self.service.get_business_object(self.ref)
+        self.assertEqual(detail['status'],'ok',detail)
+        self.assertNotIn('PHONE',str(detail))
+        self.assertNotIn('secret',str(detail))
+        self.assertEqual(detail['data']['relations'][0]['status'],'resolved')
+
+    def test_metrics(self):
+        result=self.service.list_object_metrics(self.ref)
+        self.assertEqual(result['status'],'ok',result)
+        self.assertEqual(result['data']['metrics'][0]['unit'],'MW')
+        self.assertFalse(result['data']['metrics'][0]['window_data_verified'])
+
+    def test_regions(self):
+        result=self.service.get_region_members('north',limit=1)
+        self.assertEqual(result['status'],'ok',result)
+        self.assertEqual(result['data']['total_members'],2)
+        self.assertEqual(result['data']['next_offset'],1)
+        self.assertEqual(self.service.get_region_members('north',expected_scope_ref='changed')['status'],'error')
+
+    def test_source_mismatch_and_no_query_tool(self):
+        self.assertEqual(self.service.get_business_object({**self.ref,'source_instance':'production'})['status'],'error')
+        self.assertFalse(hasattr(self.service,'execute_data_query'))
+        self.assertFalse(hasattr(self.service,'query_source_records'))
+
+    def test_reverse_relation(self):
+        result=self.service.find_related_objects({'source_instance':'synthetic','object_type':'grid','object_id':'g2'},'substation','grid')
+        self.assertEqual(result['status'],'ok',result)
+        self.assertEqual(result['data']['objects'][0]['object_ref']['object_id'],'s1')
+
+    def test_keyword_does_not_search_private_fields(self):
+        result=self.service.find_business_objects('grid',query='secret')
+        self.assertEqual(result['status'],'ok',result)
+        self.assertEqual(result['data']['objects'],[])
+
+if __name__=='__main__':unittest.main()

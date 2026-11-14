@@ -12,8 +12,8 @@ async def export(config, url, auth_env, execution="mcp"):
     tools={tool.name:tool for tool in await provider.list_tools()}
     environment='synthetic' if json.loads(Path(config).read_text())['database'].get('origin')=='synthetic' else 'historical'
     document={'contract_version':1,'registration_id':'table-data-provider:'+TOOLSET['id'],'id':TOOLSET['id'],
-        'title':TOOLSET['title'],'description':TOOLSET['description'],'provider':'数据表服务','version':'1.3.0',
-        'metadata':{'provider_id':'table-data-provider','owner':{'team':'数据表服务'},
+        'title':TOOLSET['title'],'description':TOOLSET['description'],'provider':'接入示范','version':'1.3.0',
+        'metadata':{'provider_id':'table-data-provider','owner':{'team':'接入示范'},
             'documentation':'examples/table-data-provider/README.md',
             'tags':['数据表','目录','只读查询'],
             'data_sources':[{'id':'provider_database','name':'数据方独立数据库','type':'database',
@@ -32,7 +32,7 @@ async def export(config, url, auth_env, execution="mcp"):
     if execution=='local':
         document.pop('connections')
         document['implementation']={'factory':'table_data_provider.native:load'}
-        document['metadata']['data_sources'][0]['description']='使用网关实例配置的数据源，通过公共适配库读取。'
+        document['metadata']['data_sources'][0]['description']='使用网关实例已配置的数据源。'
         for tool in document['tools']:
             tool['execution']={'kind':'local','target':'table_data_provider.operations:TableOperations.'+tool['name'],'environment_id':environment}
     elif execution=='http':
@@ -52,8 +52,12 @@ if __name__=='__main__':
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
     document=asyncio.run(export(args.config,args.url,args.auth_env,args.execution))
-    # Validation is a build-time check; the data service itself does not load a gateway.
-    from data_gateway.registration_contract import validate_contract
-    validate_contract(document)
+    # Validation is a build-time check inside this repository. The data service does not load a gateway.
+    try:
+        from data_gateway.registration_contract import validate_contract
+    except ImportError:
+        validate_contract=None
+    if validate_contract is not None:
+        validate_contract(document)
     with args.output.open('x') as output:output.write(json.dumps(document,ensure_ascii=False,indent=2)+'\n')
     print('Exported complete toolset contract; no gateway configuration was modified.')

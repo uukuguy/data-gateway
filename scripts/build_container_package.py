@@ -23,6 +23,7 @@ def source_fingerprint():
     paths=[ROOT/'Dockerfile',ROOT/'pyproject.toml',ROOT/'uv.lock',ROOT/'README.md',
            ROOT/'engines/pypsa/pyproject.toml',ROOT/'engines/pypsa/uv.lock']
     paths += [p for p in (ROOT/'src').rglob('*') if p.is_file() and '__pycache__' not in p.parts and p.suffix not in {'.pyc','.pyo'}]
+    paths += [p for p in (ROOT/'providers').glob('*/src/**/*') if p.is_file() and '__pycache__' not in p.parts and p.suffix not in {'.pyc','.pyo'}]
     paths += [p for p in (ROOT/'config/task-presets').glob('*.json')]
     paths += [ROOT/'config/business'/name for name in BUSINESS_CONFIG]
     paths += [ROOT/'deploy/config'/name for name in PUBLIC_CONFIG]

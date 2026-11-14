@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def prepare(target):
     target = Path(target).resolve()
     target.mkdir(parents=True, exist_ok=False)
-    for name in ('src', 'scripts', 'config', 'engines'):
+    for name in ('src', 'providers', 'scripts', 'config', 'engines'):
         shutil.copytree(ROOT / name, target / name,
                         ignore=shutil.ignore_patterns('.venv', '__pycache__', '*.pyc'))
     for name in ('pyproject.toml', 'uv.lock', 'README.md'):
@@ -30,10 +30,12 @@ def prepare(target):
         value['database'][key] = str((ROOT / 'config' / value['database'][key]).resolve())
     config.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n')
     digest = hashlib.sha256()
-    for path in sorted((target / 'src').rglob('*')):
-        if path.is_file():
-            digest.update(str(path.relative_to(target)).encode() + b'\0' + path.read_bytes())
-    manifest = {'source_sha256': digest.hexdigest(), 'backends': ['dameng', 'sqlite'],
+    for package_root in ('src', 'providers'):
+        for path in sorted((target / package_root).rglob('*')):
+            if path.is_file():
+                digest.update(str(path.relative_to(target)).encode() + b'\0' + path.read_bytes())
+    from data_gateway.release_manifest import inventory
+    manifest = {**inventory(target), 'source_sha256': digest.hexdigest(), 'backends': ['dameng', 'sqlite'],
                 'sqlite_snapshot': value['database']['snapshot_id'],
                 'dependency_lock_sha256': hashlib.sha256((target / 'uv.lock').read_bytes()).hexdigest()}
     (target / 'release.json').write_text(json.dumps(manifest, indent=2) + '\n')
@@ -45,8 +47,15 @@ def main():
     parser.add_argument('target', type=Path)
     args = parser.parse_args()
     manifest = prepare(args.target)
-    subprocess.run(['uv', 'sync', '--python', sys.executable, '--locked', '--extra', 'models', '--extra', 'dameng'], cwd=args.target, check=True)
+    subprocess.run(['uv', 'sync', '--python', sys.executable, '--locked', '--extra', 'models', '--extra', 'dameng', '--no-editable'], cwd=args.target, check=True)
     subprocess.run(['uv', 'sync', '--python', sys.executable, '--locked', '--project', 'engines/pypsa'], cwd=args.target, check=True)
+    from data_gateway.release_manifest import verify_release
+    verify_release(args.target)
+    checked = subprocess.run([str(args.target.resolve() / '.venv/bin/python'), '-I', '-m', 'data_gateway.release_check'], cwd=args.target, check=True, capture_output=True, text=True)
+    from data_gateway.release_manifest import record_acceptance, verify_acceptance
+    record_acceptance(args.target, json.loads(checked.stdout))
+    verify_acceptance(args.target)
+    manifest = json.loads((args.target / 'release.json').read_text())
     print(json.dumps({'release': str(args.target.resolve()), **manifest}))
 
 

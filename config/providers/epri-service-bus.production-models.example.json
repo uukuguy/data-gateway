@@ -1,0 +1,146 @@
+{
+  "service_bus_models": {
+    "epri-production-models": {
+      "enabled": true,
+      "origin": "production",
+      "host": "192.168.40.32",
+      "port": 20880,
+      "timeout_seconds": 20,
+      "max_response_bytes": 1048576,
+      "tables": {
+        "SG_CON_SUBSTATION_B": {
+          "service": "dcloud.model.common.ConModel",
+          "columns": [
+            "ID",
+            "NAME"
+          ],
+          "label": "变电站"
+        },
+        "SG_CON_PWRGRID_B": {
+          "service": "dcloud.model.common.ConModel",
+          "columns": [
+            "ID",
+            "NAME"
+          ],
+          "label": "电网"
+        },
+        "SG_CON_PLANT_B": {
+          "service": "dcloud.model.common.ConModel",
+          "columns": [
+            "ID",
+            "NAME"
+          ],
+          "label": "发电厂"
+        },
+        "SG_ORG_DCC_B": {
+          "service": "dcloud.model.common.OrgModel",
+          "columns": [
+            "ID",
+            "NAME",
+            "PARENT_ID",
+            "LEVEL"
+          ],
+          "label": "调度机构及上下级关系"
+        },
+        "SG_DEV_GENERATOR_B": {
+          "service": "dcloud.model.dev.GenerateDevModel",
+          "columns": [
+            "ID",
+            "NAME",
+            "ST_ID"
+          ],
+          "label": "发电机"
+        },
+        "SG_DEV_PWRTRANSFM_B": {
+          "service": "dcloud.model.dev.TransformDevModel",
+          "columns": [
+            "ID",
+            "NAME",
+            "ST_ID"
+          ],
+          "label": "主变压器"
+        },
+        "SG_DEV_TRANSFMWD_B": {
+          "service": "dcloud.model.dev.TransformDevModel",
+          "columns": [
+            "ID",
+            "NAME",
+            "TRANSFM_ID",
+            "ST_ID"
+          ],
+          "label": "变压器绕组"
+        },
+        "SG_DEV_BUSBAR_B": {
+          "service": "dcloud.model.dev.TransformDevModel",
+          "columns": [
+            "ID",
+            "NAME",
+            "ST_ID"
+          ],
+          "label": "母线"
+        },
+        "SG_DEV_BREAKER_B": {
+          "service": "dcloud.model.dev.TransformDevModel",
+          "columns": [
+            "ID",
+            "NAME",
+            "ST_ID"
+          ],
+          "label": "断路器"
+        },
+        "SG_DEV_ACLINE_B": {
+          "service": "dcloud.model.dev.TransmitDevModel",
+          "columns": [
+            "ID",
+            "NAME",
+            "START_ST_ID",
+            "END_ST_ID"
+          ],
+          "label": "交流线路"
+        },
+        "SG_DEV_ACLINEEND_B": {
+          "service": "dcloud.model.dev.TransmitDevModel",
+          "columns": [
+            "ID",
+            "NAME",
+            "LINE_ID",
+            "ST_ID"
+          ],
+          "label": "交流线路端点"
+        },
+        "SG_ORG_GRIDCOM_B": {
+          "service": "dcloud.model.common.OrgModel",
+          "columns": [
+            "ID",
+            "NAME"
+          ],
+          "label": "电网公司"
+        },
+        "SG_DEV_CONVVALVE_B": {
+          "service": "dcloud.model.dev.DcDevModel",
+          "columns": [
+            "ID",
+            "NAME"
+          ],
+          "label": "换流阀"
+        },
+        "SG_DEV_SMOOTHREACTOR_B": {
+          "service": "dcloud.model.dev.DcDevModel",
+          "columns": [
+            "ID",
+            "NAME"
+          ],
+          "label": "平波电抗器"
+        },
+        "SG_DEV_POLEBUSBAR_B": {
+          "service": "dcloud.model.dev.DcDevModel",
+          "columns": [
+            "ID",
+            "NAME"
+          ],
+          "label": "极母线"
+        }
+      }
+    }
+  }
+}

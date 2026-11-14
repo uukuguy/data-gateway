@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from .diagnostic_summary import summarize
 
-_FIELDS = {'task_id','run_id','request_id','span_id','parent_span_id','trace_id','chain_scope',
+_FIELDS = {'client_call_id','task_id','run_id','request_id','span_id','parent_span_id','trace_id','chain_scope',
            'tool','stage','event','at','status','error_code','elapsed_ms','queue_wait_ms',
            'native_tool','schema_fingerprint','operation_revision','worker_started','budget_ms','remaining_budget_ms','cancellation_requested','provider_id','operation','channel'}
 

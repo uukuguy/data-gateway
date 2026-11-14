@@ -52,7 +52,7 @@ def build(root):
     register('sim.partial.load', '缺测测试电网（合成）', '用电负荷', 'MW', 'power', 'partial.json', '2026年6—8月仅首日与末日有数，其余缺测。')
     register('sim.conflict.load', '冲突测试电网（合成）', '用电负荷', 'MW', 'power', 'conflict.json', '首个时间戳有两个不同值，用于重复冲突检查。')
     register('sim.broken.load', '故障测试电网（合成）', '用电负荷', 'MW', 'power', 'intentionally-missing.json', '故意缺失本地源文件，用于验证error与unavailable的区别。')
-    (root / 'gateway.json').write_text(json.dumps({'measurement': {'mode': 'disabled'}, 'datasets': datasets}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    (root / 'gateway.json').write_text(json.dumps({'measurement': {'mode': 'disabled'}, 'datasets': datasets, 'toolset_sources': ['python:data_gateway.grid_toolsets:load'] + [str(Path(__import__('data_gateway').__file__).parent / 'assets/toolsets/examples' / (name + '.json')) for name in ('catalog', 'series', 'snapshot')]}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     manifest = {'origin': 'synthetic', 'version': 1, 'current_window': ['2026-06-01', '2026-09-01'],
                 'comparison_window': ['2025-06-01', '2025-09-01'], 'files': hashes,
                 'oracle': {'count': len(current), 'max': max(p['value'] for p in current), 'min': min(p['value'] for p in current), 'energy_mwh': sum(p['value'] for p in current) / 4},

@@ -71,6 +71,26 @@ class MeasurementTests(unittest.TestCase):
         self.assertEqual(method, 'GeneratorDevMeasure')
         self.assertEqual(request['ids'], [{'sgDevId': '001101', 'sgStId': '0001'}])
 
+    def test_device_response_can_omit_station(self):
+        class Transport:
+            def invoke(self, service, method, request, timeout=None):
+                return (json.dumps({'code': 200, 'result': {json.dumps({'sgDevId': '001101'}): [{'time': 1609776000000, 'value': 0, 'isNull': 1}]}})+'\ndubbo>').encode()
+        dataset = Dataset(id='unit.power', object_name='unit', indicator='power', backend='measurement', object_id='001101', station_id='0001', measurement_id='0002', service='dcloud.bigdata.measure.DevMeasureHis', method='GeneratorDevMeasure')
+        source = MeasurementHistoryService(MeasurementConfig(mode='dubbo_diagnostic'), Transport())
+        self.assertEqual(source.query_series(dataset, parse_time('2021-01-05T00:00:00+08:00'), parse_time('2021-01-05T01:00:00+08:00'))[0]['value'], 0)
+
+    def test_device_rejects_unrequested_station_and_duplicate_identity(self):
+        class Transport:
+            def __init__(self, keys): self.keys = keys
+            def invoke(self, service, method, request, timeout=None):
+                return (json.dumps({'code': 200, 'result': {json.dumps(k): [{'time': 1609776000000, 'value': 0, 'isNull': 1}] for k in self.keys}})+'\ndubbo>').encode()
+        base = dict(id='unit.power', object_name='unit', indicator='power', backend='measurement', object_id='001101', measurement_id='0002', service='dcloud.bigdata.measure.DevMeasureHis', method='GeneratorDevMeasure')
+        start = parse_time('2021-01-05T00:00:00+08:00'); end = parse_time('2021-01-05T01:00:00+08:00')
+        cases = [(None, [{'sgDevId': '001101', 'sgStId': 'other'}]), ('0001', [{'sgDevId': '001101'}, {'sgDevId': '001101', 'sgStId': '0001'}])]
+        for station, keys in cases:
+            with self.subTest(station=station), self.assertRaises(SourceError):
+                MeasurementHistoryService(MeasurementConfig(mode='dubbo_diagnostic'), Transport(keys)).query_series(Dataset(**base, station_id=station), start, end)
+
     def test_line_request_rejects_station_and_sync_condenser_is_supported(self):
         from data_gateway.measurement import METHODS
         self.assertIn('SyncCondenserDevMeasure', METHODS['dcloud.bigdata.measure.DevMeasureHis'])

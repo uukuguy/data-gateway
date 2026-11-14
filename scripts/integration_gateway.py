@@ -39,6 +39,10 @@ def stop(state):
 
 def start(release, backend, state, port, ui_port):
     state.mkdir(parents=True, exist_ok=True)
+    if (state / '.gateway.applied.json').exists():
+        raise ValueError('Managed instance: use make config-deploy; legacy start would overwrite operator configuration')
+    if (state / ('gateway.' + backend + '.json')).exists():
+        raise ValueError('Existing instance configuration must not be regenerated; initialize fixed configuration first')
     config = json.loads((release / ('config/gateway.database.' + backend + '.json')).read_text())
     for key in ('credentials_file', 'data_path', 'metadata_path', 'jdbc_jar'):
         if key in config['database']:
@@ -101,6 +105,10 @@ def main():
     STATE.mkdir(parents=True, exist_ok=True)
     with (STATE / 'switch.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if (STATE / '.gateway.applied.json').exists():
+            parser.error('Managed instance: use make config-deploy RELEASE=/path/to/release')
+        if any(STATE.glob('gateway.*.json')):
+            parser.error('Existing configuration found; initialize fixed configuration before switching programs')
         release = args.release.resolve()
         if args.environment == 'integration' and not (release / 'release.json').is_file():
             parser.error('Prepared release required')

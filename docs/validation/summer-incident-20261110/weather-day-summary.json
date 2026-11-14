@@ -1,0 +1,15 @@
+{
+  "job_id": "e91a358a881a4a5a932a3a0ae387bc05",
+  "state": "succeeded",
+  "source_calls": 1,
+  "reported_count": 0,
+  "stored_rows": 0,
+  "error": null,
+  "gaps": [
+    {
+      "reason": "row_identity_unverified",
+      "message": "已保留源端每条返回行，不把对象ID当唯一观测键；跨页稳定性和事务快照未确认，不代表源不可用。"
+    }
+  ],
+  "scope": "2026-06-15 source weather rows only, not full research coverage"
+}

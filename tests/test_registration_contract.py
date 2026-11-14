@@ -63,7 +63,11 @@ class RegistrationContractTests(unittest.TestCase):
    root=Path(d);data=document();data['implementation']={'factory':'test_registration_contract:plain_factory'}
    (root/'team.json').write_text(json.dumps(data));p=root/'gateway.json';p.write_text(json.dumps({'limits':{'cache_path':None},'toolset_sources':['team.json']}))
    server=create_server(Gateway.from_file(p))
-   response=asyncio.run(server.call_tool('contract_read',{}))
+   from mcp.shared.memory import create_connected_server_and_client_session
+   async def invoke():
+    async with create_connected_server_and_client_session(server) as session:
+     return await session.call_tool('contract_read',{})
+   response=asyncio.run(invoke())
    self.assertEqual(response.structuredContent['rows'][0]['id'],'synthetic-record')
 
 

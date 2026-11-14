@@ -27,3 +27,13 @@ output/playwright/
 
 # Local deployed gateway configuration and credentials
 /runtime/
+/tests/runtime/
+
+# Local generated reports, bundles, and session notes
+/output/
+/deliverables/
+/table-data-provider.zip
+/JOURNAL.md
+/findings.md
+/progress.md
+/task_plan.md

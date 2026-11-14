@@ -1,0 +1,163 @@
+{
+  "date": "2026-11-13",
+  "scope": "architecture improvements offline development",
+  "overall_complete": true,
+  "joint_regression": {
+    "passed": 285,
+    "seconds": 54.2,
+    "log": "/tmp/gateway-completion-regression.log"
+  },
+  "installed_release": {
+    "status": "passed",
+    "version": "0.1.0",
+    "modules": {
+      "grid_database.binding_migration": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/grid_database/binding_migration.py",
+      "data_gateway.task_contract": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/data_gateway/task_contract.py",
+      "data_gateway.artifact_contract": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/data_gateway/artifact_contract.py",
+      "data_gateway.file_artifacts": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/data_gateway/file_artifacts.py",
+      "data_gateway.data_maintenance": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/data_gateway/data_maintenance.py",
+      "epri_national_dispatch_bus.exports": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/exports.py",
+      "epri_national_dispatch_bus.hourly_mean": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/hourly_mean.py",
+      "epri_national_dispatch_bus.hourly_export_source": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/hourly_export_source.py",
+      "epri_national_dispatch_bus.delivery_runs": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/delivery_runs.py",
+      "epri_national_dispatch_bus.record_export_source": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/record_export_source.py",
+      "epri_national_dispatch_bus.delivery_guidance": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/delivery_guidance.py",
+      "epri_national_dispatch_bus.contracts": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/contracts.py",
+      "epri_national_dispatch_bus": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/__init__.py",
+      "epri_national_dispatch_bus.implementation": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/implementation.py",
+      "epri_national_dispatch_bus.execution": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/execution.py",
+      "epri_national_dispatch_bus.operations": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_national_dispatch_bus/operations.py",
+      "data_gateway": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/data_gateway/__init__.py",
+      "data_gateway.readonly_query": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/data_gateway/readonly_query.py",
+      "grid_database": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/grid_database/__init__.py",
+      "epri_service_bus": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/__init__.py",
+      "grid_database.context": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/grid_database/context.py",
+      "grid_database.domain.business": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/grid_database/domain/business.py",
+      "grid_database.registration": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/grid_database/registration.py",
+      "grid_database.domain.network_model_source": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/grid_database/domain/network_model_source.py",
+      "grid_database.domain.model_source_tables": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/grid_database/domain/model_source_tables.py",
+      "grid_database.domain.time_defaults": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/grid_database/domain/time_defaults.py",
+      "grid_database.database.exploration": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/grid_database/database/exploration.py",
+      "epri_service_bus.context": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/context.py",
+      "epri_service_bus.measurement_batch": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/measurement_batch.py",
+      "epri_service_bus.model_sources": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/model_sources.py",
+      "epri_service_bus.organizations": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/organizations.py",
+      "epri_service_bus.source_directory": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/source_directory.py",
+      "epri_service_bus.production_measurements": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/production_measurements.py",
+      "epri_service_bus.production_streaming": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/production_streaming.py",
+      "epri_service_bus.production_exploration": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/production_exploration.py",
+      "epri_service_bus.bus_query": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/bus_query.py",
+      "epri_service_bus.artifact_query": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/epri_service_bus/artifact_query.py",
+      "data_gateway.server": "/private/tmp/data-gateway-review-install/lib/python3.12/site-packages/data_gateway/server.py"
+    },
+    "resources": {
+      "status": "passed",
+      "registrations": 23,
+      "tools": 102,
+      "national_provider": {
+        "status": "passed",
+        "registrations": 6,
+        "tools": 24
+      }
+    },
+    "runtime": {
+      "status": "passed",
+      "called_tools": [
+        "check_gateway_contract",
+        "describe_gateway_contract",
+        "discover_business_services",
+        "discover_data_capabilities",
+        "discover_gateway"
+      ],
+      "source_checked": false,
+      "transport": "stdio",
+      "business": {
+        "values": [
+          100,
+          120
+        ],
+        "invalid_arguments_rejected": true,
+        "origin": "synthetic",
+        "tool": "get_operation_series"
+      }
+    }
+  },
+  "installed_migration": {
+    "status": "passed",
+    "cli_preview_and_apply": true,
+    "active_unchanged": true,
+    "database_bytes_unchanged": true,
+    "report_removed_capture_identical": true
+  },
+  "installed_delivery_mcp": {
+    "passed": true,
+    "log": "/tmp/gateway-installed-hourly-smoke.log",
+    "scope": "raw and hourly mean public MCP delivery"
+  },
+  "wheel_sha256": "58c8d15ce923c7c034279172f0f5c82c4683256889d67f3809b38c6e28299fd2",
+  "remaining": [],
+  "operational_changes": false,
+  "annual_hourly_mean": {
+    "passed": true,
+    "tests": 3,
+    "seconds": 21.758,
+    "input_samples": 17520,
+    "hourly_buckets": 8760,
+    "partitions": 365,
+    "source_refetched": false,
+    "log": "/tmp/gateway-hourly-annual.log"
+  },
+  "completion_audit": {
+    "R1": {
+      "status": "passed",
+      "requirements": "unknown outcomes not replayed; expired queue skipped; late success rejected; slow management preparation outside lock with generation guard",
+      "evidence": [
+        "tests/test_execution_reliability.py",
+        "tests/test_management_concurrency.py",
+        "tests/test_national_background_policy.py"
+      ]
+    },
+    "R2": {
+      "status": "passed",
+      "requirements": "component/input hashes; acceptance hash binding; reject damaged release before stop; preserve identity on rollback; isolated installed runtime",
+      "evidence": [
+        "tests/test_integration_release.py",
+        "tests/test_instance_config.py",
+        "tests/test_release_check.py",
+        "tests/test_release_resources.py",
+        "tests/test_release_runtime.py",
+        "installed_release"
+      ]
+    },
+    "R3": {
+      "status": "passed",
+      "requirements": "public task/artifact contracts; business scope and source evidence; annual CSV; distinct raw/hourly means; checkpoints/cancel/budgets/gaps/download/hash/isolation",
+      "evidence": [
+        "tests/test_task_contract.py",
+        "tests/test_artifact_contract.py",
+        "tests/test_file_artifacts.py",
+        "tests/test_national_business_navigation.py",
+        "tests/test_national_export_gateway.py",
+        "tests/test_national_delivery_runs.py",
+        "tests/test_national_exports.py",
+        "tests/test_national_record_exports.py",
+        "tests/test_national_annual_delivery.py",
+        "tests/test_national_hourly_export.py",
+        "installed_delivery_mcp"
+      ]
+    },
+    "R4": {
+      "status": "passed",
+      "requirements": "synthetic config/report decoupling and explicit migration; maintenance service separation; measured process-identity cache optimization",
+      "evidence": [
+        "tests/test_synthetic_binding_config.py",
+        "tests/test_binding_migration.py",
+        "tests/test_data_maintenance_service.py",
+        "tests/test_analysis_store.py",
+        "installed_migration_cli",
+        "docs/WORKLIST.md"
+      ]
+    }
+  },
+  "completion_boundary": "Approved architecture improvement implementation and offline acceptance complete. No deployment, real-source annual rerun, or completion claim for broader P07/team onboarding."
+}

@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict');
+const {Client,SummaryController,Directory}=require('../src/data_gateway/assets/workbench-provider-data.js');
+(async()=>{
+ const calls=[];const tools=[{name:'search_national_directory',_meta:{'data-gateway/capability':{provider_id:'epri-national-dispatch-bus'}}}];
+ const client=new Client(async(path,body)=>{calls.push([path,body]);return {response:{structuredContent:{status:'ok',data:{reported_count:body.arguments.kind==='tables'?4059:577}}}}},tools);
+ const summary=await client.summary({id:'epri-national-dispatch-bus',name:'国调',enabled:true});
+ assert.equal(summary.tables,4059);assert.equal(summary.types,577);assert.equal(summary.objects,null);assert.equal(summary.services,null);
+ assert(calls.every(([p,b])=>p==='/api/mcp/call'&&b.tool==='search_national_directory'));
+ assert(calls.every(([,b])=>b.arguments.limit===1));
+ assert.equal(typeof Directory.prototype.prepareTable,'function');assert.equal(typeof Directory.prototype.executeTable,'function');
+ let active=0,maxActive=0;const queued=new Client(async()=>{active++;maxActive=Math.max(maxActive,active);await new Promise(r=>setTimeout(r,5));active--;return {response:{structuredContent:{status:'ok',data:{reported_count:1}}}};},tools);await queued.summary({id:'epri-national-dispatch-bus',enabled:true});assert.equal(maxActive,1);
+ const unknown=await client.summary({id:'other',name:'Other',enabled:true});assert.equal(unknown.tables,null);
+ let resolveOld,resolveNew;const paints=[];
+ const controller=new SummaryController(id=>new Promise(resolve=>id==='old'?resolveOld=resolve:resolveNew=resolve),v=>paints.push(v));
+ const old=controller.select('old');const newer=controller.select('new');
+ assert.deepEqual(paints.at(-1),{provider_id:'new',loading:true,services:null,tables:null,types:null,objects:null});
+ resolveNew({tables:42});await newer;resolveOld({tables:1496});await old;
+ assert.equal(paints.at(-1).tables,42);assert.equal(paints.at(-1).provider_id,'new');
+ console.log('Provider scope, unknown counts, no intranet access, reset and stale-response tests passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

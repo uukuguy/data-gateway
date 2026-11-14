@@ -25,8 +25,11 @@ class CatalogTests(unittest.TestCase):
         tmp_path = self.root
         profile = publication(gateway(tmp_path))
         members = [name for group in profile['toolsets'] for name in group['tools']]
-        assert len(members) == len(set(members)) == 64
-        assert set(members) | set(profile['platform_tools']) == ALL_TOOLS
+        assert len(members) == len(set(members)) == 76
+        assert 'query_measurement_batch' in members
+        assert (set(members) | set(profile['platform_tools'])) == ALL_TOOLS
+        assert 'list_source_tables' not in members
+        assert 'prepare_measurement_query' in members
         assert len(profile['platform_tools']) == 5
 
 
@@ -57,7 +60,7 @@ class CatalogTests(unittest.TestCase):
         tmp_path = self.root
         server = create_server(gateway(tmp_path, tool_selection={'tools': {'query_grid_weather': False}}))
         registry = server.data_tool_registry
-        assert len(registry.tools) == 64
+        assert len(registry.tools) == 76
         assert registry.names['query_grid_weather'] == 'query_grid_weather'
         tool = registry.tools['query_grid_weather']
         assert tool.input_schema['properties']
@@ -86,7 +89,7 @@ class CatalogTests(unittest.TestCase):
             for name in ('discover_gateway', 'discover_business_services', 'discover_data_capabilities'):
                 data = (await server.call_tool(name, {})).structuredContent['data']
                 text = json.dumps(data, ensure_ascii=False)
-                self.assertNotIn('电科院服务总线', text, name)
+                self.assertNotIn('电科院内网服务总线', text, name)
                 self.assertNotIn('find_operation_data', text, name)
                 self.assertNotIn('list_source_tables', text, name)
                 self.assertNotIn('not_configured', text, name)
@@ -100,7 +103,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(data['runtime']['selection_policy_revision'], data['contract_revision'])
                 self.assertTrue(all(group['enabled'] for group in data['toolsets']))
             admin = server.toolset_runtime.catalog()
-            self.assertTrue(any(group['provider'] == '电科院服务总线' and group['enabled'] is False for group in admin['toolsets']))
+            self.assertTrue(any(group['provider'] == '电科院内网服务总线' and group['enabled'] is False for group in admin['toolsets']))
         asyncio.run(check())
 
     def test_all_data_toolsets_can_be_disabled(self):

@@ -7,7 +7,10 @@ RUN uv sync --locked --extra dameng --extra models --no-dev --no-install-project
 COPY engines/pypsa/pyproject.toml engines/pypsa/uv.lock ./engines/pypsa/
 RUN uv sync --locked --project engines/pypsa --no-dev
 COPY src ./src
+COPY providers/epri-service-bus/src ./providers/epri-service-bus/src
+COPY providers/grid-database/src ./providers/grid-database/src
 RUN uv sync --locked --extra dameng --extra models --no-dev --no-editable
+RUN .venv/bin/python -I -m data_gateway.release_check
 
 FROM ${PYTHON_IMAGE} AS runtime
 ARG BUILD_FINGERPRINT=unrecorded
@@ -28,6 +31,7 @@ RUN groupadd --gid 10001 gateway && useradd --uid 10001 --gid gateway --no-creat
     && chown gateway:gateway /var/lib/data-gateway
 COPY --from=build /opt/data-gateway/.venv ./.venv
 COPY --from=build /opt/data-gateway/src ./src
+COPY --from=build /opt/data-gateway/providers ./providers
 COPY --from=build /opt/data-gateway/engines/pypsa/.venv ./engines/pypsa/.venv
 COPY config/task-presets ./config/task-presets
 COPY config/business /etc/data-gateway/business

@@ -1,0 +1,33 @@
+{
+  "job_id": "e2b6d7a7a5174c7c816814df1e508a12",
+  "state": "succeeded",
+  "source_calls": 15,
+  "stored_rows": 2976,
+  "sources": {
+    "0021110000": {
+      "hour_rows": 1488,
+      "numeric_minute_slots": 89279,
+      "invalid_minute_slots": 1,
+      "unique_hour_keys": 1488,
+      "first_anchor_ms": 1781452800000,
+      "last_anchor_ms": 1786806000000,
+      "missing_hour_steps": 0,
+      "hour_aligned": true
+    },
+    "0021990100": {
+      "hour_rows": 1488,
+      "numeric_minute_slots": 89275,
+      "invalid_minute_slots": 5,
+      "unique_hour_keys": 1488,
+      "first_anchor_ms": 1781452800000,
+      "last_anchor_ms": 1786806000000,
+      "missing_hour_steps": 0,
+      "hour_aligned": true
+    }
+  },
+  "unit": null,
+  "business_quality": "unknown",
+  "scope": "source metric 电网发受有功; do not relabel as all-society load",
+  "wide_slot_evidence": "first hour 60/60 equals formal RPC separately for both sources; not whole-window RPC equivalence certification",
+  "summary_elapsed_seconds": 0.44
+}

@@ -10,9 +10,10 @@ class IntegrationReleaseTests(unittest.TestCase):
     def test_copy_is_independent_and_snapshot_is_readonly_input_reference(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'source'
-            for name in ['src', 'scripts', 'config', 'engines', 'runtime/dameng']:
+            for name in ['src', 'providers', 'scripts', 'config', 'engines', 'runtime/dameng']:
                 (root / name).mkdir(parents=True)
             (root / 'src/code.py').write_text('original')
+            (root / 'providers/plugin.py').write_text('provider-original')
             for name in ['pyproject.toml', 'uv.lock', 'README.md']:
                 (root / name).write_text('test')
             (root / 'runtime/dameng/connection.json').write_text('{}')
@@ -24,11 +25,33 @@ class IntegrationReleaseTests(unittest.TestCase):
                 with self.assertRaises(FileExistsError):
                     release.prepare(target)
             (root / 'src/code.py').write_text('changed')
+            (root / 'providers/plugin.py').write_text('provider-changed')
+            self.assertEqual((target / 'providers/plugin.py').read_text(), 'provider-original')
             self.assertEqual((target / 'src/code.py').read_text(), 'original')
             config = json.loads((target / 'config/gateway.database.sqlite.json').read_text())
             self.assertEqual(config['database']['data_path'], str((root / 'snapshot/data.sqlite').resolve()))
             self.assertEqual((target / 'runtime/dameng/connection.json').stat().st_mode & 0o777, 0o600)
             self.assertFalse((target / 'snapshot').exists())
+            manifest=json.loads((target/'release.json').read_text())
+            self.assertIn('scripts', manifest['component_sha256'])
+            self.assertIn('engines', manifest['component_sha256'])
+            self.assertIn('config', manifest['component_sha256'])
+            self.assertIn('pyproject.toml', manifest['files_sha256'])
+            self.assertNotIn('runtime/dameng/connection.json', manifest['files_sha256'])
+            from data_gateway.release_manifest import verify_release
+            verify_release(target)
+            from data_gateway.release_manifest import record_acceptance, verify_acceptance
+            report={'status':'passed','runtime':{'status':'passed'},'resources':{'status':'passed'}}
+            record_acceptance(target,report)
+            self.assertEqual(verify_acceptance(target)['status'],'passed')
+            saved=target/'acceptance/installed-check.json'
+            saved.write_text('{}')
+            with self.assertRaisesRegex(ValueError,'evidence'):
+                verify_acceptance(target)
+            (target/'scripts/new.py').write_text('changed')
+            with self.assertRaisesRegex(ValueError, 'manifest'):
+                verify_release(target)
+
 
     def test_failed_candidate_never_stops_current_service(self):
         from scripts import integration_gateway as gateway

@@ -82,7 +82,7 @@
 
 `examples/table-data-provider` 在同一个 MCP 进程里示范两种交接。
 
-目录工具 `catalog_list_tables`、`catalog_describe_table`、`catalog_read_rows` 返回网关 `Result`。导入后按原名登记为网关工具，同属工具集 `table_catalog`（数据表目录与读取）。
+目录工具 `catalog_list_tables`、`catalog_describe_table`、`catalog_read_rows` 返回 `{status, data, gaps, provenance, calculation}`，记录在 `data.rows`。这个结果对象定义在示例包内，MCP 进程不导入 data-gateway。导入后按原名登记为网关工具，同属工具集 `table_catalog`（数据表目录与读取）。
 
 原生工具 `native_records` 保持数据方自己的字段：输入 `code`、`limit`、`offset`、`columns`、`match`，输出 `{code, columns, rows, next_offset}`。它放在工具集 `table_records`。网关把它接到已有的 `query_source_records`，客户端不调用 `native_records`。`code` 是 `schema.table`。`match` 是参数绑定过滤，不做文本搜索，也不做指定排序。
 
@@ -90,7 +90,7 @@
 
 | 文件 | 它示范的交接面 |
 |---|---|
-| `examples/table-data-provider/src/table_data_provider/operations.py` | 四个操作。`native_records` 返回原生 `NativeRecordPage`；三个 `catalog_*` 返回网关 `Result`。 |
+| `examples/table-data-provider/src/table_data_provider/operations.py` | 四个操作。`native_records` 返回原生 `NativeRecordPage`；三个 `catalog_*` 返回上面的结果对象。读取使用标准库 sqlite。 |
 | `examples/table-data-provider/src/table_data_provider/server.py` | MCP 服务、只读注解、`/health`，以及 `data-gateway://toolsets`。 |
 | `examples/table-data-provider/src/table_data_provider/partition.py` | `table_catalog` 与 `table_records` 的划分和层级。 |
 | `examples/table-data-provider/src/table_data_provider/authentication.py` | 数据方自己的 Bearer，与网关令牌分开。 |
@@ -103,7 +103,7 @@
 make -C examples/table-data-provider mcp
 ```
 
-默认配置是 `runtime/contract-lab/provider/native.json`，其中只含数据方自己的 `database`。回环地址可以不设令牌。换地址、端口或配置时覆盖 `HOST`、`PORT`、`CONFIG`。
+默认配置是示例目录里的 `provider.json`。`make` 会在旁边生成 `sample.sqlite`。回环地址可以不设令牌。换地址、端口或配置时覆盖 `HOST`、`PORT`、`CONFIG`。
 
 下面两个文件由网关团队维护，数据方用来对照字段，不必自行修改：
 

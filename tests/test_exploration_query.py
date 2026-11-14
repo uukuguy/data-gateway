@@ -85,6 +85,55 @@ class ExplorationTests(unittest.TestCase):
                 self.e.prepare(q)
             self.assertEqual(caught.exception.scope['path'],path)
 
+    def test_query_timeout_names_index_fields_and_marks_executed(self):
+        from contextlib import contextmanager
+        from data_gateway.database.source_access import DatabaseSourceAccess
+        from data_gateway.measurement import SourceError
+        with sqlite3.connect(self.path) as connection:
+            connection.execute('CREATE TABLE MEA (ID TEXT, MEAS_TYPE TEXT, DATASOURCE_ID TEXT, CREATE_TIME TIMESTAMP)')
+            connection.execute('CREATE INDEX idx_time ON MEA(CREATE_TIME, ID)')
+            connection.execute('CREATE INDEX idx_tool ON MEA(ID, MEAS_TYPE, DATASOURCE_ID, CREATE_TIME)')
+            connection.execute("INSERT INTO MEA VALUES ('0101110000','11012001','0021110000','2024-01-01 00:00:00.000000')")
+        original = self.backend.driver.session
+        @contextmanager
+        def fail_scan(timeout=None):
+            with original(timeout=timeout) as session:
+                read = session.read
+                def guarded(sql, parameters=(), max_rows=1000):
+                    if sql.lstrip().upper().startswith('SELECT COUNT('):
+                        raise SourceError('query_timeout', 'Database query exceeded the time budget; inspect prepare_data_query and narrow indexed keys/time range')
+                    return read(sql, parameters, max_rows)
+                session.read = guarded
+                yield session
+        self.backend.driver.session = fail_scan
+        request = {'table': 'MEA', 'columns': [], 'aggregates': [
+            {'op': 'count', 'field': 't.ID', 'as': 'n'},
+            {'op': 'min', 'field': 't.CREATE_TIME', 'as': 'mn'},
+            {'op': 'max', 'field': 't.CREATE_TIME', 'as': 'mx'}], 'limit': 5}
+        response = DatabaseSourceAccess(self.backend).response('semantic_exploration_query', self.e.query, request=request)
+        self.assertEqual(response['status'], 'error')
+        gap = response['gaps'][0]
+        self.assertEqual(gap['reason'], 'query_timeout')
+        self.assertTrue(gap['scope']['executed'])
+        self.assertFalse(gap['scope']['retry_same_request'])
+        self.assertEqual(gap['scope']['query_timeout_seconds'], 20)
+        self.assertEqual(gap['scope']['fields'], ['ID', 'MEAS_TYPE', 'DATASOURCE_ID', 'CREATE_TIME'])
+        self.assertEqual(gap['scope']['required_equality'], ['ID'])
+        self.assertEqual(gap['scope']['time_column'], 'CREATE_TIME')
+        self.assertFalse(gap['scope']['time_predicate_seeks'])
+        self.assertIn('必须先等值约束 ID', gap['message'])
+        self.assertIn('只写 CREATE_TIME 范围不能走索引', gap['message'])
+        self.assertNotIn('narrow indexed keys', gap['message'])
+        suggestion = gap['scope']['suggested_request']
+        self.assertEqual(suggestion['filters'][0], {'field': 't.ID', 'op': 'eq', 'value': '0101110000'})
+        self.assertEqual(suggestion['filters'][-1], {'field': 't.CREATE_TIME', 'op': 'range',
+            'value': ['2024-01-01 00:00:00.000000', '2024-01-02 00:00:00.000000']})
+        self.assertIn('COUNT("t"."ID")', gap['scope']['statement'])
+        narrowed = {**request, 'filters': [{'field': 't.ID', 'op': 'eq', 'value': '0101110000'}]}
+        narrowed_gap = DatabaseSourceAccess(self.backend).response('semantic_exploration_query', self.e.query, request=narrowed)['gaps'][0]
+        self.assertEqual(narrowed_gap['scope']['required_equality'], ['MEAS_TYPE'])
+        self.assertTrue(narrowed_gap['scope']['executed'])
+
     def test_aggregate_projection_has_recovery_details(self):
         from data_gateway.contracts import ArgumentRejection
         with self.assertRaises(ArgumentRejection) as caught:

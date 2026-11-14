@@ -47,19 +47,44 @@ class BindingStoreTests(unittest.TestCase):
                 'status': 'passed', 'directory': str(suite), 'origin': 'synthetic',
                 'logical_hashes': {'metadata.sqlite': 'abc', 'data.sqlite': 'def'},
             }))
-            store = BindingStore(state, root, hashes=lambda path: 'abc' if path.name.startswith('metadata') else 'def')
+            store = BindingStore(state, root)
             store.prepare(defaults={'name': 'sqlite'})
             self.assertEqual(store.active()['name'], 'sqlite')
             switched = store.switch('synthetic')
             self.assertEqual(switched['name'], 'synthetic')
             self.assertEqual(switched['generation'], 2)
             self.assertEqual(switched['origin'], 'synthetic')
-            reloaded = BindingStore(state, root, hashes=store.hashes)
+            reloaded = BindingStore(state, root)
             self.assertEqual(reloaded.active()['name'], 'synthetic')
             with self.assertRaises(BindingError) as raised:
                 store.switch('dameng')
             self.assertEqual(raised.exception.reason, 'binding_unavailable')
             self.assertEqual(json.loads((state / 'providers/grid-default/active-binding.json').read_text())['name'], 'synthetic')
+
+    def test_startup_and_switch_do_not_scan_the_suite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state = root / 'state'
+            state.mkdir()
+            suite = root / 'suite'
+            suite.mkdir()
+            (suite / 'metadata.sqlite').write_bytes(b'')
+            (suite / 'data.sqlite').write_bytes(b'')
+            report_dir = root / 'docs/validation/synthetic-research-suite-20261111'
+            report_dir.mkdir(parents=True)
+            (report_dir / 'report.json').write_text(json.dumps({
+                'status': 'passed', 'directory': str(suite), 'origin': 'synthetic',
+                'logical_hashes': {'metadata.sqlite': 'stale', 'data.sqlite': 'stale'},
+            }))
+            with patch('grid_database.binding.logical_sqlite_hash', side_effect=AssertionError('scanned')):
+                store = BindingStore(state, root)
+                store.prepare(defaults={'name': 'sqlite'})
+                switched = store.switch('synthetic')
+                self.assertTrue(switched['available'])
+                self.assertEqual(store.active()['available'], True)
+                captured = store.capture()
+                self.assertEqual(captured['name'], 'synthetic')
+                self.assertTrue(captured['available'])
 
 
 def host_for(root, database, **extra):
@@ -115,13 +140,9 @@ def prepared_capture(root, **extra):
     }
     (config_dir / 'gateway.database.sqlite.json').write_text(json.dumps({'database': database}))
     host = host_for(root, database, **extra)
-    host.data_sources.attach_binding_store(state, root, hashes=hash_stub)
+    host.data_sources.attach_binding_store(state, root)
     host.data_sources.binding_store.prepare(defaults={'name': 'sqlite'})
     return host, first, state
-
-
-def hash_stub(path):
-    return 'abc' if path.name.startswith('metadata') else 'def'
 
 
 class CaptureTests(unittest.TestCase):
@@ -162,7 +183,7 @@ class CaptureTests(unittest.TestCase):
                 'driver': 'sqlite', 'origin': 'source', 'source_id': 'local-business-copy',
                 'schemas': ['main'], 'data_path': str(first), 'metadata_path': str(first),
             })
-            host.data_sources.attach_binding_store(state, root, hashes=hash_stub)
+            host.data_sources.attach_binding_store(state, root)
             host.data_sources.binding_store.prepare(defaults={'name': 'sqlite'})
             captured = host.data_sources.open_primary()
             self.assertEqual(captured.provenance()['binding'], 'sqlite')
@@ -642,7 +663,7 @@ class StartupBindingTests(unittest.TestCase):
         from data_gateway.source_errors import SourceError
         with tempfile.TemporaryDirectory() as tmp:
             host, state, _binding_db, gateway_db = startup_files(tmp)
-            host.data_sources.attach_binding_store(state, Path(tmp), hashes=hash_stub)
+            host.data_sources.attach_binding_store(state, Path(tmp))
             host.data_sources.binding_store.prepare(defaults={'name': 'sqlite'})
             active_path = state / 'providers/grid-default/active-binding.json'
             active_path.write_text('{', encoding='utf-8')

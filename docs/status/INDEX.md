@@ -10,7 +10,7 @@
 | JOURNAL.md | 🟢 active | 只追加的事件记录 |
 | RESUME-NEXT-SESSION.md | 🟢 active | 活动会话恢复检查点或最终交接 |
 | INDEX.md | 🟢 active | 文件索引 |
-| DECISIONS.md | 🟢 active | 当前边界、选型与实现决策 |
+| DECISIONS.md | 🟢 active | 当前边界、选型与实现决策。含公开 MCP 批量交付与一次性导出的分界。 |
 
 ## External anchors
 
@@ -275,3 +275,149 @@
 - `DECISIONS.md` D36：工具执行状态与数据完整性分开；未知/执行错误不提升成功。
 
 - [内网联调部署里程碑](../releases/2026-11-02-intranet-integration.md)：源码tag、部署指纹、验收与未关闭边界。
+
+- ../superpowers/plans/2026-11-05-dameng-cache-release.md：达梦缓存、工作台操作与内网发布验收。
+
+- ../releases/2026-11-05-intranet-cache.md：内网a8a5d8b7发布、缓存验证及后台构建边界；DECISIONS.md D37为更新规则。
+
+- `DECISIONS.md` D38/D39：24小时先核对再决定重建；所有后续工作台页面复用固定侧栏与标题区。
+
+- `DECISIONS.md` D40：中断持久化、防重复尝试、按规模预算和名字空间分组。
+
+- `DECISIONS.md` D41：源修改时间、失效高亮、无时间列计数及聚合/原始取数能力边界。
+
+- `DECISIONS.md` D42：自动核对能力边界、分钟级倒计时及工作台独立更新。
+
+- ../releases/2026-11-05-sanqu-development.md：三区服务部署、Capstone连接及数据源网络待解决边界。
+
+- `DECISIONS.md` D43及../releases/2026-11-05-sanqu-development.md：三区路由根因、持久化修复与独立客户端验证，旧网络阻塞已解除。
+
+- `DECISIONS.md` D44：内网服务总线显示名、稳定provider_id及未来生产提供方独立命名。
+
+- ../releases/2026-11-05-integration-latest.md：本机及内网联调统一5eda83b5，缓存兼容迁移与实际MCP验收。
+
+- ../releases/2026-11-05-mcp-refresh-integration.md：分类刷新、缺契约原生验证、远程工作台与三环境同版本。
+- ../integration/电科院MCP服务接入操作说明-2026-11-05.md：协议报文、分类交接及当前协同分工。
+
+- `DECISIONS.md` D45：独立目录/查询MCP的运行与依赖边界，目录直读与总线量测分离；总线复用原provider。
+
+- ../superpowers/specs/2026-11-05-independent-catalog-query-mcp.md：目录与结构化查询两个独立服务及 Capstone 三入口设计，已实施；取代旧离线目录路径。
+
+- ../integration/独立目录与查询MCP接入.md：三区三入口、连接总包及受管资源接入步骤、实际只读边界与验收。
+- ../validation/independent-mcp-2026-11-05/：独立服务18项测试、真实组合和Capstone适配器脱敏证据。
+
+- `DECISIONS.md` D46：provider后端解耦但依赖网关运行；独立MCP保留services/，各项目提供Makefile。
+- 验证：`../validation/provider-coexistence-2026-11-05/`，原三区网关复用及三环境版本一致证据。
+
+- DECISIONS.md D47：总线不保留旧工具兼容，Capstone场景采用skills；本轮仅示范及实现指南，未安装。
+
+- ../releases/2026-11-06-bus-server-analytics.md：首批四项服务端计算、本机发行与未实现边界。
+- ../superpowers/plans/2026-11-06-bus-server-analytics.md：已批准P0首批实施及源页/P1后续。
+
+- [总线客户端契约三环境发布](../releases/2026-11-07-bus-client-contracts.md)：当前发行、来源指纹、目录构建、路由、验收与剩余边界。
+
+- [本机离线契约与总线故障验收](../releases/2026-11-07-local-offline-contract-validation.md)：本机部署版本、真实客户端响应性与失败诊断证据。
+
+- [渐进式契约发现评审](../integration/2026-11-07-progressive-disclosure-review.md)：Capstone提案核对、版本语义及建议协议，尚未实现。
+
+- [渐进发现v1实际协议](../integration/Capstone渐进契约发现协议-v1.md)与[本机验收](../releases/2026-11-07-progressive-discovery-v1.md)：握手轻量目录、批量分段、派发前版本绑定及首次业务调用零tools/list。
+
+- [迎峰度夏能力核查与长时段处理](../integration/迎峰度夏工具能力核查与长时段分析.md)：历史副本来源、Grok误读根因、整季分片预算、records显式转换及分析边界。
+
+- [历史副本与整季分析本机发布](../releases/2026-11-08-season-analysis-support.md)：46公开工具、显式长范围、records转换、回归和HTTP MCP元数据验收。
+
+- [Capstone接入与执行约定](../integration/Capstone数据网关接入与执行约定.md)：短入口、版本缓存、环境、引用、预算和材料导航。
+- [Capstone迎峰度夏任务指导](../integration/Capstone迎峰度夏分析任务指导.md)：章节证据矩阵与长范围编排。
+- [Capstone流程验收](../validation/Capstone迎峰度夏流程验收.md)：105次合成MCP调用、92天、重连/特征/失败及分层未验收项。
+- [Capstone报告契约发布](../releases/2026-11-08-capstone-report-contract.md)：bucket_origin、独立参考客户端、本机实际发布与验收边界。
+- ../superpowers/plans/2026-11-08-capstone-entry-and-report-acceptance.md：已确认三层指导方案、隔离流程验收及执行范围。
+
+- [66三区研发优先发布与真实源验收](../releases/2026-11-08-sanqu-capstone-report.md)：网关/工作台同版、62工具分布、权限写回故障修复及一条路由的有界成功；63未切。
+
+- ../releases/2026-11-08-source-discovery.md：66优先量测键发现、表访问策略、真实源有界验证及未完范围；P07继续。
+
+- ../integration/生产服务总线全景探索与数据视图验收-2026-11-08.md：25服务、1496表分类、1021有界遍历、72历史表记录及现有目录完整性。
+- ../releases/2026-11-08-bus-directory.md：独立服务总线目录页、首页概况、六字侧栏、66实际周期/暂停续跑与统一发行。
+- ../superpowers/specs/2026-11-08-bus-catalog-sync-workbench.md：按源目录对齐、代际维护、管理边界及完整目录工作台设计。
+
+- ../releases/2026-11-08-bus-directory.md：目录密集浏览、20视图同步、停用服务隐藏及首页按接口计数的当前发行；首页无独立目录概况面板。
+
+- ../superpowers/specs/2026-11-08-bus-table-query-design.md：服务总线目录每表同页结构化查询与权限/计划/分页交互。
+
+- DECISIONS.md：2026-11-08用户明确当前总线查询全开放，移除自建表级黑白名单，覆盖此前维护名单/可选收窄建议。
+
+- ../releases/2026-11-08-bus-directory.md：当前数量展示统一称表，全源1496与服务已整理15范围区分，保持查询全开放。
+
+- ../superpowers/specs/2026-11-08-bus-query-results-layout.md：紧凑查询/结果数量，用户最终位置要求为目录页底部展开、保留上方目录。
+
+- ../integration/provider-self-description.md：所有现有与未来provider的自描述归属、声明格式、组合及版本约定。
+- ../superpowers/specs/2026-11-08-provider-description-boundary-design.md：用户已确认的公共/提供方边界。
+- ../superpowers/plans/2026-11-08-provider-description-boundary.md：边界调整及验证清单。
+
+- ../releases/2026-11-08-provider-description-local.md：本机自描述边界部署、47工具与身份策略保留验收。
+
+- ../releases/2026-11-08-overview-speed-local.md：总览目录重复校验优化及本机耗时验收。
+
+- ../releases/2026-11-08-bus-presence-local.md：配置存在、目录状态和连通性分层，中文显示及断开保留目录。
+
+- ../releases/2026-11-08-query-draft-local.md：服务栏标题布局与离开返回后的表查询草稿恢复。
+
+- ../releases/2026-11-09-mcp-identity.md：66/63同镜像更新、MCP命名、身份策略保留及验收边界。
+
+- ../integration/服务总线数据探索指令集.md：11条单项及9条组合指令，含无索引探索、源端核实、离线缓存及差异调查。
+
+- ../releases/2026-11-09-uncached-search.md：空索引直查、auto/source/cache语义、预算与验证。
+
+- ../architecture/数据网关架构设计.md：2026-11-09完整总架构，合并实例命名、自描述、有界源端直查、缓存分层及双实例部署。
+
+- ../reviews/2026-11-09-generator-exploration-failure.md：local-dev发电机任务失败诊断，当前源60点反证、网关发现缺口及客户端执行成本。
+
+- ../integration/已验证发电机量测查询指令-2026-11-09.md：准确query/dataset引用，发电机有功及电网旋转备用，多种问法与未知类型边界。
+
+- ../integration/Capstone发电机量测失败修复指导-2026-11-09.md：执行链修复建议及bounded-investigation提案8项补齐意见。
+
+- ../releases/2026-11-09-measurement-samples.md：量测非空样本键与时点发现，空结果结论边界、测试和部署。
+
+- ../integration/已验证量测查询用户指令.md：18条无技术引用指令，3厂站机组有功/无功及华东福建6种指标，12组实际60点验证。
+
+- ../integration/Capstone指定设备查询候选交接-2026-11-09.md：指定厂站/机组唯一定位、Schema与引用、614bca120481正式66/63部署及local-dev逐调用源回执，使用原地址，无需候选转发。
+
+- ../releases/2026-11-09-device-lookup.md：614bca120481已部署66/63，Capstone原三区入口实测、契约刷新与正式交接。
+
+- ../integration/Capstone量测查询效率联调反馈-2026-11-09.md：按效率报告修复provider条件导航，a37正式部署及新publication修订，模型效率仍未验收。
+
+- ../integration/电科院国调总线数据供应与提供方就绪评估-2026-11-09.md：国调真实在线入口目录、模型/量测有界探查，与内网对比及独立提供方未闭环条件。
+
+- ../superpowers/specs/2026-11-09-national-bus-query-engine-design.md、../superpowers/plans/2026-11-09-national-bus-query-engine.md：国调可靠查询执行及真实源模型桥接；公开工具和量测语义未闭环。
+
+- ../validation/2026-11-09-national-bus-query-engine.md：39定向及3共存测试、三年1578240点合成恢复/统计实验、66真实源4请求模型适配；整体provider未发布。
+- DECISIONS.md：2026-11-09国调独立提供方、可靠取数优先、用户指令形态与实际国调值的边界。
+
+- ../releases/2026-11-09-national-provider.md：66国调提供方3组8工具、正式MCP与工作台实操验收，原身份/注册/策略保持。
+- ../integration/国调总线工作台操作说明.md：入口、4保存案例及准备/推进/读结果步骤，组织和量测边界。
+- ../validation/national-provider-20261109/：脱敏部署指纹及提供方卡片截图；实际业务明细仅在66。
+
+2026-11-09：DECISIONS.md补充国调主量测数值标记、时间轴、指标对象校验及未知单位决策；现场证据见 ../releases/2026-11-09-national-measurements.md。
+2026-11-09：DECISIONS.md补充国调提供方自描述、工具参数出处、next_actions及证据绑定边界；正式验收见../releases/2026-11-09-national-agent-guidance.md。
+2026-11-09：DECISIONS.md补充总览/目录provider范围、国调直查优先及未知统计口径；验收见../releases/2026-11-09-provider-scoped-workbench.md。
+
+- ../releases/2026-11-09-unified-bus-directory.md：统一成熟目录UI、索引加速与自动回源当前发布。
+
+- ../validation/national-business-chain-20261110/中断与续查核验.md：发布中断、25秒source_timeout及错误透传修复证据。
+- ../integration/国调总线业务回归基线-20261110.md：六条已有成功执行链及后续断言。
+- DECISIONS.md：新增长任务发布快照与桥接错误透传边界。
+
+- ../releases/2026-11-10-national-query-budgets.md：当前SQL分级预算、后台执行、98项回归与234分组正式验证；DECISIONS新增一刀切上限禁止规则。
+
+- ../releases/2026-11-10-summer-history-query-fix.md：当前66来源身份/历史明细修复发布。
+- ../validation/summer-incident-20261110/协查报告.md：原研究纠错、关联span与实际数值验证；同目录仅脱敏摘要。
+
+- [国调核心负荷/气象、业务地图与对象索引协查](../validation/core-load-weather-20261110/协查与修复.md)
+- [国调业务地图修复发布](../releases/2026-11-10-national-business-map.md)
+- [业务导航修复设计](../superpowers/specs/2026-11-10-national-business-navigation.md)
+
+- [国调工具服务总线调用信息](../integration/国调工具服务总线调用信息.md)：本次/任务累计、耗时和错误口径、66验收。
+
+- [近三年客户端业务验证数据支撑](../validation/instruction-data-support-20261110/README.md)：66真实有界核查、41小时/14气象日/18量测任务、路径与口径缺陷；对应两份更新的客户端指令集。
+
+- ../releases/2026-11-14-v1.1.0.md：v1.1.0 源码整理、版本范围和本次验证。

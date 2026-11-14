@@ -1,0 +1,178 @@
+{
+  "formal_days": [
+    {
+      "object": "浙江电网",
+      "start": "2026-07-15T00:00:00+08:00",
+      "end": "2026-07-16T00:00:00+08:00",
+      "metric_id": "11032001",
+      "data_source_id": "0021330000",
+      "job_id": "91bf73cc1bf74380958c57e1c0d2ac04",
+      "state": "succeeded",
+      "point_count": 1440,
+      "expected_point_count": 1440,
+      "data_coverage": "verified",
+      "source_calls": 4
+    },
+    {
+      "object": "浙江电网",
+      "start": "2026-07-15T00:00:00+08:00",
+      "end": "2026-07-16T00:00:00+08:00",
+      "metric_id": "11032001",
+      "data_source_id": "0021990100",
+      "job_id": "08ef7ee1abd04910b5bb4df8f9dbeb3a",
+      "state": "succeeded",
+      "point_count": 1440,
+      "expected_point_count": 1440,
+      "data_coverage": "verified",
+      "source_calls": 4
+    },
+    {
+      "object": "浙江电网",
+      "start": "2026-07-16T00:00:00+08:00",
+      "end": "2026-07-17T00:00:00+08:00",
+      "metric_id": "11032001",
+      "data_source_id": "0021330000",
+      "job_id": "485a25c443e949b2b702f030f43f4f7b",
+      "state": "succeeded",
+      "point_count": 1440,
+      "expected_point_count": 1440,
+      "data_coverage": "verified",
+      "source_calls": 4
+    },
+    {
+      "object": "浙江电网",
+      "start": "2026-07-16T00:00:00+08:00",
+      "end": "2026-07-17T00:00:00+08:00",
+      "metric_id": "11032001",
+      "data_source_id": "0021990100",
+      "job_id": "28462a4754bd4a7f8736943d9aa948f5",
+      "state": "succeeded",
+      "point_count": 1440,
+      "expected_point_count": 1440,
+      "data_coverage": "verified",
+      "source_calls": 4
+    }
+  ],
+  "calls": [
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "request_id": "899fb6cf02144befaed373d034937999",
+      "source_requests": 1
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "request_id": "59b6c2e5794341bd81fa521a03f93db5",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "request_id": "2ea14f287b2e41c6a0abbdf94817f403",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "request_id": "63d42be7859d443ca668a529954f3bef",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "request_id": "097d85391e6b4b539ca523252ebd8fa9",
+      "source_requests": 0
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "request_id": "30f1b889617d4dc4ae12612d22e554ac",
+      "source_requests": 1
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "request_id": "eb74ebda0c504269860401a0bac739b1",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "request_id": "1b59526a02fd45ce9fb4593c62f74b0d",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "request_id": "9549f52ab08146edaa739d0cbf24086c",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "request_id": "0ce6cf31cbec496abc402294f43adba1",
+      "source_requests": 0
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "request_id": "3dedb31a6e8242d297bd607609d1d609",
+      "source_requests": 1
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "request_id": "050bebb5b39b4e77bc082afb79ea762e",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "request_id": "a9a796a1a4864e73bbc557c98f8514f2",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "request_id": "c05fee630d2a48678618d803b79b77cd",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "request_id": "42219a26f1b64045bc0dc9a37a3f141b",
+      "source_requests": 0
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "request_id": "6aa20bc11f8c4dfca4c213b99d96e1ac",
+      "source_requests": 1
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "request_id": "fa1fd1ded63a40d48edd96814452ebc3",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "request_id": "4b0a9b025eb44195a8237159d54b9c7a",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "request_id": "d8574c79c1b44b0abba9c1369481fb0e",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "request_id": "e1e9e6a1e9614b42a695d47907b6a8cf",
+      "source_requests": 0
+    }
+  ]
+}

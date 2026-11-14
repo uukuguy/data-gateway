@@ -1,5 +1,6 @@
 """Instance registration revisions, atomic publication and reversible contract updates."""
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from copy import copy, deepcopy
 import fcntl
 import hashlib
@@ -12,7 +13,7 @@ from uuid import uuid4
 
 from .registration_contract import validate_contract, provider_contract
 from .toolset_import import draft
-from .toolset_runtime import ToolsetRuntime
+from .toolset_runtime import ToolsetRuntime, provider_names
 
 
 def digest(document):
@@ -22,12 +23,21 @@ def digest(document):
 class ToolsetManagement:
     def __init__(self,gateway,state):
         self.gateway=gateway
+        gateway._provider_source_access_allowed=self.provider_source_access_allowed
+        gateway._published_tool_names=lambda:set(self.runtime.published)
         self.state=Path(state)/'toolset-management'
         self.active=self.state/'active.json'
         self.fingerprint=hashlib.sha256(gateway.catalog.settings.model_dump_json().encode()).hexdigest()
         self.tickets={}
         self.entries,self.policy=self._load_saved()
         self.runtime=self.build(self.entries)
+
+    def provider_source_access_allowed(self, provider_id):
+        """Read the current published runtime, never a candidate or captured policy."""
+        runtime=getattr(self,'runtime',None)
+        if runtime is None:return False
+        groups=[group for group in runtime.groups.values() if provider_id in provider_names(group)]
+        return bool(groups) and not any(provider_names(group) & runtime.suspended_providers for group in groups)
 
     def _load_saved(self):
         entries=[];policy={'toolsets':{},'tools':{}}
@@ -65,6 +75,8 @@ class ToolsetManagement:
         if not entries:return ToolsetRuntime(self.gateway,managed_policy=self.policy)
         gateway=copy(self.gateway);gateway.catalog=copy(self.gateway.catalog)
         gateway.__dict__.pop('_default_tool_context',None)
+        gateway.__dict__.pop('_native_bus_tool_context',None)
+        gateway.__dict__.pop('_bound_dataset_tool_context',None)
         gateway.__dict__.pop('_grid_facade',None)
         settings=self.gateway.catalog.settings.model_copy(deep=True)
         replacements={}
@@ -87,7 +99,14 @@ class ToolsetManagement:
                 for key,group in self.runtime.registrations.items()}
 
     @property
-    def generation(self):return digest({'documents':self.documents(),'policy':self.policy})
+    def generation(self):
+        # Runtime registrations are immutable until publication builds a new runtime.
+        policy_revision = digest(self.policy)
+        cached = getattr(self, '_generation_cache', None)
+        if cached is None or cached[0] is not self.runtime or cached[1] != policy_revision:
+            value = digest({'documents': self.documents(), 'policy': self.policy})
+            self._generation_cache = (self.runtime, policy_revision, value)
+        return self._generation_cache[2]
 
     def _incoming(self,document):
         normalized=validate_contract(document)
@@ -124,6 +143,9 @@ class ToolsetManagement:
                 if old[key]['name']!=new[key]['name']:renamed.append({'id':key,'from':old[key]['name'],'to':new[key]['name']})
             changes.append({'registration_id':doc['registration_id'],'previous_revision':digest(before) if before else None,
                             'revision':digest(doc),'metadata_changed':before is not None and {k:v for k,v in before.items() if k!='tools'}!={k:v for k,v in doc.items() if k!='tools'}})
+        # Moving a stable tool between classifications is not deleting that tool.
+        incoming_names={t['name'] for doc in incoming for t in doc['tools']}
+        removed=[name for name in removed if name not in incoming_names]
         return {'generation':self.generation,'added':sorted(added),'modified':sorted(modified),
                 'removed':sorted(removed),'unchanged':sorted(unchanged),'renamed':renamed,'tool_changes':tool_changes,'registrations':changes}
 
@@ -186,6 +208,13 @@ class ToolsetManagement:
                     if doc['registration_id'] not in current and doc['id'] not in self.runtime.groups and doc['id'] not in updated['toolsets']:
                         updated['toolsets'][doc['id']]=False;mutated=True
                 if mutated:self.policy=updated
+            existing_providers={(group.metadata or {}).get('provider_id') or group.provider for group in self.runtime.groups.values()}
+            introduced=list(dict.fromkeys(doc.get('metadata',{}).get('provider_id') or doc['provider'] for doc in documents))
+            new_providers=[key for key in introduced if key not in existing_providers and key not in self.policy.get('provider_lifecycle',{})]
+            if new_providers:
+                self.policy=deepcopy(self.policy)
+                for key in new_providers:
+                    self._record_provider_event(self.policy,key,self.policy.get('providers',{}).get(key) is not False)
             for doc in documents:
                 identity=doc['registration_id'];revision=digest(doc)
                 path=self.state/(uuid4().hex+'.staged.json');path.write_text(json.dumps(doc,ensure_ascii=False,indent=2)+'\n');path.chmod(0o600);staging.append(path)
@@ -214,23 +243,62 @@ class ToolsetManagement:
         self.entries=entries;self.runtime=candidate
         return candidate
 
-    def set_activation(self,*,enabled,toolset_id=None,tool_name=None):
+    def set_activation(self,*,enabled,toolset_id=None,tool_name=None,provider_id=None):
         with self._exclusive_publication():
             self._reload()
-            return self._activate_loaded(enabled=enabled,toolset_id=toolset_id,tool_name=tool_name)
+            return self._activate_loaded(enabled=enabled,toolset_id=toolset_id,tool_name=tool_name,provider_id=provider_id)
 
-    def _activate_loaded(self,*,enabled,toolset_id=None,tool_name=None):
-        if type(enabled) is not bool or sum(x is not None for x in (toolset_id,tool_name))!=1:
+    def _provider_record(self, token):
+        matched = [group for group in self.runtime.groups.values() if token in provider_names(group)]
+        if not matched:
+            raise ValueError('Unknown provider')
+        canonical = {(group.metadata or {}).get('provider_id') or group.provider for group in matched}
+        if len(canonical) != 1:
+            raise ValueError('Ambiguous provider')
+        aliases = set()
+        for group in matched:
+            aliases.update(provider_names(group))
+        return canonical.pop(), aliases
+
+    @staticmethod
+    def _record_provider_event(policy, provider_id, enabled):
+        history=policy.setdefault('provider_lifecycle',{})
+        orders=[value for record in history.values() for key,value in record.items()
+                if key in {'online_order','offline_order'} and type(value) is int]
+        sequence=max(orders,default=0)+1
+        event='online' if enabled else 'offline'
+        record=history.setdefault(provider_id,{})
+        record[event+'_at']=datetime.fromtimestamp(time.time(),timezone.utc).isoformat()
+        record[event+'_order']=sequence
+
+    def _activate_loaded(self,*,enabled,toolset_id=None,tool_name=None,provider_id=None):
+        if type(enabled) is not bool or sum(x is not None for x in (toolset_id,tool_name,provider_id))!=1:
             raise ValueError('Choose one activation target and an explicit boolean')
         updated=deepcopy(self.policy)
-        if toolset_id is not None:
+        if provider_id is not None:
+            canonical, aliases = self._provider_record(provider_id)
+            groups=[group for group in self.runtime.groups.values() if provider_names(group) & aliases]
+            if enabled and not any(tool.availability.get('status')!='not_configured' for group in groups for tool in group.tools):
+                raise ValueError('提供方未就绪：连接或必要能力未配置，请先完成配置再上线。')
+            providers = {key: value for key, value in (updated.get('providers') or {}).items() if key not in aliases}
+            if enabled is False:
+                providers[canonical] = False
+            updated['providers'] = providers
+            was_enabled=not bool(aliases & self.runtime.suspended_providers)
+            if was_enabled != enabled:self._record_provider_event(updated,canonical,enabled)
+        elif toolset_id is not None:
             if toolset_id not in self.runtime.groups:raise ValueError('Unknown toolset')
+            group=self.runtime.groups[toolset_id]
+            if enabled and not any(tool.availability.get('status')!='not_configured' for tool in group.tools):
+                raise ValueError('工具集未就绪：连接、必要能力或工具定义未准备好，暂不能开通。')
             if self.runtime.provider_global(toolset_id):
                 raise ValueError('全局工具集随提供方开通，不能单独开通或停用')
             updated['toolsets'][toolset_id]=enabled
         else:
             if tool_name not in self.runtime.tools:raise ValueError('Unknown tool')
             tool=self.runtime.tools[tool_name]
+            if enabled and tool.availability.get('status')=='not_configured':
+                raise ValueError('工具未就绪：必要连接或能力未配置，暂不能开通。')
             if enabled is False and self.runtime.provider_global(tool.definition.toolset_id):
                 raise ValueError('全局工具集随提供方开通，不能停用')
             updated['tools'][tool.definition.tool_id]=enabled

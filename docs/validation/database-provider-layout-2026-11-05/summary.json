@@ -1,0 +1,21 @@
+{
+  "scope": "offline_database_provider_layout",
+  "test_counts_by_run": {
+    "baseline": 91,
+    "tests": 95,
+    "bus-tests": 37,
+    "gateway-tests": 17,
+    "ui-tests": 9,
+    "package-tests": 1
+  },
+  "additional_bus_catalog_ownership_tests_passed": 5,
+  "counts_include_overlapping_suites": true,
+  "database_modules_migrated": 12,
+  "database_toolsets_migrated": 10,
+  "shared_error_owned_by_gateway": true,
+  "legacy_module_alias_identity_preserved": true,
+  "wheel_and_sdist_verified": true,
+  "installed_wheel_sqlite_read_and_mcp_catalog_verified": true,
+  "intranet_access_attempted": false,
+  "deployed": false
+}

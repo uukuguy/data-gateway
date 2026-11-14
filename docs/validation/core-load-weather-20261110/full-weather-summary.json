@@ -1,0 +1,42 @@
+{
+  "job_id": "e7a8e4501a564abb880c9119b6e044b6",
+  "table": "SG_CON_PWRGRID_H_WEATHERLIVE_2026",
+  "state": "succeeded",
+  "source_calls": 7,
+  "stored_rows": 1378,
+  "reported_count": 1378,
+  "source_elapsed_seconds": 2.3657509703189135,
+  "wall_seconds": 2.74,
+  "sources": {
+    "0021990100": {
+      "row_count": 1377,
+      "finite_temperature_cells": 1377,
+      "finite_rain_cells": 1377,
+      "observed_unique_object_time_keys": 1377,
+      "first_record_time_ms": 1781452800000,
+      "last_record_time_ms": 1786806000000,
+      "observed_time_step_seconds": [
+        3600,
+        7200,
+        10800,
+        14400,
+        18000,
+        79200
+      ]
+    },
+    "0021330000": {
+      "row_count": 1,
+      "finite_temperature_cells": 1,
+      "finite_rain_cells": 1,
+      "observed_unique_object_time_keys": 1,
+      "first_record_time_ms": 1784883600000,
+      "last_record_time_ms": 1784883600000,
+      "observed_time_step_seconds": []
+    }
+  },
+  "unit": null,
+  "engineering_quality": "unknown",
+  "rain_accumulation_period": "not_verified",
+  "spatial_scope": "source grid ID; not an automatic city/station or area-weighted interpretation",
+  "pagination_identity": "unverified; all returned rows preserved"
+}

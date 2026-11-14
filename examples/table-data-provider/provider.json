@@ -1,0 +1,9 @@
+{
+  "database": {
+    "driver": "sqlite",
+    "data_path": "sample.sqlite",
+    "schemas": ["main"],
+    "source_id": "table-data-provider-sample",
+    "origin": "synthetic"
+  }
+}

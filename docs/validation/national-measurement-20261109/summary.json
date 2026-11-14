@@ -1,0 +1,36 @@
+{
+  "total_tools": 19,
+  "national_tools": 14,
+  "cases": [
+    {
+      "case": "grid",
+      "points": 60,
+      "raw_values_match": true,
+      "elapsed_seconds": 1.152,
+      "state": "succeeded",
+      "unit": null,
+      "business_quality": "unknown"
+    },
+    {
+      "case": "generator",
+      "points": 10,
+      "raw_values_match": true,
+      "elapsed_seconds": 0.573,
+      "state": "succeeded",
+      "unit": null,
+      "business_quality": "unknown"
+    },
+    {
+      "case": "cross_year",
+      "points": 3,
+      "raw_values_match": true,
+      "elapsed_seconds": 0.587,
+      "state": "succeeded",
+      "unit": null,
+      "business_quality": "unknown"
+    }
+  ],
+  "wrong_metric_rejected": true,
+  "cancel_without_source_call": true,
+  "calls": 18
+}

@@ -1,0 +1,315 @@
+{
+  "definitions": [
+    {
+      "TABLE_NAME_ENG": "",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "00002026",
+      "NAME_CHN": "受阻电力",
+      "DESCR": "受阻电力(BP)",
+      "MEAS_TYPE": 2026
+    },
+    {
+      "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000010",
+      "MEAS_ID": "11082001",
+      "NAME_CHN": "旋转备用容量",
+      "DESCR": "调度口径旋转备用容量",
+      "MEAS_TYPE": 2001
+    },
+    {
+      "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "13667002",
+      "NAME_CHN": "调度口径火电（燃煤）检修容量",
+      "DESCR": "调度口径火电（燃煤）::检修容量(MC)",
+      "MEAS_TYPE": 7002
+    },
+    {
+      "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "13667003",
+      "NAME_CHN": "调度口径火电（燃煤）非计停容量",
+      "DESCR": "调度口径火电（燃煤）::非计停容量(UOC)",
+      "MEAS_TYPE": 7003
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000010",
+      "MEAS_ID": "11062001",
+      "NAME_CHN": "可调容量",
+      "DESCR": "调度口径可调容量",
+      "MEAS_TYPE": 2001
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000010",
+      "MEAS_ID": "11072001",
+      "NAME_CHN": "综合可调容量",
+      "DESCR": "调度口径综合可调容量",
+      "MEAS_TYPE": 2001
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000010",
+      "MEAS_ID": "11092001",
+      "NAME_CHN": "30分钟旋转备用容量",
+      "DESCR": "调度口径30分钟旋转备用容量",
+      "MEAS_TYPE": 2001
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000010",
+      "MEAS_ID": "11102001",
+      "NAME_CHN": "60分钟旋转备用容量",
+      "DESCR": "调度口径60分钟旋转备用容量",
+      "MEAS_TYPE": 2001
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000010",
+      "MEAS_ID": "11122001",
+      "NAME_CHN": "冷备用容量",
+      "DESCR": "调度口径冷备用容量",
+      "MEAS_TYPE": 2001
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000010",
+      "MEAS_ID": "11132001",
+      "NAME_CHN": "停备容量",
+      "DESCR": "调度口径停备容量",
+      "MEAS_TYPE": 2001
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "12022026",
+      "NAME_CHN": "调度口径新能源受阻电力",
+      "DESCR": "调度口径新能源::受阻电力(BP)",
+      "MEAS_TYPE": 2026
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "12032026",
+      "NAME_CHN": "调度口径新能源调峰受阻电力",
+      "DESCR": "调度口径新能源调峰::受阻电力(BP)",
+      "MEAS_TYPE": 2026
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "12042026",
+      "NAME_CHN": "调度口径新能源断面受阻电力",
+      "DESCR": "调度口径新能源断面::受阻电力(BP)",
+      "MEAS_TYPE": 2026
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "12052026",
+      "NAME_CHN": "调度口径新能源场内::受阻电力(BP)",
+      "DESCR": "调度口径新能源场内::受阻电力(BP)",
+      "MEAS_TYPE": 2026
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "12062026",
+      "NAME_CHN": "调度口径新能源场外::受阻电力(BP)",
+      "DESCR": "调度口径新能源场外::受阻电力(BP)",
+      "MEAS_TYPE": 2026
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000011",
+      "MEAS_ID": "13667010",
+      "NAME_CHN": "调度口径火电（燃煤）正常停备容量",
+      "DESCR": "调度口径火电（燃煤）::正常停备容量(NSC)",
+      "MEAS_TYPE": 7010
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000011",
+      "MEAS_ID": "13667011",
+      "NAME_CHN": "调度口径火电（燃煤）不可调容量",
+      "DESCR": "调度口径火电（燃煤）::不可调容量(NAC)",
+      "MEAS_TYPE": 7011
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "41012026",
+      "NAME_CHN": "因送出通道日前受阻电力",
+      "DESCR": "送出::受阻电力(BP)",
+      "MEAS_TYPE": 2026
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "41022026",
+      "NAME_CHN": "因供暖原因日前受阻电力",
+      "DESCR": "供暖::受阻电力(BP)",
+      "MEAS_TYPE": 2026
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "41032026",
+      "NAME_CHN": "因燃料原因日前受阻电力",
+      "DESCR": "燃料::受阻电力(BP)",
+      "MEAS_TYPE": 2026
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000001",
+      "MEAS_ID": "41042026",
+      "NAME_CHN": "因机组原因日前受阻电力",
+      "DESCR": "机组::受阻电力(BP)",
+      "MEAS_TYPE": 2026
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000011",
+      "MEAS_ID": "60407010",
+      "NAME_CHN": "统调口径煤电正常停备容量",
+      "DESCR": "统调口径煤电::正常停备容量(NSC)",
+      "MEAS_TYPE": 7010
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000011",
+      "MEAS_ID": "60407011",
+      "NAME_CHN": "统调口径煤电不可调容量",
+      "DESCR": "统调口径煤电::不可调容量(NAC)",
+      "MEAS_TYPE": 7011
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000011",
+      "MEAS_ID": "60417010",
+      "NAME_CHN": "非统调口径煤电正常停备容量",
+      "DESCR": "非统调口径煤电::正常停备容量(NSC)",
+      "MEAS_TYPE": 7010
+    },
+    {
+      "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+      "OBJ_ID": "0101",
+      "OWNER": "990100",
+      "GEN_TYPE": "00000011",
+      "MEAS_ID": "60417011",
+      "NAME_CHN": "非统调口径煤电不可调容量",
+      "DESCR": "非统调口径煤电::不可调容量(NAC)",
+      "MEAS_TYPE": 7011
+    }
+  ],
+  "queries": [],
+  "calls": [
+    {
+      "tool": "prepare_national_query",
+      "status": "partial",
+      "request_id": "e5f59eadb98a4959985adb81e0c35915",
+      "source_requests": 1
+    },
+    {
+      "tool": "advance_national_query",
+      "status": "partial",
+      "request_id": "d603e7709ac845df94e7339665aa43c1",
+      "source_requests": 0
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "request_id": "bdad79b93c4e474ea3d164e72e44ccfe",
+      "source_requests": 0
+    },
+    {
+      "tool": "read_national_result",
+      "status": "partial",
+      "request_id": "ed437f92491e44d19b330ed0e31b234b",
+      "source_requests": 0
+    }
+  ],
+  "job_id": "c68bc465585c4d638559ea89abb204c4",
+  "state": "succeeded",
+  "reported_count": 11,
+  "stored_rows": 11,
+  "metric_counts": {
+    "11062001": {
+      "rows": 1,
+      "finite_slots": 3
+    },
+    "11072001": {
+      "rows": 1,
+      "finite_slots": 3
+    },
+    "11082001": {
+      "rows": 2,
+      "finite_slots": 6
+    },
+    "11092001": {
+      "rows": 1,
+      "finite_slots": 3
+    },
+    "12022026": {
+      "rows": 2,
+      "finite_slots": 6
+    },
+    "12032026": {
+      "rows": 2,
+      "finite_slots": 6
+    },
+    "12042026": {
+      "rows": 2,
+      "finite_slots": 6
+    }
+  }
+}

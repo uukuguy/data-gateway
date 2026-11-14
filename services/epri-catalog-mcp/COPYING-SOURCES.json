@@ -1,0 +1,42 @@
+{
+  "base_commit": "a7cbc7b (working tree 2026-11-05)",
+  "files": [
+    {
+      "origin": "src/data_gateway/database/drivers.py",
+      "sha256": "36efcfdbf708c196bcce888482a39292faf0b976571e8718e2a098d2c4c89005",
+      "local": "database/drivers.py"
+    },
+    {
+      "origin": "src/data_gateway/database/backend.py",
+      "sha256": "a20fa1f35f43904b3711cb5f13f1534518045db99905bab2146007695e67ed63",
+      "local": "database/backend.py"
+    },
+    {
+      "origin": "src/data_gateway/business.py",
+      "sha256": "69bb950a185c072175c66bc3d95ca544c0134d20ed4df77200c013e4d1cfaec6",
+      "local": "business.py"
+    },
+    {
+      "origin": "src/data_gateway/regions.py",
+      "sha256": "47abfb26280c7d2a1a2e24b0937fea8940e5e16b2616925427d67244e7a6a69e",
+      "local": "regions.py"
+    },
+    {
+      "origin": "src/data_gateway/region_members.py",
+      "sha256": "03c689cabbb38fbd05de5f8cf14bb226ce5cba360538f0b588785f55d7703290",
+      "local": "region_members.py"
+    },
+    {
+      "origin": "src/data_gateway/semantic_catalog.py",
+      "sha256": "05e6756a3c154cf8bd6139e98c0bfc7787d90ad1600dd0229475883a8a37afa4",
+      "local": "semantic_catalog.py"
+    }
+  ],
+  "maintenance": "Independent copies: audit driver fixes in both projects. No runtime gateway dependency.",
+  "adaptations": [
+    "Independent allowlisted backend and error contracts",
+    "No gateway diagnostics or aggregate-cache runtime",
+    "Native/JDBC read-only transaction, fail closed",
+    "Directory field projection and keyword privacy restriction"
+  ]
+}

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from typing import Protocol
 
-from .measurement import SourceError
+from data_gateway.source_errors import SourceError
 
 
 @dataclass(frozen=True)

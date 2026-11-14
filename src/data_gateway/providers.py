@@ -152,54 +152,6 @@ def opened_provider(descriptor, backend):
 
 
 def register_database_provider(registry, backend, config, gateway):
-    """Reuse the existing query and error adapter; do not probe the database."""
-    from .database.source_access import DatabaseSourceAccess
-    synthetic = config.origin == 'synthetic'
-    descriptor = ProviderDescriptor('database.primary',
-        '合成数据源' if synthetic else {'sqlite':'SQLite 数据库后端','dameng':'达梦 数据库后端'}[config.driver],
-        'synthetic' if synthetic else config.driver, 'database',
-        source_id=config.source_id, driver=config.driver, origin=config.origin)
-
-    def opened():
-        # One call keeps the backend it opened. Do not retarget an access already in flight.
-        from .instance_data_sources import pinned_backend
-        pinned, active = pinned_backend(gateway, 'database')
-        if active:
-            return pinned
-        sources = getattr(gateway, 'data_sources', None)
-        if sources is None:
-            return backend
-        current = sources.open_primary()
-        return backend if current is None else current
-
-    def query_records(**arguments):
-        from .contracts import gap, result
-        from .source_errors import SourceError
-        try:
-            active = opened()
-        except SourceError as error:
-            unavailable = error.reason in {'source_not_connected', 'method_not_supported', 'statistic_not_supported', 'binding_unavailable'}
-            return result('unavailable' if unavailable else 'error', gaps=[gap(error.reason, str(error))])
-        response = DatabaseSourceAccess(active).response('database_records', active.query_records, **arguments)
-        response['provenance']['_call_provider'] = opened_provider(descriptor, active)
-        return response
-
-    from .provider_contracts import OperationDefinition
-    operations = {'records.query': OperationDefinition(query_records, '1')}
-    if gateway.catalog.settings.database_series:
-        def query_timeseries(mapping, **arguments):
-            from .contracts import gap, result
-            from .database.access import query_series
-            from .source_errors import SourceError
-            try:
-                active = opened()
-            except SourceError as error:
-                unavailable = error.reason in {'source_not_connected', 'method_not_supported', 'statistic_not_supported', 'binding_unavailable'}
-                return result('unavailable' if unavailable else 'error', gaps=[gap(error.reason, str(error))])
-            response = query_series(gateway, mapping_id=mapping, opened_backend=active, **arguments)
-            if isinstance(response, dict) and isinstance(response.get('provenance'), dict):
-                response['provenance']['_call_provider'] = opened_provider(descriptor, active)
-            return response
-        operations['series.query'] = OperationDefinition(query_timeseries, '1')
-    registry.register(descriptor, operations)
-    return descriptor.provider_id
+    """Compatibility entry for persisted/custom provider integrations."""
+    from grid_database.registration import register_database_provider as register
+    return register(registry, backend, config, gateway)

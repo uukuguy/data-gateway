@@ -1,0 +1,35 @@
+{
+  "status": "passed",
+  "scope": "offline native service-bus batch query and stateless continuation",
+  "checks": {
+    "provider": 23,
+    "measurement": 13,
+    "service_manifest": 4,
+    "service_scan": 7,
+    "provider_coexistence": 3,
+    "default_installation": 6,
+    "source_metadata": 11,
+    "metadata": 9,
+    "provider_access": 5,
+    "tool_profiles": 8,
+    "gateway_contracts": 10
+  },
+  "source_test_runs": 99,
+  "installed_wheel_tests": 23,
+  "build": "offline wheel and sdist passed",
+  "evidence": "runtime/validation/service-bus-batch (synthetic, ignored)",
+  "verified": [
+    "object/time chunk boundaries and continuation fingerprint",
+    "global output/scan/time budget and discovery timeout",
+    "partial source failure retained; no retries",
+    "source overflow explicit; accounting consistent",
+    "feature window unchanged and scan estimate unknown",
+    "batch MCP registration, renamed tool continuation, no database initialization",
+    "provider bearer scope regression"
+  ],
+  "notes": [
+    "Initial default-installation regression exposed two old hardcoded tool counts; updated for new 65th registered tool and reran all six tests successfully.",
+    "Generic continuation now preserves plan_id, including renamed tool invocation."
+  ],
+  "deployment": "not deployed; no intranet connections; private connection files unchanged"
+}

@@ -61,5 +61,11 @@
       "path": "documents.json",
       "semantics_confirmed": true
     }
+  ],
+  "toolset_sources": [
+    "python:data_gateway.grid_toolsets:load",
+    "../../src/data_gateway/assets/toolsets/examples/catalog.json",
+    "../../src/data_gateway/assets/toolsets/examples/series.json",
+    "../../src/data_gateway/assets/toolsets/examples/snapshot.json"
   ]
 }

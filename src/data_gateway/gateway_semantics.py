@@ -61,7 +61,7 @@ CONCEPTS = {
                      'describe_data_table resolves columns, types, source units, dictionaries, indexes and relation evidence.',
                      'Validate join multiplicity and identity domains; samples alone do not prove complete referential integrity.',
                      'Structured queries use base alias t and alias.FIELD; prepare then bind expected_query_ref if supported.',
-                     'Native SQL is the advanced exploration entry, only when no published tool expresses the request. Bind local SQL table names to discovered tables and use bound parameters.',
+                     'Business, structured and advanced query entries are complementary: choose by task expression, semantics and measured cost. Bind local SQL table names to discovered tables or saved artifacts and use bound parameters.',
                      'Inside that entry, read describe_data_table.index_use. Only a leading index prefix can seek. Functions on indexed columns, or predicates that skip an earlier column, do not use that index. A returned plan that starts with SCAN may still use an index when it says USING INDEX.',
                      'Raw wide V00..V59 fields are sample offsets, not independent indicators; discover decoder layout before aggregation.'],
             'dynamic_schema':'Record columns depend on chosen source table or query projection; obtain descriptors through describe_data_table and prepare_data_query, and use returned columns.'},
@@ -99,8 +99,13 @@ CONCEPTS = {
  'plans': {'rules':['Market path, source line, section formula and electrical topology are distinct.',
                     'Preserve alternative paths, member order and verified direction; do not evaluate unapproved formulas.',
                     'Keep plan source, case, type, date, unit and slot convention; update timestamp is not necessarily publication time.']},
- 'service_bus': {'rules':['discover_measurement_services returns callable methods and request constraints for the configured service bus.',
+ 'service_bus': {'rules':['Default production measurements use discover_production_measurements and their explicit prepare/fetch path. The original test-source toolset is separately disabled and is not part of client discovery.',
                           'Source metadata existence does not prove service callability. Raw IDs and measurement object types must come from metadata.',
+                          'Source-side execution means calling the bus service to calculate; its internal database/optimizer plan is not exposed. Gateway-side execution calculates over bounded saved artifacts using the shared query/aggregation engines.',
+                          'Source capability is not evidence of optimized large-table execution: use prepare/execution_location/performance budgets and failures to choose source or gateway calculation.',
+                          'Model sources and measurement sources have separate configuration and origin. Never mix production and test data or infer a fallback.',
+                          'discover_bus_models reads configured model entries. search_bus_catalog reads the persistent local directory without source calls; refresh_bus_catalog explicitly advances bounded pages.',
+                          'Directory code and display value may differ. Use source_codes for object relationships, keep freshness and completeness, and do not infer live data availability from cached objects.',
                           'Provider errors, empty history and incomplete coverage remain explicit; use the declared sampling layout.']},
  'datasets': {'rules':['find_operation_data returns configured data_ref and kind; existence does not guarantee data availability.',
                        'Choose the tool matching the discovered kind; preserve catalog units, source, time and completeness.',
@@ -112,7 +117,7 @@ CONCEPTS = {
 }
 GROUP_CONCEPTS = {
  'agent_contracts':['gateway'], 'rules':['scope','gateway'], 'datasets':['datasets'], 'timeseries':['datasets','time','measurements'],
- 'records':['datasets'], 'snapshot':['datasets','models'], 'documents':['datasets'], 'service_bus':['service_bus','time'],
+ 'records':['datasets'], 'snapshot':['datasets','models'], 'documents':['datasets'], 'service_bus':['service_bus','time'], 'bus_models':['service_bus','identity','tables'], 'bus_queries':['service_bus','tables','performance'],
  'source_metadata':['tables'], 'source_series':['service_bus','measurements','time'], 'metadata':['identity','tables'],
  'database_records':['identity','time'], 'database_metrics':['measurements','time'], 'coverage_index':['measurements','time'],
  'readonly_sql':['tables'], 'network_models':['models','scope'],
@@ -145,6 +150,15 @@ BINDINGS = {
 }
 
 
+CONCEPTS['performance'] = {
+ 'rules':['LIMIT/max_rows limits output, not the source rows scanned or aggregate/join/sort work.',
+          'For large historical tables, first bind exact object/metric/data-source identities and a bounded time window; project required columns, split requests and reuse saved artifacts.',
+          'Source SQL support does not establish an optimized service path. Where source plans/indexes are unavailable, scan cost remains unknown; gateway local EXPLAIN describes only the bounded artifact calculation.',
+          'Choose source or gateway computation from actual task scope and measured cost. Prefer reusing existing artifacts for further calculations; no large raw download to the agent is required.',
+          'After timeout, inspect failure stage, code, elapsed time, budget and reusable refs. Narrow/partition or change execution location; never repeat the same expensive request blindly. A gateway timeout does not prove remote cancellation.'],
+ 'failure_diagnostics':'gaps[].scope.diagnostics and provenance.execution_diagnostics carry stage, source_accessed/outcome, source code/message when provided, elapsed/budgets, reusable refs and provider-generated correction recommendations.',
+ 'verified_scope':'Production sample: exact one-object V00 hourly first-slot aggregation over 3/24/168h. At 168h, one source aggregate took ~1557ms, projected 168 rows ~12ms and local result agreed. Single-run measurements, not whole-table/concurrency guarantees.'}
+
 CONCEPTS['diagnostics'] = {
     'purpose': 'Correlate gateway observations with application research tasks and revision runs.',
     'transport': 'MCP tools/call params._meta["gateway/diagnostics"]; HTTP and stdio',
@@ -152,7 +166,8 @@ CONCEPTS['diagnostics'] = {
         'task_id': 'Application-generated stable research task identity across revisions.',
         'run_id': 'Application-generated identity of one execution/revision; change on a new run.',
         'trace_id': 'Optional application trace identity; defaults to task_id.',
-        'parent_span_id': 'Optional application orchestration span, not a guessed timestamp relationship.'},
+        'parent_span_id': 'Optional application orchestration span, not a guessed timestamp relationship.',
+        'client_call_id': 'Optional client-generated leaf invocation ID, echoed across request and source spans; not an artifact reference.'},
     'identifier_format': '[A-Za-z0-9_.:-]{1,128}; no secrets or natural-language content',
     'example_call_params': {'name': 'discover_gateway', 'arguments': {}, '_meta': {
         'gateway/diagnostics': {'task_id': 'summer-study-1', 'run_id': 'revision-2',
@@ -168,7 +183,7 @@ CONCEPTS['diagnostics'] = {
 def concepts_for(tool):
     groups=[g for g,names in GROUPS.items() if tool in names]
     if not groups:raise ValueError('No semantic publication group for '+tool)
-    keys={'gateway','identity','quality','pagination','diagnostics'}
+    keys={'gateway','identity','quality','pagination','diagnostics','performance'}
     for group in groups:keys.update(GROUP_CONCEPTS[group])
     for service,names in SERVICE_TOOLS.items():
         if tool in names and service in SERVICE_CONCEPTS:keys.add(SERVICE_CONCEPTS[service])

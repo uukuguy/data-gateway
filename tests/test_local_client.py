@@ -18,13 +18,18 @@ class LocalClientTests(unittest.TestCase):
             self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
             discovered = json.loads(output.read_text())
             names={t['name'] for t in discovered['tools']['tools']}
-            self.assertNotIn('find_operation_data',names)
+            # This fixture configures local datasets, so their discovery is usable.
+            self.assertIn('find_operation_data',names)
             self.assertNotIn('discover_network_models',names)
             self.assertNotIn('discover_measurement_services',names)
-            self.assertEqual(discovered['discovery_tool'], 'discover_data_capabilities')
+            profile = discovered['capabilities']['structuredContent']['data']
+            self.assertIn('find_operation_data', profile['configured_tools'])
+            self.assertIn('get_operation_series', profile['configured_tools'])
+            self.assertNotIn('discover_measurement_services', profile['configured_tools'])
+            self.assertEqual(discovered['discovery_tool'], 'find_operation_data')
             events = [json.loads(line) for line in trace.read_text().splitlines()]
             self.assertEqual([e['method'] for e in events], ['tools/list', 'tools/call', 'tools/call'])
-            self.assertEqual(events[2]['params']['name'], 'discover_data_capabilities')
+            self.assertEqual(events[2]['params']['name'], 'find_operation_data')
 
     def test_json_lines_session_keeps_working_after_bad_command(self):
         messages = [{'id': 1, 'method': 'tools/list'}, {'id': 2, 'method': 'unsupported'},

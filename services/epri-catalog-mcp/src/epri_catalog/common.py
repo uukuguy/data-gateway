@@ -1,0 +1,85 @@
+"""Result, request budget and metadata lifecycle shared only inside this service."""
+from datetime import datetime, timezone
+from functools import wraps
+import json
+import logging
+import threading
+import time
+from typing import Literal
+from typing_extensions import TypedDict
+from .config import create_backend
+from .errors import SourceError, ArgumentRejection
+from .execution_budget import request_budget, checkpoint
+
+class Provenance(TypedDict):
+    source_instance: str
+    service_instance: str
+    driver: str
+    read_at: str
+    transaction_snapshot_verified: bool
+
+class Result(TypedDict):
+    status: Literal['ok','error']
+    data: dict
+    provenance: Provenance
+    error: dict | None
+
+
+def operation(function):
+    @wraps(function)
+    def invoke(self, *args, **kwargs):
+        started = time.monotonic()
+        data, error = {}, None
+        # Serialized per service process: avoid races in the driver metadata caches.
+        # Queueing is bounded and does not leave an abandoned database thread.
+        acquired = self.lock.acquire(timeout=self.settings.request_timeout_seconds)
+        try:
+            if not acquired:
+                raise SourceError('service_busy', 'Request queue budget exhausted; retry later')
+            remaining = self.settings.request_timeout_seconds - (time.monotonic()-started)
+            if remaining <= 0:
+                raise SourceError('query_timeout', 'Request budget exhausted before source access', executed=False)
+            with request_budget(remaining):
+                if time.monotonic() - self.metadata_read_at > self.settings.metadata_ttl_seconds:
+                    self.backend._tables = None
+                    self.backend._descriptions.clear()
+                    self.metadata_read_at = time.monotonic()
+                data = function(self, *args, **kwargs)
+                checkpoint()
+                if len(json.dumps(data, ensure_ascii=False, default=str).encode()) > 2_000_000:
+                    raise SourceError('source_response_limit','Response exceeds 2 MB; reduce page size or projection')
+        except SourceError as exc:
+            error={'reason':exc.reason, 'message':str(exc), 'scope':exc.scope}
+        except (ValueError, TypeError, KeyError) as exc:
+            error={'reason':'invalid_request','message':str(exc),'scope':getattr(exc,'scope',{'executed':False})}
+        except Exception:
+            logging.exception('Source call failed: %s', function.__name__)
+            error={'reason':'source_error','message':'Source access failed; inspect the private service log','scope':{}}
+        finally:
+            if acquired: self.lock.release()
+        logging.info('tool=%s status=%s duration_ms=%.1f',function.__name__,'error' if error else 'ok',(time.monotonic()-started)*1000)
+        return {'status':'error' if error else 'ok','data':{} if error else data,'error':error,
+            'provenance':{'source_instance':self.backend.source_id, 'service_instance':self.settings.instance_id,
+                'driver':self.backend.driver.name, 'read_at':datetime.now(timezone.utc).isoformat(),
+                'transaction_snapshot_verified':False}}
+    return invoke
+
+class BaseService:
+    def __init__(self, config):
+        self.settings, self.backend = create_backend(config)
+        self.lock = threading.RLock()
+        self.metadata_read_at = 0.
+
+    @operation
+    def describe_service(self) -> Result:
+        """Describe this service, source identity, limits and independently callable tools."""
+        return {'service':self.service_name, 'version':'0.1.2', 'tools':list(self.tools),
+            'source_instance':self.backend.source_id, 'service_instance':self.settings.instance_id,
+            'read_only_api':True, 'raw_sql':False, 'max_rows':1000, 'max_response_bytes':2000000,
+            'statement_timeout_seconds':self.settings.timeout_seconds,
+            'request_timeout_seconds':self.settings.request_timeout_seconds,
+            'metadata_ttl_seconds':self.settings.metadata_ttl_seconds,
+            'whole_directory_export':False, 'aggregate_cache':False,
+            'limitations':['No shared transactional snapshot with other services',
+                'Directory existence does not establish measurement coverage',
+                'Same underlying source is not independent corroborating evidence']}

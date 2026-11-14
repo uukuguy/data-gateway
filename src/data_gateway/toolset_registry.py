@@ -22,7 +22,7 @@ class ToolDefinition:
     toolset_id:str
     description:str
     input_schema:dict
-    output_schema:dict
+    output_schema:dict | None
     execution:ExecutionBinding
     requires:tuple[str,...]=()
     enabled:bool=True

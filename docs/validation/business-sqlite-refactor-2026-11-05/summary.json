@@ -1,0 +1,202 @@
+{
+  "status": "passed",
+  "transport": "real MCP stdio, current source in separate process",
+  "published_tools": 56,
+  "checks": [
+    {
+      "tool": "discover_gateway",
+      "status": "ok",
+      "seconds": 0.027,
+      "gap_reasons": [],
+      "response_sha256": "8c1856343da8644a6dd276e20522e485244c8c2bce6e641c128ee439b36aceca"
+    },
+    {
+      "tool": "discover_business_services",
+      "status": "ok",
+      "seconds": 0.018,
+      "gap_reasons": [],
+      "response_sha256": "84330b151541e05a7f9d3ec18e9bdfc3919ccbb6286f77f7fe98d21e378e6219"
+    },
+    {
+      "tool": "search_data_catalog",
+      "status": "ok",
+      "seconds": 0.398,
+      "gap_reasons": [],
+      "response_sha256": "f7a6fc1314019e385b23252a9d1cd4856889e1aa758caea7b5e985758709608e"
+    },
+    {
+      "tool": "describe_data_table",
+      "status": "ok",
+      "seconds": 0.083,
+      "gap_reasons": [],
+      "response_sha256": "d4f0955d554c07647d65fe3d653afe804efdd6afe12ec361c5211f5ea14abe39"
+    },
+    {
+      "tool": "find_business_objects",
+      "status": "ok",
+      "seconds": 0.011,
+      "gap_reasons": [],
+      "response_sha256": "76e4ca733766e17318a3d8f6d016d756a1f7bef49d36910b9d5166ac9c96e30f"
+    },
+    {
+      "tool": "get_business_object",
+      "status": "ok",
+      "seconds": 0.017,
+      "gap_reasons": [],
+      "response_sha256": "df9d02fe26f7ad04f0293d65ba35994d58f2b70a1418ef10a9e8ca10c7e0090a"
+    },
+    {
+      "tool": "get_region_members",
+      "status": "ok",
+      "seconds": 0.097,
+      "gap_reasons": [],
+      "response_sha256": "b2f0f6ac6b46ec9e18639c71ca2be696c755239b45e74ac5cf2996584d5abe7d"
+    },
+    {
+      "tool": "get_region_members",
+      "status": "ok",
+      "seconds": 0.095,
+      "gap_reasons": [],
+      "response_sha256": "a293a53207a317f9f6463edf1f587b61001791e9879962b5451b59b4de7a29e2"
+    },
+    {
+      "tool": "list_object_metrics",
+      "status": "ok",
+      "seconds": 0.339,
+      "gap_reasons": [],
+      "response_sha256": "c7e040e7d531e4d2ad563c5fcc373d0e1d932ab6bebe9202167df4c9fdedf4ec"
+    },
+    {
+      "tool": "discover_metric_sources",
+      "status": "ok",
+      "seconds": 1.414,
+      "gap_reasons": [],
+      "response_sha256": "19d2013c48e09adccedf1e424320970709ed5ccf388861f26be663590ad76bc1"
+    },
+    {
+      "tool": "query_object_series",
+      "status": "ok",
+      "seconds": 0.055,
+      "gap_reasons": [],
+      "response_sha256": "7574ab9e9a4f342b55fbdf7bc12727092272aac415b5a16016161146080940d4"
+    },
+    {
+      "tool": "query_database_series",
+      "status": "ok",
+      "seconds": 0.029,
+      "gap_reasons": [],
+      "response_sha256": "599f9344c570ffe541eea1031b624fa841788c4bc22bee1ec2e32f46c52c8f7d"
+    },
+    {
+      "tool": "query_database_series",
+      "status": "ok",
+      "seconds": 0.845,
+      "gap_reasons": [],
+      "response_sha256": "f4fd787c8cfa70246f7524f5fe0770e064c8dc0e2ad7188edbaf264e8ce95f3d"
+    },
+    {
+      "tool": "prepare_data_query",
+      "status": "ok",
+      "seconds": 0.035,
+      "gap_reasons": [],
+      "response_sha256": "270c14a46bea8f034167217f925c2bb07f4938e1c204bf188908dfc76ac604cf"
+    },
+    {
+      "tool": "execute_data_query",
+      "status": "ok",
+      "seconds": 0.039,
+      "gap_reasons": [],
+      "response_sha256": "b45cca51f78995cb77d9944103e7611a4769c9267f418df1b613d2bf05730cb5"
+    },
+    {
+      "tool": "query_source_records",
+      "status": "ok",
+      "seconds": 0.01,
+      "gap_reasons": [],
+      "response_sha256": "54d57b3cca117c1540d4a0f18cc4a608c29924846695aac4b1944c65fd496adc"
+    },
+    {
+      "tool": "list_region_objects",
+      "status": "ok",
+      "seconds": 0.117,
+      "gap_reasons": [],
+      "response_sha256": "63cf5bdc795cbcdef9196cf0d8814b113920c72015095ab45a4210f1e25bf7d3"
+    },
+    {
+      "tool": "discover_power_resource_types",
+      "status": "ok",
+      "seconds": 0.005,
+      "gap_reasons": [],
+      "response_sha256": "3b00f1471e33c09c6d5a804b23bfedc0b0163896d96d2832149c381851ed9079"
+    },
+    {
+      "tool": "list_power_resources",
+      "status": "ok",
+      "seconds": 0.048,
+      "gap_reasons": [],
+      "response_sha256": "5e34928b17dc0182450bb0320ca373be3f0a299bdb3752917af01d4ea76ef52e"
+    },
+    {
+      "tool": "find_business_objects",
+      "status": "ok",
+      "seconds": 0.01,
+      "gap_reasons": [],
+      "response_sha256": "e7b31dd08a49b801497ae4d4ac02a36010698c03c3d4913d2b9e3ba1775151ad"
+    },
+    {
+      "tool": "query_grid_weather",
+      "status": "ok",
+      "seconds": 0.063,
+      "gap_reasons": [],
+      "response_sha256": "6bf58e0e4269665a2bd296a3e72bcd5a6e88b5f3f347f5f1436d85ddd46a0653"
+    },
+    {
+      "tool": "query_distribution_events",
+      "status": "partial",
+      "seconds": 0.743,
+      "gap_reasons": [
+        "event_coverage_unverified",
+        "event_catalog_identity_unresolved"
+      ],
+      "response_sha256": "56c7799685fb03cfdccf19ec463e56d98872cb4baa9f656fadef37a71900ad4f"
+    },
+    {
+      "tool": "find_transfer_routes",
+      "status": "ok",
+      "seconds": 0.022,
+      "gap_reasons": [],
+      "response_sha256": "20e87b68acbc4d4a304d59f0baafd332183c6032627dbaa3ef6c0e0461bc9296"
+    },
+    {
+      "tool": "query_transfer_plans",
+      "status": "partial",
+      "seconds": 0.341,
+      "gap_reasons": [
+        "plan_value_semantics_unverified"
+      ],
+      "response_sha256": "b6e28cdf9dc6cb60919f7374867b1a1c863ca2d68e421271ef18cb1a4d9d5325"
+    }
+  ],
+  "direct_sqlite_crosschecks": [
+    "object identity/name",
+    "five minute values",
+    "structured row"
+  ],
+  "scope": "Existing local business SQLite copy; sampled windows, not full data coverage",
+  "live_dameng_verified": false,
+  "cache_rebuild_started": false,
+  "database_files_unchanged": true,
+  "source_id": "local-business-copy",
+  "database_bytes": {
+    "metadata_path": 31346688,
+    "data_path": 151656714240
+  },
+  "command": "make business-sqlite-validate",
+  "snapshot_registry": {
+    "declared_tables": 1131,
+    "imported_tables": 1131,
+    "evidence": "_dg_tables metadata; not a new full-table count"
+  },
+  "validation_config": "Existing config/gateway.database.sqlite.json; same business files, cache disabled, isolated state/model output, bus disabled",
+  "business_payloads_retained": false
+}

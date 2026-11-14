@@ -1,0 +1,10 @@
+{
+  "tool_connections": {
+    "epri-national-dispatch-bus": {
+      "url": "http://172.17.0.1:19021",
+      "token_file": "/run/secrets/national-bus.token",
+      "state_path": "/var/lib/data-gateway/national-bus",
+      "source_fingerprint": "national-sg-site-verified-source-v1"
+    }
+  }
+}

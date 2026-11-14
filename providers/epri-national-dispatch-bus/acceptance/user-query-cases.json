@@ -1,0 +1,1017 @@
+{
+  "schema": "national-query-acceptance/1",
+  "purpose": "Reuse user intent and query shapes; all concrete data and expected values must be obtained independently from national source.",
+  "documents": [
+    {
+      "path": "docs/integration/服务总线数据探索指令集.md",
+      "sha256": "648f49d89f3981d6f8ff1cae35e8f870ffb044dbcb7637814dfb4a57577a1ead"
+    },
+    {
+      "path": "docs/integration/已验证量测查询用户指令.md",
+      "sha256": "2f70babe02d1c98d3dd11216be3d064500a0747d6ecdff3c6bc4b95ccd844bc2"
+    }
+  ],
+  "cases": [
+    {
+      "id": "exploration-01",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 1,
+      "intent": "能力盘点",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-02",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 2,
+      "intent": "源端服务概览",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-03",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 3,
+      "intent": "无索引探索（新增）",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-04",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 4,
+      "intent": "最新目录核实（新增）",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-05",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 5,
+      "intent": "字段调查",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-06",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 6,
+      "intent": "区域对象定位",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-07",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 7,
+      "intent": "最小取数验证",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-08",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 8,
+      "intent": "实际年份调查",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-09",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 9,
+      "intent": "数据质量",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-10",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 10,
+      "intent": "异常定位",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-11",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "单条探索指令",
+      "source_number": 11,
+      "intent": "离线目录查询（新增）",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-12",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "组合探索指令",
+      "source_number": 1,
+      "intent": "从零开始探索（调整）",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-13",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "组合探索指令",
+      "source_number": 2,
+      "intent": "某省数据可用性调查",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-14",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "组合探索指令",
+      "source_number": 3,
+      "intent": "实际年份与区域调查（调整）",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-15",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "组合探索指令",
+      "source_number": 4,
+      "intent": "两个时段的运行差异",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-16",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "组合探索指令",
+      "source_number": 5,
+      "intent": "从异常追查相关对象",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-17",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "组合探索指令",
+      "source_number": 6,
+      "intent": "查询与时序分析联用",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-18",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "组合探索指令",
+      "source_number": 7,
+      "intent": "缓存与源端差异核实（新增）",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-19",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "组合探索指令",
+      "source_number": 8,
+      "intent": "可中断的长程探索",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "exploration-20",
+      "source_document": "docs/integration/服务总线数据探索指令集.md",
+      "section": "组合探索指令",
+      "source_number": 9,
+      "intent": "迎峰度夏研究",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-01",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 1,
+      "intent": "火电机组有功功率",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-02",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 2,
+      "intent": "同一机组无功功率",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-03",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 3,
+      "intent": "风电机组有功功率",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-04",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 4,
+      "intent": "风电机组无功功率",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-05",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 5,
+      "intent": "另一厂站的有功功率",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-06",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 6,
+      "intent": "另一厂站的无功功率",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-07",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 7,
+      "intent": "福建电网发受有功",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-08",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 8,
+      "intent": "福建电网频率",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-09",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 9,
+      "intent": "福建电网发电有功",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-10",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 10,
+      "intent": "福建电网上网电力",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-11",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 11,
+      "intent": "福建电网火电电力",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-12",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "二、直接取数指令",
+      "source_number": 12,
+      "intent": "福建电网水电电力",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-13",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "三、统计与组合问法",
+      "source_number": 13,
+      "intent": "机组小时运行概况",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-14",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "三、统计与组合问法",
+      "source_number": 14,
+      "intent": "一台机组的两种功率",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-15",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "三、统计与组合问法",
+      "source_number": 15,
+      "intent": "两台机组并列对比",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-16",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "三、统计与组合问法",
+      "source_number": 16,
+      "intent": "福建火电与水电并列观察",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-17",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "三、统计与组合问法",
+      "source_number": 17,
+      "intent": "福建频率波动",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    },
+    {
+      "id": "measurement-18",
+      "source_document": "docs/integration/已验证量测查询用户指令.md",
+      "section": "三、统计与组合问法",
+      "source_number": 18,
+      "intent": "机组数据质量",
+      "data_provider": "epri-national-dispatch-bus",
+      "source_values": "bind_from_verified_national_source_at_run_time",
+      "expected_point_count": null,
+      "status": "not_run",
+      "required_evidence": [
+        "national_source_fingerprint",
+        "actual_query_scope",
+        "object_and_metric_identity",
+        "time_and_unit_basis",
+        "source_calls",
+        "elapsed_seconds",
+        "coverage_and_gaps"
+      ],
+      "forbidden_assumptions": [
+        "reuse_intranet_object_ids_or_record_values",
+        "expect_60_points_from_intranet_success",
+        "fallback_to_intranet",
+        "equate_pagination_end_with_time_coverage"
+      ]
+    }
+  ],
+  "additional_required_shapes": [
+    "multi_device_multi_metric",
+    "large_table_filter_projection_keyset",
+    "source_or_gateway_aggregation_equivalence",
+    "cross_year_half_open_boundaries",
+    "restart_without_recounting",
+    "unknown_unit_or_quality_no_derived_claims"
+  ],
+  "acceptance_layers": [
+    "deterministic_transport_and_executor",
+    "national_live_source_query",
+    "natural_language_mcp_task"
+  ]
+}

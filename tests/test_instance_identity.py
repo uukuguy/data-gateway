@@ -34,8 +34,10 @@ class InstanceIdentityTests(unittest.TestCase):
                 init=response.json()['result']
             identity=init['capabilities']['experimental']['data-gateway/identity']
             self.assertEqual(init['serverInfo']['version'],version('data-gateway'))
+            self.assertEqual(init['serverInfo']['name'], 'sgai-grid-data-gateway')
+            self.assertEqual(init['serverInfo']['title'], '电网运行数据网关 · ' + identity['instance_name'])
             self.assertEqual(identity['schema_version'],1)
-            self.assertEqual(identity['data_source'],{'label':'本地配置数据'})
+            self.assertEqual(identity['data_source'],{'label':'电科院达梦数据库'})
             self.assertIn('data_environment',identity)
             discovery=asyncio.run(server.call_tool('discover_gateway',{}))
             self.assertEqual(discovery.structuredContent['data']['instance'],identity)
@@ -92,7 +94,7 @@ class InstanceIdentityTests(unittest.TestCase):
         from data_gateway.instance_identity import deployment_environment
         for environment, label in [('local_development','本机研发'),('local_integration','本机联调'),
                                    ('remote_integration','内网联调'),('offline_install','离线验证'),
-                                   ('synthetic_validation','合成验证')]:
+                                   ('synthetic_validation','合成验证'),('sanqu_development','三区研发')]:
             with self.subTest(environment=environment), patch.dict('os.environ',{'DATA_GATEWAY_ENVIRONMENT':environment},clear=True):
                 self.assertEqual(deployment_environment(),{'id':environment,'label':label})
                 self.assertEqual(len(label),4)

@@ -136,7 +136,7 @@ class DefaultToolContext:
                 response = await anyio.to_thread.run_sync(call, limiter=self.limiter)
             response = Result.model_validate(response).model_dump(mode='json')
         except SourceError as exc:
-            response = result('error', gaps=[gap(exc.reason, str(exc))])
+            response = result('error', gaps=[gap(exc.reason, str(exc), **getattr(exc, 'scope', {}))])
         except ArgumentRejection as exc:
             response = result('error', gaps=[gap('invalid_arguments', str(exc), **exc.scope)])
         except ValueError as exc:
@@ -179,3 +179,13 @@ def bind_implementations(gateway,functions,contract=None,context=None):
         method.meta={**(method.meta or {}),'data-gateway/target':target,'data-gateway/availability':context.tool_profile['tool_availability'].get(method.name,{'status':'unknown','live_data_verified':False})}
         context.declared_tools[method.name]=method;result[target]=method
     return result
+
+
+def bound_dataset_tool_context(gateway):
+    """Keep provider resources separate from per-publication MCP wrappers."""
+    from data_gateway.bound_context import bound_context
+    context=getattr(gateway,'_bound_dataset_tool_context',None)
+    if context is None:
+        context=DefaultToolContext(bound_context(gateway))
+        gateway._bound_dataset_tool_context=context
+    return context

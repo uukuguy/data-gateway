@@ -1,0 +1,56 @@
+# 电科院结构化查询 MCP
+
+可独立安装和运行的参数化只读查询服务。当前支持达梦和 SQLite；不需要目录 MCP 或数据网关进程。
+
+## 安装与启动
+
+```sh
+make help
+make install-dameng
+make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
+```
+
+参考 `config.example.json` 设置来源与服务实例身份、明确模式及允许表。数据库凭据文件含 `server/port/user/password`；令牌文件为至少24字符随机令牌。凭据应由服务用户独占读取，不放进镜像。应配置独立只读账号；既有数据库账号权限须单独核验，不能由 MCP 接口只读注解推定。
+
+## 查询流程
+
+1. `describe_service` 查看当前限制。
+2. `search_data_catalog` 发现获授权物理表，`describe_data_table` 取得准确字段和索引。
+3. `prepare_data_query` 预检，保留 `query_ref`。
+4. `execute_data_query` 传同一个请求及 `expected_query_ref` 执行。
+
+```json
+{
+  "request": {
+    "table": "SG_DATACENTER.SG_CON_PWRGRID_B",
+    "columns": ["t.ID", "t.NAME"],
+    "filters": [{"field": "t.ID", "op": "eq", "value": "从目录取得的原始ID"}],
+    "limit": 10
+  }
+}
+```
+
+`tools/list` 中包含完整嵌套查询参数 Schema。最多2个等值关联、30个条件、40个输出、1000行和2MB；条件支持 eq/ne/gt/gte/lt/lte/range，range左闭右开。聚合支持 count/count_distinct/min/max/sum/avg；聚合时 columns 必须与 group_by 一致。无原生 SQL、写操作或通用函数入口。
+
+结果信封为 `status/data/error/provenance`。结果截断由 `data.truncated` 和 `whole_result_returned` 表达，不代表业务数据完整性。预检指纹不是事务快照，预检也不保证耗时。
+
+单SQL默认20秒，总调用60秒。SQLite进度回调和达梦驱动原生超时负责中止。超时查看可用索引与时间切片建议，不原样无限重试。输出行数限制不限制扫描行数；独立服务没有网关聚合预处理缓存，也不启动后台全表构建。
+
+查询服务是单独授权的数据访问通道，不是总线失败或无权限时的自动替代。不同来源的对象 ID 不能直接混用；同源结果不构成独立佐证。
+
+## 测试与打包
+
+```sh
+make install                 # SQLite/合成测试无需达梦驱动
+make test
+make build
+make image                  # 默认 linux/amd64，依赖下载需要网络
+# 已缓存依赖时：make install UV_FLAGS=--offline
+# 使用现有解释器：make test PYTHON=/absolute/path/to/python
+```
+
+`uv.lock` 和 `requirements.txt` 固定依赖。离线构建使用 `Dockerfile.offline`、纯Python基础镜像、Linux amd64 `site-packages/` 和本项目 `wheels/`；不继承网关应用层。代码来源见 `COPYING-SOURCES.json`，驱动修复须同时核查目录项目。
+
+每个达梦连接在查询前执行 `SET TRANSACTION READ ONLY`，设置失败即关闭连接并拒绝查询，退出时回滚。参见[达梦只读事务说明](https://eco.dameng.com/document/dm/zh-cn/pm/management-affairs.html)。这约束服务当前事务，不改变数据库账号本身的权限。
+
+Makefile 默认只显示帮助，不启动服务、不连接内网。`run` 必须显式指定 CONFIG；`test` 使用临时 SQLite 和合成夹具，不读取部署凭据。可用 `make -C 项目目录 ...` 从其他目录调用。

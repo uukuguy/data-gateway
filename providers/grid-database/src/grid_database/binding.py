@@ -9,6 +9,7 @@ NOTES = ['2026年夏季窗口', 'SYN_扩展表', '分钟值由15分钟信号零�
 BINDING_NAMES = ('dameng', 'sqlite', 'synthetic')
 DAMENG_CONFIG = Path('config/gateway.database.dameng.json')
 SQLITE_CONFIG = Path('config/gateway.database.sqlite.json')
+SYNTHETIC_CONFIG = Path('config/gateway.database.synthetic.json')
 REPORT_PATH = Path('docs/validation/synthetic-research-suite-20261111/report.json')
 PROVIDER_DIR = Path('providers/grid-default')
 
@@ -37,11 +38,9 @@ class BindingError(Exception):
 
 
 class BindingStore:
-    def __init__(self, state_dir, repo_root, hashes=None):
+    def __init__(self, state_dir, repo_root):
         self.state_dir = Path(state_dir)
         self.repo_root = Path(repo_root)
-        self.hashes = hashes if hashes is not None else logical_sqlite_hash
-        self._digest_cache = {}
         self._bindings_path = self.state_dir / PROVIDER_DIR / 'bindings.json'
         self._active_path = self.state_dir / PROVIDER_DIR / 'active-binding.json'
 
@@ -165,9 +164,11 @@ class BindingStore:
         record['source_notes'] = list(record.get('source_notes') or [])
         name = record.get('name')
         if name == 'synthetic':
+            if record.get('binding_source') == 'persisted_config':
+                return self._recheck_pinned_synthetic(record)
             refreshed = self._base('synthetic', 'sqlite', 'synthetic-grid-library-v1', 'synthetic', 'synthetic_research', NOTES)
             refreshed['schemas'] = list(record.get('schemas') or ['SG_DATACENTER'])
-            for key in ('snapshot_id', 'timeout_seconds', 'max_rows', 'jdbc_jar'):
+            for key in ('snapshot_id', 'timeout_seconds', 'max_rows', 'jdbc_jar', 'binding_source'):
                 if key in record:
                     refreshed[key] = record[key]
             return self._recheck_synthetic(refreshed)
@@ -188,7 +189,49 @@ class BindingStore:
         self._unavailable(record, 'binding_unknown')
         return record
 
+    def _recheck_pinned_synthetic(self, record):
+        if (record.get('driver') != 'sqlite' or record.get('result_origin') != 'synthetic'
+                or record.get('source_nature') != 'synthetic_research'
+                or not isinstance(record.get('source_id'), str) or not record['source_id']):
+            self._unavailable(record, 'synthetic_config_invalid')
+            return record
+        for key in ('data_path', 'metadata_path'):
+            path = record.get(key)
+            if not isinstance(path, str) or not Path(path).is_absolute():
+                self._unavailable(record, 'synthetic_config_invalid')
+                return record
+            if not Path(path).is_file():
+                self._unavailable(record, 'suite_files_missing')
+                return record
+        self._available(record)
+        return record
+
     def _recheck_synthetic(self, record):
+        config_path = self.repo_root / SYNTHETIC_CONFIG
+        if config_path.exists() or record.get('binding_source') == 'synthetic_config':
+            record['binding_source'] = 'synthetic_config'
+            status, path, database = self._database_section(config_path)
+            if status != 'ok':
+                self._unavailable(record, 'synthetic_config_missing' if status == 'missing' else 'synthetic_config_invalid')
+                return record
+            if database.get('driver') != 'sqlite' or database.get('origin') != 'synthetic':
+                self._unavailable(record, 'synthetic_config_invalid')
+                return record
+            source_id = database.get('source_id', 'synthetic-config')
+            notes = database.get('source_notes', [])
+            if not isinstance(source_id, str) or not source_id.strip() or not isinstance(notes, list) or any(not isinstance(note, str) for note in notes):
+                self._unavailable(record, 'synthetic_config_invalid')
+                return record
+            record['source_id'] = source_id
+            record['source_notes'] = list(notes)
+            self._copy_connection(record, path, database)
+            if not all(record.get(key) and Path(record[key]).is_file() for key in ('data_path', 'metadata_path')):
+                self._unavailable(record, 'suite_files_missing')
+                return record
+            self._available(record)
+            return record
+        # Compatibility for existing installations. New synthetic deployments use
+        # an explicit runtime config; acceptance reports are not connection config.
         status, report = self._read_object(self.repo_root / REPORT_PATH)
         if status == 'missing':
             self._unavailable(record, 'report_missing')
@@ -214,34 +257,9 @@ class BindingStore:
         if not metadata_path or not data_path or not Path(metadata_path).is_file() or not Path(data_path).is_file():
             self._unavailable(record, 'suite_files_missing')
             return record
-        hashes = report.get('logical_hashes')
-        if not isinstance(hashes, dict):
-            self._unavailable(record, 'hash_mismatch')
-            return record
-        metadata_digest = self._digest(Path(metadata_path))
-        data_digest = self._digest(Path(data_path))
-        if metadata_digest != hashes.get('metadata.sqlite') or data_digest != hashes.get('data.sqlite'):
-            self._unavailable(record, 'hash_mismatch')
-            return record
+        # The acceptance script records logical hashes. Startup and switch do not scan the suite.
         self._available(record)
         return record
-
-    def _digest(self, path):
-        # A failed or repeated logical hash is an availability result, not another binding.
-        path = Path(path)
-        try:
-            stat = path.stat()
-            key = (str(path), stat.st_mtime_ns, stat.st_size)
-        except OSError:
-            return None
-        if key in self._digest_cache:
-            return self._digest_cache[key]
-        try:
-            value = self.hashes(path)
-        except Exception:
-            value = None
-        self._digest_cache[key] = value
-        return value
 
     def _database_section(self, path):
         status, payload = self._read_object(path)

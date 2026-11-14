@@ -2,7 +2,7 @@
 'use strict';
 const GatewayGuidance = {
   escape: value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
-  concept: code => ({gateway:'网关总则',identity:'对象身份',time:'时间口径',quality:'质量与错误处理',pagination:'分页与完整性',tables:'数据表与查询',models:'电网模型',scope:'区域范围',measurements:'运行量测',resources:'电源与储能',weather:'气象数据',events:'事件与状态',plans:'输电计划',service_bus:'服务总线',datasets:'登记数据集'}[code] || code),
+  concept: code => ({gateway:'网关总则',identity:'对象身份',time:'时间口径',quality:'质量与错误处理',pagination:'分页与完整性',tables:'数据表与查询',models:'电网模型',scope:'区域范围',measurements:'运行量测',resources:'电源与储能',weather:'气象数据',events:'事件与状态',plans:'输电计划',service_bus:'服务总线',datasets:'登记数据集',diagnostics:'任务诊断',mcp_services:'服务连接（技术详情）','structured-query':'结构化查询 Schema'}[code] || code),
   policy: code => ({after_correction:'修正参数后重试',rediscover:'重新发现并获取引用',alternative_or_prerequisite:'选择可用能力或补齐前置条件',operator_required:'需检查服务或联系运维',unknown:'原因待确认，不自动重试'}[code] || '按服务说明处理'),
   actions(value, names) {
     const g=value?.provenance?.agent_guidance || {};
@@ -54,7 +54,15 @@ class WorkbenchContracts {
   json(value){return `<pre>${GatewayGuidance.escape(JSON.stringify(value,null,2))}</pre>`}
   rules(rules){
     const e=GatewayGuidance.escape;
-    return Object.entries(rules||{}).map(([name,c])=>`<details class="contract-rule"><summary>${e(GatewayGuidance.concept(name))}${c.meaning?' · '+e(c.meaning):''}</summary>${c.rules?'<ul>'+c.rules.map(r=>'<li>'+e(r)+'</li>').join('')+'</ul>':''}${this.json(Object.fromEntries(Object.entries(c).filter(([k])=>!['meaning','rules'].includes(k))))}</details>`).join('');
+    if(Array.isArray(rules))return '<ul>'+rules.map(r=>'<li>'+e(typeof r==='string'?r:JSON.stringify(r))+'</li>').join('')+'</ul>';
+    if(!rules || typeof rules!=='object')return rules?'<p>'+e(rules)+'</p>':'';
+    return Object.entries(rules).map(([name,c])=>{
+      if(typeof c==='string')return `<p><strong>${e(GatewayGuidance.concept(name))}</strong>：${e(c)}</p>`;
+      if(Array.isArray(c))return `<h3>${e(GatewayGuidance.concept(name))}</h3>${this.rules(c)}`;
+      if(!c || typeof c!=='object')return '';
+      const extra=Object.fromEntries(Object.entries(c).filter(([k])=>!['meaning','rules'].includes(k)));
+      return `<details class="contract-rule"><summary>${e(GatewayGuidance.concept(name))}${c.meaning?' · '+e(c.meaning):''}</summary>${this.rules(c.rules)}${Object.keys(extra).length?'<details><summary>技术详情</summary>'+this.json(extra)+'</details>':''}</details>`;
+    }).join('');
   }
   async loadGuide(){
     const epoch=this.epoch,ticket=++this.guideTicket,body=document.getElementById('guide-body');body.textContent='正在通过 MCP 读取使用指引…';
@@ -66,8 +74,8 @@ class WorkbenchContracts {
       if(epoch!==this.epoch || ticket!==this.guideTicket)return;
       if(inventory.contract_revision!==guide.contract_revision)throw Error('读取期间契约版本发生变化，请刷新能力后重试。');
       const e=GatewayGuidance.escape;
-      body.innerHTML=`<p>当前服务发布 <strong>${e(inventory.tools.length)}</strong> 个工具。按任务选择组合；能力发布不证明数据完整或源服务在线。</p><p class="footnote">${e(guide.usage)}</p><details><summary>契约版本与修订</summary><code>${e(guide.contract_version)} · ${e(guide.contract_revision)}</code></details><h2>共同使用规则</h2>${this.rules(guide.rules)}<h2>按需查阅</h2><p class="muted">身份、时间、质量、业务概念和机器 Schema 均由当前 MCP 服务提供。</p><div id="guide-links" class="toolbar"></div><div id="guide-detail" aria-live="polite"></div><details><summary>完整使用指引</summary>${this.json(guide)}</details>`;
-      const links=[...(inventory.concepts||[]).map(c=>({label:GatewayGuidance.concept(c.id),arguments:{concept:c.id}})),...(inventory.schemas||[]).map(s=>({label:s.id,arguments:{schema_ref:s.id}}))];
+      body.innerHTML=`<p>当前发布 <strong>${e(inventory.tools.length)}</strong> 个工具。能力发布不证明数据完整或源服务在线。</p><h2>如何开始</h2><ol><li>在能力总览选择数据提供方和工具集。</li><li>阅读工具契约及使用规则。</li><li>在工具验证中填写参数并验证结果。</li></ol><details><summary>服务连接与原生入口（技术详情）</summary><p>需要原生资源或提示词时，可在 <a href="/mcp-services">服务管理</a> 查看独立服务地址。</p></details><p class="footnote">${e(guide.usage)}</p><details><summary>契约版本与修订</summary><code>${e(guide.contract_version)} · ${e(guide.contract_revision)}</code></details><h2>共同使用规则</h2>${this.rules(guide.rules)}<h2>按需查阅</h2><p class="muted">身份、时间、质量、业务概念和机器 Schema 均由当前 MCP 服务提供。</p><div id="guide-links" class="toolbar"></div><div id="guide-detail" aria-live="polite"></div><details><summary>原始指引（技术详情）</summary>${this.json(guide)}</details>`;
+      const links=[...(inventory.concepts||[]).map(c=>({label:GatewayGuidance.concept(c.id),arguments:{concept:c.id}})),...(inventory.schemas||[]).map(s=>({label:GatewayGuidance.concept(s.id),arguments:{schema_ref:s.id}}))];
       const target=document.getElementById('guide-links');
       for(const link of links){const b=document.createElement('button');b.textContent=link.label;b.dataset.contractRef=link.arguments.concept||link.arguments.schema_ref;b.onclick=()=>this.loadDetail(link.arguments);target.append(b)}
     } catch(error){if(epoch===this.epoch&&ticket===this.guideTicket)body.textContent=error.message}
@@ -76,7 +84,7 @@ class WorkbenchContracts {
     const epoch=this.epoch,ticket=++this.detailTicket,body=document.getElementById('guide-detail');
     body.textContent='正在读取…';
     try{const data=await this.read(args);if(epoch!==this.epoch||ticket!==this.detailTicket)return;
-      body.innerHTML=`<h3>${GatewayGuidance.escape(args.concept||args.schema_ref)}</h3>${args.concept?this.rules({[args.concept]:data}):this.json(data)}<div class="toolbar"><button id="guide-load-args">载入此查询到工具验证</button></div>`;
+      body.innerHTML=`<h3>${GatewayGuidance.escape(GatewayGuidance.concept(args.concept||args.schema_ref))}</h3>${args.concept?(args.concept==='mcp_services'?'<p>在 MCP服务 页面查看服务状态和网关地址；使用 MCP 客户端连接对应地址，读取该服务自身的工具、资源与提示词说明。</p>':'')+this.rules({[args.concept]:data.definition||data}):'<details><summary>Schema 技术详情</summary>'+this.json(data)+'</details>'}<div class="toolbar"><button id="guide-load-args">载入此查询到工具验证</button></div>`;
       document.getElementById('guide-load-args').onclick=()=>this.openTool('describe_gateway_contract',args);
     }catch(error){if(epoch===this.epoch&&ticket===this.detailTicket)body.textContent=error.message}
   }

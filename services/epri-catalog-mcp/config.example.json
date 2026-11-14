@@ -1,0 +1,20 @@
+{
+  "driver": "dameng",
+  "source_id": "epri-intranet",
+  "instance_id": "epri-catalog-development",
+  "schemas": [
+    "SG_DATACENTER"
+  ],
+  "allowed_tables": [
+    "SG_DATACENTER.*"
+  ],
+  "catalog_schema": "SG_DATACENTER",
+  "credentials_file": "/run/secrets/dameng.json",
+  "token_file": "/run/secrets/token",
+  "allowed_hosts": [
+    "127.0.0.1:*",
+    "192.168.72.66:*"
+  ],
+  "timeout_seconds": 20,
+  "request_timeout_seconds": 60
+}

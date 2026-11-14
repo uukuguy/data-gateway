@@ -33,6 +33,22 @@ class PlatformDiagnosticsContractTests(unittest.TestCase):
             self.assertEqual(len(response.structuredContent['data']['available_tools']), 5)
         asyncio.run(run())
 
+    def test_guide_explains_catalog_query_and_provider_namespaces(self):
+        async def run():
+            response = await self.server.call_tool('describe_gateway_contract', {})
+            rules = response.structuredContent['data']['rules']
+            self.assertTrue(all(isinstance(rule, str) for rule in rules))
+            self.assertTrue(any('目录工具集' in rule for rule in rules))
+            self.assertTrue(any('结构化查询' in rule for rule in rules))
+            self.assertTrue(any('名字空间' in rule for rule in rules))
+            concept = await self.server.call_tool('describe_gateway_contract', {'concept': 'mcp_services'})
+            definition = concept.structuredContent['data']['definition']
+            self.assertIn('独立部署', definition['meaning'])
+            self.assertIsInstance(definition['rules'], list)
+            self.assertIn('目录工具集', self.server.instructions)
+            self.assertIn('结构化查询工具集', self.server.instructions)
+        asyncio.run(run())
+
     def test_all_platform_responses_echo_application_context(self):
         async def run():
             metadata = {'task_id': 'synthetic-study', 'run_id': 'revision-1', 'trace_id': 'trace-1'}

@@ -22,8 +22,7 @@ PLATFORM_NAMES = frozenset({'discover_gateway', 'describe_gateway_contract',
 CONFIGURED_EXTENSION_TOOLS = frozenset({
     'find_operation_data', 'get_operation_series', 'get_operation_statistics',
     'query_operation_records', 'get_network_snapshot', 'search_operation_documents',
-    'discover_measurement_services', 'query_measurement_history',
-    'list_source_tables', 'query_source_metadata', 'query_source_series', 'query_source_statistics'})
+    'list_source_tables', 'query_source_metadata'})
 
 
 @dataclass
@@ -139,11 +138,15 @@ def unknown_argument_message(arguments, schema):
 
 
 async def invoke(handler, arguments):
+    await anyio.lowlevel.checkpoint()
     if inspect.iscoroutinefunction(handler):
-        return await handler(**arguments)
-    response = await anyio.to_thread.run_sync(lambda: handler(**arguments))
+        response = await handler(**arguments)
+    else:
+        response = await anyio.to_thread.run_sync(lambda: handler(**arguments))
     if inspect.isawaitable(response):
-        return await response
+        response = await response
+    # Workers retain their capacity until cleanup; expired results must not escape.
+    await anyio.lowlevel.checkpoint()
     return response
 
 
@@ -205,7 +208,7 @@ def manifest_toolset(path, gateway, document=None):
             if not isinstance(item.get(key), str) or not item[key].strip():
                 raise ValueError('Missing tool ' + key)
         for schema in (item['input_schema'], item['output_schema']):
-            validate_schema(schema)
+            if schema is not None: validate_schema(schema)
         execution=dict(item['execution'])
         if execution.pop('environment_ref',None)=='instance':execution['environment_id']=gateway.catalog.settings.data_environment
         binding = ExecutionBinding(**execution)
@@ -252,10 +255,23 @@ def manifest_toolset(path, gateway, document=None):
                              document.get('schemas', {}), document.get('concepts', {}), document.get('extend', False), document.get('metadata', {}), document['registration_id'], document)
 
 
+def provider_names(group):
+    """Names an operator can use for one provider: its id and its display name."""
+    names = set()
+    if group.provider:
+        names.add(group.provider)
+    provider_id = (group.metadata or {}).get('provider_id')
+    if provider_id:
+        names.add(provider_id)
+    return names
+
+
 class ToolsetRuntime:
     def __init__(self, gateway, *, replacements=None, managed_policy=None):
         settings = gateway.catalog.settings
         gateway.__dict__.pop('_default_tool_context',None)
+        gateway.__dict__.pop('_native_bus_tool_context',None)
+        gateway.__dict__.pop('_bound_dataset_tool_context',None)
         gateway.__dict__.pop('_grid_facade',None)
         self.environment_id = settings.data_environment
         self.data_sources=gateway.data_sources.describe() if hasattr(gateway,'data_sources') else []
@@ -294,6 +310,7 @@ class ToolsetRuntime:
         for identity,path in replacements.items():
             if identity not in replaced:self.register(manifest_toolset(path,gateway))
         managed_policy=managed_policy or {}
+        self.provider_lifecycle=deepcopy(managed_policy.get('provider_lifecycle') or {})
         self.group_policy = {**settings.tool_selection.toolsets,**{k:v for k,v in managed_policy.get('toolsets',{}).items() if k in self.registry.toolsets}}
         tool_policy={**settings.tool_selection.tools,**{k:v for k,v in managed_policy.get('tools',{}).items() if k in self.registry.tools}}
         for key, group in self.groups.items():
@@ -306,10 +323,17 @@ class ToolsetRuntime:
                     tool_policy.pop(tool.definition.tool_id, None)
             else:
                 self.group_policy[key] = False
-        self.states = self.registry.states(toolsets=self.group_policy, tools=tool_policy)
+        self.suspended_providers = {key for key, enabled in (managed_policy.get('providers') or {}).items() if enabled is False}
+        suspended_toolsets = {key for key, group in self.groups.items() if provider_names(group) & self.suspended_providers}
+        # 下线只收回对外目录。各工具集自己的开通或停用留在 admitted，不写进停用。
+        self.admitted = {key: self.group_enabled(key) for key in self.groups}
+        admission_policy = dict(self.group_policy)
+        for key in suspended_toolsets:
+            self.group_policy[key] = False
+        self.states = self.registry.states(toolsets=admission_policy, tools=tool_policy)
         selected_toolsets = {**settings.tool_selection.toolsets, **managed_policy.get('toolsets', {})}
         selected_tools = {**settings.tool_selection.tools, **managed_policy.get('tools', {})}
-        explicit_off_toolsets = {key for key, enabled in selected_toolsets.items() if enabled is False}
+        explicit_off_toolsets = {key for key, enabled in selected_toolsets.items() if enabled is False} | suspended_toolsets
         explicit_off_tools = {key for key, enabled in selected_tools.items() if enabled is False}
         for tool in self.tools.values():
             name = tool.definition.name
@@ -325,12 +349,13 @@ class ToolsetRuntime:
         # Store the effective startup policy in the registry snapshot as well.
         snapshot = ToolsetRegistry()
         for group in self.groups.values():
-            snapshot.register(replace(group.definition, enabled=self.group_enabled(group.definition.toolset_id),
+            snapshot.register(replace(group.definition, enabled=self.admitted[group.definition.toolset_id],
                 tools=tuple(replace(t.definition, enabled=self.states[t.definition.tool_id]['enabled']) for t in group.tools)))
         self.registry = snapshot
-        self.published = {name for name, tool in self.tools.items() if self.states[tool.definition.tool_id]['enabled'] and tool.availability.get('status') != 'not_configured'}
-        context=getattr(gateway,'_default_tool_context',None)
-        if context is not None:context.set_publication({tool.definition.execution.target:name for name,tool in self.tools.items() if name in self.published and tool.definition.execution.kind=='local'})
+        self.published = {name for name, tool in self.tools.items() if self.states[tool.definition.tool_id]['enabled'] and tool.definition.toolset_id not in suspended_toolsets and tool.availability.get('status') != 'not_configured'}
+        for attribute in ('_default_tool_context','_native_bus_tool_context','_bound_dataset_tool_context'):
+            context=getattr(gateway,attribute,None)
+            if context is not None:context.set_publication({tool.definition.execution.target:name for name,tool in self.tools.items() if name in self.published and tool.definition.execution.kind=='local'})
 
     def register(self, group):
         if not isinstance(group, RegisteredToolset) or not group.description or not group.provider or not group.version:
@@ -353,11 +378,12 @@ class ToolsetRuntime:
                 raise ValueError('environment_required must be boolean')
             if tool.definition.name in PLATFORM_NAMES:
                 raise ValueError('Tool collides with platform interface')
-            validate_effects(tool.annotations)
+            if tool.definition.execution.kind != 'mcp': validate_effects(tool.annotations)
             if not callable(tool.handler):
                 raise ValueError('Missing tool execution handler')
             for schema in (tool.definition.input_schema, tool.definition.output_schema):
-                validate_schema(schema)
+                if schema is not None: validate_schema(schema)
+                elif tool.definition.execution.kind != 'mcp': raise ValueError('Output schema required')
             environment = tool.definition.execution.environment_id
             if tool.definition.environment_required and (self.environment_id is None or environment != self.environment_id):
                 raise ValueError('Data-bound tool requires explicit matching environment')
@@ -398,14 +424,20 @@ class ToolsetRuntime:
     def catalog(self):
         groups = []
         for key, group in self.groups.items():
-            enabled = self.group_enabled(key)
-            members = [tool.definition.name for tool in group.tools if enabled is False or tool.availability.get('status') != 'not_configured']
-            if not members:
-                continue
+            admitted = self.admitted[key]
+            # Management inventory is independent of publication and connection readiness.
+            members = [tool.definition.name for tool in group.tools]
+            configured = [tool.definition.name for tool in group.tools if tool.availability.get('status') != 'not_configured']
+            inactive = [tool.definition.name for tool in group.tools if tool.availability.get('inactive') is True and tool.availability.get('status')=='not_configured']
+            required = len(members)-len(inactive)
+            configuration = 'configured' if configured and len(configured)==required else 'partial' if configured else 'inactive' if inactive and not required else 'not_configured'
             groups.append({'id': key, 'title': group.definition.title, 'description': group.description,
                            'provider': group.provider, 'providers': sorted({t.provider for t in group.tools}), 'version': group.version,
                            'metadata':deepcopy(group.metadata), 'metadata_verification':'provider_declared',
-                           'enabled': self.group_enabled(key), 'tools': members,
+                           'enabled': admitted,
+                           'provider_enabled': not (provider_names(group) & self.suspended_providers),
+                           'provider_lifecycle':deepcopy(self.provider_lifecycle.get((group.metadata or {}).get('provider_id') or group.provider,{})),
+                           'tools': members, 'configured_tools': configured, 'inactive_tools': inactive, 'configuration_status': configuration,
                            'registrations': [{'registration_id':g.registration_id,'provider':g.provider,'version':g.version,'metadata':deepcopy(g.metadata)} for g in self.registrations.values() if g.definition.toolset_id==key],
                            'published_tools': [n for n in members if n in self.published]})
         availability = {}
@@ -424,6 +456,7 @@ class ToolsetRuntime:
                 'configured_tools': sorted(n for n, a in availability.items() if a['status'] == 'configured'),
                 'tool_states':{name:{**self.states[tool.definition.tool_id],'id':tool.definition.tool_id} for name,tool in self.tools.items()},
                 'tool_availability': availability, 'data_environment': self.environment_id,
+                'data_environment_scope':'instance default and corresponding configured data_sources only; each provider source declares its own data_environment; database snapshot labels do not describe bus sources',
                 'data_sources':deepcopy(self.data_sources),
                 'live_data_verified': False, 'publication_basis': 'registered toolsets; enablement and data coverage are separate'}
 
@@ -440,6 +473,10 @@ class ToolsetRuntime:
         for key, group in self.groups.items():
             if (group.metadata or {}).get('provider_id') != provider_id:
                 continue
+            # A classification with only pending upstream tools is not an admitted business capability.
+            # Keep helper-only integration usable until an actual business tool becomes available.
+            if not group.tools and (group.metadata or {}).get('mcp_refresh'):
+                continue
             enabled = self.group_policy.get(key, group.definition.enabled)
             if self.provider_global(key):
                 only_global.append(enabled)
@@ -453,6 +490,25 @@ class ToolsetRuntime:
         if self.provider_global(key):
             return self._provider_admitted((self.groups[key].metadata or {}).get('provider_id'))
         return self.group_policy.get(key, self.groups[key].definition.enabled)
+
+    def _resolve_next_actions(self, tool, response):
+        value=response_value(response)
+        if not isinstance(value,dict) or not isinstance(value.get('provenance'),dict):return response
+        provenance=value['provenance']
+        if provenance.get('next_action_scope')!='provider':return response
+        provider_id=tool.provider_metadata.get('provider_id');resolved=[]
+        for action in provenance.get('next_actions',[]):
+            if not isinstance(action,dict):continue
+            matches=[candidate for name,candidate in self.tools.items() if name in self.published
+                     and candidate.provider_metadata.get('provider_id')==provider_id
+                     and (candidate.definition.tool_id==action.get('tool') or candidate.definition.name==action.get('tool'))]
+            if len(matches)!=1:continue
+            candidate=matches[0]
+            try:validator(candidate.definition.input_schema).validate(action.get('arguments',{}))
+            except Exception:continue
+            resolved.append({**action,'tool':candidate.definition.name})
+        provenance['next_actions']=resolved;provenance['next_action_scope']='published'
+        return as_result(value)
 
     async def call(self, name, arguments, *, include_unpublished=False):
         from .contracts import unique_near_name
@@ -498,9 +554,9 @@ class ToolsetRuntime:
                     response = await invoke(tool.handler, arguments)
                     record_business_status(observation, response)
             value = response_value(response)
-            if not (isinstance(response, CallToolResult) and response.isError):
+            if tool.definition.output_schema is not None and not (isinstance(response, CallToolResult) and response.isError):
                 validator(tool.definition.output_schema).validate(value)
-            return as_result(response)
+            return self._resolve_next_actions(tool,response)
         except ToolError:
             raise
         except TimeoutError:

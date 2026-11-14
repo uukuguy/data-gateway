@@ -1,0 +1,25 @@
+{
+  "scope": "offline_service_bus_provider_layout",
+  "tests_passed": 47,
+  "suite_counts": [
+    4,
+    13,
+    4,
+    7,
+    3,
+    6,
+    9,
+    1
+  ],
+  "gateway_wheel_and_sdist_include_plugin": true,
+  "sdist_includes_plugin_makefile_and_tests": true,
+  "wheel_import_and_gateway_catalog_verified": true,
+  "intranet_access_attempted": false,
+  "deployed": false,
+  "remaining": [
+    "database_provider_layout",
+    "provider_context_decoupling",
+    "provider_scoped_authorization",
+    "batch_chunking_features"
+  ]
+}

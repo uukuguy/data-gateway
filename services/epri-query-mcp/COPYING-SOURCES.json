@@ -1,0 +1,27 @@
+{
+  "base_commit": "a7cbc7b (working tree 2026-11-05)",
+  "files": [
+    {
+      "origin": "src/data_gateway/database/drivers.py",
+      "sha256": "36efcfdbf708c196bcce888482a39292faf0b976571e8718e2a098d2c4c89005",
+      "local": "database/drivers.py"
+    },
+    {
+      "origin": "src/data_gateway/database/backend.py",
+      "sha256": "a20fa1f35f43904b3711cb5f13f1534518045db99905bab2146007695e67ed63",
+      "local": "database/backend.py"
+    },
+    {
+      "origin": "src/data_gateway/database/exploration.py",
+      "sha256": "0e3ca4e1a681a37dc49a3777647e490fa7de9a6c1f8f7efa823996386bc675f6",
+      "local": "database/exploration.py"
+    }
+  ],
+  "maintenance": "Independent copies: audit driver fixes in both projects. No runtime gateway dependency.",
+  "adaptations": [
+    "Independent allowlisted backend and error contracts",
+    "No gateway diagnostics or aggregate-cache runtime",
+    "Native/JDBC read-only transaction, fail closed",
+    "Discoverable typed query DSL; no raw SQL or profiling tools"
+  ]
+}

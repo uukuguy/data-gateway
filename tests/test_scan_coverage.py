@@ -50,7 +50,7 @@ class CoverageTests(unittest.TestCase):
 
     def test_deployment_dictionary_mapping_is_not_business_verification(self):
         scanner = self.scanner()
-        deployment = json.loads((ROOT / 'config/gateway.epri.json').read_text())
+        deployment = json.loads((ROOT / 'config/gateway.epri-test.json').read_text())
         deployment['datasets'].append({'id': 'region.load', 'template_ref': 'grid.load', 'kind': 'timeseries',
                                       'object_name': '测试区域', 'backend': 'measurement', 'semantics_confirmed': True,
                                       'origin': 'source', 'unit': 'MW', 'metadata_source': '测试字典'})

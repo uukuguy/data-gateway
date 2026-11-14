@@ -1,0 +1,360 @@
+{
+  "models": [
+    {
+      "object": "华潞",
+      "reported_count": 1
+    },
+    {
+      "object": "华潞/6#汽机",
+      "reported_count": 1
+    }
+  ],
+  "formal": [
+    {
+      "object": "华潞/6#汽机",
+      "metric_id": "00002001",
+      "start": "2024-07-15T00:00:00+08:00",
+      "end": "2024-07-15T01:00:00+08:00",
+      "source_candidates": [
+        "0021110000",
+        "0021990100",
+        "0021990101"
+      ],
+      "binding_status": "ambiguous",
+      "source_key_scan_complete": true,
+      "actual": [
+        {
+          "job_id": "eef53298f9054f7497cab9a9ef767def",
+          "state": "succeeded",
+          "point_count": 60,
+          "expected_point_count": 60,
+          "data_coverage": "verified",
+          "source_calls": 1
+        },
+        {
+          "job_id": "f3e520c6847e43b7a60bf05aaf68eb74",
+          "state": "succeeded",
+          "point_count": 60,
+          "expected_point_count": 60,
+          "data_coverage": "verified",
+          "source_calls": 1
+        }
+      ],
+      "outcome": "formal_returned"
+    },
+    {
+      "object": "华潞/6#汽机",
+      "metric_id": "00002001",
+      "start": "2025-07-15T00:00:00+08:00",
+      "end": "2025-07-15T01:00:00+08:00",
+      "source_candidates": [
+        "0021110000",
+        "0021990100",
+        "0021990101"
+      ],
+      "binding_status": "ambiguous",
+      "source_key_scan_complete": true,
+      "actual": [
+        {
+          "job_id": "c7d0158971fd48c2ae36708afa8765e8",
+          "state": "succeeded",
+          "point_count": 60,
+          "expected_point_count": 60,
+          "data_coverage": "verified",
+          "source_calls": 1
+        },
+        {
+          "job_id": "a3fddd348b644a5e95fbaf5f5647e1f5",
+          "state": "succeeded",
+          "point_count": 60,
+          "expected_point_count": 60,
+          "data_coverage": "verified",
+          "source_calls": 1
+        }
+      ],
+      "outcome": "formal_returned"
+    },
+    {
+      "object": "华潞/6#汽机",
+      "metric_id": "00002002",
+      "start": "2025-07-15T00:00:00+08:00",
+      "end": "2025-07-15T01:00:00+08:00",
+      "source_candidates": [
+        "0021110000",
+        "0021990100",
+        "0021990101"
+      ],
+      "binding_status": "ambiguous",
+      "source_key_scan_complete": true,
+      "actual": [
+        {
+          "job_id": "e22d7ab34804488c87d6c102307dd922",
+          "state": "succeeded",
+          "point_count": 60,
+          "expected_point_count": 60,
+          "data_coverage": "verified",
+          "source_calls": 1
+        },
+        {
+          "job_id": "033c2e2c61134f5aa398e27c2385470c",
+          "state": "succeeded",
+          "point_count": 60,
+          "expected_point_count": 60,
+          "data_coverage": "verified",
+          "source_calls": 1
+        }
+      ],
+      "outcome": "formal_returned"
+    },
+    {
+      "object": "华潞/6#汽机",
+      "metric_id": "00002001",
+      "start": "2026-07-15T00:00:00+08:00",
+      "end": "2026-07-15T01:00:00+08:00",
+      "source_candidates": [
+        "0021110000",
+        "0021990100",
+        "0021990101"
+      ],
+      "binding_status": "ambiguous",
+      "source_key_scan_complete": true,
+      "actual": [
+        {
+          "job_id": "8860e5d59a0940549fe6e71245582535",
+          "state": "succeeded",
+          "point_count": 60,
+          "expected_point_count": 60,
+          "data_coverage": "verified",
+          "source_calls": 1
+        },
+        {
+          "job_id": "721131541641453680767cf625e034ee",
+          "state": "succeeded",
+          "point_count": 60,
+          "expected_point_count": 60,
+          "data_coverage": "verified",
+          "source_calls": 1
+        }
+      ],
+      "outcome": "formal_returned"
+    }
+  ],
+  "calls": [
+    {
+      "tool": "query_national_model_records",
+      "status": "ok",
+      "source_requests": 1,
+      "request_id": "54db82ba2a6448cbb03e76d2455d18ef"
+    },
+    {
+      "tool": "query_national_model_records",
+      "status": "ok",
+      "source_requests": 1,
+      "request_id": "c29fde44ece44526ba0ce47dbee445d5"
+    },
+    {
+      "tool": "discover_national_measurements",
+      "status": "partial",
+      "source_requests": 3,
+      "request_id": "d82f7544299145e2b37063e8eb673d18"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "74a37d0000e5407589961104acc35330"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "0ff069ad763346e1b03888770b3189a7"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "3a534f0067824363877062ababf87543"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "bc5a019c62e84f739496218174a2cc0d"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "a3a71d05aea047b582c22e7452598123"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "1514a482fd7a4836bcf6fb814d89f893"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "8e73a01107624e92bec4435a393bdf95"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "1bf03619b8ee47d1a949a0935b0ae07d"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "aebea08a1ad743b48494bc28bb5219df"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "4e56fa3d424c4c0ebee3e70990000700"
+    },
+    {
+      "tool": "discover_national_measurements",
+      "status": "partial",
+      "source_requests": 3,
+      "request_id": "4a1d098b0fbd45a899302779dffd955a"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "c407301074dc4ef68d7b53ae76f9b351"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "0767b69e53844756b7a1865007a79304"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ae30376342ff4e7b96201fa2cd040d8a"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "96d3354069f042249fcc8e5322a5b775"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "5e04cfd84735492d9f61f3c350e03eb3"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "d267b2b3fa044aa8abb08d5fd4c0ff59"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "4dd511b08fbe49339dc6d6e5b3fbbe02"
+    },
+    {
+      "tool": "discover_national_measurements",
+      "status": "partial",
+      "source_requests": 3,
+      "request_id": "3c3caaf6b6ba43c68919db16875afe69"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "23ddccc5db9c46e2b378578c7c0fd81d"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "80d2cee322d2459d8af02c67afe9c182"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "7c06c91a8ccd45c9bf39c532f4df72ce"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "34a96bd41b894d94b1c106d7c03e7c63"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "43a74fdfe1d141ff88a31da9b3be5629"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "72d6eb06dd6548a2a59077e268c69dbc"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "cc6073928c7e466686ad76294661a00a"
+    },
+    {
+      "tool": "discover_national_measurements",
+      "status": "partial",
+      "source_requests": 3,
+      "request_id": "41af0cb0e3cb4270a4358f39cbbc9f80"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "92bf057ed1e54c00ac60ac0e0a34fd3c"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "82a37a0f604a482a9efe38d777435f71"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "34f692806f9c47d3aadb5040ad2a4899"
+    },
+    {
+      "tool": "prepare_national_measurement_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "055b438af70d456d9f6ec7a548e10d6a"
+    },
+    {
+      "tool": "fetch_national_measurements",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "df95addae66b45079b38bb5882e21ad6"
+    },
+    {
+      "tool": "get_national_measurement_query",
+      "status": "ok",
+      "source_requests": 0,
+      "request_id": "cd8cdc2ac74f4cbcbe71b329bf026ad3"
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "policy": {
+    "enabled": true,
+    "dictionary_interval_seconds": 86400,
+    "model_interval_seconds": 3600,
+    "page_size": 1000,
+    "max_pages_per_tick": 8,
+    "tick_seconds": 10,
+    "excluded_services": [],
+    "model_sync_tables": [
+      "SG_CON_PWRGRID_B"
+    ]
+  },
+  "targets": [
+    {
+      "target": "dictionary:tables",
+      "label": "表目录",
+      "indexed_count": 4059,
+      "complete": true,
+      "automatic_sync_selected": true,
+      "job_state": "idle",
+      "staging_count": 0,
+      "staging_expected": 4059,
+      "last_error": null,
+      "source_page_size": 200
+    },
+    {
+      "target": "dictionary:types",
+      "label": "对象类型",
+      "indexed_count": 577,
+      "complete": true,
+      "automatic_sync_selected": true,
+      "job_state": "idle",
+      "staging_count": 0,
+      "staging_expected": 577,
+      "last_error": null,
+      "source_page_size": 200
+    },
+    {
+      "target": "dictionary:fields",
+      "label": "字段定义",
+      "indexed_count": 139371,
+      "complete": true,
+      "automatic_sync_selected": true,
+      "job_state": "idle",
+      "staging_count": 0,
+      "staging_expected": 139371,
+      "last_error": null,
+      "source_page_size": 200
+    },
+    {
+      "target": "dictionary:metrics",
+      "label": "指标定义",
+      "indexed_count": 1219,
+      "complete": true,
+      "automatic_sync_selected": true,
+      "job_state": "idle",
+      "staging_count": 0,
+      "staging_expected": 1219,
+      "last_error": null,
+      "source_page_size": 200
+    },
+    {
+      "target": "model:SG_CON_PWRGRID_B",
+      "label": "电网",
+      "indexed_count": 2610,
+      "complete": true,
+      "automatic_sync_selected": true,
+      "job_state": "idle",
+      "staging_count": 0,
+      "staging_expected": 2610,
+      "last_error": null,
+      "source_page_size": 200
+    },
+    {
+      "target": "model:SG_CON_PLANT_B",
+      "label": "电厂",
+      "indexed_count": 140398,
+      "complete": true,
+      "automatic_sync_selected": false,
+      "job_state": "idle",
+      "staging_count": 0,
+      "staging_expected": 140398,
+      "last_error": null,
+      "source_page_size": 200
+    },
+    {
+      "target": "model:SG_CON_SUBSTATION_B",
+      "label": "变电站",
+      "indexed_count": 71438,
+      "complete": true,
+      "automatic_sync_selected": false,
+      "job_state": "idle",
+      "staging_count": 0,
+      "staging_expected": 71438,
+      "last_error": null,
+      "source_page_size": 200
+    },
+    {
+      "target": "model:SG_DEV_GENERATOR_B",
+      "label": "发电机",
+      "indexed_count": 0,
+      "complete": false,
+      "automatic_sync_selected": false,
+      "job_state": "paused",
+      "staging_count": 180800,
+      "staging_expected": 308065,
+      "last_error": null,
+      "source_page_size": 200
+    },
+    {
+      "target": "model:SG_DEV_PWRTRANSFM_B",
+      "label": "变压器",
+      "indexed_count": 0,
+      "complete": false,
+      "automatic_sync_selected": false,
+      "job_state": "paused",
+      "staging_count": 1600,
+      "staging_expected": 487883,
+      "last_error": null,
+      "source_page_size": 200
+    },
+    {
+      "target": "model:SG_DEV_ACLINE_B",
+      "label": "交流线路",
+      "indexed_count": 0,
+      "complete": false,
+      "automatic_sync_selected": false,
+      "job_state": "blocked",
+      "staging_count": 63600,
+      "staging_expected": 166694,
+      "last_error": "ValueError",
+      "source_page_size": 200
+    }
+  ]
+}

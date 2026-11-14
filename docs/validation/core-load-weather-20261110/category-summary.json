@@ -1,0 +1,242 @@
+{
+  "type_count": 577,
+  "complete": true,
+  "categories": [
+    {
+      "category": "ACC",
+      "type_count": 5,
+      "source_object_examples": [
+        "事件",
+        "保护动作",
+        "安自事件"
+      ]
+    },
+    {
+      "category": "ACPRO",
+      "type_count": 8,
+      "source_object_examples": [
+        "保护及安自装置",
+        "板卡",
+        "芯片"
+      ]
+    },
+    {
+      "category": "APP",
+      "type_count": 17,
+      "source_object_examples": [
+        "技术标准",
+        "调度业务",
+        "等保测评管理"
+      ]
+    },
+    {
+      "category": "AUT",
+      "type_count": 46,
+      "source_object_examples": [
+        "服务器",
+        "工作站",
+        "存储设备"
+      ]
+    },
+    {
+      "category": "COM",
+      "type_count": 22,
+      "source_object_examples": [
+        "通信建设",
+        "河流",
+        "水库"
+      ]
+    },
+    {
+      "category": "CON",
+      "type_count": 105,
+      "source_object_examples": [
+        "电网",
+        "发电厂",
+        "变电站"
+      ]
+    },
+    {
+      "category": "DA",
+      "type_count": 4,
+      "source_object_examples": [
+        "智能配电终端",
+        "智能配电测控终端",
+        "配变监控终端"
+      ]
+    },
+    {
+      "category": "DCPRO",
+      "type_count": 8,
+      "source_object_examples": [
+        "直流保护",
+        "三取二装置",
+        "测量接口装置"
+      ]
+    },
+    {
+      "category": "DEPRO",
+      "type_count": 4,
+      "source_object_examples": [
+        "保护缺陷",
+        "指示灯",
+        "液晶显示"
+      ]
+    },
+    {
+      "category": "DEV",
+      "type_count": 93,
+      "source_object_examples": [
+        "发电机",
+        "光伏逆变器",
+        "光伏组件"
+      ]
+    },
+    {
+      "category": "EVN",
+      "type_count": 12,
+      "source_object_examples": [
+        "业绩考核",
+        "业绩考核评分",
+        "电网检修计划"
+      ]
+    },
+    {
+      "category": "HVDC",
+      "type_count": 15,
+      "source_object_examples": [
+        "直流控制保护主机",
+        "直流保护装置",
+        "站用电保护"
+      ]
+    },
+    {
+      "category": "HZ",
+      "type_count": 1,
+      "source_object_examples": [
+        "汇总"
+      ]
+    },
+    {
+      "category": "ORG",
+      "type_count": 27,
+      "source_object_examples": [
+        "电网公司",
+        "发电公司",
+        "售电公司"
+      ]
+    },
+    {
+      "category": "PRT",
+      "type_count": 40,
+      "source_object_examples": [
+        "线路保护装置",
+        "变压器保护装置",
+        "发变组保护装置"
+      ]
+    },
+    {
+      "category": "PSR",
+      "type_count": 1,
+      "source_object_examples": [
+        "指标信息"
+      ]
+    },
+    {
+      "category": "R",
+      "type_count": 23,
+      "source_object_examples": [
+        "线变组",
+        "通信站与厂站关联",
+        "光路与通道段关联"
+      ]
+    },
+    {
+      "category": "RPT",
+      "type_count": 2,
+      "source_object_examples": [
+        "发电",
+        "设备监控"
+      ]
+    },
+    {
+      "category": "SCS",
+      "type_count": 16,
+      "source_object_examples": [
+        "稳控系统",
+        "稳控装置",
+        "稳控策略"
+      ]
+    },
+    {
+      "category": "SPT",
+      "type_count": 6,
+      "source_object_examples": [
+        "仓库信息",
+        "仓库区域货架信息",
+        "继电保护"
+      ]
+    },
+    {
+      "category": "SSD",
+      "type_count": 12,
+      "source_object_examples": [
+        "合并单元",
+        "智能终端",
+        "厂站微气象监测装置"
+      ]
+    },
+    {
+      "category": "SYS",
+      "type_count": 21,
+      "source_object_examples": [
+        "图形",
+        "量测",
+        "用户"
+      ]
+    },
+    {
+      "category": "TCALM",
+      "type_count": 3,
+      "source_object_examples": [
+        "实时告警",
+        "历史告警",
+        "告警标准化"
+      ]
+    },
+    {
+      "category": "TCCON",
+      "type_count": 39,
+      "source_object_examples": [
+        "通信网",
+        "光缆网",
+        "传输网"
+      ]
+    },
+    {
+      "category": "TCDEV",
+      "type_count": 38,
+      "source_object_examples": [
+        "光缆",
+        "光缆段",
+        "纤芯"
+      ]
+    },
+    {
+      "category": "TCPERF",
+      "type_count": 1,
+      "source_object_examples": [
+        "实时性能"
+      ]
+    },
+    {
+      "category": "TMS",
+      "type_count": 8,
+      "source_object_examples": [
+        "通信站点",
+        "通信电源系统",
+        "传输段"
+      ]
+    }
+  ]
+}

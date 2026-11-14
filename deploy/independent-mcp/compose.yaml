@@ -1,0 +1,27 @@
+services:
+  catalog:
+    image: epri-catalog-mcp:0.1.1-20261105
+    pull_policy: never
+    restart: unless-stopped
+    ports: ["18021:8000"]
+    volumes:
+      - ./config/catalog.json:/etc/epri/service.json:ro
+      - ./secrets/catalog:/run/secrets:ro
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 512m
+  query:
+    image: epri-query-mcp:0.1.1-20261105
+    pull_policy: never
+    restart: unless-stopped
+    ports: ["18023:8000"]
+    volumes:
+      - ./config/query.json:/etc/epri/service.json:ro
+      - ./secrets/query:/run/secrets:ro
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 512m

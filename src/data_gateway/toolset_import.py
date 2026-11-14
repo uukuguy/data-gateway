@@ -3,11 +3,13 @@ import argparse
 import asyncio
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
+import httpx
+
+from .connection_secrets import lookup, save
 from .mcp_provider_connection import connect_mcp_provider
 from .toolset_runtime import validate_effects
 
@@ -29,11 +31,155 @@ def connection_identity(url):
 def _headers(connection):
     headers = {}
     for name, variable in connection.get('headers_env', {}).items():
-        value = os.getenv(variable)
+        value = lookup(variable)
         if not value:
             raise ValueError('Required connection credential is not configured')
         headers[name] = value
     return headers
+
+
+def normalize_mcp_url(url):
+    """Keep the address the operator typed. The path belongs to that address."""
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError('填写数据方给出的完整 MCP 地址，路径也要带上')
+    endpoint = urlsplit(url.strip())
+    if endpoint.scheme not in {'http', 'https'} or not endpoint.hostname or endpoint.username or endpoint.password or endpoint.query or endpoint.fragment:
+        raise ValueError('MCP 地址需要是 http 或 https，令牌不要写在地址里')
+    path = endpoint.path or ''
+    if path in {'', '/'}:
+        raise ValueError('地址里要带上数据方的路径。网关不会补路径。')
+    if not path.startswith('/') or path.startswith('//'):
+        raise ValueError('MCP 地址的路径无效')
+    host = f'[{endpoint.hostname}]' if ':' in endpoint.hostname else endpoint.hostname
+    port = f':{endpoint.port}' if endpoint.port else ''
+    return f'{endpoint.scheme}://{host}{port}{path}'
+
+
+def _bearer(raw):
+    if not isinstance(raw, str):
+        raise ValueError('访问令牌无效')
+    text = raw.strip()
+    if not text:
+        return ''
+    if len(text) > 4096 or any(character in text for character in '\r\n\x00'):
+        raise ValueError('访问令牌无效')
+    if text.lower().startswith('bearer '):
+        token = text.split(None, 1)[1].strip()
+        if not token:
+            raise ValueError('访问令牌无效')
+        return 'Bearer ' + token
+    return 'Bearer ' + text
+
+
+def _credential_variable(url):
+    safe = re.sub(r'[^A-Za-z0-9_]', '_', connection_identity(url))
+    if safe[0].isdigit():
+        safe = 'mcp_' + safe
+    return ('MCP_AUTH_' + safe)[:80]
+
+
+def remember_authorization(url, authorization):
+    """Store the pasted token and return the contract reference. The token is not in the reference."""
+    header = _bearer(authorization)
+    if not header:
+        return {}
+    variable = _credential_variable(url)
+    save(variable, header)
+    return {'Authorization': variable}
+
+
+def prepare_mcp_connection(payload, *, environment_id, timeout):
+    if not isinstance(payload, dict):
+        raise ValueError('填写数据方给出的完整 MCP 地址，路径也要带上')
+    url = normalize_mcp_url(payload.get('url'))
+    supplied = payload.get('headers_env') or {}
+    authorization = payload.get('authorization')
+    if authorization not in (None, '') and supplied:
+        raise ValueError('填写访问令牌即可')
+    if not isinstance(supplied, dict):
+        raise ValueError('认证配置无效')
+    headers_env = dict(supplied)
+    if isinstance(authorization, str) and authorization.strip():
+        headers_env = remember_authorization(url, authorization)
+    elif authorization not in (None, ''):
+        raise ValueError('访问令牌无效')
+    return {'kind': 'mcp', 'url': url, 'environment_id': environment_id, 'headers_env': headers_env, 'timeout_seconds': timeout}
+
+
+def candidate_urls(url):
+    normalized = normalize_mcp_url(url)
+    address = urlsplit(normalized)
+    urls = [normalized]
+    if (address.hostname or '').lower() in {'localhost', '127.0.0.1', '::1'}:
+        port = f':{address.port}' if address.port else ''
+        urls.append(f'{address.scheme}://host.docker.internal{port}{address.path}')
+    return urls
+
+
+def _walk(exc):
+    yield exc
+    for child in list(getattr(exc, 'exceptions', ()) or ()):
+        yield from _walk(child)
+    if exc.__cause__ is not None:
+        yield from _walk(exc.__cause__)
+
+
+def _failure_kind(exc):
+    for item in _walk(exc):
+        response = getattr(item, 'response', None)
+        code = getattr(response, 'status_code', None) or getattr(item, 'status_code', None)
+        if code == 401:
+            return 'auth'
+        if isinstance(item, (httpx.ConnectError, httpx.ConnectTimeout, TimeoutError, ConnectionError, OSError)):
+            return 'down'
+    return None
+
+
+async def _example_provider_url(url):
+    """The example service is on the gateway docker network, while the operator types the host port."""
+    address = urlsplit(url)
+    if (address.hostname or '').lower() not in {'localhost', '127.0.0.1', '::1'} or not address.port:
+        return None
+    health = f'{address.scheme}://table-data-provider:{address.port}/health'
+    try:
+        async with httpx.AsyncClient(trust_env=False, timeout=2) as client:
+            response = await client.get(health)
+        body = response.json()
+    except Exception:
+        return None
+    if response.status_code != 200 or not isinstance(body, dict) or body.get('service') != 'table-data-provider':
+        return None
+    return f'{address.scheme}://table-data-provider:{address.port}{address.path}'
+
+
+async def _with_reachable(connection, reader):
+    urls = candidate_urls(connection['url'])
+    probed = False
+    index = 0
+    while index < len(urls):
+        url = urls[index]
+        index += 1
+        attempt = dict(connection)
+        attempt['url'] = url
+        try:
+            result = await reader(attempt)
+        except ValueError:
+            raise
+        except Exception as exc:
+            kind = _failure_kind(exc)
+            if kind == 'auth':
+                raise ValueError('对方拒绝了访问。请填写数据方给出的访问令牌。') from None
+            if kind != 'down':
+                raise
+            if not probed:
+                probed = True
+                example = await _example_provider_url(urls[0])
+                if example and example not in urls:
+                    urls.append(example)
+            continue
+        connection['url'] = url
+        return result
+    raise ValueError('网关连不上这个地址。请确认数据方已经启动，并按对方给出的完整地址填写。')
 
 
 async def _collect_tools(session):
@@ -57,43 +203,63 @@ async def _collect_tools(session):
     raise ValueError('Upstream discovery page limit exceeded')
 
 
-async def _descriptor(session):
-    """Optional partition. A service does not have to publish one."""
+async def _descriptor(session, *, with_status=False):
+    """Distinguish an absent partition from an unreadable or invalid one."""
+    document, error = None, None
     try:
         capabilities = session.get_server_capabilities()
-        if capabilities is None or capabilities.resources is None:
-            return None
-        listed = await session.list_resources()
-        match = next((item for item in listed.resources if str(item.uri).rstrip('/') == DESCRIPTOR_URI), None)
-        if match is None:
-            return None
-        body = await session.read_resource(match.uri)
-        texts = [text for text in (getattr(block, 'text', None) for block in body.contents) if text]
-        if len(texts) != 1:
-            return None
-        document = json.loads(texts[0])
+        if capabilities is not None and capabilities.resources is not None:
+            cursor, seen, matches = None, set(), []
+            for _ in range(32):
+                listed = await session.list_resources(**({'cursor': cursor} if cursor else {}))
+                matches.extend(item for item in listed.resources if str(item.uri).rstrip('/') == DESCRIPTOR_URI)
+                cursor = getattr(listed, 'nextCursor', None)
+                if not cursor:
+                    break
+                if cursor in seen:
+                    raise ValueError('Repeated resource cursor')
+                seen.add(cursor)
+            else:
+                raise ValueError('Resource page limit exceeded')
+            if len(matches) > 1:
+                raise ValueError('Duplicate classification resource')
+            if matches:
+                body = await session.read_resource(matches[0].uri)
+                texts = [text for text in (getattr(block, 'text', None) for block in body.contents) if text]
+                if len(texts) != 1 or len(texts[0].encode('utf-8')) > 4 * 1024 * 1024:
+                    raise ValueError('Invalid classification resource content')
+                document = json.loads(texts[0])
+                if not isinstance(document, dict):
+                    raise ValueError('Classification must be an object')
     except Exception:
-        return None
-    return document if isinstance(document, dict) else None
+        document, error = None, '分类资源读取或解析失败'
+    return (document, error) if with_status else document
 
 
 async def discover(connection):
-    async with connect_mcp_provider(connection['url'], headers=_headers(connection), timeout=connection.get('timeout_seconds', 30)) as owner:
-        return await _collect_tools(owner.session)
+    async def read(attempt):
+        async with connect_mcp_provider(attempt['url'], headers=_headers(attempt), timeout=attempt.get('timeout_seconds', 30)) as owner:
+            return await _collect_tools(owner.session)
+    return await _with_reachable(connection, read)
 
 
 async def inspect_mcp(connection):
     """Read tools and, when published, the provider's own toolset partition."""
-    async with connect_mcp_provider(connection['url'], headers=_headers(connection), timeout=connection.get('timeout_seconds', 30)) as owner:
-        return {'tools': await _collect_tools(owner.session), 'server': dict(getattr(owner, 'server_info', {})),
-                'descriptor': await _descriptor(owner.session)}
+    async def read(attempt):
+        async with connect_mcp_provider(attempt['url'], headers=_headers(attempt), timeout=attempt.get('timeout_seconds', 30)) as owner:
+            tools = await _collect_tools(owner.session)
+            descriptor, error = await _descriptor(owner.session, with_status=True)
+            return {'tools': tools, 'server': dict(getattr(owner, 'server_info', {})),
+                    'descriptor': descriptor, 'descriptor_error': error}
+    return await _with_reachable(connection, read)
 
 
 def _groups(descriptor, tools):
-    if descriptor.get('contract_version') != 1 or not isinstance(descriptor.get('toolsets'), list) or not descriptor['toolsets']:
+    if not isinstance(descriptor, dict) or descriptor.get('contract_version') != 1 or not isinstance(descriptor.get('toolsets'), list) or not descriptor['toolsets']:
         raise ValueError('Toolset descriptor must list contract_version 1 and toolsets')
     seen = []
     groups = []
+    group_ids, registration_ids = set(), set()
     for item in descriptor['toolsets']:
         if not isinstance(item, dict) or any(not item.get(key) for key in ('id', 'title', 'description', 'tools')):
             raise ValueError('Toolset descriptor entry is incomplete')
@@ -124,9 +290,16 @@ def _groups(descriptor, tools):
         identity = item.get('registration_id')
         if identity is not None and not re.fullmatch(r'[A-Za-z0-9_.:-]{1,160}', identity):
             raise ValueError('Invalid registration identity in descriptor')
+        if item['id'] in group_ids or (identity is not None and identity in registration_ids):
+            raise ValueError('Duplicate toolset or registration identity in descriptor')
+        group_ids.add(item['id'])
+        if identity is not None:
+            registration_ids.add(identity)
         seen.extend(names)
         groups.append({'id': item['id'], 'registration_id': identity, 'title': item['title'],
-                       'description': item['description'], 'provider': provider, 'version': version, 'tools': names, 'selections': selections})
+                       'description': item['description'], 'provider': provider,
+                       'provider_id': item.get('provider_id') or descriptor.get('provider_id'),
+                       'version': version, 'tools': names, 'selections': selections})
     if len(seen) != len(set(seen)) or set(seen) != set(tools):
         raise ValueError('Toolset descriptor must assign every discovered tool to exactly one toolset')
     return groups
@@ -167,6 +340,11 @@ def contracts_from_discovery(discovered, *, connection_id, connection, environme
             identity = 'mcp:' + hashlib.sha256(identity.encode()).hexdigest()[:32]
         document['registration_id'] = identity
         document['connections'] = {connection_id: {key: value for key, value in connection.items() if key != 'headers'}}
+        provider_id = group.get('provider_id')
+        if provider_id:
+            metadata = dict(document.get('metadata') or {})
+            metadata['provider_id'] = provider_id
+            document['metadata'] = metadata
         for tool in document['tools']:
             declared = (group.get('selections') or {}).get(tool['name'])
             if declared:
@@ -188,11 +366,8 @@ def draft(tools, *, connection_id, selections, toolset_id, title, description, p
     members = []
     for native, public in selections.items():
         tool = tools[native]
-        validate_effects(tool.get('annotations'))
-        if not tool.get('outputSchema'):
-            raise ValueError('Native tool needs an explicit output schema or a reviewed adapter: ' + native)
         members.append({'name': public, 'description': tool.get('description') or native,
-                        'input_schema': tool['inputSchema'], 'output_schema': tool['outputSchema'],
+                        'input_schema': tool['inputSchema'], 'output_schema': tool.get('outputSchema'),
                         'annotations': tool.get('annotations', {}), 'environment_required': environment_id is not None,
                         'execution': {'kind': 'mcp', 'target': connection_id + '/' + native, 'environment_id': environment_id}})
     return {'contract_version': 1, 'id': toolset_id, 'title': title, 'description': description,

@@ -6,7 +6,8 @@
       "task_id": "Application-generated stable research task identity across revisions.",
       "run_id": "Application-generated identity of one execution/revision; change on a new run.",
       "trace_id": "Optional application trace identity; defaults to task_id.",
-      "parent_span_id": "Optional application orchestration span, not a guessed timestamp relationship."
+      "parent_span_id": "Optional application orchestration span, not a guessed timestamp relationship.",
+      "client_call_id": "Optional client-generated leaf invocation ID; echoed in request and source spans. Not an artifact reference."
     },
     "identifier_format": "[A-Za-z0-9_.:-]{1,128}; no secrets or natural-language content",
     "example_call_params": {
@@ -17,7 +18,8 @@
           "task_id": "summer-study-1",
           "run_id": "revision-2",
           "trace_id": "trace-2",
-          "parent_span_id": "app-step-3"
+          "parent_span_id": "app-step-3",
+          "client_call_id": "client-tool-call-1"
         }
       }
     },
@@ -28,5 +30,23 @@
     "scope": "Gateway records invocation start/end, database.read (execute/fetch/convert combined), monthly cache.wait and cache.lookup spans. No claim of complete frontend chain, all cache paths, background job inheritance or critical-path diagnosis.",
     "privacy": "No business arguments, result payloads, credentials or SQL values in diagnostic events.",
     "operations": "Operators query persisted logs with python -m data_gateway.diagnostics --path PATH --task-id ID [--run-id ID]. Not a public log retrieval tool."
+  },
+  "mcp_services": {
+    "purpose": "Optional native service connection details for resources, prompts or direct sessions. Ordinary published provider tools are discovered and called through the main gateway.",
+    "discovery": "discover_gateway.data.mcp_services or resources/read gateway://mcp-services",
+    "revision": "Compare mcp_services_revision separately from provider contract_updated_at.",
+    "connection": "Only when native resources, prompts or direct sessions are needed, resolve the route against the gateway origin and connect separately. Provider tool calls use the existing main gateway session.",
+    "authorization": "Use the gateway reading credential; a scoped credential needs explicit mcp_services grants. Upstream credentials never enter client context.",
+    "native_contract": "Provider-imported tools preserve native input/output/content and declare provider namespace. Resources/prompts remain on the independent native session; these are not flattened into provider tools.",
+    "client_requirement": "The client must support service discovery and independent sessions; existing clients do not automatically install these resources.",
+    "service_state": "Only enabled and authorized services are listed; observed capabilities do not prove current business data availability.",
+    "meaning": "独立部署运行的 MCP 服务可注册为 provider 供主网关调用，也可保留原生服务访问入口。",
+    "rules": [
+      "注册为 provider 并开通后，客户端在主网关直接发现和调用工具；provider 标识是名字空间，完整调用标识为 provider_id__原生工具名。",
+      "先调用 discover_gateway 查看 mcp_services，或读取 gateway://mcp-services 资源。",
+      "按 route 建立独立 MCP 会话，使用网关读取凭据；在该会话发现并调用服务自身的工具、资源和提示词。",
+      "主网关工具数量包含已导入并开通的 provider 工具，不包含仅从独立原生入口提供的工具。目录 MCP 帮助定位对象和数据，结构化查询 MCP 按自身契约查询数据，二者独立于达梦 provider 的开关。",
+      "服务目录版本比较 mcp_services_revision；子服务工具契约向子服务查询。目录中的观测信息不能替代实际调用验证。"
+    ]
   }
 }

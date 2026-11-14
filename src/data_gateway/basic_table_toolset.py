@@ -18,6 +18,11 @@ DESCRIPTION = '发现当前数据源可见表、查看字段与主键，并分�
 
 def methods(gateway):
     available = declarations(gateway, published_names=set(NAMES))
+    from .default_toolsets.local_datasets.implementation import list_source_tables
+    from .default_toolsets.shared import DefaultToolContext, bind_implementations
+    context = DefaultToolContext(gateway, set(NAMES))
+    for tool in bind_implementations(gateway, [list_source_tables], context=context).values():
+        available[tool.name] = tool
     return {name: available[name] for name in NAMES}
 
 
@@ -32,7 +37,7 @@ def load(gateway):
         definition = ToolDefinition(name, name, 'basic_tables', method.description,
             method.parameters, method.fn_metadata.output_schema,
             ExecutionBinding('local', name, gateway.catalog.settings.data_environment))
-        availability = profile['tool_availability'][name]
+        availability = profile['tool_availability'].get(name, {'status': 'unknown', 'live_data_verified': False})
         if name == 'list_source_tables' and gateway.database is not None and availability.get('status') != 'configured':
             availability = {'status': 'configured', 'live_data_verified': False}
         tools.append(RegisteredTool(definition, invoke, method.annotations,

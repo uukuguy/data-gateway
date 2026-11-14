@@ -21,24 +21,47 @@ def validate_contract(document):
         if len(ids)!=len(set(ids)):raise ValueError('Duplicate registration identity in bundle')
         return {'contract_version':1,'registrations':registrations}
 
+    document = deepcopy(document)
     if isinstance(document,dict) and isinstance(document.get('tools'),list):
         for tool in document['tools']:
             if isinstance(tool,dict):
-                validate_effects(tool.get('annotations'))
+                if tool.get('execution', {}).get('kind') == 'mcp':
+                    tool.setdefault('output_schema', None)
+                    tool.setdefault('annotations', {})
+                else: validate_effects(tool.get('annotations'))
     try:
         Draft202012Validator(json.loads(SCHEMA_PATH.read_text())['$defs']['toolset']).validate(document)
     except ValidationError as exc:
         location='.'.join(map(str,exc.absolute_path)) or 'contract'
         raise ValueError('Invalid registration contract at '+location+': '+exc.message) from None
+    task_contract=document.get('metadata',{}).get('task_contract')
+    if task_contract:
+        validate_schema(task_contract['schema'])
+        if set(task_contract['returned_by']) - {tool['name'] for tool in document['tools']}:
+            raise ValueError('Task contract references unknown tools')
+    artifact_contract=document.get('metadata',{}).get('artifact_contract')
+    if artifact_contract:
+        validate_schema(artifact_contract['metadata_schema'])
+        validate_schema(artifact_contract['chunk_schema'])
+        if {artifact_contract['describe_tool'], artifact_contract['read_tool']} - {tool['name'] for tool in document['tools']}:
+            raise ValueError('Artifact contract references unknown tools')
     sources=document.get('metadata',{}).get('data_sources',[])
     ids=[s['id'] for s in sources]
     if len(ids)!=len(set(ids)):raise ValueError('Duplicate data source identity')
     names=[];tool_ids=[]
     for tool in document['tools']:
         names.append(tool['name']);tool_ids.append(tool.get('id',tool['name']))
-        validate_effects(tool['annotations'])
-        validate_schema(tool['input_schema']);validate_schema(tool['output_schema'])
-        if tool['input_schema'].get('type')!='object' or tool['output_schema'].get('type')!='object':
+        is_mcp = tool['execution']['kind'] == 'mcp'
+        if not is_mcp: validate_effects(tool['annotations'])
+        validate_schema(tool['input_schema'])
+        if tool['output_schema'] is not None: validate_schema(tool['output_schema'])
+        elif not is_mcp: raise ValueError('Output schema required')
+        adapter=tool.get('metadata',{}).get('mcp_adapter')
+        if adapter is not None:
+            from .mcp_adaptation import validate_adapter
+            if tool['execution']['kind'] != 'mcp':raise ValueError('MCP adapter requires MCP execution')
+            validate_adapter(adapter,tool)
+        if tool['input_schema'].get('type')!='object' or (tool['output_schema'] is not None and tool['output_schema'].get('type')!='object'):
             raise ValueError('Tool input and output root schemas must explicitly declare an object')
         if set(tool.get('metadata',{}).get('source_ids',[]))-set(ids):
             raise ValueError('Tool references unknown data source')

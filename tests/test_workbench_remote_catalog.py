@@ -19,3 +19,31 @@ class RemoteCatalogTests(unittest.TestCase):
                 blocked=client.post('/api/toolsets/manage',json={'action':'set_activation','enabled':True})
                 self.assertEqual(blocked.status_code,403)
                 self.assertEqual(upstream.await_count,1)
+
+    def test_published_workbench_forwards_import(self):
+        root=Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ',{'DATA_GATEWAY_MANAGEMENT_TOKEN':'private-management'}):
+            import os
+            os.environ.pop('DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT', None)
+            p=Path(directory)
+            app=create_task_app(root/'examples/synthetic/gateway.json','http://gateway:8000/mcp',p/'runs',p/'presets')
+            from httpx import Response
+            with TestClient(app, client=('192.168.72.10',12345)) as client, patch('httpx.AsyncClient.post',new_callable=AsyncMock,return_value=Response(200,json={'held_toolsets':['数据表目录与读取']})) as upstream:
+                imported=client.post('/api/toolsets/manage',json={'action':'import_mcp','url':'http://127.0.0.1:18009/mcp','authorization':'operator-token'})
+                self.assertEqual(imported.status_code,200,imported.text)
+                self.assertNotIn('private-management',imported.text)
+                self.assertNotIn('operator-token',imported.text)
+                self.assertEqual(upstream.await_count,1)
+                self.assertEqual(upstream.await_args.kwargs['json']['authorization'],'operator-token')
+
+    def test_remote_refresh_only_allows_existing_connection_and_server_ticket(self):
+        root=Path(__file__).resolve().parents[1]
+        env={'DATA_GATEWAY_MANAGEMENT_TOKEN':'private-management','DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT':'0','DATA_GATEWAY_ALLOW_REMOTE_MCP_REFRESH':'1'}
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ',env):
+            p=Path(directory);app=create_task_app(root/'examples/synthetic/gateway.json','http://gateway:8000/mcp',p/'runs',p/'presets')
+            from httpx import Response
+            with TestClient(app,client=('192.168.72.10',12345)) as client,patch('httpx.AsyncClient.post',new_callable=AsyncMock,return_value=Response(200,json={'status':'preview'})):
+                r=client.post('/api/toolsets/manage',json={'action':'refresh_mcp','connection_id':'team'});self.assertEqual(r.status_code,200,r.text)
+                r=client.post('/api/toolsets/manage',json={'action':'apply_mcp_refresh','ticket':'server-ticket','generation':'123'});self.assertEqual(r.status_code,200,r.text)
+                for payload in [{'action':'refresh_mcp','url':'http://other/mcp'}, {'action':'refresh_mcp','connection_id':'team','overrides':{}}, {'action':'import_contract','document':{}}, {'action':'apply_mcp_refresh','ticket':'x','document':{}}]:
+                    self.assertEqual(client.post('/api/toolsets/manage',json=payload).status_code,403)

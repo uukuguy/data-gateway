@@ -10,7 +10,7 @@ from data_gateway.service import Gateway
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config', type=Path, default=Path('config/gateway.epri.json'))
+    parser.add_argument('--config', type=Path, required=True, help='Explicit source profile required; test source uses config/gateway.epri-test.json')
     parser.add_argument('--data-ref', default='epri.sample')
     parser.add_argument('--start', default='2021-01-05T00:00:00+08:00')
     parser.add_argument('--end', default='2021-01-05T01:15:00+08:00')

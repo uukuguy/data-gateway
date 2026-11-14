@@ -1,0 +1,23 @@
+{
+  "scope": "native_bus_context_and_domain_helpers",
+  "test_counts_by_run": {
+    "bus-tests": 40,
+    "database-tests": 96,
+    "helpers-tests": 60
+  },
+  "counts_overlap": true,
+  "final_native_context_tests_passed": 2,
+  "database_constructor_forbidden_in_native_context_test": true,
+  "missing_database_credentials_supported_for_native_only_catalog": true,
+  "rename_publication_preserves_bus_resource": true,
+  "installed_wheel_native_mcp_catalog_verified": true,
+  "native_discovery_does_not_advertise_absent_directory_tools": true,
+  "intranet_access_attempted": false,
+  "deployed": false,
+  "remaining": [
+    "legacy_bus_context",
+    "database_compatibility_facade",
+    "remaining_domain_helpers",
+    "provider_scoped_authorization"
+  ]
+}

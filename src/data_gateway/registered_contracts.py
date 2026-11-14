@@ -2,40 +2,52 @@
 from copy import deepcopy
 import hashlib
 import json
-from .gateway_contracts import LEVEL_PREFERENCE, PROVIDER_RELATIONS, TOOL_LEVELS, selection_for
+from .gateway_contracts import LEVEL_PREFERENCE, TOOL_LEVELS, selection_for
 from .platform_contracts import concepts as platform_concepts
 
-SELECTION_MEANING = '业务工具优先。全局工具是提供方的跨业务入口。补充入口仅在二者都表达不了时按声明顺序使用。未标明层级的工具不套用此顺序。'
+SELECTION_MEANING = '业务工具优先。全局工具是提供方的跨业务入口。业务工具、结构化查询与高级探索可组合使用，按语义、执行预算和已保存结果选择；同类补充入口遵守声明顺序。未标明层级的工具不套用此顺序。'
 
 
 def published_runtime_rules(revision=None):
     """Gateway runtime text. The broad catalog revision is attached only for callers that ask."""
-    rules = {
-        'multiple_providers': True,
-        'gateway_tools': '发现本实例并读取契约，不取业务数据。',
-        'admission': '一个实例绑定一个主提供方，并可以有零到多个扩展提供方。providers 只列出这次同时开通的提供方。与主提供方互斥的提供方不会出现。',
-        'roles': 'role 为主的是本实例的主提供方，只有一家。role 为扩展的提供方标记为扩展，用另一条访问路径补充主提供方没有的业务工具。',
-        'provider_selection': '业务结果优先使用主提供方的工具。主提供方表达不了时，再使用标记为扩展的提供方。',
-        'selection_policy_version': 'provider-selection/1',
-        'binding_contract': 'gateway-binding/1',
-        'provider_strategy': '选定提供方后，按它返回的 preference 使用工具；补充入口按它给出的 fallback 顺序。',
-        'overlap': '主提供方和扩展提供方都能表达同一次请求时，使用主提供方的业务工具。不为同一请求同时调用两边的业务工具，也不合并结果。',
-        'identifiers': '同一套数据上的扩展提供方可以接受主提供方全局工具定位到的标识。访问路径不同的扩展提供方不默认接用这些标识。取数只发生在选定的那一家。',
-        'contracts': '工具参数和输出以 describe_gateway_contract 为准。异步任务、分页和后续读取以当次返回的 next_action 或 provenance.agent_guidance.next_actions 为准，不要求每个业务工具登记操作角色。任务状态是 preparing、queued、running、succeeded、failed。视图载荷的 state 为 ready 时表示视图已就绪，读取入口在 streams 和 agent_guidance.next_actions。',
-        'publication': '工具已发布不表示数据在线、时段有数或口径已确认。',
-        'unknown_arguments': '未在该工具 input_schema.properties 中声明的顶层参数，在 additionalProperties 不是 true 时于处理函数之前拒绝。不丢弃，也不改写后执行。唯一建议只在大小写相同，或编辑距离恰好为 1 且只有一个候选时给出。多个候选时说明没有唯一改法，并列出这些候选。合法参数名来自 describe_gateway_contract 的 input_schema.properties。',
-        'ambiguous_source': '同一窗口出现多个数据源且调用未给出 source_id 时返回 ambiguous_data_source，不替调用方选择。候选由 list_object_metrics 再 discover_metric_sources 或 get_metric_availability 给出。子查询状态为 error 或 unavailable 时，外层 gaps 复制子缺口的 reason、message 和 scope，并带上 query_index。partial 仍保留 query_partial 摘要。',
-        'contract_time': 'contract_updated_at 是本实例对外契约的发布时间。它只在工具说明、参数或输出 Schema、提供方选择、运行规则变化时更新。普通请求和业务数据变化不更新。比较时调用 check_gateway_contract，不要用 queried_at。读取失败不是契约未变化。',
-    }
+    rules = {'multiple_providers': True,
+ 'provider_namespaces': '提供方标识是工具名字空间。以发现结果的完整工具标识调用；该提供方返回的关联工具名在同一名字空间内解析，不改写业务参数、对象标识或查询引用。工具输入、输出和行为边界以实际契约为准，未声明的信息不得猜测。',
+ 'native_service_access': '普通提供方工具统一在主网关会话调用。仅需要原生资源、提示词或直接服务会话时，使用mcp_services目录或gateway://mcp-services中的授权route；这是可选连接细节，不是目录和结构化查询工具集的必需调用步骤。原生服务目录版本使用mcp_services_revision。',
+ 'gateway_tools': '发现本实例并读取契约，不取业务数据。',
+ 'admission': 'providers 只列出当前凭据可用且已发布工具的提供方。每家提供方的用途、关系和工具层级以发现结果及契约声明为准。',
+ 'roles': '提供方声明主或扩展关系时按其关系使用。未声明此关系的提供方按工具集用途选择；目录和结构化查询是可组合的数据能力，不因关系未声明而被忽略。',
+ 'provider_selection': '先按任务确定目录定位、业务取数或结构化查询等需要，再从已发布的工具集中选择；已声明主/扩展优先级的同类访问路径遵守其策略。不要按后端协议决定业务工具用途。',
+ 'selection_policy_version': 'provider-selection/1',
+ 'binding_contract': 'gateway-binding/1',
+ 'provider_strategy': '选定提供方后，按它返回的 preference 使用工具；补充入口按它给出的 fallback 顺序。',
+ 'overlap': '可组合目录定位、查询与业务取数结果，但必须验证对象、来源、时间和单位。相同底层数据经不同访问路径返回不能视为两份独立证据；明确主/扩展优先级的同类取数遵守其选择策略。',
+ 'contract_sections': '发现结果和tools/list元数据中的capability摘要只含提供方声明的用途/前提/引用及分页预算，不含完整Schema；unknown_fields保持未知，truncated_fields需读详情。摘要足够时直接读所需精确input_schema；仅用途或组合不清楚时补usage，需要解析结果时读output_schema；完整默认响应保留。分段用expected_revision核对同一契约，摘要不证明业务有数或实时连通。',
+ 'publication': '工具已发布不表示数据在线、时段有数或口径已确认。',
+ 'unknown_arguments': '未在该工具 input_schema.properties 中声明的顶层参数，在 additionalProperties 不是 true '
+                      '时于处理函数之前拒绝。不丢弃，也不改写后执行。唯一建议只在大小写相同，或编辑距离恰好为 1 '
+                      '且只有一个候选时给出。多个候选时说明没有唯一改法，并列出这些候选。合法参数名来自 describe_gateway_contract 的 '
+                      'input_schema.properties。',
+ 'contract_time': 'contract_updated_at 是本实例对外契约的发布时间。它只在工具说明、参数或输出 '
+                  'Schema、提供方选择、运行规则变化时更新。普通请求和业务数据变化不更新。比较时调用 check_gateway_contract，不要用 '
+                  'queried_at。读取失败不是契约未变化。',
+ 'contracts': '工具输入、输出、执行流程与引用语义以对应提供方和工具契约为准，网关不定义统一业务状态或调用顺序。',
+ 'provider_descriptions': '发现结果组合网关公共规则与各可见提供方声明的self_description。业务说明只适用于声明方；缺失声明保持未知。',
+ 'exploration_navigation': '按已发布工具声明的exploration_entrypoints选择入口；具体探索步骤、参数来源和结果解释以该提供方契约为准。'}
     if revision is not None:
         rules['selection_policy_revision'] = revision
     return rules
 
 
 def full_contract_rules():
-    return ['先发现已启用工具集，再读取工具契约；工具注册不证明数据完整或在线。',
-            '缺口保留原样；不得把未配置、无记录和连接失败相互推断。',
-            '比较本实例契约是否变化时使用 contract_updated_at 或 check_gateway_contract。不要用 queried_at。读取失败不是契约未变化。']
+    return [
+        '复用当前授权视图的目录及同版本契约缓存；按握手声明发现工具。',
+        '全部已发布工具在当前网关会话调用，完整标识来自发现结果。',
+        published_runtime_rules()['provider_descriptions'],
+        published_runtime_rules()['contracts'],
+        published_runtime_rules()['contract_sections'],
+        published_runtime_rules()['contract_time'],
+        '跨提供方组合前核对身份、来源和语义；未声明兼容性保持未知。',
+    ]
 
 
 def provider_selection_snapshot(runtime):
@@ -59,11 +71,12 @@ def provider_selection_snapshot(runtime):
         admitted.append({
             'id': provider_id,
             'relation': {key: relation[key] for key in sorted(relation)},
+            'self_description': deepcopy(entry['metadata'].get('self_description')),
             'preference': [level for level in LEVEL_PREFERENCE if level in entry['levels']],
             'fallback': [{'order': order, 'tools': sorted(tools)} for order, tools in sorted(entry['fallback'].items())],
         })
     return {
-        'relations': {key: dict(value) for key, value in sorted(PROVIDER_RELATIONS.items())},
+        'relations': {item['id']: item['relation'] for item in admitted},
         'levels': [dict(item) for item in TOOL_LEVELS],
         'preference_order': list(LEVEL_PREFERENCE),
         'meaning': SELECTION_MEANING,
@@ -72,7 +85,7 @@ def provider_selection_snapshot(runtime):
 
 
 def _provider_relation(provider_id, metadata):
-    relation = dict(PROVIDER_RELATIONS.get(provider_id, {}))
+    relation = {}
     for key in ('role', 'coexistence', 'access', 'extends', 'same_data'):
         if key in metadata and metadata.get(key) is not None:
             relation[key] = metadata[key]
@@ -88,10 +101,12 @@ class RegisteredContracts:
         self.platform = {t.name: t for t in platform_tools}
         self.contract_updated_at = contract_updated_at
         self.revision = hashlib.sha256(json.dumps({'catalog': runtime.catalog(), 'tools': {
-            n: {'input': t.definition.input_schema, 'output': t.definition.output_schema, 'contract': t.contract,'metadata':t.metadata,
+            n: {'input': t.definition.input_schema, 'output': t.definition.output_schema, 'contract': t.contract,'metadata':t.metadata,'provider_metadata':t.provider_metadata,
                 'operation': getattr(t, 'operation', {}) or {},
                 'execution':{'kind':t.definition.execution.kind,'target':t.definition.execution.target,'environment_id':t.definition.execution.environment_id}}
-            for n, t in runtime.tools.items()}, 'schemas': runtime.schemas, 'concepts': runtime.concepts}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+            for n, t in runtime.tools.items()}, 'schemas': runtime.schemas, 'concepts': runtime.concepts,
+            'platform_tools': {n:{'input':t.inputSchema,'output':t.outputSchema,'description':t.description} for n,t in self.platform.items()},
+            'platform_concepts': self.platform_concepts, 'runtime_rules': published_runtime_rules(), 'guide_rules': full_contract_rules()}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
     def tool_selection(self, name):
         if name in self.platform:
@@ -102,7 +117,16 @@ class RegisteredContracts:
         provider_id = (tool.provider_metadata or {}).get('provider_id')
         return selection_for(name, provider_id=provider_id, declared=getattr(tool, 'selection', None))
 
-    def describe(self, tool_name=None, concept=None, schema_ref=None, record_type=None, operation=None, provider_id=None, expected_revision=None):
+    def describe(self, tool_name=None, concept=None, schema_ref=None, record_type=None, operation=None, provider_id=None, expected_revision=None, section='complete'):
+        if section not in {'complete','usage','input_schema','output_schema'}:raise ValueError('Unknown contract section')
+        if section!='complete':
+            if tool_name is None or any(v is not None for v in (concept,schema_ref,record_type,operation,provider_id)):
+                raise ValueError('A contract section requires only tool_name and optional expected_revision')
+            from .capability_summary import contract_section
+            return contract_section(self,tool_name,section,expected_revision)
+        return self._describe_complete(tool_name,concept,schema_ref,record_type,operation,provider_id,expected_revision)
+
+    def _describe_complete(self, tool_name=None, concept=None, schema_ref=None, record_type=None, operation=None, provider_id=None, expected_revision=None):
         if expected_revision is not None and expected_revision != self.revision:
             raise ValueError('Contract revision changed')
         if sum(x is not None for x in (tool_name, concept, schema_ref, operation)) > 1:
@@ -200,6 +224,7 @@ class RegisteredContracts:
         described = []
         for provider_id, entry in sorted(providers.items()):
             described.append({'id': provider_id, 'name': entry['name'], **_provider_relation(provider_id, entry['metadata']),
+                **({'self_description': deepcopy(entry['metadata']['self_description'])} if isinstance(entry['metadata'].get('self_description'), dict) else {}),
                 'preference': [level for level in LEVEL_PREFERENCE if level in entry['levels']],
                 'fallback': [{'order': order, 'tools': sorted(tools)} for order, tools in sorted(entry['fallback'].items())]})
         return {'levels': [dict(item) for item in TOOL_LEVELS], 'providers': described,
@@ -217,7 +242,7 @@ class RegisteredContracts:
             grouped.setdefault((provider_id, declared['id']), []).append((name, declared))
         published = []
         for (provider_id, operation_id), entries in sorted(grouped.items(), key=lambda item: (item[0][0] or '', item[0][1])):
-            relation = _provider_relation(provider_id, {})
+            relation = _provider_relation(provider_id, self.runtime.tools[entries[0][0]].provider_metadata or {})
             if len(entries) != 1:
                 published.append({'operation': operation_id, 'provider_id': provider_id, 'status': 'ambiguous',
                                   'callable': False, 'tools': [name for name, _ in entries], 'reason': 'ambiguous_operation',
@@ -240,6 +265,12 @@ class RegisteredContracts:
         names = sorted(self.runtime.published | self.platform.keys())
         visible = set(names)
         catalog = self.runtime.catalog()
+        from .instance_identity import published_data_environment
+        catalog['instance_default_data_environment']=catalog.get('data_environment')
+        catalog['data_environment']=published_data_environment(self.runtime)
+        catalog['data_environment_scope']='currently published providers; source freshness, coverage and availability require provider evidence'
+        if not any(getattr(t.definition.execution,'environment_id',None) is not None and t.definition.execution.environment_id==getattr(self.runtime,'environment_id',None) for name,t in self.runtime.tools.items() if name in self.runtime.published):
+            catalog['data_sources']=[]
         groups = []
         for group in catalog['toolsets']:
             if not group.get('enabled'):
@@ -257,6 +288,7 @@ class RegisteredContracts:
         catalog['unpublished_tools'] = []
         catalog['tool_states'] = {name: state for name, state in catalog.get('tool_states', {}).items() if name in visible}
         levels = self.tool_levels(names)
+        from .capability_summary import capability_for
         discovered = {**catalog, 'contract_version': 'toolset/1', 'contract_revision': self.revision,
                 'runtime': published_runtime_rules(self.revision),
                 'providers': levels['providers'],
@@ -264,10 +296,20 @@ class RegisteredContracts:
                 'tool_levels': levels,
                 'tools': [{'name': name, 'purpose': self.describe(tool_name=name).get('description', ''),
                            'selection': self.tool_selection(name),
+                           **({'capability':capability_for(self.runtime.tools[name],self.revision),
+                               'usage_contract':{'tool':'describe_gateway_contract','arguments':{'tool_name':name,'section':'usage','expected_revision':self.revision}}} if name in self.runtime.tools else {}),
                            'contract': {'tool': 'describe_gateway_contract', 'arguments': {'tool_name': name}}} for name in names],
                 'concepts': [{'id': key} for key in sorted(self.runtime.concepts)],
                 'schemas': [{'id': key, 'contract': {'tool': 'describe_gateway_contract', 'arguments': {'schema_ref': key}}} for key in sorted(self.runtime.schemas)],
                 'resource': 'gateway://guide'}
+        discovered['exploration_entrypoints']=[{'tool':item['name'],'provider_id':item['capability'].get('provider_id'),**item['capability']['semantics']['exploration'],'input_contract':{'tool':'describe_gateway_contract','arguments':{'tool_name':item['name'],'section':'input_schema','expected_revision':self.revision}}} for item in discovered['tools'] if isinstance(item.get('capability',{}).get('semantics',{}).get('exploration'),dict)]
+        if getattr(self.runtime, 'access_providers', None) is not None:
+            discovered['access'] = {'providers': sorted(self.runtime.access_providers),
+                                    'scope': 'provider', 'management': False}
+            discovered['runtime'].update(
+                admission='providers 只列出当前凭据获授权且已开通的提供方。',
+                roles='role 保留实例中的角色；当前授权范围可能不包含主提供方。',
+                provider_selection='只使用当前发现列表中的提供方；在获授权提供方内遵循工具层级与选择策略。')
         if self.contract_updated_at is not None:
             discovered['contract_updated_at'] = self.contract_updated_at
         return discovered

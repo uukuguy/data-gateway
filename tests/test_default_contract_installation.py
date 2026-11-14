@@ -17,7 +17,7 @@ class DefaultContractInstallationTests(unittest.TestCase):
    p=root/'gateway.json';p.write_text(json.dumps({'limits':{'cache_path':None},'data_backend':'database','database':{'driver':'sqlite','data_path':'data.sqlite','schemas':['main'],'source_id':'fixture'},'metadata_database':{'driver':'sqlite','metadata_path':'data.sqlite','schemas':['main'],'source_id':'fixture'}}))
    gateway=Gateway.from_file(p)
    self.assertEqual(gateway.catalog.settings.toolset_sources,sources())
-   self.assertEqual(len(sources()),20)
+   self.assertEqual(len(sources()),23)
    from data_gateway.gateway_contracts import selection_for
    for path in sources():
     doc=json.loads(Path(path).read_text())
@@ -34,12 +34,12 @@ class DefaultContractInstallationTests(unittest.TestCase):
    self.assertIn('discover_object_catalog',manager.runtime.published)
    manager.set_activation(toolset_id='source_records',enabled=False)
    self.assertNotIn('query_source_records',manager.runtime.published)
-   self.assertEqual(len(manager.runtime.tools),64)
+   self.assertEqual(len(manager.runtime.tools),sum(len(json.loads(Path(p).read_text())['tools']) for p in sources()))
    document=manager.export_contract(registration_id='default.events')
    self.assertEqual(document['implementation']['factory'],'data_gateway.default_toolsets.events.implementation:load')
    document['tools'][0]['metadata']['limitations'].append('可见范围声明') if document['tools'][0]['metadata'].get('limitations') else document['tools'][0]['metadata'].update(limitations=['可见范围声明'])
    manager.publish_contract(document)
-   self.assertEqual(len(manager.runtime.tools),64)
+   self.assertEqual(len(manager.runtime.tools),sum(len(json.loads(Path(p).read_text())['tools']) for p in sources()))
    self.assertEqual(manager.export_contract(registration_id='default.events')['tools'][0]['metadata']['limitations'],['可见范围声明'])
    first=manager.history('default.events')[0]['revision']
    manager.rollback('default.events',first)
@@ -55,7 +55,7 @@ class DefaultContractInstallationTests(unittest.TestCase):
    self.assertNotIn(removed,manager.runtime.published)
    self.assertIn('query_object_series',manager.runtime.tools)
    self.assertIn('discover_data_inventory',manager.runtime.published)
-   self.assertEqual(len(manager.runtime.tools),63)
+   self.assertEqual(len(manager.runtime.tools),sum(len(json.loads(Path(p).read_text())['tools']) for p in sources())-1)
 
  def test_registration_update_preserves_instance_provider_resources(self):
   from unittest.mock import patch
@@ -113,6 +113,6 @@ class DefaultContractInstallationTests(unittest.TestCase):
    self.assertNotIn('discover_region_scopes',[c['tool'] for c in candidates])
 
  def test_data_operation_bodies_belong_to_owning_toolset(self):
-  self.assertEqual(Gateway.query_distribution_events.__module__,'data_gateway.default_toolsets.events.operations')
-  self.assertEqual(Gateway.query_object_series.__module__,'data_gateway.default_toolsets.operation.operations')
-  self.assertEqual(Gateway.query_source_records.__module__,'data_gateway.default_toolsets.table_access.operations')
+  self.assertEqual(Gateway.query_distribution_events.__module__,'grid_database.toolsets.events.operations')
+  self.assertEqual(Gateway.query_object_series.__module__,'grid_database.toolsets.operation.operations')
+  self.assertEqual(Gateway.query_source_records.__module__,'grid_database.toolsets.table_access.operations')

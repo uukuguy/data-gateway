@@ -7,7 +7,10 @@ SCAN_STDIO_CONFIG ?= config/scans/epri.json
 .PHONY: help scan-data-services scan-data-services-stdio check-data-services
 
 help:
+	@printf '%s\n' 'make config-check             Validate fixed instance files offline' 'make config-reload            Apply checked config, preserving saved state' 'make config-release-check RELEASE=/path  Validate a prepared program release' 'make config-deploy RELEASE=/path         Switch program, retaining instance files' 'make offline-check            Run bounded regression; remote sockets forbidden'
 	@printf '%s\n' \
+	  'make business-sqlite-validate  Read-only checks on the existing business SQLite copy' \
+	  'make three-mcp-validate        Run isolated synthetic three-entry MCP integration' \
 	  'make scan-data-services        Synchronize and verify the running HTTP MCP' \
 	  'make scan-data-services-stdio  Synchronize and verify an independent stdio MCP' \
 	  'make check-data-services       Compare only; do not synchronize discovery' \
@@ -145,3 +148,48 @@ internal-development-online:
 	.venv/bin/python scripts/integration_gateway.py --allow-real-source --environment development --backend dameng
 internal-integration-online:
 	.venv/bin/python scripts/integration_gateway.py --allow-real-source --release "$(INTEGRATION_RELEASE)" --backend dameng
+
+
+.PHONY: three-mcp-validate
+THREE_MCP_PYTHON ?= $(CURDIR)/.venv/bin/python
+THREE_MCP_OUTPUT ?= runtime/validation/three-mcp-local/$(shell date +%Y%m%d-%H%M%S)
+three-mcp-validate:
+	"$(THREE_MCP_PYTHON)" scripts/validate_three_mcp_local.py --output "$(THREE_MCP_OUTPUT)"
+
+
+.PHONY: business-sqlite-validate
+BUSINESS_SQLITE_PYTHON ?= $(CURDIR)/.venv/bin/python
+BUSINESS_SQLITE_CONFIG ?= config/gateway.database.sqlite.json
+BUSINESS_SQLITE_OUTPUT ?= runtime/validation/business-sqlite-refactor/$(shell date +%Y%m%d-%H%M%S)
+business-sqlite-validate:
+	"$(BUSINESS_SQLITE_PYTHON)" scripts/validate_business_sqlite_refactor.py --config "$(BUSINESS_SQLITE_CONFIG)" --output "$(BUSINESS_SQLITE_OUTPUT)"
+
+.PHONY: bus-investigation-check
+BUS_INVESTIGATION_PYTHON ?= $(CURDIR)/.venv/bin/python
+BUS_INVESTIGATION_OUTPUT ?= runtime/validation/bus-investigation/$(shell date +%Y%m%d-%H%M%S)/synthetic-mcp.json
+bus-investigation-check:
+	"$(BUS_INVESTIGATION_PYTHON)" scripts/validate_bus_investigation.py --output "$(BUS_INVESTIGATION_OUTPUT)"
+
+# Fixed operator-owned JSON; reload uses validated applied checkpoints and preserves state.
+INSTANCE_STATE ?= runtime/integration/service
+INSTANCE_PYTHON ?= .venv/bin/python
+.PHONY: config-init config-check config-reload
+config-init:
+	$(INSTANCE_PYTHON) scripts/instance_config.py init --state "$(INSTANCE_STATE)"
+config-check:
+	$(INSTANCE_PYTHON) scripts/instance_config.py check --state "$(INSTANCE_STATE)"
+config-reload:
+	$(INSTANCE_PYTHON) scripts/instance_config.py reload --state "$(INSTANCE_STATE)"
+
+.PHONY: config-deploy config-release-check
+config-release-check:
+	@test -n "$(RELEASE)" || (echo 'RELEASE=/absolute/prepared/release is required'; exit 2)
+	$(INSTANCE_PYTHON) scripts/instance_config.py check --state "$(INSTANCE_STATE)" --release "$(RELEASE)"
+config-deploy:
+	@test -n "$(RELEASE)" || (echo 'RELEASE=/absolute/prepared/release is required'; exit 2)
+	$(INSTANCE_PYTHON) scripts/instance_config.py reload --state "$(INSTANCE_STATE)" --release "$(RELEASE)"
+
+.PHONY: offline-check
+OFFLINE_REPORT ?= runtime/validation/offline-regression/summary.json
+offline-check:
+	$(INSTANCE_PYTHON) scripts/validate_offline_regression.py --output "$(OFFLINE_REPORT)"

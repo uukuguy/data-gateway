@@ -1,0 +1,11 @@
+{
+  "host": "127.0.0.1",
+  "public_host": "127.0.0.1",
+  "port": 18001,
+  "workbench_port": 18787,
+  "environment": "local_integration",
+  "environment_variables": {
+    "DATA_GATEWAY_AGGREGATE_AUTOSTART": "0",
+    "DATA_GATEWAY_ENGINE_SOURCE_ROOT": "{release}/src"
+  }
+}

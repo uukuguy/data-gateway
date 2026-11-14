@@ -1,0 +1,74 @@
+"""Request-local provider grants. Never alter the shared publication runtime."""
+from contextlib import contextmanager
+from contextvars import ContextVar
+from copy import copy
+from dataclasses import dataclass, replace
+import json
+from pathlib import Path
+
+from .platform_contracts import concepts as platform_concepts
+
+
+@dataclass(frozen=True)
+class ProviderGrant:
+    providers: frozenset[str]
+    mcp_services: frozenset[str] = frozenset()
+
+    def allows(self, tool):
+        return (tool.provider_metadata or {}).get('provider_id') in self.providers
+
+
+current_grant = ContextVar('gateway_provider_grant', default=None)
+
+
+@contextmanager
+def access_scope(grant):
+    marker = current_grant.set(grant)
+    try:
+        yield
+    finally:
+        current_grant.reset(marker)
+
+
+def load_grants(path):
+    return parse_grants(json.loads(Path(path).read_text())) if path else {}
+
+
+def parse_grants(document):
+    if not isinstance(document, dict):
+        raise ValueError('Provider access configuration must be an object')
+    grants = {}
+    for token, entry in document.items():
+        if not isinstance(token, str) or not token.strip() or not isinstance(entry, dict) or not set(entry) <= {'providers','mcp_services'} or not entry:
+            raise ValueError('Each access token requires explicit providers and/or mcp_services lists')
+        providers = entry.get('providers', [])
+        services = entry.get('mcp_services', [])
+        if not isinstance(services,list) or any(not isinstance(x,str) or not x.strip() or x=='*' for x in services):
+            raise ValueError('MCP service grants require explicit IDs')
+        if not isinstance(providers, list) or (not providers and not services) or any(not isinstance(p, str) or not p.strip() or p == '*' for p in providers):
+            raise ValueError('Provider grants require explicit nonempty provider IDs')
+        grants[token] = ProviderGrant(frozenset(providers),frozenset(services))
+    return grants
+
+
+def visible_runtime(runtime):
+    """Read-only contract projection; execution always uses the original runtime."""
+    grant = current_grant.get()
+    if grant is None:
+        return runtime
+    view = copy(runtime)
+    view.access_providers = grant.providers
+    view.tools = {name: tool for name, tool in runtime.tools.items() if name in runtime.published and grant.allows(tool)}
+    view.published = set(view.tools)
+    def groups(collection):
+        return {key: replace(group, tools=[t for t in group.tools if t.definition.name in view.tools])
+                for key, group in collection.items() if any(t.definition.name in view.tools for t in group.tools)}
+    view.groups = groups(runtime.groups)
+    view.registrations = groups(runtime.registrations)
+    view.schemas = {key: value for group in view.groups.values() for key, value in group.schemas.items()}
+    view.concepts = platform_concepts()
+    for group in view.groups.values():
+        view.concepts.update(group.concepts)
+    # Instance data sources are not scoped to provider IDs; omit them from scoped discovery.
+    view.data_sources = []
+    return view

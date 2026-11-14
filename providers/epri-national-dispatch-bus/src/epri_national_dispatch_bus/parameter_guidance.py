@@ -1,0 +1,67 @@
+"""Parameter meanings shipped in every precise public tool schema."""
+COMMON={
+ 'access_mode':'auto默认使用完整新鲜索引或同条件正查询缓存，未完整/过期/零命中自动核对总线；source强制按同条件取总线响应，cache仅本地、不取源。read_from/source_accessed/核对时间说明实际路径；索引存在不证明业务数值覆盖。',
+ 'lookup_source':'默认false仅查已有RPC证据；true在原对象、指标与窗口下有界读取总线实际记录键，最多首个相交小时一页。无缓存也能发现候选数据源；历史键候选不是正式RPC/整窗数值验证。',
+ 'object_code':'SG_META_OBJECT的CODE原编码，用于限定types/tables/metrics的对象类型；不是指标MEAS_ID，也不是具体对象ID。fields使用table限定，不传object_code。',
+ 'business_goal':'业务指标名称或已知源指标编码，例如负荷、气温、旋转备用容量；不是对象名称，也不是一整段研究报告指令。不传仅发现，零源读取。',
+ 'object_type':'被观测的电网/厂站/设备类别，不是指标；枚举按本提供方已核实路由。默认电网，发电机等设备须明确类型。',
+ 'object_name':'用户指明的具体对象原名称，例如北京电网；按源NAME等值定位，重名不自动选第一条。不填对象编码。',
+ 'business_scope':'区域负荷的业务口径：调度口径、全社会口径、含低压分布式口径。全口径优先仅选同表已声明全口径发受指标，缺失或歧义不自动改为调度口径。未指定时返回源实际候选，不用行业负荷或控制/预测指标代替。',
+ 'kind':'目录类别：types=对象类型（测谁）；tables=实际表/年分区；fields=表字段；metrics=业务指标（测什么）。对象名称应查对象模型。',
+ 'query':'当前目录中的名称或编码检索词；不把北京电网等具体对象名称当指标词。空串仅在有明确表/类型范围时用于补齐所需定义，不默认全目录扫描。',
+ 'table':'search_national_directory(kind=tables)返回的原TABLE_NAME_ENG，大小写及年份保持源定义；基础对象表与历史量测/气象年表用途不同。',
+ 'columns':'从该表fields取得的实际字段名，不填中文显示名。只选任务需要字段；历史宽表V槽位与单位未核实不自动转时序。',
+ 'domain':'对象模型访问域：container=电网厂站容器、generation=发电设备、transformation=变电、transmission=输电、dc=直流、distribution=配电；按对象表和已核实路由选择，不猜服务。',
+ 'page_index':'从1开始的源目录/模型页号；仅按同一查询返回next_page继续，不混用结果cursor。',
+ 'page_size':'单次源返回行数上限1–200。完整窄列取数通常200；不是用户展示条数，查看前10行用结果read.limit，不启动小页全年扫描。',
+ 'limit':'本次读取的展示记录上限，范围以schema为准；本地结果读取不再取源。目录limit是当次目录页大小，不是总体统计范围。',
+ 'method':'discover_national_measurements.methods声明的准确方法名，例如PwrgridConMeasure/GeneratorDevMeasure；必须匹配对象基础表。',
+ 'object_ids':'国调对象目录codes[].ID原编码，1–10个唯一对象；不是名称、指标编码或内网对象ID，重名先消歧。',
+ 'metric_id':'国调metrics目录中适用于当前对象表的MEAS_ID；不是MEAS_TYPE物理量分类，不跨对象类型套用同名指标。',
+ 'data_source_id':'国调准确对象/指标实际记录或已成功RPC证据返回的数据源原编码；不是provider_id、national-sg连接标签或source_fingerprint。多个源须分别列出。',
+ 'start_time':'用户原始包含的开始时刻，ISO8601带时区并对齐分钟，例如2026-06-15T00:00:00+08:00；不得换日期找数据。',
+ 'end_time':'用户原始不包含的结束时刻，ISO8601带时区并对齐分钟；查询区间[start,end)。包含8月15日全天应明确结束为8月16日零时。',
+ 'sample_minutes':'原始量测采样分钟数，默认1，允许1/2/3/4/5/6/10/12/15/20/30/60（整除60）；保持用户条件，不因空结果改采样。60表示原始点采样，不计算小时均值；均值须另有聚合与完整性证据。',
+ 'job_id':'对应prepare工具返回的任务引用。结构化任务和量测任务各用自己的get/read/advance或fetch/cancel工具，不跨任务类型混用。',
+ 'cursor':'该任务上次read返回的next_cursor，不透明字符串；首次不传。保持同job_id续读，不自行构造，不用于源page_index。',
+ 'max_source_calls':'该业务取数任务累计源调用上限；prepare所做目录校验另计。按计划分片/分页估算，不自动扩大预算或缩短用户范围。',
+ 'max_pages':'本次同步推进最多源页数1–8，并受30秒同步预算及任务累计预算约束；长查询可用background。',
+ 'max_calls':'本次同步量测推进最多源分片调用数1–50，并受30秒同步及任务累计预算约束；不等于点数。',
+ 'retry_failed':'默认false；只有已核查失败原因、明确允许重试原任务时设true，不盲目重复超时或结果未知的源调用。',
+ 'background':'默认false；true由网关后台按原计划/累计预算持续推进，立即返回。随后get看进度、read读已保存结果，不反复启动。',
+ 'filters':'结构化查询条件列表，每项field/op/value；op=eq/ne/gt/gte/lt/lte/like/in，字段来自本表定义。T/D时间列使用源支持日期时间字面量，不能填量测RPC的Unix毫秒。',
+ 'group_by':'源端分组字段名列表，须来自本表；聚合时columns必须与group_by一致。不分组全表聚合用空列表，预算仍按实际源扫描评估。',
+ 'aggregates':'源端聚合列表，每项function/column/alias；function=count/sum/avg/min/max，count可用*；alias用大写标识符如ROW_COUNT。聚合必须核对单位和完整范围，功率样本sum不是电量。'
+}
+
+EXPORT = {
+ 'source_kind':'measurement为原始量测，hourly_mean为同一量测任务的独立小时均值导出（输入步长须小于60分钟），records为结构化查询任务；必须与source_job_id来源一致，不自动跨类型回退。',
+ 'artifact_offset':'文件列表偏移，首次0，后续使用next_artifact_offset。',
+ 'artifact_limit':'本页文件数1–100，默认50；报告引用另列，不占列表页。',
+ 'source_job_id':'已完成源任务的job_id，与source_kind一致；不是导出job_ref。',
+ 'job_id':'prepare_national_export返回的job_ref，不与源量测任务混用。',
+ 'artifact_id':'导出artifacts列表中的文件引用，仅限当前提供方和来源。',
+ 'offset':'文件字节偏移，首次0，后续使用next_offset。',
+ 'limit':'本次下载最多字节，1–262144，默认65536。',
+ 'max_pages':'本次最多生成1–8个CSV分片，不请求源数据。',
+ 'max_rows':'导出累计行数预算，最大10000000，不截断为成功。',
+ 'max_bytes':'导出累计文件字节预算，最大268435456，不自动扩大。',
+ 'ttl_seconds':'每个完成文件的保留秒数，最大一年。',
+ 'retry_interrupted':'确认中断后显式继续，从上次提交的分片和游标恢复。'
+}
+
+DELIVERY = {**EXPORT,
+ 'delivery_offset':'已完成交付列表偏移，首次0，后续使用next_delivery_offset。',
+ 'delivery_limit':'每页交付数1–10，默认10；总进度不受列表分页影响。',
+ 'background':'true由网关持续推进到完成/取消/中断；同一提供方最多两个后台交付任务。重启后按原job_id显式恢复，不自动重试失败。',
+ 'source_job_ids':'prepare_national_measurement_query返回的1–100个不同job_id，可未取数；各准确查询须先完成对象、指标、来源与时间范围核对。',
+ 'job_id':'prepare_national_delivery返回的job_ref，不与源任务或单任务导出引用混用。',
+ 'max_source_calls':'该编排后续fetch调用的保守预留总预算，每次最多一个源请求；已有结果不占预算。中断不返还预留次数，不含其他会话对共享任务的调用。'
+}
+
+def describe(tool_name,param):
+ if tool_name.endswith('_delivery') and param in DELIVERY:return DELIVERY[param]
+ if tool_name.endswith(('_export','_artifact')) and param in EXPORT:return EXPORT[param]
+ if param=='filters' and tool_name=='query_national_model_records':return '对象模型等值条件字典，例如{"NAME":"北京电网"}；条件字段也须在columns选择，1–10项。不是结构化查询的field/op/value列表。'
+ if param=='limit' and tool_name=='search_national_directory':return '本次目录页大小1–200，默认20；reported_count/next_page说明匹配总数及后续页，不能用第一页当完整指标全集。'
+ return COMMON[param]

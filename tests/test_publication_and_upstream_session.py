@@ -88,7 +88,7 @@ class UpstreamSessionTests(unittest.TestCase):
             from data_gateway import mcp_provider_connection as connection_module
             opens = {'count': 0}
             real_connect = connection_module.connect_mcp_provider
-            real_call = ClientSession.call_tool
+            real_call = ClientSession.list_tools
             state = {'fail_next': False, 'failures_left': 0}
 
             @asynccontextmanager
@@ -97,20 +97,20 @@ class UpstreamSessionTests(unittest.TestCase):
                 async with real_connect(*args, **kwargs) as owner:
                     yield owner
 
-            async def flaky(self, name, arguments=None, **kwargs):
+            async def flaky(self, *args, **kwargs):
                 if state['fail_next']:
                     state['fail_next'] = False
                     raise anyio.ClosedResourceError()
                 if state['failures_left']:
                     state['failures_left'] -= 1
                     raise anyio.ClosedResourceError()
-                return await real_call(self, name, arguments, **kwargs)
+                return await real_call(self, *args, **kwargs)
 
             connection_module.connect_mcp_provider = counting
             # The pool imports the function directly, so patch both names.
             import data_gateway.mcp_session_pool as pool_module
             pool_module.connect_mcp_provider = counting
-            ClientSession.call_tool = flaky
+            ClientSession.list_tools = flaky
             sock = socket.socket()
             sock.bind(('127.0.0.1', 0))
             sock.listen()
@@ -160,7 +160,7 @@ class UpstreamSessionTests(unittest.TestCase):
             finally:
                 connection_module.connect_mcp_provider = real_connect
                 pool_module.connect_mcp_provider = real_connect
-                ClientSession.call_tool = real_call
+                ClientSession.list_tools = real_call
                 sock.close()
 
         with tempfile.TemporaryDirectory() as directory:

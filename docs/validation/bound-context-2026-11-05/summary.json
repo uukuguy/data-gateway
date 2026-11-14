@@ -1,0 +1,23 @@
+{
+  "test_counts_by_run": {
+    "bus-tests": 64,
+    "database-tests": 112,
+    "integration-tests": 50,
+    "final-plugin-tests": 11
+  },
+  "suites_overlap": true,
+  "installed_wheel_isolation_tests_passed": 4,
+  "all_default_bus_toolsets_use_bus_contexts": true,
+  "database_bindings_excluded_from_bus_catalog": true,
+  "csv_queries_do_not_create_gateway": true,
+  "csv_refresh_compatible_with_legacy_api": true,
+  "cache_and_resource_preserved_after_activation_change": true,
+  "intranet_access_attempted": false,
+  "deployed": false,
+  "remaining": [
+    "database_compatibility_context",
+    "remaining_domain_helpers",
+    "provider_authorization",
+    "batch_chunking"
+  ]
+}

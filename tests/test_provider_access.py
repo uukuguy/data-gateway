@@ -1,0 +1,114 @@
+"""Provider grants must constrain discovery and dispatch without global mutation."""
+import asyncio
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import test_service_bus_coexistence as fixture
+
+
+class ProviderAccessTests(unittest.TestCase):
+    def setUp(self):
+        fixture.CoexistenceTests.setUp(self)
+        environment = patch.dict('os.environ', {'DATA_GATEWAY_STATE_DIR':str(Path(self.tmp.name) / 'state')})
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def test_scope_filters_contracts_and_blocks_known_database_tool(self):
+        from data_gateway.provider_access import ProviderGrant, access_scope
+        from data_gateway.server import create_server
+        with patch.dict('os.environ', {'DATA_GATEWAY_STATE_DIR': str(Path(self.tmp.name) / 'state')}):
+            server = create_server(self.gateway)
+        async def run():
+            all_names = {t.name for t in await server.list_tools()}
+            with access_scope(ProviderGrant(frozenset({'epri-service-bus'}))):
+                names = {t.name for t in await server.list_tools()}
+                self.assertIn('discover_measurement_services', names)
+                self.assertNotIn('query_source_records', names)
+                with patch.object(server.toolset_runtime, 'call', side_effect=AssertionError('must not dispatch')):
+                    with self.assertRaisesRegex(Exception, 'not authorized'):
+                        await server.call_tool('query_source_records', {'table': 'main.EXAMPLE'})
+                result = await server.call_tool('discover_gateway', {})
+                self.assertEqual(result.structuredContent['status'], 'ok', result)
+                data = result.structuredContent['data']
+                self.assertEqual({p['id'] for p in data['providers']}, {'epri-service-bus'})
+                self.assertNotIn('query_source_records', json.dumps(data))
+                self.assertEqual(data['access']['providers'], ['epri-service-bus'])
+                self.assertEqual(data['data_sources'], [])
+                hidden_schemas = set(server.toolset_runtime.schemas) - {item['id'] for item in data['schemas']}
+                for schema in hidden_schemas:
+                    with self.assertRaises(Exception):
+                        await server.call_tool('describe_gateway_contract', {'schema_ref':schema})
+                with self.assertRaises(Exception):
+                    await server.call_tool('describe_gateway_contract', {'tool_name':'query_source_records'})
+                self.assertEqual((await server.call_tool('discover_measurement_services', {})).structuredContent['status'], 'ok')
+            self.assertEqual({t.name for t in await server.list_tools()}, all_names)
+            async def scoped_names(providers):
+                with access_scope(ProviderGrant(frozenset(providers))):
+                    await asyncio.sleep(0)
+                    return {t.name for t in await server.list_tools()}
+            bus, database, unknown = await asyncio.gather(scoped_names({'epri-service-bus'}),
+                scoped_names({'grid-default'}), scoped_names({'unknown-provider'}))
+            self.assertNotIn('query_source_records', bus)
+            self.assertIn('query_source_records', database)
+            self.assertNotIn('discover_measurement_services', database)
+            self.assertEqual(unknown, {t.name for t in server._tool_manager.platform.list_tools()})
+        asyncio.run(run())
+
+    def test_scoped_http_requests_and_management(self):
+        from data_gateway.server import create_server, BearerMiddleware
+        from starlette.testclient import TestClient
+        with patch.dict('os.environ', {'DATA_GATEWAY_STATE_DIR': str(Path(self.tmp.name) / 'state')}):
+            server = create_server(self.gateway)
+        grants = {'bus-reader': {'providers': ['epri-service-bus']}}
+        with TestClient(BearerMiddleware(server.streamable_http_app(), 'owner', 'manager', grants=grants), base_url='http://127.0.0.1:8000') as client:
+            def call(token, method, params=None):
+                return client.post('/mcp', headers={'Authorization':f'Bearer {token}', 'Accept':'application/json, text/event-stream'},
+                    json={'jsonrpc':'2.0','id':1,'method':method, 'params':params or {}})
+            for token, has_database in [('bus-reader',False), ('owner',True), ('bus-reader',False)]:
+                response = call(token, 'tools/list')
+                self.assertEqual(response.status_code, 200, response.text)
+                names = {t['name'] for t in response.json()['result']['tools']}
+                self.assertEqual('query_source_records' in names, has_database)
+            denied = call('bus-reader', 'tools/call', {'name':'query_source_records','arguments':{'table':'main.EXAMPLE'}}).json()
+            self.assertTrue(denied.get('error') or denied['result'].get('isError'), denied)
+            discovered = call('bus-reader', 'tools/call', {'name':'discover_gateway','arguments':{}}).json()
+            self.assertNotIn('query_source_records', json.dumps(discovered))
+            resource = call('bus-reader', 'resources/read', {'uri':'gateway://contracts/query_source_records'}).json()
+            self.assertIn('error', resource)
+            self.assertEqual(call('invalid', 'tools/list').status_code, 401)
+            self.assertEqual(client.post('/admin/toolsets',headers={'Authorization':'Bearer bus-reader'},json={'action':'catalog'}).status_code,401)
+            self.assertEqual(client.post('/admin/toolsets',headers={'Authorization':'Bearer manager'},json={'action':'catalog'}).status_code,200)
+
+
+class GrantConfigTests(unittest.TestCase):
+    def test_invalid_grants_fail_closed(self):
+        from data_gateway.provider_access import parse_grants
+        for value in [[], {'': {'providers':['bus']}}, {'token':{}}, {'token':{'providers':[]}},
+                      {'token':{'providers':['*']}}, {'token':{'providers':'bus'}},
+                      {'token':{'providers':['bus'], 'admin':True}}]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_grants(value)
+
+    def test_private_file_loading_and_missing_file_fail_closed(self):
+        from data_gateway.server import BearerMiddleware
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.json'
+            with patch.dict('os.environ', {'DATA_GATEWAY_ACCESS_FILE':str(path)}):
+                with self.assertRaises(FileNotFoundError):
+                    BearerMiddleware(None, 'owner')
+                path.write_text(json.dumps({'scoped':{'providers':['epri-service-bus']}}))
+                middleware = BearerMiddleware(None, 'owner')
+                self.assertEqual(middleware.grants['scoped'].providers, frozenset({'epri-service-bus'}))
+
+    def test_root_token_collision_is_rejected(self):
+        from data_gateway.server import BearerMiddleware
+        for token in ['reader', 'manager']:
+            with self.assertRaises(ValueError):
+                BearerMiddleware(None, 'reader', 'manager', grants={token:{'providers':['bus']}})
+
+
+if __name__ == '__main__':
+    unittest.main()

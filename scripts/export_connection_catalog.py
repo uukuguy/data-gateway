@@ -28,14 +28,15 @@ def main():
                                          'url': url, 'headers': config['headers']}))
     TARGET.mkdir(parents=True, exist_ok=True)
     TARGET.chmod(0o700)
-    # The independent synthetic service owns its credential; retain it on export.
-    synthetic = TARGET / 'synthetic-local.json'
-    if synthetic.exists():
-        config = json.loads(synthetic.read_text())
-        authorization = config.get('headers', {}).get('Authorization', '')
-        if not authorization.startswith('Bearer ') or not authorization[7:]:
-            raise ValueError('Missing authentication in synthetic-local.json')
-        prepared.append(('synthetic-local.json', config['name'], config))
+    # These independently deployed instances own their credentials; retain them on export.
+    for filename in ('synthetic-local.json', 'sanqu-development.json'):
+        connection = TARGET / filename
+        if connection.exists():
+            config = json.loads(connection.read_text())
+            authorization = config.get('headers', {}).get('Authorization', '')
+            if not authorization.startswith('Bearer ') or not authorization[7:]:
+                raise ValueError('Missing authentication in ' + filename)
+            prepared.append((filename, config['name'], config))
     index = []
     for filename, title, config in prepared:
         fd, temporary = tempfile.mkstemp(dir=TARGET, prefix='.connection-')

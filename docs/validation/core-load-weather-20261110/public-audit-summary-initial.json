@@ -1,0 +1,8 @@
+{
+  "task_id": "validation_core_business_20261110",
+  "run_id": "validation_business_map_v1",
+  "tool_calls": 22,
+  "source_reads": 8,
+  "source_responses": 8,
+  "root_errors": 0
+}

@@ -1,0 +1,944 @@
+{
+  "queries": [
+    {
+      "table": "SG_CON_PWRGRID_H1_MEA_2026",
+      "label": "江苏全部指标原小时",
+      "start": "2026-07-15T14:00:00+08:00",
+      "end": "2026-07-15T15:00:00+08:00",
+      "error": "[{\"reason\": \"row_identity_unverified\", \"message\": \"已保留源端每条返回行，不把对象ID当唯一观测键；跨页稳定性和事务快照未确认，不代表源不可用。\", \"data_ref\": null, \"scope\": {}}]"
+    },
+    {
+      "table": "SG_CON_PWRGRIDF_H1_MEA_2026",
+      "label": "华北频率专用历史",
+      "start": "2026-07-15T14:00:00+08:00",
+      "end": "2026-07-15T15:00:00+08:00",
+      "error": "[{\"reason\": \"source_fields_not_declared\", \"message\": \"源目录未声明这些字段，见invalid_fields；先读取该表字段定义，不猜列名，也不解释为业务数据不可用。\", \"data_ref\": null, \"scope\": {\"source_code\": null, \"invalid_fields\": [\"CREATE_TIME\", \"DATASOURCE_ID\", \"ID\", \"MEAS_TYPE\", \"V00\", \"V30\", \"V59\"]}}]"
+    }
+  ],
+  "calls": [
+    {
+      "tool": "prepare_national_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "a1660d76b552465ebb62898aae18a9c9"
+    },
+    {
+      "tool": "advance_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "9aaeb365227141dd89c2d2eb87508ad6"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "d009042029134a1ab7fd95ce5c462bc2"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "76a20cf04d954f2ca6b68565cdbaf3cd"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "f6d5dedf832846b7ae90bd6f963a7b59"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "6df79d4fb0b146669b689b123b4b7baa"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "9df1f4a1a0134377a72bcd52519d5bba"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "fcb87ef47adc45b083fb55abe72e1822"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "0dc7863a3ae44ca7aeda377f124e24ff"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "68ef2f4c554a419ca490d9ae2988f36a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "456804d92c2d48f7a451a9ef8b21dbc2"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "39934a6aad0e4277820807b3ed3d8697"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "573bf208a0334d5aa70f981186e6bd15"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "4a20635a9467460c82a6a58802c472d9"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "9621ec8931a34eadbfa04364c7e64664"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "75cd1808080f49c3859968cd888dc27a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "3ee6c834e8f748edaee8d8332215ef17"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "c761778e848e4a86a496bb954881237b"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "13994b0fe1bb43d4975b9a804f988340"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "8a6b1d2cddb743b19d400f2810ada377"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "0e58c371a7724ecfb4dd77c37f3d49f0"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "11f7330cfb04424bb136e16e7b3340e0"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "d61ea81eff204820a64a8a7e3eb6b84a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "a915912e26304497b89f1cb8633396a8"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "6a8b797a4f3242a8987e1228926b5346"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "2d8aab7419804c1494ac3488e7f36b05"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "c20f75848a054068a0679c087f98e5d6"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "04d1e8e49cd0418ea02fc3e39a796012"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ac1ad325458542e9afe518043276d7a2"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ee4f2c817a68495a8ef693998ee7edab"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ece1fb4c146146918f0b4502b037edc0"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "02a2bedb23ce4a98a1a058a64e230de1"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "a3481f477f3c4458adc1e93278dd88cf"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ddb24de8b7ae48d288e807d5e1de97fd"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "767b9f296ec6481585177a22f5e3f699"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "d6326cb76293467ba23fcf9e6ac171dd"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "51f215cb39d94c56bbc9e7227d2a15ca"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "54492b1bd3574f4eb278d906a481c430"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "eacb22ef0ebb4bd88f98d40bf7f7363e"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "a720e621a35c426dba15a3509b19f650"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "a94fd39e14754e8086c582c93b2fa837"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "2b934a290d1f411192d6bd62939e1d58"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "f652b1bc69a34db3bb102ca63b42672c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "c009672b2ac748ddaf6183dd3942868b"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "8df6b23ed88246cd90fa45b6cb6193ad"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ceed47109a08415c89ff64baf8a19bb3"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "77257c737fd6425fa3e96d16fa9e160a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ac7dc57b2128490d91658f3db2b8c9d6"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "69961a8d88a04453a9bb9872852bd5c3"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ca5cb66618ea411fa4c5431cf520e141"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "b8359ec42bdb451b8232c2d1232030d4"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ffa342c9ce0e4189b79086f11f83d0b2"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "97f91c5d543f45c98097a65a1f605169"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "3db08fe4fe1143ab91d5b7b086dd7dc1"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "07c00e6c30ec46a998a61a45134f5007"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "5963ecf98a014cd681fe459b340eacb6"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "2d075b761ddd4ed0a959e0245c8e857a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "79a67d585e8f4bbd805ae286884c55a6"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "e7a6ed7bb57642ecbc71232313086fdf"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "51c45e5ef9fa4c79807319228a7ff43a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "88bd58a76a1241648f9f7a22db273b46"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "6ed94def4e724404977054bbc96e0ebb"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "df9cd85807c84418b0c2cf16b51170bd"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "c34cb4e8df6d4baeb8015b1f32e9de2c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "809c0a98c09f47c2a2b14707ea2aa9af"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "c4366c0bcad04d9ba56c24f8dad2d62d"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "307b42a861fe465a93b0ceed30a8454a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "c5a5662dbdcd413b836840c58f31907a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "9d854aabab44446bbee5291a8d08640e"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "b9b03c2bdf1e4da981f2c7df9dc7c1be"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "e81a29c033fc4d26b59635c3515c0e9e"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "335e509ec1e2493b8978b0f40e3deebf"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "2580190efc6647148391e43ed1b2d14c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "b824b9f041f24e978c9f764ef9728fac"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "603a0a138c0841f5b49896b3ee01394c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "f6f9f2c92d1444b987c83820111953bc"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "cf371f16daae4dfc805192721fc635ca"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "a9ff9f7919af48a8a11ab29998b66a58"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "5a180c08047542de937291b5915c2557"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "6f965dbd4e724fbc879971f5ec58265c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "5bebd726bf3740cc811da4a862453541"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "c4ed33dff0c84cba8f70124425f40de4"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "05f8e4ad4231425eb2979dfc22c8d57c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "e4aad6eb34194cde81f5e62d254f5e2c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "14d62112abc646efacd881b0454a631c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ea29806d648b441fa4015429268bb7ea"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "b34db0a1a2b54c849564d70fdfe304e0"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "14579373dd35488293c42782d95358a3"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "be42b915a4a248f8945ec050017c98ad"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "c9ce20854eaa419cac8d6f431aeec17d"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "930fddf1d1bd44b08746feb93244f4ad"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "aa090fcc8ec54daaa24fafe396aec4a6"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ae93d9857cec416ca19d348671a1584f"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "418c220514784927820d5217adb731f4"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "0c334643a12f4af79a2af126470c0361"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "71a0f9818009403eaf05b4b556a81851"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "4436d77f1eee4c75aed85327469862e4"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "11423aa733324883821e56c2479a65ab"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "2c506a1fae9142a19e866578f861d6a7"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "2cf3f422c91e43d9a54e740319425a7d"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "fdebf98240c742a8899c3f73ac958f82"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "3b09a0fbe31d45639cbcf957fb8703df"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "30fdee6b5a7f4e28acf320302f870cfe"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "eeb3051bf34843eb9a1cb428cbee69d5"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "c33260726a2242489f05008664915e78"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "38fd83c1023141f79f1af6072e49b457"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "5099f0be1ead449ba825f3ed9a98aa00"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "d3fe9ab1c6224e9cbecd265f5c8b7974"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ae685024bfad4c99ad1470dfe07ddde6"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "f8252ecbba4f422198c8c3d21fd57eb1"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "fbef238e03de402181d40b925fa903e1"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "6ad3aafc67644aa4a76e541f3f729a0c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "480790dfb73f43e093fd6b15c4c59444"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "7d761b55a72043c8acc5a54fd230b84d"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "47b7eb8b2d66415296c6eac4d94cbc4f"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "bd16309e11e4473b9919b72fcc0655d6"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "7b0928f5e47041c6b12fec3fc8e780dc"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "4aab8b01bf0a4cb1af6e4f8c70d05d34"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "53e78b1b44b642bc911de01f31b6d7c4"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "65924c60eab747d29f0775df7d6fbecd"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "69a6dd6abdf1465b850ec3bfb61a7c7a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "ff51b59db509479e9ce0c0cc22fd5170"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "a3fd8b77765b46feaab93c65319dbc37"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "6b68f2ba730a4d86b004fd4723f37924"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "9029ad3c16ee4345a6903141f2876a49"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "a78de94a5e024dfab230fc976469bc7e"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "aae007c8cfc7467883f372544384ad8c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "91e9f298b76342028094867b33e4c5c4"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "9a1c0a32eafd4879baeefc45573cc906"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "f8064305b5c54871b6add17ea4c9d26d"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "4eb7dbda9f1c4030a9696bcc8292513c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "293d98cef30741269895b7b6e00695c5"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "15cfd2a9fb00416da723878af3c35c9a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "29af5e4551ed43c98405bd139a363d92"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "3280f168f7a045a9aed680a9f96d9b59"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "fae58ac404a34873abec8605df303f96"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "f65b43f1a9cf4995ab9585591f765d81"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "dd3556c4029446679441f4483052799c"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "d01bcf5533e545a3a0bd7672aa7bdc1b"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "2406d8d40e024ec5a03c04ac4037cf99"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "eaf3f7b448b449519f5b107dc0dcbec1"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "6b4ce4b56af948219c4d448a44917b97"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "514a261ec640455a8a9dc8d4f2cdcd59"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "20d7965b95334941aa76fd2605c56fa2"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "64e8aa5efe924ad489db3998071f5520"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "2d07a27a9c8847218f5d5c683bbc6a4d"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "0dad8d4be2104ba088e44b6b9d4b1c6f"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "89c53e5726654ff7a10332f8799657a1"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "5086d377592049709f7805ba4681eaf2"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "47fba92cd9a94694852e3ccee3c6de5d"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "adbd2457917d4930bb711a644374a645"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "8a389460cd9743cbb7988055a8d52dfe"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "error",
+      "source_requests": 0,
+      "request_id": "7a9f87280cde44f6ac173ba476f22186"
+    },
+    {
+      "tool": "prepare_national_query",
+      "status": "error",
+      "source_requests": 1,
+      "request_id": "73dd9f45612241e4a8dde6a951eef79d"
+    }
+  ]
+}

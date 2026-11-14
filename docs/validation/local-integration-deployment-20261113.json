@@ -1,0 +1,20 @@
+{
+  "protected_files_unchanged": {
+    "management-token": true,
+    "connection-secrets.json": true,
+    "connection.json": true,
+    "providers/grid-default/active-binding.json": true,
+    "gateway.sqlite.json": true,
+    "instance-id.json": true
+  },
+  "release_version": "0.1.0-20261113-architecture-improvements-3063ad094318",
+  "release_path": "/Users/sujiangwen/sandbox/LLM/speechless.ai/SGAI/data-gateway/runtime/integration/releases/20261113-architecture-improvements",
+  "tools": 57,
+  "active_binding": {
+    "name": "synthetic",
+    "generation": 15
+  },
+  "workbench_http": 200,
+  "policy_preserved": true,
+  "live_bus_checked": false
+}

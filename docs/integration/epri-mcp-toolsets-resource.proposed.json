@@ -1,0 +1,256 @@
+{
+  "contract_version": 1,
+  "provider": "电科院MCP服务",
+  "provider_id": "epri-mcp",
+  "version": "1.0.0",
+  "toolsets": [
+    {
+      "id": "epri_mcp_container_measurements",
+      "registration_id": "epri.mcp.container_measurements",
+      "title": "容器对象历史量测",
+      "description": "电网、厂站、电厂等容器对象的历史量测。",
+      "tools": [
+        {
+          "name": "connectionline_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "conversubstation_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "converter_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "esunit_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "generic_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "hvdcsys_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "industry_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "plant_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "pwrgrid_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "section_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "substation_mea_query",
+          "level": "business"
+        }
+      ]
+    },
+    {
+      "id": "epri_mcp_equipment_measurements",
+      "registration_id": "epri.mcp.equipment_measurements",
+      "title": "设备对象历史量测",
+      "description": "线路、母线、机组等设备对象的历史量测。",
+      "tools": [
+        {
+          "name": "accline_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "breaker_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "busbar_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "dcline_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "disconnect_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "generator_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "grounddis_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "seriescapacitor_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "seriesreactor_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "shuntcapacitor_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "shuntreactor_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "svc_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "svg_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "synccondenser_mea_query",
+          "level": "business"
+        },
+        {
+          "name": "transformerwind_mea_query",
+          "level": "business"
+        }
+      ]
+    },
+    {
+      "id": "epri_mcp_container_statistics",
+      "registration_id": "epri.mcp.container_statistics",
+      "title": "容器对象特征值",
+      "description": "容器对象指定时间窗内的聚合特征值。",
+      "tools": [
+        {
+          "name": "connectionline_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "conversubstation_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "converter_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "esunit_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "generic_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "hvdcsys_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "plant_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "pwrgrid_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "section_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "substation_cal_query",
+          "level": "business"
+        }
+      ]
+    },
+    {
+      "id": "epri_mcp_equipment_statistics",
+      "registration_id": "epri.mcp.equipment_statistics",
+      "title": "设备对象特征值",
+      "description": "设备对象指定时间窗内的聚合特征值。",
+      "tools": [
+        {
+          "name": "accline_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "breaker_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "busbar_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "dcline_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "disconnect_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "generator_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "grounddis_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "seriescapacitor_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "seriesreactor_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "shuntcapacitor_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "shuntreactor_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "svc_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "svg_cal_query",
+          "level": "business"
+        },
+        {
+          "name": "transformerwind_cal_query",
+          "level": "business"
+        }
+      ]
+    },
+    {
+      "id": "epri_mcp_provider_services",
+      "registration_id": "epri.mcp.provider_services",
+      "title": "服务发现与自检",
+      "description": "本提供方的工具发现和MCP链路自检。",
+      "tools": [
+        {
+          "name": "bridge_connectivity_check",
+          "level": "provider_global"
+        },
+        {
+          "name": "mcp_mea_list",
+          "level": "provider_global"
+        }
+      ]
+    }
+  ]
+}

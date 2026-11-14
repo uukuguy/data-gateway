@@ -1,7 +1,7 @@
 """Machine-readable routes for agents; discovery does not assert source completeness."""
 
 
-def guidance(backend, published_tools=()):
+def guidance(backend, published_tools=(), aggregate_cache=False):
     inventory_status='available' if backend.driver.name=='sqlite' else 'not_scanned'
     tables=backend._catalog() if backend.driver.name=='sqlite' else []
     categories={}
@@ -48,6 +48,7 @@ def guidance(backend, published_tools=()):
                 'Read exact unit notes, dictionary bindings, identity ambiguity and registered relation evidence',
                 'Check sample key multiplicity before joining; samples do not prove full referential integrity',
                 'Prefer the published tool for this table. Inspect indexes only when using the advanced exploration entry',
+                'For whole-table or time-range count/min/max, read table_aggregate_cache and use that request shape',
                 'Pass expected_query_ref from preflight; retain truncation, snapshot and semantic uncertainty']}
         ],
         'query_contract':{
@@ -58,6 +59,26 @@ def guidance(backend, published_tools=()):
             'join':{'table':'discovered schema.table','alias':'r','left':'t.FIELD','right':'r.FIELD','kind':['left','inner']},
             'aggregates':['count','count_distinct','min','max','sum','avg'],
             'aggregate_projection_rule':'columns must equal group_by; count(*) counts stored rows, not decoded samples',
+            'table_aggregate_cache':{
+                'configured': bool(aggregate_cache) and backend.driver.name in {'sqlite', 'dameng'},
+                'freshness': '达梦为精确预处理；每60秒核对有索引的创建/修改时间，变化则重建，每24小时兜底先检查时间戳，未变化保留缓存，变化才重建。built_at为构建时间，非实时事务快照。达梦月中边界走源查询。SQLite为固定快照。',
+                'tools': ['prepare_data_query', 'execute_data_query'],
+                'result_field': 'data.aggregate_cache',
+                'plan_field': 'aggregate_cache',
+                'whole_table': {
+                    'when': '没有 filters、joins、group_by',
+                    'aggregates': ['count', 'min', 'max'],
+                    'count': ('达梦源库精确COUNT预处理；count(*)计存储行，count(列)仅缓存已核对无空值的列。' if backend.driver.name == 'dameng' else '导入时核对过的行数。count(*) 计存储行；count(列) 仅当该列没有空值。'),
+                    'min_max': ('达梦预处理时间列的原生MIN/MAX；返回固定六位小数时间文本。数值列的min/max不走缓存。' if backend.driver.name == 'dameng' else '该列必须是某条索引的第一列。时间列须是同一种固定文本。数值列的 min/max 不走缓存。')},
+                'time_range': {
+                    'when': 'filters只有一个range，字段为已预处理的时间列；SQLite要求它是索引首列',
+                    'bound_shape': '与该列已存储的文本同形，例如 2024-01-01 00:00:00.000000。不要写时区偏移。',
+                    'range_semantics': '[inclusive_start, exclusive_end]',
+                    'bucket': '该列的自然月',
+                    'whole_month': '整月和连续整月直接取月桶。index_range_reads 为 0。',
+                    'partial_month': ('达梦不完整月边界回源执行原查询，继续遵守原查询预算。' if backend.driver.name == 'dameng' else '落在月中间的两端只扫描该月的时间索引。index_range_reads 为 1 或 2。'),
+                    'aggregates': ['count', 'min(时间列)', 'max(时间列)'],
+                    'not_supported': ['其他筛选', 'group_by', 'joins', 'sum', 'avg', 'count_distinct', '数值列 min/max', '带时区的时间边界']}},
             'record_query_example':{'table':'<discovered table_ref>','columns':['t.<discovered field>'],
                 'filters':[{'field':'t.<discovered indexed key>','op':'eq','value':'<observed key>'}],'limit':20},
             'placeholders_are_not_executable':True},

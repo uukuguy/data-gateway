@@ -31,7 +31,7 @@ class GatewayContractTests(unittest.TestCase):
                 c=r.structuredContent['data']
                 self.assertEqual(c['input_schema'],tools[name].inputSchema)
                 self.assertEqual(c['output_schema'],tools[name].outputSchema)
-                self.assertEqual(c['concepts'], ['diagnostics']) if c.get('scope') == 'platform' else self.assertTrue(c['concepts'])
+                self.assertEqual(c['concepts'], ['diagnostics', 'mcp_services']) if c.get('scope') == 'platform' else self.assertTrue(c['concepts'])
                 self.assertEqual(c['name'],name)
         asyncio.run(run())
 
@@ -95,7 +95,7 @@ class DatabaseContractTests(unittest.TestCase):
                 contract=r.structuredContent['data']
                 self.assertEqual(contract['input_schema'],tools[item['name']].inputSchema)
                 self.assertEqual(contract['output_schema'],tools[item['name']].outputSchema)
-                self.assertEqual(set(contract['semantic_contracts']), {'diagnostics'}) if contract.get('scope') == 'platform' else self.assertTrue(contract['semantic_contracts'])
+                self.assertEqual(set(contract['semantic_contracts']), {'diagnostics', 'mcp_services'}) if contract.get('scope') == 'platform' else self.assertTrue(contract['semantic_contracts'])
                 for b in contract['input_bindings'].values():
                     self.assertTrue(all(x['tool'] in tools for x in b['candidates']))
             for schema in data['schemas']:

@@ -14,6 +14,7 @@ class StrictModel(BaseModel):
 
 
 class MeasurementConfig(StrictModel):
+    source_environment: Literal['test', 'production', 'unknown'] = 'unknown'
     mode: Literal['disabled', 'dubbo_diagnostic'] = 'disabled'
     host: str = '192.168.40.232'
     port: int = Field(default=2030, ge=1, le=65535)
@@ -210,6 +211,9 @@ class Settings(StrictModel):
     database_series: list[DatabaseSeriesMapping] = Field(default_factory=list)
     source_metadata: SourceMetadataConfig | None = None
     measurement: MeasurementConfig = Field(default_factory=MeasurementConfig)
+    service_bus_queries: dict[str, dict[str, Any]] = Field(default_factory=dict, description="总线只读查询的生产源与运行预算配置；不设置表级访问名单，支持源端及有界网关制品计算。")
+    service_bus_measurements: dict[str, dict[str, Any]] = Field(default_factory=dict, description="独立生产量测访问映射；不替换研发测试量测连接。")
+    service_bus_models: dict[str, dict[str, Any]] = Field(default_factory=dict, description="独立模型服务源配置，由bus provider验证；不替换量测连接。")
     limits: Limits = Field(default_factory=Limits)
     datasets: list[Dataset] = Field(default_factory=list)
 
@@ -301,7 +305,7 @@ def validate_window(start, end):
 
 def result(status, data=None, gaps=None, provenance=None, calculation=None):
     from .diagnostics import current_trace
-    trace = {'request_id': current_trace().get('request_id') or str(uuid4()), 'queried_at': datetime.now(CHINA).isoformat(), **(provenance or {})}
+    trace = {**current_trace(), 'request_id': current_trace().get('request_id') or str(uuid4()), 'queried_at': datetime.now(CHINA).isoformat(), **(provenance or {})}
     return Result(status=status, data=data, gaps=gaps or [], provenance=trace, calculation=calculation).model_dump(mode='json')
 
 

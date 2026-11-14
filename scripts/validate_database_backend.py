@@ -25,9 +25,9 @@ async def probe(config, parameters=None):
                     raise RuntimeError('MCP validation failed: ' + name)
                 return response.structuredContent
             results['capabilities'] = await call('discover_data_capabilities', {})
-            results['catalog'] = await call('list_source_tables', {'query': 'SG_SYS_MEAS_B'})
+            results['catalog'] = await call('search_data_catalog', {'query': 'SG_SYS_MEAS_B', 'limit': 5})
             results['structure'] = await call('describe_source_table', {'table': 'SG_SYS_MEAS_B'})
-            results['dictionary'] = await call('query_source_metadata', {'table': 'SG_SYS_MEAS_B', 'filters': {'OBJ_ID': '0101', 'MEAS_ID': '00001001'}})
+            results['dictionary'] = await call('query_source_records', {'table': 'SG_SYS_MEAS_B', 'filters': {'OBJ_ID': '0101', 'MEAS_ID': '00001001'}, 'limit': 5})
             results['unit'] = await call('query_source_records', {'table': 'SG_DIC_MEASTYPE', 'columns': ['CODE', 'NAME_CHN', 'DIMENSION'], 'filters': {'CODE': '1001'}})
             minute = {'mapping': 'grid.minute', 'object_id': '0101110000', 'measurement_id': '11012001',
                       'source_id': '0021110000', 'start_time': '2025-06-01T00:00:00+08:00', 'end_time': '2025-06-01T00:05:00+08:00'}

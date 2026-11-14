@@ -156,7 +156,7 @@ class ExternalMCPInstallTests(unittest.TestCase):
         self.fail('table provider did not start')
 
     def _provider(self, port, adapter='table_data_provider.binding:bindings'):
-        return {'provider_id': 'table-data-provider', 'label': '数据表服务', 'endpoint': f'http://127.0.0.1:{port}/mcp',
+        return {'provider_id': 'table-data-provider', 'label': '接入示范', 'endpoint': f'http://127.0.0.1:{port}/mcp',
                 'headers_env': {'Authorization': 'TABLE_MCP_AUTH'}, 'timeout_seconds': 30,
                 'source_id': 'table-data-provider', 'adapter': adapter, 'origin': 'synthetic'}
 

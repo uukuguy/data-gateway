@@ -1,0 +1,312 @@
+{
+  "status": "passed",
+  "scope": "Provider migration and local SQLite integration deployment",
+  "release": "0.1.0-20261105-provider-fix-18987723f42a",
+  "wheel_sha256": "18987723f42aa852306234d33f7af56a901d9c9c0a5826af73ef75bc41a50d64",
+  "root_tests": 704,
+  "provider_layout_tests": {
+    "database": 8,
+    "service_bus": 23
+  },
+  "standalone_mcp_tests": {
+    "catalog": 9,
+    "query": 9
+  },
+  "published_tools": 57,
+  "http_checks": [
+    {
+      "tool": "discover_object_catalog",
+      "status": "ok",
+      "seconds": 0.289,
+      "request_id": "6419032ab6f14ded80a46df8ae2fd65e",
+      "gaps": []
+    },
+    {
+      "tool": "find_business_objects",
+      "status": "ok",
+      "seconds": 0.016,
+      "request_id": "731ae60772674dce83df46cda46264a1",
+      "gaps": []
+    },
+    {
+      "tool": "get_region_members",
+      "status": "ok",
+      "seconds": 0.109,
+      "request_id": "33c340bdbbce403f84c863c051f06694",
+      "gaps": []
+    },
+    {
+      "tool": "search_data_catalog",
+      "status": "ok",
+      "seconds": 0.409,
+      "request_id": "b714400e71114761a3b14218bf091c3e",
+      "gaps": []
+    },
+    {
+      "tool": "describe_source_table",
+      "status": "ok",
+      "seconds": 0.007,
+      "request_id": "0a70fab96718433f9460dd14f9058cba",
+      "gaps": []
+    },
+    {
+      "tool": "list_object_metrics",
+      "status": "ok",
+      "seconds": 0.346,
+      "request_id": "2803d07db2f14c6080bb6463f7eec964",
+      "gaps": []
+    },
+    {
+      "tool": "get_metric_availability",
+      "status": "ok",
+      "seconds": 0.081,
+      "request_id": "68b2fc0e68d14577a89528705bc45971",
+      "gaps": []
+    },
+    {
+      "tool": "list_metric_coverage_index",
+      "status": "ok",
+      "seconds": 0.006,
+      "request_id": "62c1f553f19145dfb7ed67edd059ef7a",
+      "gaps": []
+    },
+    {
+      "tool": "query_database_series",
+      "status": "ok",
+      "seconds": 1.541,
+      "request_id": "e442fcaebd2d4ea399d653d5f54cd802",
+      "gaps": []
+    },
+    {
+      "tool": "prepare_readonly_sql",
+      "status": "ok",
+      "seconds": 0.012,
+      "request_id": "84446c1d0f2e4d579a4df1dae1f6b66c",
+      "gaps": []
+    },
+    {
+      "tool": "execute_readonly_sql",
+      "status": "ok",
+      "seconds": 0.011,
+      "request_id": "21bfc48e87934bd99aa4b422c41988a2",
+      "gaps": []
+    },
+    {
+      "tool": "find_business_objects",
+      "status": "ok",
+      "seconds": 0.012,
+      "request_id": "94cef2d699bf452285170f86f10de39d",
+      "gaps": []
+    },
+    {
+      "tool": "query_grid_weather",
+      "status": "ok",
+      "seconds": 0.064,
+      "request_id": "27b63f94964544f2b47c5081bcac9f5f",
+      "gaps": []
+    },
+    {
+      "tool": "summarize_grid_weather_days",
+      "status": "ok",
+      "seconds": 0.025,
+      "request_id": "ff910d6e14fe4678bdbac3ba66493882",
+      "gaps": []
+    },
+    {
+      "tool": "query_source_records",
+      "status": "ok",
+      "seconds": 0.012,
+      "request_id": "140da5230e834b5f8c381a44a019c8ff",
+      "gaps": []
+    },
+    {
+      "tool": "discover_network_models",
+      "status": "ok",
+      "seconds": 0.024,
+      "request_id": "1da0bda4f11340b99b87fe9dbf787941",
+      "gaps": []
+    }
+  ],
+  "business_sqlite_checks": [
+    {
+      "tool": "discover_gateway",
+      "status": "ok",
+      "seconds": 0.029,
+      "gap_reasons": [],
+      "response_sha256": "f2c3e1c67776326d51ccfe4b83919801e37c03e8bf99165a458845b1800eb00b"
+    },
+    {
+      "tool": "discover_business_services",
+      "status": "ok",
+      "seconds": 0.019,
+      "gap_reasons": [],
+      "response_sha256": "58d7180dd48de8d45cf0920b5d694843ca549c3d7a1b1c86ba21f4b4ba0c17a4"
+    },
+    {
+      "tool": "search_data_catalog",
+      "status": "ok",
+      "seconds": 0.366,
+      "gap_reasons": [],
+      "response_sha256": "9a79a2bcc34dbd0ed57f2b5897b63494a41f55d11d4e565aa9ae4d0dc3bf48c6"
+    },
+    {
+      "tool": "describe_data_table",
+      "status": "ok",
+      "seconds": 0.087,
+      "gap_reasons": [],
+      "response_sha256": "d27a48b8ae34b40717cf665b4e40ec9b33365b65e894de578c7703f650a084fa"
+    },
+    {
+      "tool": "find_business_objects",
+      "status": "ok",
+      "seconds": 0.011,
+      "gap_reasons": [],
+      "response_sha256": "98c2c758293aeca3b485636c74a920140685f054a7fb1f17cd64cd47bf2d5da6"
+    },
+    {
+      "tool": "get_business_object",
+      "status": "ok",
+      "seconds": 0.019,
+      "gap_reasons": [],
+      "response_sha256": "af478b32db81449fe3c417000b07a23f9db6f521db9616e050c83230a7e429c9"
+    },
+    {
+      "tool": "get_region_members",
+      "status": "ok",
+      "seconds": 0.104,
+      "gap_reasons": [],
+      "response_sha256": "9addc69aa9a23179e051576cc7afe1d9c8021453a060b505ff3f71e26415a208"
+    },
+    {
+      "tool": "get_region_members",
+      "status": "ok",
+      "seconds": 0.106,
+      "gap_reasons": [],
+      "response_sha256": "e928879a9046af78ba448a4b0bc8773fb96460346b513586334cc053eb93a5b0"
+    },
+    {
+      "tool": "list_object_metrics",
+      "status": "ok",
+      "seconds": 0.335,
+      "gap_reasons": [],
+      "response_sha256": "9cac417b520eafb0feb6d5c3ce51cde4c3e00b6578f69892d047c673393aec9d"
+    },
+    {
+      "tool": "discover_metric_sources",
+      "status": "ok",
+      "seconds": 2.268,
+      "gap_reasons": [],
+      "response_sha256": "bbad01c90872e7c1a7896485bc3db37b1afb1884c2917899d834605ba433080b"
+    },
+    {
+      "tool": "query_object_series",
+      "status": "ok",
+      "seconds": 0.059,
+      "gap_reasons": [],
+      "response_sha256": "a1b80d7e72e8560165fc19b5067afa843c10573f3c375ee0cdb5221274f06b0a"
+    },
+    {
+      "tool": "query_database_series",
+      "status": "ok",
+      "seconds": 0.031,
+      "gap_reasons": [],
+      "response_sha256": "f1e114e48c843eb77b2271c5111a60b80d8b639aacc34101c6e641220d4b8607"
+    },
+    {
+      "tool": "query_database_series",
+      "status": "ok",
+      "seconds": 0.869,
+      "gap_reasons": [],
+      "response_sha256": "a9e0e11d338d2fcbedaaa681fe9374075441208964d09ea419372d7af96e155a"
+    },
+    {
+      "tool": "prepare_data_query",
+      "status": "ok",
+      "seconds": 0.068,
+      "gap_reasons": [],
+      "response_sha256": "269202c0364311dbe45ec8d22b918e69903962a2eec171e959141db1414cdf79"
+    },
+    {
+      "tool": "execute_data_query",
+      "status": "ok",
+      "seconds": 0.042,
+      "gap_reasons": [],
+      "response_sha256": "52f5a72cefe120cc05c7676a526a7b9a773f9af4c558a62ee16570905b021b5b"
+    },
+    {
+      "tool": "query_source_records",
+      "status": "ok",
+      "seconds": 0.011,
+      "gap_reasons": [],
+      "response_sha256": "1ca6a778793ec4a30efc3b2af54edfbb8116451da7614b03cc0227a6ae0f5273"
+    },
+    {
+      "tool": "list_region_objects",
+      "status": "ok",
+      "seconds": 0.14,
+      "gap_reasons": [],
+      "response_sha256": "c8cb3b5f28f388c6523ab3bebc1c1087755692944a34639e75c6252b7729a4c3"
+    },
+    {
+      "tool": "discover_power_resource_types",
+      "status": "ok",
+      "seconds": 0.006,
+      "gap_reasons": [],
+      "response_sha256": "3bc8b7de88035d4134ba8fba5d49c556915d595478cfa75abbde8ea3c06d3e9b"
+    },
+    {
+      "tool": "list_power_resources",
+      "status": "ok",
+      "seconds": 0.052,
+      "gap_reasons": [],
+      "response_sha256": "084a029dd07d3d025c7984b5073ee5a8d07dff0e45726c3049e1937bcaa3f06f"
+    },
+    {
+      "tool": "find_business_objects",
+      "status": "ok",
+      "seconds": 0.011,
+      "gap_reasons": [],
+      "response_sha256": "75af3a10f640bd67a726c33c3ccfe52d6c6d9c35d95b2359e9de8e10d64cbe41"
+    },
+    {
+      "tool": "query_grid_weather",
+      "status": "ok",
+      "seconds": 0.062,
+      "gap_reasons": [],
+      "response_sha256": "3a15ff7c236b88669113b14ae0a3e804ba30c2745c90d2994da80295a5a4585b"
+    },
+    {
+      "tool": "query_distribution_events",
+      "status": "partial",
+      "seconds": 0.735,
+      "gap_reasons": [
+        "event_coverage_unverified",
+        "event_catalog_identity_unresolved"
+      ],
+      "response_sha256": "7ff35f7de225dfcab2b9c73a8d2c97f822bdbc147b8f21dc28395670ed23f8d4"
+    },
+    {
+      "tool": "find_transfer_routes",
+      "status": "ok",
+      "seconds": 0.022,
+      "gap_reasons": [],
+      "response_sha256": "0f823f90066987d64c61e47634f82b05108cc336af8cc096379afcfe32263096"
+    },
+    {
+      "tool": "query_transfer_plans",
+      "status": "partial",
+      "seconds": 0.366,
+      "gap_reasons": [
+        "plan_value_semantics_unverified"
+      ],
+      "response_sha256": "9ef4667fb5a6dcba22a22321270cd21796e5f95ffc212e35641f94cb1c787d4b"
+    }
+  ],
+  "database_files_unchanged": true,
+  "registration_policy_preserved": true,
+  "instance_identity_credentials_configuration_preserved": true,
+  "full_table_rebuild_requested": false,
+  "intranet_contacted": false,
+  "live_dameng_verified": false,
+  "live_service_bus_verified": false
+}

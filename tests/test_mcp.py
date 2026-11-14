@@ -18,7 +18,7 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             root = Path(directory)
             (root / 'points.json').write_text(json.dumps([{'time': '2024-07-01T00:00:00+08:00', 'value': 12, 'valid': True}]))
             (root / 'gateway.json').write_text(json.dumps({'datasets': [{'id': 'load', 'object_name': '测试网', 'indicator': '负荷', 'unit': 'MW',
-                         'backend': 'local', 'path': 'points.json', 'semantics_confirmed': True, 'origin': 'synthetic', 'step_minutes': 15}]}))
+                         'backend': 'local', 'path': 'points.json', 'semantics_confirmed': True, 'origin': 'synthetic', 'step_minutes': 15}], 'toolset_sources':['python:data_gateway.grid_toolsets:load'] + [str(ROOT / 'src/data_gateway/assets/toolsets/examples' / (name+'.json')) for name in ('catalog','series','snapshot')]}))
             params = StdioServerParameters(command=sys.executable,
                 args=['-m', 'data_gateway', '--config', str(root / 'gateway.json'), '--transport', 'stdio'],
                 env={'PYTHONPATH': str(ROOT / 'src')})
@@ -104,7 +104,8 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
                 env={**os.environ, 'PYTHONPATH': str(ROOT / 'src'), 'DATA_GATEWAY_TOKEN': 'test-token'}, stdout=log, stderr=log)
             try:
                 async with httpx.AsyncClient(trust_env=False) as client:
-                    for _ in range(60):
+                    deadline = asyncio.get_running_loop().time() + 30
+                    while asyncio.get_running_loop().time() < deadline:
                         try:
                             ready = await client.get(f'http://127.0.0.1:{port}/health')
                             if ready.status_code == 200:
@@ -116,7 +117,8 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
                             self.fail(log.read())
                         await asyncio.sleep(0.1)
                     else:
-                        self.fail('HTTP server did not become healthy')
+                        log.seek(0)
+                        self.fail('HTTP server did not become healthy: ' + log.read())
                     denied = await client.post(f'http://127.0.0.1:{port}/mcp', json={})
                     self.assertEqual(denied.status_code, 401)
                 async with httpx.AsyncClient(headers={'Authorization': 'Bearer test-token'}, trust_env=False) as mcp_http:

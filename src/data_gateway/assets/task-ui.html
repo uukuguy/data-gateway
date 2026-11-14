@@ -3,7 +3,7 @@
 <main><small>DATA GATEWAY · LOCAL VALIDATION</small><h1>MCP 分析验证工作台</h1><p>填写问题与交付要求。模型自主发现 MCP 数据能力、执行请求、分析并生成文档。</p><p id="model">读取模型配置…</p>
 <nav aria-label="工作台导航"><a href="#manual">人工 MCP 测试</a><a href="#analysis">模型分析</a><a href="#history">历史与验收</a></nav>
 <section id="manual"><h2>人工 MCP 测试</h2><p>先发现工具与数据，再按需调用。此处不调用模型，可直接核对真实请求、源数据状态和证据。</p><p id="connection-status" role="status">尚未检查 MCP 连接。发现成功只证明网关可访问，源数据状态以实际查询为准。</p>
-<div id="source-browser"><h3>数据侧真实目录</h3><p class="hint">下列源表及记录均经 MCP 返回。保留数据侧原字段，元数据记录存在不代表指定时段有量测。</p><p id="source-status" role="status">正在加载源表…</p><div class="row"><div><label for="source-table">源元数据表</label><select id="source-table"><option value="">正在发现</option></select></div><div><label for="source-search">搜索源记录（可留空）</label><input id="source-search" placeholder="例如：北京、全国、发电有功"></div></div><details><summary>按原字段精确筛选</summary><label for="source-filters">筛选 JSON</label><textarea id="source-filters" spellcheck="false">{}</textarea></details><button id="source-search-button">检索源记录</button><button id="sample" class="secondary">载入北京电网历史查询示例</button><p id="source-error" role="alert" tabindex="-1"></p><p id="source-page" role="status"></p><div id="source-records"></div><button id="source-prev" class="secondary" disabled>上一页</button><button id="source-next" class="secondary" disabled>下一页</button><p id="source-choice" role="status">选择源对象记录，再从指标表选择指标定义；应用决定两者的业务用途。</p><details><summary>源表字段与快照信息</summary><pre id="source-table-info"></pre></details></div>
+<div id="source-browser"><h3>数据侧真实目录</h3><p class="hint">下列源表及记录均经 MCP 返回。保留数据侧原字段，元数据记录存在不代表指定时段有量测。</p><p id="source-status" role="status">正在加载源表…</p><div class="row"><div><label for="source-table">源元数据表</label><select id="source-table"><option value="">正在发现</option></select></div><div><label for="source-search">搜索源记录（可留空）</label><input id="source-search" placeholder="例如：北京、全国、发电有功"></div></div><details><summary>按原字段精确筛选</summary><label for="source-filters">筛选 JSON</label><textarea id="source-filters" spellcheck="false">{}</textarea></details><button id="source-search-button">检索源记录</button><p id="source-error" role="alert" tabindex="-1"></p><p id="source-page" role="status"></p><div id="source-records"></div><button id="source-prev" class="secondary" disabled>上一页</button><button id="source-next" class="secondary" disabled>下一页</button><p id="source-choice" role="status">CSV 记录仅供浏览；总线查询须通过另行授权的目录确认编码，再按当前工具 schema 填写参数。</p><details><summary>源表字段与快照信息</summary><pre id="source-table-info"></pre></details></div>
 <details id="bound-references"><summary>已绑定数据引用（非完整源目录）</summary>
 <div class="row"><div><label for="discovery-query">搜索对象或指标（可不填）</label><input id="discovery-query" list="catalog-suggestions" aria-describedby="catalog-help" placeholder="例如：用电量、负荷、检修"><datalist id="catalog-suggestions"></datalist></div><div><button id="discover">刷新数据目录</button></div></div>
 <p id="catalog-help" class="hint">这里仅列已绑定的数据引用。数据侧真实表和记录在上方通过MCP检索；未接入需求不混入真实目录。</p>
@@ -11,7 +11,7 @@
 <p id="manual-error" role="alert" tabindex="-1"></p><label for="dataset">已发现的数据</label><select id="dataset"><option value="">请先发现数据</option></select><details><summary>对象、口径、单位与接入状态</summary><pre id="dataset-info">尚未发现数据</pre></details>
 </details><label for="manual-tool">MCP 工具</label><select id="manual-tool"><option value="">请先发现工具</option></select>
 <div class="row"><div><label for="query-start">开始时间（含时区）</label><input id="query-start" value="2021-01-05T00:00:00+08:00"></div><div><label for="query-end">结束时间（不包含）</label><input id="query-end" value="2021-01-05T01:15:00+08:00"></div><div><label for="cache-mode">统计缓存策略</label><select id="cache-mode"><option value="use">使用缓存，补取缺口</option><option value="refresh">刷新涉及月份</option><option value="bypass">绕过缓存</option></select></div></div>
-<label for="source-id">源数据源编码（可留空，由源服务默认选择）</label><input id="source-id" placeholder="源数据源编码；不根据对象编码推算"><button id="fill-arguments" class="secondary">按所选数据生成参数草稿</button><button id="export-arguments" class="secondary">导出当前请求参数</button><label for="manual-arguments">工具参数 JSON（执行前可编辑）</label><textarea id="manual-arguments" spellcheck="false">{}</textarea><details><summary>工具说明与参数 schema</summary><pre id="tool-schema">尚未发现工具</pre></details>
+<button id="fill-arguments" class="secondary">按所选数据生成参数草稿</button><button id="export-arguments" class="secondary">导出当前请求参数</button><label for="manual-arguments">工具参数 JSON（执行前可编辑）</label><textarea id="manual-arguments" spellcheck="false">{}</textarea><details><summary>工具说明与参数 schema</summary><pre id="tool-schema">尚未发现工具</pre></details>
 <button id="manual-call">执行 MCP 调用</button><span id="manual-status" role="status" aria-live="polite"></span><pre id="manual-summary"></pre><div id="manual-statistics" aria-label="数据核对摘要"></div><details><summary>完整 MCP 返回（含来源与缺口）</summary><pre id="manual-response">尚未执行调用</pre></details><div id="manual-links" class="links"></div></section>
 <section id="analysis"><h2>模型自主分析</h2><label for="question">用户问题</label><textarea id="question" placeholder="例如：分析指定范围和时间内的用电情况，与同期比较，并说明数据缺口。"></textarea><label for="preset">任务预设</label><select id="preset"><option value="">项目默认要求</option></select><div class="row"><div><label for="format">输出格式</label><select id="format"><option value="html">单文件 HTML</option><option value="markdown">Markdown</option></select></div><div><label for="length">篇幅</label><select id="length"><option value="concise">简洁</option><option value="standard">标准</option><option value="detailed">详细</option></select></div><div><label for="theme">页面风格</label><select id="theme"><option value="editorial">报告</option><option value="compact">紧凑</option></select></div></div><label for="analysis-cache">模型统计缓存策略（原始取数不缓存）</label><select id="analysis-cache"><option value="use">使用缓存，补取缺口</option><option value="refresh">刷新涉及月份</option><option value="bypass">绕过缓存，直接查询源</option></select><label><input type="checkbox" id="charts"> 需要数据图表</label><label><input type="checkbox" id="synthetic"> 允许使用明确标注的合成数据验证</label><label for="extra">本次附加要求</label><textarea id="extra" placeholder="面向谁、关注哪些问题、章节、图表、字数和版面要求…"></textarea><details><summary>完整任务要求（可编辑 JSON）</summary><textarea id="json" aria-label="完整任务要求 JSON"></textarea></details><button id="run">开始自主分析</button><button id="cancel-run" class="danger" hidden>停止当前分析</button><button id="task">导出任务文件</button><p id="error" role="alert"></p></section>
 <section><h2>复用本次要求</h2><label for="name">新预设名称</label><input id="name" placeholder="例如：简洁用电分析"><button id="save">保存预设</button><button id="prompt">导出提示词草稿</button><button id="skill">导出 Skill 草稿</button><p>草稿供后续审阅和纳入 capstone，导出不会安装或修改应用技能。</p></section><section id="progress-panel" aria-busy="false"><h2>分析进度</h2><div class="progress-head" role="status" aria-live="polite"><span id="spinner" class="spinner" hidden aria-hidden="true"></span><strong id="progress-title">尚未启动任务</strong></div><p id="progress-message">提交任务后，在这里查看数据发现、取数、分析和生成状态。</p><ol class="steps" aria-label="分析阶段"><li data-step="discovery">发现数据</li><li data-step="querying">请求数据</li><li data-step="analyzing">分析计算</li><li data-step="generating">生成校验</li></ol><div class="progress-meta"><span id="elapsed">耗时 0秒</span><span id="counts">模型轮次 0 · 工具调用 0 · 数据请求 0</span></div><p id="progress-note">执行路径由模型根据数据动态决定，阶段可能重复，不显示估算百分比。</p><p id="run-error" role="alert"></p><ol id="activity-log" aria-label="近期执行记录"></ol><div id="artifact"></div><details><summary>运行详情</summary><pre id="status">尚未启动任务</pre></details></section><section id="history"><h2>历史运行与人工验收</h2><p>查看最近100次调用和分析。刷新页面后可恢复查看；服务重启不会自动续跑模型任务。</p><button id="refresh-history" class="secondary">刷新历史记录</button><p id="history-error" role="alert"></p><ul id="history-list"></ul></section>
@@ -63,7 +63,7 @@ $('run').onclick=()=>guard(async()=>{
 set(defaults);guard(load);guard(async()=>{const c=await(await api('/api/config')).json();$('model').textContent='模型：'+c.model+' · '+(c.configured?'已配置':'未配置服务端模型凭据；人工MCP测试仍可用')+' · 网关：'+(c.gateway.config||c.gateway.transport)+' · '+c.gateway.source_mode});
 
 let discoveredTools=[], discoveredData=[], reviewId=null, historyPoll=null;
-let sourceTables=[],sourceRows=[],sourceOffset=0,sourceNext=null,selectedSourceObject=null,selectedSourceMeasurement=null,sourceQueryAttempt=0;
+let sourceTables=[],sourceRows=[],sourceOffset=0,sourceNext=null,sourceQueryAttempt=0;
 function link(parent,url,label){const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener';parent.append(a)}
 async function manualGuard(fn){$('manual-error').textContent='';try{await fn()}catch(e){$('manual-error').textContent=e.message;$('manual-error').focus()}}
 let catalogExpanded=false;
@@ -89,7 +89,7 @@ function renderCatalog(){
  $('catalog-more').hidden=catalogExpanded||matches.length<=6;
 }
 async function discoverData(refresh=false){
- $('discover').disabled=true;$('sample').disabled=true;$('connection-status').textContent='正在通过标准 MCP 加载工具和当前网关目录…';
+ $('discover').disabled=true;$('connection-status').textContent='正在通过标准 MCP 加载工具和当前网关目录…';
  try{const data=await(await api('/api/mcp/discover',{query:'',refresh})).json();
  discoveredTools=data.tools;sourceTables=data.source_tables?.data?.tables||[];renderSourceTables(data.source_tables);discoveredData=Array.isArray(data.data?.data)?data.data.data:[];
  const previousTool=$('manual-tool').value;$('manual-tool').replaceChildren(...discoveredTools.map(t=>new Option(t.name,t.name)));
@@ -97,14 +97,14 @@ async function discoverData(refresh=false){
  $('catalog-suggestions').replaceChildren(...[...new Set(discoveredData.map(d=>d.indicator))].map(s=>new Option(s)));
  $('connection-status').textContent='MCP连接正常，已加载 '+discoveredTools.length+' 个工具。MCP 可访问不代表研发量测服务连通。下方目录来自 MCP 返回的元数据快照，源访问状态以每次查询为准。';
  renderCatalog();
- }catch(e){$('connection-status').textContent='目录加载失败，请重试；不能据此判断研发平台无数据。';$('catalog-count').textContent='目录暂不可用';throw e}finally{$('discover').disabled=false;$('sample').disabled=false}
+ }catch(e){$('connection-status').textContent='目录加载失败，请重试；不能据此判断研发平台无数据。';$('catalog-count').textContent='目录暂不可用';throw e}finally{$('discover').disabled=false}
 }
 function dataset(){return discoveredData.find(d=>d.data_ref===$('dataset').value)}
 function fillArguments(){
  const d=dataset(),tool=$('manual-tool').value,start=$('query-start').value,end=$('query-end').value;
  $('dataset-info').textContent=JSON.stringify(d||{},null,2);
  const definition=discoveredTools.find(t=>t.name===tool);$('tool-schema').textContent=definition?definition.description+'\n\n'+JSON.stringify(definition.inputSchema,null,2):'尚未发现工具';
- let args={};if(tool==='list_source_tables')args={};if(tool==='query_source_metadata')args={table:$('source-table').value,query:$('source-search').value,filters:JSON.parse($('source-filters').value),limit:20,offset:0};if(['query_source_series','query_source_statistics'].includes(tool)){args=sourceArguments(tool,start,end)}const data_ref=d?.data_ref||'',object_name=d?.object_name||'';
+ let args={};if(tool==='list_source_tables')args={};if(tool==='query_source_metadata')args={table:$('source-table').value,query:$('source-search').value,filters:JSON.parse($('source-filters').value),limit:20,offset:0};const data_ref=d?.data_ref||'',object_name=d?.object_name||'';
  if(tool==='find_operation_data')args={query:$('discovery-query').value};
  if(tool==='get_operation_series')args={data_ref,start_time:start,end_time:end};
  if(tool==='get_operation_statistics')args={queries:[{data_ref,start_time:start,end_time:end,statistics:['min','max','mean','count'],resolution:'day'}],cache_mode:$('cache-mode').value};
@@ -114,16 +114,6 @@ function fillArguments(){
  $('manual-arguments').value=JSON.stringify(args,null,2);
 }
 $('discover').onclick=()=>manualGuard(()=>discoverData(true));
-$('sample').onclick=()=>sourceGuard(async()=>{
- if(!sourceTables.length){await discoverData()}
- if(!sourceTables.some(t=>t.table==='sg_con_pwrgrid_b'))throw Error('当前MCP未加载电网源对象表，请先检查源目录。');
- $('source-table').value='sg_con_pwrgrid_b';$('source-search').value='';$('source-filters').value=JSON.stringify({ID:'0101110000'});await loadSourceRows(0);
- if(!sourceRows[0])throw Error('源目录没有此历史样例对象');selectedSourceObject={table:'sg_con_pwrgrid_b',row:sourceRows[0]};
- $('source-table').value=sourceTables.find(t=>t.table.toLowerCase()==='sg_sys_meas_b').table;$('source-filters').value=JSON.stringify({OBJ_ID:'0101',MEAS_ID:'11012001'});await loadSourceRows(0);
- if(!sourceRows[0])throw Error('源指标字典没有此样例定义');selectedSourceMeasurement=sourceRows[0];
- $('query-start').value='2021-01-05T00:00:00+08:00';$('query-end').value='2021-01-05T01:15:00+08:00';$('source-id').value='0021110000';prepareSourceRequest();
- $('question').value='请通过MCP源元数据目录核对北京电网对象0101110000及指标OBJ_ID=0101、MEAS_ID=11012001，再查询2021-01-05 00:00至01:15北京时间的真实历史样本。数据源0021110000。按源定义分析电网发电有功，给出点数、极值、均值及图表；单位未提供请保留未知，不把北京改为全国或把发电改用电。';
-});
 $('dataset').onchange=()=>chooseDataset($('dataset').value);for(const id of ['manual-tool','cache-mode'])$(id).onchange=fillArguments;
 $('discovery-query').oninput=()=>{catalogExpanded=false;renderCatalog()};for(const id of ['catalog-kind','catalog-state'])$(id).onchange=()=>{catalogExpanded=false;renderCatalog()};
 $('clear-catalog').onclick=()=>{$('discovery-query').value='';$('catalog-kind').value='all';$('catalog-state').value='all';catalogExpanded=false;renderCatalog()};$('catalog-more').onclick=()=>{catalogExpanded=true;renderCatalog()};
@@ -197,18 +187,9 @@ async function loadSourceRows(offset=0){
  $('source-page').textContent='匹配 '+r.data.total+' 条；当前 '+(sourceRows.length?offset+1:0)+'—'+(offset+sourceRows.length)+' 条。';
  $('source-table-info').textContent=JSON.stringify({table:sourceTables.find(t=>t.table===table),provenance:r.provenance},null,2);
  $('source-records').replaceChildren(...sourceRows.map(row=>{const block=document.createElement('div');block.className='source-record';const heading=document.createElement('strong');heading.textContent=(row.NAME||row.NAME_CHN||row.ID||row.MEAS_ID||'源记录')+' · '+(row.ID||[row.OBJ_ID,row.MEAS_ID].filter(Boolean).join(' / '));block.append(heading);const details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');summary.textContent='查看全部原字段';pre.textContent=JSON.stringify(row,null,2);details.append(summary,pre);block.append(details);
- const metric=row.OBJ_ID!==undefined&&row.MEAS_ID!==undefined;
- if(metric||sourceTables.find(t=>t.table===table)?.source_query_method){const button=document.createElement('button');button.className='secondary';button.textContent=metric?'使用此源指标定义':'使用此源对象';button.onclick=()=>sourceGuard(()=>{if(metric){selectedSourceMeasurement=row}else{selectedSourceObject={table,row}}prepareSourceRequest()});block.append(button)}return block}));
+ return block}));
  if(!sourceRows.length)$('source-records').textContent='没有匹配的源记录；可清除关键词或精确筛选。';$('source-prev').disabled=offset===0;$('source-next').disabled=sourceNext===null;
  }finally{if(attempt===sourceQueryAttempt)$('source-search-button').disabled=false}
-}
-function sourceArguments(tool,start,end){
- const args={table:selectedSourceObject?.table||'',object_id:selectedSourceObject?.row.ID||'',measurement_obj_id:selectedSourceMeasurement?.OBJ_ID||'',measurement_id:selectedSourceMeasurement?.MEAS_ID||'',start_time:start,end_time:end,source_id:$('source-id').value||null,interval_minutes:1,data_type:0};
- if(tool==='query_source_statistics')Object.assign(args,{statistics:['min','max','mean','count'],resolution:'period',cache_mode:$('cache-mode').value});else args.step_minutes=15;return args;
-}
-function prepareSourceRequest(){
- $('source-choice').textContent='源对象：'+(selectedSourceObject?selectedSourceObject.table+' / '+selectedSourceObject.row.ID+' / '+selectedSourceObject.row.NAME:'尚未选择')+'；源指标：'+(selectedSourceMeasurement?selectedSourceMeasurement.OBJ_ID+' / '+selectedSourceMeasurement.MEAS_ID+' / '+selectedSourceMeasurement.NAME_CHN:'尚未选择')+'。单位未提供时保留未知。';
- if(selectedSourceObject&&selectedSourceMeasurement){$('manual-tool').value='query_source_statistics';fillArguments();$('manual-arguments').scrollIntoView({block:'nearest'})}
 }
 $('source-search-button').onclick=()=>sourceGuard(()=>loadSourceRows(0));$('source-search').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sourceGuard(()=>loadSourceRows(0))}};
 $('source-table').onchange=()=>sourceGuard(()=>{$('source-search').value='';$('source-filters').value='{}';return loadSourceRows(0)});

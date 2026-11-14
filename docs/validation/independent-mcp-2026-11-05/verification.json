@@ -1,0 +1,42 @@
+{
+  "release": "0.1.1-20261105",
+  "container_tests": {
+    "catalog": 9,
+    "query": 9
+  },
+  "capstone_adapter": {
+    "services": {
+      "catalog": 11,
+      "query": 5,
+      "bus": 7
+    },
+    "unique_tool_ids": 23,
+    "installed_in_workspace": false
+  },
+  "independence": {
+    "catalog_with_query_stopped": true,
+    "query_with_catalog_stopped": true
+  },
+  "native_timeout": {
+    "configured_seconds": 1,
+    "observed_seconds": 2.286,
+    "native_error": -608
+  },
+  "account_privileges": {
+    "write_or_admin_present": true,
+    "service_transactions": "READ ONLY",
+    "account_privileges_modified": false
+  },
+  "connection_documents_validated": 3,
+  "install_requests_validated": 3,
+  "wheels": {
+    "catalog": {
+      "sha256": "7f5bd1959709b159631ed5cae0c49ea9a85cde634184a05389a040317b43859f",
+      "bytes": 36482
+    },
+    "query": {
+      "sha256": "e5a4cc2ce0f0eb80276933a3e097125aaa4e547a92b5e9543138dfd0c1fdbb92",
+      "bytes": 29064
+    }
+  }
+}

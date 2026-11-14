@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "directory": "/Users/sujiangwen/sandbox/LLM/speechless.ai/SGAI/data-gateway/.worktrees/grid-database-backend-switch/runtime/synthetic-grid-library/research-20261111",
+  "directory": "/Users/sujiangwen/sandbox/LLM/speechless.ai/SGAI/data-gateway/runtime/synthetic-grid-library/service-v7/fixture",
   "profile": "research",
   "seed": 20261028,
   "origin": "synthetic",
@@ -16,8 +16,8 @@
     "specialists": true
   },
   "logical_hashes": {
-    "metadata.sqlite": "3276479d8535649d0dea4fc6f80792b71e3e4b5698894c30eed12ecac2eaf1ad",
-    "data.sqlite": "0249d236d06a6880df665db09d015c88910755c3fd31783e27590a817debe5cc"
+    "metadata.sqlite": "f454df90f2788969c750ef69d992df053ed751da51573eb70593af70e768279c",
+    "data.sqlite": "0edc6de0f5453bb774e01f1b092130eb787703c3d90a7a0a072b001ac836533e"
   },
   "tools": [
     {

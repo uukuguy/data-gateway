@@ -1,0 +1,18 @@
+{
+  "result": "passed",
+  "functional_cases": 66,
+  "business_core": 72,
+  "summer_topics": 12,
+  "regional_cases": 14,
+  "regional_objects": 25,
+  "published_tool_mapping": 19,
+  "checks": [
+    "unique/continuous IDs and references",
+    "local links",
+    "Markdown whitespace/fences",
+    "14 national + 5 platform mapping",
+    "natural-language prompts without internal codes or old-year fixtures",
+    "representative indicators and regions",
+    "calendar point-count arithmetic"
+  ]
+}

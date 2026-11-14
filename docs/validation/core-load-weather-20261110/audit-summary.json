@@ -1,0 +1,263 @@
+[
+  {
+    "run_id": "validation_business_map_v2",
+    "tool_calls": 22,
+    "source_reads": 11,
+    "source_responses": 11,
+    "root_errors": 0,
+    "source_spans": [
+      {
+        "request_id": "57b779a602fd49a0b17d9f7f4fa96574",
+        "span_id": "82ae6ef384ed47f6b67d4d1585eb41f3",
+        "parent_span_id": "53507b3294a74e6992b1717d8a74c1a5",
+        "tool": "query_national_model_records",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 109.979
+      },
+      {
+        "request_id": "686957213a044ab881b91c8af8666623",
+        "span_id": "639f7a9f1d474cc1a4c20c467ec4d9e6",
+        "parent_span_id": "85d47ac85d474d46b2dab43e77d8a413",
+        "tool": "discover_national_measurements",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 59.262
+      },
+      {
+        "request_id": "686957213a044ab881b91c8af8666623",
+        "span_id": "3b1cdb33f4274ce6abb0ad518ab6fd3e",
+        "parent_span_id": "85d47ac85d474d46b2dab43e77d8a413",
+        "tool": "discover_national_measurements",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 49.495
+      },
+      {
+        "request_id": "686957213a044ab881b91c8af8666623",
+        "span_id": "334fbd7c5525465387deaee70682de74",
+        "parent_span_id": "85d47ac85d474d46b2dab43e77d8a413",
+        "tool": "discover_national_measurements",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 113.616
+      },
+      {
+        "request_id": "fc68038dec7f4b048eac3ab21b250e51",
+        "span_id": "e07896703b83477b89fca374659bae8f",
+        "parent_span_id": "b963720e241743fd83d15914f0f6eb76",
+        "tool": "prepare_national_measurement_query",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 56.971
+      },
+      {
+        "request_id": "42012f42af7c4071b3b40f61a2987173",
+        "span_id": "f9288c85534b4bb2b282919938df4dad",
+        "parent_span_id": "285d0eeafd094b9b963d075bb07c01dc",
+        "tool": "fetch_national_measurements",
+        "job_id": "01212cd912c9403096612b05b4d3bd02",
+        "source_outcome": "response_received",
+        "elapsed_ms": 121.394
+      },
+      {
+        "request_id": "c377d2180e9f4fae8d1aa9417389241b",
+        "span_id": "fef1aec84eb547549a38258a5f4fdf3f",
+        "parent_span_id": "8c59a5f2793243b3bf931dc4fd6681be",
+        "tool": "prepare_national_measurement_query",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 54.473
+      },
+      {
+        "request_id": "37148e35949d46c8b62e2152dc4d9a00",
+        "span_id": "a030dc214c104ca99c0ef81073c84e38",
+        "parent_span_id": "9d6a9c39e86f44b2b909ede2d6fab682",
+        "tool": "fetch_national_measurements",
+        "job_id": "f4011eda3b7243d9a338a80c24693334",
+        "source_outcome": "response_received",
+        "elapsed_ms": 142.929
+      },
+      {
+        "request_id": "82e274f127f34f5894dff9aed5cf9205",
+        "span_id": "ad1fb80e4cd84b4d94d721d06c1dad71",
+        "parent_span_id": "8fd42eb976aa4fd1a1dc515502f685b6",
+        "tool": "prepare_national_measurement_query",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 40.196
+      },
+      {
+        "request_id": "8126d3b3f4a94e0ea2a5996810e2731c",
+        "span_id": "ad38c2821453448f8ff274c401dc783d",
+        "parent_span_id": "87beb246e21b4d05b25e83c6fd121e04",
+        "tool": "prepare_national_query",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 68.114
+      },
+      {
+        "request_id": "27a3703c29014ad39750aa8a16e9673b",
+        "span_id": "492cfa6e76594dee8ec372ca4482728a",
+        "parent_span_id": "eced8a0572a347b1b479429adcf2f999",
+        "tool": "advance_national_query",
+        "job_id": "7364f60cfc3a470897f8a12a580a6961",
+        "source_outcome": "response_received",
+        "elapsed_ms": 2647.561
+      }
+    ]
+  },
+  {
+    "run_id": "validation_cold_binding_v1",
+    "tool_calls": 8,
+    "source_reads": 7,
+    "source_responses": 7,
+    "root_errors": 0,
+    "source_spans": [
+      {
+        "request_id": "bccd35c4f5c74298824a4c24f678d772",
+        "span_id": "bd9051c8aa87430ab48fe8c72e18e4cf",
+        "parent_span_id": "3c13af9555d24511be0693a6688f12c6",
+        "tool": "discover_national_measurements",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 763.448
+      },
+      {
+        "request_id": "bccd35c4f5c74298824a4c24f678d772",
+        "span_id": "a5f91befa3894c5ea1e8ab740eed9501",
+        "parent_span_id": "3c13af9555d24511be0693a6688f12c6",
+        "tool": "discover_national_measurements",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 62.402
+      },
+      {
+        "request_id": "bccd35c4f5c74298824a4c24f678d772",
+        "span_id": "43a4958b82bf422f9e49b637756b3ed8",
+        "parent_span_id": "3c13af9555d24511be0693a6688f12c6",
+        "tool": "discover_national_measurements",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 198.999
+      },
+      {
+        "request_id": "4bc126b40f5146d1b2b5a5bd3d166c35",
+        "span_id": "9ff034f7f14f4061a05f65a339a41771",
+        "parent_span_id": "acd910a2c6c44a568cbf94062d8cdfac",
+        "tool": "prepare_national_measurement_query",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 51.67
+      },
+      {
+        "request_id": "4a29f9ab9e9d425b9c5654e35fe7c36f",
+        "span_id": "479f2d5ccf80430a8452b5e122a26ca5",
+        "parent_span_id": "8d58363374484cc09978bc579e49f837",
+        "tool": "fetch_national_measurements",
+        "job_id": "b118ec328b8f4ed4a30ae8dcb6957399",
+        "source_outcome": "response_received",
+        "elapsed_ms": 156.344
+      },
+      {
+        "request_id": "ef73e8d56ad041c5a13b736b6b2ff9a7",
+        "span_id": "1eb496de4f5b422f8b0d684c465c17ed",
+        "parent_span_id": "4c00158fb53a407ea4a62ee6c3c5f6c5",
+        "tool": "prepare_national_measurement_query",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 47.179
+      },
+      {
+        "request_id": "88eaa94c9ab149b493605b530200f6c1",
+        "span_id": "f16c92ede024406c9f0e57d2144bc8b9",
+        "parent_span_id": "71cef55949bd4b1e86539fba62896157",
+        "tool": "fetch_national_measurements",
+        "job_id": "70bb53406d564df396a4286060a2eb85",
+        "source_outcome": "response_received",
+        "elapsed_ms": 128.43
+      }
+    ]
+  },
+  {
+    "run_id": "validation_beijing_weather_full_v1",
+    "tool_calls": 7,
+    "source_reads": 8,
+    "source_responses": 8,
+    "root_errors": 0,
+    "source_spans": [
+      {
+        "request_id": "620fb9de9257480c98fcca4af683a62e",
+        "span_id": "26a3fed26cbb48668dc0263c6e5b1ed7",
+        "parent_span_id": "6e87ae75bc5a44fa81ad7bf9540413d7",
+        "tool": "prepare_national_query",
+        "job_id": null,
+        "source_outcome": "response_received",
+        "elapsed_ms": 54.71
+      },
+      {
+        "request_id": "efba5e107b97497ca3368e2e9abb8e3c",
+        "span_id": "ee8ec08fb97047a7ac3b2ce1e981bb52",
+        "parent_span_id": "f87c27ad6b82426bb3bd2acb72e74e7b",
+        "tool": "advance_national_query",
+        "job_id": "e7a8e4501a564abb880c9119b6e044b6",
+        "source_outcome": "response_received",
+        "elapsed_ms": 1060.154
+      },
+      {
+        "request_id": "efba5e107b97497ca3368e2e9abb8e3c",
+        "span_id": "ebb93a46f5f3442dbffda38ee77f8b1f",
+        "parent_span_id": "f5e569991e5e40d19de9c50607bed2df",
+        "tool": "advance_national_query",
+        "job_id": "e7a8e4501a564abb880c9119b6e044b6",
+        "source_outcome": "response_received",
+        "elapsed_ms": 198.654
+      },
+      {
+        "request_id": "efba5e107b97497ca3368e2e9abb8e3c",
+        "span_id": "2db41728df1f4c85b6720bc8b41ccd46",
+        "parent_span_id": "1b0aa5851f924f4eab69d822196c174a",
+        "tool": "advance_national_query",
+        "job_id": "e7a8e4501a564abb880c9119b6e044b6",
+        "source_outcome": "response_received",
+        "elapsed_ms": 201.092
+      },
+      {
+        "request_id": "efba5e107b97497ca3368e2e9abb8e3c",
+        "span_id": "57decb3f1f564b589b7ae88caf12a0f0",
+        "parent_span_id": "38501be885af46708e9f1c39666a5665",
+        "tool": "advance_national_query",
+        "job_id": "e7a8e4501a564abb880c9119b6e044b6",
+        "source_outcome": "response_received",
+        "elapsed_ms": 182.244
+      },
+      {
+        "request_id": "efba5e107b97497ca3368e2e9abb8e3c",
+        "span_id": "264d7590b7c04c409d97766544c5c761",
+        "parent_span_id": "1ff143ad3d3541a3919a620ee602f139",
+        "tool": "advance_national_query",
+        "job_id": "e7a8e4501a564abb880c9119b6e044b6",
+        "source_outcome": "response_received",
+        "elapsed_ms": 190.979
+      },
+      {
+        "request_id": "efba5e107b97497ca3368e2e9abb8e3c",
+        "span_id": "fe9339b82589466d917bf47e62541160",
+        "parent_span_id": "f8289b8a76c94303aae0de87c7fa8b71",
+        "tool": "advance_national_query",
+        "job_id": "e7a8e4501a564abb880c9119b6e044b6",
+        "source_outcome": "response_received",
+        "elapsed_ms": 210.579
+      },
+      {
+        "request_id": "efba5e107b97497ca3368e2e9abb8e3c",
+        "span_id": "4c82d94886ae4f6d870286f9e286974f",
+        "parent_span_id": "a3e2cf5059b64bbf98366518f78e2e13",
+        "tool": "advance_national_query",
+        "job_id": "e7a8e4501a564abb880c9119b6e044b6",
+        "source_outcome": "response_received",
+        "elapsed_ms": 199.217
+      }
+    ]
+  }
+]

@@ -105,7 +105,8 @@ class ValidationTests(unittest.TestCase):
             root = Path(directory)
             (root / 'points.json').write_text(json.dumps([{'time': '2021-01-05T00:00:00+08:00', 'value': 10, 'valid': True}]))
             (root / 'gateway.json').write_text(json.dumps({'datasets': [{'id': 'unknown', 'object_name': '未知对象', 'indicator': '未知量测',
-                'backend': 'local', 'origin': 'recorded_sample', 'path': 'points.json', 'step_minutes': 15}]}))
+                'backend': 'local', 'origin': 'recorded_sample', 'path': 'points.json', 'step_minutes': 15}],
+                'toolset_sources': ['python:data_gateway.grid_toolsets:load'] + [str(ROOT / 'src/data_gateway/assets/toolsets/examples' / ('local_' + name + '.json')) for name in ('catalog', 'series', 'snapshot')]}))
             scenario = {'gateway_config': 'gateway.json', 'label': '未知语义验证', 'data_ref': 'unknown', 'object_name': '未知对象',
                         'start_time': '2021-01-05T00:00:00+08:00', 'end_time': '2021-01-05T00:15:00+08:00'}
             (root / 'scenario.json').write_text(json.dumps(scenario))

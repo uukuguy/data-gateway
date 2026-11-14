@@ -1,0 +1,232 @@
+{
+  "queries": [
+    {
+      "table": "SG_CON_PWRGRID_H1_MEA_2026",
+      "label": "山西",
+      "start": "2026-07-15T14:00:00+08:00",
+      "end": "2026-07-15T15:00:00+08:00",
+      "job_id": "90c15208a52340caa0b79b526c5e2a1a",
+      "state": "succeeded",
+      "reported_count": 2,
+      "stored_rows": 2,
+      "metric_counts": {
+        "13052001": 2
+      },
+      "metric_sources": {
+        "13052001": [
+          "0021140000",
+          "0021990100"
+        ]
+      },
+      "checked_rows": 2,
+      "finite_selected_slots": 6
+    },
+    {
+      "table": "SG_CON_PWRGRID_H1_MEA_2026",
+      "label": "蒙西",
+      "start": "2026-07-15T14:00:00+08:00",
+      "end": "2026-07-15T15:00:00+08:00",
+      "job_id": "54e189a0fffd437193f2da53b84c9edc",
+      "state": "succeeded",
+      "reported_count": 3,
+      "stored_rows": 3,
+      "metric_counts": {
+        "13052001": 3
+      },
+      "metric_sources": {
+        "13052001": [
+          "0021150000",
+          "0021990100",
+          "0021990101"
+        ]
+      },
+      "checked_rows": 3,
+      "finite_selected_slots": 9
+    },
+    {
+      "table": "SG_CON_PWRGRID_H1_MEA_2026",
+      "label": "福建",
+      "start": "2026-07-15T14:00:00+08:00",
+      "end": "2026-07-15T15:00:00+08:00",
+      "job_id": "eceb0c2249da49dfa418c8da3b6aa0e3",
+      "state": "succeeded",
+      "reported_count": 2,
+      "stored_rows": 2,
+      "metric_counts": {
+        "13052001": 2
+      },
+      "metric_sources": {
+        "13052001": [
+          "0021350000",
+          "0021990100"
+        ]
+      },
+      "checked_rows": 2,
+      "finite_selected_slots": 6
+    },
+    {
+      "table": "SG_CON_PWRGRID_H1_MEA_2026",
+      "label": "甘肃",
+      "start": "2026-07-15T14:00:00+08:00",
+      "end": "2026-07-15T15:00:00+08:00",
+      "job_id": "6d57052b1e904ae5b876b958e331d19c",
+      "state": "succeeded",
+      "reported_count": 2,
+      "stored_rows": 2,
+      "metric_counts": {
+        "13052001": 2
+      },
+      "metric_sources": {
+        "13052001": [
+          "0021620000",
+          "0021990100"
+        ]
+      },
+      "checked_rows": 2,
+      "finite_selected_slots": 6
+    },
+    {
+      "table": "SG_CON_PWRGRID_H1_MEA_2026",
+      "label": "新疆",
+      "start": "2026-07-15T14:00:00+08:00",
+      "end": "2026-07-15T15:00:00+08:00",
+      "job_id": "ee6b00f0e70f4beb8c307114f52beffd",
+      "state": "succeeded",
+      "reported_count": 2,
+      "stored_rows": 2,
+      "metric_counts": {
+        "13052001": 2
+      },
+      "metric_sources": {
+        "13052001": [
+          "0021650000",
+          "0021990100"
+        ]
+      },
+      "checked_rows": 2,
+      "finite_selected_slots": 6
+    }
+  ],
+  "calls": [
+    {
+      "tool": "prepare_national_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "6c7da2f5d1f9400ca5bd2fb4dfd86f39"
+    },
+    {
+      "tool": "advance_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "44172eac33ae45e3911ceeef13b52734"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "5f4d4a0d20104dfcbd9951c89758978b"
+    },
+    {
+      "tool": "read_national_result",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "8ecff9b0856d4636a4a69ff23834538f"
+    },
+    {
+      "tool": "prepare_national_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "f448ee7be9bf43ce98103dce340776ab"
+    },
+    {
+      "tool": "advance_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "1bc2e117b8f94103ad846d98636588be"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "0afa45a100c14902bc7d89f2253128cf"
+    },
+    {
+      "tool": "read_national_result",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "81486265be1642e7872e7de56fc8c59f"
+    },
+    {
+      "tool": "prepare_national_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "02b216955f5849a7a86e261703a55250"
+    },
+    {
+      "tool": "advance_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "8ce8c5dee9324429a3ef77f857b4728a"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "e18a7730ad0548c7b5479a16e23dc33c"
+    },
+    {
+      "tool": "read_national_result",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "590cce47889d477c8de20ab7a1fa2b1f"
+    },
+    {
+      "tool": "prepare_national_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "fe96735a71c749d1902d8da56e379605"
+    },
+    {
+      "tool": "advance_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "6a5c86cfdd8145de82f1bc1952543126"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "5b66dcb0f2624a46b63e479fab9ea420"
+    },
+    {
+      "tool": "read_national_result",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "dff13e390f444b9c8c1708c6fd2478d7"
+    },
+    {
+      "tool": "prepare_national_query",
+      "status": "partial",
+      "source_requests": 1,
+      "request_id": "7d477a9f17d244ca8309c4d546cfe8fe"
+    },
+    {
+      "tool": "advance_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "5f668d807fbd419eb26ddab2ca27177f"
+    },
+    {
+      "tool": "get_national_query",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "4d382e1d378346a6951a13c0e187dfc3"
+    },
+    {
+      "tool": "read_national_result",
+      "status": "partial",
+      "source_requests": 0,
+      "request_id": "46fcf715865844d5a60543b1c308fdd6"
+    }
+  ]
+}
