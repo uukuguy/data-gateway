@@ -4,20 +4,20 @@
 
 ## TL;DR
 
-- 评审确认的代码缺陷已在工作区修正，未提交、未推送、未部署。
+- 评审确认的代码缺陷已提交 43d5a5a，未推送、未部署。
 - 相关测试 88 项通过，另有 8 个子测试。完整回归未跑，不能声明全量通过。
 - 本地 tag v1.1.0 仍指向 60ab29f。P07 整体、真实团队接入和 Capstone 联合验收仍开放。
 
 ## 当前状态
 
-- 分支 main。HEAD 60ab29f，与 tag v1.1.0 相同。本次没有新提交。
+- 分支 main。HEAD 43d5a5a。本地 tag v1.1.0 仍指向 60ab29f。
 - 已部署实例保持原版本。源码版本不是运行实例版本。
 - 路线仍为 managed。工作清单是 docs/WORKLIST.md。P07-R1–R4 已完成。P07 整体未关闭。
 - 架构文档仍写 serverInfo.version 0.1.0。CURRENT-STATE 仍把国调提供方写成 7 日上限和 split_long_range。这两处文档漂移本次未改。
 
 ## 本次交付
 
-工作区修正，没有提交：
+已提交 43d5a5a：
 
 - 无时区文本按北京时间比较：providers/grid-database/src/grid_database/database/drivers.py。
 - 未知映射字段继续作为参数错误抛出：providers/grid-database/src/grid_database/database/access.py。
@@ -41,7 +41,7 @@
 
 ## 下一步
 
-1. 等待用户决定是否提交这些修正。未获授权不提交、不推送、不部署、不移动 tag。
+1. 修正已在 43d5a5a。未获授权不推送、不部署、不移动 tag。
 2. 若继续测试治理，用详细输出重跑完整回归，保留失败明细。不要把本次专项通过当成全量通过。
 3. P07 整体验收继续按 docs/WORKLIST.md 独立管理。
 
