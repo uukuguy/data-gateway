@@ -34,6 +34,14 @@ class QueryTests(unittest.TestCase):
   for sql in cases:
    with self.subTest(sql=sql),self.assertRaises(ValueError):self.engine.prepare_sql('prod',sql,{'orgs':ORG})
   self.assertEqual(self.transport.calls,[])
+ def test_execute_sends_the_from_table_not_the_first_binding(self):
+  sql=('SELECT z.ID FROM z JOIN a ON z.ID=a.ID WHERE z.ID=:id AND z.MEAS_TYPE=:metric '
+       'AND z.DATASOURCE_ID=:source AND z.CREATE_TIME>=:start AND z.CREATE_TIME<:end')
+  params={'id':'object','metric':'metric','source':'agency','start':'2020-01-01 00:00:00','end':'2020-01-01 03:00:00'}
+  prepared=self.engine.prepare_sql('prod',sql,{'a':ORG,'z':MEAS},params)
+  self.engine.execute(prepared['query_ref'])
+  request=json.loads(self.transport.calls[0].decode().split('.getDataListBySQL(')[1].split(')\r\n')[0])
+  self.assertEqual(request['tablenameeng'],MEAS)
  def test_bounded_join_subquery_window_allowed(self):
   for sql in ['SELECT C.ID,P.NAME FROM orgs C LEFT JOIN orgs P ON C.PARENT_ID=P.ID WHERE C.ID=:id','SELECT ID,ROW_NUMBER() OVER (ORDER BY ID) AS RN FROM orgs WHERE ID=:id','SELECT ID FROM (SELECT ID FROM orgs WHERE ID=:id) Q']:
    self.engine.prepare_sql('prod',sql,{'orgs':ORG},{'id':'source-id'})

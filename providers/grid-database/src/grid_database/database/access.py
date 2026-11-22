@@ -5,7 +5,7 @@ import json
 import time
 from data_gateway.diagnostics import span
 
-from data_gateway.contracts import StatisticsQuery, gap, result, subquery_gaps, validate_window, parse_time
+from data_gateway.contracts import ArgumentRejection, StatisticsQuery, gap, result, subquery_gaps, validate_window, parse_time
 from data_gateway.source_errors import SourceError
 from data_gateway.statistics import Accumulator, bucket_end, bucket_start, expected_points, normalize_points
 
@@ -153,6 +153,8 @@ def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, st
                 if len(output) > gateway.limits.max_output_points:
                     return result('unavailable', gaps=[gap('result_limit_exceeded', 'Use statistics or a shorter interval', ref)])
         return _finish(gateway, mapping, ref, start, end, accumulator, {'data_ref': ref, 'unit': labels['unit'], 'points': output}, 'series', labels, metadata_verified, database)
+    except ArgumentRejection:
+        raise
     except (SourceError, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         return _failure(error, ref)
 
@@ -178,6 +180,8 @@ def _read_statistics(gateway, mapping, object_id, measurement_id, source_id, ref
             cursor = bucket_end(cursor, query.resolution)
     try:
         response = _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity, query, start, end, cache_mode, labels, metadata_verified, database)
+    except ArgumentRejection:
+        raise
     except (SourceError, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         response = _failure(error, ref)
     status = response['status']

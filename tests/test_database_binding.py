@@ -335,6 +335,36 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual({key: second['provenance']['provider'][key] for key in synthetic_identity}, synthetic_identity)
             self.assertEqual({key: first['provenance']['provider'][key] for key in sqlite_identity}, sqlite_identity)
 
+    def test_query_source_records_stays_on_the_binding_opened_at_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host, _first, _state = prepared_capture(tmp)
+            from grid_database.context import DatabaseContext
+            context = DatabaseContext.from_host(host)
+            original = context.providers.execute
+
+            def switch_then_execute(*args, **kwargs):
+                host.data_sources.binding_store.switch('synthetic')
+                return original(*args, **kwargs)
+
+            context.providers.execute = switch_then_execute
+            response = context.query_source_records('main.ITEMS')
+            self.assertEqual(response['status'], 'ok', response)
+            self.assertEqual(response['data']['rows'][0]['ID'], 'ONE')
+            self.assertEqual(response['provenance']['provider']['origin'], 'source')
+            self.assertEqual(response['provenance']['provider']['source_id'], 'local-business-copy')
+
+    def test_discovery_describes_the_active_binding_not_startup_settings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            host, _first, _state = prepared_capture(tmp)
+            from grid_database.context import DatabaseContext
+            host.data_sources.binding_store.switch('synthetic')
+            context = DatabaseContext.from_host(host)
+            described = context.discover_data_capabilities()
+            primary = next(item for item in described['data']['providers'] if item['provider_id'] == 'database.primary')
+            self.assertEqual(primary['origin'], 'synthetic')
+            self.assertEqual(primary['source_id'], 'synthetic-grid-library-v1')
+            self.assertNotEqual(primary['source_id'], 'local-business-copy')
+
     def test_network_models_follow_the_binding_generation(self):
         with tempfile.TemporaryDirectory() as tmp:
             host, _first, _state = prepared_capture(tmp, network_models={

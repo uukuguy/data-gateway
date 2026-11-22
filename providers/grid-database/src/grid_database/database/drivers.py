@@ -2,7 +2,8 @@
 from contextlib import contextmanager
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 import json
 import re
@@ -28,7 +29,7 @@ def _time_key(value):
         whole = '1970-01-01T' + whole
     stamp = datetime.fromisoformat(whole.replace('Z', '+00:00'))
     if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=timezone.utc)
+        stamp = stamp.replace(tzinfo=ZoneInfo('Asia/Shanghai'))
     return Decimal(int(stamp.timestamp())) + subsecond
 
 

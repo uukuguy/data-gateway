@@ -18,12 +18,16 @@ class Operations:
 
 
     def query_source_records(self, table, columns=None, filters=None, query='', order_by=None, limit=20, offset=0):
-        if self.record_provider_id is None and self.catalog.settings.data_backend=='database':
-            self.database
-        if self.record_provider_id is None:
-            return result('unavailable', gaps=[gap('source_not_connected', 'Record provider access is not configured')])
-        return self.providers.execute(self.record_provider_id, 'records.query',
-            table=table, columns=columns, filters=filters, query=query, order_by=order_by, limit=limit, offset=offset)
+        from data_gateway.instance_data_sources import call_binding_failure, captured_backends
+        with captured_backends(self) as held:
+            failure=call_binding_failure(held)
+            if failure is not None:return failure
+            if self.record_provider_id is None and self.catalog.settings.data_backend=='database':
+                self.database
+            if self.record_provider_id is None:
+                return result('unavailable', gaps=[gap('source_not_connected', 'Record provider access is not configured')])
+            return self.providers.execute(self.record_provider_id, 'records.query',
+                table=table, columns=columns, filters=filters, query=query, order_by=order_by, limit=limit, offset=offset)
 
 
     def search_data_catalog(self, query='', limit=20, offset=0, readable_only=False):
@@ -59,12 +63,24 @@ class Operations:
             if failure is not None:return failure
             database,metadata=held.database,held.metadata
             profile=publication(self)
+            providers=self.providers.describe()
+            live=database or metadata
+            if live is not None:
+                for item in providers:
+                    if item.get('provider_id')!='database.primary':continue
+                    origin,driver=live.origin,live.driver.name
+                    synthetic=origin=='synthetic'
+                    item['origin']=origin
+                    item['source_id']=live.source_id
+                    item['driver']=driver
+                    item['kind']='synthetic' if synthetic else driver
+                    item['label']='合成数据源' if synthetic else {'sqlite':'SQLite 数据库后端','dameng':'达梦 数据库后端'}.get(driver,item.get('label'))
             from data_gateway.exploration_guidance import guidance
             backend=database or metadata
             cache_on = getattr(self, 'limits', None) is not None and self.limits.cache_path is not None and backend is not None and backend.driver.name in {'sqlite', 'dameng'}
             return result('ok', {'autonomous_exploration':guidance(backend,profile['configured_tools'],aggregate_cache=cache_on) if backend else None,
                 'data_backend': self.catalog.settings.data_backend,
-                'providers': self.providers.describe(),
+                'providers': providers,
                 'agent_discovery':{'tool':'discover_gateway','arguments':{}},
                 'agent_contract':{'tool':'describe_gateway_contract','arguments':{}},
                 **profile,

@@ -57,7 +57,7 @@ class MonthlySamples:
                     cache_details['key'] = key
                 with span('cache.merge'):
                     segments = cached[0]['segments'] if cached else []
-                    now = time.time()
+                    now = self.cache.effective_now()
                     segments = [s for s in segments if ttl is None or now - s['acquired'] < ttl]
                     relevant = [s for s in segments if parse_time(s['start']) < end and parse_time(s['end']) > start]
                     missing, cursor = [], start
@@ -77,7 +77,7 @@ class MonthlySamples:
                     for batch in self.fetch(left, right, max(0, self.deadline - time.monotonic())):
                         rows.extend(batch)
                     segment = {'start': left.isoformat(), 'end': right.isoformat(), 'points': rows,
-                               'acquired': time.time(), 'request_id': self.request_id}
+                               'acquired': self.cache.effective_now(), 'request_id': self.request_id}
                     used.append(segment)
                     # Do not retain an entirely unavailable interval.
                     if any(p['valid'] for p in rows):
@@ -85,7 +85,7 @@ class MonthlySamples:
                 with span('cache.write'):
                     retained = False
                     if enabled and segments:
-                        remaining = None if ttl is None else max(0, ttl - (time.time() - min(s['acquired'] for s in segments)))
+                        remaining = None if ttl is None else max(0, ttl - (self.cache.effective_now() - min(s['acquired'] for s in segments)))
                         if not missing and cached:
                             retained = True
                             if cached[2] is not None and ttl is not None and cached[2] > ttl:
@@ -113,12 +113,12 @@ class MonthlySamples:
 
     def metadata(self):
         ttl = self.limits.cache_ttl_seconds if self.persisted else 0
-        acquired = self.oldest or time.time()
+        acquired = self.oldest or self.cache.effective_now()
         return {'mode': self.mode, 'hit': self.hit,
                 'status': 'hit' if self.hit else 'bypassed' if self.mode == 'bypass' else 'partial_hit' if self.reused else 'computed',
                 'storage': self.cache.storage, 'granularity': 'month', 'reused_months': self.reused,
                 'reuse_policy': 'Reuse retained overlapping raw samples; fetch only uncovered intervals. Capacity eviction or expiry can remove prior windows.',
                 'hit_semantics': 'hit requires no fetched intervals; partial_hit reports reused months with additional fetching. Summary resolution does not reduce source scan.',
                 'fetched_intervals': self.fetched, 'months': self.months,
-                'age_seconds': max(0, round(time.time() - acquired, 6)), 'ttl_seconds': ttl,
+                'age_seconds': max(0, round(self.cache.effective_now() - acquired, 6)), 'ttl_seconds': ttl,
                 'expires_at': datetime.fromtimestamp(acquired + ttl, timezone(timedelta(hours=8))).isoformat() if ttl else None}

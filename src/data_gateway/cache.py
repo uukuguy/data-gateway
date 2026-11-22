@@ -22,6 +22,16 @@ class ResultCache:
         self.operation_locks = weakref.WeakValueDictionary()
         self.bytes = 0
         self.lock = threading.Lock()
+        self._clock_mark = None
+
+    def effective_now(self):
+        """Monotonic high-water mark. A backward civil clock does not shrink cache age."""
+        wall, mono = time.time(), time.monotonic()
+        mark = self._clock_mark
+        if mark is None or wall >= mark[0]:
+            self._clock_mark = (wall, mono)
+            return wall
+        return mark[0] + (mono - mark[1])
 
     def operation_lock(self, identity):
         # Callers retain a strong reference while waiting or using the lock.
@@ -99,7 +109,7 @@ class ResultCache:
                         return value, max(0.0, now - row[0]), row[1]
                 return None
             except (OSError, sqlite3.Error, ValueError) as error:
-                self._fallback(error)
+                LOG.warning('Persistent statistics cache read failed (%s); this lookup is a miss', type(error).__name__)
         for candidate, entry in list(self.entries.items()):
             if entry[1] is not None and now - entry[0] >= entry[1]:
                 self._remove(candidate)

@@ -144,11 +144,14 @@ class BusQuery:
             limit=tree.args.get('limit')
             if limit is not None and (not isinstance(limit.expression,exp.Literal) or not limit.expression.is_int or int(limit.expression.this)<0):raise ValueError('Use a nonnegative literal LIMIT')
             tree.set('limit',exp.Limit(expression=exp.Literal.number(min(int(limit.expression.this),max_rows+1) if limit else max_rows+1)))
+            from_item=tree.args.get('from_')
+            from_item=from_item.this if from_item is not None else None
+            anchor_table=bindings[from_item.name.casefold()] if isinstance(from_item,exp.Table) else None
             for table in tree.find_all(exp.Table):table.set('this',exp.to_identifier('SG_DB:'+bindings[table.name.casefold()],quoted=False))
             compiled=tree.sql(dialect='postgres')
         except (sqlglot.errors.SqlglotError,TypeError,AttributeError) as error:raise ValueError('Invalid or unsupported SQL / source field reference: '+str(error)) from error
         identity=self._identity(source,schemas)
-        plan={'source':source,'source_fingerprint':identity,'schemas':schemas,'tables':bindings,'compiled_sql':compiled,'max_rows':max_rows,'mode':mode,'scan_budget':scan,'columns':names,'execution_location':'source'}
+        plan={'source':source,'source_fingerprint':identity,'schemas':schemas,'tables':bindings,'anchor_table':anchor_table,'compiled_sql':compiled,'max_rows':max_rows,'mode':mode,'scan_budget':scan,'columns':names,'execution_location':'source'}
         ref=self.store.put('bus_query_plan',plan)
         return {'query_ref':ref,**{k:v for k,v in plan.items() if k!='schemas'},'source_accessed':False,'performance_guidance':['LIMIT bounds result rows, not source scans or aggregate/join work.','Source index use and execution plan are unavailable; large-query performance is unverified.','Narrow identities, time and columns before aggregates; reuse saved results for further analysis.','On timeout, retain the failed scope, narrow or partition it; no unchanged automatic retries. Gateway timeout does not prove remote execution was cancelled.'],'preparation':'local AST/catalog checks; source query not executed',
                 'next_tool':'execute_bus_query' if mode=='structured' else 'execute_bus_readonly_sql'}
@@ -163,7 +166,7 @@ class BusQuery:
         integer(page_index,'page_index',1,5000);integer(page_size,'page_size',1,200);offset=(page_index-1)*page_size
         if offset>=plan['max_rows']:raise ValueError('Page exceeds prepared result row budget')
         config=self.models._source(source,online=True);policy=self.policies[source];tc=self.models._transport_config(config)
-        request={'sql':plan['compiled_sql'],'tablenameeng':next(iter(plan['tables'].values())),'pageIndex':page_index,'pageSize':page_size}
+        request={'sql':plan['compiled_sql'],'tablenameeng':plan.get('anchor_table') or next(iter(plan['tables'].values())),'pageIndex':page_index,'pageSize':page_size}
         began=time.monotonic();budget=min(tc.timeout_seconds,policy.get('timeout_seconds',20))
         try:
             raw=self.models.transport_factory(tc)._exchange(('invoke '+policy['service']+'.getDataListBySQL('+json.dumps(request,separators=(',',':'))+')\r\n').encode(),timeout=budget)

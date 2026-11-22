@@ -37,7 +37,10 @@ class NetworkModelsTest(unittest.TestCase):
         self.backend = DatabaseBackend(SQLiteDriver(self.db),source_id='fixture',schemas=['main'])
         self.rules = Path('config/business/model-selection.json').resolve()
         self.service = NetworkModels(self.backend, self.root/'models', self.rules, schema='main')
-        self.addCleanup(self.service.close)
+        def finish():
+            self.service.close()
+            self.service.executor.shutdown(wait=True)
+        self.addCleanup(finish)
 
     def wait(self, ref):
         for _ in range(600):

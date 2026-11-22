@@ -136,7 +136,8 @@ class DefaultToolContext:
                 response = await anyio.to_thread.run_sync(call, limiter=self.limiter)
             response = Result.model_validate(response).model_dump(mode='json')
         except SourceError as exc:
-            response = result('error', gaps=[gap(exc.reason, str(exc), **getattr(exc, 'scope', {}))])
+            status = 'unavailable' if exc.reason == 'binding_unavailable' else 'error'
+            response = result(status, gaps=[gap(exc.reason, str(exc), **getattr(exc, 'scope', {}))])
         except ArgumentRejection as exc:
             response = result('error', gaps=[gap('invalid_arguments', str(exc), **exc.scope)])
         except ValueError as exc:

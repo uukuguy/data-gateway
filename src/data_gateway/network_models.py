@@ -14,6 +14,7 @@ import threading
 import time
 import uuid
 
+from .analysis_store import _alive, _process_token
 from .network_model_source import ModelSource, VERSION
 from .regions import resolve_region_scope, REGIONS, MODEL_SCOPES, default_selection_profile
 from .model_scenario import ModelScenario
@@ -43,10 +44,7 @@ class NetworkModels:
         for p in self.root.glob('*.job.json'):
             data=json.loads(p.read_text())
             owner=data.get('owner_pid')
-            alive=False
-            if owner:
-                try:os.kill(owner,0);alive=True
-                except ProcessLookupError:pass
+            alive=_alive(owner, data.get('owner_token')) if owner else False
             if data['state'] in {'queued','running'} and not alive:
                 data.update(state='failed',error={'reason':'model_build_interrupted','message':'Gateway restarted during build'})
                 self._save(p,data)
@@ -54,7 +52,7 @@ class NetworkModels:
                 shutil.rmtree(self.root/(ref+'.building'),ignore_errors=True)
         # Building directories belong to active workers; do not remove another process's files.
 
-    def close(self):self.executor.shutdown(wait=True)
+    def close(self):self.executor.shutdown(wait=False)
 
     @staticmethod
     def _ref(ref):
@@ -302,12 +300,7 @@ class NetworkModels:
             if path.exists():
                 previous=json.loads(path.read_text())
                 if previous['state'] in {'queued','running'}:
-                    owner=previous.get('owner_pid')
-                    try:
-                        if owner:os.kill(owner,0)
-                        else:raise ProcessLookupError
-                    except ProcessLookupError:pass
-                    else:
+                    if _alive(previous.get('owner_pid'), previous.get('owner_token')):
                         from .model_job_progress import job_response
                         return job_response({**previous,'cache_hit':False})
                 if previous['state']=='succeeded':
@@ -317,7 +310,7 @@ class NetworkModels:
                         return job_response({**previous,'cache_hit':True})
                     except ValueError:pass
             if len(self.pending)>=4:raise ValueError('Model job queue is full; retry after a running job finishes')
-            data={'owner_pid':os.getpid(),'job_ref':ref,'request':args,'state':'queued','stage':'queued','created_at':time.time(),
+            data={'owner_pid':os.getpid(),'owner_token':_process_token(os.getpid()),'job_ref':ref,'request':args,'state':'queued','stage':'queued','created_at':time.time(),
                   'expires_at':time.time()+self.ttl_seconds,'cache_hit':False}
             self._save(path,data);self.pending.add(ref)
             self.executor.submit(self._run,ref,args,fingerprint['source'])
@@ -380,17 +373,25 @@ class NetworkModels:
             if expired or total+incoming>self.max_bytes:
                 total-=p.stat().st_size;p.unlink();meta.unlink(missing_ok=True)
 
+    def _located(self, ref, suffix):
+        direct=self.root/(ref+suffix)
+        if direct.is_file():return direct
+        parent=self.root.parent
+        if not parent.is_dir():return None
+        matches=[path for path in parent.glob('*/'+ref+suffix) if path.is_file()]
+        return matches[0] if len(matches)==1 else None
+
     def job(self,job_ref):
-        path=self.root/(self._ref(job_ref)+'.job.json')
+        path=self._located(self._ref(job_ref),'.job.json')
         with self.lock:
-            if not path.is_file():raise ValueError('Unknown model job')
+            if path is None or not path.is_file():raise ValueError('Unknown model job')
             from .model_job_progress import job_response
             return job_response(json.loads(path.read_text()))
 
     def artifact(self,artifact_ref):
         with self.lock:
-            ref=self._ref(artifact_ref);meta=self.root/(ref+'.artifact.json');archive=self.root/(ref+'.zip')
-            if not meta.is_file() or not archive.is_file():raise ValueError('Unknown or evicted model artifact')
+            ref=self._ref(artifact_ref);meta=self._located(ref,'.artifact.json');archive=self._located(ref,'.zip')
+            if meta is None or archive is None:raise ValueError('Unknown or evicted model artifact')
             data=json.loads(meta.read_text())
             if data['expires_at']<=time.time():raise ValueError('Model artifact expired; rebuild the model')
             archive.touch()
@@ -401,8 +402,10 @@ class NetworkModels:
             raise ValueError('offset must be nonnegative; length must be 1..196608')
         with self.lock:
             manifest=self.artifact(artifact_ref)
+            archive=self._located(self._ref(artifact_ref),'.zip')
+            if archive is None:raise ValueError('Unknown or evicted model artifact')
             if offset>manifest['bytes']:raise ValueError('Offset exceeds artifact length')
-            with (self.root/(artifact_ref+'.zip')).open('rb') as file:file.seek(offset);chunk=file.read(length)
+            with archive.open('rb') as file:file.seek(offset);chunk=file.read(length)
             return {'artifact_ref':artifact_ref,'offset':offset,'bytes':len(chunk),'total_bytes':manifest['bytes'],
                     'base64':base64.b64encode(chunk).decode(),'sha256':manifest['sha256'],
                     'next_offset':offset+len(chunk) if offset+len(chunk)<manifest['bytes'] else None}
