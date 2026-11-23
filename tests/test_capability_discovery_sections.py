@@ -46,6 +46,7 @@ class CapabilitySectionsTests(unittest.TestCase):
     def test_discovery_summary_has_semantics_without_full_schemas(self):
         service,tool=fixture();d=service.discover();t=d['tools'][0]
         self.assertIn('capability',t);self.assertEqual(t['capability']['contract_revision'],d['contract_revision'])
+        self.assertNotIn('out_of_scope',t['capability']['semantics'])
         self.assertEqual(t['capability']['semantics']['pagination']['source_unit'],'hour_record')
         self.assertEqual(t['capability']['semantics']['pagination']['output_sampling_seconds'],60)
         self.assertNotIn('input_schema',json.dumps(t['capability']))
