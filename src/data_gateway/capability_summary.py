@@ -4,7 +4,7 @@ import hashlib
 import json
 import math
 
-FIELDS=('purpose','exploration','applicable_questions','prerequisites','input_reference_kinds','output_reference_kinds',
+FIELDS=('purpose','out_of_scope','exploration','applicable_questions','prerequisites','input_reference_kinds','output_reference_kinds',
         'composition_constraints','pagination','budgets','data_access','execution_choice')
 
 def bounded(value,path,truncated,depth=0):
@@ -26,10 +26,11 @@ def bounded(value,path,truncated,depth=0):
 def capability_for(tool,contract_revision=None):
     declared=(tool.contract or {}).get('capability_summary')
     declared=declared if isinstance(declared,dict) else {}
-    truncated=[];semantics={k:bounded(declared.get(k),k,truncated) for k in FIELDS}
+    fields=tuple(k for k in FIELDS if k!='out_of_scope' or k in declared)
+    truncated=[];semantics={k:bounded(declared.get(k),k,truncated) for k in fields}
     if semantics['purpose'] is None:semantics['purpose']=tool.definition.description[:512]
     # Enforce a byte budget as well as per-field bounds; omitted fields stay unknown.
-    for field in reversed(FIELDS[1:]):
+    for field in reversed(fields[1:]):
         if len(json.dumps(semantics,ensure_ascii=False).encode())<=6144:break
         if semantics[field] is not None:semantics[field]=None;truncated.append(field)
     identity={'name':tool.definition.name,'id':tool.definition.tool_id,'toolset_id':tool.definition.toolset_id,

@@ -54,9 +54,9 @@ class Observations:
         return rows, missing
 
     def weather(self, object_ref, start_time, end_time, source_id=None, max_records=500):
+        if not isinstance(object_ref, dict) or object_ref.get('object_type') != 'grid':
+            raise ValueError('Weather observations require a grid object_ref')
         detail = BusinessObjects(self.backend, self.schema).get(object_ref)
-        if object_ref['object_type'] != 'grid':
-            raise ValueError('Weather observations currently require a grid object_ref')
         if detail['object'] is None:
             raise SourceError('object_not_found', 'Weather grid identity did not resolve')
         filters = {'ID': object_ref['object_id']}

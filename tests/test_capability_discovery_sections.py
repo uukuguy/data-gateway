@@ -14,6 +14,21 @@ def fixture(contract=None):
     return RegisteredContracts(runtime,[]),tool
 
 class CapabilitySectionsTests(unittest.TestCase):
+    def test_grid_weather_publishes_exclusions_and_requires_a_grid_reference(self):
+        from jsonschema import Draft202012Validator
+        manifest = json.loads((ROOT/'src/data_gateway/assets/toolsets/defaults/weather.json').read_text())
+        item = next(tool for tool in manifest['tools'] if tool['name'] == 'query_grid_weather')
+        constraints = item['contract']['capability_summary']['out_of_scope']
+        self.assertTrue(any('城市天气预报' in rule for rule in constraints))
+        self.assertIn('电网对象', item['description'][:140])
+        self.assertNotIn('城市天气预报', item['description'])
+        self.assertEqual(item['input_schema'], item['contract']['input_schema'])
+        validator = Draft202012Validator(item['input_schema'])
+        ref = {'source_instance':'test', 'object_type':'grid', 'object_id':'g'}
+        self.assertTrue(validator.is_valid({'object_ref': ref}))
+        self.assertFalse(validator.is_valid({'object_ref': {**ref, 'object_type':'city'}}))
+        self.assertFalse(validator.is_valid({'object_ref': {'object_type':'grid'}}))
+
     def test_usage_section_is_small_and_retains_stable_identity(self):
         service,tool=fixture();full=service.describe(tool_name='bus__fetch')
         usage=service.describe(tool_name='bus__fetch',section='usage',expected_revision=service.revision)
@@ -31,6 +46,7 @@ class CapabilitySectionsTests(unittest.TestCase):
     def test_discovery_summary_has_semantics_without_full_schemas(self):
         service,tool=fixture();d=service.discover();t=d['tools'][0]
         self.assertIn('capability',t);self.assertEqual(t['capability']['contract_revision'],d['contract_revision'])
+        self.assertNotIn('out_of_scope',t['capability']['semantics'])
         self.assertEqual(t['capability']['semantics']['pagination']['source_unit'],'hour_record')
         self.assertEqual(t['capability']['semantics']['pagination']['output_sampling_seconds'],60)
         self.assertNotIn('input_schema',json.dumps(t['capability']))

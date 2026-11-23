@@ -2,6 +2,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from data_gateway.database.backend import DatabaseBackend
 from data_gateway.database.drivers import SQLiteDriver
 from data_gateway.observations import Observations
@@ -68,6 +69,13 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(missing['gaps'][0]['reason'], 'object_not_found')
         with self.assertRaises(ValueError):
             self.observations.summarize_days([{**self.ref, 'object_type': 'plant'}], '2025-12-31T00:00:00+08:00', '2026-01-01T00:00:00+08:00')
+
+    def test_weather_rejects_a_non_grid_target_before_reading_the_directory(self):
+        from grid_database.domain.observations import BusinessObjects
+        with patch.object(BusinessObjects, 'get') as read:
+            with self.assertRaisesRegex(ValueError, 'require a grid object_ref'):
+                self.observations.weather({**self.ref, 'object_type': 'city'}, 'x', 'y')
+            read.assert_not_called()
 
     def test_events_half_open_window_and_no_state_reconstruction(self):
         result = self.observations.events('breaker_change','2026-01-01T00:00:00+08:00','2026-01-01T00:01:00+08:00',feeder_id='f')
