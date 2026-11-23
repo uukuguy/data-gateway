@@ -1,5 +1,16 @@
 """气象与量测关联数据工具实现。"""
+from typing import Annotated, Literal
+from typing_extensions import TypedDict
+from pydantic import ConfigDict, StringConstraints
 from ..shared import (ANNOTATIONS, Result, bind_implementations, current_context, tool_definition)
+
+
+class GridWeatherRef(TypedDict):
+    __pydantic_config__ = ConfigDict(extra='forbid')
+    source_instance: Annotated[str, StringConstraints(min_length=1)]
+    object_type: Literal['grid']
+    object_id: Annotated[str, StringConstraints(min_length=1, max_length=256)]
+
 
 @tool_definition(annotations=ANNOTATIONS)
 async def align_grid_weather_with_metric(metric_ref: dict, measurement_source_id: str, weather_source_id: str, start_time: str | None=None, end_time: str | None=None) -> Result:
@@ -14,13 +25,13 @@ async def find_weather_stations(scope: str | dict[str, str] | None=None, name: s
     return await context.execute('find_weather_stations', scope=scope, name=name, station_ref=station_ref, limit=limit, offset=offset, expected_query_ref=expected_query_ref)
 
 @tool_definition(annotations=ANNOTATIONS)
-async def query_grid_weather(object_ref: dict[str, str], start_time: str | None=None, end_time: str | None=None, source_id: str | None=None, max_records: int=500) -> Result:
+async def query_grid_weather(object_ref: GridWeatherRef, start_time: str | None=None, end_time: str | None=None, source_id: str | None=None, max_records: int=500) -> Result:
     """查询电网对象直接关联的气象观测：温度、湿度、气压、雨量、风向、风速，保留源单位及空值。带时区的左闭右开窗口，最多31天。max_records 为 1..1000，默认 500。超过本次 max_records 时，错误会给出本次上限和 1000 的上限：可提高 max_records，或缩短窗口、收紧对象/来源。不要把减小 max_records 当成修正。不同来源分开返回。非气象站空间插值，不保证完整覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。"""
     context = current_context()
     return await context.execute('query_grid_weather', object_ref=object_ref, start_time=start_time, end_time=end_time, source_id=source_id, max_records=max_records)
 
 @tool_definition(annotations=ANNOTATIONS)
-async def summarize_grid_weather_days(object_refs: list[dict[str, str]], start_time: str | None=None, end_time: str | None=None, source_id: str | None=None) -> Result:
+async def summarize_grid_weather_days(object_refs: list[GridWeatherRef], start_time: str | None=None, end_time: str | None=None, source_id: str | None=None) -> Result:
     """按已发现的电网标识汇总气象日值：最高温、均温、雨量合计。一次 1..40 个电网，窗口最多 31 天。先用区域或对象工具取得电网标识，不要用 ID 前缀当省份。来源分开。空值和非数字不进入平均或合计，也不当作 0。不是空间插值或因果分析。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。"""
     context = current_context()
     return await context.execute('summarize_grid_weather_days', object_refs=object_refs, start_time=start_time, end_time=end_time, source_id=source_id)

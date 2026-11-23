@@ -4,7 +4,7 @@ import hashlib
 import json
 import math
 
-FIELDS=('purpose','exploration','applicable_questions','prerequisites','input_reference_kinds','output_reference_kinds',
+FIELDS=('purpose','out_of_scope','exploration','applicable_questions','prerequisites','input_reference_kinds','output_reference_kinds',
         'composition_constraints','pagination','budgets','data_access','execution_choice')
 
 def bounded(value,path,truncated,depth=0):

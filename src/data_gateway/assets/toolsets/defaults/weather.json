@@ -993,7 +993,19 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按同一电网对象与实际观测时刻对齐气象和量测。",
+          "applicable_questions": [
+            "电网气象观测与量测对齐"
+          ],
+          "composition_constraints": [
+            "保留用户请求中的对象和数据口径。用返回的电网引用读取观测。"
+          ],
+          "out_of_scope": [
+            "城市天气预报、面向公众的城市实时天气、由地名推定电网对象。"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -1657,7 +1669,19 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "查找与电网或厂站有关联的气象站目录。目录命中只证明站点登记。",
+          "applicable_questions": [
+            "电网关联气象站目录"
+          ],
+          "composition_constraints": [
+            "保留用户请求中的对象和数据口径。用返回的电网引用读取观测。"
+          ],
+          "out_of_scope": [
+            "城市天气预报、面向公众的城市实时天气、由地名推定电网对象。"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -1673,13 +1697,39 @@
       "name": "query_grid_weather",
       "description": "查询电网对象直接关联的气象观测：温度、湿度、气压、雨量、风向、风速，保留源单位及空值。带时区的左闭右开窗口，最多31天。max_records 为 1..1000，默认 500。超过本次 max_records 时，错误会给出本次上限和 1000 的上限：可提高 max_records，或缩短窗口、收紧对象/来源。不要把减小 max_records 当成修正。不同来源分开返回。非气象站空间插值，不保证完整覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
       "input_schema": {
+        "$defs": {
+          "GridWeatherRef": {
+            "additionalProperties": false,
+            "properties": {
+              "source_instance": {
+                "minLength": 1,
+                "title": "Source Instance",
+                "type": "string"
+              },
+              "object_type": {
+                "const": "grid",
+                "title": "Object Type",
+                "type": "string"
+              },
+              "object_id": {
+                "maxLength": 256,
+                "minLength": 1,
+                "title": "Object Id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source_instance",
+              "object_type",
+              "object_id"
+            ],
+            "title": "GridWeatherRef",
+            "type": "object"
+          }
+        },
         "properties": {
           "object_ref": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Object Ref",
-            "type": "object"
+            "$ref": "#/$defs/GridWeatherRef"
           },
           "start_time": {
             "anyOf": [
@@ -1832,13 +1882,39 @@
         "name": "query_grid_weather",
         "description": "查询电网对象直接关联的气象观测：温度、湿度、气压、雨量、风向、风速，保留源单位及空值。带时区的左闭右开窗口，最多31天。max_records 为 1..1000，默认 500。超过本次 max_records 时，错误会给出本次上限和 1000 的上限：可提高 max_records，或缩短窗口、收紧对象/来源。不要把减小 max_records 当成修正。不同来源分开返回。非气象站空间插值，不保证完整覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
         "input_schema": {
+          "$defs": {
+            "GridWeatherRef": {
+              "additionalProperties": false,
+              "properties": {
+                "source_instance": {
+                  "minLength": 1,
+                  "title": "Source Instance",
+                  "type": "string"
+                },
+                "object_type": {
+                  "const": "grid",
+                  "title": "Object Type",
+                  "type": "string"
+                },
+                "object_id": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "title": "Object Id",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source_instance",
+                "object_type",
+                "object_id"
+              ],
+              "title": "GridWeatherRef",
+              "type": "object"
+            }
+          },
           "properties": {
             "object_ref": {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "title": "Object Ref",
-              "type": "object"
+              "$ref": "#/$defs/GridWeatherRef"
             },
             "start_time": {
               "anyOf": [
@@ -2292,7 +2368,22 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "查询已解析电网对象的实际气象观测。",
+          "applicable_questions": [
+            "电网对象气象观测"
+          ],
+          "composition_constraints": [
+            "保留用户请求中的对象和数据口径。用返回的电网引用读取观测。"
+          ],
+          "input_reference_kinds": [
+            "grid object_ref"
+          ],
+          "out_of_scope": [
+            "城市天气预报、面向公众的城市实时天气、由地名推定电网对象。"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -2308,13 +2399,40 @@
       "name": "summarize_grid_weather_days",
       "description": "按已发现的电网标识汇总气象日值：最高温、均温、雨量合计。一次 1..40 个电网，窗口最多 31 天。先用区域或对象工具取得电网标识，不要用 ID 前缀当省份。来源分开。空值和非数字不进入平均或合计，也不当作 0。不是空间插值或因果分析。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
       "input_schema": {
+        "$defs": {
+          "GridWeatherRef": {
+            "additionalProperties": false,
+            "properties": {
+              "source_instance": {
+                "minLength": 1,
+                "title": "Source Instance",
+                "type": "string"
+              },
+              "object_type": {
+                "const": "grid",
+                "title": "Object Type",
+                "type": "string"
+              },
+              "object_id": {
+                "maxLength": 256,
+                "minLength": 1,
+                "title": "Object Id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "source_instance",
+              "object_type",
+              "object_id"
+            ],
+            "title": "GridWeatherRef",
+            "type": "object"
+          }
+        },
         "properties": {
           "object_refs": {
             "items": {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
+              "$ref": "#/$defs/GridWeatherRef"
             },
             "title": "Object Refs",
             "type": "array"
@@ -2465,13 +2583,40 @@
         "name": "summarize_grid_weather_days",
         "description": "按已发现的电网标识汇总气象日值：最高温、均温、雨量合计。一次 1..40 个电网，窗口最多 31 天。先用区域或对象工具取得电网标识，不要用 ID 前缀当省份。来源分开。空值和非数字不进入平均或合计，也不当作 0。不是空间插值或因果分析。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
         "input_schema": {
+          "$defs": {
+            "GridWeatherRef": {
+              "additionalProperties": false,
+              "properties": {
+                "source_instance": {
+                  "minLength": 1,
+                  "title": "Source Instance",
+                  "type": "string"
+                },
+                "object_type": {
+                  "const": "grid",
+                  "title": "Object Type",
+                  "type": "string"
+                },
+                "object_id": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "title": "Object Id",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source_instance",
+                "object_type",
+                "object_id"
+              ],
+              "title": "GridWeatherRef",
+              "type": "object"
+            }
+          },
           "properties": {
             "object_refs": {
               "items": {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "type": "object"
+                "$ref": "#/$defs/GridWeatherRef"
               },
               "title": "Object Refs",
               "type": "array"
@@ -2923,7 +3068,22 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "汇总已解析电网对象的气象观测日值。",
+          "applicable_questions": [
+            "电网对象气象观测日统计"
+          ],
+          "composition_constraints": [
+            "保留用户请求中的对象和数据口径。用返回的电网引用读取观测。"
+          ],
+          "input_reference_kinds": [
+            "grid object_ref"
+          ],
+          "out_of_scope": [
+            "城市天气预报、面向公众的城市实时天气、由地名推定电网对象。"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

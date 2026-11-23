@@ -43,6 +43,29 @@ class SuiteTests(unittest.TestCase):
             finally:comparison.network_models.close()
         asyncio.run(check())
 
+    def test_weather_mcp_publishes_source_exclusions_and_rejects_other_object_kinds(self):
+        from unittest.mock import patch
+        async def check():
+            # Keep the generated fixture's binding. Startup binding files are
+            # verified separately and point at operator-managed sources.
+            with patch('data_gateway.server.attach_startup_binding'):
+                server = create_server(self.gateway)
+            tools = {tool.name: tool for tool in await server.list_tools()}
+            weather = tools['query_grid_weather']
+            exclusions = weather.meta['data-gateway/capability']['semantics']['out_of_scope']
+            self.assertIn('城市天气预报', exclusions[0])
+            grid = self.gateway.find_business_objects(
+                'grid', object_id='SYN-PROVINCE-0')['data']['objects'][0]['object_ref']
+            args = {'object_ref': grid, 'start_time': '2026-07-15T00:00:00+08:00',
+                    'end_time': '2026-07-15T01:00:00+08:00', 'source_id': 'synthetic:baseline'}
+            result = await server.call_tool('query_grid_weather', args)
+            self.assertIn(result.structuredContent['status'], ['ok', 'partial'])
+            self.assertEqual(len(result.structuredContent['data']['observations']), 4)
+            with self.assertRaisesRegex(Exception, 'grid'):
+                await server.call_tool('query_grid_weather', {
+                    **args, 'object_ref': {**grid, 'object_type': 'city'}})
+        asyncio.run(check())
+
     def test_docker_host_initialization_keeps_rebinding_protection(self):
         from starlette.testclient import TestClient
         server = create_server(self.gateway, port=18005)
