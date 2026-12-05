@@ -78,7 +78,11 @@ try:
    os.environ['DATA_GATEWAY_STATE_DIR']=str(state);os.environ['DATA_GATEWAY_AGGREGATE_AUTOSTART']='0'
    with patch.object(socket.socket,'connect',side_effect=AssertionError('Network access is forbidden during configuration check')):
     manager=ToolsetManagement(InstanceContext(Catalog(settings,payload['root'])),state)
-    result['published_tools']=sorted(manager.runtime.published|PLATFORM_NAMES)
+    names=manager.runtime.published|PLATFORM_NAMES
+    if payload.get('derived_preview'):
+     from data_gateway.derived_trial import SLICE_TOOL_NAMES
+     names=names|SLICE_TOOL_NAMES
+    result['published_tools']=sorted(names)
     result['toolsets']=len(manager.runtime.groups)
     result['bus_configured']=settings.measurement.mode!='disabled' or bool(settings.service_bus_models) or bool(settings.service_bus_measurements)
  print(json.dumps(result))
@@ -89,8 +93,8 @@ except Exception as error:
 '''
 
 
-def inspect_config(release,config,state,active=None):
-    payload={'config':config,'root':str(state),'state':str(state),'active':active}
+def inspect_config(release,config,state,active=None,*,derived_preview=False):
+    payload={'config':config,'root':str(state),'state':str(state),'active':active,'derived_preview':derived_preview}
     env={k:v for k,v in os.environ.items() if not k.startswith('DATA_GATEWAY_') and k!='PYTHONPATH'}
     proc=subprocess.run([str(release/'.venv/bin/python'),'-I','-c',INSPECT],input=json.dumps(payload),text=True,
                         capture_output=True,cwd=release,env=env,timeout=60)
@@ -167,10 +171,11 @@ def check(state,target_release=None):
             if not (target/relative).is_file():raise ValueError('Prepared release missing required file: '+relative)
     release_info=read(target/'release.json') if target_release is not None else {}
     if not isinstance(release_info,dict):raise ValueError('Invalid prepared release manifest')
-    desired=read(source);new=inspect_config(target,desired,state,active)
+    launch=read(launchfile);launcher_arguments(target,state,launch)
+    derived_preview=launch.get('environment_variables',{}).get('DATA_GATEWAY_ENABLE_DERIVED_PREVIEW')=='1'
+    desired=read(source);new=inspect_config(target,desired,state,active,derived_preview=derived_preview)
     new['release_info']=release_info
     new['release_integrity']=integrity
-    launch=read(launchfile);launcher_arguments(target,state,launch)
     new['configuration']=desired;new['launcher']=launch
     new.update(source=str(source),applied=str(applied),release_path=str(target),changed=target!=release or desired!=read(applied) or launch!=read(appliedlaunch))
     return manifest,old,new

@@ -16,6 +16,28 @@ _sink = ContextVar('gateway_diagnostic_sink', default=None)
 _context = ContextVar('gateway_diagnostic_trace', default=None)
 
 
+SAFE_EXCEPTION_TYPES = frozenset({
+    "Exception", "ValueError", "TypeError", "TimeoutError", "OSError", "ConnectionError",
+    "CancelledError", "SourceError", "BridgeError", "ToolError", "RuntimeError",
+    "HTTPStatusError", "RequestError", "ReadTimeout", "ConnectTimeout", "ValidationError",
+    "ExceptionGroup", "BaseExceptionGroup",
+})
+
+
+def exception_kinds(error):
+    """Store a bounded cause chain of class categories without messages or stacks."""
+    result, seen = [], set()
+    while error is not None and len(result) < 4 and id(error) not in seen:
+        seen.add(id(error))
+        name = type(error).__name__
+        result.append(name if name in SAFE_EXCEPTION_TYPES else "Exception")
+        cause = error.__cause__ or (None if error.__suppress_context__ else error.__context__)
+        if cause is None and isinstance(error, BaseExceptionGroup) and len(error.exceptions) == 1:
+            cause = error.exceptions[0]
+        error = cause
+    return result
+
+
 def current_trace():
     return dict(_context.get() or {})
 
@@ -101,7 +123,8 @@ class Diagnostics:
             yield trace
         except BaseException as exc:
             self.emit(trace, 'finished', status='cancelled' if type(exc).__name__ in {'CancelledError','Cancelled'} else 'failed',
-                      error_code=getattr(exc,'reason',None), error_type=type(exc).__name__, elapsed_ms=round((time.monotonic()-started)*1000, 3))
+                      error_code=getattr(exc,'reason',None), error_type=type(exc).__name__,
+                      exception_chain=exception_kinds(exc), elapsed_ms=round((time.monotonic()-started)*1000, 3))
             raise
         finally:
             _context.reset(token)
@@ -133,6 +156,7 @@ def span(stage):
         fields.pop('status', None)
         fields.pop('error_code', None)
         sink.emit(trace, 'finished', status='cancelled' if cancelled else 'failed', error_type=type(exc).__name__,
+                  exception_chain=exception_kinds(exc),
                   error_code=reason or ('request_cancelled' if cancelled else None),
                   elapsed_ms=round((time.monotonic()-started)*1000, 3), **fields)
         raise

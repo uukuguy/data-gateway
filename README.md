@@ -1,5 +1,15 @@
 # 电网运行数据网关
 
+## v1.1.0 架构与安全说明
+
+当前版本已演进为多提供方（Multi-Provider）语义数据网关，包含核心主机（`src/data_gateway/`）、三个可插拔提供方（`providers/grid-database`、`providers/epri-service-bus`、`providers/epri-national-dispatch-bus`）以及两个独立微服务（`services/epri-catalog-mcp`、`services/epri-query-mcp`）。
+
+- **工作台与管理安全基线**：工作台默认监听回环地址 `127.0.0.1`；远程管理变更默认关闭，仅在显式配置 `DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=1` 时放行；对外暴露时可通过 `DATA_GATEWAY_WORKBENCH_TOKEN` 为 `/api/*`（除 `/api/config`）与 `/runs/*` 启用 Bearer 鉴权。外部 MCP/HTTP 连接凭据引用（`headers_env`）禁止读取控制面及宿主敏感环境变量。
+- **达梦只读与原子状态**：达梦连接会话强制执行 `SET TRANSACTION READ ONLY` 与凭据字段白名单；绑定切换、密钥存储及工具集发布状态均使用文件锁与 `0o600` 原子写入。
+- **分层测试命令**：
+  - `make test-fast`：运行全部 Provider、独立微服务与核心快速回归测试；
+  - `make test-all`：在 `test-fast` 基础上运行完整 `tests/` 目录集成回归。
+
 ## 人工验证工作台
 
 默认启动网络HTTP MCP网关及其验证工作台：

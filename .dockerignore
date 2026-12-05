@@ -30,3 +30,9 @@
 !providers/grid-database/
 !providers/grid-database/src/
 !providers/grid-database/src/**
+
+!providers/epri-national-dispatch-bus/
+!providers/epri-national-dispatch-bus/src/
+!providers/epri-national-dispatch-bus/src/**
+!providers/epri-national-dispatch-bus/contracts/
+!providers/epri-national-dispatch-bus/contracts/**

@@ -61,3 +61,48 @@ def read_diagnostics(path, task_id=None, run_id=None, *, max_events=10000, max_f
             'uncorrelated_requests':len(uncorrelated), 'retention_limited':limited,
             'malformed_events':malformed, 'task_id':task_id, 'run_id':run_id,
             'summary':summarize(selected,limit_reached=limited or bool(malformed)) if task_id else None}
+
+
+def read_request_stages(path, request_id):
+    """Project only phases belonging to an authorized, gateway-generated request ID."""
+    import math
+    from .diagnostics import identifier
+
+    path = Path(path)
+    files = [path.with_name(path.name + "." + str(n)) for n in range(5, 0, -1)] + [path]
+    stages, truncated, seen = {}, False, False
+    try:
+        for file in files:
+            if file.is_symlink() or not file.is_file():
+                continue
+            with file.open("rb") as handle:
+                size = file.stat().st_size
+                if size > 4_000_000:
+                    truncated = True
+                    handle.seek(size - 4_000_000)
+                content = handle.read(4_000_000)
+                if size > 4_000_000:
+                    content = content.partition(b"\n")[2]
+            for line in content.splitlines():
+                try:
+                    row = json.loads(line)
+                except (ValueError, UnicodeError):
+                    continue
+                if not isinstance(row, dict) or row.get("request_id") != request_id:
+                    continue
+                seen = True
+                span = row.get("span_id")
+                if not identifier(span) or not identifier(row.get("stage")):
+                    continue
+                if span not in stages and len(stages) >= 50:
+                    truncated = True
+                    continue
+                phase = stages.setdefault(span, {"stage": row["stage"], "status": "unknown", "elapsed_ms": None})
+                if row.get("event") == "finished":
+                    status, elapsed = row.get("status"), row.get("elapsed_ms")
+                    phase.update(status=status if status in ("ok", "partial", "unavailable", "error", "failed", "cancelled") else "unknown",
+                                 elapsed_ms=elapsed if type(elapsed) in (int, float) and 0 <= elapsed < math.inf else None)
+    except OSError:
+        return {"phases": [], "phase_read_status": "unavailable", "truncated": True}
+    return {"phases": list(stages.values()), "phase_read_status": "retained" if seen else "not_observed",
+            "truncated": truncated}

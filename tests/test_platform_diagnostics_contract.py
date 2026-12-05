@@ -38,15 +38,16 @@ class PlatformDiagnosticsContractTests(unittest.TestCase):
             response = await self.server.call_tool('describe_gateway_contract', {})
             rules = response.structuredContent['data']['rules']
             self.assertTrue(all(isinstance(rule, str) for rule in rules))
-            self.assertTrue(any('目录工具集' in rule for rule in rules))
-            self.assertTrue(any('结构化查询' in rule for rule in rules))
-            self.assertTrue(any('名字空间' in rule for rule in rules))
+            self.assertTrue(any('self_description' in rule for rule in rules))
+            self.assertTrue(any('capability摘要' in rule for rule in rules))
+            self.assertTrue(any('contract_updated_at' in rule for rule in rules))
             concept = await self.server.call_tool('describe_gateway_contract', {'concept': 'mcp_services'})
             definition = concept.structuredContent['data']['definition']
             self.assertIn('独立部署', definition['meaning'])
             self.assertIsInstance(definition['rules'], list)
-            self.assertIn('目录工具集', self.server.instructions)
-            self.assertIn('结构化查询工具集', self.server.instructions)
+            self.assertIn('discover_gateway', self.server.instructions)
+            self.assertIn('describe_gateway_contract', self.server.instructions)
+            self.assertIn('check_gateway_contract', self.server.instructions)
         asyncio.run(run())
 
     def test_all_platform_responses_echo_application_context(self):

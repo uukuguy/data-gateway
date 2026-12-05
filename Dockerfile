@@ -9,8 +9,15 @@ RUN uv sync --locked --project engines/pypsa --no-dev
 COPY src ./src
 COPY providers/epri-service-bus/src ./providers/epri-service-bus/src
 COPY providers/grid-database/src ./providers/grid-database/src
+COPY providers/epri-national-dispatch-bus/src ./providers/epri-national-dispatch-bus/src
+COPY providers/epri-national-dispatch-bus/contracts ./providers/epri-national-dispatch-bus/contracts
 RUN uv sync --locked --extra dameng --extra models --no-dev --no-editable
 RUN .venv/bin/python -I -m data_gateway.release_check
+RUN --mount=type=bind,target=/build-context \
+    if [ -f /build-context/release.json ]; then cp /build-context/release.json ./release.json; \
+    else printf '{}\n' > ./release.json; fi; \
+    if [ -f /build-context/debug-source-v1.zip ]; then cp /build-context/debug-source-v1.zip ./debug-source-v1.zip; \
+    else touch ./debug-source-v1.zip; fi
 
 FROM ${PYTHON_IMAGE} AS runtime
 ARG BUILD_FINGERPRINT=unrecorded
@@ -30,6 +37,8 @@ RUN groupadd --gid 10001 gateway && useradd --uid 10001 --gid gateway --no-creat
     && mkdir -p /var/lib/data-gateway /etc/data-gateway \
     && chown gateway:gateway /var/lib/data-gateway
 COPY --from=build /opt/data-gateway/.venv ./.venv
+COPY --from=build /opt/data-gateway/release.json ./release.json
+COPY --from=build /opt/data-gateway/debug-source-v1.zip ./debug-source-v1.zip
 COPY --from=build /opt/data-gateway/src ./src
 COPY --from=build /opt/data-gateway/providers ./providers
 COPY --from=build /opt/data-gateway/engines/pypsa/.venv ./engines/pypsa/.venv

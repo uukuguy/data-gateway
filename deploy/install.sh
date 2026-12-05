@@ -25,6 +25,12 @@ echo "Verifying linux/$arch offline image..."
 verify_file "$archive"
 verify_file image-ref.txt
 verify_file source-fingerprint.txt
+if [ -d source ] || awk '$2=="source/release.json" {found=1} END{exit !found}' SHA256SUMS; then
+  verify_file source/release.json
+fi
+if awk '$2=="debug-source-v1.zip" {found=1} END{exit !found}' SHA256SUMS; then
+  verify_file debug-source-v1.zip
+fi
 docker load --input "$archive"
 tag="$(cat image-ref.txt)-$arch"
 actual_arch=$(docker image inspect --format '{{.Architecture}}' "$tag")
@@ -47,3 +53,8 @@ DG_IMAGE="$tag" DG_PLATFORM="linux/$arch" awk '
 chmod 600 .env.release
 mv .env.release .env
 echo "Imported linux/$arch. Configuration/token retained in .env. Start: ./gateway.sh start"
+if [ -f debug-source-v1.zip ]; then
+  echo "Debug source is bundled in the image. Configure the authorized MCP service grant as described in README.md."
+elif [ -f source/release.json ]; then
+  echo "Debug source handoff: import $PWD/source into the persistent Capstone source library."
+fi

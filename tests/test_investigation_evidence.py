@@ -1,0 +1,33 @@
+import json
+
+from data_gateway.investigation_evidence import project_evidence
+
+
+def test_projection_excludes_raw_values_and_requires_structured_failure(tmp_path):
+    path = tmp_path / "calls.jsonl"
+    rows = [
+        dict(at="2026-11-26T00:00:00Z", request_id="raw-id", event="started", stage="database.read"),
+        dict(at="2026-11-26T00:00:01Z", request_id="raw-id", event="finished",
+             stage="database.read", status="error", error_code="query_timeout", sql="private SQL"),
+    ]
+    path.write_text("\n".join(map(json.dumps, rows)))
+    receipt = {"request_id": "raw-id", "observed_status": "error"}
+    projection = project_evidence(path, receipt)
+    assert projection["first_confirmed_anomaly"] == {
+        "component": "database", "stage_category": "read",
+        "observed_status": "error", "error_category": "timeout",
+    }
+    assert "raw-id" not in json.dumps(projection) and "private SQL" not in json.dumps(projection)
+    path.unlink()
+    assert project_evidence(path, receipt)["evidence_status"] == "missing"
+    assert project_evidence(path, {"request_id": None, "observed_status": None})["observed_status"] == "unknown"
+
+
+def test_truncation_suppresses_first_anomaly(tmp_path):
+    path = tmp_path / "calls.jsonl"
+    event = dict(at="2026-11-26T00:00:01Z", request_id="request", event="finished",
+                 stage="provider.execute", status="failed", error_code="unclassified")
+    path.write_text("invalid json\n" + json.dumps(event))
+    projection = project_evidence(path, {"request_id": "request", "observed_status": "failed"})
+    assert projection["evidence_status"] == "retained"
+    assert projection["truncated"] and projection["first_confirmed_anomaly"] is None

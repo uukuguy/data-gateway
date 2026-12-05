@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Data Gateway Debug Source v1",
+  "$defs": {
+    "Declaration": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "gateway-debug-source/1"
+        },
+        "transport": {
+          "const": "resources/read"
+        },
+        "contract_uri": {
+          "const": "gateway://debug-source/v1/contract"
+        },
+        "manifest_uri_template": {
+          "const": "gateway://debug-source/v1/{source_sha256}/manifest"
+        },
+        "chunk_uri_template": {
+          "const": "gateway://debug-source/v1/{source_sha256}/{index}"
+        },
+        "archive_format": {
+          "const": "zip"
+        },
+        "chunk_bytes": {
+          "const": 131072
+        },
+        "max_archive_bytes": {
+          "const": 33554432
+        }
+      },
+      "required": [
+        "version",
+        "transport",
+        "contract_uri",
+        "manifest_uri_template",
+        "chunk_uri_template",
+        "archive_format",
+        "chunk_bytes",
+        "max_archive_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "ReadRequest": {
+      "type": "object",
+      "properties": {
+        "uri": {
+          "type": "string",
+          "pattern": "^gateway://debug-source/v1/(contract|[0-9a-f]{64}/(manifest|0|[1-9][0-9]{0,2}))$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "uri"
+      ],
+      "additionalProperties": false
+    },
+    "Manifest": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "gateway-debug-source/1"
+        },
+        "status": {
+          "const": "ok"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "archive_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "kind": {
+          "const": "manifest"
+        },
+        "archive_format": {
+          "const": "zip"
+        },
+        "archive_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432
+        },
+        "chunk_bytes": {
+          "const": 131072
+        },
+        "chunk_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        }
+      },
+      "required": [
+        "version",
+        "status",
+        "source_sha256",
+        "archive_sha256",
+        "kind",
+        "archive_format",
+        "archive_bytes",
+        "chunk_bytes",
+        "chunk_count"
+      ],
+      "additionalProperties": false
+    },
+    "Chunk": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "gateway-debug-source/1"
+        },
+        "status": {
+          "const": "ok"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "archive_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "kind": {
+          "const": "chunk"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 33423360
+        },
+        "eof": {
+          "type": "boolean"
+        },
+        "data_base64": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 174764,
+          "contentEncoding": "base64"
+        }
+      },
+      "required": [
+        "version",
+        "status",
+        "source_sha256",
+        "archive_sha256",
+        "kind",
+        "index",
+        "offset",
+        "eof",
+        "data_base64"
+      ],
+      "additionalProperties": false
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "gateway-debug-source/1"
+        },
+        "status": {
+          "const": "error"
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "enum": [
+                "access_denied",
+                "version_missing",
+                "temporarily_unavailable",
+                "invalid_request"
+              ]
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "status",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "ArchiveIndex": {
+      "type": "object",
+      "properties": {
+        "manifest_version": {
+          "const": 1
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "files_sha256": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "required": [
+        "manifest_version",
+        "source_sha256",
+        "files_sha256"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Manifest"
+    },
+    {
+      "$ref": "#/$defs/Chunk"
+    },
+    {
+      "$ref": "#/$defs/Error"
+    }
+  ]
+}

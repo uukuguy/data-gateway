@@ -1,5 +1,8 @@
 """MCP transport-independent task metadata and invocation lifecycle."""
+import asyncio
+import json
 import os
+import sqlite3
 from pathlib import Path
 import time
 from mcp.server.fastmcp import FastMCP
@@ -14,24 +17,68 @@ class DiagnosticFastMCP(FastMCP):
 
     async def call_tool(self, name, arguments):
         metadata = {}
+        supplied = {}
         try:
             meta = self.get_context().request_context.meta
             if meta:
-                metadata = meta.model_dump().get('gateway/diagnostics') or {}
+                supplied = meta.model_dump()
+                metadata = supplied.get('gateway/diagnostics') or {}
         except (ValueError, LookupError):
             pass
         if not isinstance(metadata, dict):
             metadata = {}
         started = time.monotonic()
+        from .investigation import CallMetadata, InvestigationError, META_KEY, dispatch_expected, error_packet
+        from .provider_access import current_grant
+
+        def no_dispatch(code, receipt=None):
+            from mcp.types import CallToolResult, TextContent
+
+            packet = error_packet(code)
+            if receipt is not None:
+                packet["receipt"] = receipt
+            return CallToolResult(isError=True, structuredContent=packet,
+                                  content=[TextContent(type="text", text=json.dumps(packet))])
+
         with self.diagnostics.call(name, metadata) as trace:
-            response = await super().call_tool(name, arguments)
+            binding = None
+            if META_KEY in supplied:
+                grant = current_grant.get()
+                if grant is None or grant.investigation_subject is None:
+                    return no_dispatch("receipt_not_visible")
+                try:
+                    binding = CallMetadata.model_validate(supplied[META_KEY])
+                    client = trace.get("client_call_id")
+                    if not client or not metadata.get("client_call_id"):
+                        return no_dispatch("invalid_investigation_request")
+                    tool = self.investigation_tool(name)
+                    if tool is None:
+                        return no_dispatch("receipt_not_visible")
+                    existing = await asyncio.to_thread(
+                        self.investigation_store.claim, grant.investigation_subject,
+                        binding.binding_handle, grant.providers, client, name, arguments, *tool,
+                        owner=(binding.workspace_id, binding.investigation_id), request_id=trace["request_id"],
+                    )
+                    if existing is not None:
+                        return no_dispatch("call_already_registered", existing)
+                except InvestigationError as exc:
+                    return no_dispatch(exc.code)
+                except ValueError:
+                    return no_dispatch("invalid_investigation_request")
+                except (OSError, sqlite3.Error):
+                    return no_dispatch("investigation_store_unavailable")
+
+            dispatch = dispatch_expected.set(tool if binding is not None else None)
+            try:
+                response = await super().call_tool(name, arguments)
+            finally:
+                dispatch_expected.reset(dispatch)
             structured = response if isinstance(response, dict) else getattr(response, 'structuredContent', None)
             if isinstance(response, tuple) and len(response) == 2 and isinstance(response[1], dict):
                 structured = response[1]
             if structured is None and isinstance(response, list) and len(response) == 1:
                 text = getattr(response[0], 'text', None)
                 if isinstance(text, str) and len(text) <= 1_000_000:
-                    import json
                     try:
                         structured = json.loads(text)
                     except ValueError:
@@ -45,6 +92,14 @@ class DiagnosticFastMCP(FastMCP):
                 gaps = structured.get('gaps')
                 if isinstance(gaps, list) and gaps and isinstance(gaps[0], dict):
                     error_code = identifier(gaps[0].get('reason'))
-            self.diagnostics.finish(trace, status,
-                                    round((time.monotonic()-started)*1000, 3), error_code=error_code)
+            elapsed = round((time.monotonic()-started)*1000, 3)
+            self.diagnostics.finish(trace, status, elapsed, error_code=error_code)
+            if binding is not None:
+                try:
+                    await asyncio.to_thread(self.investigation_store.finish, binding.binding_handle,
+                                            client, trace["request_id"], status, elapsed, error_code)
+                except (OSError, sqlite3.Error):
+                    # The write-ahead claim still prevents replay. A reader sees an unknown outcome.
+                    import logging
+                    logging.getLogger(__name__).error("Investigation receipt completion write failed")
             return response

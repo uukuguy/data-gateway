@@ -6,6 +6,7 @@
 
 ## 文件与配置边界
 
+- source 包含本次镜像的构建源码和 release.json。合并包和各分架构包均提供同一份源码。
 - images包含对应Linux架构镜像；合并包有两份，分架构包只含一份。
 - install.sh自动识别Docker主机架构，校验镜像/引用/源码指纹后docker load。
 - gateway.sh提供configure、start、doctor、stop、status、logs；启动前通过`--backend sqlite|dameng`选择。
@@ -94,6 +95,25 @@ SQLite当前发布50工具，含原生只读SQL；达梦当前发布48工具，�
 
 将新版本解压到新目录；需要保留现场设置时复制旧.env（权限600），SQLite继续使用原外置目录。secrets按现场受保护路径重新提供，或复制到新目录后用--dameng-config更新路径。新目录执行install.sh将镜像指向本次源码指纹版本；不会覆盖现有Bearer令牌及额外环境项。不要只复制旧.env就直接启动旧镜像。
 
-外层发布SHA256清单校验传输包，包内SHA256SUMS校验各文件。config经现场编辑后校验值自然会变化；install重新安装仅校验所选镜像、镜像引用与源码指纹，并检查导入镜像的平台/指纹。镜像不会携带旧版源码、服务器凭据或本机数据库。
+升级和回滚时同时交付源码。镜像携带 `debug-source-v1.zip`，Capstone 可以通过具备 `debug_source_read: true` 的既有 MCP 后端凭据获取当前运行版本。将授权文件置于受保护的现场配置目录，保留网关 UID 10001 的文件读取权限，并在 `.env` 配置 `DATA_GATEWAY_ACCESS_FILE=/etc/data-gateway/access.json`。授权沿用原 provider 范围。Capstone 可在连接或刷新时自动入库。
+
+以下手工导入步骤适用于需要预载源码的现场。
+
+1. 用外层发布 SHA256 清单校验归档，再在解压目录执行 `sha256sum -c SHA256SUMS`（macOS 使用 `shasum -a 256 -c SHA256SUMS`）。配置应在校验后按现场要求编辑。
+2. 将本包的 `source/` 整目录交给现场运维，使用 Capstone 源码导入工具导入其持久源码库。目录内的 `release.json` 给出 `source_sha256` 与逐文件 `files_sha256`。应保留已导入的旧摘要，以供历史调查和回滚使用。
+3. 启动目标镜像后重新执行 MCP `initialize`，确认 `capabilities.experimental["data-gateway/identity"].source_sha256` 与本次 `source/release.json` 一致。回滚时与回滚目标包对照。Capstone 按握手摘要精确匹配，库中缺少该摘要时显示缺失，导入后再次查询即可匹配。
+4. Capstone 继续运行并只读访问现场源码库。可信安装清单缺失的旧网关会省略摘要。
+
+现场导入命令如下。将 `CAPSTONE_ROOT` 设为 Capstone 发布工具所在目录，将 `CAPSTONE_DEBUG_SOURCE_LIBRARY_DIR` 设为 Capstone 已只读挂载的现场源码库宿主机路径。
+
+```sh
+python3 "$CAPSTONE_ROOT/deploy/package_debug_sources.py" \
+  --root "$CAPSTONE_ROOT" \
+  --gateway-release "$PWD/source" \
+  --output "$CAPSTONE_DEBUG_SOURCE_LIBRARY_DIR" \
+  --install-gateway-source
+```
+
+安装脚本验证所选镜像、镜像引用、源码指纹和新包源码清单，并检查载入镜像的平台与指纹。源码目录不包含现场凭据和业务数据库。
 
 amd64在本机只能通过平台仿真验证，研发服务器现场网络、权限、数据库账户和性能仍需在目标机核验。Docker/Compose安装属于目标操作系统准备，不包含在应用程序包内。

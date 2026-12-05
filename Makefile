@@ -7,7 +7,7 @@ SCAN_STDIO_CONFIG ?= config/scans/epri.json
 .PHONY: help scan-data-services scan-data-services-stdio check-data-services
 
 help:
-	@printf '%s\n' 'make config-check             Validate fixed instance files offline' 'make config-reload            Apply checked config, preserving saved state' 'make config-release-check RELEASE=/path  Validate a prepared program release' 'make config-deploy RELEASE=/path         Switch program, retaining instance files' 'make offline-check            Run bounded regression; remote sockets forbidden'
+	@printf '%s\n' 'make config-check             Validate fixed instance files offline' 'make config-reload            Apply checked config, preserving saved state' 'make config-release-check RELEASE=/path  Validate a prepared program release' 'make config-deploy RELEASE=/path         Switch program, retaining instance files' 'make offline-check            Run bounded regression; remote sockets forbidden' 'make test-fast                Run fast core, provider, and standalone service tests' 'make test-all                 Run test-fast plus the full repository unittest suite'
 	@printf '%s\n' \
 	  'make business-sqlite-validate  Read-only checks on the existing business SQLite copy' \
 	  'make three-mcp-validate        Run isolated synthetic three-entry MCP integration' \
@@ -189,7 +189,37 @@ config-deploy:
 	@test -n "$(RELEASE)" || (echo 'RELEASE=/absolute/prepared/release is required'; exit 2)
 	$(INSTANCE_PYTHON) scripts/instance_config.py reload --state "$(INSTANCE_STATE)" --release "$(RELEASE)"
 
-.PHONY: offline-check
+.PHONY: offline-check test-fast test-all
 OFFLINE_REPORT ?= runtime/validation/offline-regression/summary.json
 offline-check:
 	$(INSTANCE_PYTHON) scripts/validate_offline_regression.py --output "$(OFFLINE_REPORT)"
+
+test-fast:
+	$(UV) run --locked python -m unittest discover -s providers/epri-service-bus/tests -q
+	$(UV) run --locked python -m unittest discover -s providers/grid-database/tests -q
+	PYTHONPATH=services/epri-catalog-mcp/src $(UV) run --locked python -m unittest discover -s services/epri-catalog-mcp/tests -q
+	PYTHONPATH=services/epri-query-mcp/src $(UV) run --locked python -m unittest discover -s services/epri-query-mcp/tests -q
+	PYTHONPATH=tests $(UV) run --locked python -m unittest \
+		tests/test_atomic_files.py \
+		tests/test_driver_parity.py \
+		tests/test_credential_guard.py \
+		tests/test_cache_operation_locks.py \
+		tests/test_sqlite_temporal_index.py \
+		tests/test_gateway_contracts.py \
+		tests/test_workbench_remote_catalog.py \
+		tests/test_aggregate_management.py \
+		tests/test_registered_catalog.py \
+		tests/test_release_resources.py \
+		tests/test_tool_profiles.py \
+		tests/test_provider_catalog_visibility.py \
+		tests/test_platform_diagnostics_contract.py \
+		tests/test_measurement_discovery.py \
+		tests/test_reviewed_defects.py \
+		tests/test_bus_discovery_policy.py \
+		tests/test_container_package.py \
+		tests/test_p2_architecture.py \
+		tests/test_derived_trial.py \
+		tests/test_dynamic_slice.py -q
+
+test-all: test-fast
+	$(UV) run --locked python -m unittest discover -s tests -q

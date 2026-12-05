@@ -39,6 +39,8 @@ def prepare(target):
                 'sqlite_snapshot': value['database']['snapshot_id'],
                 'dependency_lock_sha256': hashlib.sha256((target / 'uv.lock').read_bytes()).hexdigest()}
     (target / 'release.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    from data_gateway.debug_source import build_source_bundle
+    build_source_bundle(target, manifest)
     return manifest
 
 
