@@ -22,11 +22,25 @@ class ReferenceError(ValueError):
 
 
 def _token(pid):
-    # Linux exposes a stable process start time; other platforms use liveness.
+    # Linux exposes a stable process start time; macOS reads kinfo_proc via sysctl.
     try:
         return Path('/proc/%d/stat' % pid).read_text().split(') ', 1)[1].split()[19]
     except (OSError, IndexError):
         if sys.platform == 'darwin':
+            try:
+                import ctypes
+                import struct
+                libc = ctypes.CDLL('libc.dylib')
+                mib = (ctypes.c_int * 4)(1, 14, 1, int(pid))
+                size = ctypes.c_size_t(0)
+                if libc.sysctl(mib, 4, None, ctypes.byref(size), None, 0) == 0 and size.value >= 16:
+                    buf = ctypes.create_string_buffer(size.value)
+                    if libc.sysctl(mib, 4, buf, ctypes.byref(size), None, 0) == 0 and size.value >= 16:
+                        sec, usec = struct.unpack_from('ql', buf, 0)
+                        if sec or usec:
+                            return f'{sec}.{usec}'
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
             try:
                 result = subprocess.run(['ps', '-p', str(pid), '-o', 'lstart='], capture_output=True, text=True, timeout=1, check=False)
                 return result.stdout.strip() or None

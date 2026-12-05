@@ -38,6 +38,28 @@ class RegisteredTool:
     provider_metadata: dict = field(default_factory=dict)
     selection: dict = field(default_factory=dict)
     operation: dict = field(default_factory=dict)
+    _input_validator: object = field(default=None, repr=False, compare=False)
+    _input_schema_id: int | None = field(default=None, repr=False, compare=False)
+    _output_validator: object = field(default=None, repr=False, compare=False)
+    _output_schema_id: int | None = field(default=None, repr=False, compare=False)
+
+    def input_validator(self):
+        schema = self.definition.input_schema
+        schema_id = id(schema)
+        if self._input_validator is None or self._input_schema_id != schema_id:
+            self._input_validator = validator(schema)
+            self._input_schema_id = schema_id
+        return self._input_validator
+
+    def output_validator(self):
+        schema = self.definition.output_schema
+        if schema is None:
+            return None
+        schema_id = id(schema)
+        if self._output_validator is None or self._output_schema_id != schema_id:
+            self._output_validator = validator(schema)
+            self._output_schema_id = schema_id
+        return self._output_validator
 
 
 @dataclass
@@ -269,10 +291,11 @@ def provider_names(group):
 class ToolsetRuntime:
     def __init__(self, gateway, *, replacements=None, managed_policy=None):
         settings = gateway.catalog.settings
-        gateway.__dict__.pop('_default_tool_context',None)
-        gateway.__dict__.pop('_native_bus_tool_context',None)
-        gateway.__dict__.pop('_bound_dataset_tool_context',None)
-        gateway.__dict__.pop('_grid_facade',None)
+        if hasattr(gateway, 'reset_tool_contexts'):
+            gateway.reset_tool_contexts()
+        else:
+            for attr in ('_default_tool_context', '_native_bus_tool_context', '_bound_dataset_tool_context', '_grid_facade'):
+                gateway.__dict__.pop(attr, None)
         self.environment_id = settings.data_environment
         self.data_sources=gateway.data_sources.describe() if hasattr(gateway,'data_sources') else []
         self.registry = ToolsetRegistry()
@@ -504,7 +527,7 @@ class ToolsetRuntime:
                      and (candidate.definition.tool_id==action.get('tool') or candidate.definition.name==action.get('tool'))]
             if len(matches)!=1:continue
             candidate=matches[0]
-            try:validator(candidate.definition.input_schema).validate(action.get('arguments',{}))
+            try:candidate.input_validator().validate(action.get('arguments',{}))
             except Exception:continue
             resolved.append({**action,'tool':candidate.definition.name})
         provenance['next_actions']=resolved;provenance['next_action_scope']='published'
@@ -529,7 +552,7 @@ class ToolsetRuntime:
         if rejected:
             raise ToolError(rejected)
         try:
-            validator(tool.definition.input_schema).validate(arguments)
+            tool.input_validator().validate(arguments)
         except ValidationError as exc:
             parts = [str(part).replace('~', '~0').replace('/', '~1') for part in exc.absolute_path]
             path = '/' + '/'.join(parts) if parts else '/'
@@ -554,8 +577,9 @@ class ToolsetRuntime:
                     response = await invoke(tool.handler, arguments)
                     record_business_status(observation, response)
             value = response_value(response)
-            if tool.definition.output_schema is not None and not (isinstance(response, CallToolResult) and response.isError):
-                validator(tool.definition.output_schema).validate(value)
+            output_validator = tool.output_validator()
+            if output_validator is not None and not (isinstance(response, CallToolResult) and response.isError):
+                output_validator.validate(value)
             return self._resolve_next_actions(tool,response)
         except ToolError:
             raise

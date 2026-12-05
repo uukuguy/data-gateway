@@ -391,7 +391,7 @@
     {
       "id": "align_grid_weather_with_metric",
       "name": "align_grid_weather_with_metric",
-      "description": "同一电网对象的气象与量测精确时间对齐。两个来源必须显式选择；最多24小时/1000气象记录。仅以气象观测时刻为轴，保留缺测和重复，不前向填充或插值；量测其它时刻仅计数。非空间插值、区域聚合或因果分析。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
+      "description": "按电网对象和气象观测时刻精确对齐气象与量测，显式指定两个来源。窗口最多24小时、1000条气象记录。保留缺测、重复和其它量测时刻的计数。 省略时间端点时使用来源最早记录和调用时刻，实际区间见 provenance.effective_time_bounds。",
       "input_schema": {
         "properties": {
           "metric_ref": {
@@ -541,7 +541,7 @@
       },
       "contract": {
         "name": "align_grid_weather_with_metric",
-        "description": "同一电网对象的气象与量测精确时间对齐。两个来源必须显式选择；最多24小时/1000气象记录。仅以气象观测时刻为轴，保留缺测和重复，不前向填充或插值；量测其它时刻仅计数。非空间插值、区域聚合或因果分析。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
+        "description": "按电网对象和气象观测时刻精确对齐气象与量测，显式指定两个来源。窗口最多24小时、1000条气象记录。保留缺测、重复和其它量测时刻的计数。 省略时间端点时使用来源最早记录和调用时刻，实际区间见 provenance.effective_time_bounds。",
         "input_schema": {
           "properties": {
             "metric_ref": {
@@ -993,7 +993,13 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "out_of_scope": [
+            "空间插值、区域聚合或因果分析",
+            "填充缺测或插值"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -1007,7 +1013,7 @@
     {
       "id": "find_weather_stations",
       "name": "find_weather_stations",
-      "description": "按准确名称、国网区域/grid引用或common_station引用分页发现气象站。关联依据源NEAR_STATION→统一厂站→电网，未关联站保留缺口；区域筛选只包含有明确关联的站。返回query_ref防混页、原始坐标，不按距离猜关联。站目录存在不表示站级观测已接入。",
+      "description": "按准确站名、电网区域或 common_station 引用分页发现气象站。返回原始坐标、关联缺口和续页 query_ref。区域筛选依据源 NEAR_STATION、统一厂站及电网关系。",
       "input_schema": {
         "properties": {
           "scope": {
@@ -1182,7 +1188,7 @@
       },
       "contract": {
         "name": "find_weather_stations",
-        "description": "按准确名称、国网区域/grid引用或common_station引用分页发现气象站。关联依据源NEAR_STATION→统一厂站→电网，未关联站保留缺口；区域筛选只包含有明确关联的站。返回query_ref防混页、原始坐标，不按距离猜关联。站目录存在不表示站级观测已接入。",
+        "description": "按准确站名、电网区域或 common_station 引用分页发现气象站。返回原始坐标、关联缺口和续页 query_ref。区域筛选依据源 NEAR_STATION、统一厂站及电网关系。",
         "input_schema": {
           "properties": {
             "scope": {
@@ -1657,7 +1663,15 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "search_aliases": ["气象站", "附近气象站", "weather station", "meteorological station"],
+          "out_of_scope": [
+            "按距离推断站点关联",
+            "电力变电站或厂站查询",
+            "按站目录推断观测覆盖"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -1671,7 +1685,7 @@
     {
       "id": "query_grid_weather",
       "name": "query_grid_weather",
-      "description": "查询电网对象直接关联的气象观测：温度、湿度、气压、雨量、风向、风速，保留源单位及空值。带时区的左闭右开窗口，最多31天。max_records 为 1..1000，默认 500。超过本次 max_records 时，错误会给出本次上限和 1000 的上限：可提高 max_records，或缩短窗口、收紧对象/来源。不要把减小 max_records 当成修正。不同来源分开返回。非气象站空间插值，不保证完整覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
+      "description": "读取电网关联的气温、湿度、气压、雨量、风向和风速，分来源返回源单位和空值。时间窗最多31天，max_records 为1至1000。超过预算可提高上限或缩短时间窗。 省略时间端点时使用来源最早记录和调用时刻，实际区间见 provenance.effective_time_bounds。",
       "input_schema": {
         "properties": {
           "object_ref": {
@@ -1830,7 +1844,7 @@
       },
       "contract": {
         "name": "query_grid_weather",
-        "description": "查询电网对象直接关联的气象观测：温度、湿度、气压、雨量、风向、风速，保留源单位及空值。带时区的左闭右开窗口，最多31天。max_records 为 1..1000，默认 500。超过本次 max_records 时，错误会给出本次上限和 1000 的上限：可提高 max_records，或缩短窗口、收紧对象/来源。不要把减小 max_records 当成修正。不同来源分开返回。非气象站空间插值，不保证完整覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
+        "description": "读取电网关联的气温、湿度、气压、雨量、风向和风速，分来源返回源单位和空值。时间窗最多31天，max_records 为1至1000。超过预算可提高上限或缩短时间窗。 省略时间端点时使用来源最早记录和调用时刻，实际区间见 provenance.effective_time_bounds。",
         "input_schema": {
           "properties": {
             "object_ref": {
@@ -2292,7 +2306,14 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "search_aliases": ["气象观测", "天气实测", "weather observations"],
+          "out_of_scope": [
+            "气象站空间插值",
+            "按部分观测推断完整覆盖"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -2306,7 +2327,7 @@
     {
       "id": "summarize_grid_weather_days",
       "name": "summarize_grid_weather_days",
-      "description": "按已发现的电网标识汇总气象日值：最高温、均温、雨量合计。一次 1..40 个电网，窗口最多 31 天。先用区域或对象工具取得电网标识，不要用 ID 前缀当省份。来源分开。空值和非数字不进入平均或合计，也不当作 0。不是空间插值或因果分析。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
+      "description": "按电网标识和来源汇总气象日值，包括最高温、均温和雨量合计。每次1至40个电网，窗口最多31天。统计使用有效数值。 省略时间端点时使用来源最早记录和调用时刻，实际区间见 provenance.effective_time_bounds。",
       "input_schema": {
         "properties": {
           "object_refs": {
@@ -2463,7 +2484,7 @@
       },
       "contract": {
         "name": "summarize_grid_weather_days",
-        "description": "按已发现的电网标识汇总气象日值：最高温、均温、雨量合计。一次 1..40 个电网，窗口最多 31 天。先用区域或对象工具取得电网标识，不要用 ID 前缀当省份。来源分开。空值和非数字不进入平均或合计，也不当作 0。不是空间插值或因果分析。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
+        "description": "按电网标识和来源汇总气象日值，包括最高温、均温和雨量合计。每次1至40个电网，窗口最多31天。统计使用有效数值。 省略时间端点时使用来源最早记录和调用时刻，实际区间见 provenance.effective_time_bounds。",
         "input_schema": {
           "properties": {
             "object_refs": {
@@ -2923,7 +2944,14 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "out_of_scope": [
+            "不用于电力变电站或厂站查询",
+            "不要用气象站 ID 前缀推断行政省份",
+            "空间插值或因果分析"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

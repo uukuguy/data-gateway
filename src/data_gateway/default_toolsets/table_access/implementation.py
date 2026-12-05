@@ -1,5 +1,6 @@
 """数据表发现与查询数据工具实现。"""
 from ..shared import (ANNOTATIONS, Result, anyio, bind_implementations, current_context, tool_definition)
+from ...toolset_runtime import as_result, response_value
 
 @tool_definition(annotations=ANNOTATIONS)
 async def discover_data_inventory() -> Result:
@@ -21,10 +22,48 @@ async def check_data_relation(left_table: str, left_field: str, right_table: str
     return await context.execute('check_data_relation', left_table=left_table, left_field=left_field, right_table=right_table, right_field=right_field, sample_rows=sample_rows)
 
 @tool_definition(annotations=ANNOTATIONS)
-async def describe_data_table(table: str) -> Result:
-    """获取带业务元数据的表/字段：中文定义、源说明、对象类别、精确字典与关系绑定、主键、已连接索引及可用前缀、映射与未知/歧义。index_use.usable_leading_prefixes 给出能用于等值或范围定位的列顺序；对索引列使用函数后不能用该索引。保留字段引用用于探索，不从名字猜单位，不跨年度套定义。"""
+async def describe_data_table(table: str, include_column_details: bool=False, columns: list[str] | None=None) -> Result:
+    """默认返回全列紧凑摘要 columns_digest，包含字段名、类型、主键、已知中文标签和关系引用。同模式引用相对 table_ref 解析。设置 include_column_details=true 可获取完整字段元数据、索引和约束，传 columns 可按列查看详情。"""
     context = current_context()
-    return await context.execute('describe_data_table', table=table)
+    response = await context.execute('describe_data_table', table=table)
+    packet = response_value(response)
+    if not isinstance(packet, dict) or not isinstance(packet.get('data'), dict):
+        return response
+    data = packet['data']
+    if not isinstance(data.get('columns'), list):
+        return response
+    if include_column_details or columns is not None:
+        if columns is not None:
+            data = {**data, 'columns': [c for c in data['columns'] if c.get('name') in columns]}
+        return as_result({**packet, 'data': data})
+    digest = []
+    for column in data['columns']:
+        definitions = column.get('business_definitions') or []
+        named = next((d for d in definitions if d.get('EFFECT_FLAG') == 'Y' and d.get('PROPERTY_NAME_CHN')), None)
+        named = named or next((d for d in definitions if d.get('PROPERTY_NAME_CHN')), {})
+        entry = {'name': column.get('name'), 'type': column.get('data_type') or '', 'pk': column.get('name') in (data.get('primary_key') or [])}
+        if named.get('PROPERTY_NAME_CHN'):
+            entry['label'] = named['PROPERTY_NAME_CHN']
+        links = column.get('declared_links') or []
+        if links and links[0].get('target_table') and links[0].get('target_key'):
+            entry['ref'] = links[0]['target_table'] + '.' + links[0]['target_key']
+        elif column.get('gateway_relations'):
+            relation = next((r for r in column['gateway_relations'] if r.get('target_object_types') == ['grid']), None)
+            targets = relation.get('target_tables') or [] if relation else []
+            if targets:
+                entry['ref'] = targets[0] + '.ID'
+        # References within the same schema are relative to table_ref.
+        schema, separator, _ = data.get('table_ref', table).rpartition('.')
+        if separator and 'ref' in entry:
+            entry['ref'] = entry['ref'].removeprefix(schema + '.')
+        digest.append(entry)
+    compact = {'table_ref': data.get('table_ref', table), 'columns_digest': digest}
+    if packet['status'] != 'ok' or packet.get('gaps'):
+        return as_result({**packet, 'data': compact})
+    provenance = packet.get('provenance', {})
+    keys = ('request_id', 'source_instance', 'metadata_snapshot')
+    return as_result({**packet, 'data': compact, 'calculation': None,
+                      'provenance': {key: provenance[key] for key in keys if key in provenance}})
 
 @tool_definition(annotations=ANNOTATIONS)
 async def describe_source_table(table: str) -> Result:
@@ -54,7 +93,21 @@ async def profile_data_table(table: str, columns: list[str], filters: dict | Non
 async def query_source_records(table: str, columns: list[str] | None=None, filters: dict | None=None, query: str='', order_by: list[str] | None=None, limit: int=20, offset: int=0) -> Result:
     """读取已发现数据库表的原始业务记录。columns、filters、order_by 的字段名取自该物理表 describe_source_table 或 describe_data_table 的 columns[].name；一次搜索不完整时不是全量名单。order_by 只接受这些原字段名并按升序排列，不接受前导“-”，也不表示倒序。filters值为标量/NULL或{op:eq|ne|gt|gte|lt|lte|range,value:标量或range的[start,end]}，全部参数绑定。精确小数保留字符串；query为字面子串。按主键稳定分页；无唯一键时明确限制。total默认不扫描整表，通过next_offset继续；不接受任意SQL。写错的表名、字段名或参数不会被改写后执行。未声明的顶层参数名在执行前拒绝，不丢弃后继续。"""
     context = current_context()
-    return await context.execute('query_source_records', table=table, columns=columns, filters=filters, query=query, order_by=order_by, limit=limit, offset=offset)
+    arguments = dict(table=table, columns=columns, filters=filters, query=query,
+                     order_by=order_by, limit=limit, offset=offset)
+    response = await context.execute('query_source_records', **arguments)
+    packet = response_value(response) or {}
+    data = packet.get('data')
+    if not isinstance(data, dict) or data.get('stable_ordering') is not True:
+        return response
+    next_offset = data.get('next_offset')
+    if packet.get('status') not in {'ok', 'partial'} or type(next_offset) is not int or next_offset <= offset:
+        return response
+    continuation = {**arguments, 'offset': next_offset}
+    if not query:
+        continuation.pop('query')
+    return as_result({**packet, 'data': {**data, 'next_page': {
+        'tool': 'query_source_records', 'arguments': continuation}}})
 
 @tool_definition(annotations=ANNOTATIONS)
 async def search_data_catalog(query: str='', limit: int=20, offset: int=0, readable_only: bool=False) -> Result:

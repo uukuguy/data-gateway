@@ -189,9 +189,11 @@ class ExternalMCPProvider(StrictModel):
         module, separator, name = self.adapter.partition(':')
         if not separator or not module or not name or name.startswith('_') or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.]*', module):
             raise ValueError('external_mcp adapter must be module:function')
+        from .connection_secrets import validate_credential_variable
         for header, variable in self.headers_env.items():
-            if not re.fullmatch(r'[A-Za-z0-9-]{1,64}', header) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', variable):
+            if not re.fullmatch(r'[A-Za-z0-9-]{1,64}', header):
                 raise ValueError('external_mcp credential must name a header and an environment variable')
+            validate_credential_variable(variable)
         return self
 
 

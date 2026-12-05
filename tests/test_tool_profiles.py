@@ -56,7 +56,8 @@ class ToolProfileTests(unittest.TestCase):
 
     def test_enabled_bus_publishes_without_database_backend(self):
         with tempfile.TemporaryDirectory() as d:
-            gateway=self.gateway(Path(d),measurement={'mode':'dubbo_diagnostic'})
+            gateway=self.gateway(Path(d),measurement={'mode':'dubbo_diagnostic'},
+                tool_selection={'toolsets':{'epri_test_measurements':True}})
             names=self.names(gateway)
             self.assertIn('discover_measurement_services',names)
             self.assertIn('query_measurement_history',names)

@@ -43,6 +43,20 @@ class ProgressiveTests(unittest.TestCase):
         self.assertEqual(Snapshot(snap.service,{'instance_id':'test'},'view').revision,before)
         self.assertNotEqual(Snapshot(snap.service,{'instance_id':'other'},'view').revision,before)
 
+    def test_summary_is_stable_across_pages_and_revision_tracks_views(self):
+        snap, tool = self.snapshot()
+        second = deepcopy(tool); second.definition.name = 'other'; second.definition.tool_id = 'other'
+        snap.service.runtime.tools['other'] = second; snap.service.runtime.published.add('other')
+        summary = {'version': 'verified-view-summary/1', 'total_verified': 1, 'coverage_by_entity': [{'entity_type': 'substation', 'count': 1}]}
+        first = Snapshot(snap.service, {'instance_id': 'test'}, 'view', summary, 'view-v1')
+        page = first.catalog({'view': 'tools', 'limit': 1})
+        next_page = first.catalog({'view': 'tools', 'limit': 1, 'cursor': page['next_cursor'], 'publication_revision': first.revision})
+        self.assertEqual(page['verified_view_summary'], next_page['verified_view_summary'])
+        changed = Snapshot(snap.service, {'instance_id': 'test'}, 'view', summary, 'view-v2')
+        self.assertNotEqual(first.revision, changed.revision)
+        with self.assertRaises(ProtocolError):
+            changed.catalog({'view': 'tools', 'cursor': page['next_cursor'], 'publication_revision': first.revision})
+
     def test_dispatch_guard_and_request_codec(self):
         snap,tool=self.snapshot();row=snap.catalog({'view':'tools'})['items'][0]
         meta={'version':'1','access_view_id':'view','expected_publication_revision':snap.revision,'expected_tool_contract_revision':row['tool_contract_revision']}
@@ -93,7 +107,7 @@ class ProgressiveSDKTests(unittest.IsolatedAsyncioTestCase):
             async with stdio_client(params) as (r,w):
                 async with Counted(r,w) as session:
                     session.methods=[];initialized=await session.initialize();client=ProgressiveClient(session,initialized)
-                    listing=await client.catalog(view='tools');entry=next(t for t in listing['items'] if t['name']=='check_gateway_contract')
+                    listing=await client.catalog(view='tools');self.assertEqual(listing['verified_view_summary']['total_verified'], 0);entry=next(t for t in listing['items'] if t['name']=='check_gateway_contract')
                     response=await client.call(entry,{})
                     self.assertFalse(response.isError);self.assertNotIn('tools/list',session.methods)
                     self.assertEqual(session.methods.count('tools/call'),1)

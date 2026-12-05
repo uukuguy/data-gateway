@@ -385,7 +385,7 @@ class ParameterAssistant {
   this.show('选择字段','<p>正在读取字段业务定义…</p>');
   try {
    if(!table)throw Error('请先从语义目录选择相应数据表。');
-   const data=await this.fetch('describe_data_table',{table});
+   const data=await this.fetch('describe_data_table',{table,include_column_details:true});
    const multiple=['columns','order_by'].includes(key),selected=new Set(Array.isArray(args[key])?args[key]:args[key]?[args[key]]:[]);
    this.show('选择字段',`<p class="picker-note">${escape(this.hooks.businessName(data))} · ${escape(table)}</p><div class="field-choices">${data.columns.map((c,i)=>`<label><input type="${multiple?'checkbox':'radio'}" name="field-choice" data-field-name="${escape(c.name)}" value="${i}" ${selected.has(c.name)?'checked':''}> <strong>${escape(this.fieldLabel(c))}</strong><code>${escape(c.name)} · ${escape(c.data_type)}</code></label>`).join('')}</div><button id="fields-apply" class="primary">使用所选字段</button>`);
    document.getElementById('fields-apply').onclick=()=>{const chosen=[...document.querySelectorAll('[name="field-choice"]:checked')].map(e=>data.columns[Number(e.value)]);if(!chosen.length)return this.error(Error('请至少选择一个字段。'));this.choose(key,multiple?chosen.map(c=>c.name):chosen[0].name,chosen.map(c=>this.fieldLabel(c)).join('、'))};
@@ -396,7 +396,7 @@ class ParameterAssistant {
  async buildQuery(table) {
   this.show('构建查询','<p>正在读取字段…</p>');
   try {
-   const data=await this.fetch('describe_data_table',{table:table.table_ref});
+   const data=await this.fetch('describe_data_table',{table:table.table_ref,include_column_details:true});
    this.show('构建查询',`<p class="picker-note">${escape(this.hooks.businessName(table))}。先选择字段和条件，提交后建议先预检。连接和聚合可在完整JSON中扩展。</p><div class="field-choices">${data.columns.map((c,i)=>`<label><input type="checkbox" name="query-column" data-field-name="${escape(c.name)}" value="${i}" ${['ID','NAME'].includes(c.name)?'checked':''}> ${escape(this.fieldLabel(c))}<code>${escape(c.name)}</code></label>`).join('')}</div><h3>筛选条件（可选）</h3><div id="builder-filters"></div><button id="builder-add-filter">添加条件</button><label for="builder-limit">最多返回条数</label><input id="builder-limit" type="number" min="1" max="1000" value="20"><p class="field-help">全部条件按“并且”组合；不填条件时仍受返回条数和执行超时限制。</p><button id="builder-apply" class="primary">使用查询定义</button>`);
    this.conditionRows(data.columns);
    document.getElementById('builder-apply').onclick=()=>{
@@ -430,7 +430,7 @@ class ParameterAssistant {
   this.show('构建筛选条件','<p>正在读取字段…</p>');
   try {
    const table=this.read(false).table;if(!table)throw Error('请先选择数据表。');
-   const data=await this.fetch('describe_data_table',{table});
+   const data=await this.fetch('describe_data_table',{table,include_column_details:true});
    this.show('构建筛选条件','<p class="picker-note">条件全部按“并且”组合；每个字段在该单表接口中只设一个条件。</p><div id="builder-filters"></div><button id="builder-add-filter">添加条件</button><button id="filters-apply" class="primary">使用这些条件</button>');this.conditionRows(data.columns);
    document.getElementById('filters-apply').onclick=()=>{try{const filters={};for(const c of this.readConditions(data.columns,false)){if(c.field in filters)throw Error('同一字段不能重复，复杂范围请用完整JSON。');filters[c.field]={op:c.op,value:c.value};}this.choose('filters',filters,`${Object.keys(filters).length} 个条件`)}catch(e){this.error(e)}};
   }catch(e){this.error(e)}

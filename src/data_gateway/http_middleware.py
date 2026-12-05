@@ -1,0 +1,78 @@
+"""HTTP Bearer authentication middleware with stat-cached access grant loading."""
+import hmac
+import os
+
+from starlette.responses import JSONResponse
+
+from .provider_access import access_scope, load_grants, parse_grants
+
+
+class BearerMiddleware:
+    def __init__(self, app, token, management_token=None, *, grants=None):
+        self.app, self.token, self.management_token = app, token, management_token
+        self.grant_path = os.getenv('DATA_GATEWAY_ACCESS_FILE') if grants is None else None
+        self._grant_stat = None
+        self._grant_cache = None
+        if grants is not None:
+            self.grants = parse_grants(grants)
+        else:
+            self.grants = self._load_and_cache_grants()
+        if token in self.grants or management_token in self.grants:
+            raise ValueError('Scoped tokens must differ from instance and management tokens')
+
+    def _load_and_cache_grants(self):
+        grants = load_grants(self.grant_path)
+        if self.grant_path:
+            stat = os.stat(self.grant_path)
+            self._grant_stat = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+            self._grant_cache = grants
+        return grants
+
+    def _current_grants(self):
+        if not self.grant_path:
+            return self.grants
+        try:
+            stat = os.stat(self.grant_path)
+            stat_key = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+            if self._grant_stat == stat_key and self._grant_cache is not None:
+                return self._grant_cache
+            grants = load_grants(self.grant_path)
+            if self.token in grants or self.management_token in grants:
+                raise ValueError('Access grant conflicts with an instance credential')
+            self._grant_stat = stat_key
+            self._grant_cache = grants
+            self.grants = grants
+            return grants
+        except (OSError, ValueError):
+            self._grant_stat = None
+            self._grant_cache = None
+            raise
+
+    async def __call__(self, scope, receive, send):
+        grant = None
+        grants = self.grants
+        if self.grant_path and scope['type'] == 'http' and scope['path'] != '/health':
+            try:
+                grants = self._current_grants()
+            except (OSError, ValueError):
+                await JSONResponse({'error': 'access_configuration_unavailable'}, 503)(scope, receive, send)
+                return
+        if scope['type'] == 'http' and scope['path'].startswith('/admin/'):
+            if not self.management_token:
+                await JSONResponse({'error': 'Management access is not configured'}, 403)(scope, receive, send)
+                return
+            supplied = dict(scope.get('headers', [])).get(b'authorization', b'')
+            if not hmac.compare_digest(supplied, ('Bearer ' + self.management_token).encode()):
+                await JSONResponse({'error': 'unauthorized'}, 401)(scope, receive, send)
+                return
+        elif scope['type'] == 'http' and scope['path'] != '/health' and (self.token or grants or self.grant_path):
+            supplied = dict(scope.get('headers', [])).get(b'authorization', b'')
+            if not (self.token and hmac.compare_digest(supplied, ('Bearer ' + self.token).encode())):
+                for credential, candidate in grants.items():
+                    if hmac.compare_digest(supplied, ('Bearer ' + credential).encode()):
+                        grant = candidate
+                if grant is None:
+                    await JSONResponse({'error': 'unauthorized'}, 401)(scope, receive, send)
+                    return
+        with access_scope(grant):
+            await self.app(scope, receive, send)

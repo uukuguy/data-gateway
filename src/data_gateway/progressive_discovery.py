@@ -71,7 +71,7 @@ INPUTS = {
 
 
 class Snapshot:
-    def __init__(self, service, identity, access_view_id):
+    def __init__(self, service, identity, access_view_id, verified_view_summary=None, views_revision=None):
         self.service = service
         self.identity = deepcopy(identity)
         self.access_view_id = access_view_id
@@ -88,6 +88,8 @@ class Snapshot:
                 tool = service.platform[name]
                 identity_fields = {'name': name, 'id': name, 'provider_id': None, 'registration_id': None, 'toolset_id': None}
                 summary = {'semantics': {'purpose': tool.description}, 'unknown_fields': [], 'truncated_fields': []}
+                declared = (getattr(tool, "meta", None) or {}).get("data-gateway/capability", {})
+                summary["semantics"].update(deepcopy(declared.get("semantics", {})))
                 summary['summary_revision'] = fingerprint(summary)
                 annotations = tool.annotations
                 binding = {'kind': 'platform'}
@@ -108,9 +110,10 @@ class Snapshot:
                                  'output_schema_state': 'declared' if full.get('output_schema') is not None else 'absent',
                                  'section_fingerprints': hashes}
             self.bodies[key] = bodies
-        from .registered_contracts import published_runtime_rules
         self.providers = service.tool_levels(sorted(service.runtime.published))['providers']
-        self.revision = fingerprint({'providers': self.providers, 'gateway_rules': published_runtime_rules(), 'instance': self.identity, 'access_view_id': access_view_id, 'entries': self.entries})
+        self.gateway_rules = service.runtime_rules()
+        self.verified_view_summary = deepcopy(verified_view_summary or {"total_verified": 0})
+        self.revision = fingerprint({'verified_view_summary': self.verified_view_summary, 'views_revision': views_revision, 'providers': self.providers, 'gateway_rules': self.gateway_rules, 'instance': self.identity, 'access_view_id': access_view_id, 'entries': self.entries})
 
     def envelope(self, **fields):
         return {'protocol_version': '1', 'status': 'ok', 'publication_revision': self.revision,
@@ -164,7 +167,8 @@ class Snapshot:
         selected = items[offset:offset + limit]
         while True:
             end = offset + len(selected)
-            response = self.envelope(providers=deepcopy(self.providers), view=view, items=deepcopy(selected), total=len(items), truncated=end < len(items),
+            response = self.envelope(providers=deepcopy(self.providers), verified_view_summary=deepcopy(self.verified_view_summary),
+                                     **({'slice_views': self.gateway_rules['slice_views']} if 'slice_views' in self.gateway_rules else {}), view=view, items=deepcopy(selected), total=len(items), truncated=end < len(items),
                                      next_cursor=encode_request({**signature, 'offset': end}) if end < len(items) else None,
                                      source_reachability='unknown')
             if len(canonical(response)) <= LIMITS['catalog_bytes']:

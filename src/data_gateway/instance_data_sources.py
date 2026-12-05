@@ -98,9 +98,9 @@ class InstanceDataSources:
         self._binding_generation=None
         self._source_access_generation=None
 
-    def attach_binding_store(self,state_dir,repo_root):
+    def attach_binding_store(self,state_dir,repo_root,*,dameng_config_path=None):
         from grid_database.binding import BindingStore
-        self.binding_store=BindingStore(state_dir,repo_root)
+        self.binding_store=BindingStore(state_dir,repo_root,dameng_config_path=dameng_config_path)
         return self.binding_store
 
     def primary(self):

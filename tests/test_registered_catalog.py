@@ -25,7 +25,9 @@ class CatalogTests(unittest.TestCase):
         tmp_path = self.root
         profile = publication(gateway(tmp_path))
         members = [name for group in profile['toolsets'] for name in group['tools']]
-        assert len(members) == len(set(members)) == 76
+        expected_members = ALL_TOOLS - set(profile['platform_tools'])
+        assert len(members) == len(set(members)) == len(expected_members)
+        assert len(members) >= 76
         assert 'query_measurement_batch' in members
         assert (set(members) | set(profile['platform_tools'])) == ALL_TOOLS
         assert 'list_source_tables' not in members
@@ -60,7 +62,8 @@ class CatalogTests(unittest.TestCase):
         tmp_path = self.root
         server = create_server(gateway(tmp_path, tool_selection={'tools': {'query_grid_weather': False}}))
         registry = server.data_tool_registry
-        assert len(registry.tools) == 76
+        expected_members = ALL_TOOLS - set(server.toolset_runtime.catalog()['platform_tools'])
+        assert len(registry.tools) == len(expected_members)
         assert registry.names['query_grid_weather'] == 'query_grid_weather'
         tool = registry.tools['query_grid_weather']
         assert tool.input_schema['properties']

@@ -5,6 +5,7 @@ A reconnect does not accept a result from the broken session.
 """
 import asyncio
 import contextvars
+import os
 import time
 from datetime import timedelta
 
@@ -43,16 +44,23 @@ class _Call:
 
 
 class _Lane:
-    def __init__(self, url, headers, timeout):
+    def __init__(self, url, headers, timeout, *, catalog_ttl=0.0):
         self._url = url
         self._headers = headers
         self._timeout = timeout
+        self._catalog_ttl = catalog_ttl
+        self._catalog_cache = None
+        self._catalog_at = 0.0
+        self.last_used = time.monotonic()
+        self._inflight = 0
         self._send, self._receive = anyio.create_memory_object_stream(8)
         # A fresh context keeps this worker out of the caller's AnyIO cancel scope.
         self._task = asyncio.get_running_loop().create_task(self._serve(), context=contextvars.Context())
 
     async def request(self, item, native_name, arguments, trace):
         from .diagnostics import capture_caller
+        self.last_used = time.monotonic()
+        self._inflight += 1
         caller_trace, caller_sink = capture_caller()
         call = _Call(item, native_name, arguments, trace, caller_trace, caller_sink)
         call.deadline = min(time.monotonic() + self._timeout, anyio.current_effective_deadline())
@@ -62,6 +70,9 @@ class _Lane:
         except BaseException:
             call.cancelled = True
             raise
+        finally:
+            self._inflight -= 1
+            self.last_used = time.monotonic()
         if call.error is not None:
             # The worker's frames stay live. Delivering them lets a caller that
             # clears traceback frames close this coroutine on the wrong task.
@@ -94,6 +105,8 @@ class _Lane:
 
         async def drop():
             nonlocal owner_cm, owner
+            self._catalog_cache = None
+            self._catalog_at = 0.0
             closing = owner_cm
             owner_cm = None
             owner = None
@@ -124,7 +137,7 @@ class _Lane:
                         if call.cancelled or time.monotonic() >= call.deadline:
                             raise ToolError("MCP request expired before execution")
                         with use_trace(call.caller_trace, call.caller_sink):
-                            call.result = await _invoke(owner, call, self._timeout)
+                            call.result = await _invoke(owner, call, self._timeout, lane=self)
                         break
                     except ToolError as exc:
                         call.error = exc
@@ -153,29 +166,37 @@ class _Lane:
             await drop()
 
 
-async def _invoke(owner, call, timeout):
-    cursor = None
-    seen = set()
+async def _invoke(owner, call, timeout, *, lane=None):
+    now = time.monotonic()
     selected = None
-    count = 0
-    for _ in range(32):
-        page = await owner.session.list_tools(cursor=cursor)
-        count += len(page.tools)
-        if count > 2048:
-            raise ToolError('Upstream tool catalog exceeds limit')
-        for tool in page.tools:
-            if tool.name == call.native_name:
-                if selected is not None:
-                    raise ToolError('Duplicate native MCP tool')
-                selected = tool
-        cursor = page.nextCursor
-        if not cursor:
-            break
-        if cursor in seen:
-            raise ToolError('Repeated upstream discovery cursor')
-        seen.add(cursor)
+    if lane is not None and lane._catalog_ttl > 0 and lane._catalog_cache is not None and now - lane._catalog_at < lane._catalog_ttl:
+        selected = lane._catalog_cache.get(call.native_name)
     else:
-        raise ToolError('Upstream discovery page limit exceeded')
+        cursor = None
+        seen = set()
+        catalog = {}
+        count = 0
+        for _ in range(32):
+            page = await owner.session.list_tools(cursor=cursor)
+            count += len(page.tools)
+            if count > 2048:
+                raise ToolError('Upstream tool catalog exceeds limit')
+            for tool in page.tools:
+                if tool.name in catalog:
+                    raise ToolError('Duplicate native MCP tool')
+                catalog[tool.name] = tool
+            cursor = page.nextCursor
+            if not cursor:
+                break
+            if cursor in seen:
+                raise ToolError('Repeated upstream discovery cursor')
+            seen.add(cursor)
+        else:
+            raise ToolError('Upstream discovery page limit exceeded')
+        if lane is not None and lane._catalog_ttl > 0:
+            lane._catalog_cache = catalog
+            lane._catalog_at = now
+        selected = catalog.get(call.native_name)
     if selected is None:
         raise ToolError('Registered native MCP tool no longer exists')
     from .mcp_adaptation import matches_native, adapt_result
@@ -192,17 +213,47 @@ async def _invoke(owner, call, timeout):
         return adapt_result(response, call.item)
 
 
+def _configured_catalog_ttl():
+    raw = os.getenv('DATA_GATEWAY_UPSTREAM_CATALOG_CACHE_SECONDS', '0')
+    try:
+        value = float(raw)
+        return value if value > 0 else 0.0
+    except ValueError:
+        return 0.0
+
+
 class MCPSessionPool:
-    def __init__(self):
+    def __init__(self, *, max_lanes=64, idle_ttl=600.0):
         self._lanes = {}
         self._guard = anyio.Lock()
+        self.max_lanes = max(1, max_lanes)
+        self.idle_ttl = max(0.0, idle_ttl)
 
     async def invoke(self, url, headers, timeout, item, native_name, arguments, trace):
         key = (url, tuple(sorted(headers.items())), timeout)
+        evicted = []
+        now = time.monotonic()
         async with self._guard:
+            for existing_key, existing_lane in list(self._lanes.items()):
+                if existing_lane._task.done():
+                    evicted.append(self._lanes.pop(existing_key))
+                elif existing_key != key and existing_lane._inflight == 0 and self.idle_ttl > 0 and now - existing_lane.last_used > self.idle_ttl:
+                    evicted.append(self._lanes.pop(existing_key))
             lane = self._lanes.get(key)
             if lane is None or lane._task.done():
-                lane = _Lane(url, dict(headers), timeout)
+                while len(self._lanes) >= self.max_lanes:
+                    idle_candidates = [(k, candidate) for k, candidate in self._lanes.items() if candidate._inflight == 0]
+                    if not idle_candidates:
+                        raise ToolError("Upstream MCP session pool is at capacity")
+                    oldest_key, _ = min(idle_candidates, key=lambda pair: pair[1].last_used)
+                    evicted.append(self._lanes.pop(oldest_key))
+            for dead in evicted:
+                try:
+                    await dead.close()
+                except Exception:
+                    pass
+            if lane is None or lane._task.done():
+                lane = _Lane(url, dict(headers), timeout, catalog_ttl=_configured_catalog_ttl())
                 self._lanes[key] = lane
         return await lane.request(item, native_name, arguments, trace)
 

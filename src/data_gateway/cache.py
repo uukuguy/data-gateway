@@ -23,6 +23,7 @@ class ResultCache:
         self.bytes = 0
         self.lock = threading.Lock()
         self._clock_mark = None
+        self._initialized_paths = set()
 
     def effective_now(self):
         """Monotonic high-water mark. A backward civil clock does not shrink cache age."""
@@ -56,24 +57,35 @@ class ResultCache:
         return 'sqlite' if self.path is not None else 'memory'
 
     @contextmanager
-    def _database(self):
+    def _database(self, *, write=True):
+        key = str(self.path)
+        needs_init = key not in self._initialized_paths or not self.path.is_file()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path, timeout=5)) as connection:
-            connection.execute('PRAGMA auto_vacuum=FULL')
-            connection.execute('PRAGMA journal_mode=WAL')
-            connection.execute('''CREATE TABLE IF NOT EXISTS results (
-                key TEXT PRIMARY KEY, created REAL NOT NULL, ttl REAL,
-                accessed INTEGER NOT NULL, size INTEGER NOT NULL, payload TEXT NOT NULL)''')
-            with connection:
-                connection.execute('BEGIN IMMEDIATE')
+            if needs_init:
+                connection.execute('PRAGMA auto_vacuum=FULL')
+                connection.execute('PRAGMA journal_mode=WAL')
+                connection.execute('''CREATE TABLE IF NOT EXISTS results (
+                    key TEXT PRIMARY KEY, created REAL NOT NULL, ttl REAL,
+                    accessed INTEGER NOT NULL, size INTEGER NOT NULL, payload TEXT NOT NULL)''')
+                self._initialized_paths.add(key)
+            if write:
+                with connection:
+                    connection.execute('BEGIN IMMEDIATE')
+                    yield connection
+            else:
                 yield connection
 
     def _fallback(self, error):
         LOG.warning('Persistent statistics cache unavailable (%s); using bounded memory cache', type(error).__name__)
+        if self.path is not None:
+            self._initialized_paths.discard(str(self.path))
         self.path = None
 
     @staticmethod
     def _trim_database(db, now, entries, max_bytes):
+        entries = max(0, entries)
+        max_bytes = max(0, max_bytes)
         db.execute('DELETE FROM results WHERE ttl IS NOT NULL AND created + ttl <= ?', (now,))
         while True:
             count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(size),0) FROM results').fetchone()
@@ -96,11 +108,13 @@ class ResultCache:
             self.bytes -= entry[3]
 
     def _read(self, key, entries, max_bytes):
-        now = time.time()
+        now = self.effective_now()
         if self.path is not None:
             try:
                 with self._database() as db:
                     self._trim_database(db, now, entries, max_bytes)
+                    if entries <= 0:
+                        return None
                     row = db.execute('SELECT created, ttl, payload FROM results WHERE key=?', (key,)).fetchone()
                     if row:
                         with span('cache.decode'):
@@ -113,8 +127,10 @@ class ResultCache:
         for candidate, entry in list(self.entries.items()):
             if entry[1] is not None and now - entry[0] >= entry[1]:
                 self._remove(candidate)
-        while len(self.entries) > entries or self.bytes > max_bytes:
+        while len(self.entries) > max(0, entries) or self.bytes > max(0, max_bytes):
             self._remove(next(iter(self.entries)))
+        if entries <= 0:
+            return None
         cached = self.entries.get(key)
         if cached:
             self.entries.move_to_end(key)
@@ -137,9 +153,9 @@ class ResultCache:
         with span('cache.encode'):
             payload = json.dumps(value, ensure_ascii=False, allow_nan=False)
         size = len(payload.encode('utf-8'))
-        if (ttl is not None and ttl <= 0) or size > max_bytes:
+        if entries <= 0 or (ttl is not None and ttl <= 0) or size > max_bytes:
             return False
-        now = time.time()
+        now = self.effective_now()
         if self.path is not None:
             try:
                 with self._database() as db:
@@ -161,7 +177,7 @@ class ResultCache:
         with self.lock:
             if self.path is not None:
                 try:
-                    with self._database() as db:
+                    with self._database(write=False) as db:
                         count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(size),0) FROM results').fetchone()
                     return {'storage': 'sqlite', 'entries': count, 'bytes': size}
                 except (OSError, sqlite3.Error) as error:

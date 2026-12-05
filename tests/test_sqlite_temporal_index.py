@@ -15,7 +15,7 @@ class TemporalIndexTests(unittest.TestCase):
             c.executescript('CREATE TABLE readings(TIME DATETIME,ID TEXT,VALUE TEXT,PRIMARY KEY(TIME,ID));')
             c.executemany('INSERT INTO readings VALUES(?,?,?)',[
                 ('2025-06-01 00:00:00','a','1'),('2025-06-01T00:00:00.500000','a','2'),
-                ('2025-06-01T08:00:01+08:00','a','3'),('2025-06-02 00:00:00','a','4')])
+                ('2025-05-31T16:00:01Z','a','3'),('2025-06-02 00:00:00','a','4')])
         self.backend=DatabaseBackend(SQLiteDriver(self.path),schemas=['main'])
 
     def query(self, accelerated):

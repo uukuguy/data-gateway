@@ -23,7 +23,7 @@ async def discover_region_scopes() -> Result:
 
 @tool_definition(annotations=ANNOTATIONS)
 async def find_business_objects(object_type: Literal['grid', 'substation', 'plant', 'line', 'transformer', 'winding', 'busbar', 'generator', 'load', 'section', 'connection', 'storage_unit', 'line_end', 'weather_station', 'common_station', 'feeder', 'distribution_breaker', 'distribution_transformer'], name: str | None=None, object_id: str | None=None, limit: int=20, offset: int=0, query: str='') -> Result:
-    """按业务类别及准确名称/编码检索对象；不传条件则分页浏览。省、地市和其它电网对象名调用本工具获得 object_ref；这些名称不是 resolve_region_scope 的 scope。name是精确匹配；query按源字段字面子串搜索候选。重复名称或关键词匹配不自动选择。将返回的完整object_ref传给get_business_object，无需物理表名；不推断区域归属或量测可用性。"""
+    """检索变电站、厂站、站点和电网对象（station、substation、province）。按省份或省网名称查候选对象，返回 object_ref。name 精确匹配，query 按源字段子串检索，重复名称返回候选。可分页浏览。"""
     context = current_context()
     return await context.execute('find_business_objects', object_type=object_type, name=name, object_id=object_id, limit=limit, offset=offset, query=query)
 

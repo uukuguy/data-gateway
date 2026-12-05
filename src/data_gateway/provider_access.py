@@ -13,6 +13,8 @@ from .platform_contracts import concepts as platform_concepts
 class ProviderGrant:
     providers: frozenset[str]
     mcp_services: frozenset[str] = frozenset()
+    investigation_subject: str | None = None
+    debug_source_read: bool = False
 
     def allows(self, tool):
         return (tool.provider_metadata or {}).get('provider_id') in self.providers
@@ -39,7 +41,7 @@ def parse_grants(document):
         raise ValueError('Provider access configuration must be an object')
     grants = {}
     for token, entry in document.items():
-        if not isinstance(token, str) or not token.strip() or not isinstance(entry, dict) or not set(entry) <= {'providers','mcp_services'} or not entry:
+        if not isinstance(token, str) or not token.strip() or not isinstance(entry, dict) or not set(entry) <= {'providers','mcp_services','investigation_subject','debug_source_read'} or not entry:
             raise ValueError('Each access token requires explicit providers and/or mcp_services lists')
         providers = entry.get('providers', [])
         services = entry.get('mcp_services', [])
@@ -47,7 +49,15 @@ def parse_grants(document):
             raise ValueError('MCP service grants require explicit IDs')
         if not isinstance(providers, list) or (not providers and not services) or any(not isinstance(p, str) or not p.strip() or p == '*' for p in providers):
             raise ValueError('Provider grants require explicit nonempty provider IDs')
-        grants[token] = ProviderGrant(frozenset(providers),frozenset(services))
+        source_read = entry.get("debug_source_read", False)
+        if type(source_read) is not bool:
+            raise ValueError("Debug source grant must be boolean")
+        subject = entry.get("investigation_subject")
+        if "investigation_subject" in entry:
+            from .diagnostics import identifier
+            if not providers or identifier(subject) is None:
+                raise ValueError("Investigation grants require a subject and explicit providers")
+        grants[token] = ProviderGrant(frozenset(providers),frozenset(services),subject,source_read)
     return grants
 
 

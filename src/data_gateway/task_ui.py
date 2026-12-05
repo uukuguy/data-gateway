@@ -1,8 +1,10 @@
 """Local task and manual MCP validation UI; credentials stay on the server."""
 import asyncio
 from contextlib import asynccontextmanager
-import io
 import hashlib
+import hmac
+import io
+import ipaddress
 import json
 import logging
 import os
@@ -48,6 +50,18 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
     presets_dir.mkdir(parents=True, exist_ok=True)
     tasks = {}
     active_manual = set()
+
+    def _is_local_request(request):
+        peer = request.client.host if request.client else ''
+        if peer == 'testclient':
+            return True
+        try:
+            return ipaddress.ip_address(peer).is_loopback
+        except ValueError:
+            return False
+
+    def _remote_management_enabled():
+        return os.getenv('DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT') == '1'
 
     @asynccontextmanager
     async def lifespan(app):
@@ -118,7 +132,7 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         key = (str(state_dir), str(repo_root))
         store = binding_stores.get(key)
         if store is None:
-            store = BindingStore(state_dir, repo_root)
+            store = BindingStore(state_dir, repo_root, dameng_config_path=gateway_config)
             binding_stores[key] = store
         return store
 
@@ -153,6 +167,8 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
             return JSONResponse({'reason': exc.reason, 'message': exc.message, 'active': None}, status_code=409)
         if request.method == 'GET':
             return JSONResponse({'active': store.active(), 'bindings': [public_binding(store._record(name)) for name in BINDING_NAMES]})
+        if not _is_local_request(request) and not _remote_management_enabled():
+            return JSONResponse({'error': '数据库绑定切换默认仅允许本机访问；远程部署需显式启用受保护的管理入口'}, 403)
         try:
             data = await request.json()
         except ValueError:
@@ -418,10 +434,8 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         if not mcp_url:return JSONResponse({'error':'需要运行中的HTTP网关'},400)
         payload=await request.json()
         if not isinstance(payload,dict):return JSONResponse({'error':'请求须为JSON对象'},400)
-        import ipaddress
-        try:local=ipaddress.ip_address(request.client.host if request.client else '').is_loopback
-        except ValueError:local=False
-        if not local and payload.get('action')!='list' and os.getenv('DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT')=='0':
+        local = _is_local_request(request)
+        if not local and payload.get('action')!='list' and not _remote_management_enabled():
             return JSONResponse({'error':'当前实例未允许远程管理'},403)
         token=os.getenv('DATA_GATEWAY_MANAGEMENT_TOKEN')
         if not token:return JSONResponse({'error':'工作台未配置独立管理凭据'},403)
@@ -434,10 +448,7 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
     async def manage_toolsets(request):
         if not mcp_url:
             return JSONResponse({'error':'Registration requires a running HTTP gateway'},400)
-        import ipaddress
-        peer=request.client.host if request.client else ''
-        try:local=ipaddress.ip_address(peer).is_loopback
-        except ValueError:local=False
+        local = _is_local_request(request)
         payload=await request.json()
         origin=request.headers.get('origin')
         if origin and urlsplit(origin).netloc != request.headers.get('host'):
@@ -450,8 +461,8 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
             and allowed_fields is not None and set(payload)<=allowed_fields
             and bool(payload.get('connection_id') if payload.get('action')=='refresh_mcp' else payload.get('ticket')))
         # The workbench page is the management UI, and a published port is not a loopback peer.
-        # Set DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=0 to keep mutations on loopback only.
-        if not local and not remote_cache_allowed and not remote_refresh_allowed and payload.get('action') not in {'catalog', 'aggregate_status'} and os.getenv('DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT')=='0':
+        # Set DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=1 to explicitly allow remote management mutations.
+        if not local and not remote_cache_allowed and not remote_refresh_allowed and payload.get('action') not in {'catalog', 'aggregate_status'} and not _remote_management_enabled():
             return JSONResponse({'error':'工具集管理默认仅允许本机访问；远程部署需配置受信管理入口'},403)
         management_token=os.getenv('DATA_GATEWAY_MANAGEMENT_TOKEN')
         if not management_token:
@@ -465,7 +476,10 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
             response=await client.post(endpoint,json=payload,headers=headers)
         return JSONResponse(response.json(),status_code=response.status_code)
 
-    app = Starlette(routes=[Route('/', home), Route('/cache', aggregate_page), Route('/bus-catalog',bus_catalog_page), Route('/database-catalog', database_catalog_page), Route('/api/database-bindings', database_bindings, methods=['GET', 'POST']), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
+    async def workbench_health(request):
+        return JSONResponse({'status': 'ok', 'service': 'data-gateway-workbench'})
+
+    app = Starlette(routes=[Route('/', home), Route('/health', workbench_health), Route('/cache', aggregate_page), Route('/bus-catalog',bus_catalog_page), Route('/database-catalog', database_catalog_page), Route('/api/database-bindings', database_bindings, methods=['GET', 'POST']), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
         Route('/api/toolsets/manage', manage_toolsets, methods=['POST']),
         Route('/mcp-services',mcp_services_page), Route('/assets/mcp-services.js',mcp_services_asset),
         Route('/api/mcp-services/manage',manage_mcp_services,methods=['POST']),
@@ -478,17 +492,32 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         Route('/runs/{identifier}/{name}', artifact)], lifespan=lifespan)
 
     async def validate_requests(request, call_next):
+        workbench_token = os.getenv('DATA_GATEWAY_WORKBENCH_TOKEN')
+        path = request.url.path
+        if workbench_token and (path.startswith('/api/') or path.startswith('/runs/')) and path != '/api/config':
+            supplied = (request.headers.get('authorization') or '').encode('utf-8')
+            expected = ('Bearer ' + workbench_token).encode('utf-8')
+            if not hmac.compare_digest(supplied, expected):
+                return JSONResponse({'error': 'unauthorized'}, 401)
         if request.method == 'POST':
             origin = request.headers.get('origin')
             if origin and urlsplit(origin).netloc != request.headers.get('host'):
                 return JSONResponse({'error': 'Cross-origin writes are disabled'}, 403)
         try:
-            return await call_next(request)
+            response = await call_next(request)
         except (ValueError, TypeError) as exc:
-            return JSONResponse({'error': str(exc)}, 400)
+            response = JSONResponse({'error': str(exc)}, 400)
         except Exception as exc:
             logging.getLogger(__name__).exception('Workbench request failed')
-            return JSONResponse({'error': '网关请求失败：'+type(exc).__name__+'；请查看服务日志或运行证据'}, 502)
+            response = JSONResponse({'error': '网关请求失败：'+type(exc).__name__+'；请查看服务日志或运行证据'}, 502)
+        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('X-Frame-Options', 'DENY')
+        response.headers.setdefault('Referrer-Policy', 'no-referrer')
+        response.headers.setdefault(
+            'Content-Security-Policy',
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'",
+        )
+        return response
     from starlette.middleware.base import BaseHTTPMiddleware
     app.add_middleware(BaseHTTPMiddleware, dispatch=validate_requests)
     return app

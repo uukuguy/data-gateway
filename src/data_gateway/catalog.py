@@ -7,15 +7,16 @@ from .measurement import SourceError
 
 
 class Catalog:
-    def __init__(self, settings, root):
+    def __init__(self, settings, root, config_path=None):
         self.settings = settings
         self.root = Path(root)
+        self.config_path = Path(config_path).resolve() if config_path is not None else None
         self.datasets = {item.id: item for item in settings.datasets}
 
     @classmethod
     def from_file(cls, path):
         path = Path(path).resolve()
-        return cls(Settings.model_validate_json(path.read_text(encoding='utf-8')), path.parent)
+        return cls(Settings.model_validate_json(path.read_text(encoding='utf-8')), path.parent, config_path=path)
 
     def load(self, dataset):
         path = self.root / dataset.path

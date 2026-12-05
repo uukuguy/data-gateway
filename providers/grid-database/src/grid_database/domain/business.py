@@ -55,7 +55,15 @@ class BusinessObjects:
         types = []
         for kind, (label, _, relations) in OBJECTS.items():
             available, reason = self._availability(kind)
-            types.append({'object_type': kind, 'label': label, 'queryable': available,
+            relationship_edges = []
+            if kind == 'substation':
+                relationship_edges = [
+                    {'source_field': 'PG_ID', 'target_type': 'grid', 'target_table': 'SG_CON_PWRGRID_B',
+                     'target_field': 'ID', 'semantics': 'dispatch_grid_jurisdiction'},
+                    {'source_field': 'REGION', 'target_type': 'region_dictionary', 'target_table': 'SG_DIC_REGION',
+                     'target_field': 'CODE', 'semantics': 'administrative_region'},
+                ]
+            types.append({'relationship_edges': relationship_edges, 'object_type': kind, 'label': label, 'queryable': available,
                           'reason': reason, 'direct_relation_types': [r[0] for r in relations],
                           'direct_relations': [{'relation':r[0], 'source_field':r[1], 'target_object_types':list(r[2])} for r in relations],
                           'find_tool': 'find_business_objects', 'detail_tool': 'get_business_object',

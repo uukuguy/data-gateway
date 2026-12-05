@@ -4,6 +4,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+from data_gateway.atomic_files import atomic_write_json, file_lock
+
 
 NOTES = ['2026年夏季窗口', 'SYN_扩展表', '分钟值由15分钟信号零阶保持']
 BINDING_NAMES = ('dameng', 'sqlite', 'synthetic')
@@ -38,20 +40,25 @@ class BindingError(Exception):
 
 
 class BindingStore:
-    def __init__(self, state_dir, repo_root):
+    def __init__(self, state_dir, repo_root, *, dameng_config_path=None):
         self.state_dir = Path(state_dir)
         self.repo_root = Path(repo_root)
+        self._dameng_fallback = Path(dameng_config_path).resolve() if dameng_config_path is not None else None
         self._bindings_path = self.state_dir / PROVIDER_DIR / 'bindings.json'
         self._active_path = self.state_dir / PROVIDER_DIR / 'active-binding.json'
 
+    def _lock(self):
+        return file_lock(self.state_dir / PROVIDER_DIR / 'binding.lock')
+
     def prepare(self, defaults=None):
-        if not self._bindings_path.is_file():
-            self._write_json(self._bindings_path, {'bindings': self._build_records()})
-        if not self._active_path.is_file():
-            name = defaults.get('name') if isinstance(defaults, dict) else None
-            if not isinstance(name, str) or not name:
-                raise BindingError('binding_unavailable', '未指定默认绑定')
-            self._write_json(self._active_path, {'name': name, 'generation': 1})
+        with self._lock():
+            if not self._bindings_path.is_file():
+                self._write_json(self._bindings_path, {'bindings': self._build_records()})
+            if not self._active_path.is_file():
+                name = defaults.get('name') if isinstance(defaults, dict) else None
+                if not isinstance(name, str) or not name:
+                    raise BindingError('binding_unavailable', '未指定默认绑定')
+                self._write_json(self._active_path, {'name': name, 'generation': 1})
 
     def active(self):
         current = self._read_active()
@@ -61,13 +68,14 @@ class BindingStore:
         return self._view(record, current['generation'])
 
     def switch(self, name):
-        current = self._read_active()
-        record = self._record(name)
-        if record is None or not record.get('available'):
-            raise BindingError('binding_unavailable', self._message(name, record))
-        generation = current['generation'] + 1
-        self._write_json(self._active_path, {'name': name, 'generation': generation})
-        return self._view(record, generation)
+        with self._lock():
+            current = self._read_active()
+            record = self._record(name)
+            if record is None or not record.get('available'):
+                raise BindingError('binding_unavailable', self._message(name, record))
+            generation = current['generation'] + 1
+            self._write_json(self._active_path, {'name': name, 'generation': generation})
+            return self._view(record, generation)
 
     def capture(self):
         current = self._read_active()
@@ -126,6 +134,10 @@ class BindingStore:
     def _dameng_record(self):
         record = self._base('dameng', 'dameng', 'internal-service-copy', 'production', 'configured_database', [])
         status, config_path, database = self._database_section(self.repo_root / DAMENG_CONFIG)
+        if status == 'missing' and self._dameng_fallback is not None:
+            fb_status, fb_path, fb_db = self._database_section(self._dameng_fallback)
+            if fb_status == 'ok' and fb_db.get('driver') == 'dameng':
+                status, config_path, database = fb_status, fb_path, fb_db
         if status != 'ok':
             self._unavailable(record, 'config_missing' if status == 'missing' else 'config_invalid')
             return record
@@ -173,6 +185,8 @@ class BindingStore:
                     refreshed[key] = record[key]
             return self._recheck_synthetic(refreshed)
         if name == 'dameng':
+            if not record.get('credentials_file') and self._dameng_fallback is not None:
+                return self._dameng_record()
             credentials = record.get('credentials_file')
             if credentials and Path(credentials).is_file():
                 self._available(record)
@@ -323,10 +337,7 @@ class BindingStore:
         return {'name': payload['name'], 'generation': payload['generation']}
 
     def _write_json(self, path, payload):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_name(path.name + '.tmp')
-        temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-        temporary.replace(path)
+        atomic_write_json(path, payload, mode=0o600, indent=2, trailing_newline=True)
 
     def _base(self, name, driver, source_id, result_origin, source_nature, notes):
         return {

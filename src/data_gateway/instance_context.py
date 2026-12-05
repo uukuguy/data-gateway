@@ -15,5 +15,15 @@ class InstanceContext:
             if key not in self._resources:self._resources[key]=factory()
             return self._resources[key]
 
+    def reset_tool_contexts(self):
+        """Drop cached provider tool contexts so a rebuilt runtime binds fresh ones."""
+        for attr in ('_default_tool_context', '_native_bus_tool_context', '_bound_dataset_tool_context', '_grid_facade'):
+            self.__dict__.pop(attr, None)
+
+    def set_access_policy(self, *, provider_source_access_allowed, published_tool_names):
+        """Attach runtime access callbacks managed by ToolsetManagement."""
+        self._provider_source_access_allowed = provider_source_access_allowed
+        self._published_tool_names = published_tool_names
+
     @classmethod
     def from_file(cls,path):return cls(Catalog.from_file(path))

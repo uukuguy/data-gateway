@@ -494,7 +494,7 @@
     {
       "id": "find_business_objects",
       "name": "find_business_objects",
-      "description": "按业务类别及准确名称/编码检索对象；不传条件则分页浏览。省、地市和其它电网对象名调用本工具获得 object_ref；这些名称不是 resolve_region_scope 的 scope。name是精确匹配；query按源字段字面子串搜索候选。重复名称或关键词匹配不自动选择。将返回的完整object_ref传给get_business_object，无需物理表名；不推断区域归属或量测可用性。",
+      "description": "检索变电站、厂站、站点和电网对象（station、substation、province）。按省份或省网名称查候选对象，返回 object_ref。name 精确匹配，query 按源字段子串检索，重复名称返回候选。可分页浏览。",
       "input_schema": {
         "properties": {
           "object_type": {
@@ -668,7 +668,7 @@
       },
       "contract": {
         "name": "find_business_objects",
-        "description": "按业务类别及准确名称/编码检索对象；不传条件则分页浏览。省、地市和其它电网对象名调用本工具获得 object_ref；这些名称不是 resolve_region_scope 的 scope。name是精确匹配；query按源字段字面子串搜索候选。重复名称或关键词匹配不自动选择。将返回的完整object_ref传给get_business_object，无需物理表名；不推断区域归属或量测可用性。",
+        "description": "检索变电站、厂站、站点和电网对象（station、substation、province）。按省份或省网名称查候选对象，返回 object_ref。name 精确匹配，query 按源字段子串检索，重复名称返回候选。可分页浏览。",
         "input_schema": {
           "properties": {
             "object_type": {
@@ -1109,7 +1109,14 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "applicable_questions": [
+            "查询变电站或厂站名称与编码",
+            "按省份、省网查找电网对象",
+            "station、substation、province 对象检索"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

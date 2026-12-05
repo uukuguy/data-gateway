@@ -106,7 +106,14 @@ class RegisteredContracts:
                 'execution':{'kind':t.definition.execution.kind,'target':t.definition.execution.target,'environment_id':t.definition.execution.environment_id}}
             for n, t in runtime.tools.items()}, 'schemas': runtime.schemas, 'concepts': runtime.concepts,
             'platform_tools': {n:{'input':t.inputSchema,'output':t.outputSchema,'description':t.description} for n,t in self.platform.items()},
-            'platform_concepts': self.platform_concepts, 'runtime_rules': published_runtime_rules(), 'guide_rules': full_contract_rules()}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+            'platform_concepts': self.platform_concepts, 'runtime_rules': self.runtime_rules(), 'guide_rules': full_contract_rules()}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+    def runtime_rules(self, revision=None):
+        from .derived_trial import SLICE_TOOL_NAMES, SLICE_VIEW_GUIDANCE
+        rules = published_runtime_rules(revision)
+        if SLICE_TOOL_NAMES <= self.platform.keys():
+            rules["slice_views"] = SLICE_VIEW_GUIDANCE
+        return rules
 
     def tool_selection(self, name):
         if name in self.platform:
@@ -290,7 +297,7 @@ class RegisteredContracts:
         levels = self.tool_levels(names)
         from .capability_summary import capability_for
         discovered = {**catalog, 'contract_version': 'toolset/1', 'contract_revision': self.revision,
-                'runtime': published_runtime_rules(self.revision),
+                'runtime': self.runtime_rules(self.revision),
                 'providers': levels['providers'],
                 'operations': self.operations(),
                 'tool_levels': levels,

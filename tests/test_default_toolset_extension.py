@@ -25,7 +25,7 @@ def business(payload):
 class DefaultToolsetExtensionTests(unittest.TestCase):
     def test_every_installed_toolset_keeps_one_contract_across_three_bindings(self):
         paths = sorted(DIRECTORY.glob('*.json'))
-        self.assertEqual(len(paths), 20)
+        self.assertEqual(len(paths), 23)
         for path in paths:
             source = installed_contract(path.stem)
             for execution in ('local', 'mcp', 'http'):

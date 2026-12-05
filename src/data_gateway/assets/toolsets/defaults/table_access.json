@@ -1547,12 +1547,32 @@
     {
       "id": "describe_data_table",
       "name": "describe_data_table",
-      "description": "获取带业务元数据的表/字段：中文定义、源说明、对象类别、精确字典与关系绑定、主键、已连接索引及可用前缀、映射与未知/歧义。index_use.usable_leading_prefixes 给出能用于等值或范围定位的列顺序；对索引列使用函数后不能用该索引。保留字段引用用于探索，不从名字猜单位，不跨年度套定义。",
+      "description": "默认返回全列紧凑摘要 columns_digest，包含字段名、类型、主键、已知中文标签和关系引用。同模式引用相对 table_ref 解析。设置 include_column_details=true 可获取完整字段元数据、索引和约束，传 columns 可按列查看详情。",
       "input_schema": {
         "properties": {
           "table": {
             "title": "Table",
             "type": "string"
+          },
+          "include_column_details": {
+            "default": false,
+            "title": "Include Column Details",
+            "type": "boolean"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Columns"
           }
         },
         "required": [
@@ -1662,12 +1682,32 @@
       },
       "contract": {
         "name": "describe_data_table",
-        "description": "获取带业务元数据的表/字段：中文定义、源说明、对象类别、精确字典与关系绑定、主键、已连接索引及可用前缀、映射与未知/歧义。index_use.usable_leading_prefixes 给出能用于等值或范围定位的列顺序；对索引列使用函数后不能用该索引。保留字段引用用于探索，不从名字猜单位，不跨年度套定义。",
+        "description": "默认返回全列紧凑摘要 columns_digest，包含字段名、类型、主键、已知中文标签和关系引用。同模式引用相对 table_ref 解析。设置 include_column_details=true 可获取完整字段元数据、索引和约束，传 columns 可按列查看详情。",
         "input_schema": {
           "properties": {
             "table": {
               "title": "Table",
               "type": "string"
+            },
+            "include_column_details": {
+              "default": false,
+              "title": "Include Column Details",
+              "type": "boolean"
+            },
+            "columns": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Columns"
             }
           },
           "required": [

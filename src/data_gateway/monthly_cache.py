@@ -4,7 +4,7 @@ import hashlib
 import json
 import time
 
-from .contracts import parse_time
+from .contracts import CHINA, parse_time
 from .measurement import SourceError
 from .diagnostics import span
 from .statistics import bucket_start, bucket_end, normalize_points
@@ -61,7 +61,7 @@ class MonthlySamples:
                     segments = [s for s in segments if ttl is None or now - s['acquired'] < ttl]
                     relevant = [s for s in segments if parse_time(s['start']) < end and parse_time(s['end']) > start]
                     missing, cursor = [], start
-                    for segment in sorted(relevant, key=lambda s: s['start']):
+                    for segment in sorted(relevant, key=lambda s: parse_time(s['start'])):
                         left, right = parse_time(segment['start']), parse_time(segment['end'])
                         if left > cursor:
                             missing.append((cursor, min(left, end)))
@@ -76,8 +76,8 @@ class MonthlySamples:
                     rows = []
                     for batch in self.fetch(left, right, max(0, self.deadline - time.monotonic())):
                         rows.extend(batch)
-                    segment = {'start': left.isoformat(), 'end': right.isoformat(), 'points': rows,
-                               'acquired': self.cache.effective_now(), 'request_id': self.request_id}
+                    segment = {'start': left.astimezone(CHINA).isoformat(), 'end': right.astimezone(CHINA).isoformat(),
+                               'points': rows, 'acquired': self.cache.effective_now(), 'request_id': self.request_id}
                     used.append(segment)
                     # Do not retain an entirely unavailable interval.
                     if any(p['valid'] for p in rows):

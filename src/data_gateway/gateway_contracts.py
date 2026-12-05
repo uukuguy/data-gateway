@@ -78,7 +78,13 @@ class GatewayContracts:
             return selection_for(name, is_gateway=True)
         if name not in known:
             return selection_for(name)
-        return selection_for(name, provider_id='grid-default')
+        if name in STRUCTURED_QUERY_TOOLS:
+            return selection_for(name, provider_id='grid-default', declared={'level': 'provider_fallback', 'fallback_order': 1})
+        if name in NATIVE_SQL_TOOLS:
+            return selection_for(name, provider_id='grid-default', declared={'level': 'provider_fallback', 'fallback_order': 2})
+        if name in GLOBAL_TOOLS:
+            return selection_for(name, provider_id='grid-default', declared={'level': 'provider_global'})
+        return selection_for(name, provider_id='grid-default', declared={'level': 'business'})
 
     def discover(self):
         return {'contract_version':VERSION,'contract_revision':self.revision,'backend':self.profile['label'],
@@ -184,12 +190,20 @@ class GatewayContracts:
                         if data.get(returned) and expected in props:next_args[expected]=data[returned]
                     add(name,next_args,'next_page; preserve filters and baseline')
             if isinstance(data.get('next_action'),dict):
-                a=data['next_action'];hinted=a.get('tool')
-                # A source payload must not promote provider-fallback tools such as execute_readonly_sql.
-                if selection_for(hinted if isinstance(hinted,str) else '').get('level')!='provider_fallback':
-                    add(hinted,a.get('arguments',{}),'suggested_by_result')
-                    if actions and data.get('poll_after_seconds'):
-                        actions[-1]['not_before_seconds'] = data['poll_after_seconds']
+                raw_record_tools = {
+                    'query_source_records', 'execute_data_query', 'execute_readonly_sql',
+                    'execute_bus_query', 'execute_bus_readonly_sql', 'read_measurement_result',
+                    'query_source_metadata', 'query_operation_records',
+                }
+                if name not in raw_record_tools:
+                    a=data['next_action'];hinted=a.get('tool')
+                    # A source payload must not promote provider-fallback or arbitrary SQL/query tools.
+                    if (isinstance(hinted,str)
+                            and hinted not in (NATIVE_SQL_TOOLS | STRUCTURED_QUERY_TOOLS)
+                            and self.tool_selection(hinted).get('level')!='provider_fallback'):
+                        add(hinted,a.get('arguments',{}),'suggested_by_result')
+                        if actions and data.get('poll_after_seconds'):
+                            actions[-1]['not_before_seconds'] = data['poll_after_seconds']
             if data.get('next_page') is not None and 'page_index' in props:
                 add(name,{**args,'page_index':data['next_page']},'next_source_page; preserve preparation and page_size')
             if name in {'prepare_bus_query','prepare_bus_readonly_sql'} and data.get('query_ref'):

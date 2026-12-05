@@ -2,7 +2,8 @@
 from contextlib import contextmanager
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 import json
 import re
@@ -43,7 +44,7 @@ def _time_key(value):
         whole = '1970-01-01T' + whole
     stamp = datetime.fromisoformat(whole.replace('Z', '+00:00'))
     if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=timezone.utc)
+        stamp = stamp.replace(tzinfo=ZoneInfo('Asia/Shanghai'))
     return Decimal(int(stamp.timestamp())) + subsecond
 
 
@@ -314,21 +315,41 @@ class JDBCSession:
 
 class DamengDriver:
     name = 'dameng'
+    _ALLOWED_CONFIG_KEYS = frozenset({'user', 'password', 'server', 'port', 'local_code', 'encoding', 'schema'})
 
     def __init__(self, credentials_file, jdbc_jar=None, timeout=20):
         self.credentials_file = Path(credentials_file).resolve()
         self.jdbc_jar = Path(jdbc_jar).resolve() if jdbc_jar else Path.home() / '.local/share/dameng/DmJdbcDriver8-8.1.5.45.jar'
         self.timeout = timeout
+        self._cred_lock = threading.Lock()
+        self._cred_cache = None
+
+    def _load_credentials(self):
+        stat = self.credentials_file.stat()
+        stat_key = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+        with self._cred_lock:
+            if self._cred_cache is not None and self._cred_cache[0] == stat_key:
+                return dict(self._cred_cache[1])
+        raw = json.loads(self.credentials_file.read_text())
+        if not isinstance(raw, dict):
+            raise ValueError('Dameng credentials must be a JSON object')
+        for required in ('server', 'port', 'user', 'password'):
+            if required not in raw:
+                raise ValueError(f'Dameng credentials missing {required}')
+        filtered = {k: v for k, v in raw.items() if k in self._ALLOWED_CONFIG_KEYS}
+        with self._cred_lock:
+            self._cred_cache = (stat_key, filtered)
+        return dict(filtered)
 
     def cache_identity(self):
-        config = json.loads(self.credentials_file.read_text())
+        config = self._load_credentials()
         return {'server': config['server'], 'port': config['port'], 'user': config['user']}
 
     @contextmanager
     def session(self):
         from ..execution_budget import checkpoint, remaining_timeout
         checkpoint()
-        cfg = json.loads(self.credentials_file.read_text())
+        cfg = self._load_credentials()
         connection = None
         try:
             if sys.platform == 'darwin':

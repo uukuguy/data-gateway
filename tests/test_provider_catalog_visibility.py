@@ -18,7 +18,7 @@ class ProviderCatalogVisibilityTests(unittest.TestCase):
             catalog=runtime.catalog()
             groups=[g for g in catalog['toolsets'] if g.get('metadata',{}).get('provider_id')=='epri-service-bus']
             self.assertEqual({g['id'] for g in groups},set(GROUPS))
-            self.assertEqual(sum(len(g['tools']) for g in groups),47)
+            self.assertEqual(sum(len(g['tools']) for g in groups),50)
             self.assertTrue(all(g['provider_enabled'] is False for g in groups))
             self.assertTrue(all(not g['published_tools'] for g in groups))
             self.assertNotIn('derive_measurements',runtime.published)

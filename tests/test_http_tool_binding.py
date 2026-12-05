@@ -26,6 +26,6 @@ class HttpBindingTests(unittest.TestCase):
    async def check():
     with patch.dict('os.environ',{'API_EXAMPLE_AUTH':'Bearer synthetic-api-credential'}):
      with patch('httpx.AsyncClient',side_effect=client):response=await server.call_tool('api_read',{'id':'SYN-1'})
-    self.assertEqual(response.structuredContent['rows'][0]['id'],'SYN-1')
+    self.assertEqual(response['rows'][0]['id'],'SYN-1')
    asyncio.run(check())
    self.assertEqual(calls,[('http://team.test/tables/read',{'id':'SYN-1'},'Bearer synthetic-api-credential')])

@@ -23,6 +23,7 @@ def transport_handler(binding, item, connections):
         from urllib.parse import urlsplit
         import json
         import httpx
+        from .connection_secrets import lookup, validate_credential_variable
         url=connection.get('base_url','')
         address=urlsplit(url)
         if address.scheme not in {'http','https'} or not address.hostname or address.username or address.password or address.query or address.fragment:
@@ -37,11 +38,13 @@ def transport_handler(binding, item, connections):
         header_env=connection.get('headers_env',{})
         if not isinstance(header_env,dict) or any(not isinstance(k,str) or not isinstance(v,str) for k,v in header_env.items()):
             raise ValueError('API headers_env must reference server environment variables')
+        for variable in header_env.values():
+            validate_credential_variable(variable)
         async def call_api(**arguments):
             from .diagnostics import current_trace,identifier,span
             headers={}
             for name,variable in header_env.items():
-                value=os.getenv(variable)
+                value=lookup(variable)
                 if not value:raise ToolError('API connection credential is not configured')
                 headers[name]=value
             trace=current_trace()
@@ -79,6 +82,9 @@ def transport_handler(binding, item, connections):
     header_env = connection.get('headers_env', {})
     if not isinstance(header_env, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in header_env.items()):
         raise ValueError('headers_env must map header names to environment variable names')
+    from .connection_secrets import validate_credential_variable
+    for variable in header_env.values():
+        validate_credential_variable(variable)
 
     async def call_mcp(**arguments):
         from .diagnostics import current_trace

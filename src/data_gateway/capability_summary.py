@@ -5,7 +5,7 @@ import json
 import math
 
 FIELDS=('purpose','exploration','applicable_questions','prerequisites','input_reference_kinds','output_reference_kinds',
-        'composition_constraints','pagination','budgets','data_access','execution_choice')
+        'composition_constraints','pagination','budgets','data_access','execution_choice','out_of_scope','search_aliases','companion_tools')
 
 def bounded(value,path,truncated,depth=0):
     if depth>5:
@@ -48,6 +48,12 @@ def contract_section(service,tool_name,section,expected_revision):
         tool=service.platform[tool_name]
         identity={'name':tool_name,'id':tool_name,'registration_id':None,'toolset_id':None,'scope':'platform'}
         input_schema=tool.inputSchema;output_schema=tool.outputSchema;contract={}
+        if section == 'usage':
+            from .derived_trial import slice_usage
+
+            usage = slice_usage(tool_name, service.platform.keys() | service.runtime.published)
+            if usage is not None:
+                contract = {'usage': usage}
     else:
         if tool_name not in service.runtime.published:raise ValueError('Unknown or disabled tool')
         tool=service.runtime.tools[tool_name]

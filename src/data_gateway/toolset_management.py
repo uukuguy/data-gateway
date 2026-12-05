@@ -11,6 +11,7 @@ import re
 import time
 from uuid import uuid4
 
+from .atomic_files import atomic_write_json, sync_directory, write_exclusive_json
 from .registration_contract import validate_contract, provider_contract
 from .toolset_import import draft
 from .toolset_runtime import ToolsetRuntime, provider_names
@@ -23,8 +24,14 @@ def digest(document):
 class ToolsetManagement:
     def __init__(self,gateway,state):
         self.gateway=gateway
-        gateway._provider_source_access_allowed=self.provider_source_access_allowed
-        gateway._published_tool_names=lambda:set(self.runtime.published)
+        if hasattr(gateway, 'set_access_policy'):
+            gateway.set_access_policy(
+                provider_source_access_allowed=self.provider_source_access_allowed,
+                published_tool_names=lambda: set(self.runtime.published),
+            )
+        else:
+            gateway._provider_source_access_allowed=self.provider_source_access_allowed
+            gateway._published_tool_names=lambda:set(self.runtime.published)
         self.state=Path(state)/'toolset-management'
         self.active=self.state/'active.json'
         self.fingerprint=hashlib.sha256(gateway.catalog.settings.model_dump_json().encode()).hexdigest()
@@ -74,10 +81,11 @@ class ToolsetManagement:
     def build(self,entries):
         if not entries:return ToolsetRuntime(self.gateway,managed_policy=self.policy)
         gateway=copy(self.gateway);gateway.catalog=copy(self.gateway.catalog)
-        gateway.__dict__.pop('_default_tool_context',None)
-        gateway.__dict__.pop('_native_bus_tool_context',None)
-        gateway.__dict__.pop('_bound_dataset_tool_context',None)
-        gateway.__dict__.pop('_grid_facade',None)
+        if hasattr(gateway, 'reset_tool_contexts'):
+            gateway.reset_tool_contexts()
+        else:
+            for attr in ('_default_tool_context', '_native_bus_tool_context', '_bound_dataset_tool_context', '_grid_facade'):
+                gateway.__dict__.pop(attr, None)
         settings=self.gateway.catalog.settings.model_copy(deep=True)
         replacements={}
         for entry in entries:
@@ -151,33 +159,20 @@ class ToolsetManagement:
 
     @staticmethod
     def _sync_directory(path):
-        if os.name=='nt':return
-        descriptor=os.open(path,os.O_RDONLY|getattr(os,'O_DIRECTORY',0))
-        try:os.fsync(descriptor)
-        finally:os.close(descriptor)
+        sync_directory(path)
 
     def _write_revision(self,path,document):
         if path.exists():
             if digest(validate_contract(json.loads(path.read_text())))!=path.stem:
                 raise ValueError('Stored registration revision checksum mismatch')
             return
-        with path.open('x') as output:
-            json.dump(document,output,ensure_ascii=False,indent=2);output.write('\n')
-            output.flush();os.fsync(output.fileno())
-        path.chmod(0o600)
-        self._sync_directory(path.parent)
+        write_exclusive_json(path,document,mode=0o600,indent=2,trailing_newline=True,sync_parent=True)
         self._sync_directory(path.parent.parent)
 
     def _write_active(self,entries):
-        temporary=self.state/(uuid4().hex+'.tmp')
-        try:
-            with temporary.open('w') as output:
-                json.dump({'base':self.fingerprint,'entries':entries,'policy':self.policy},output,ensure_ascii=False,indent=2)
-                output.flush();os.fsync(output.fileno())
-            temporary.chmod(0o600);os.replace(temporary,self.active)
-            self._sync_directory(self.state)
-            self._sync_directory(self.state.parent)
-        finally:temporary.unlink(missing_ok=True)
+        atomic_write_json(self.active,{'base':self.fingerprint,'entries':entries,'policy':self.policy},
+                          mode=0o600,indent=2,trailing_newline=False,sync_parent=True)
+        self._sync_directory(self.state.parent)
 
     def publish_contract(self,document,*,allow_removals=False,expected_generation=None,hold_new_toolsets=False):
         with self._exclusive_publication():
@@ -217,7 +212,11 @@ class ToolsetManagement:
                     self._record_provider_event(self.policy,key,self.policy.get('providers',{}).get(key) is not False)
             for doc in documents:
                 identity=doc['registration_id'];revision=digest(doc)
-                path=self.state/(uuid4().hex+'.staged.json');path.write_text(json.dumps(doc,ensure_ascii=False,indent=2)+'\n');path.chmod(0o600);staging.append(path)
+                path=self.state/(uuid4().hex+'.staged.json')
+                fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+                with os.fdopen(fd,'w',encoding='utf-8') as handle:
+                    handle.write(json.dumps(doc,ensure_ascii=False,indent=2)+'\n')
+                staging.append(path)
                 entry={'registration_id':identity,'revision':revision,'connections':doc.get('connections',{}),'path':str(path.resolve())}
                 index=next((i for i,e in enumerate(entries) if e.get('registration_id')==identity),None)
                 if index is None:entries.append(entry)

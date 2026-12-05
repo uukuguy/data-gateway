@@ -1,10 +1,12 @@
 """The synthetic suite must use the same public MCP contracts and native adapters."""
 import asyncio
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
@@ -24,38 +26,53 @@ class SuiteTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.gateway.network_models.close()
+        models = cls.gateway.__dict__.get('_network_models')
+        if models is not None:
+            models.close()
         cls.temporary.cleanup()
 
     def test_same_tool_schemas_for_synthetic_and_source_configs(self):
         async def check():
+            base=Gateway(Catalog.from_file(self.root/'gateway.json'))
             settings=Catalog.from_file(self.root/'gateway.json')
             settings.settings.database.origin='source'
             for dataset in settings.settings.datasets:dataset.origin='source'
             settings.settings.network_models.cache_path=str(self.root/'.cache/parity')
             comparison=Gateway(settings)
             try:
-                first=await create_server(self.gateway).list_tools()
-                second=await create_server(comparison).list_tools()
+                with patch.dict(os.environ, {'DATA_GATEWAY_STATE_DIR': str(self.root / 'parity-state')}):
+                    first=await create_server(base).list_tools()
+                    second=await create_server(comparison).list_tools()
                 def contract(tools):return {t.name:(t.inputSchema,t.outputSchema) for t in tools}
                 self.assertEqual(contract(first),contract(second))
                 self.assertGreater(len(first),40)
-            finally:comparison.network_models.close()
+            finally:
+                for instance in (base, comparison):
+                    models = instance.__dict__.get('_network_models')
+                    if models is not None:
+                        models.close()
         asyncio.run(check())
 
     def test_docker_host_initialization_keeps_rebinding_protection(self):
         from starlette.testclient import TestClient
-        server = create_server(self.gateway, port=18005)
-        request = {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {
-            'protocolVersion': '2025-03-26', 'capabilities': {},
-            'clientInfo': {'name': 'docker-host-test', 'version': '1'}}}
-        with TestClient(server.streamable_http_app()) as client:
-            for host, expected in [('host.docker.internal:18005', 200),
-                                   ('host.docker.internal:9999', 421),
-                                   ('untrusted.example:18005', 421)]:
-                response = client.post('/mcp', json=request, headers={
-                    'Host': host, 'Accept': 'application/json, text/event-stream'})
-                self.assertEqual(response.status_code, expected, host)
+        isolated = Gateway(Catalog.from_file(self.root/'gateway.json'))
+        try:
+            with patch.dict(os.environ, {'DATA_GATEWAY_STATE_DIR': str(self.root / 'docker-state')}):
+                server = create_server(isolated, port=18005)
+            request = {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {
+                'protocolVersion': '2025-03-26', 'capabilities': {},
+                'clientInfo': {'name': 'docker-host-test', 'version': '1'}}}
+            with TestClient(server.streamable_http_app()) as client:
+                for host, expected in [('host.docker.internal:18005', 200),
+                                       ('host.docker.internal:9999', 421),
+                                       ('untrusted.example:18005', 421)]:
+                    response = client.post('/mcp', json=request, headers={
+                        'Host': host, 'Accept': 'application/json, text/event-stream'})
+                    self.assertEqual(response.status_code, expected, host)
+        finally:
+            models = isolated.__dict__.get('_network_models')
+            if models is not None:
+                models.close()
 
     def test_native_discovery_metrics_weather_and_transfer(self):
         g=self.gateway

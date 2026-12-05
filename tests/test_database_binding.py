@@ -86,6 +86,33 @@ class BindingStoreTests(unittest.TestCase):
                 self.assertEqual(captured['name'], 'synthetic')
                 self.assertTrue(captured['available'])
 
+    def test_dameng_falls_back_to_active_container_config_when_repo_config_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state = root / 'state'
+            state.mkdir()
+            secret = root / 'dameng-connection.json'
+            secret.write_text(json.dumps({'user': 'u', 'password': 'p', 'server': '127.0.0.1', 'port': 5236}))
+            active_cfg = root / 'gateway.dameng.json'
+            active_cfg.write_text(json.dumps({
+                'data_backend': 'database',
+                'database': {
+                    'driver': 'dameng',
+                    'source_id': 'offline-dameng',
+                    'schemas': ['SG_DATACENTER'],
+                    'credentials_file': str(secret),
+                    'timeout_seconds': 20,
+                },
+            }))
+            store = BindingStore(state, root, dameng_config_path=active_cfg)
+            store.prepare(defaults={'name': 'dameng'})
+            active = store.active()
+            self.assertEqual(active['name'], 'dameng')
+            self.assertTrue(active['available'])
+            captured = store.capture()
+            self.assertTrue(captured['available'])
+            self.assertEqual(captured['credentials_file'], str(secret.resolve()))
+
 
 def host_for(root, database, **extra):
     path = root / 'gateway.json'

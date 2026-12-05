@@ -1,15 +1,31 @@
 """Persistent deployment identity, independent of endpoint and source configuration."""
 import json
 import os
+import re
+import sys
 from pathlib import Path
 import tempfile
 from uuid import UUID, uuid4
 
 
+
+def installed_source_sha256():
+    """Read the manifest paired with the non-editable release environment."""
+    prefix = Path(sys.prefix).resolve()
+    if not Path(__file__).resolve().is_relative_to(prefix):
+        return None
+    try:
+        manifest = json.loads((prefix.parent / 'release.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    source = manifest.get('source_sha256') if isinstance(manifest, dict) else None
+    return source if isinstance(source, str) and re.fullmatch(r'[0-9a-f]{64}', source) else None
+
 def deployment_environment():
     labels = {'local_development':'本机研发', 'local_integration':'本机联调',
               'remote_integration':'内网联调', 'offline_install':'离线验证',
-              'synthetic_validation':'合成验证', 'sanqu_development':'三区研发'}
+              'synthetic_validation':'合成验证', 'sanqu_development':'三区研发',
+              'sanqu_trial':'三区试用'}
     environment = os.getenv('DATA_GATEWAY_ENVIRONMENT', '')
     if os.getenv('DATA_GATEWAY_OFFLINE') == '1':
         environment = 'synthetic_validation'

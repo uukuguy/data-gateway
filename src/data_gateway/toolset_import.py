@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import hashlib
+import ipaddress
 import json
 from pathlib import Path
 import re
@@ -9,7 +10,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .connection_secrets import lookup, save
+from .connection_secrets import lookup, save, validate_credential_variable
 from .mcp_provider_connection import connect_mcp_provider
 from .toolset_runtime import validate_effects
 
@@ -45,6 +46,12 @@ def normalize_mcp_url(url):
     endpoint = urlsplit(url.strip())
     if endpoint.scheme not in {'http', 'https'} or not endpoint.hostname or endpoint.username or endpoint.password or endpoint.query or endpoint.fragment:
         raise ValueError('MCP 地址需要是 http 或 https，令牌不要写在地址里')
+    try:
+        address = ipaddress.ip_address(endpoint.hostname)
+    except ValueError:
+        address = None
+    if address is not None and address.is_link_local:
+        raise ValueError('不允许连接链路本地地址')
     path = endpoint.path or ''
     if path in {'', '/'}:
         raise ValueError('地址里要带上数据方的路径。网关不会补路径。')
@@ -99,6 +106,10 @@ def prepare_mcp_connection(payload, *, environment_id, timeout):
     if not isinstance(supplied, dict):
         raise ValueError('认证配置无效')
     headers_env = dict(supplied)
+    for header, variable in headers_env.items():
+        if not isinstance(header, str) or not re.fullmatch(r'[A-Za-z0-9-]{1,64}', header):
+            raise ValueError('认证配置无效')
+        validate_credential_variable(variable)
     if isinstance(authorization, str) and authorization.strip():
         headers_env = remember_authorization(url, authorization)
     elif authorization not in (None, ''):

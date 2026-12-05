@@ -21,7 +21,7 @@ class ReleaseResourceTests(unittest.TestCase):
         from epri_national_dispatch_bus.contracts import contract_directory
         report=check_provider_resources(contract_directory())
         self.assertEqual(report['registrations'],6)
-        self.assertEqual(report['tools'],24)
+        self.assertEqual(report['tools'],26)
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(RuntimeError,'national'):
                 check_provider_resources(Path(folder))

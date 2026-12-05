@@ -28,6 +28,7 @@ output/playwright/
 # Local deployed gateway configuration and credentials
 /runtime/
 /tests/runtime/
+/examples/synthetic/runtime/
 
 # Local generated reports, bundles, and session notes
 /output/
