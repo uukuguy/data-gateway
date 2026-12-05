@@ -8,7 +8,7 @@ from mcp.types import ToolAnnotations
 from data_gateway.contracts import Result, result, gap
 from . import PROVIDER_ID, DISPLAY_NAME
 from .operations import NationalBus, DOMAINS, SOURCE_CALLS
-from .source import ModelReader
+from .source import BridgeError, ModelReader
 from .bus_observation import current_call as current_bus_calls
 
 async def discover_national_bus(business_goal: str|None=None, object_type: Literal['电网','电厂','变电站','断面','直流系统','换流器','发电机','交流线路','母线','变压器绕组']='电网', object_name: str|None=None, start_time: str|None=None, end_time: str|None=None, business_scope: Literal['调度口径','全社会口径','含低压分布式口径','全口径优先']|None=None, sample_minutes: Annotated[int,Field(ge=1,le=60)]=1) -> Result:
@@ -18,6 +18,14 @@ async def discover_national_bus(business_goal: str|None=None, object_type: Liter
 async def search_national_directory(kind: Literal['tables','types','fields','metrics'], query: str='', table: str|None=None, page_index: Annotated[int,Field(ge=1)]=1, limit: Annotated[int,Field(ge=1,le=200)]=20, object_code: str|None=None, access_mode: Literal['auto','source','cache']='auto') -> Result:
     """直接有界检索国调表、类型、字段或指标定义，不要求先建索引。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。定义存在不等于记录或时序覆盖。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。"""
     raise RuntimeError('Unbound')
+
+async def lookup_national_dictionary(
+    dictionary: Annotated[str, Field(description="国调目录发现的 SG_DIC_ 字典表名")],
+    value: Annotated[str, Field(min_length=1, max_length=128, description="字典原始标签")],
+) -> Result:
+    """在当前国调来源按字典标签查编码，并返回源字段映射。每次检查一个字典，结果有界，来源拒绝或超限保留缺口。"""
+    raise RuntimeError('Unbound')
+
 
 async def query_national_model_records(domain: Literal['container','generation','transformation','transmission','dc','distribution'], table: str, columns: list[str], filters: dict[str,str]|None=None, page_index: Annotated[int,Field(ge=1)]=1, page_size: Annotated[int,Field(ge=1,le=200)]=20, access_mode: Literal['auto','source','cache']='auto') -> Result:
     """通过已核实模型服务读取一页国调对象。按厂站关联与设备名共同定位，filters为源字段等值条件；源编码和显示值分开。跨页不承诺事务快照。access_mode=source可强制同条件调用总线，auto索引未完整/过期/零命中自动回源，cache仅本地。"""
@@ -50,10 +58,20 @@ async def discover_national_measurements(
     start_time: Annotated[str|None,Field(description='用户原始开始时刻，带时区且分钟对齐；与end_time一起提供可生成完整下一步参数')]=None,
     end_time: Annotated[str|None,Field(description='用户原始不包含的结束时刻，保持用户时间范围，不为找数据改日期')]=None,
     sample_minutes: Annotated[int,Field(ge=1,le=60,description='保持用户要求的原始采样分钟，须整除60；默认1分钟，60不是小时均值')]=1,
-    lookup_source: bool=False
+    lookup_source: bool=False,
+    business_metric: Annotated[str|None,Field(description="服务已配置的业务键或别名，例如 grid.load。显式 metric_id 优先。")]=None,
 ) -> Result:
     """业务量测入口：无参查看名称定位步骤、对象表与方法；按method/object_ids/metric_id限定读取已成功RPC绑定；lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。"""
     raise RuntimeError('Unbound')
+
+async def sample_national_measurement_windows(
+    method: str, object_id: str, metric_id: str, data_source_id: str,
+    windows: Annotated[list[dict[str, str]], Field(min_length=1, max_length=3)],
+    sample_minutes: Annotated[int, Field(ge=1, le=60)] = 1,
+) -> Result:
+    """用已经确认的单对象量测绑定分别试查短窗，返回实际点、覆盖、空结果和各窗状态。沿用原生取数预算和时间口径。"""
+    raise RuntimeError('Unbound')
+
 
 async def prepare_national_measurement_query(method: str, object_ids: Annotated[list[str],Field(min_length=1,max_length=10,description='由query_national_model_records的codes[].ID取得原编码，重名先按厂站消歧')], metric_id: Annotated[str,Field(description='按对象基础表检索国调metrics取得MEAS_ID，不跨类型套码')], data_source_id: Annotated[str,Field(description='由discover_national_measurements限定对象/指标返回的verified_bindings[].data_source_id取得；不是national-sg、provider_id或source_fingerprint')], start_time: Annotated[str,Field(description='用户原始开始时间，带时区且分钟对齐')], end_time: Annotated[str,Field(description='用户原始结束时间，不包含该时刻；不擅自改日期或缩短范围')], sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=10000) -> Result:
     """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围；只查定义不取量测。"""
@@ -115,11 +133,11 @@ async def cancel_national_delivery(job_id: str) -> Result:
     """停止该交付任务后续推进，保留已提交文件；输入源任务可共享，不取消源任务或已在执行的远端请求。"""
     raise RuntimeError('Unbound')
 
-GROUPS={'national_service_discovery':('目录与服务预检',['discover_national_bus','search_national_directory']),
+GROUPS={'national_service_discovery':('目录与服务预检',['discover_national_bus','search_national_directory','lookup_national_dictionary']),
         'national_model_data':('模型数据获取',['query_national_model_records']),
         'national_structured_query':('结构化查询与任务',['prepare_national_query','advance_national_query','get_national_query','read_national_result','cancel_national_query'])}
-GROUPS['national_measurement_data']=('原始量测与跨年任务',['discover_national_measurements','prepare_national_measurement_query','fetch_national_measurements','get_national_measurement_query','read_national_measurements','cancel_national_measurement_query'])
-MUTATIONS={'prepare_national_measurement_query','fetch_national_measurements','cancel_national_measurement_query','prepare_national_query','advance_national_query','cancel_national_query'}
+GROUPS['national_measurement_data']=('原始量测与跨年任务',['discover_national_measurements','sample_national_measurement_windows','prepare_national_measurement_query','fetch_national_measurements','get_national_measurement_query','read_national_measurements','cancel_national_measurement_query'])
+MUTATIONS={'sample_national_measurement_windows','prepare_national_measurement_query','fetch_national_measurements','cancel_national_measurement_query','prepare_national_query','advance_national_query','cancel_national_query'}
 GROUPS['national_file_delivery']=('任务文件交付',['prepare_national_export','advance_national_export','get_national_export','cancel_national_export','describe_national_artifact','read_national_artifact'])
 MUTATIONS.update({'prepare_national_export','advance_national_export','cancel_national_export'})
 GROUPS['national_delivery_runs']=('多任务交付编排',['prepare_national_delivery','advance_national_delivery','get_national_delivery','cancel_national_delivery'])
@@ -136,14 +154,21 @@ def make_tool(function,name):
 
 def load(gateway,contract):
     config=dict(gateway.catalog.settings.tool_connections.get(PROVIDER_ID,{}))
-    configured=bool(config.get('url') and config.get('token_file') and config.get('state_path'))
+    metadata_only=config.get('metadata_only') is True
+    configured=bool(config.get('state_path') and (metadata_only or (config.get('url') and config.get('token_file'))))
+    def source_disabled(*args, **kwargs):
+        raise BridgeError('provider_source_access_disabled')
+
     def service():
-        if hasattr(gateway,'resource'):return gateway.resource(PROVIDER_ID,lambda:NationalBus(config))
-        if not hasattr(gateway,'_national_bus_provider'):gateway._national_bus_provider=NationalBus(config)
+        def create_bus():
+            return NationalBus(config, call=source_disabled if metadata_only else None)
+
+        if hasattr(gateway,'resource'):return gateway.resource(PROVIDER_ID,create_bus)
+        if not hasattr(gateway,'_national_bus_provider'):gateway._national_bus_provider=create_bus()
         return gateway._national_bus_provider
     if configured:
         bus=service()  # Register without reading the source.
-        bus.source_access_allowed=lambda:getattr(gateway,'_provider_source_access_allowed',lambda provider:True)(PROVIDER_ID)
+        bus.source_access_allowed=lambda:not metadata_only and getattr(gateway,'_provider_source_access_allowed',lambda provider:True)(PROVIDER_ID)
     bindings={}
     for item in contract['tools']:
         name=item['name'];function=globals()[name]
@@ -152,10 +177,13 @@ def load(gateway,contract):
             async def handler(**arguments):
                 if not configured:
                     return result('unavailable',gaps=[gap('provider_not_configured','国调桥接连接尚未配置')],provenance={'provider_id':PROVIDER_ID,'source_requests':0,'source_access_attempted':False,'service_bus_calls':current_bus_calls([0,[]])})
+                if metadata_only and (operation != 'discover_national_measurements' or arguments.get('lookup_source')):
+                    return result('unavailable', gaps=[gap('provider_source_access_disabled', '当前连接仅提供国调指标元数据')], provenance={'provider_id': PROVIDER_ID, 'source_requests': 0})
                 def execute():
                     bus=service()
                     if operation=='discover_national_bus':return bus.discover(**arguments)
                     if operation=='search_national_directory':return bus.search_directory(**arguments)
+                    if operation=='lookup_national_dictionary':return bus.lookup_dictionary(**arguments)
                     if operation=='query_national_model_records':
                         args=dict(arguments);domain=args.pop('domain');return bus.query_model_records(domain,**args)
                     if operation in GROUPS['national_delivery_runs'][1]:
@@ -172,7 +200,7 @@ def load(gateway,contract):
                         artifact_arguments=dict(arguments)
                         identity=artifact_arguments.pop('artifact_id')
                         return getattr(exports.files,'describe' if operation=='describe_national_artifact' else 'read')(identity,**artifact_arguments)
-                    measurement_mapping={'discover_national_measurements':'discover','prepare_national_measurement_query':'prepare',
+                    measurement_mapping={'discover_national_measurements':'discover','sample_national_measurement_windows':'sample_windows','prepare_national_measurement_query':'prepare',
                         'fetch_national_measurements':'fetch','get_national_measurement_query':'status',
                         'read_national_measurements':'read','cancel_national_measurement_query':'cancel'}
                     if operation in measurement_mapping:
@@ -187,10 +215,18 @@ def load(gateway,contract):
                     next_actions=actions(operation,arguments,data,available_tools=getattr(gateway,'_published_tool_names',lambda:None)())
                     gaps=[gap(item['reason'],item['message'],**item.get('scope',{})) for item in data.get('gaps',[])]
                     status='error' if data.get('state')=='failed' else 'partial' if gaps or data.get('state') in {'queued','running','paused','budget_exhausted','cancelled','interrupted','unavailable'} else 'ok'
-                    return result(status,data=data,gaps=gaps,provenance={'next_actions':next_actions,'next_action_scope':'provider','provider_id':PROVIDER_ID,'data_environment':'live_production',
+                    provenance={'next_actions':next_actions,'next_action_scope':'provider','provider_id':PROVIDER_ID,'data_environment':('offline_snapshot' if metadata_only else 'live_production'),
                                   'source_accessed':counter[0]>0,'source_requests':counter[0],'service_bus_calls':current_bus_calls(counter),
                                   'source_request_scope':'current_call_only; background totals use data.source_calls',
-                                  'request_kind':operation,'transaction_snapshot_verified':False})
+                                  'request_kind':operation,'transaction_snapshot_verified':False}
+                    if status in {'ok','partial'}:
+                        try:
+                            from .directory_projection import project_directory_facts
+                            facts=project_directory_facts(operation,arguments,data,bus=service())
+                            if facts:provenance['directory_facts']=facts
+                        except Exception:
+                            pass
+                    return result(status,data=data,gaps=gaps,provenance=provenance)
                 except Exception as error:
                     reason=getattr(error,'reason','invalid_query' if isinstance(error,ValueError) else 'provider_execution_failed')
                     message='量测指标不属于所选对象表；请用search_national_directory按该表检索metrics，不跨类型套码。' if reason=='metric_not_declared_for_object_type' else '国调查询失败；核对字段、范围、源授权及任务状态，不跨源补齐。'

@@ -10464,7 +10464,16 @@
             "source_access": "production_model_service"
           },
           "execution_choice": "生产量测先准备再取数；结果保留网关，分析直接传引用。任务须start后显式advance，不会自行后台完成。",
-          "exploration": null
+          "exploration": null,
+          "search_aliases": [
+            "内网模型记录",
+            "总线电网厂站",
+            "bus model records"
+          ],
+          "companion_tools": [
+            "discover_bus_models",
+            "prepare_bus_query"
+          ]
         }
       }
     },
@@ -11392,7 +11401,17 @@
             "source_access": "none"
           },
           "execution_choice": "生产量测先准备再取数；结果保留网关，分析直接传引用。任务须start后显式advance，不会自行后台完成。",
-          "exploration": null
+          "exploration": null,
+          "search_aliases": [
+            "内网量测取数",
+            "生产分钟量测",
+            "prepare production measurement"
+          ],
+          "companion_tools": [
+            "fetch_production_measurements",
+            "read_measurement_result",
+            "summarize_measurements"
+          ]
         }
       }
     },

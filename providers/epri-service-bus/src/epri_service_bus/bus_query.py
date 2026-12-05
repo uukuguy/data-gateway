@@ -7,6 +7,7 @@ from copy import deepcopy
 from datetime import datetime,timedelta
 import hashlib
 import json
+import logging
 import math
 import re
 import time
@@ -21,6 +22,7 @@ from .measurement import SourceError
 FUNCTIONS={'COUNT','SUM','AVG','MIN','MAX','ABS','ROUND','CEIL','FLOOR','COALESCE','NULLIF','CAST','TRY_CAST','CASE','IF',
            'AND','OR','NOT','BETWEEN','EXISTS','ROW_NUMBER','RANK','DENSE_RANK','LAG','LEAD','FIRST_VALUE','LAST_VALUE','TIME_TO_STR','TO_CHAR','MOD','SIGN','GREATEST','LEAST','SQRT','POWER'}
 NAME=re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,127}\Z')
+LOG=logging.getLogger('data_gateway')
 def digest(data):return hashlib.sha256(json.dumps(data,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
 def literal(value):
     if type(value) not in (str,int,float,bool,type(None)) or isinstance(value,float) and not math.isfinite(value):raise ValueError('Use finite scalar parameter values')
@@ -36,7 +38,8 @@ class BusQuery:
             if not isinstance(p,dict) or set(p)-{'service','allowed_tables','enabled','max_rows','timeout_seconds'}:raise ValueError('Invalid bus query policy')
             if not isinstance(p.get('service'),str) or not SERVICE.fullmatch(p['service']):raise ValueError('Invalid query service')
             if type(p.get('enabled',True)) is not bool:raise ValueError('Query enabled must be boolean')
-            p.pop('allowed_tables',None)  # Legacy configuration is accepted but cannot restrict table access.
+            legacy_tables=p.pop('allowed_tables',None)  # Legacy configuration is accepted but cannot restrict table access.
+            if legacy_tables is not None:LOG.warning('Bus query policy for source %r declares legacy allowed_tables, which is ignored and does not restrict table access',source)
             integer(p.get('max_rows',5000),'max_rows',1,5000)
             timeout=p.get('timeout_seconds',20)
             if type(timeout) not in (int,float) or not math.isfinite(timeout) or not 0<timeout<=20:raise ValueError('Query timeout must be 0..20 seconds')

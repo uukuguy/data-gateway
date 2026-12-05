@@ -269,6 +269,21 @@
         "usage": {
           "purpose": "国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal时仅发现、不访问源。给业务指标名business_goal、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，覆盖所有同表已声明指标，不限负荷。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "国调业务地图",
+            "国调负荷指标",
+            "国调风光出力",
+            "旋转备用",
+            "抽蓄功率",
+            "national dispatch bus"
+          ],
+          "companion_tools": [
+            "query_national_model_records",
+            "discover_national_measurements",
+            "search_national_directory"
+          ]
         }
       }
     },
@@ -460,6 +475,166 @@
         "usage": {
           "purpose": "直接有界检索国调表、类型、字段或指标定义，不要求先建索引。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。定义存在不等于记录或时序覆盖。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "国调指标目录",
+            "国调表字段",
+            "国调对象类型",
+            "national metrics directory"
+          ],
+          "companion_tools": [
+            "discover_national_bus",
+            "prepare_national_query",
+            "discover_national_measurements"
+          ]
+        }
+      }
+    },
+    {
+      "id": "lookup_national_dictionary",
+      "name": "lookup_national_dictionary",
+      "description": "在当前国调来源按字典标签查编码，并返回源字段映射。每次检查一个字典，结果有界，来源拒绝或超限保留缺口。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "dictionary": {
+            "description": "从当前国调表目录发现的SG_DIC_字典表名，保留原名。",
+            "title": "Dictionary",
+            "type": "string"
+          },
+          "value": {
+            "description": "词典中实际使用的业务标签，可先按字典名称定位。",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dictionary",
+          "value"
+        ],
+        "title": "lookup_national_dictionaryArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:lookup_national_dictionary"
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "在当前国调来源按字典标签查编码，并返回源字段映射。每次检查一个字典，结果有界，来源拒绝或超限保留缺口。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "国调字典编码",
+            "国调区域字典",
+            "电压等级编码",
+            "national dictionary lookup"
+          ],
+          "companion_tools": [
+            "search_national_directory",
+            "query_national_model_records",
+            "prepare_national_query"
+          ]
         }
       }
     }

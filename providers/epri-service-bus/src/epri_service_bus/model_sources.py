@@ -149,8 +149,8 @@ class ModelSources:
                 else:row[field]=cell
             rows.append(row)
         offset=(page_index-1)*page_size
-        if total is not None and len(rows)>max(0,total-offset):raise SourceError('source_protocol_error','Model count contradicts page')
-        if total is not None and not rows and offset<total:raise SourceError('source_protocol_error','Empty page before reported end')
+        if total is not None and len(rows) != min(page_size, max(0, total-offset)):
+            raise SourceError('source_protocol_error', 'Model page length contradicts reported count')
         next_page=page_index+1 if ((offset+len(rows)<total) if total is not None else len(rows)==page_size) else None
         return {'source_id':source,'origin':config['origin'],'data_environment':config.get('data_environment','unknown'),'source_fingerprint':self.fingerprint(source),'service':definition['service'],
                 'table':table,'rows':rows,'source_cells':cells,'reported_count':total,'page_index':page_index,'page_size':page_size,

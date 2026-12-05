@@ -33,6 +33,7 @@ class MeasurementDiscoveryTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.config = Path(self.tmp.name)/'gateway.json'
         self.config.write_text(json.dumps({'measurement': {'mode': 'dubbo_diagnostic'},
+                                           'tool_selection': {'toolsets': {'epri_test_measurements': True}},
                                            'limits': {'cache_path': None}, 'datasets': []}))
         self.gateway = Gateway.from_file(self.config)
         self.provider = Provider();self.gateway.measurement.transport = self.provider

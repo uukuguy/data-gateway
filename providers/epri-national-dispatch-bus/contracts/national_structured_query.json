@@ -433,6 +433,20 @@
         "usage": {
           "purpose": "准备国调结构化明细或源端聚合任务。先读取所需字段定义；不读业务记录。filters每项field/op/value，op支持eq/ne/gt/gte/lt/lte/like/in。聚合时columns等于group_by，aggregates每项function/column/alias，function=count/sum/avg/min/max；count可用*。显式时间字段条件用于跨年范围，源扫描成本未知，LIMIT不保证成本。源端返回才证明本次聚合可用，样本sum不当电量。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "国调结构化查询",
+            "国调源端聚合",
+            "国调历史宽表",
+            "国调气象实况",
+            "national structured query"
+          ],
+          "companion_tools": [
+            "advance_national_query",
+            "get_national_query",
+            "read_national_result"
+          ]
         }
       }
     },

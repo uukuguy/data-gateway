@@ -101,7 +101,8 @@ class RegistrationTests(unittest.TestCase):
             config.write_text(json.dumps({'toolset_sources':paths,'tool_connections':{'epri-national-dispatch-bus':{
               'url':'http://fixture','token_file':str(Path(tmp)/'token'),'state_path':str(Path(tmp)/'state'),'source_fingerprint':'fixture'}}}))
             runtime=ToolsetRuntime(InstanceContext.from_file(config))
-            self.assertEqual(len(runtime.published),14)
+            self.assertEqual(len(runtime.published), 16)
+            self.assertTrue({'lookup_national_dictionary', 'sample_national_measurement_windows'} <= runtime.published)
             async def run():
                 reply=await runtime.call('discover_national_bus',{})
                 self.assertEqual(reply.structuredContent['status'],'ok')

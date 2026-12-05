@@ -4,7 +4,274 @@
       "url": "http://172.17.0.1:19021",
       "token_file": "/run/secrets/national-bus.token",
       "state_path": "/var/lib/data-gateway/national-bus",
-      "source_fingerprint": "national-sg-site-verified-source-v1"
+      "source_fingerprint": "national-sg-site-verified-source-v1",
+      "metric_defaults": {
+        "version": "national-metric-defaults-example-v4",
+        "entries": [
+          {
+            "key": "grid.load",
+            "aliases": [
+              "负荷",
+              "省网负荷",
+              "省网实际有功负荷"
+            ],
+            "method": "PwrgridConMeasure",
+            "metric_id": "11032001",
+            "name": "电网发受有功",
+            "description": "省网实际负荷的近似值。北京、江苏、浙江有正式量测证据。保留发受口径。"
+          },
+          {
+            "key": "grid.load",
+            "aliases": [
+              "负荷",
+              "省网负荷",
+              "省网实际有功负荷"
+            ],
+            "method": "PwrgridConMeasure",
+            "metric_id": "21032001",
+            "name": "全口径发受电力",
+            "description": "排序第二的近似候选。保留全口径发受定义。"
+          },
+          {
+            "key": "grid.wind.active_power",
+            "aliases": [
+              "风电出力",
+              "风电实际出力",
+              "调度口径风电出力"
+            ],
+            "method": "PwrgridConMeasure",
+            "metric_id": "16012001",
+            "name": "调度口径风电有功功率",
+            "description": "适用于电网对象。已存浙江、安徽小时样本。"
+          },
+          {
+            "key": "grid.solar.active_power",
+            "aliases": [
+              "光伏出力",
+              "光伏实际出力",
+              "接入电网口径光伏出力"
+            ],
+            "method": "PwrgridConMeasure",
+            "metric_id": "13062001",
+            "name": "接入电网口径光伏电力",
+            "description": "适用于电网对象。保留接入电网口径，不推断低压分布式覆盖。"
+          },
+          {
+            "key": "grid.reserve.spinning",
+            "aliases": [
+              "旋转备用",
+              "旋转备用容量"
+            ],
+            "method": "PwrgridConMeasure",
+            "metric_id": "11082001",
+            "name": "旋转备用容量",
+            "description": "适用于电网对象。保留源备用容量定义。"
+          },
+          {
+            "method": "PwrgridConMeasure",
+            "key": "grid.thermal.active_power",
+            "aliases": [
+              "火电出力",
+              "火电实际出力"
+            ],
+            "metric_id": "13012001",
+            "name": "火电电力",
+            "description": "国调历史小时组合 41/41 有样本。保留出力口径。"
+          },
+          {
+            "method": "PwrgridConMeasure",
+            "key": "grid.hydro.active_power",
+            "aliases": [
+              "水电出力",
+              "水电实际出力"
+            ],
+            "metric_id": "13022001",
+            "name": "水电电力",
+            "description": "国调历史小时组合 41/41 有样本。保留出力口径。"
+          },
+          {
+            "method": "PwrgridConMeasure",
+            "key": "grid.nuclear.active_power",
+            "aliases": [
+              "核电出力",
+              "核电实际出力"
+            ],
+            "metric_id": "13042001",
+            "name": "核电电力",
+            "description": "国调历史小时组合 40/41 有样本。保留出力口径。"
+          },
+          {
+            "method": "PwrgridConMeasure",
+            "key": "grid.import.active_power",
+            "aliases": [
+              "电网受电有功",
+              "受电功率"
+            ],
+            "metric_id": "11022001",
+            "name": "电网受电有功",
+            "description": "国调历史小时组合 41/41 有样本。"
+          },
+          {
+            "method": "SectionConMeasure",
+            "key": "channel.active_power",
+            "aliases": [
+              "通道潮流",
+              "断面潮流"
+            ],
+            "metric_id": "00002001",
+            "name": "断面有功",
+            "description": "国调实时已核实样本（如 040113000000000002 锦府送出通道 2026-06-15 00:00–01:00 有效读数）。保留断面正向定义。"
+          },
+          {
+            "method": "HvdcsysConMeasure",
+            "key": "channel.active_power",
+            "aliases": [
+              "通道潮流",
+              "直流潮流"
+            ],
+            "metric_id": "00002001",
+            "name": "输电功率",
+            "description": "本地源目录候选。实时国调路由、符号方向和目标窗待核对。"
+          },
+          {
+            "method": "AclineDevMeasure",
+            "key": "channel.active_power",
+            "aliases": [
+              "通道潮流",
+              "线路潮流"
+            ],
+            "metric_id": "00002001",
+            "name": "有功功率",
+            "description": "本地源目录候选。实时国调路由、符号方向和目标窗待核对。"
+          },
+          {
+            "method": "PlantConMeasure",
+            "key": "pumped_storage.pumping.active_power",
+            "aliases": [
+              "抽水功率",
+              "抽蓄抽水功率"
+            ],
+            "metric_id": "42192001",
+            "name": "发电厂抽水有功功率",
+            "description": "本地源目录候选。实测 01111500000006（呼和浩特抽水蓄能电站）2026-06-15 00:00–01:00 无值；站内发电有功请见 30022001，正式抽水目标窗待核对。"
+          },
+          {
+            "method": "GeneratorDevMeasure",
+            "key": "pumped_storage.pumping.active_power",
+            "aliases": [
+              "抽水功率",
+              "抽蓄抽水功率"
+            ],
+            "metric_id": "13302001",
+            "name": "调度口径抽蓄抽水有功功率",
+            "description": "本地源目录候选。限定抽蓄站机，正式国调绑定、符号方向和目标窗待核对。"
+          },
+          {
+            "method": "PwrgridConMeasure",
+            "key": "grid.pumped_storage.active_power",
+            "aliases": [
+              "抽蓄电力",
+              "电网抽蓄出力",
+              "电网抽蓄电力"
+            ],
+            "metric_id": "13032001",
+            "name": "抽蓄电力",
+            "description": "适用于电网对象。实测北京、浙江、吉林有正式量测密钥绑定。保留电网级抽蓄口径。"
+          },
+          {
+            "method": "PwrgridConMeasure",
+            "key": "grid.generation.active_power",
+            "aliases": [
+              "电网发电有功",
+              "省网发电有功",
+              "统调发电有功"
+            ],
+            "metric_id": "11012001",
+            "name": "电网发电有功",
+            "description": "适用于电网对象。国调目录已登记，保留电网发电有功口径。"
+          },
+          {
+            "method": "PlantConMeasure",
+            "key": "plant.generation.active_power",
+            "aliases": [
+              "电厂发电有功功率",
+              "电厂有功功率",
+              "抽蓄发电功率"
+            ],
+            "metric_id": "30022001",
+            "name": "电厂发电有功功率",
+            "description": "适用于发电厂对象。实测抽蓄电站 01111500000006 2026-06-15 00:00–01:00 有正式量测绑定。"
+          },
+          {
+            "method": "PlantConMeasure",
+            "key": "plant.generation.reactive_power",
+            "aliases": [
+              "电厂发电无功功率",
+              "电厂无功功率"
+            ],
+            "metric_id": "30022002",
+            "name": "电厂发电无功功率",
+            "description": "适用于发电厂对象。实测抽蓄电站 01111500000006 2026-06-15 00:00–01:00 有正式量测绑定。"
+          },
+          {
+            "method": "GeneratorDevMeasure",
+            "key": "generator.active_power",
+            "aliases": [
+              "有功功率",
+              "机组有功功率",
+              "发电机有功功率"
+            ],
+            "metric_id": "00002001",
+            "name": "有功功率",
+            "description": "适用于发电机对象。实测抽蓄机组 110115000000000143 2026-06-15 00:00–01:00 有正式量测绑定。"
+          },
+          {
+            "method": "GeneratorDevMeasure",
+            "key": "generator.reactive_power",
+            "aliases": [
+              "无功功率",
+              "机组无功功率",
+              "发电机无功功率"
+            ],
+            "metric_id": "00002002",
+            "name": "无功功率",
+            "description": "适用于发电机对象。实测抽蓄机组 110115000000000143 2026-06-15 00:00–01:00 有正式量测绑定。"
+          },
+          {
+            "method": "SectionConMeasure",
+            "key": "section.load_rate",
+            "aliases": [
+              "负载率",
+              "断面负载率"
+            ],
+            "metric_id": "00002006",
+            "name": "负载率",
+            "description": "适用于断面对象。实测 040113000000000002（锦府送出通道）2026-06-15 00:00–01:00 有正式量测绑定。"
+          },
+          {
+            "method": "SectionConMeasure",
+            "key": "section.active_power.upper_limit",
+            "aliases": [
+              "有功上限",
+              "断面有功上限"
+            ],
+            "metric_id": "00002020",
+            "name": "有功上限",
+            "description": "适用于断面对象。实测 040113000000000002（锦府送出通道）2026-06-15 00:00–01:00 有正式量测绑定。"
+          },
+          {
+            "method": "SectionConMeasure",
+            "key": "section.active_power.lower_limit",
+            "aliases": [
+              "有功下限",
+              "断面有功下限"
+            ],
+            "metric_id": "00002021",
+            "name": "有功下限",
+            "description": "适用于断面对象。实测 040113000000000002（锦府送出通道）2026-06-15 00:00–01:00 有正式量测绑定。"
+          }
+        ]
+      }
     }
   }
 }

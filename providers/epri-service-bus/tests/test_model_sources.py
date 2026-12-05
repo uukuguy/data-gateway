@@ -31,6 +31,10 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(data['source_cells'][0]['ID']['code'],'A')
         self.assertEqual(data['next_page'],2)
         self.assertEqual(data['origin'],'production')
+    def test_rejects_incomplete_page_before_reported_end(self):
+        with self.assertRaisesRegex(SourceError, "page length"):
+            self.service.query("production", TABLE, page_size=2)
+
     def test_code_only_reference_preserves_identity_and_marks_missing_translation(self):
         cells={'ID':{'code':'A'},'NAME':{'code':'Alpha','value':'Alpha'},'ST_ID':{'code':'station-A'}}
         class CodeOnlyTransport:

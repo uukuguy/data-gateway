@@ -891,7 +891,17 @@
             "role": "source_scope",
             "question": "了解连接源、目录进度和已配置名录入口",
             "scope": "名录绑定数量不是源全部业务表数量"
-          }
+          },
+          "search_aliases": [
+            "内网服务总线",
+            "总线模型来源",
+            "bus model sources"
+          ],
+          "companion_tools": [
+            "search_bus_directory",
+            "query_bus_model_records",
+            "discover_production_measurements"
+          ]
         }
       }
     },
@@ -6268,7 +6278,18 @@
             "role": "definition_lookup",
             "question": "按metrics/tables/fields/types查指标、表、字段及对象类型",
             "scope": "定义登记不等于数值覆盖，目录类别不能混用"
-          }
+          },
+          "search_aliases": [
+            "总线目录检索",
+            "总线指标定义",
+            "总线表字段",
+            "bus directory search"
+          ],
+          "companion_tools": [
+            "discover_bus_models",
+            "prepare_bus_query",
+            "prepare_bus_readonly_sql"
+          ]
         }
       }
     },
@@ -7115,7 +7136,17 @@
             "role": "timeseries_adapters",
             "question": "选择已配置的时序快捷适配，或继续查其它表和指标",
             "scope": "专用适配数量及年份不等于全源数据范围"
-          }
+          },
+          "search_aliases": [
+            "内网量测路由",
+            "生产量测适配",
+            "旋转备用",
+            "production measurements"
+          ],
+          "companion_tools": [
+            "discover_production_measurement_keys",
+            "prepare_production_measurement_query"
+          ]
         }
       }
     },
@@ -7928,7 +7959,16 @@
             "role": "series_identity",
             "question": "从准确对象及一小时范围取得真实指标和数据源键",
             "scope": "键存在不证明有效值或整季覆盖"
-          }
+          },
+          "search_aliases": [
+            "生产量测键发现",
+            "总线数据源键",
+            "production measurement keys"
+          ],
+          "companion_tools": [
+            "prepare_production_measurement_query",
+            "fetch_production_measurements"
+          ]
         }
       }
     },

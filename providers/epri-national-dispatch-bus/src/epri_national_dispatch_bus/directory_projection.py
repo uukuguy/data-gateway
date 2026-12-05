@@ -1,0 +1,577 @@
+"""Provider-owned projection to the gateway-directory-facts/1 Data Map contract."""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from .catalog_taxonomy import LABELS as CATEGORY_LABELS
+
+SCHEMA = 'gateway-directory-facts/1'
+MAX_OBJECT_ROWS = 25
+_MAX_ATTRS = 16
+_MAX_ATTR_TEXT = 200
+_SUFFIXES = ('基本信息表', '基本信息', '信息表')
+
+
+def _rel(relation: str, source_field: str, *target_types: str) -> dict[str, Any]:
+    return {
+        'relation': relation,
+        'source_field': source_field,
+        'target_object_types': list(target_types),
+    }
+
+
+CORE_TABLES: dict[str, dict[str, Any]] = {
+    'SG_CON_PWRGRID_B': {
+        'object_type': '0101',
+        'label': '电网',
+        'description': '电网基本信息',
+        'relations': [_rel('parent_grid', 'PARENT_ID', '0101')],
+    },
+    'SG_CON_PLANT_B': {
+        'object_type': '0111',
+        'label': '电厂',
+        'description': '发电厂基本信息',
+        'relations': [_rel('grid', 'CONNECTIVE_PG_ID', '0101')],
+    },
+    'SG_CON_SUBSTATION_B': {
+        'object_type': '0112',
+        'label': '变电站',
+        'description': '变电站基本信息',
+        'relations': [_rel('grid', 'PG_ID', '0101')],
+    },
+    'SG_CON_CONVERSUBSTATION_B': {
+        'object_type': '0113',
+        'label': '换流站',
+        'description': '换流站基本信息',
+        'relations': [],
+    },
+    'SG_CON_HVDCSYS_B': {
+        'object_type': '0150',
+        'label': '直流系统',
+        'description': '直流输电系统',
+        'relations': [],
+    },
+    'SG_CON_CONVERTER_B': {
+        'object_type': '0154',
+        'label': '换流器',
+        'description': '换流器基本信息',
+        'relations': [],
+    },
+    'SG_CON_SECTION_B': {
+        'object_type': '0401',
+        'label': '断面',
+        'description': '断面基本信息',
+        'relations': [],
+    },
+    'SG_DEV_GENERATOR_B': {
+        'object_type': '1101',
+        'label': '发电机',
+        'description': '发电机基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111')],
+    },
+    'SG_DEV_ACLINE_B': {
+        'object_type': '1201',
+        'label': '交流线路',
+        'description': '交流线路基本信息',
+        'relations': [
+            _rel('grid', 'GRID_ID', '0101'),
+            _rel('start_station', 'START_ST_ID', '0111', '0112'),
+            _rel('end_station', 'END_ST_ID', '0111', '0112'),
+        ],
+    },
+    'SG_DEV_BUSBAR_B': {
+        'object_type': '1301',
+        'label': '母线',
+        'description': '母线基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111', '0112')],
+    },
+    'SG_DEV_PWRTRANSFM_B': {
+        'object_type': '1311',
+        'label': '变压器',
+        'description': '变压器基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111', '0112')],
+    },
+    'SG_DEV_TRANSFMWD_B': {
+        'object_type': '1312',
+        'label': '变压器绕组',
+        'description': '变压器绕组基本信息',
+        'relations': [
+            _rel('transformer', 'TRANSFM_ID', '1311'),
+            _rel('station', 'ST_ID', '0111', '0112'),
+        ],
+    },
+}
+
+CODE_TO_CORE: dict[str, tuple[str, dict[str, Any]]] = {
+    meta['object_type']: (table, meta) for table, meta in CORE_TABLES.items()
+}
+
+
+def _text(value: Any, limit: int = 240) -> str | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        s = str(value).strip()
+    elif isinstance(value, str):
+        s = value.strip()
+    else:
+        return None
+    if not s:
+        return None
+    return s[:limit]
+
+
+def _scalar_id(value: Any) -> str | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, str):
+        s = value.strip()
+        return s[:200] if s else None
+    return None
+
+
+def _clean_table_label(raw: Any) -> str | None:
+    label = _text(raw)
+    if not label:
+        return None
+    for suffix in _SUFFIXES:
+        if label.endswith(suffix) and len(label) > len(suffix):
+            return label[:-len(suffix)]
+    return label
+
+
+def _scalar_attributes(row: dict[str, Any], *, skip: set[str]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in row.items():
+        if not isinstance(k, str) or k in skip or v is None:
+            continue
+        if isinstance(v, (bool, int, float)):
+            out[k] = v
+        elif isinstance(v, str):
+            text = v.strip()
+            if text:
+                out[k] = text[:_MAX_ATTR_TEXT]
+        if len(out) >= _MAX_ATTRS:
+            break
+    return out
+
+
+def _lookup_catalog_table_meta(table_upper: str, bus: Any) -> dict[str, Any] | None:
+    """Read local SQLite table metadata without triggering network calls."""
+    if bus is None or not hasattr(bus, 'directory_catalog'):
+        return None
+    try:
+        catalog = bus.directory_catalog()
+        if not hasattr(catalog, 'path') or not catalog.path.exists():
+            return None
+        with catalog.db() as db:
+            state = db.execute(
+                "SELECT active FROM targets WHERE key='dictionary:tables'"
+            ).fetchone()
+            if state and state['active']:
+                rec = db.execute(
+                    "SELECT payload FROM records WHERE target='dictionary:tables' "
+                    "AND generation=? AND upper(json_extract(payload,'$.attributes.TABLE_NAME_ENG'))=?",
+                    (state['active'], table_upper),
+                ).fetchone()
+                if rec:
+                    item = json.loads(rec['payload'])
+                    attrs = item.get('attributes') or {}
+                    codes = item.get('source_codes') or {}
+                    code = _scalar_id(codes.get('OBJECT_CODE') or attrs.get('OBJECT_CODE'))
+                    label = _clean_table_label(attrs.get('TABLE_NAME_CHN'))
+                    if code:
+                        return {
+                            'object_type': code,
+                            'label': label or code,
+                            'source_table': table_upper,
+                            'description': _text(attrs.get('TABLE_NAME_CHN')),
+                            'relations': [],
+                        }
+    except Exception:
+        return None
+    return None
+
+
+def _resolve_table_meta(table_name: Any, bus: Any = None) -> dict[str, Any] | None:
+    tbl = _text(table_name)
+    if not tbl:
+        return None
+    upper = tbl.split('.')[-1].upper()
+    if upper in CORE_TABLES:
+        core = CORE_TABLES[upper]
+        return {
+            'object_type': core['object_type'],
+            'label': core['label'],
+            'source_table': upper,
+            'description': core['description'],
+            'relations': [dict(r) for r in core['relations']],
+        }
+    from_cat = _lookup_catalog_table_meta(upper, bus)
+    if from_cat:
+        return from_cat
+    if upper.endswith('_B'):
+        return {
+            'object_type': upper,
+            'label': upper,
+            'source_table': upper,
+            'description': None,
+            'relations': [],
+        }
+    return None
+
+
+def _type_entry_from_meta(meta: dict[str, Any]) -> dict[str, Any]:
+    entry: dict[str, Any] = {
+        'object_type': meta['object_type'],
+        'label': meta['label'],
+        'source_table': meta['source_table'],
+    }
+    if meta.get('description'):
+        entry['description'] = meta['description']
+    if meta.get('relations'):
+        entry['relations'] = [dict(r) for r in meta['relations']]
+    return entry
+
+
+def _project_rows_as_objects(
+    table_name: str,
+    rows: list[Any],
+    codes: list[Any],
+    *,
+    source_instance: str,
+    bus: Any,
+    candidate: bool,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    meta = _resolve_table_meta(table_name, bus)
+    if not meta:
+        return None, []
+    otype = meta['object_type']
+    label = meta['label']
+    source_table = meta['source_table']
+    declared_rels = meta.get('relations') or []
+    objects: list[dict[str, Any]] = []
+    for idx, row in enumerate(rows[:MAX_OBJECT_ROWS]):
+        if not isinstance(row, dict):
+            continue
+        code_row = codes[idx] if idx < len(codes) and isinstance(codes[idx], dict) else {}
+        rec_id = _scalar_id(
+            code_row.get('ID') if 'ID' in code_row else (row.get('ID') if 'ID' in row else row.get('id'))
+        )
+        rec_name = None
+        for key in ('NAME', 'NAME_CHN', 'name', 'LABEL', 'label'):
+            rec_name = _text(row.get(key))
+            if rec_name:
+                break
+        if not rec_id or not rec_name:
+            continue
+        rels: list[dict[str, Any]] = []
+        for rel in declared_rels:
+            field = rel['source_field']
+            fk_val = _scalar_id(code_row.get(field) if field in code_row else row.get(field))
+            if fk_val:
+                rels.append({
+                    'relation': rel['relation'],
+                    'field': field,
+                    'target_object_types': list(rel['target_object_types']),
+                    'target_object_id': fk_val,
+                    'table': source_table,
+                })
+        obj: dict[str, Any] = {
+            'object_ref': {
+                'source_instance': source_instance,
+                'object_type': otype,
+                'object_id': rec_id,
+            },
+            'name': rec_name,
+            'object_type_label': label,
+            'source_table': source_table,
+            'candidate': candidate,
+            'attributes': _scalar_attributes(row, skip={'ID', 'id', 'NAME', 'name', 'NAME_CHN'}),
+        }
+        if rels:
+            obj['relations'] = rels
+        objects.append(obj)
+    return _type_entry_from_meta(meta), objects
+
+
+def _resolve_read_job_table(data: dict[str, Any], bus: Any) -> tuple[str | None, bool]:
+    explicit_table = _text(data.get('table'))
+    if explicit_table:
+        return explicit_table, bool(data.get('aggregate'))
+    job_id = _text(data.get('job_id'))
+    if not job_id or bus is None or not hasattr(bus, 'db') or not hasattr(bus, '_job'):
+        return None, False
+    try:
+        with bus.db() as db:
+            _, plan = bus._job(db, job_id)
+        return _text(plan.get('table')), bool(plan.get('aggregate'))
+    except Exception:
+        return None, False
+
+
+def _merge_type(bucket: dict[str, dict[str, Any]], entry: dict[str, Any]) -> None:
+    otype = entry['object_type']
+    existing = bucket.get(otype)
+    if existing is None:
+        bucket[otype] = dict(entry)
+        return
+    if not existing.get('source_table') and entry.get('source_table'):
+        existing['source_table'] = entry['source_table']
+    if not existing.get('description') and entry.get('description'):
+        existing['description'] = entry['description']
+    if entry.get('relations') and not existing.get('relations'):
+        existing['relations'] = entry['relations']
+    if entry.get('label') and existing.get('label') == otype:
+        existing['label'] = entry['label']
+
+
+def project_directory_facts(
+    operation: str,
+    arguments: dict[str, Any] | None,
+    data: Any,
+    *,
+    bus: Any = None,
+    source_instance: str | None = None,
+) -> dict[str, Any] | None:
+    """Project national-dispatch-bus responses into gateway-directory-facts/1."""
+    if not isinstance(data, dict):
+        return None
+    args = arguments if isinstance(arguments, dict) else {}
+    instance = (
+        _text(source_instance)
+        or _text(getattr(bus, 'fingerprint', None))
+        or _text(data.get('source_fingerprint'))
+        or 'national-bus'
+    )
+
+    types_by_code: dict[str, dict[str, Any]] = {}
+    objects_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    metrics_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def add_metric(meas_id: Any, obj_type: Any, name: Any, *, type_label: Any = None, unit: Any = None, description: Any = None, source_table: Any = None) -> None:
+        mid = _scalar_id(meas_id)
+        mtype = _scalar_id(obj_type)
+        mname = _text(name)
+        if not (mid and mtype and mname):
+            return
+        entry: dict[str, Any] = {
+            'measurement_id': mid,
+            'measurement_object_type': mtype,
+            'name': mname,
+        }
+        tlabel = _text(type_label)
+        if not tlabel and mtype in CODE_TO_CORE:
+            tlabel = CODE_TO_CORE[mtype][1]['label']
+        if tlabel:
+            entry['measurement_object_type_label'] = tlabel
+        if _text(unit):
+            entry['unit'] = _text(unit)
+        if _text(description):
+            entry['description'] = _text(description)
+        if _text(source_table):
+            entry['source_table'] = _text(source_table)
+        metrics_by_key[(mtype, mid)] = entry
+
+    if operation == 'discover_national_bus':
+        for tbl, meta in CORE_TABLES.items():
+            _merge_type(types_by_code, _type_entry_from_meta({**meta, 'source_table': tbl}))
+        br = data.get('business_resolution')
+        if isinstance(br, dict):
+            tbl = _text(br.get('object_table'))
+            meta = _resolve_table_meta(tbl, bus) if tbl else None
+            if meta and isinstance(br.get('object'), dict):
+                obj_info = br['object']
+                oid = _scalar_id(obj_info.get('id'))
+                oname = _text(obj_info.get('name'))
+                if oid and oname:
+                    objects_by_key[(meta['object_type'], oid)] = {
+                        'object_ref': {
+                            'source_instance': instance,
+                            'object_type': meta['object_type'],
+                            'object_id': oid,
+                        },
+                        'name': oname,
+                        'object_type_label': meta['label'],
+                        'source_table': meta['source_table'],
+                        'candidate': False,
+                    }
+            elif meta and isinstance(br.get('object_candidates'), list):
+                cands = br['object_candidates']
+                if 0 < len(cands) <= MAX_OBJECT_ROWS:
+                    _, objs = _project_rows_as_objects(
+                        meta['source_table'], cands, [], source_instance=instance, bus=bus, candidate=True
+                    )
+                    for item in objs:
+                        ref = item['object_ref']
+                        objects_by_key[(ref['object_type'], ref['object_id'])] = item
+            metric_row = br.get('metric')
+            if isinstance(metric_row, dict) and meta:
+                add_metric(
+                    metric_row.get('MEAS_ID'),
+                    meta['object_type'],
+                    metric_row.get('NAME_CHN'),
+                    type_label=meta['label'],
+                    description=metric_row.get('DESCR'),
+                    source_table=metric_row.get('TABLE_NAME_ENG') or meta['source_table'],
+                )
+
+    elif operation == 'discover_national_measurements':
+        raw_models = data.get('object_models')
+        if isinstance(raw_models, dict):
+            for label, spec in raw_models.items():
+                if not isinstance(spec, dict):
+                    continue
+                meta = _resolve_table_meta(spec.get('table'), bus)
+                if meta:
+                    entry = _type_entry_from_meta(meta)
+                    if _text(label) and meta['object_type'] not in CODE_TO_CORE:
+                        entry['label'] = _text(label)
+                    _merge_type(types_by_code, entry)
+
+    elif operation == 'search_national_directory':
+        kind = args.get('kind')
+        rows = data.get('rows') if isinstance(data.get('rows'), list) else []
+        codes = data.get('codes') if isinstance(data.get('codes'), list) else []
+        for idx, row in enumerate(rows[:200]):
+            if not isinstance(row, dict):
+                continue
+            code_row = codes[idx] if idx < len(codes) and isinstance(codes[idx], dict) else {}
+            if kind == 'types':
+                otype = _scalar_id(code_row.get('CODE') or row.get('CODE'))
+                name_chn = _text(row.get('NAME_CHN'))
+                name_eng = _text(row.get('NAME_ENG'))
+                if not (otype and name_chn):
+                    continue
+                cat = _text(row.get('CATEGORY'))
+                cat_label = CATEGORY_LABELS.get(cat, '') if cat else ''
+                desc_parts = [p for p in (cat_label or cat, name_eng) if p]
+                entry: dict[str, Any] = {
+                    'object_type': otype,
+                    'label': name_chn,
+                }
+                if desc_parts:
+                    entry['description'] = ' · '.join(desc_parts)
+                if otype in CODE_TO_CORE:
+                    core_tbl, core_meta = CODE_TO_CORE[otype]
+                    entry['source_table'] = core_tbl
+                    if core_meta.get('relations'):
+                        entry['relations'] = [dict(r) for r in core_meta['relations']]
+                _merge_type(types_by_code, entry)
+            elif kind == 'tables':
+                tbl_eng = _text(row.get('TABLE_NAME_ENG'))
+                if not tbl_eng or not tbl_eng.upper().endswith('_B'):
+                    continue
+                obj_code = _scalar_id(code_row.get('OBJECT_CODE') or row.get('OBJECT_CODE'))
+                if not obj_code:
+                    continue
+                meta = _resolve_table_meta(tbl_eng, bus)
+                label = (
+                    (meta['label'] if tbl_eng.upper() in CORE_TABLES and meta else None)
+                    or _clean_table_label(row.get('TABLE_NAME_CHN'))
+                    or obj_code
+                )
+                entry = {
+                    'object_type': obj_code,
+                    'label': label,
+                    'source_table': tbl_eng.upper(),
+                }
+                if _text(row.get('TABLE_NAME_CHN')):
+                    entry['description'] = _text(row.get('TABLE_NAME_CHN'))
+                if tbl_eng.upper() in CORE_TABLES and CORE_TABLES[tbl_eng.upper()].get('relations'):
+                    entry['relations'] = [dict(r) for r in CORE_TABLES[tbl_eng.upper()]['relations']]
+                _merge_type(types_by_code, entry)
+            elif kind == 'metrics':
+                meas_id = code_row.get('MEAS_ID') or row.get('MEAS_ID')
+                obj_id = code_row.get('OBJ_ID') or row.get('OBJ_ID')
+                name_chn = row.get('NAME_CHN')
+                tbl_eng = _text(row.get('TABLE_NAME_ENG'))
+                tbl_meta = _resolve_table_meta(tbl_eng, bus) if tbl_eng else None
+                type_label = (tbl_meta['label'] if tbl_meta else None) or _clean_table_label(row.get('TABLE_NAME_CHN'))
+                add_metric(
+                    meas_id,
+                    obj_id,
+                    name_chn,
+                    type_label=type_label,
+                    unit=row.get('UNIT'),
+                    description=row.get('DESCR'),
+                    source_table=tbl_eng.upper() if tbl_eng else None,
+                )
+                if tbl_eng and tbl_eng.upper().endswith('_B') and _scalar_id(obj_id):
+                    entry = {
+                        'object_type': _scalar_id(obj_id),
+                        'label': type_label or _scalar_id(obj_id),
+                        'source_table': tbl_eng.upper(),
+                    }
+                    if tbl_eng.upper() in CORE_TABLES and CORE_TABLES[tbl_eng.upper()].get('relations'):
+                        entry['relations'] = [dict(r) for r in CORE_TABLES[tbl_eng.upper()]['relations']]
+                    _merge_type(types_by_code, entry)
+
+    elif operation == 'query_national_model_records':
+        page_index = args.get('page_index', 1)
+        rows = data.get('rows') if isinstance(data.get('rows'), list) else []
+        codes = data.get('codes') if isinstance(data.get('codes'), list) else []
+        table = _text(args.get('table') or data.get('table'))
+        if page_index == 1 and table and 0 < len(rows) <= MAX_OBJECT_ROWS:
+            single_confirmed = len(rows) == 1 and data.get('next_page') is None
+            t_entry, objs = _project_rows_as_objects(
+                table, rows, codes, source_instance=instance, bus=bus, candidate=not single_confirmed
+            )
+            if t_entry and objs:
+                _merge_type(types_by_code, t_entry)
+                for item in objs:
+                    ref = item['object_ref']
+                    objects_by_key[(ref['object_type'], ref['object_id'])] = item
+
+    elif operation == 'read_national_result':
+        if not args.get('cursor'):
+            rows = data.get('rows') if isinstance(data.get('rows'), list) else []
+            codes = data.get('source_codes') if isinstance(data.get('source_codes'), list) else []
+            table, is_agg = _resolve_read_job_table(data, bus)
+            if not is_agg and table and 0 < len(rows) <= MAX_OBJECT_ROWS:
+                upper = table.split('.')[-1].upper()
+                if upper in CORE_TABLES or upper.endswith('_B'):
+                    single_confirmed = len(rows) == 1 and not data.get('next_cursor')
+                    t_entry, objs = _project_rows_as_objects(
+                        upper, rows, codes, source_instance=instance, bus=bus, candidate=not single_confirmed
+                    )
+                    if t_entry and objs:
+                        _merge_type(types_by_code, t_entry)
+                        for item in objs:
+                            ref = item['object_ref']
+                            objects_by_key[(ref['object_type'], ref['object_id'])] = item
+
+    if not (types_by_code or objects_by_key or metrics_by_key):
+        return None
+
+    out: dict[str, Any] = {
+        'schema': SCHEMA,
+        'source_instance': instance,
+    }
+    if types_by_code:
+        out['object_types'] = list(types_by_code.values())
+    if objects_by_key:
+        out['objects'] = list(objects_by_key.values())
+    if metrics_by_key:
+        out['metrics'] = list(metrics_by_key.values())
+    return out
+
+
+def baseline_directory_facts(*, bus: Any = None, source_instance: str | None = None) -> dict[str, Any]:
+    """Return baseline object_types and declared relations without contacting the bus."""
+    instance = (
+        _text(source_instance)
+        or _text(getattr(bus, 'fingerprint', None))
+        or 'national-bus'
+    )
+    return {
+        'schema': SCHEMA,
+        'source_instance': instance,
+        'object_types': [
+            _type_entry_from_meta({**meta, 'source_table': tbl})
+            for tbl, meta in CORE_TABLES.items()
+        ],
+    }

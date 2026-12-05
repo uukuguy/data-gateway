@@ -313,6 +313,7 @@ def load(gateway, contract):
         configured = (model_valid if name in {'discover_bus_models','search_bus_catalog','search_bus_directory'} else model_online) if name in MODEL_NAMES else enabled
         if production_valid and name not in MODEL_NAMES | PRODUCTION_NAMES | QUERY_NAMES | {'discover_measurement_services','query_measurement_history','query_measurement_batch','prepare_measurement_query','fetch_measurements','plan_measurement_exploration','read_measurement_exploration_coverage'}:configured=True
         if name in QUERY_NAMES:configured=query_valid if name.startswith('prepare') else query_online
+        if name == 'read_measurement_result' and query_valid: configured = True
         if name=='convert_bus_records_to_measurements':configured=model_valid
         if name in PRODUCTION_NAMES:configured=production_online if name in {'fetch_production_measurements','discover_production_measurement_keys','discover_production_measurement_samples'} else production_valid
         if name=='refresh_bus_directory':configured=directory_online

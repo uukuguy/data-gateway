@@ -112,7 +112,7 @@ class NationalBus:
         with self._measurement_lock:
             if self._measurement_service is None:
                 from .measurements import NationalMeasurements
-                self._measurement_service=NationalMeasurements(self.call,self.root/'measurements',self.fingerprint,call_history=lambda job,total:self.bus_call_history('measurement',job,total))
+                self._measurement_service=NationalMeasurements(self.call,self.root/'measurements',self.fingerprint,call_history=lambda job,total:self.bus_call_history('measurement',job,total),metric_defaults=self.config.get('metric_defaults'))
             return self._measurement_service
 
     def bus_call_history(self,kind,job,total):
@@ -184,6 +184,47 @@ class NationalBus:
             else:conditions.append('('+' OR '.join('TABLE_NAME_ENG LIKE '+literal(t[:-1]+'%') for t in service_tables)+')')
         sql='SELECT '+','.join(columns)+' FROM SG_DB:'+source+(' WHERE '+' AND '.join(conditions) if conditions else '')+' ORDER BY '+','.join(columns[:1])
         return query_sql(self.call,source,columns,sql,page_index=page_index,page_size=limit)
+
+    def lookup_dictionary(self, dictionary, value):
+        dictionary = ident(dictionary)
+        if not dictionary.startswith("SG_DIC_"):
+            raise ValueError("Select a source-declared SG_DIC_ table")
+        binding_table = "SG_META_PROPERTY_DIC"
+        fields = ["TABLE_NAME", "PROPERTY_NAME", "DIC_CODE", "DIC_NAME"]
+        bindings = query_sql(self.call, binding_table, fields,
+            "SELECT " + ",".join(fields) + " FROM SG_DB:" + binding_table
+            + " WHERE DIC_TABLE_NAME=" + literal(dictionary) + " ORDER BY TABLE_NAME,PROPERTY_NAME",
+            page_size=50)
+        candidates, values = [], {}
+        complete = bindings["next_page"] is None
+        for row in bindings["rows"]:
+            table, field = ident(row["TABLE_NAME"]), ident(row["PROPERTY_NAME"])
+            code, label = ident(row["DIC_CODE"]), ident(row["DIC_NAME"])
+            if code == label:
+                raise ValueError("Dictionary code and label must be distinct")
+            if (code, label) not in values:
+                if len(values) >= 4:
+                    complete = False
+                    break
+                page = query_sql(self.call, dictionary, [code, label],
+                    f"SELECT {code},{label} FROM SG_DB:{dictionary} WHERE {label}=" + literal(value)
+                    + " ORDER BY " + code, page_size=20)
+                values[code, label] = [
+                    (original.get(code) if original.get(code) is not None else entry.get(code), entry.get(label))
+                    for entry, original in zip(page["rows"], page["codes"], strict=True)
+                ]
+                complete = complete and page["next_page"] is None
+            for raw_code, label_value in values[code, label]:
+                if raw_code is None or label_value != value:
+                    continue
+                if len(candidates) >= 100:
+                    return {"candidates": candidates, "lookup_complete": False,
+                            "scope": "selected_source_dictionary_and_declared_field_links"}
+                candidates.append({"table": table, "field": field, "code": raw_code,
+                                   "label": label_value, "dictionary": dictionary,
+                                   "binding_table": binding_table})
+        return {"candidates": candidates, "lookup_complete": complete,
+                "scope": "selected_source_dictionary_and_declared_field_links"}
 
     def prepare_records(self,table,columns,filters=None,domain=None,group_by=None,aggregates=None,page_size=200,max_source_calls=1000):
         ident(table);positive(page_size,'page_size');positive(max_source_calls,'max_source_calls')

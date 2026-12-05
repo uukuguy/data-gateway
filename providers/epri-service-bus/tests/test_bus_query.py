@@ -159,3 +159,7 @@ class QueryTests(unittest.TestCase):
  def test_legacy_allowlist_cannot_block_other_tables(self):
   plan=self.engine.prepare_structured('prod',{'t':'SG_EXTRA_B'},{'from':'t','select':['t.ID']},max_rows=1)
   self.assertIn('SG_DB:SG_EXTRA_B',plan['compiled_sql'])
+ def test_legacy_allowlist_logs_explicit_warning(self):
+  with self.assertLogs('data_gateway',level='WARNING') as captured:
+   BusQuery(self.models,POLICY,self.store,directory=Directory())
+  self.assertTrue(any('allowed_tables' in msg for msg in captured.output))

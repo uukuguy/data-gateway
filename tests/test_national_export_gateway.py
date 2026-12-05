@@ -29,11 +29,16 @@ class ExportGatewayTests(unittest.TestCase):
                 if request['method'] == 'getDataListBySQL':
                     table = request['params']['tablenameeng']
                     lookup = {
+                        'SG_META_PROPERTY_DIC': [{'TABLE_NAME': 'SG_CON_PLANT_B', 'PROPERTY_NAME': 'PLANT_TYPE',
+                                                  'DIC_CODE': 'CODE', 'DIC_NAME': 'NAME'}],
+                        'SG_DIC_EXAMPLE': [{'CODE': 'synthetic-code', 'NAME': '测试类型'}],
                         'SG_META_TABLE': [{'TABLE_NAME_ENG': 'SG_CON_PWRGRID_H1_MEA_2020'}],
                         'SG_META_PROPERTY': [{'PROPERTY_NAME_ENG': name} for name in ('ID', 'MEAS_TYPE', 'DATASOURCE_ID', 'CREATE_TIME')],
                         'SG_CON_PWRGRID_H1_MEA_2020': [{'ID': 'fixture-grid', 'MEAS_TYPE': 'metric-fixture',
                             'DATASOURCE_ID': 'source-fixture', 'CREATE_TIME': '2020-12-31 23:00:00'}],
                     }
+                    if table == 'SG_CON_PWRGRID_H1_MEA_2020' and request['params']['sql'].startswith('SELECT ID,CREATE_TIME '):
+                        lookup[table] = [{'ID': 'fixture-grid', 'CREATE_TIME': '2020-12-31 23:00:00'}]
                     if table in lookup:
                         rows = [{k: {'value': v} for k, v in row.items()} for row in lookup[table]]
                         return {'success': True, 'body': json.dumps({'code': '200', 'data': {'count': len(rows), 'values': rows}})}
@@ -48,7 +53,7 @@ class ExportGatewayTests(unittest.TestCase):
 
             contracts = Path(__file__).resolve().parents[1] / 'providers/epri-national-dispatch-bus/contracts'
             paths = []
-            for filename in ('national_service_discovery.json', 'national_measurement_data.json', 'national_file_delivery.json', 'national_delivery_runs.json'):
+            for filename in ('national_service_discovery.json', 'national_measurement_data.json', 'national_structured_query.json', 'national_file_delivery.json', 'national_delivery_runs.json'):
                 document = json.loads((contracts / filename).read_text())
                 document['enabled'] = True
                 path = root / filename
@@ -72,7 +77,8 @@ class ExportGatewayTests(unittest.TestCase):
             gateway.resource('epri-national-dispatch-bus', lambda: FixtureBus(connection, call=source))
             with patch.dict(os.environ, {'DATA_GATEWAY_STATE_DIR': str(root / 'state'),
                                         'DATA_GATEWAY_DIAGNOSTICS_PATH': str(root / 'diagnostics.jsonl'),
-                                        'DATA_GATEWAY_AGGREGATE_AUTOSTART': '0'}):
+                                        'DATA_GATEWAY_AGGREGATE_AUTOSTART': '0',
+                                        'DATA_GATEWAY_ENABLE_DERIVED_PREVIEW': '1'}):
                 server = create_server(gateway)
 
                 async def run():
@@ -100,9 +106,29 @@ class ExportGatewayTests(unittest.TestCase):
                         self.assertEqual(declared['chunk_schema'], ArtifactChunk.model_json_schema())
                         task_descriptor = await call('describe_gateway_contract', {'tool_name': 'get_national_delivery'})
                         self.assertEqual(task_descriptor['toolset_metadata']['task_contract']['result_path'], 'data.task')
-                        discovery = await call('discover_national_bus', {'business_goal': '负荷', 'object_name': 'Fixture grid',
+                        discovery = await call('prepare_slice_view', {'query': '负荷',
+                            'provider_id': 'epri-national-dispatch-bus', 'object_name': 'Fixture grid',
                             'business_scope': '全口径优先', 'start_time': '2020-12-31T23:59:00+08:00',
                             'end_time': '2021-01-01T00:02:00+08:00'})
+                        classified = await call('prepare_slice_view', {'query': '测试类型',
+                            'provider_id': 'epri-national-dispatch-bus', 'dictionary': 'SG_DIC_EXAMPLE'})
+                        self.assertEqual(classified['next_actions'][0]['arguments']['filters'],
+                                         {'PLANT_TYPE': 'synthetic-code'})
+                        records = await call('prepare_slice_view', {'query': '记录切片',
+                            'provider_id': 'epri-national-dispatch-bus', 'table': 'SG_CON_PWRGRID_H1_MEA_2020',
+                            'columns': ['ID', 'CREATE_TIME'], 'time_column': 'CREATE_TIME',
+                            'start_time': '2020-12-31T23:00:00+08:00', 'end_time': '2021-01-01T00:00:00+08:00'})
+                        record_check = await call(records['validation_action']['tool'], records['validation_action']['arguments'])
+                        saved_record = await call(record_check['next_action']['tool'], record_check['next_action']['arguments'])
+                        redirected = await call('run_slice_view', {
+                            'slice_view_id': saved_record['slice_view_id'],
+                            'start_time': '2020-12-31T23:00:00+08:00', 'end_time': '2020-12-31T23:30:00+08:00'})
+                        self.assertEqual(redirected['next_action']['arguments']['filters'][-1]['value'],
+                                         '2020-12-31 23:30:00')
+                        record_job = await call(redirected['next_action']['tool'], redirected['next_action']['arguments'])
+                        await call('advance_national_query', {'job_id': record_job['job_id']})
+                        page = await call('read_national_result', {'job_id': record_job['job_id']})
+                        self.assertEqual(page['rows'][0]['ID'], 'fixture-grid')
                         resolution = discovery['business_resolution']
                         self.assertEqual(resolution['metric']['MEAS_ID'], 'metric-fixture')
                         self.assertEqual(resolution['selected_scope'], '全社会口径')
@@ -111,7 +137,22 @@ class ExportGatewayTests(unittest.TestCase):
                         self.assertEqual(binding['binding_status'], 'unique_source_candidate')
                         self.assertFalse(binding['requested_window_coverage_verified'])
                         action = binding['next_actions'][0]
-                        prepared = await call(action['tool'], action['arguments'])
+                        args = action['arguments']
+                        lookup = discovery['slice_next_actions'][0]
+                        drafted = await call(lookup['tool'], lookup['arguments'])
+                        sample = drafted['sample_choices'][0]
+                        sampled = await call(sample['tool'], {**sample['arguments'], 'windows': [
+                            {'start_time': '2020-12-31T23:59:00+08:00', 'end_time': '2021-01-01T00:02:00+08:00'},
+                        ]})
+                        self.assertEqual(sampled['windows'][0]['result']['point_count'], 3)
+                        validate = drafted['validation_actions'][0]
+                        checked = await call(validate['tool'], validate['arguments'])
+                        self.assertEqual(checked['verification']['sample_count'], 3)
+                        save = checked['next_action']
+                        view = await call(save['tool'], save['arguments'])
+                        replay = await call(view['next_action']['tool'], view['next_action']['arguments'])
+                        self.assertEqual(replay['next_action']['arguments'], args)
+                        prepared = await call(replay['next_action']['tool'], replay['next_action']['arguments'])
                         fetched = await call('fetch_national_measurements', {'job_id': prepared['job_id']})
                         self.assertEqual(fetched['state'], 'succeeded')
                         self.assertEqual(fetched['point_count'], 3)

@@ -295,6 +295,19 @@
             "title": "Sample Minutes",
             "type": "integer"
           },
+          "business_metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "服务已发布的业务键或别名，例如 grid.load；显式 metric_id 优先。",
+            "title": "Business Metric"
+          },
           "lookup_source": {
             "default": false,
             "title": "Lookup Source",
@@ -410,6 +423,21 @@
         "usage": {
           "purpose": "业务量测入口：无参查看名称定位步骤、对象表与方法；按method/object_ids/metric_id限定读取已成功RPC绑定；lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "国调量测",
+            "省网负荷",
+            "风电实际出力",
+            "光伏实际出力",
+            "抽水功率",
+            "通道潮流"
+          ],
+          "companion_tools": [
+            "prepare_national_measurement_query",
+            "sample_national_measurement_windows",
+            "query_national_model_records"
+          ]
         }
       }
     },
@@ -588,6 +616,18 @@
         "usage": {
           "purpose": "准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围；只查定义不取量测。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "准备国调量测",
+            "国调曲线取数",
+            "national measurement query"
+          ],
+          "companion_tools": [
+            "fetch_national_measurements",
+            "get_national_measurement_query",
+            "read_national_measurements"
+          ]
         }
       }
     },
@@ -1137,6 +1177,183 @@
         "usage": {
           "purpose": "取消量测任务后续执行，保留已提交数据；不能据此宣称源端RPC已取消。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
+        }
+      }
+    },
+    {
+      "id": "sample_national_measurement_windows",
+      "name": "sample_national_measurement_windows",
+      "description": "用已经确认的单对象量测绑定分别试查短窗，返回实际点、覆盖、空结果和各窗状态。沿用原生取数预算和时间口径。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "title": "Method",
+            "type": "string",
+            "description": "discover_national_measurements.methods声明的准确方法名，例如PwrgridConMeasure/GeneratorDevMeasure；必须匹配对象基础表。"
+          },
+          "object_id": {
+            "title": "Object Id",
+            "type": "string",
+            "description": "从国调模型取得的单个源对象ID，与已确认的指标和数据源绑定配套。"
+          },
+          "metric_id": {
+            "title": "Metric Id",
+            "type": "string",
+            "description": "国调metrics目录中适用于当前对象表的MEAS_ID；不是MEAS_TYPE物理量分类，不跨对象类型套用同名指标。"
+          },
+          "data_source_id": {
+            "title": "Data Source Id",
+            "type": "string",
+            "description": "国调准确对象/指标实际记录或已成功RPC证据返回的数据源原编码；不是provider_id、national-sg连接标签或source_fingerprint。多个源须分别列出。"
+          },
+          "windows": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Windows",
+            "type": "array",
+            "description": "1至3个短窗，每项含带时区的start_time和end_time，最多一小时，左闭右开。"
+          },
+          "sample_minutes": {
+            "default": 1,
+            "maximum": 60,
+            "minimum": 1,
+            "title": "Sample Minutes",
+            "type": "integer",
+            "description": "原始量测采样分钟数，默认1，允许1/2/3/4/5/6/10/12/15/20/30/60（整除60）；保持用户条件，不因空结果改采样。60表示原始点采样，不计算小时均值；均值须另有聚合与完整性证据。"
+          }
+        },
+        "required": [
+          "method",
+          "object_id",
+          "metric_id",
+          "data_source_id",
+          "windows"
+        ],
+        "title": "sample_national_measurement_windowsArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:sample_national_measurement_windows"
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "用已经确认的单对象量测绑定分别试查短窗，返回实际点、覆盖、空结果和各窗状态。沿用原生取数预算和时间口径。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "国调短窗试查",
+            "量测窗口核验",
+            "sample national windows"
+          ],
+          "companion_tools": [
+            "discover_national_measurements",
+            "prepare_national_measurement_query"
+          ]
         }
       }
     }

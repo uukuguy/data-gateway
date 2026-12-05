@@ -84,13 +84,38 @@ def normalize_measurements(packet,object_ids,start_time,end_time,sample_minutes,
             'time_axis':'source_time_not_collectTime'}
 
 class NationalMeasurements:
-    def __init__(self,call,root,source_fingerprint,call_history=None):
+    def __init__(self,call,root,source_fingerprint,call_history=None,metric_defaults=None):
         self.call=call;self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
         self.call_history=call_history
         self.fingerprint=source_fingerprint;self.engine=QueryEngine(self.root/'jobs')
         self.workers={};self.lock=threading.Lock()
+        self._configure_metric_defaults(metric_defaults or {})
 
-    def discover(self,method=None,object_ids=None,metric_id=None,start_time=None,end_time=None,sample_minutes=1,lookup_source=False):
+    def _configure_metric_defaults(self, config):
+        self.metric_defaults_version = config.get('version')
+        self.metric_defaults = {}
+        self.metric_definitions = {}
+        if config.get('entries') and not self.metric_defaults_version:
+            raise ValueError('Metric defaults require a version')
+        for entry in config.get('entries', []):
+            method = entry['method']
+            if method not in ROUTES:
+                raise ValueError('Unknown metric default route')
+            metric_id = source_id(entry['metric_id'])
+            definition = {
+                'metric_id': metric_id, 'name': entry['name'], 'key': entry['key'],
+                'description': entry.get('description'),
+            }
+            self.metric_definitions[method, metric_id] = definition
+            for alias in {entry['key'], *entry.get('aliases', [])}:
+                self.metric_defaults.setdefault((method, alias.strip().casefold()), []).append(definition)
+
+    def resolve_default_metric(self,method,business_metric):
+        if method not in ROUTES or not isinstance(business_metric,str) or not business_metric.strip():
+            return []
+        return [dict(candidate) for candidate in self.metric_defaults.get((method,business_metric.strip().casefold()),[])]
+
+    def discover(self,method=None,object_ids=None,metric_id=None,start_time=None,end_time=None,sample_minutes=1,lookup_source=False,business_metric=None):
         from .guidance import SELF_DESCRIPTION,WORKFLOW,OBJECT_MODELS
         result={'methods':{name:{'service':'dcloud.bigdata.measure.'+v[0],'model_table':v[1],
             'verification':'SDK_declared; read responses establish actual object/window availability'} for name,v in ROUTES.items()},
@@ -102,6 +127,19 @@ class NationalMeasurements:
             'background_workers':2,'organization_model':'not_authorized',
             'workflow':WORKFLOW,'object_models':OBJECT_MODELS,
             'data_source_rule':SELF_DESCRIPTION['runtime_rules']['identity'],'next_actions':[]}
+        result['metric_defaults_version'] = self.metric_defaults_version
+        if business_metric is not None and metric_id is None:
+            if method not in ROUTES:
+                raise ValueError('Business metric resolution requires a supported method')
+            candidates = self.resolve_default_metric(method, business_metric)
+            result['metric_default_candidates'] = candidates
+            result['metric_default_status'] = 'configured' if candidates else 'unconfigured'
+            if not candidates:
+                return result
+            result['metric_default'] = dict(candidates[0])
+            if object_ids is None and not lookup_source:
+                return result
+            metric_id = candidates[0]['metric_id']
         scoped=(method,object_ids,metric_id)
         if lookup_source and not any(v is not None for v in scoped):raise ValueError('Source key lookup requires method, object_ids, metric_id and original time window')
         if not any(v is not None for v in scoped):return result
@@ -148,12 +186,20 @@ class NationalMeasurements:
         if start>=end:raise ValueError('Start must precede end')
         # Definitions are scoped to object table; never reuse metric labels across types.
         table=ROUTES[method][1];sql="SELECT MEAS_ID,NAME_CHN,DESCR FROM SG_DB:SG_SYS_MEAS_B WHERE TABLE_NAME_ENG='"+table+"' AND MEAS_ID='"+metric_id+"'"
-        definition=query_sql(self.call,'SG_SYS_MEAS_B',['MEAS_ID','NAME_CHN','DESCR'],sql,page_size=20)
+        configured = self.metric_definitions.get((method, metric_id))
+        if configured is None:
+            definition = query_sql(self.call, 'SG_SYS_MEAS_B', ['MEAS_ID', 'NAME_CHN', 'DESCR'], sql, page_size=20)
+        else:
+            definition = {'reported_count': 1, 'next_page': None, 'rows': [{
+                'MEAS_ID': metric_id, 'NAME_CHN': configured['name'], 'DESCR': configured['description'],
+            }]}
         if definition['reported_count']==0:raise BridgeError('metric_not_declared_for_object_type')
         query={'method':method,'object_ids':object_ids,'metric_id':metric_id,'data_source_id':data_source_id,
                'sample_minutes':sample_minutes,'temporal_semantics':temporal_semantics(sample_minutes),'unit':None,'metric_definitions':definition['rows'],
                'metric_definition_count':definition['reported_count'],'metric_definitions_complete':definition['next_page'] is None,
                'unit_basis':'not_provided_by_source','business_quality':'unknown'}
+        if configured is not None:
+            query['metric_defaults_version'] = self.metric_defaults_version
         window=min(6*3600,(1000//len(object_ids))*sample_minutes*60)
         plan=plan_query(self.fingerprint,start_time,end_time,window,'Asia/Shanghai',query)
         job=self.engine.create(plan,max_source_calls=max_source_calls)
@@ -162,6 +208,7 @@ class NationalMeasurements:
                 'object_ids':object_ids,'metric_id':metric_id,'data_source_id':data_source_id,'temporal_semantics':temporal_semantics(sample_minutes),
                 'unit':None,'unit_basis':'not_provided_by_source','metric_definitions':definition['rows'],
                 'business_quality':'unknown','start_time':start_time,'end_time_exclusive':end_time,
+                'metric_defaults_version':query.get('metric_defaults_version'),
                 'next_action':'fetch_national_measurements'}
 
     def _plan(self,job_id):
@@ -254,6 +301,35 @@ class NationalMeasurements:
             thread=threading.Thread(target=lambda:context.run(worker),name='national-measurements-'+job_id[:8],daemon=True)
             self.workers[job_id]=thread;thread.start()
         return self.status(job_id)
+
+    def sample_windows(self, method, object_id, metric_id, data_source_id, windows, sample_minutes=1):
+        bounds = []
+        for window in windows:
+            if set(window) != {"start_time", "end_time"}:
+                raise ValueError("Each sample window requires start_time and end_time")
+            start, end = aware(window["start_time"]), aware(window["end_time"])
+            if not timedelta(0) < end - start <= timedelta(hours=1):
+                raise ValueError("Each sample window must be at most one hour")
+            if any(value.second or value.microsecond for value in (start, end)):
+                raise ValueError("Sample windows require minute-aligned endpoints")
+            bounds.append(dict(window))
+        if not 1 <= len(bounds) <= 3:
+            raise ValueError("Select one to three sample windows")
+        observations = []
+        for window in bounds:
+            try:
+                job = self.prepare(method, [object_id], metric_id, data_source_id,
+                    **window, sample_minutes=sample_minutes, max_source_calls=2)
+                fetched = self.fetch(job["job_id"], max_calls=2)
+                page = self.read(job["job_id"], limit=60)
+                observations.append({**window, "result": page, "state": fetched["state"],
+                                     "aggregates": fetched.get("aggregates", []),
+                                     "aggregate_scope": fetched["aggregate_scope"]})
+            except BridgeError as error:
+                observations.append({**window, "state": "failed", "reason": error.reason})
+        return {"windows": observations, "scope": "explicit_windows_only",
+                "gaps": [{"reason": "sample_window_incomplete", "message": "部分短窗未完成"}]
+                        if any(item["state"] != "succeeded" for item in observations) else []}
 
     def read(self,job_id,cursor=None,limit=100):
         self._plan(job_id);r=self.engine.read(job_id,cursor=cursor,limit=limit)

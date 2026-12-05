@@ -1,5 +1,10 @@
 """Parameter meanings shipped in every precise public tool schema."""
 COMMON={
+ "business_metric":"服务已发布的业务键或别名，例如 grid.load；显式 metric_id 优先。",
+ 'dictionary':'从当前国调表目录发现的SG_DIC_字典表名，保留原名。',
+ 'value':'词典中实际使用的业务标签，可先按字典名称定位。',
+ 'object_id':'从国调模型取得的单个源对象ID，与已确认的指标和数据源绑定配套。',
+ 'windows':'1至3个短窗，每项含带时区的start_time和end_time，最多一小时，左闭右开。',
  'access_mode':'auto默认使用完整新鲜索引或同条件正查询缓存，未完整/过期/零命中自动核对总线；source强制按同条件取总线响应，cache仅本地、不取源。read_from/source_accessed/核对时间说明实际路径；索引存在不证明业务数值覆盖。',
  'lookup_source':'默认false仅查已有RPC证据；true在原对象、指标与窗口下有界读取总线实际记录键，最多首个相交小时一页。无缓存也能发现候选数据源；历史键候选不是正式RPC/整窗数值验证。',
  'object_code':'SG_META_OBJECT的CODE原编码，用于限定types/tables/metrics的对象类型；不是指标MEAS_ID，也不是具体对象ID。fields使用table限定，不传object_code。',

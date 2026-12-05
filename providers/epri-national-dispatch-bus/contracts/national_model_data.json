@@ -245,6 +245,20 @@
         "usage": {
           "purpose": "通过已核实模型服务读取一页国调对象。按厂站关联与设备名共同定位，filters为源字段等值条件；源编码和显示值分开。跨页不承诺事务快照。access_mode=source可强制同条件调用总线，auto索引未完整/过期/零命中自动回源，cache仅本地。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "国调模型对象",
+            "国调电网厂站",
+            "国调发电机组",
+            "断面与通道清单",
+            "national model records"
+          ],
+          "companion_tools": [
+            "discover_national_bus",
+            "discover_national_measurements",
+            "prepare_national_query"
+          ]
         }
       }
     }
