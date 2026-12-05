@@ -1,0 +1,272 @@
+{
+  "A": {
+    "endpoint": "http://localhost:18001/mcp",
+    "initialize_response": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "protocolVersion": "2025-06-18",
+        "serverInfo": {
+          "name": "sgai-grid-data-gateway",
+          "version": "1.1.0"
+        },
+        "capabilities": {
+          "experimental": {
+            "data-gateway/identity": {
+              "schema_version": 1,
+              "instance_id": "836965dc-8440-4a43-87d1-ac53dc120001",
+              "instance_name": "合成验证",
+              "environment": {
+                "id": "synthetic_validation",
+                "label": "合成验证"
+              },
+              "offline": true,
+              "data_environment": "historical",
+              "data_source": {
+                "label": "合成数据源"
+              },
+              "source_sha256": "9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608"
+            },
+            "data-gateway/debug-source": {
+              "version": "gateway-debug-source/1",
+              "transport": "resources/read",
+              "contract_uri": "gateway://debug-source/v1/contract",
+              "manifest_uri_template": "gateway://debug-source/v1/{source_sha256}/manifest",
+              "chunk_uri_template": "gateway://debug-source/v1/{source_sha256}/{index}",
+              "archive_format": "zip",
+              "chunk_bytes": 131072,
+              "max_archive_bytes": 33554432
+            }
+          }
+        }
+      }
+    },
+    "manifest": {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "resources/read",
+        "params": {
+          "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/manifest"
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "contents": [
+            {
+              "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/manifest",
+              "mimeType": "application/json",
+              "text": "{\"version\":\"gateway-debug-source/1\",\"status\":\"ok\",\"source_sha256\":\"9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608\",\"archive_sha256\":\"92dad3091399b3528cb27ecd7a43b045b9f51b6c50fba05609a379747f422f3b\",\"kind\":\"manifest\",\"archive_format\":\"zip\",\"archive_bytes\":473,\"chunk_bytes\":131072,\"chunk_count\":1}"
+            }
+          ]
+        }
+      }
+    },
+    "chunk": {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "resources/read",
+        "params": {
+          "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/0"
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "contents": [
+            {
+              "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/0",
+              "mimeType": "application/json",
+              "text": "{\"version\":\"gateway-debug-source/1\",\"status\":\"ok\",\"source_sha256\":\"9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608\",\"archive_sha256\":\"92dad3091399b3528cb27ecd7a43b045b9f51b6c50fba05609a379747f422f3b\",\"kind\":\"chunk\",\"index\":0,\"offset\":0,\"eof\":true,\"data_base64\":\"UEsDBBQAAAAAAAAAIQDo55OmCwAAAAsAAAAYAAAAc3JjL2RhdGFfZ2F0ZXdheS9kZW1vLnB5cHJpbnQoIkEiKQpQSwMEFAAAAAAAAAAhAMKOqGHYAAAA2AAAAAwAAAByZWxlYXNlLmpzb257ImZpbGVzX3NoYTI1NiI6eyJzcmMvZGF0YV9nYXRld2F5L2RlbW8ucHkiOiIxZWEwZWU1ZWE2ODMzNDk5OWZlMTc4OWZlNjJiYmJjMGRiMDRjNWQ1YjBlOTQ5MzMxMzdkMjY5YjExZWZhMjRmIn0sIm1hbmlmZXN0X3ZlcnNpb24iOjEsInNvdXJjZV9zaGEyNTYiOiI5NzUyYzNkZjc4ZTVlMDdmZGVjNTExNjIyMzliYWQwZWM0MTNmZDU1MTk4M2FlZTljYjVlOGQ0MjUwYjU1NjA4In1QSwECFAMUAAAAAAAAACEA6OeTpgsAAAALAAAAGAAAAAAAAAAAAAAAgAEAAAAAc3JjL2RhdGFfZ2F0ZXdheS9kZW1vLnB5UEsBAhQDFAAAAAAAAAAhAMKOqGHYAAAA2AAAAAwAAAAAAAAAAAAAAIABQQAAAHJlbGVhc2UuanNvblBLBQYAAAAAAgACAIAAAABDAQAAAAA=\"}"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "access_denied": {
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 4,
+      "method": "resources/read",
+      "params": {
+        "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/manifest"
+      }
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 4,
+      "result": {
+        "contents": [
+          {
+            "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/manifest",
+            "mimeType": "application/json",
+            "text": "{\"version\":\"gateway-debug-source/1\",\"status\":\"error\",\"error\":{\"code\":\"access_denied\"}}"
+          }
+        ]
+      }
+    }
+  },
+  "temporarily_unavailable": {
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 5,
+      "method": "resources/read",
+      "params": {
+        "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/manifest"
+      }
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 5,
+      "result": {
+        "contents": [
+          {
+            "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/manifest",
+            "mimeType": "application/json",
+            "text": "{\"version\":\"gateway-debug-source/1\",\"status\":\"error\",\"error\":{\"code\":\"temporarily_unavailable\"}}"
+          }
+        ]
+      }
+    }
+  },
+  "invalid_request": {
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 6,
+      "method": "resources/read",
+      "params": {
+        "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/1"
+      }
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 6,
+      "result": {
+        "contents": [
+          {
+            "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/1",
+            "mimeType": "application/json",
+            "text": "{\"version\":\"gateway-debug-source/1\",\"status\":\"error\",\"error\":{\"code\":\"invalid_request\"}}"
+          }
+        ]
+      }
+    }
+  },
+  "B": {
+    "endpoint": "http://localhost:18001/mcp",
+    "initialize_response": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "protocolVersion": "2025-06-18",
+        "serverInfo": {
+          "name": "sgai-grid-data-gateway",
+          "version": "1.1.0"
+        },
+        "capabilities": {
+          "experimental": {
+            "data-gateway/identity": {
+              "schema_version": 1,
+              "instance_id": "836965dc-8440-4a43-87d1-ac53dc120001",
+              "instance_name": "合成验证",
+              "environment": {
+                "id": "synthetic_validation",
+                "label": "合成验证"
+              },
+              "offline": true,
+              "data_environment": "historical",
+              "data_source": {
+                "label": "合成数据源"
+              },
+              "source_sha256": "a804c0e50c0679ab52b25fb01392277284e0bd4f62f6e798ac55bffbe5797dea"
+            },
+            "data-gateway/debug-source": {
+              "version": "gateway-debug-source/1",
+              "transport": "resources/read",
+              "contract_uri": "gateway://debug-source/v1/contract",
+              "manifest_uri_template": "gateway://debug-source/v1/{source_sha256}/manifest",
+              "chunk_uri_template": "gateway://debug-source/v1/{source_sha256}/{index}",
+              "archive_format": "zip",
+              "chunk_bytes": 131072,
+              "max_archive_bytes": 33554432
+            }
+          }
+        }
+      }
+    },
+    "manifest": {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "resources/read",
+        "params": {
+          "uri": "gateway://debug-source/v1/a804c0e50c0679ab52b25fb01392277284e0bd4f62f6e798ac55bffbe5797dea/manifest"
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "contents": [
+            {
+              "uri": "gateway://debug-source/v1/a804c0e50c0679ab52b25fb01392277284e0bd4f62f6e798ac55bffbe5797dea/manifest",
+              "mimeType": "application/json",
+              "text": "{\"version\":\"gateway-debug-source/1\",\"status\":\"ok\",\"source_sha256\":\"a804c0e50c0679ab52b25fb01392277284e0bd4f62f6e798ac55bffbe5797dea\",\"archive_sha256\":\"d45804562170745bdcc1331b6e690ff7713c12f1779f1ae4b86d8ed6b252fbd3\",\"kind\":\"manifest\",\"archive_format\":\"zip\",\"archive_bytes\":473,\"chunk_bytes\":131072,\"chunk_count\":1}"
+            }
+          ]
+        }
+      }
+    },
+    "chunk": {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "resources/read",
+        "params": {
+          "uri": "gateway://debug-source/v1/a804c0e50c0679ab52b25fb01392277284e0bd4f62f6e798ac55bffbe5797dea/0"
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "contents": [
+            {
+              "uri": "gateway://debug-source/v1/a804c0e50c0679ab52b25fb01392277284e0bd4f62f6e798ac55bffbe5797dea/0",
+              "mimeType": "application/json",
+              "text": "{\"version\":\"gateway-debug-source/1\",\"status\":\"ok\",\"source_sha256\":\"a804c0e50c0679ab52b25fb01392277284e0bd4f62f6e798ac55bffbe5797dea\",\"archive_sha256\":\"d45804562170745bdcc1331b6e690ff7713c12f1779f1ae4b86d8ed6b252fbd3\",\"kind\":\"chunk\",\"index\":0,\"offset\":0,\"eof\":true,\"data_base64\":\"UEsDBBQAAAAAAAAAIQAGSCa0CwAAAAsAAAAYAAAAc3JjL2RhdGFfZ2F0ZXdheS9kZW1vLnB5cHJpbnQoIkIiKQpQSwMEFAAAAAAAAAAhAFG04ATYAAAA2AAAAAwAAAByZWxlYXNlLmpzb257ImZpbGVzX3NoYTI1NiI6eyJzcmMvZGF0YV9nYXRld2F5L2RlbW8ucHkiOiJiZjYzZGFiZTdhZTg5NWMxZTA5OTcxYjhkNmM2ZWU3ZTUwZDAzYjllYzcxNGNjYmViNjI0NTEwOWNhNzgwOWRlIn0sIm1hbmlmZXN0X3ZlcnNpb24iOjEsInNvdXJjZV9zaGEyNTYiOiJhODA0YzBlNTBjMDY3OWFiNTJiMjVmYjAxMzkyMjc3Mjg0ZTBiZDRmNjJmNmU3OThhYzU1YmZmYmU1Nzk3ZGVhIn1QSwECFAMUAAAAAAAAACEABkgmtAsAAAALAAAAGAAAAAAAAAAAAAAAgAEAAAAAc3JjL2RhdGFfZ2F0ZXdheS9kZW1vLnB5UEsBAhQDFAAAAAAAAAAhAFG04ATYAAAA2AAAAAwAAAAAAAAAAAAAAIABQQAAAHJlbGVhc2UuanNvblBLBQYAAAAAAgACAIAAAABDAQAAAAA=\"}"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "upgrade_during_read": {
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 7,
+      "method": "resources/read",
+      "params": {
+        "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/0"
+      }
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 7,
+      "result": {
+        "contents": [
+          {
+            "uri": "gateway://debug-source/v1/9752c3df78e5e07fdec51162239bad0ec413fd551983aee9cb5e8d4250b55608/0",
+            "mimeType": "application/json",
+            "text": "{\"version\":\"gateway-debug-source/1\",\"status\":\"error\",\"error\":{\"code\":\"version_missing\"}}"
+          }
+        ]
+      }
+    }
+  }
+}

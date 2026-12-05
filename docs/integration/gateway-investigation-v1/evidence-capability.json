@@ -1,0 +1,6 @@
+{
+  "data-gateway/investigation-evidence": {
+    "version": "gateway-investigation-evidence/1",
+    "contract_path": "/investigations/v1/evidence-contract"
+  }
+}

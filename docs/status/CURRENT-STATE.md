@@ -3,16 +3,16 @@
 ## Project Snapshot
 
 - Project: 电网智能体数据网关。
-- Current branch: main。
-- Theme-level focus: 国调独立提供方的可靠取数、大表聚合与跨年执行；公开 MCP 批量文件交付已完成离线研发验收；本机联调程序已更新至20261113-architecture-improvements，现有工具开通策略保持。
+- Current branch: main（v1.1.0 基线及当前工作树增量）。
+- Theme-level focus: 动态切片与参数化视图取数、国调及内网总线可靠分页与聚合、调查诊断/调试源码契约及网关安全基线收敛。
 - Project route: managed
 - Canonical worklist: docs/WORKLIST.md
-- Active work package: 本轮架构改进P07-R1–R4已完成源码与离线验收；P07整体仍独立管理。完整智能体任务、真实团队接入及部署验收仍属未闭环范围。
+- Active work package: P07（R1–R4 源码与离线验收已完成；66“三区试用”`18007`/`18793` 已升级至 `1.1.0-20261205-sanqu-trial-v2`，国调总线含切片视图 V2、动态切片与 `metric_defaults` v4 已全部实测闭环；内网服务总线 `epri-service-bus` 大体量补齐/远端 RPC 超时与 63 新实例按用户指示暂缓）。
 
 ## Current Architecture
 
 - 网关向智能体提供数据工具。Capstone 负责任务编排、求解和报告。工具集是工具的组织单位。
-- `server.py` 提供平台入口。`toolset_runtime.py` 加载和分发。`registration_contract.py` 校验契约。`toolset_management.py` 管理修订和发布。`registered_contracts.py` 提供运行注册目录的自描述。
+- `server.py` 提供平台入口与装配；`slice_tools.py` 承载切片视图与动态切片工具；`admin_routes.py` 处理管理、调查与调试路由；`http_middleware.py` 提供鉴权与访问控制中间件；`toolset_runtime.py` 加载、校验（含缓存 Schema 校验器）和分发；`registration_contract.py` 校验契约；`toolset_management.py` 管理修订和发布；`registered_contracts.py` 提供运行注册目录自描述；`instance_context.py` 提供显式上下文与策略切换接口。
 - 契约以 registration_id、工具集 id、工具 id 标识归属。新导入的工具集默认未开通。公开工具名称在实例内唯一。执行绑定为 local、http、mcp。
 - 来源身份来自当前已发布且获授权的 provider。`metadata.data_environment` 声明连接环境。实例 UUID 独立持久保存。`serverInfo.name` 固定为 `sgai-grid-data-gateway`。
 - 网关公共规则与 provider 业务声明分离。标准发现只组合当前可见声明。规范见 `docs/integration/provider-self-description.md`。
@@ -31,13 +31,19 @@
 - 原始量测已接入。SDK 的 `isNull` 只表示数值存在。`time` 使用 `create_time`。`collectTime` 单独保留。单位与工程质量保持未知。指标按国调对象表校验。
 - 历史明细的对象 ID 不是唯一观测键。唯一键未知时按页位置保留全部源返回行，并标明 `row_identity_unverified`。
 - 单个源查询的保护上限是七天。同年长窗口使用显式 `split_long_range`，查询段互不重叠。跨年不猜测表名。
-- 公开源码已覆盖目录、模型、持久结构化查询、源聚合、有界任务及年度批量 CSV 交付，新增交付契约默认关闭且未部署。链路支持业务指标解析、显式全口径优先、来源发现、分片、检查点、预算、缺口和下载。原始采样与独立小时均值导出已分开，支持有效/未知/无效计数、空桶及不完整窗口标记，年度合成与恢复验收已通过。一次性真实年度直连导出不替代公开能力验收。
+- 公开源码已覆盖目录、模型、持久结构化查询、源聚合、有界任务、年度批量 CSV 交付（新增交付契约默认关闭）及版本化业务指标缺省映射（`metric_defaults`，示例 `national-metric-defaults-example-v4` 共 23 条）。`discover_national_bus` 与 `discover_national_measurements` 均可在未传 `business_scope` 时零指标目录请求解析 `metric_defaults`（显式传 `business_scope` 或 `metric_id` 时保留原口径），链路覆盖对象/来源发现、分片、检查点、预算、缺口与下载，并已在 `192.168.72.66:18007` 完成实测闭环。
+
+### 动态切片、调查绑定与调试源码
+
+- 动态切片与参数化视图（`dynamic_slice.py`、`slice_tools.py`、`derived_trial.py`、`semantic_slice_source.py`）统一覆盖字典/清单（含国调 `kind="dictionary"` 及 `dc`/`converter` 映射）、变电站归属语义视图 V2（同时支持数据库 `query_source_records` 与国调 `query_national_model_records`）与时序请求（国调 `电网` 后缀自动重试）。准备阶段只做目录解析与访问计划检查并签发临时 `plan_ref`，支持来源引导、参数化试读、视图保存、渐进目录自动修订刷新与按回执续页/聚合引用，同时适配数据库、内网总线（生产量测工作流）与国调总线。
+- 内网模型分页在源端报告总数时校验每页行数并拒绝提前短页；动态切片跳过并拒绝已停用的内网来源；两类总线均检查聚合准备、执行与结果读取工具是否齐备；数据库容器环境在缺少 `config/gateway.database.dameng.json` 时回退读取当前生效 `gateway.dameng.json` 达梦配置。
+- 调查绑定与调试源码契约（`investigation.py`、`investigation_evidence.py`、`investigation_logs.py`、`debug_source.py`）提供授权调用查回、跨工作空间隔离、重复派发防重、`POST /investigations/v1/logs` 脱敏日志分页、离线发布源码身份摘要与 MCP 调试源码分块读取 v1（换版拒绝旧块、回滚复用）。
 
 ### 运行实例
 
-- 66 三区研发是首要部署与验收实例：`192.168.72.66:18001` / `18787`，实例 `0c266ac6-bf86-4137-ab7c-0e283331ab1f`。
-- 66 的完整 Compose 列表在 `/opt/data-gateway/releases/national-business-map-20261110/compose-files.json`。提供方挂载在 `/opt/data-gateway/releases/national-provider-20261109/epri-national-dispatch-bus`。基础镜像为 `data-gateway:0.1.0-20261109-task-guidance-a37c8407f22d-amd64`，其上叠加后续挂载。
-- 63 保持既有实例策略：`192.168.72.63:18001` / `18787`，实例 `714e7a93-2670-4e27-b729-32834a5e0dee`。它可以构建，当前不作为首要切换目标。
+- 66 三区研发是既有用例实例：`192.168.72.66:18001` / `18787`，实例 `0c266ac6-bf86-4137-ab7c-0e283331ab1f`。完整 Compose 列表在 `/opt/data-gateway/releases/national-business-map-20261110/compose-files.json`。提供方挂载在 `/opt/data-gateway/releases/national-provider-20261109/epri-national-dispatch-bus`。基础镜像为 `data-gateway:0.1.0-20261109-task-guidance-a37c8407f22d-amd64`，其上叠加后续挂载。
+- 66 三区试用新实例：`192.168.72.66:18007`（MCP） / `18793`（工作台），实例 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`，发行 `1.1.0-20261205-sanqu-trial-v2`，部署目录 `/opt/data-gateway/releases/sanqu-trial-18007-20261205/`；登记三方提供方并仅发布国调总线（对外 33 工具），启用 `DATA_GATEWAY_ACCESS_FILE`（`debug_source_read`）。（早期 `18005` 临时试装容器及 `18001`/`18787` 三区研发保留未动。）
+- 63 既有实例：`192.168.72.63:18001` / `18787`，实例 `714e7a93-2670-4e27-b729-32834a5e0dee`。后续需在 63 另建新网关实例且仅接入电科院内网服务总线（`epri-service-bus`），当前暂未实施。
 - 本机联调使用 `18001` / `18787`，实例 `3db5bb96-2c27-4d97-8584-346bc4a18656`，供 Capstone 连接。本机研发使用 `18003` / `18789`，实例 `9afa2e62-3914-47a9-aa71-c6e13be743d9`。
 - 常用合成实例使用 `18005` / `18791`，实例 `a81a7876-4cf4-4021-b159-2b1177a73901`。隔离注册范例使用 `18007` / `18793`。合成数据保持虚构电网身份。
 - 各实例的代码指纹、公开工具数和提供方开关以该实例的运行发现为准。真实业务内容留在内网。
@@ -62,19 +68,21 @@
 - 使用 `serve_network` 的实例以 `gateway.<backend>.json` 和 `launcher.json` 为人工输入。`.gateway.applied.json` 与 `.launcher.applied.json` 是生成检查点。
 - 异步任务状态为 preparing、queued、running、succeeded、failed。后续读取以当次 `data.next_action` 或 `provenance.agent_guidance.next_actions` 为准。
 - 渐进发现使用 `data-gateway/progressive-discovery`。发布修订、单工具版本和摘要版本互相分离。提供方自描述变化会使旧的精确发布快照失效。
+- 工作台默认绑定 `127.0.0.1` 并拒绝远程管理（须显式 `DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=1`），支持 `DATA_GATEWAY_WORKBENCH_TOKEN` 校验 `/api/*` 与 `/runs/*`（`/api/config` 与 `/health` 放行），并输出 CSP / X-Frame-Options / X-Content-Type-Options / Referrer-Policy 安全响应头。
+- 出站 `headers_env` 经 `connection_secrets.py` 校验阻断控制面与宿主敏感环境变量（宿主环境仅开放 `MCP_AUTH_*`、`TABLE_MCP_AUTH`、`API_EXAMPLE_AUTH`，其余从实例凭据库读取）；`normalize_mcp_url()` 拦截链路本地 SSRF；`MCPSessionPool` 强制 `max_lanes=64` 硬上限与空闲清理。
+- 凭据、数据库绑定与工具集管理经 `atomic_files.py` 使用文件锁与 `0600` 原子写盘；`providers/grid-database`、`services/epri-catalog-mcp`、`services/epri-query-mcp` 三份达梦驱动统一强制 `SET TRANSACTION READ ONLY`、连接键白名单与 `Asia/Shanghai` 时区。
+- `GatewayContracts.guidance()` 禁止源记录与查询类结果经 `data.next_action` 穿透提升任意动作；`bus_query.py` 在配置存在已废弃 `allowed_tables` 时记录 `WARNING` 日志并继续忽略。
 
 ## Open Problems
 
-- 公开 MCP 年度批量 CSV 已完成离线验收；真实团队及部署验收仍未闭环。
-- 运行监视只有设计和计划。运行实例没有该页面。
-- 任务结果缓存的 TTL 和命中匹配未闭合。
-- 频率等指标的专表路由，以及部分指标的对象定义冲突，仍开放。
-- 变更标记不能可靠判断全部表的缓存失效。
-- 通用重型取数缺少异步执行和原始记录分页。
-- 全量回归仍有失败项和错误项。部署记录与全量测试通过互相独立。
-- 最大开机能力、可用容量、单位和工程质量仍未确认。空白保持缺口。
-- 完整 Capstone 研究任务、应用侧任务关联和真实团队接入未联合验收。
+- 内网服务总线（`192.168.40.32:20880`）真实量测与模型/目录 RPC 超时阻塞、63 仅内网总线新实例待部署、年度批量交付及调查/调试 `/debug` 流程的真实源、完整 Capstone 会话与升级回退验收未闭环。
+- 运行监视只有设计和计划，运行实例无该页面。
+- 任务结果缓存的 TTL 和命中匹配未闭合；变更标记不能可靠判断全部表的缓存失效。
+- 频率等指标专表路由、部分指标对象定义冲突，以及最大开机能力、可用容量、单位和工程质量语义缺口仍开放。
 - 严格真实模型的参数、工况和源事务一致性仍有缺口。
+- Linux 达梦驱动缺少语句级超时与连接池；三份数据库驱动尚未抽离为共享包。
+- 含本地端口监听的全量集成回归（`make test-all`）与非可编辑 wheel 发行校验在非沙箱环境未完成闭环；工作树存在跨主题未提交改动。
+- `slice_tools.py` 内部细分、44 个历史重导出 shim 下线与工作台前端 DOM 安全改造仍未完成。
 
 ## Key Files
 
@@ -85,6 +93,7 @@
 - `docs/status/JOURNAL.md`：正式事件日志。
 - `docs/status/DECISIONS.md`：边界和选型。
 - `docs/status/INDEX.md`：状态文件索引。
+- `docs/status/2026-11-30-design-code-review-handoff.md`：设计与代码评审及修复基线。
 - `docs/WORKLIST.md`：唯一工作包清单。
 
 ### Implementation entry points
@@ -99,7 +108,11 @@
 - `docs/superpowers/specs/2026-11-09-national-bus-query-engine-design.md`：可靠查询设计。
 - `docs/superpowers/specs/2026-11-10-gateway-monitor-design.md`：运行监视设计。
 - `docs/superpowers/plans/2026-11-10-gateway-monitor.md`：运行监视计划。
+- `docs/superpowers/specs/2026-11-25-derived-data-tools-design.md`、`docs/superpowers/specs/2026-11-26-dynamic-slice-workflow.md`：派生数据工具与动态切片设计规范。
 - `src/data_gateway/aggregate_management.py`、`src/data_gateway/database/aggregate_cache.py`：聚合缓存和后台作业。
+- `src/data_gateway/dynamic_slice.py`、`src/data_gateway/slice_tools.py`、`src/data_gateway/derived_trial.py`：动态切片、参数化视图与试读。
+- `src/data_gateway/admin_routes.py`、`src/data_gateway/http_middleware.py`、`src/data_gateway/atomic_files.py`：管理/调查路由、鉴权中间件与原子安全写盘。
+- `src/data_gateway/investigation.py`、`src/data_gateway/investigation_logs.py`、`src/data_gateway/debug_source.py`：调查绑定、脱敏日志与调试源码读取 v1。
 
 仓库根目录没有 `CLAUDE.md` 或 `MEMORY.md`。
 

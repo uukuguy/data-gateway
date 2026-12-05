@@ -1,63 +1,26 @@
-# Next-Session Handoff
+# Live Session Checkpoint
 
-> Updated: 2026-11-22 18:50. End of session.
+> Updated: 2026-12-05 13:18. **国调总线工作已全面收口，内网服务总线及 63 按用户指示暂缓。**
 
 ## TL;DR
 
-- 评审确认的代码缺陷已提交 43d5a5a，未推送、未部署。
-- 相关测试 88 项通过，另有 8 个子测试。完整回归未跑，不能声明全量通过。
-- 本地 tag v1.1.0 仍指向 60ab29f。P07 整体、真实团队接入和 Capstone 联合验收仍开放。
+- 已补齐国调总线全链路实现：`metric_defaults` v4（23 条缺省映射）与 `省网负荷` 接入 `discover_national_bus`、`DynamicSlice` 国调 `电网` 后缀重试与 `kind="dictionary"`，以及切片视图 V2（`substation_jurisdiction`）原生接入 `query_national_model_records`；218 项 pytest 与 `release_check.check_resources()` 全部通过。
+- 已构建并将 `192.168.72.66:18007/18793`（“三区试用”）升级至 `1.1.0-20261205-sanqu-trial-v2`（实例 UUID 保持 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`，对外 33 工具），完成切片视图 V2、跨省/气象/模型切片视图、`DynamicSlice` 及 S01–S10 / Q01–Q44 抽蓄/电网发电/断面/直流/事件表的端到端真实国调取数验证；`18001/18787`、“18005” 及 `national-bus-sdk-bridge` 保持未动。
+- 按用户 2026-12-05 指示，优先聚焦并已全面干净完成国调总线业务；`epri-service-bus` 大体量工作（远端 `192.168.40.32:20880` `ConModel`/`OrgModel` RPC 超时排查、生产与切片视图功能补齐）及 `192.168.72.63` 仅内网总线新实例部署记入待办、暂缓处理。
 
-## 当前状态
+## Deferred / Next When Resuming Intranet Bus
 
-- 分支 main。HEAD 43d5a5a。本地 tag v1.1.0 仍指向 60ab29f。
-- 已部署实例保持原版本。源码版本不是运行实例版本。
-- 路线仍为 managed。工作清单是 docs/WORKLIST.md。P07-R1–R4 已完成。P07 整体未关闭。
-- 架构文档仍写 serverInfo.version 0.1.0。CURRENT-STATE 仍把国调提供方写成 7 日上限和 split_long_range。这两处文档漂移本次未改。
+1. 抽空排查并待远端电科院内网服务总线 `192.168.40.32:20880` 的 `ConModel` RPC 超时恢复后，在 66 上补齐 `epri-service-bus` 功能与真实取数台账回填。
+2. 之后按已记录范围在 `192.168.72.63` 新建仅接入 `epri-service-bus` 的独立网关实例并完成上线验收。
+3. Capstone 可直接通过 `/opt/data-gateway/releases/sanqu-trial-18007-20261205/capstone-mcp-connection.json`（或带 `debug_source_read` 的调试连接文件）连接 `http://192.168.72.66:18007/mcp` 使用国调总线全部能力。
 
-## 本次交付
+## Ruled-out / Do not repeat
 
-已提交 43d5a5a：
+- 不要修改或重启 `192.168.72.66:18001/18787`（三区研发）、`18005` 或 `national-bus-sdk-bridge`，当前不要改动 `192.168.72.63`。
+- 不要丢弃本地工作树未提交改动；它们已纳入 `1.1.0-20261205-sanqu-trial-v2` 构建快照。
 
-- 无时区文本按北京时间比较：providers/grid-database/src/grid_database/database/drivers.py。
-- 未知映射字段继续作为参数错误抛出：providers/grid-database/src/grid_database/database/access.py。
-- 绑定不可用在时间解析阶段返回 unavailable：src/data_gateway/default_toolsets/shared.py。
-- 记录查询钉住进入时的绑定。能力发现报告当前绑定：providers/grid-database/src/grid_database/toolsets/table_access/operations.py。
-- 模型任务保存进程启动标记。PID 复用时旧任务中断。关闭不等待正在运行的构建。其他绑定目录中的任务仍可读取：src/data_gateway/network_models.py。
-- 总线 SQL 的 tablenameeng 使用 FROM 表：providers/epri-service-bus/src/epri_service_bus/bus_query.py。
-- 一次锁定的统计缓存读取不再丢弃 SQLite 文件。月缓存年龄不随系统时钟回拨变小：src/data_gateway/cache.py、src/data_gateway/monthly_cache.py。
-- 目录数值条件拒绝不能精确往返的整数：src/data_gateway/assets/database-catalog.html。
-- 新增 tests/test_reviewed_defects.py。绑定、总线和模型测试有对应调整。
+## References
 
-## 验证
-
-通过：
-
-`.venv/bin/python -m pytest tests/test_reviewed_defects.py tests/test_database_binding.py tests/test_network_models.py tests/test_database_series.py tests/test_cache_operation_locks.py providers/epri-service-bus/tests/test_bus_query.py`
-
-结果：88 项通过，8 个子测试通过。
-
-未跑完整回归。v1.1.0 的完整回归仍是中止状态。
-
-## 下一步
-
-1. 修正已在 43d5a5a。未获授权不推送、不部署、不移动 tag。
-2. 若继续测试治理，用详细输出重跑完整回归，保留失败明细。不要把本次专项通过当成全量通过。
-3. P07 整体验收继续按 docs/WORKLIST.md 独立管理。
-
-## 不要再走的路径
-
-- 无时区墙钟不是 UTC。北京时间 20:00 应落在当日半开窗口内。前一日 20:00 应落在窗口外。
-- 总线 tablenameeng 不能取绑定字典第一项。产物 JSON 会按键排序，别名顺序不能当 FROM 表。
-- 一次 SQLite 锁定不能把统计缓存永久切到内存。否则新值写不回旧行。
-- NetworkModels.close() 不能等待正在运行的构建。测试清理要在 close() 之后再 executor.shutdown(wait=True)。
-- 资源、只读 SQL 和 find_business_objects 本次没有改成调用级绑定钉住。不要把它们算进这批修复。
-
-## 恢复命令
-
-```bash
-git status --short
-git log -3 --oneline
-git rev-parse 'v1.1.0^{}'
-.venv/bin/python -m pytest tests/test_reviewed_defects.py tests/test_database_binding.py tests/test_network_models.py tests/test_database_series.py tests/test_cache_operation_locks.py providers/epri-service-bus/tests/test_bus_query.py
-```
+- [66 三区试用发布记录](../releases/2026-12-05-sanqu-trial-18007.md)
+- [指标核对台账](../integration/2026-12-02-capstone-metric-audit-checklist.md)
+- [WORKLIST](../WORKLIST.md)

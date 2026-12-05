@@ -1,0 +1,30 @@
+{
+  "A": {
+    "version": "gateway-debug-source/1",
+    "status": "ok",
+    "source_sha256": "5d4424701f851b1bc12c23ff36674d669e12d7bffb2e68b733477d43e6658517",
+    "archive_sha256": "f59dfec3e1d49fd648cfd7a3fbd0bc5c33957bce9f111079ecc5c825a7242962",
+    "kind": "manifest",
+    "archive_format": "zip",
+    "archive_bytes": 2543261,
+    "chunk_bytes": 131072,
+    "chunk_count": 20
+  },
+  "B": {
+    "version": "gateway-debug-source/1",
+    "status": "ok",
+    "source_sha256": "10b958c42b318244e5e67362ee299cf7cd183d9890aa967747cc4f431642c3fb",
+    "archive_sha256": "a37755b3511a60bb7ce11c51688e35ea57543f8953a31cec04e9c4791295205b",
+    "kind": "manifest",
+    "archive_format": "zip",
+    "archive_bytes": 2543261,
+    "chunk_bytes": 131072,
+    "chunk_count": 20
+  },
+  "results": [
+    "downloaded A",
+    "stale A read denied as version_missing",
+    "downloaded B",
+    "cached A after rollback"
+  ]
+}

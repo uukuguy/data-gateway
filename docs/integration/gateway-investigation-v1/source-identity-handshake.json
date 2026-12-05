@@ -1,0 +1,37 @@
+{
+  "release": "0.1.0-20261125-source-identity-v1",
+  "image": "data-gateway:0.1.0-20261125-source-identity-v1-arm64",
+  "source_sha256": "beb31fce8e9e5d9dfe4ee574ca88a881ddafe1eb8f728cf5855da54c3b46cc78",
+  "source_files": 390,
+  "initialize_response_excerpt": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "protocolVersion": "2025-06-18",
+      "serverInfo": {
+        "name": "sgai-grid-data-gateway",
+        "version": "1.1.0",
+        "title": "电网运行数据网关 · 本机联调"
+      },
+      "capabilities": {
+        "experimental": {
+          "data-gateway/identity": {
+            "schema_version": 1,
+            "instance_id": "86dc0fbd-20af-46d2-92db-bb54fe281e93",
+            "instance_name": "本机联调",
+            "environment": {
+              "id": "local_integration",
+              "label": "本机联调"
+            },
+            "offline": false,
+            "data_environment": "historical",
+            "data_source": {
+              "label": "电科院达梦数据库"
+            },
+            "source_sha256": "beb31fce8e9e5d9dfe4ee574ca88a881ddafe1eb8f728cf5855da54c3b46cc78"
+          }
+        }
+      }
+    }
+  }
+}

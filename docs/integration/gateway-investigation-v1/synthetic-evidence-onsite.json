@@ -1,0 +1,17 @@
+{
+  "synthetic": true,
+  "receipt_excerpt": {
+    "request_id": "synthetic-request",
+    "client_call_id": "synthetic-call",
+    "observed_status": "error",
+    "error_code": "query_timeout"
+  },
+  "authorized_diagnostic_event": {
+    "at": "2026-11-26T00:00:01Z",
+    "request_id": "synthetic-request",
+    "event": "finished",
+    "stage": "database.read",
+    "status": "error",
+    "error_code": "query_timeout"
+  }
+}

@@ -1,0 +1,244 @@
+{
+  "publication_revision": "942fa3c031167e5c327b3b40bfd42443a7e5bd1b810c9c5bd9fd193ca6928d7c",
+  "operation": "run_slice_view",
+  "mcp_input_schema": {
+    "properties": {
+      "slice_view_id": {
+        "title": "Slice View Id",
+        "type": "string"
+      },
+      "filters": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "items": {},
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Filters"
+      },
+      "start_time": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Start Time"
+      },
+      "end_time": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "End Time"
+      },
+      "parameters": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Parameters"
+      },
+      "page_size": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Page Size"
+      },
+      "page_ref": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Page Ref"
+      },
+      "page_minutes": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Page Minutes"
+      }
+    },
+    "required": [
+      "slice_view_id"
+    ],
+    "title": "run_slice_viewArguments",
+    "type": "object"
+  },
+  "view_call_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "slice_view_id": {
+        "const": "bc3c2ea833b5425ca15c6e1ba2854076"
+      },
+      "start_time": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])[T ](?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:[.,][0-9]+)?)?(?:Z|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])$"
+      },
+      "end_time": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])[T ](?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:[.,][0-9]+)?)?(?:Z|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])$"
+      }
+    },
+    "required": [
+      "slice_view_id",
+      "start_time",
+      "end_time"
+    ]
+  },
+  "view_window_contract": {
+    "version": "slice-view-window/1",
+    "operation": "run_slice_view",
+    "selector": {
+      "parameter": "slice_view_id",
+      "value": "bc3c2ea833b5425ca15c6e1ba2854076"
+    },
+    "syntax": "offset_required",
+    "window_schema": {
+      "type": "object",
+      "properties": {
+        "start_time": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])[T ](?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:[.,][0-9]+)?)?(?:Z|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])$"
+        },
+        "end_time": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])[T ](?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:[.,][0-9]+)?)?(?:Z|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])$"
+        }
+      },
+      "required": [
+        "start_time",
+        "end_time"
+      ]
+    },
+    "order": {
+      "rule": "start_before_end",
+      "enforced_by": "gateway"
+    },
+    "interval": "[start,end)",
+    "continuation_schema": null,
+    "applies_to_page_ref": false,
+    "revision": "b5c518ba7ff49ee5ee893f4f490bf075a68921e82acd2d6afee99f4140aa6f0c"
+  },
+  "continuation_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "slice_view_id",
+      "page_ref"
+    ],
+    "properties": {
+      "slice_view_id": {
+        "const": "b13a610dce2e595c9dcecdf546e77522"
+      },
+      "page_ref": {
+        "type": "string"
+      }
+    }
+  },
+  "examples": [
+    {
+      "case": "valid_offset",
+      "arguments": {
+        "slice_view_id": "11111111111111111111111111111111",
+        "start_time": "2024-01-01T00:00:00+08:00",
+        "end_time": "2024-01-01T01:00:00+08:00"
+      },
+      "schema_accepted": true
+    },
+    {
+      "case": "missing_start_offset",
+      "arguments": {
+        "slice_view_id": "11111111111111111111111111111111",
+        "start_time": "2024-01-01T00:00:00",
+        "end_time": "2024-01-01T01:00:00+08:00"
+      },
+      "schema_accepted": false
+    },
+    {
+      "case": "missing_end_offset",
+      "arguments": {
+        "slice_view_id": "11111111111111111111111111111111",
+        "start_time": "2024-01-01T00:00:00+08:00",
+        "end_time": "2024-01-01T01:00:00"
+      },
+      "schema_accepted": false
+    },
+    {
+      "case": "end_before_start",
+      "arguments": {
+        "slice_view_id": "11111111111111111111111111111111",
+        "start_time": "2024-01-01T00:00:00+08:00",
+        "end_time": "2023-12-31T23:00:00+08:00"
+      },
+      "schema_accepted": true,
+      "gateway_error": "invalid_metric_slice"
+    },
+    {
+      "case": "unsupported_page_size",
+      "arguments": {
+        "slice_view_id": "11111111111111111111111111111111",
+        "start_time": "2024-01-01T00:00:00+08:00",
+        "end_time": "2024-01-01T01:00:00+08:00",
+        "page_size": 100
+      },
+      "schema_accepted": false
+    },
+    {
+      "case": "existing_page_ref",
+      "arguments": {
+        "slice_view_id": "22222222222222222222222222222222",
+        "page_ref": "33333333333333333333333333333333"
+      },
+      "schema_accepted": true,
+      "gateway_status": "ok"
+    }
+  ],
+  "valid_offset_gateway_status": "ok",
+  "test_fixture_substitutions": {
+    "view_id": "11111111111111111111111111111111",
+    "continuation_view_id": "22222222222222222222222222222222",
+    "page_ref": "33333333333333333333333333333333"
+  },
+  "example_binding_note": "For offline schema tests, substitute fixture IDs into slice_view_id const; for live execution use the original view ID and unmodified next_page action."
+}

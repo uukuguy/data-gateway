@@ -11,6 +11,7 @@
 | RESUME-NEXT-SESSION.md | 🟢 active | 活动会话恢复检查点或最终交接 |
 | INDEX.md | 🟢 active | 文件索引 |
 | DECISIONS.md | 🟢 active | 当前边界、选型与实现决策。含公开 MCP 批量交付与一次性导出的分界。 |
+| 2026-11-30-design-code-review-handoff.md | 🟢 active | 设计与代码评审、修复及验证边界 |
 
 ## External anchors
 
@@ -421,3 +422,7 @@
 - [近三年客户端业务验证数据支撑](../validation/instruction-data-support-20261110/README.md)：66真实有界核查、41小时/14气象日/18量测任务、路径与口径缺陷；对应两份更新的客户端指令集。
 
 - ../releases/2026-11-14-v1.1.0.md：v1.1.0 源码整理、版本范围和本次验证。
+
+- [切片视图 V2 本地集成验收](../integration/2026-12-04-slice-view-v2-acceptance.md)
+
+- [192.168.72.66 三区试用新实例部署与内网实测记录](../releases/2026-12-05-sanqu-trial-18007.md)：66 新实例（`18007`/`18793`）标准包发布、仅国调在线策略、国调实测回执及 63 仅内网总线后续待部署记录。

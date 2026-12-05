@@ -21,7 +21,7 @@
 | 度夏供需与风险 | 分电源出力与装机、煤电开机容量、可用容量、旋转备用、受阻、供需裕度、受电功率、故障、检修、灾害、项目投产 | 区分出力、装机、开机和可用容量。核对备用及裕度分母、可加性和同步时刻，区分计划与实际投产 |
 | 度夏专题 | 历史同期和典型日、区域同热与负荷骤升速降、新能源晚峰支撑、还原曲线和未来情景 | 对齐日历、区域边界及粒度。列出原始输入、公式与版本、模型或外部资料依赖。逐问回填现有 Q01–Q44 覆盖清单 |
 
-抽蓄以已有 S01–S10 的窗口和字段要求为基准。度夏按章节矩阵和 Q01–Q44 逐项回填。每项区分源指标、通过已知公式可派生的量、事件或台账输入、尚缺专业模型或外部事实的结论。只有已核准的源指标进入缺省映射。派生项应明确公式和依赖输入。[抽蓄 S01–S10](../validation/pumped-storage-data-slices.md) · [度夏验收指导](Capstone迎峰度夏分析任务指导.md) · [度夏问题覆盖](../迎峰度夏业务问句与数据接口覆盖分析.md)
+抽蓄以已有 S01–S10 的窗口和字段要求为基准。度夏按章节矩阵和 Q01–Q44 逐项回填。每项区分源指标、通过已知公式可派生的量、事件或台账输入、尚缺专业模型或外部事实的结论。已配置的缺省项可用于自动取数。近似映射保留原始指标名和口径。派生项应明确公式和依赖输入。[抽蓄 S01–S10](../validation/pumped-storage-data-slices.md) · [度夏验收指导](Capstone迎峰度夏分析任务指导.md) · [度夏问题覆盖](../迎峰度夏业务问句与数据接口覆盖分析.md)
 
 ## 3. 验收和回交
 
@@ -29,3 +29,42 @@
 - **抽蓄验收。** 验证站机身份、抽发方向、跨日分片拼接、补数以及历史同口径复查。四小时窗口中的零值、缺测、重复、冲突须可区分。保存已查无记录和未查范围。缺少判定输入时交付证据不足的状态。
 - **度夏验收。** 验证同一省网同期负荷、温度、风光、备用和通道的来源与各自时间网格。跨省和跨年比较保留各对象的覆盖差异，检验预测版本与实际窗口的对应关系。较长窗口提供可续页或切片的稳定引用。
 - **回交 Capstone。** 提交版本化映射、S01–S10 和 Q01–Q44 的覆盖表、MCP 调用示例及证据回执。每行记录实际对象和时窗、源定义、查询引用、查验状态、有效值数量、缺口和责任方。明确哪些用例只通过了目录核对、哪些读到了样本、哪些验证了目标业务窗口。提供一个可用于 Capstone 实测的省网负荷窗口以及抽蓄、度夏各一个复跑窗口。
+
+## 国调量测配置入口
+
+在实例的 `tool_connections.epri-national-dispatch-bus.metric_defaults` 写入版本和条目。国调服务初始化量测组件时建立内存索引。修改配置后重载服务实例。相同业务键和量测方法的候选按配置顺序返回。
+
+### 请 data-gateway 确认 Capstone 可用的公开契约
+
+此前 Capstone 联调从本机 `18001/mcp` 取得 69 个公开工具，其中未发现 `discover_national_measurements`。随后在隔离的 Capstone 候选服务中实测省网负荷、风电实际和光伏实际三个业务键，未取得映射回执。网关的离线映射验证和 Capstone 对公开接口的联调分别记录验收结果。
+
+请网关明确 Capstone 应调用的公开工具及参数。可以使用国调量测发现工具，也可以在现有公开目录或查询入口内完成解析。若该连接的发布策略需要保持，提供一个已授权的联调连接。请回交实际发布的工具名、输入示例、映射版本及返回样例。样例应包含首选源指标的编码、原名、应用口径、近似标记和后续取数引用。请在 Capstone 将使用的同一连接上验证负荷、风电、光伏别名及显式源编码优先。凭证通过已有连接配置交付。
+
+请同时给出抽蓄异常发现和迎峰度夏中其余已配置缺省项的调用方式，以及有实际样本的复跑窗口。Capstone 按网关公开契约复验，指标定义、缺省选择和工具发布由 data-gateway 管理。
+
+调用 `discover_national_measurements` 时提供 `method=PwrgridConMeasure` 和 `business_metric=grid.load` 即可读取配置结果。提供对象及时间后沿用现有绑定流程。已配置指标的查询准备复用同一版本的定义。目录命中只表明站点已配置该映射。取数回执仍用于判断时窗覆盖。示例首选「电网发受有功」，将「全口径发受电力」列为第二候选。实际指标的编码及原名随解析结果返回。候选对比见[核对台账](2026-12-02-capstone-metric-audit-checklist.md)。
+
+### 网关回交与接口验证
+
+本机 SQLite 联调已部署 `20261202-metric-defaults`。原 `18001/mcp` 连接保留 69 个公开工具及发布策略，国调量测发现工具仍未在该连接发布。国调实际连接配置未变。工作台 `18787/health` 返回 HTTP 200。
+
+用同一发行的隔离 stdio MCP 进程加载国调量测契约与示例映射，验证 `tools/list` 可见 `discover_national_measurements`。以下四次公开工具调用均返回 `provenance.source_requests=0`。
+
+| 调用参数 | 已验证返回 |
+|---|---|
+| `{"method":"PwrgridConMeasure","business_metric":"省网负荷"}` | 缺省 `11032001`「电网发受有功」，描述明确标注省网负荷的近似值和发受口径 |
+| `{"method":"PwrgridConMeasure","business_metric":"风电实际出力"}` | 缺省 `16012001`「调度口径风电有功功率」 |
+| `{"method":"PwrgridConMeasure","business_metric":"光伏实际出力"}` | 缺省 `13062001`「接入电网口径光伏电力」 |
+| 同时传入 `business_metric`、`metric_id=21032001` 和测试对象 | 绑定缺口仍针对显式 `21032001`，未套用负荷缺省 |
+
+映射版本为 `national-metric-defaults-example-v3`。近似口径随 `data.metric_default.description` 返回。取得正式对象和数据源绑定后，发现工具的 `next_actions` 提供 `prepare_national_measurement_query` 的参数，准备成功后取得 `job_id`。隔离验证使用的测试对象没有真实绑定或取数回执。
+
+抽水有功用 `business_metric=pumped_storage.pumping.active_power`，按电站或机组分别传 `PlantConMeasure` 或 `GeneratorDevMeasure`。通道潮流用 `channel.active_power`，按断面、直流、交流对象分别传 `SectionConMeasure`、`HvdcsysConMeasure` 或 `AclineDevMeasure`。其余国调业务键以发行内示例配置为准。
+
+历史复跑证据包括北京 `2026-06-15 00:00–01:00` 的电网发受有功，以及浙江 `2026-07-15 14:00–15:00` 的电网风电样本，均为北京时间。抽蓄站机样本窗口仍待确认。同一 Capstone 连接的指标解析验收见下方更新。断网期间保留历史回执，暂停内网探测。[配置样例](../../config/providers/epri-national-dispatch-bus.example.json) · [逐项核对与部署回执](2026-12-02-capstone-metric-audit-checklist.md)
+
+### Capstone 原连接已公开离线指标解析
+
+本机升级到 `20261202-national-metadata-only`。使用原读取凭证调用 `http://127.0.0.1:18001/mcp`，工具列表现有 70 项，新增 `discover_national_measurements`。在该连接实测省网负荷、风电实际、光伏实际及显式编码优先，结果与上表一致，版本为 `national-metric-defaults-example-v3`。
+
+该本机连接处于 `metadata_only` 模式。国调实时查回参数 `lookup_source=true` 返回 `provider_source_access_disabled`，源请求数为 0。取数工具需等内网恢复后在已授权的国调连接上验收。
