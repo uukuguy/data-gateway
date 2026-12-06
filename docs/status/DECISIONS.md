@@ -431,3 +431,11 @@
 - 决策：国调总线作为真实业务优先完整实现并上线至 66 三区试用（`18007`/`18793`）；`epri-service-bus` 大体量补齐与 `192.168.40.32:20880` 远端 RPC 超时排查，以及 `192.168.72.63` 仅内网总线新实例部署均记入待办并暂缓实施；既有 `18001/18787`、“18005” 与 `national-bus-sdk-bridge` 保持未动。
 - 导航口径：`discover_national_bus` 在未传 `business_scope` 时复用已配置 `metric_defaults`（`national-metric-defaults-example-v4` 共 23 条）及 `省网负荷`/`省网实际有功负荷` 解析；显式传 `business_scope` 时仍走源表 `SG_SYS_MEAS_B` 解析。
 - 切片视图 V2 适配：因国调未暴露独立 `SG_DIC_REGION` 表，`query_national_model_records` 接入 `substation_jurisdiction` 后依托国调解码返回的 `REGION` 行政区路径及原始 `codes` 回溯 `SG_CON_PWRGRID_B` 至 `LEVEL=1003`（模糊匹配后重查单站获取解码文本与原码），并复用统一绑定与结构漂移检测契约（`evaluate_national`）。
+
+## 2026-12-06 取消 66 升级/回退演练、抽蓄双向有符号口径与 metric_defaults v5
+
+- 决策：取消 `192.168.72.66:18001/18787` 三区研发实例的升级/回退演练；在 `192.168.40.32:20880` 业务 RPC 仍超时的情况下继续暂缓 `epri-service-bus` 大体量补齐与 `192.168.72.63` 新实例部署。
+- 依据：用户确认 Capstone 已全面升级部署，不再需要以演练保护三区研发；2026-12-06 复测 `40.32:20880` `ConModel`/`OrgModel` RPC 仍 10–25 秒超时（`40.232:2030` 报 `spring/datasource ERROR`）。
+- 抽蓄有符号功率口径：实证国调实时量测中独立抽水码 `42192001`/`13302001` 返回空，而 `30022001`（电厂）与 `00002001`（机组）承载双向有符号有功功率（正值表示发电、负值表示抽水），不作为纯正值发电读取。
+- 缺省映射升级：`config/providers/epri-national-dispatch-bus.example.json` 升级至 `national-metric-defaults-example-v5`（33 条缺省映射），同步发布至 `66:18007/18793`（`1.1.0-20261206-sanqu-trial`）。
+

@@ -3,7 +3,7 @@
 ## Project Snapshot
 
 - Project: 电网智能体数据网关。
-- Current branch: main（已提交至 fa0ba5d，领先 origin/main 11 个提交；本轮将同步状态与台账文档）。
+- Current branch: main（已同步 2026-12-06 收口提交 `c2c0eb6` 及交接/决策文档，领先 `origin/main`）。
 - Theme-level focus: 动态切片与参数化视图取数、国调及内网总线可靠分页与聚合、调查诊断/调试源码契约及网关安全基线收敛。
 - Project route: managed
 - Canonical worklist: docs/WORKLIST.md
