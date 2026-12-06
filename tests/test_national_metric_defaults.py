@@ -27,7 +27,7 @@ def test_prepared_default_does_not_probe_source(tmp_path):
     )["metric_default_status"] == "unconfigured"
 
 
-def test_resolve_business_query_uses_metric_defaults_v4_and_preserves_explicit_scope(tmp_path):
+def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_scope(tmp_path):
     import json
     from pathlib import Path
     from epri_national_dispatch_bus.operations import NationalBus
@@ -36,8 +36,8 @@ def test_resolve_business_query_uses_metric_defaults_v4_and_preserves_explicit_s
     root = Path(__file__).resolve().parents[1]
     example = json.loads((root / "config/providers/epri-national-dispatch-bus.example.json").read_text())
     defaults = example["tool_connections"]["epri-national-dispatch-bus"]["metric_defaults"]
-    assert defaults["version"] == "national-metric-defaults-example-v4"
-    assert len(defaults["entries"]) >= 22
+    assert defaults["version"] == "national-metric-defaults-example-v5"
+    assert len(defaults["entries"]) >= 30
 
     calls = []
 
@@ -76,7 +76,7 @@ def test_resolve_business_query_uses_metric_defaults_v4_and_preserves_explicit_s
     )
     assert r_default["state"] == "ready_for_binding_lookup"
     assert r_default["metric_read_from"] == "metric_defaults"
-    assert r_default["metric_defaults_version"] == "national-metric-defaults-example-v4"
+    assert r_default["metric_defaults_version"] == "national-metric-defaults-example-v5"
     assert r_default["metric"]["MEAS_ID"] == "11032001"
     assert {c["metric_id"] for c in r_default["metric_default_candidates"]} == {"11032001", "21032001"}
     assert r_default["next_actions"][0]["tool"] == "discover_national_measurements"
@@ -97,3 +97,10 @@ def test_resolve_business_query_uses_metric_defaults_v4_and_preserves_explicit_s
     )
     assert r_plant["metric"]["MEAS_ID"] == "30022001"
     assert r_plant["state"] == "ready_for_binding_lookup"
+
+    r_pump = resolve_business_query(
+        bus, "抽水功率", object_type="电厂", object_name="呼和浩特抽水蓄能电站",
+        start_time="2026-06-15T01:00:00+08:00", end_time="2026-06-15T04:00:00+08:00",
+    )
+    assert [c["metric_id"] for c in r_pump["metric_default_candidates"]] == ["42192001", "30022001"]
+    assert bus.measurements().resolve_default_metric("HvdcsysConMeasure", "直流输送能力")[0]["metric_id"] == "00002005"

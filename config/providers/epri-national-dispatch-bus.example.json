@@ -6,7 +6,7 @@
       "state_path": "/var/lib/data-gateway/national-bus",
       "source_fingerprint": "national-sg-site-verified-source-v1",
       "metric_defaults": {
-        "version": "national-metric-defaults-example-v4",
+        "version": "national-metric-defaults-example-v5",
         "entries": [
           {
             "key": "grid.load",
@@ -18,7 +18,7 @@
             "method": "PwrgridConMeasure",
             "metric_id": "11032001",
             "name": "电网发受有功",
-            "description": "省网实际负荷的近似值。北京、江苏、浙江有正式量测证据。保留发受口径。"
+            "description": "省网实际负荷的近似值。2025/2026年北京、江苏、浙江、吉林、河北有正式量测实证。保留发受口径。"
           },
           {
             "key": "grid.load",
@@ -42,7 +42,7 @@
             "method": "PwrgridConMeasure",
             "metric_id": "16012001",
             "name": "调度口径风电有功功率",
-            "description": "适用于电网对象。已存浙江、安徽小时样本。"
+            "description": "适用于电网对象。浙江、安徽实测有数；吉林 0101220000 实时 RPC 返回 0 点，若查接入电网口径 13052001 需经结构化查询 SG_CON_PWRGRID_H1_MEA_2026（因目录将该码登记于发电机表）。"
           },
           {
             "key": "grid.solar.active_power",
@@ -54,7 +54,7 @@
             "method": "PwrgridConMeasure",
             "metric_id": "13062001",
             "name": "接入电网口径光伏电力",
-            "description": "适用于电网对象。保留接入电网口径，不推断低压分布式覆盖。"
+            "description": "适用于电网对象。浙江、吉林实测有数（午间 12:00–13:00 有效读数）。保留接入电网口径，不推断低压分布式覆盖。"
           },
           {
             "key": "grid.reserve.spinning",
@@ -65,7 +65,7 @@
             "method": "PwrgridConMeasure",
             "metric_id": "11082001",
             "name": "旋转备用容量",
-            "description": "适用于电网对象。保留源备用容量定义。"
+            "description": "适用于电网对象。浙江 2026-06-15 实测有数。保留源备用容量定义。"
           },
           {
             "method": "PwrgridConMeasure",
@@ -76,7 +76,7 @@
             ],
             "metric_id": "13012001",
             "name": "火电电力",
-            "description": "国调历史小时组合 41/41 有样本。保留出力口径。"
+            "description": "浙江 2026-06-15 实测有数，历史小时组合 41/41 有样本。保留出力口径。"
           },
           {
             "method": "PwrgridConMeasure",
@@ -87,7 +87,7 @@
             ],
             "metric_id": "13022001",
             "name": "水电电力",
-            "description": "国调历史小时组合 41/41 有样本。保留出力口径。"
+            "description": "浙江 2026-06-15 实测有数，历史小时组合 41/41 有样本。保留出力口径。"
           },
           {
             "method": "PwrgridConMeasure",
@@ -98,7 +98,7 @@
             ],
             "metric_id": "13042001",
             "name": "核电电力",
-            "description": "国调历史小时组合 40/41 有样本。保留出力口径。"
+            "description": "浙江 2026-06-15 实测有数，历史小时组合 40/41 有样本。保留出力口径。"
           },
           {
             "method": "PwrgridConMeasure",
@@ -109,7 +109,41 @@
             ],
             "metric_id": "11022001",
             "name": "电网受电有功",
-            "description": "国调历史小时组合 41/41 有样本。"
+            "description": "浙江 2026-06-15 实测有数，历史小时组合 41/41 有样本。可作为供需平衡受电输入。"
+          },
+          {
+            "method": "PwrgridConMeasure",
+            "key": "grid.frequency",
+            "aliases": [
+              "电网频率",
+              "系统频率",
+              "频率"
+            ],
+            "metric_id": "00001001",
+            "name": "频率",
+            "description": "目录登记于 SG_CON_PWRGRID_B；分钟量测 RPC 实测为空，实际秒级频率（如北京/浙江 50.03 Hz）存储于 SG_CON_PWRGRID_H1S_MEA_{year}，请通过结构化查询读取。"
+          },
+          {
+            "method": "PwrgridConMeasure",
+            "key": "grid.load_management.active_power",
+            "aliases": [
+              "负荷管理有功功率",
+              "负荷管理措施电力"
+            ],
+            "metric_id": "60332001",
+            "name": "负荷管理有功功率",
+            "description": "目录登记于 SG_CON_PWRGRID_B；实测分钟量测 RPC 为空，事件/指标台账可查 SG_PSR_INDICATORS_H_OFFELECTRICITY 与 SG_CON_ORDERLYPOWER_H15_GRID_SCHEDULE_{year}。"
+          },
+          {
+            "method": "PwrgridConMeasure",
+            "key": "grid.demand_response.active_power",
+            "aliases": [
+              "需求响应有功功率",
+              "需求侧响应"
+            ],
+            "metric_id": "60342001",
+            "name": "需求响应有功功率",
+            "description": "目录登记于 SG_CON_PWRGRID_B；实测分钟量测 RPC 为空，日度需求响应指标可查 SG_PSR_INDICATORS_H_DEMANDSIDE。"
           },
           {
             "method": "SectionConMeasure",
@@ -131,7 +165,29 @@
             ],
             "metric_id": "00002001",
             "name": "输电功率",
-            "description": "本地源目录候选。实时国调路由、符号方向和目标窗待核对。"
+            "description": "国调实时已核实样本（01509901000001 庆东直流、01509901000002 锦苏直流 2026-06-15 00:00–01:00 均返回 60 点）。符号方向以源端定义为准。"
+          },
+          {
+            "method": "HvdcsysConMeasure",
+            "key": "hvdc.transmission_capacity",
+            "aliases": [
+              "直流输送能力",
+              "直流通道能力"
+            ],
+            "metric_id": "00002005",
+            "name": "直流输送能力",
+            "description": "国调实时已核实样本（01509901000001 庆东直流 2026-06-15 00:00–01:00 返回 60 点，读数 8000.0 MW）。"
+          },
+          {
+            "method": "HvdcsysConMeasure",
+            "key": "hvdc.limit",
+            "aliases": [
+              "直流限额",
+              "直流输电限额"
+            ],
+            "metric_id": "00002028",
+            "name": "限额",
+            "description": "目录登记于 SG_CON_HVDCSYS_B；2026-06-15 00:00–01:00 庆东直流实时量测返回空。"
           },
           {
             "method": "AclineDevMeasure",
@@ -142,7 +198,7 @@
             ],
             "metric_id": "00002001",
             "name": "有功功率",
-            "description": "本地源目录候选。实时国调路由、符号方向和目标窗待核对。"
+            "description": "本地源目录候选。实测部分交流线路未见量测数据源绑定或目标窗为空，调用前须按具体线路 ID 核查绑定。"
           },
           {
             "method": "PlantConMeasure",
@@ -153,7 +209,18 @@
             ],
             "metric_id": "42192001",
             "name": "发电厂抽水有功功率",
-            "description": "本地源目录候选。实测 01111500000006（呼和浩特抽水蓄能电站）2026-06-15 00:00–01:00 无值；站内发电有功请见 30022001，正式抽水目标窗待核对。"
+            "description": "本地源目录独立抽水码。实测 01111500000006（呼和浩特）与 01111300000001（张河湾）在夜间低谷及午间抽水窗均返回空；实际抽水功率请优先读取同厂双向有符号指标 30022001（负值为抽水）。"
+          },
+          {
+            "method": "PlantConMeasure",
+            "key": "pumped_storage.pumping.active_power",
+            "aliases": [
+              "抽水功率",
+              "抽蓄抽水功率"
+            ],
+            "metric_id": "30022001",
+            "name": "电厂发电有功功率（双向有符号）",
+            "description": "实测呼和浩特/张河湾/西龙池抽蓄电站均为双向有符号有功：正值表示发电（晚峰 +401至+482 MW），负值表示抽水（午间/低谷 -606至-1022 MW）。"
           },
           {
             "method": "GeneratorDevMeasure",
@@ -164,7 +231,18 @@
             ],
             "metric_id": "13302001",
             "name": "调度口径抽蓄抽水有功功率",
-            "description": "本地源目录候选。限定抽蓄站机，正式国调绑定、符号方向和目标窗待核对。"
+            "description": "本地源目录独立抽水码。实测抽蓄机组 110115000000000143 在夜间低谷窗返回空；实际抽水功率请读取同机双向有符号指标 00002001（负值为抽水）。"
+          },
+          {
+            "method": "GeneratorDevMeasure",
+            "key": "pumped_storage.pumping.active_power",
+            "aliases": [
+              "抽水功率",
+              "抽蓄抽水功率"
+            ],
+            "metric_id": "00002001",
+            "name": "有功功率（双向有符号）",
+            "description": "实测抽蓄机组 110115000000000143 与张河湾机组为双向有符号有功：正值表示发电，负值表示抽水（-255至-304 MW）。"
           },
           {
             "method": "PwrgridConMeasure",
@@ -176,7 +254,7 @@
             ],
             "metric_id": "13032001",
             "name": "抽蓄电力",
-            "description": "适用于电网对象。实测北京、浙江、吉林有正式量测密钥绑定。保留电网级抽蓄口径。"
+            "description": "适用于电网对象。2025/2026年北京、浙江、吉林实测有正式量测绑定。保留电网级抽蓄口径。"
           },
           {
             "method": "PwrgridConMeasure",
@@ -188,7 +266,7 @@
             ],
             "metric_id": "11012001",
             "name": "电网发电有功",
-            "description": "适用于电网对象。国调目录已登记，保留电网发电有功口径。"
+            "description": "适用于电网对象。浙江、吉林 2026-06-15 实测有数，保留电网发电有功口径。"
           },
           {
             "method": "PlantConMeasure",
@@ -200,7 +278,7 @@
             ],
             "metric_id": "30022001",
             "name": "电厂发电有功功率",
-            "description": "适用于发电厂对象。实测抽蓄电站 01111500000006 2026-06-15 00:00–01:00 有正式量测绑定。"
+            "description": "适用于发电厂对象。实测呼和浩特/张河湾/西龙池抽蓄电站 2025/2026 均返回有效数据；对抽蓄电站为双向有符号功率（正值发电，负值抽水）。"
           },
           {
             "method": "PlantConMeasure",
@@ -223,7 +301,7 @@
             ],
             "metric_id": "00002001",
             "name": "有功功率",
-            "description": "适用于发电机对象。实测抽蓄机组 110115000000000143 2026-06-15 00:00–01:00 有正式量测绑定。"
+            "description": "适用于发电机对象。实测呼和浩特/张河湾抽蓄机组 2026-06-15 多时段返回有效数据；对抽蓄机组为双向有符号功率（正值发电，负值抽水）。"
           },
           {
             "method": "GeneratorDevMeasure",
@@ -246,7 +324,7 @@
             ],
             "metric_id": "00002006",
             "name": "负载率",
-            "description": "适用于断面对象。实测 040113000000000002（锦府送出通道）2026-06-15 00:00–01:00 有正式量测绑定。"
+            "description": "适用于断面对象。040113000000000002（锦府送出通道）2026-06-15 00:00–01:00 键存在但返回 0 点。"
           },
           {
             "method": "SectionConMeasure",
@@ -257,7 +335,7 @@
             ],
             "metric_id": "00002020",
             "name": "有功上限",
-            "description": "适用于断面对象。实测 040113000000000002（锦府送出通道）2026-06-15 00:00–01:00 有正式量测绑定。"
+            "description": "适用于断面对象。实测 040113000000000002（锦府送出通道）2026-06-15 00:00–01:00 返回 60 点。"
           },
           {
             "method": "SectionConMeasure",
@@ -268,7 +346,40 @@
             ],
             "metric_id": "00002021",
             "name": "有功下限",
-            "description": "适用于断面对象。实测 040113000000000002（锦府送出通道）2026-06-15 00:00–01:00 有正式量测绑定。"
+            "description": "适用于断面对象。实测 040113000000000002（锦府送出通道）2026-06-15 00:00–01:00 返回 60 点。"
+          },
+          {
+            "method": "SectionConMeasure",
+            "key": "section.day_ahead_forward_limit",
+            "aliases": [
+              "正向限额（日前）",
+              "断面正向限额"
+            ],
+            "metric_id": "00002028",
+            "name": "正向限额（日前）",
+            "description": "目录登记于 SG_CON_SECTION_B；040113000000000002（锦府送出通道）2026-06-15 00:00–01:00 量测返回空，实际运行限额请核查 00002020 或越限表 SG_CON_SECTION_H_POWERVIO。"
+          },
+          {
+            "method": "SectionConMeasure",
+            "key": "section.day_ahead_reverse_limit",
+            "aliases": [
+              "反向限额（日前）",
+              "断面反向限额"
+            ],
+            "metric_id": "00002031",
+            "name": "反向限额（日前）",
+            "description": "目录登记于 SG_CON_SECTION_B；040113000000000002 2026-06-15 00:00–01:00 量测返回空，实际运行下限请核查 00002021。"
+          },
+          {
+            "method": "SectionConMeasure",
+            "key": "section.blocked_power",
+            "aliases": [
+              "断面受阻电力",
+              "受阻电力"
+            ],
+            "metric_id": "00002026",
+            "name": "断面受阻电力",
+            "description": "目录登记于 SG_CON_SECTION_B（另存在无表归属的受阻电力同码条目）；040113000000000002 2026-06-15 00:00–01:00 量测返回空。"
           }
         ]
       }

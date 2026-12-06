@@ -42,7 +42,7 @@ class ReliabilityTests(unittest.TestCase):
             calls = []
             @asynccontextmanager
             async def connect(*args, **kwargs): yield object()
-            async def execute(owner, call, timeout):
+            async def execute(owner, call, timeout, lane=None):
                 calls.append(call.native_name)
                 if call.native_name == 'first':
                     started.set()
