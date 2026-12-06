@@ -3,11 +3,11 @@
 ## Project Snapshot
 
 - Project: 电网智能体数据网关。
-- Current branch: main（v1.1.0 后已提交至 3bc9d30，领先 origin/main 8 个提交）。
+- Current branch: main（已提交至 fa0ba5d，领先 origin/main 11 个提交；本轮将同步状态与台账文档）。
 - Theme-level focus: 动态切片与参数化视图取数、国调及内网总线可靠分页与聚合、调查诊断/调试源码契约及网关安全基线收敛。
 - Project route: managed
 - Canonical worklist: docs/WORKLIST.md
-- Active work package: P07（R1–R4 源码与离线验收已完成；66“三区试用”`18007`/`18793` 已升级至 `1.1.0-20261205-sanqu-trial-v2`，国调总线含切片视图 V2、动态切片与 `metric_defaults` v4 已全部实测闭环；内网服务总线 `epri-service-bus` 大体量补齐/远端 RPC 超时与 63 新实例按用户指示暂缓）。
+- Active work package: P07（R1–R4 源码、非可编辑 wheel `release_check` 与国调全链路实测收口完成；66“三区试用”`18007`/`18793` 已升级至 `1.1.0-20261206-sanqu-trial`，完成 `metric_defaults` v5 33 条、S01–S10 / Q01–Q44 全量实测、有界年度交付、调查/调试源码与达梦真库只读验收；按用户 2026-12-06 指示取消 66 升级/回退演练并继续暂缓 `epri-service-bus` 与 63 新实例部署）。
 
 ## Current Architecture
 
@@ -31,7 +31,7 @@
 - 原始量测已接入。SDK 的 `isNull` 只表示数值存在。`time` 使用 `create_time`。`collectTime` 单独保留。单位与工程质量保持未知。指标按国调对象表校验。
 - 历史明细的对象 ID 不是唯一观测键。唯一键未知时按页位置保留全部源返回行，并标明 `row_identity_unverified`。
 - 单个源查询的保护上限是七天。同年长窗口使用显式 `split_long_range`，查询段互不重叠。跨年不猜测表名。
-- 公开源码已覆盖目录、模型、持久结构化查询、源聚合、有界任务、年度批量 CSV 交付（新增交付契约默认关闭）及版本化业务指标缺省映射（`metric_defaults`，示例 `national-metric-defaults-example-v4` 共 23 条）。`discover_national_bus` 与 `discover_national_measurements` 均可在未传 `business_scope` 时零指标目录请求解析 `metric_defaults`（显式传 `business_scope` 或 `metric_id` 时保留原口径），链路覆盖对象/来源发现、分片、检查点、预算、缺口与下载，并已在 `192.168.72.66:18007` 完成实测闭环。
+- 公开源码已覆盖目录、模型、持久结构化查询、源聚合、有界任务、年度批量 CSV 交付（新增交付契约默认关闭）及版本化业务指标缺省映射（`metric_defaults`，示例 `national-metric-defaults-example-v5` 共 33 条，含抽蓄双向有符号 `30022001`/`00002001`、直流输送能力 `00002005`、频率 `00001001` 与断面限额）。`discover_national_bus` 与 `discover_national_measurements` 均可在未传 `business_scope` 时零指标目录请求解析 `metric_defaults`（显式传 `business_scope` 或 `metric_id` 时保留原口径），链路覆盖对象/来源发现、分片、检查点、预算、缺口与下载，并已在 `192.168.72.66:18007` 与隔离真源容器完成 S01–S10 / Q01–Q44 全量核对及有界 1 日交付实测闭环。
 
 ### 动态切片、调查绑定与调试源码
 
@@ -42,7 +42,7 @@
 ### 运行实例
 
 - 66 三区研发是既有用例实例：`192.168.72.66:18001` / `18787`，实例 `0c266ac6-bf86-4137-ab7c-0e283331ab1f`。完整 Compose 列表在 `/opt/data-gateway/releases/national-business-map-20261110/compose-files.json`。提供方挂载在 `/opt/data-gateway/releases/national-provider-20261109/epri-national-dispatch-bus`。基础镜像为 `data-gateway:0.1.0-20261109-task-guidance-a37c8407f22d-amd64`，其上叠加后续挂载。
-- 66 三区试用新实例：`192.168.72.66:18007`（MCP） / `18793`（工作台），实例 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`，发行 `1.1.0-20261205-sanqu-trial-v2`，部署目录 `/opt/data-gateway/releases/sanqu-trial-18007-20261205/`；登记三方提供方并仅发布国调总线（对外 33 工具），启用 `DATA_GATEWAY_ACCESS_FILE`（`debug_source_read`）。（早期 `18005` 临时试装容器及 `18001`/`18787` 三区研发保留未动。）
+- 66 三区试用新实例：`192.168.72.66:18007`（MCP） / `18793`（工作台），实例 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`，发行 `1.1.0-20261206-sanqu-trial`（`source_sha256=d3b7a8eb1ca1babe814d834c92b94b9df9599e8bc048dd1d4c778de03a53268f`），部署目录 `/opt/data-gateway/releases/sanqu-trial-18007-20261205/`；登记三方提供方并仅发布国调总线（对外 33 工具），加载 `metric_defaults` v5（33 条），启用 `DATA_GATEWAY_ACCESS_FILE`（`debug_source_read`）。（早期 `18005` 临时试装容器及 `18001`/`18787` 三区研发保留未动；Capstone 已全面升级，按用户 2026-12-06 指示不再对三区研发做升级/回退演练。）
 - 63 既有实例：`192.168.72.63:18001` / `18787`，实例 `714e7a93-2670-4e27-b729-32834a5e0dee`。后续需在 63 另建新网关实例且仅接入电科院内网服务总线（`epri-service-bus`），当前暂未实施。
 - 本机联调使用 `18001` / `18787`，实例 `3db5bb96-2c27-4d97-8584-346bc4a18656`，供 Capstone 连接。本机研发使用 `18003` / `18789`，实例 `9afa2e62-3914-47a9-aa71-c6e13be743d9`。
 - 常用合成实例使用 `18005` / `18791`，实例 `a81a7876-4cf4-4021-b159-2b1177a73901`。隔离注册范例使用 `18007` / `18793`。合成数据保持虚构电网身份。
@@ -75,13 +75,13 @@
 
 ## Open Problems
 
-- 内网服务总线（`192.168.40.32:20880`）真实量测与模型/目录 RPC 超时阻塞、63 仅内网总线新实例待部署、年度批量交付及调查/调试 `/debug` 流程的真实源、完整 Capstone 会话与升级回退验收未闭环。
+- 内网服务总线（`192.168.40.32:20880` 2026-12-06 复测 `active: 26` 但 `ConModel`/`OrgModel` RPC 仍 10–25s 超时；`40.232:2030` 报 `spring/datasource ERROR`）真实量测与模型/目录 RPC 超时阻塞、63 仅内网总线新实例待部署及完整 Capstone 业务会话端到端验收未闭环（按用户 2026-12-06 指示暂缓 `epri-service-bus` 与 63；三区研发升级回退演练已取消）。
 - 运行监视只有设计和计划，运行实例无该页面。
 - 任务结果缓存的 TTL 和命中匹配未闭合；变更标记不能可靠判断全部表的缓存失效。
-- 频率等指标专表路由、部分指标对象定义冲突，以及最大开机能力、可用容量、单位和工程质量语义缺口仍开放。
+- S03 动态水库水位量测、S10 直接弃风/弃光指标、Q41 基建投产计划版本与 Q10/Q30 降温模型属源端数据/应用算法边界；部分指标对象表定义冲突（如 `13052001`/`11032024` 目录登记在发电机表而实际电网数据在 `SG_CON_PWRGRID_H1_MEA_*`/`STA_PLAN_*`）以及最大开机能力、可用容量、单位和工程质量语义缺口仍开放。
 - 严格真实模型的参数、工况和源事务一致性仍有缺口。
-- Linux 达梦驱动缺少语句级超时与连接池；三份数据库驱动尚未抽离为共享包。
-- 含本地端口监听的全量集成回归（`make test-all`）与非可编辑 wheel 发行校验在非沙箱环境未完成闭环。
+- Linux 达梦驱动（已于 2026-12-06 实测确认 `SET TRANSACTION READ ONLY` 生效）缺少语句级超时与连接池；三份数据库驱动尚未抽离为共享包。
+- 主仓 `tests/` 中部分早期 P07 前旧测试存在断言/夹具漂移（2026-12-06 逐文件巡检发现若干旧测试失败，其中 `test_execution_reliability.py` 死锁已修复；核心 `make test-fast` 246 项、国调 198 项、pytest 48 项及容器非可编辑 wheel `release_check` 均已通过闭环）。
 - `slice_tools.py` 内部细分、44 个历史重导出 shim 下线与工作台前端 DOM 安全改造仍未完成。
 
 ## Key Files

@@ -1216,3 +1216,7 @@ TDD新测试证明无名单和旧名单之外表均可准备，122 provider、14
 ## 2026-12-06
 - 10:43 实测从 `192.168.72.63` 与本机访问 `192.168.40.32:20880`（`ConModel`/`OrgModel`/`GenerateDevModel`/`TransmitDevModel`）均 6–10 秒超时；按用户指示继续暂缓 `epri-service-bus` 与 `63` 部署，集中推进国调闭环、66 联调与升级演练。
 - 11:06 基线整理：`9344eec`..`3bc9d30` 已入库并同步 `CURRENT-STATE`/`DECISIONS`；提交 `SG_CON_SECTION_B`→`grid` 投影与采样去上限 [33aadec]；`make test-fast`（246 项）及国调/切片 47 项专项全部通过。
+- 13:35 完成国调总线 S01–S10 / Q01–Q44、频率与口径冲突全量真源核对（7 批探针）：实证抽蓄 `30022001`/`00002001` 双向有符号功率（正发电/负抽水，独立抽水码为空）、秒级频率表 `SG_CON_PWRGRID_H1S_MEA_2026`（1741 万行，`50.03 Hz`）、日电量/日预测/电力平衡/抽蓄水库/新能源/需求响应结构化表，以及吉林风电 `13052001` 在 `SG_CON_PWRGRID_H1_MEA_2026` 有数（目录冲突登记于发电机表）。
+- 13:45 复测 `192.168.40.32:20880` TCP/Dubbo `ls`/`status -l`（`active: 26`）正常但 `ConModel`/`OrgModel` RPC 仍 10–25s 超时，`40.232:2030` 报 `spring/datasource ERROR`；按用户指示继续暂缓 `epri-service-bus` 与 63 部署，并取消 66 升级/回退演练。
+- 13:48 修复 `test_execution_reliability.py` mock 缺失 `lane=None` 造成的全量测试阻塞，将 `metric_defaults` 升至 v5（33 条）；`make test-fast`（246 项）、国调 198 项与 pytest 48 项全通过 [fa0ba5d]。
+- 14:02 构建并升级 `192.168.72.66:18007/18793` 至 `1.1.0-20261206-sanqu-trial`（`source_sha256=d3b7a8eb...`，容器 `release_check` 通过），同步 `33aadec` 与 v5 映射，重验切片视图 V2（`92c99aff6fd157de8bcaa30c12ccd4c1`）及 `debug-source/v1` 分块读取与旧摘要拒绝；隔离真源实测闭环有界 1 日年度交付（1440 点 CSV/报告 SHA256 通过）、调查绑定/脱敏日志跨工作空间 404 隔离，以及 `192.168.40.222:5236` 达梦 `dmPython` 只读事务（`CODE:-6506`）与 V2 查询；既有 `18001`/`18005`/`63` 未动。
