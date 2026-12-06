@@ -132,7 +132,7 @@ class DirectoryProjectionUnitTests(unittest.TestCase):
             [{'relation': 'station', 'field': 'ST_ID', 'target_object_types': ['0111'], 'target_object_id': 'plant-9', 'table': 'SG_DEV_GENERATOR_B'}],
         )
 
-        # Page > 1 or > 25 rows should not emit bounded object discovery facts
+        # Page > 1 should not emit bounded object discovery facts; page 1 > 25 rows samples up to MAX_OBJECT_ROWS
         self.assertIsNone(
             project_directory_facts(
                 'query_national_model_records',
@@ -141,14 +141,41 @@ class DirectoryProjectionUnitTests(unittest.TestCase):
                 bus=self.bus,
             )
         )
-        too_many = [{'ID': f'g-{i}', 'NAME': f'G{i}'} for i in range(26)]
-        self.assertIsNone(
-            project_directory_facts(
-                'query_national_model_records',
-                {'domain': 'generation', 'table': 'SG_DEV_GENERATOR_B', 'page_index': 1},
-                {'rows': too_many, 'codes': too_many, 'next_page': 2},
-                bus=self.bus,
-            )
+        many_rows = [{'ID': f'g-{i}', 'NAME': f'G{i}'} for i in range(40)]
+        sampled = project_directory_facts(
+            'query_national_model_records',
+            {'domain': 'generation', 'table': 'SG_DEV_GENERATOR_B', 'page_index': 1},
+            {'rows': many_rows, 'codes': many_rows, 'next_page': 2},
+            bus=self.bus,
+        )
+        self.assertIsNotNone(sampled)
+        self.assertEqual(sampled['object_types'][0]['object_type'], '1101')
+        self.assertEqual(len(sampled['objects']), 25)
+        self.assertTrue(all(o['candidate'] is True for o in sampled['objects']))
+
+    def test_section_declares_and_projects_grid_relation(self):
+        facts = baseline_directory_facts(bus=self.bus)
+        by_code = {t['object_type']: t for t in facts['object_types']}
+        self.assertEqual(
+            by_code['0401']['relations'],
+            [{'relation': 'grid', 'source_field': 'PG_ID', 'target_object_types': ['0101']}],
+        )
+        projected = project_directory_facts(
+            'query_national_model_records',
+            {'domain': 'container', 'table': 'SG_CON_SECTION_B', 'page_index': 1},
+            {
+                'rows': [{'ID': '04011400000001', 'NAME': '长久三回', 'PG_ID': '山西电网'}],
+                'codes': [{'ID': '04011400000001', 'PG_ID': '0101140000'}],
+                'next_page': 2,
+            },
+            bus=self.bus,
+        )
+        self.assertIsNotNone(projected)
+        self.assertEqual(projected['object_types'][0]['object_type'], '0401')
+        obj = projected['objects'][0]
+        self.assertEqual(
+            obj['relations'],
+            [{'relation': 'grid', 'field': 'PG_ID', 'target_object_types': ['0101'], 'target_object_id': '0101140000', 'table': 'SG_CON_SECTION_B'}],
         )
 
     def test_read_national_result_first_cursor_projects_objects_only_for_non_aggregate_base_table(self):

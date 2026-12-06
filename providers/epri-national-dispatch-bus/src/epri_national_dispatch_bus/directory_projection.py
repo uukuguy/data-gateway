@@ -62,7 +62,7 @@ CORE_TABLES: dict[str, dict[str, Any]] = {
         'object_type': '0401',
         'label': '断面',
         'description': '断面基本信息',
-        'relations': [],
+        'relations': [_rel('grid', 'PG_ID', '0101')],
     },
     'SG_DEV_GENERATOR_B': {
         'object_type': '1101',
@@ -401,7 +401,7 @@ def project_directory_facts(
                     }
             elif meta and isinstance(br.get('object_candidates'), list):
                 cands = br['object_candidates']
-                if 0 < len(cands) <= MAX_OBJECT_ROWS:
+                if cands:
                     _, objs = _project_rows_as_objects(
                         meta['source_table'], cands, [], source_instance=instance, bus=bus, candidate=True
                     )
@@ -515,7 +515,7 @@ def project_directory_facts(
         rows = data.get('rows') if isinstance(data.get('rows'), list) else []
         codes = data.get('codes') if isinstance(data.get('codes'), list) else []
         table = _text(args.get('table') or data.get('table'))
-        if page_index == 1 and table and 0 < len(rows) <= MAX_OBJECT_ROWS:
+        if page_index == 1 and table and rows:
             single_confirmed = len(rows) == 1 and data.get('next_page') is None
             t_entry, objs = _project_rows_as_objects(
                 table, rows, codes, source_instance=instance, bus=bus, candidate=not single_confirmed
@@ -531,7 +531,7 @@ def project_directory_facts(
             rows = data.get('rows') if isinstance(data.get('rows'), list) else []
             codes = data.get('source_codes') if isinstance(data.get('source_codes'), list) else []
             table, is_agg = _resolve_read_job_table(data, bus)
-            if not is_agg and table and 0 < len(rows) <= MAX_OBJECT_ROWS:
+            if not is_agg and table and rows:
                 upper = table.split('.')[-1].upper()
                 if upper in CORE_TABLES or upper.endswith('_B'):
                     single_confirmed = len(rows) == 1 and not data.get('next_cursor')
