@@ -3,7 +3,7 @@
 ## Project Snapshot
 
 - Project: 电网智能体数据网关。
-- Current branch: main（v1.1.0 基线及当前工作树增量）。
+- Current branch: main（v1.1.0 后已提交至 3bc9d30，领先 origin/main 8 个提交）。
 - Theme-level focus: 动态切片与参数化视图取数、国调及内网总线可靠分页与聚合、调查诊断/调试源码契约及网关安全基线收敛。
 - Project route: managed
 - Canonical worklist: docs/WORKLIST.md
@@ -20,7 +20,7 @@
 ### 国调提供方
 
 - 代码在 `providers/epri-national-dispatch-bus`。ID 为 `epri-national-dispatch-bus`。显示名为“国调总线 · 电科院”。与内网总线的来源、引用和状态互相独立。
-- 66 只发布该提供方的 4 个原生工具集、14 个业务工具，以及 5 个平台工具。组织模型未授权。
+- `epri-national-dispatch-bus` 提供 4 个原生工具集、16 个业务工具（66 三区试用 `18007` 对外共发布 33 个工具，含 5 平台工具与 12 切片/视图工具；66 三区研发 `18001` 仍保留既有 14 业务工具基线）。组织模型未授权。
 - SDK 桥接是提供方内部辅助进程，只读，监听 Docker 宿主 `172.17.0.1:19021`。它不是对外 MCP 数据源。
 - 工具结果 `provenance.service_bus_calls` 记录本次实际调用。任务 `data.service_bus_calls` 记录累计业务取数，并排除准备期目录。两组计数分开。明细最多 10 条。未知历史保持未知。
 - SQL 预算按元数据、普通模型、历史明细、普通聚合、历史聚合分级，默认 10/30/60/60/120 秒。长查询走后台，并与交互通道隔离。失败或未知不自动重发。
@@ -60,7 +60,7 @@
 
 ### 仍有效的结构边界
 
-- HTTP 可用 `DATA_GATEWAY_ACCESS_FILE` 按 provider ID 限制发现、读取和调用。stdio 保持本机完整调用。这项访问控制尚未部署到内网。
+- HTTP 可用 `DATA_GATEWAY_ACCESS_FILE` 按 provider ID 限制发现、读取和调用。stdio 保持本机完整调用。已在 66 三区试用（18007）启用调试源码只读作用域凭据。
 - 内网 `epri-service-bus` 登记九组 49 个工具。生产、通用和自主查询占 42 个。独立测试组 7 个，默认关闭。工具开关按实例持久化。
 - 内网量测批量入口保留逐片结果和失败原因，单页共享扫描、输出和时间预算。它不替代国调公开 MCP 的文件交付链。
 - 总线历史环境由各源的 `data_environment` 声明。本机总线是历史副本。数据库的 `local-business-copy` 标签只描述数据库副本。
@@ -81,7 +81,7 @@
 - 频率等指标专表路由、部分指标对象定义冲突，以及最大开机能力、可用容量、单位和工程质量语义缺口仍开放。
 - 严格真实模型的参数、工况和源事务一致性仍有缺口。
 - Linux 达梦驱动缺少语句级超时与连接池；三份数据库驱动尚未抽离为共享包。
-- 含本地端口监听的全量集成回归（`make test-all`）与非可编辑 wheel 发行校验在非沙箱环境未完成闭环；工作树存在跨主题未提交改动。
+- 含本地端口监听的全量集成回归（`make test-all`）与非可编辑 wheel 发行校验在非沙箱环境未完成闭环。
 - `slice_tools.py` 内部细分、44 个历史重导出 shim 下线与工作台前端 DOM 安全改造仍未完成。
 
 ## Key Files
@@ -110,7 +110,8 @@
 - `docs/superpowers/plans/2026-11-10-gateway-monitor.md`：运行监视计划。
 - `docs/superpowers/specs/2026-11-25-derived-data-tools-design.md`、`docs/superpowers/specs/2026-11-26-dynamic-slice-workflow.md`：派生数据工具与动态切片设计规范。
 - `src/data_gateway/aggregate_management.py`、`src/data_gateway/database/aggregate_cache.py`：聚合缓存和后台作业。
-- `src/data_gateway/dynamic_slice.py`、`src/data_gateway/slice_tools.py`、`src/data_gateway/derived_trial.py`：动态切片、参数化视图与试读。
+- `src/data_gateway/dynamic_slice.py`、`src/data_gateway/slice_tools.py`、`src/data_gateway/derived_trial.py`、`src/data_gateway/semantic_slice_source.py`、`src/data_gateway/semantic_slice_contract.py`：动态切片、参数化视图、切片视图 V2 与试读。
+- `config/providers/epri-national-dispatch-bus.example.json`、`docs/releases/2026-12-05-sanqu-trial-18007.md`：国调缺省指标映射示例与 66 三区试用 `18007` 部署基线。
 - `src/data_gateway/admin_routes.py`、`src/data_gateway/http_middleware.py`、`src/data_gateway/atomic_files.py`：管理/调查路由、鉴权中间件与原子安全写盘。
 - `src/data_gateway/investigation.py`、`src/data_gateway/investigation_logs.py`、`src/data_gateway/debug_source.py`：调查绑定、脱敏日志与调试源码读取 v1。
 

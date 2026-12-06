@@ -1212,3 +1212,7 @@ TDD新测试证明无名单和旧名单之外表均可准备，122 provider、14
 - 13:06 按国调优先级补齐：`resolve_default_metric` 与 `省网负荷` 接入 `discover_national_bus`、`metric_defaults` 扩充至 v4（23 条）、`DynamicSlice` 支持 `电网` 后缀重试与国调 `kind="dictionary"`、切片视图 V2（`substation_jurisdiction`）接入 `query_national_model_records`；218 项 pytest 与 `check_resources`（23 默认/102 工具，6 国调/26 工具）全部通过。
 - 13:14 构建并升级 `192.168.72.66:18007/18793` 至 `1.1.0-20261205-sanqu-trial-v2`（保留 `data-gateway-sanqu-trial-18007-state` 与实例身份 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`），工作台 `/api/config` HTTP 200，既有 `18001`/`18005`/`63` 未动。
 - 13:18 在 `18007` 完成国调全面实测：v4 缺省导航与显式口径并存、`DynamicSlice` `series`/`dictionary`、切片视图 V2（`千松坝站`→`河北省`/`冀北电网`、`白土窑` 2 候选歧义、`not_found` 与渐进别名）、跨省 `11032001`/气象/抽蓄电厂切片视图，以及抽蓄（`13032001`/`30022001`/`30022002`/`00002001`/`00002002`）、电网发电（`11012001`）、断面（`00002001`/`00002020`/`00002021`）、庆东/锦苏直流（`00002001`）和灾害/停机/气象表探针均通过；按用户指示暂缓 `epri-service-bus` 大体量补齐与 `192.168.72.63` 部署。
+
+## 2026-12-06
+- 10:43 实测从 `192.168.72.63` 与本机访问 `192.168.40.32:20880`（`ConModel`/`OrgModel`/`GenerateDevModel`/`TransmitDevModel`）均 6–10 秒超时；按用户指示继续暂缓 `epri-service-bus` 与 `63` 部署，集中推进国调闭环、66 联调与升级演练。
+- 11:06 基线整理：`9344eec`..`3bc9d30` 已入库并同步 `CURRENT-STATE`/`DECISIONS`；提交 `SG_CON_SECTION_B`→`grid` 投影与采样去上限 [33aadec]；`make test-fast`（246 项）及国调/切片 47 项专项全部通过。

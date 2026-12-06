@@ -425,3 +425,9 @@
 - 决策：工作台默认绑定 `127.0.0.1` 并拒绝远程管理（仅显式 `DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=1` 放行，支持 `DATA_GATEWAY_WORKBENCH_TOKEN` 与安全响应头）；出站 `headers_env` 仅允许宿主环境中的 `MCP_AUTH_*`、`TABLE_MCP_AUTH`、`API_EXAMPLE_AUTH`（其余读实例凭据库）并拦截链路本地 SSRF；三份达梦驱动统一 `SET TRANSACTION READ ONLY`、连接键白名单与 `Asia/Shanghai` 时区；凭据/绑定/工具集管理使用 `atomic_files.py` 锁与 `0600` 原子写盘；`MCPSessionPool` 强制 `max_lanes=64` 上限；`GatewayContracts.guidance()` 禁止源记录载荷经 `data.next_action` 穿透提升动作；内网分页校验源端总数拒绝提前短页，动态切片跳过并拒绝已停用来源。
 - 依据：全仓设计与代码评审确认远程管理默认放行、宿主密钥外泄、达梦写事务/副本漂移、连接池无上限与短页漏行风险。
 - 边界：Linux `dmPython` 语句级超时/连接池及驱动共享包抽离留待后续推进。详见 `2026-11-30-design-code-review-handoff.md`。
+
+## 2026-12-05 国调总线优先闭环、缺省导航与切片视图 V2 适配
+
+- 决策：国调总线作为真实业务优先完整实现并上线至 66 三区试用（`18007`/`18793`）；`epri-service-bus` 大体量补齐与 `192.168.40.32:20880` 远端 RPC 超时排查，以及 `192.168.72.63` 仅内网总线新实例部署均记入待办并暂缓实施；既有 `18001/18787`、“18005” 与 `national-bus-sdk-bridge` 保持未动。
+- 导航口径：`discover_national_bus` 在未传 `business_scope` 时复用已配置 `metric_defaults`（`national-metric-defaults-example-v4` 共 23 条）及 `省网负荷`/`省网实际有功负荷` 解析；显式传 `business_scope` 时仍走源表 `SG_SYS_MEAS_B` 解析。
+- 切片视图 V2 适配：因国调未暴露独立 `SG_DIC_REGION` 表，`query_national_model_records` 接入 `substation_jurisdiction` 后依托国调解码返回的 `REGION` 行政区路径及原始 `codes` 回溯 `SG_CON_PWRGRID_B` 至 `LEVEL=1003`（模糊匹配后重查单站获取解码文本与原码），并复用统一绑定与结构漂移检测契约（`evaluate_national`）。
