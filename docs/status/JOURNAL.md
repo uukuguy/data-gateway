@@ -1220,3 +1220,6 @@ TDD新测试证明无名单和旧名单之外表均可准备，122 provider、14
 - 13:45 复测 `192.168.40.32:20880` TCP/Dubbo `ls`/`status -l`（`active: 26`）正常但 `ConModel`/`OrgModel` RPC 仍 10–25s 超时，`40.232:2030` 报 `spring/datasource ERROR`；按用户指示继续暂缓 `epri-service-bus` 与 63 部署，并取消 66 升级/回退演练。
 - 13:48 修复 `test_execution_reliability.py` mock 缺失 `lane=None` 造成的全量测试阻塞，将 `metric_defaults` 升至 v5（33 条）；`make test-fast`（246 项）、国调 198 项与 pytest 48 项全通过 [fa0ba5d]。
 - 14:02 构建并升级 `192.168.72.66:18007/18793` 至 `1.1.0-20261206-sanqu-trial`（`source_sha256=d3b7a8eb...`，容器 `release_check` 通过），同步 `33aadec` 与 v5 映射，重验切片视图 V2（`92c99aff6fd157de8bcaa30c12ccd4c1`）及 `debug-source/v1` 分块读取与旧摘要拒绝；隔离真源实测闭环有界 1 日年度交付（1440 点 CSV/报告 SHA256 通过）、调查绑定/脱敏日志跨工作空间 404 隔离，以及 `192.168.40.222:5236` 达梦 `dmPython` 只读事务（`CODE:-6506`）与 V2 查询；既有 `18001`/`18005`/`63` 未动。
+
+## 2026-12-07
+- 15:27 解耦 `publication_revision` 与运行时切片视图状态（`views_revision`/`verified_view_summary`/`view_terms` 移出修订哈希与 `list_slice_views` 契约），47 项渐进/切片测试与 `make test-fast`（246 项）通过 [51d3e32]；同步部署本机联调 `20261207-decouple-pub-rev`（`18001/18787`，70 工具）并升级 `192.168.72.66:18007/18793` 至 `1.1.0-20261207-sanqu-trial`（`source_sha256=f215be33...`，33 工具/4 已验证视图/渐进调用与 `check` 通过，既有 `18001`/`18005`/`63` 未动）。
