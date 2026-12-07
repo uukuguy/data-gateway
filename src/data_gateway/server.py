@@ -224,14 +224,14 @@ def create_server(gateway, host='127.0.0.1', port=8000):
         manager = mcp._tool_manager
         summary, views_revision, view_terms = manager.view_publication()
         platform_tools = [Tool(name=t.name, description=t.description, inputSchema=t.parameters,
-                               outputSchema=t.output_schema, annotations=t.annotations, _meta=t.meta) for t in manager.platform_publications(view_terms)]
+                               outputSchema=t.output_schema, annotations=t.annotations, _meta=t.meta) for t in manager.platform_publications(())]
         grant = current_grant.get()
         access_view = fingerprint({'scope': 'instance' if grant is None else 'restricted',
                                   'providers': sorted(grant.providers) if grant else [],
                                   'mcp_services': sorted(grant.mcp_services) if grant else []})
         visible = visible_runtime(runtime)
         service = RegisteredContracts(visible, platform_tools)
-        return Snapshot(service, current_identity(), access_view, summary, views_revision)
+        return Snapshot(service, current_identity(), access_view, summary, views_revision, view_search_aliases=view_terms)
 
     @mcp.resource('gateway://discovery/v1/{operation}/{request}', mime_type='application/json')
     async def progressive_resource(operation: str, request: str) -> str:

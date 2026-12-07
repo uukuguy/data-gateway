@@ -71,7 +71,7 @@ INPUTS = {
 
 
 class Snapshot:
-    def __init__(self, service, identity, access_view_id, verified_view_summary=None, views_revision=None):
+    def __init__(self, service, identity, access_view_id, verified_view_summary=None, views_revision=None, view_search_aliases=None):
         self.service = service
         self.identity = deepcopy(identity)
         self.access_view_id = access_view_id
@@ -112,8 +112,10 @@ class Snapshot:
             self.bodies[key] = bodies
         self.providers = service.tool_levels(sorted(service.runtime.published))['providers']
         self.gateway_rules = service.runtime_rules()
+        self.views_revision = views_revision
         self.verified_view_summary = deepcopy(verified_view_summary or {"total_verified": 0})
-        self.revision = fingerprint({'verified_view_summary': self.verified_view_summary, 'views_revision': views_revision, 'providers': self.providers, 'gateway_rules': self.gateway_rules, 'instance': self.identity, 'access_view_id': access_view_id, 'entries': self.entries})
+        self.view_search_aliases = list(view_search_aliases or [])
+        self.revision = fingerprint({'providers': self.providers, 'gateway_rules': self.gateway_rules, 'instance': self.identity, 'access_view_id': access_view_id, 'entries': self.entries})
 
     def envelope(self, **fields):
         return {'protocol_version': '1', 'status': 'ok', 'publication_revision': self.revision,
@@ -168,6 +170,8 @@ class Snapshot:
         while True:
             end = offset + len(selected)
             response = self.envelope(providers=deepcopy(self.providers), verified_view_summary=deepcopy(self.verified_view_summary),
+                                     **({'views_revision': self.views_revision} if self.views_revision is not None else {}),
+                                     **({'view_search_aliases': list(self.view_search_aliases)} if self.view_search_aliases else {}),
                                      **({'slice_views': self.gateway_rules['slice_views']} if 'slice_views' in self.gateway_rules else {}), view=view, items=deepcopy(selected), total=len(items), truncated=end < len(items),
                                      next_cursor=encode_request({**signature, 'offset': end}) if end < len(items) else None,
                                      source_reachability='unknown')

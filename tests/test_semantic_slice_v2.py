@@ -47,7 +47,12 @@ def test_substation_jurisdiction_semantic_slice(tmp_path, monkeypatch):
         })).structuredContent
         view_id = saved['data']['slice_view_id']
         updated = server._tool_manager.progressive_snapshot()
-        assert updated.revision != initial.revision
+        assert updated.revision == initial.revision
+        assert updated.views_revision != initial.views_revision
+        initial_list_entry = next(e for e in initial.entries.values() if e['name'] == 'list_slice_views')
+        updated_list_entry = next(e for e in updated.entries.values() if e['name'] == 'list_slice_views')
+        assert updated_list_entry['summary_revision'] == initial_list_entry['summary_revision']
+        assert updated_list_entry['tool_contract_revision'] == initial_list_entry['tool_contract_revision']
         assert '归哪个省网' in aliases(await server.list_tools())
         from mcp.types import ToolAnnotations
         def new_catalog_tool() -> str:
@@ -89,6 +94,7 @@ def test_substation_jurisdiction_semantic_slice(tmp_path, monkeypatch):
         assert detail.structuredContent['data']['capabilities'] == hit['capabilities']
         before = await catalog()
         assert before['verified_view_summary']['total_verified'] == 1
+        assert '归哪个省网' in before.get('view_search_aliases', [])
         coverage = before['verified_view_summary']['coverage_by_entity']
         station = next(entry for entry in coverage if entry['entity_type'] == 'substation')
         assert station['capabilities'] == ['行政省份与调度省网归属']
@@ -97,6 +103,7 @@ def test_substation_jurisdiction_semantic_slice(tmp_path, monkeypatch):
             restricted = await catalog()
             assert restricted['verified_view_summary']['coverage_by_entity'] == []
             assert restricted['verified_view_summary']['total_verified'] == 0
+            assert not restricted.get('view_search_aliases')
         with sqlite3.connect(db_path) as db:
             db.execute('ALTER TABLE SG_CON_SUBSTATION_B DROP COLUMN REGION')
         drift = await execute('千松坝站')
@@ -104,7 +111,8 @@ def test_substation_jurisdiction_semantic_slice(tmp_path, monkeypatch):
 
         after = await catalog()
         assert after['verified_view_summary']['total_verified'] == 0
-        assert after['publication_revision'] != before['publication_revision']
+        assert after['publication_revision'] == before['publication_revision']
+        assert after.get('views_revision') != before.get('views_revision')
 
     asyncio.run(run())
 
@@ -202,7 +210,9 @@ def test_national_substation_jurisdiction_semantic_slice(tmp_path, monkeypatch):
             'validation_ref': verified['data']['validation_ref'],
         })).structuredContent
         view_id = saved['data']['slice_view_id']
-        assert server._tool_manager.progressive_snapshot().revision != initial.revision
+        updated = server._tool_manager.progressive_snapshot()
+        assert updated.revision == initial.revision
+        assert updated.views_revision != initial.views_revision
 
         listed = (await server.call_tool('list_slice_views', {'query': '归哪个省网'})).structuredContent
         assert listed['data']['views'][0]['provider_id'] == 'epri-national-dispatch-bus'
@@ -243,5 +253,142 @@ def test_national_substation_jurisdiction_semantic_slice(tmp_path, monkeypatch):
         assert any(g.get('reason') == 'revalidation_required' for g in drift.get('gaps', [])), drift
         after = json.loads(list(await server.read_resource(uri))[0].content)
         assert after['verified_view_summary']['total_verified'] == 0
+
+    asyncio.run(run())
+
+
+def test_save_slice_views_preserves_progressive_publication_revision_within_task(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from data_gateway.progressive_discovery import EXTENSION, encode_request
+
+    db_path = tmp_path / 'data.sqlite'
+    with sqlite3.connect(db_path) as db:
+        db.executescript('''
+            CREATE TABLE SG_CON_SUBSTATION_B (ID TEXT PRIMARY KEY, NAME TEXT, PG_ID TEXT, REGION TEXT);
+            CREATE TABLE SG_CON_PWRGRID_B (ID TEXT PRIMARY KEY, NAME TEXT, PARENT_ID TEXT, LEVEL TEXT);
+            CREATE TABLE SG_DIC_REGION (CODE TEXT PRIMARY KEY, NAME TEXT, PARENT_CODE TEXT);
+            INSERT INTO SG_CON_SUBSTATION_B VALUES ('s1','500kV千松坝站','g1','130000');
+            INSERT INTO SG_CON_PWRGRID_B VALUES ('g1','张家口电网','g2','1004'), ('g2','冀北电网',NULL,'1003');
+            INSERT INTO SG_DIC_REGION VALUES ('130000','河北省',NULL);
+        ''')
+    database = {'driver': 'sqlite', 'source_id': 'fixture', 'data_path': 'data.sqlite', 'schemas': ['main']}
+    write_saved_binding(tmp_path, database)
+    config = tmp_path / 'config.json'
+    config.write_text(json.dumps({'data_backend': 'database', 'database': database}))
+    monkeypatch.setenv('DATA_GATEWAY_STATE_DIR', str(tmp_path / 'state'))
+    monkeypatch.setenv('DATA_GATEWAY_ENABLE_DERIVED_PREVIEW', '1')
+
+    async def run():
+        server = create_server(Gateway.from_file(config))
+        initial = server._tool_manager.progressive_snapshot()
+        initial_pub_rev = initial.revision
+        access_view_id = initial.access_view_id
+
+        entries_by_name = {}
+        cursor = None
+        while True:
+            req = {'view': 'tools', 'limit': 50, 'publication_revision': initial_pub_rev}
+            if cursor:
+                req['cursor'] = cursor
+            page = json.loads(list(await server.read_resource('gateway://discovery/v1/catalog/' + encode_request(req)))[0].content)
+            assert page['status'] == 'ok', page
+            assert page['publication_revision'] == initial_pub_rev
+            for item in page['items']:
+                entries_by_name[item['name']] = item
+            cursor = page.get('next_cursor')
+            if not cursor:
+                break
+        catalog_uri = 'gateway://discovery/v1/catalog/' + encode_request({
+            'view': 'tools', 'limit': 50, 'publication_revision': initial_pub_rev,
+        })
+
+        def call_context(tool_name):
+            meta = {
+                'version': '1',
+                'access_view_id': access_view_id,
+                'expected_publication_revision': initial_pub_rev,
+                'expected_tool_contract_revision': entries_by_name[tool_name]['tool_contract_revision'],
+            }
+            return SimpleNamespace(request_context=SimpleNamespace(meta=SimpleNamespace(model_dump=lambda: {EXTENSION: meta})))
+
+        async def bound_call(tool_name, arguments):
+            res = await server._tool_manager.call_tool(tool_name, arguments, context=call_context(tool_name))
+            assert not res.isError, res.structuredContent
+            packet = res.structuredContent
+            assert packet['status'] in {'ok', 'partial'}, packet
+            return packet
+
+        # 1. save_slice_view (View A: semantic substation_jurisdiction)
+        val_a = await bound_call('validate_slice_view', {
+            'tool': 'query_source_records',
+            'arguments': {'table': 'main.SG_CON_SUBSTATION_B'},
+            'semantic_view': 'substation_jurisdiction',
+            'sample_parameters': {'substation_name': '千松坝站'},
+        })
+        save_a = await bound_call('save_slice_view', {'validation_ref': val_a['data']['validation_ref']})
+        view_a = save_a['data']['slice_view_id']
+
+        # 2. save_slice_view (View B: tabular grid directory slice)
+        val_b = await bound_call('validate_slice_view', {
+            'tool': 'query_source_records',
+            'arguments': {'table': 'main.SG_CON_PWRGRID_B', 'columns': ['ID', 'NAME', 'LEVEL']},
+            'name': '省网目录切片',
+        })
+        save_b = await bound_call('save_slice_view', {'validation_ref': val_b['data']['validation_ref']})
+        view_b = save_b['data']['slice_view_id']
+        assert view_b != view_a
+
+        # 3. list_slice_views with initial expected_publication_revision
+        listed = await bound_call('list_slice_views', {})
+        listed_ids = {item['slice_view_id'] for item in listed['data']['views']}
+        assert {view_a, view_b} <= listed_ids
+
+        # 4. contracts (resources/read) with initial publication_revision
+        contracts_uri = 'gateway://discovery/v1/contracts/' + encode_request({
+            'publication_revision': initial_pub_rev,
+            'requests': [
+                {'tool_key': entries_by_name[n]['tool_key'],
+                 'tool_contract_revision': entries_by_name[n]['tool_contract_revision'],
+                 'sections': ['input_schema', 'output_schema']}
+                for n in ('list_slice_views', 'run_slice_view')
+            ],
+        })
+        contracts = json.loads(list(await server.read_resource(contracts_uri))[0].content)
+        assert contracts['status'] == 'ok', contracts
+        assert contracts['publication_revision'] == initial_pub_rev
+
+        # 5. run_slice_view on both views with initial expected_publication_revision
+        run_a = await bound_call('run_slice_view', {
+            'slice_view_id': view_a,
+            'parameters': {'substation_name': '千松坝站'},
+        })
+        assert run_a['data']['admin_province'] == '河北省'
+        assert run_a['data']['dispatch_provincial_grid'] == '冀北电网'
+
+        run_b = await bound_call('run_slice_view', {'slice_view_id': view_b})
+        assert any(row.get('NAME') == '冀北电网' for row in run_b['data']['rows'])
+
+        # 6. check and refreshed catalog preserve publication_revision while surfacing separate view state
+        check_uri = 'gateway://discovery/v1/check/' + encode_request({'publication_revision': initial_pub_rev})
+        checked = json.loads(list(await server.read_resource(check_uri))[0].content)
+        assert checked['status'] == 'ok' and checked['changed'] is False
+
+        refreshed_catalog = json.loads(list(await server.read_resource(catalog_uri))[0].content)
+        assert refreshed_catalog['status'] == 'ok'
+        assert refreshed_catalog['publication_revision'] == initial_pub_rev
+        assert refreshed_catalog['verified_view_summary']['total_verified'] == 2
+        assert refreshed_catalog['views_revision'] != initial.views_revision
+        assert '归哪个省网' in refreshed_catalog.get('view_search_aliases', [])
+        assert '省网目录切片' in refreshed_catalog.get('view_search_aliases', [])
+
+        # 7. Real tool contract change still bumps publication_revision and rejects stale revision
+        from mcp.types import ToolAnnotations
+        def new_guard_tool() -> str:
+            return 'ok'
+        server._tool_manager.platform.add_tool(new_guard_tool, annotations=ToolAnnotations(
+            readOnlyHint=True, destructiveHint=False, openWorldHint=False))
+        rejected = await server._tool_manager.call_tool('list_slice_views', {}, context=call_context('list_slice_views'))
+        assert rejected.isError
+        assert rejected.structuredContent['error']['code'] == 'publication_changed'
 
     asyncio.run(run())
