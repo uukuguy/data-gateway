@@ -3,7 +3,7 @@
 ## Project Snapshot
 
 - Project: 电网智能体数据网关。
-- Current branch: main（已同步 2026-12-06 收口提交 `c2c0eb6` 及交接/决策文档，领先 `origin/main`）。
+- Current branch: main（已同步 2026-12-07 渐进发现解耦与发布记录提交 `61281f0` 及交接/决策同步，领先 `origin/main`）。
 - Theme-level focus: 动态切片与参数化视图取数、国调及内网总线可靠分页与聚合、调查诊断/调试源码契约及网关安全基线收敛。
 - Project route: managed
 - Canonical worklist: docs/WORKLIST.md
@@ -42,7 +42,7 @@
 ### 运行实例
 
 - 66 三区研发是既有用例实例：`192.168.72.66:18001` / `18787`，实例 `0c266ac6-bf86-4137-ab7c-0e283331ab1f`。完整 Compose 列表在 `/opt/data-gateway/releases/national-business-map-20261110/compose-files.json`。提供方挂载在 `/opt/data-gateway/releases/national-provider-20261109/epri-national-dispatch-bus`。基础镜像为 `data-gateway:0.1.0-20261109-task-guidance-a37c8407f22d-amd64`，其上叠加后续挂载。
-- 66 三区试用新实例：`192.168.72.66:18007`（MCP） / `18793`（工作台），实例 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`，发行 `1.1.0-20261206-sanqu-trial`（`source_sha256=d3b7a8eb1ca1babe814d834c92b94b9df9599e8bc048dd1d4c778de03a53268f`），部署目录 `/opt/data-gateway/releases/sanqu-trial-18007-20261205/`；登记三方提供方并仅发布国调总线（对外 33 工具），加载 `metric_defaults` v5（33 条），启用 `DATA_GATEWAY_ACCESS_FILE`（`debug_source_read`）。（早期 `18005` 临时试装容器及 `18001`/`18787` 三区研发保留未动；Capstone 已全面升级，按用户 2026-12-06 指示不再对三区研发做升级/回退演练。）
+- 66 三区试用新实例：`192.168.72.66:18007`（MCP） / `18793`（工作台），实例 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`，发行 `1.1.0-20261207-sanqu-trial`（`source_sha256=f215be33eac03f38e7a28ae7e5675333022bc635b1f722041a680bc4224c8096`），部署目录 `/opt/data-gateway/releases/sanqu-trial-18007-20261205/`；登记三方提供方并仅发布国调总线（对外 33 工具），加载 `metric_defaults` v5（33 条），启用 `DATA_GATEWAY_ACCESS_FILE`（`debug_source_read`）。（早期 `18005` 临时试装容器及 `18001`/`18787` 三区研发保留未动；Capstone 已全面升级，按用户 2026-12-06 指示不再对三区研发做升级/回退演练。）
 - 63 既有实例：`192.168.72.63:18001` / `18787`，实例 `714e7a93-2670-4e27-b729-32834a5e0dee`。后续需在 63 另建新网关实例且仅接入电科院内网服务总线（`epri-service-bus`），当前暂未实施。
 - 本机联调使用 `18001` / `18787`，实例 `3db5bb96-2c27-4d97-8584-346bc4a18656`，供 Capstone 连接。本机研发使用 `18003` / `18789`，实例 `9afa2e62-3914-47a9-aa71-c6e13be743d9`。
 - 常用合成实例使用 `18005` / `18791`，实例 `a81a7876-4cf4-4021-b159-2b1177a73901`。隔离注册范例使用 `18007` / `18793`。合成数据保持虚构电网身份。
@@ -67,7 +67,7 @@
 - 业务 SQLite 基线由 `config/gateway.database.sqlite.json` 指向 `runtime/sqlite/offline-baseline-20261026`。合成库只补边界测试。
 - 使用 `serve_network` 的实例以 `gateway.<backend>.json` 和 `launcher.json` 为人工输入。`.gateway.applied.json` 与 `.launcher.applied.json` 是生成检查点。
 - 异步任务状态为 preparing、queued、running、succeeded、failed。后续读取以当次 `data.next_action` 或 `provenance.agent_guidance.next_actions` 为准。
-- 渐进发现使用 `data-gateway/progressive-discovery`。发布修订、单工具版本和摘要版本互相分离。提供方自描述变化会使旧的精确发布快照失效。
+- 渐进发现使用 `data-gateway/progressive-discovery`。发布修订（`publication_revision`）、单工具版本和摘要版本互相分离；`publication_revision` 仅反映工具契约、提供方、网关规则、实例身份与 `access_view_id` 变更，已与运行时可变切片视图状态（`views_revision`、`verified_view_summary`、`view_search_aliases`）解耦。提供方自描述变化会使旧的精确发布快照失效。
 - 工作台默认绑定 `127.0.0.1` 并拒绝远程管理（须显式 `DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=1`），支持 `DATA_GATEWAY_WORKBENCH_TOKEN` 校验 `/api/*` 与 `/runs/*`（`/api/config` 与 `/health` 放行），并输出 CSP / X-Frame-Options / X-Content-Type-Options / Referrer-Policy 安全响应头。
 - 出站 `headers_env` 经 `connection_secrets.py` 校验阻断控制面与宿主敏感环境变量（宿主环境仅开放 `MCP_AUTH_*`、`TABLE_MCP_AUTH`、`API_EXAMPLE_AUTH`，其余从实例凭据库读取）；`normalize_mcp_url()` 拦截链路本地 SSRF；`MCPSessionPool` 强制 `max_lanes=64` 硬上限与空闲清理。
 - 凭据、数据库绑定与工具集管理经 `atomic_files.py` 使用文件锁与 `0600` 原子写盘；`providers/grid-database`、`services/epri-catalog-mcp`、`services/epri-query-mcp` 三份达梦驱动统一强制 `SET TRANSACTION READ ONLY`、连接键白名单与 `Asia/Shanghai` 时区。

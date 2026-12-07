@@ -439,3 +439,10 @@
 - 抽蓄有符号功率口径：实证国调实时量测中独立抽水码 `42192001`/`13302001` 返回空，而 `30022001`（电厂）与 `00002001`（机组）承载双向有符号有功功率（正值表示发电、负值表示抽水），不作为纯正值发电读取。
 - 缺省映射升级：`config/providers/epri-national-dispatch-bus.example.json` 升级至 `national-metric-defaults-example-v5`（33 条缺省映射），同步发布至 `66:18007/18793`（`1.1.0-20261206-sanqu-trial`）。
 
+## 2026-12-07 渐进发现 `publication_revision` 与运行时切片视图状态解耦
+
+- 决策：将运行时可变的已保存切片视图状态（`views_revision`、`verified_view_summary` 与动态 `view_terms`）从 `Snapshot.revision`（`publication_revision`）与渐进发现 `list_slice_views` 条目元数据中移除；动态视图状态改在 `catalog()` 顶层通过 `verified_view_summary`（保持 Capstone 键白名单不变）、`views_revision` 与 `view_search_aliases` 独立返回。
+- 依据：防止在同一 Capstone 任务内连续调用 `save_slice_view` 时使任务启动期冻结的 `expected_publication_revision` 失效，导致后续网关工具调用与 `contracts` 读取全部触发 `publication_changed`（`gateway_publication_changed`）。
+- 边界：真实的工具契约、提供方、网关规则、实例身份或 `access_view_id` 变更仍会使 `publication_revision` 递增并拒绝旧绑定；传统 `tools/list` 路径仍保留动态 `view_terms` 以维持向后兼容。
+
+
