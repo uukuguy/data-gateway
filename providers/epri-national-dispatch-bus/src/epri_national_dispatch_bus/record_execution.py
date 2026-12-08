@@ -48,8 +48,8 @@ def start_background(bus, job_id, retry_failed):
             return bus.status(job_id)
         if state['state'] in {'succeeded', 'cancelled', 'budget_exhausted'} or (state['state'] == 'failed' and not retry_failed):
             return state
-        if any(thread.is_alive() for thread in bus._record_workers.values()):
-            raise ValueError('One structured background job already active')
+        if sum(thread.is_alive() for thread in bus._record_workers.values()) >= 4:
+            raise ValueError('Four structured background jobs already active')
         context = contextvars.copy_context()
 
         def worker():
@@ -110,7 +110,11 @@ def read_page(bus, plan, row, timeout, policy, job):
             return ModelReader(bus.call).query(DOMAINS[plan['domain']], plan['table'], plan['columns'],
                 filters={f['field']: f['value'] for f in plan['filters']}, page_index=row['page'],
                 page_size=plan['page_size'], timeout_seconds=timeout, query_class=policy['query_class'])
-        return query_sql(bus.call, plan['table'], plan['columns'], plan['sql'], page_index=row['page'],
+        sql, page_index = plan['sql'], row['page']
+        if plan.get('partition_sql'):
+            sql = plan['partition_sql'][plan['partition_index']]
+            page_index -= plan['partition_start_page'] - 1
+        return query_sql(bus.call, plan['table'], plan['columns'], sql, page_index=page_index,
                          page_size=plan['page_size'], timeout_seconds=timeout, query_class=policy['query_class'])
 
 

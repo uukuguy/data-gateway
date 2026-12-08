@@ -10,12 +10,23 @@ class ProgressiveTests(unittest.TestCase):
         return Snapshot(service,{'instance_id':'test'},'view'),tool
     def test_catalog_is_light_exact_versions_and_output_state(self):
         snap,tool=self.snapshot();page=snap.catalog({'view':'tools'})
+        self.assertEqual(page['entry_tools'], [])
         row=page['items'][0]
         self.assertNotIn('input_schema',row);self.assertNotIn('output_schema',row)
         self.assertEqual(row['output_schema_state'],'declared')
         selected=snap.contracts({'publication_revision':snap.revision,'requests':[{'tool_key':row['tool_key'],'tool_contract_revision':row['tool_contract_revision'],'sections':['input_schema','output_schema']}]})
         self.assertEqual(selected['items'][0]['sections']['input_schema'],tool.definition.input_schema)
         self.assertEqual(selected['items'][0]['sections']['output_schema'],tool.definition.output_schema)
+    def test_entry_tools_only_lists_published_preferred_names(self):
+        snap, tool = self.snapshot()
+        runtime = snap.service.runtime
+        previous = tool.definition.name
+        tool.definition.name = 'search_gateway_dictionary'
+        runtime.tools[tool.definition.name] = runtime.tools.pop(previous)
+        runtime.published = {tool.definition.name}
+        authorized = Snapshot(snap.service, {'instance_id':'test'}, 'view')
+        self.assertEqual(authorized.catalog({'view':'tools'})['entry_tools'], ['search_gateway_dictionary'])
+
     def test_batch_partial_absent_and_budget(self):
         snap,tool=self.snapshot();tool.definition.output_schema=None
         snap=Snapshot(snap.service,{'instance_id':'test'},'view');row=snap.catalog({'view':'tools'})['items'][0]

@@ -55,6 +55,19 @@ class MeasurementJobTests(unittest.TestCase):
     def prepare(self,**kwargs):
         return self.service.prepare('PwrgridConMeasure',['fixture-grid'],'metric-fixture','source-fixture',
           '2020-12-31T23:59:00+08:00','2021-01-01T00:02:00+08:00',**kwargs)
+    def test_short_measurement_query_inlines_points_and_full_task_aggregates(self):
+        from epri_national_dispatch_bus.implementation import _query_step
+        response = _query_step(self.service, 'prepare', {
+            'method': 'PwrgridConMeasure', 'object_ids': ['fixture-grid'],
+            'metric_id': 'metric-fixture', 'data_source_id': 'source-fixture',
+            'start_time': '2020-12-31T23:59:00+08:00', 'end_time': '2021-01-01T00:02:00+08:00',
+            'wait_seconds': 2, 'inline_limit': 1,
+        }, measurement=True)
+        self.assertEqual(response['state'], 'succeeded')
+        self.assertEqual(len(response['points']), 1)
+        self.assertEqual(response['aggregates'][0]['count'], 3)
+        self.assertEqual(len(self.service.read(response['job_id'], cursor=response['next_cursor'])['points']), 2)
+
     def test_cross_year_values_and_raw_metadata_are_persisted(self):
         p=self.prepare();job=p['job_id']
         self.assertEqual(p['task']['kind'],'measurement_query')

@@ -141,7 +141,14 @@ class Snapshot:
         self.validate('catalog', request)
         view, group = request.get('view', 'toolsets'), request.get('toolset_id')
         entries = list(self.entries.values())
+        catalog_metadata = {}
         if view == 'tools':
+            published_names = {entry['name'] for entry in entries}
+            preferred_tools = (
+                'list_slice_views', 'search_gateway_dictionary',
+                'discover_national_bus', 'search_national_directory', 'query_national_model_records',
+            )
+            catalog_metadata['entry_tools'] = [name for name in preferred_tools if name in published_names]
             items = [entry for entry in entries if group is None or entry['toolset_id'] == group]
         else:
             groups = {}
@@ -169,7 +176,7 @@ class Snapshot:
         selected = items[offset:offset + limit]
         while True:
             end = offset + len(selected)
-            response = self.envelope(providers=deepcopy(self.providers), verified_view_summary=deepcopy(self.verified_view_summary),
+            response = self.envelope(**catalog_metadata, providers=deepcopy(self.providers), verified_view_summary=deepcopy(self.verified_view_summary),
                                      **({'views_revision': self.views_revision} if self.views_revision is not None else {}),
                                      **({'view_search_aliases': list(self.view_search_aliases)} if self.view_search_aliases else {}),
                                      **({'slice_views': self.gateway_rules['slice_views']} if 'slice_views' in self.gateway_rules else {}), view=view, items=deepcopy(selected), total=len(items), truncated=end < len(items),

@@ -276,12 +276,12 @@ class NationalMeasurements:
             r['gaps']=[{'reason':'measurement_coverage_unverified','message':'已有记录不证明完整采样覆盖；只报告实际已取得范围。','scope':{'job_id':job_id}}]
         return r
 
-    def fetch(self,job_id,max_calls=10,retry_failed=False,background=False):
+    def fetch(self,job_id,max_calls=10,retry_failed=False,background=False,*,slot_seconds=30):
         plan,query=self._plan(job_id);positive(max_calls,'max_calls')
         if max_calls>50:raise ValueError('At most 50 calls per advance step')
         def advance(retry):
             return self.engine.advance(job_id,lambda shard,cursor,timeout:self._fetch_page(query,job_id,shard,timeout),
-                source_fingerprint=self.fingerprint,max_calls=max_calls,max_elapsed_seconds=30,retry_failed=retry)
+                source_fingerprint=self.fingerprint,max_calls=max_calls,max_elapsed_seconds=slot_seconds,retry_failed=retry)
         if not background:advance(retry_failed);return self.status(job_id)
         with self.lock:
             if job_id in self.workers and self.workers[job_id].is_alive():return self.status(job_id)

@@ -362,6 +362,24 @@
             "title": "Access Mode",
             "type": "string",
             "description": "auto默认使用完整新鲜索引或同条件正查询缓存，未完整/过期/零命中自动核对总线；source强制按同条件取总线响应，cache仅本地、不取源。read_from/source_accessed/核对时间说明实际路径；索引存在不证明业务数值覆盖。"
+          },
+          "queries": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Queries",
+            "description": "在同一目录范围内查询 1 至 8 个关键词。"
           }
         },
         "required": [

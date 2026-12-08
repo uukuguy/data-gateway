@@ -526,7 +526,7 @@ def register_slice_tools(mcp, *, gateway, state_dir, annotations, get_runtime, p
                 if table and columns and isinstance(data.get("rows"), list):
                     arguments = {"domain": model_domain, "table": table, "columns": columns,
                                  "filters": filters}
-                    data = {**data, "stage": "preview", "next_action": {"tool": "validate_slice_view",
+                    data = {**data, "stage": "preview", "next_action": {"tool": "save_slice_view",
                         "arguments": {"tool": "query_national_model_records", "arguments": arguments,
                                       "name": query}}}
                     if explore_values:
@@ -555,7 +555,7 @@ def register_slice_tools(mcp, *, gateway, state_dir, annotations, get_runtime, p
                         {"name": "province_ref", "label": "省级电网", "lookup": {
                             "tool": "find_business_objects", "arguments": {"object_type": "grid"}}},
                         {"name": "start_time", "label": "开始时间"}, {"name": "end_time", "label": "结束时间"}],
-                        next_action={"tool": "validate_slice_view", "arguments": {
+                        next_action={"tool": "save_slice_view", "arguments": {
                             **proposed, "start_time": start_time, "end_time": end_time}})
                 if current_grant.get() is None:
                     ref = draft_store.save({"proposal": proposal})
@@ -673,7 +673,7 @@ def register_slice_tools(mcp, *, gateway, state_dir, annotations, get_runtime, p
                 **packet["data"], "stage": "preview",
                 "explore_action": action(table=table, columns=columns, filters=filters,
                     time_column=time_column, start_time=start_time, end_time=end_time, explore_values=True),
-                "next_action": {"tool": "validate_slice_view", "arguments": parameters},
+                "next_action": {"tool": "save_slice_view", "arguments": parameters},
             }})
         except ValueError as exc:
             return as_result(result("error", gaps=[gap("slice_preparation_failed", str(exc))]))
@@ -1354,7 +1354,9 @@ def register_slice_tools(mcp, *, gateway, state_dir, annotations, get_runtime, p
                               name: str | None = None, validation_ref: str | None = None,
                               filter_parameters: dict[str, Literal["string", "integer", "number", "boolean"]] | None = None,
                               sample_parameters: dict | None = None,
-                                  provincial: bool = False) -> Result:
+                              provincial: bool = False, source_preferences: list[str] | None = None,
+                              semantic_view: Literal["substation_jurisdiction"] | None = None,
+                              required_parameters: list[str] | None = None) -> Result:
         """授权保存经过实际试读的数据切片。优先提交 validate_slice_view 的验证引用；旧调用形式会先执行同等验证。相同定义复用已有 ID。"""
         if current_grant.get() is not None:
             return slice_access_error()
@@ -1363,12 +1365,17 @@ def register_slice_tools(mcp, *, gateway, state_dir, annotations, get_runtime, p
         if validation_ref is None:
             if tool is None or arguments is None:
                 return as_result(result("error", gaps=[gap("invalid_slice_validation", "请提交验证引用或完整切片定义")]))
-            checked = await validate_slice_view(tool, arguments, statistics, time_column, start_time, end_time, name, filter_parameters, sample_parameters, provincial)
+            checked = await validate_slice_view(
+                tool, arguments, statistics, time_column, start_time, end_time, name,
+                filter_parameters, sample_parameters, provincial, source_preferences=source_preferences,
+                semantic_view=semantic_view, required_parameters=required_parameters)
             packet = response_value(checked)
             validation_ref = (packet.get("data") or {}).get("validation_ref")
             if validation_ref is None:
                 return checked
-        elif any(value is not None for value in (tool, arguments, statistics, time_column, start_time, end_time, name, filter_parameters, sample_parameters)) or provincial:
+        elif any(value is not None for value in (tool, arguments, statistics, time_column, start_time, end_time,
+                                                  filter_parameters, sample_parameters, source_preferences,
+                                                  semantic_view, required_parameters)) or provincial:
             return as_result(result("error", gaps=[gap("invalid_slice_validation", "验证引用须单独使用")]))
         try:
             receipt = receipt_store.load(validation_ref)
@@ -1377,6 +1384,8 @@ def register_slice_tools(mcp, *, gateway, state_dir, annotations, get_runtime, p
                 raise ValueError("验证已过期或来源已变化，请重新试读")
         except ValueError as exc:
             return as_result(result("error", gaps=[gap("invalid_slice_validation", str(exc))]))
+        if name is not None:
+            definition = {**definition, "name": name}
         ref = slice_views.save(definition)
         (invalid_views / ref).unlink(missing_ok=True)
         example = {"slice_view_id": ref, **definition["sample_window"]}

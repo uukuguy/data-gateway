@@ -1,5 +1,6 @@
 """Native gateway tool bindings for the national-dispatch provider."""
 from functools import wraps, partial
+from time import monotonic, sleep
 from typing import Annotated, Literal, Any
 import anyio
 from pydantic import Field
@@ -11,11 +12,44 @@ from .operations import NationalBus, DOMAINS, SOURCE_CALLS
 from .source import BridgeError, ModelReader
 from .bus_observation import current_call as current_bus_calls
 
+def _query_step(service, method, arguments, *, measurement=False):
+    options = dict(arguments)
+    wait = options.pop('wait_seconds', 0)
+    inline = options.pop('inline_limit', 0)
+    if method in {'prepare', 'prepare_records'}:
+        budget = options.pop('max_initial_calls' if measurement else 'sync_max_pages', 10 if measurement else 8)
+        background = options.pop('background_if_incomplete', False)
+        data = getattr(service, method)(**options)
+        if wait and data['state'] == 'queued':
+            job = data['job_id']
+            if measurement:
+                data = service.fetch(job, max_calls=budget, slot_seconds=wait)
+            else:
+                data = service._advance_records(job, max_pages=budget, slot_seconds=wait)
+            if background and data['state'] == 'paused' and not data.get('replan_required'):
+                data = (service.fetch if measurement else service.advance)(job, background=True)
+    else:
+        data = getattr(service, method)(**options)
+        deadline = monotonic() + wait
+        while method == 'status' and data.get('background_running') and data['state'] in {'queued', 'running'}:
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                break
+            sleep(min(0.5, remaining))
+            data = service.status(options['job_id'])
+    count = 'point_count' if measurement else 'stored_rows'
+    if inline and data.get(count):
+        page = service.read(data['job_id'], limit=inline)
+        keys = ('points', 'next_cursor') if measurement else ('rows', 'source_codes', 'next_cursor')
+        data.update({key: page[key] for key in keys})
+    return data
+
+
 async def discover_national_bus(business_goal: str|None=None, object_type: Literal['电网','电厂','变电站','断面','直流系统','换流器','发电机','交流线路','母线','变压器绕组']='电网', object_name: str|None=None, start_time: str|None=None, end_time: str|None=None, business_scope: Literal['调度口径','全社会口径','含低压分布式口径','全口径优先']|None=None, sample_minutes: Annotated[int,Field(ge=1,le=60)]=1) -> Result:
     """国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal时仅发现、不访问源。给业务指标名business_goal、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，覆盖所有同表已声明指标，不限负荷。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。"""
     raise RuntimeError('Unbound')
 
-async def search_national_directory(kind: Literal['tables','types','fields','metrics'], query: str='', table: str|None=None, page_index: Annotated[int,Field(ge=1)]=1, limit: Annotated[int,Field(ge=1,le=200)]=20, object_code: str|None=None, access_mode: Literal['auto','source','cache']='auto') -> Result:
+async def search_national_directory(kind: Literal['tables','types','fields','metrics'], query: str='', table: str|None=None, page_index: Annotated[int,Field(ge=1)]=1, limit: Annotated[int,Field(ge=1,le=200)]=20, object_code: str|None=None, access_mode: Literal['auto','source','cache']='auto', queries: Annotated[list[str],Field(min_length=1,max_length=8)]|None=None) -> Result:
     """直接有界检索国调表、类型、字段或指标定义，不要求先建索引。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。定义存在不等于记录或时序覆盖。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。"""
     raise RuntimeError('Unbound')
 
@@ -27,23 +61,23 @@ async def lookup_national_dictionary(
     raise RuntimeError('Unbound')
 
 
-async def query_national_model_records(domain: Literal['container','generation','transformation','transmission','dc','distribution'], table: str, columns: list[str], filters: dict[str,str]|None=None, page_index: Annotated[int,Field(ge=1)]=1, page_size: Annotated[int,Field(ge=1,le=200)]=20, access_mode: Literal['auto','source','cache']='auto') -> Result:
+async def query_national_model_records(table: str, columns: list[str], domain: Literal['container','generation','transformation','transmission','dc','distribution']|None=None, filters: dict[str,str]|list[dict[str,Any]]|None=None, page_index: Annotated[int,Field(ge=1)]=1, page_size: Annotated[int,Field(ge=1,le=200)]=20, access_mode: Literal['auto','source','cache']='auto') -> Result:
     """通过已核实模型服务读取一页国调对象。按厂站关联与设备名共同定位，filters为源字段等值条件；源编码和显示值分开。跨页不承诺事务快照。access_mode=source可强制同条件调用总线，auto索引未完整/过期/零命中自动回源，cache仅本地。"""
     raise RuntimeError('Unbound')
 
-async def prepare_national_query(table: str, columns: list[str], filters: list[dict[str,Any]]|None=None, domain: Literal['container','generation','transformation','transmission','dc','distribution']|None=None, group_by: list[str]|None=None, aggregates: list[dict[str,str]]|None=None, page_size: Annotated[int,Field(ge=1,le=200)]=200, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=1000) -> Result:
+async def prepare_national_query(table: str, columns: list[str], filters: list[dict[str,Any]]|None=None, domain: Literal['container','generation','transformation','transmission','dc','distribution']|None=None, group_by: list[str]|None=None, aggregates: list[dict[str,str]]|None=None, page_size: Annotated[int,Field(ge=1,le=200)]=200, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=1000, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, sync_max_pages: Annotated[int,Field(ge=1,le=8)]=8, background_if_incomplete: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
     """准备国调结构化明细或源端聚合任务。先读取所需字段定义；不读业务记录。filters每项field/op/value，op支持eq/ne/gt/gte/lt/lte/like/in。聚合时columns等于group_by，aggregates每项function/column/alias，function=count/sum/avg/min/max；count可用*。显式时间字段条件用于跨年范围，源扫描成本未知，LIMIT不保证成本。源端返回才证明本次聚合可用，样本sum不当电量。"""
     raise RuntimeError('Unbound')
 
-async def advance_national_query(job_id: str, max_pages: Annotated[int,Field(ge=1,le=8)]=1, retry_failed: bool=False, background: bool=False) -> Result:
+async def advance_national_query(job_id: str, max_pages: Annotated[int,Field(ge=1,le=8)]=1, retry_failed: bool=False, background: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
     """推进国调持久查询。同步最多8页/30秒；按计划execution_policy区分目录10秒、模型30秒、聚合或历史明细60秒、历史聚合120秒。长查询用background=true启动后台并立即返回，后台按累计时间及源调用预算推进；get_national_query查看进度，read_national_result只读已存结果。失败必须显式retry_failed，不自动重试。"""
     raise RuntimeError('Unbound')
 
-async def get_national_query(job_id: str) -> Result:
+async def get_national_query(job_id: str, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
     """读取国调查询计划、进度、源调用数及失败原因；只查本地任务，不触发源请求。"""
     raise RuntimeError('Unbound')
 
-async def read_national_result(job_id: str, cursor: str|None=None, limit: Annotated[int,Field(ge=1,le=200)]=20) -> Result:
+async def read_national_result(job_id: str, cursor: str|None=None, limit: Annotated[int,Field(ge=1,le=2000)]=20, omit_identical_codes: bool=False) -> Result:
     """按本任务游标读取国调结果及原编码。遵循next_cursor，保留partial和state；不混用内网引用，不重新取源。"""
     raise RuntimeError('Unbound')
 
@@ -73,19 +107,19 @@ async def sample_national_measurement_windows(
     raise RuntimeError('Unbound')
 
 
-async def prepare_national_measurement_query(method: str, object_ids: Annotated[list[str],Field(min_length=1,max_length=10,description='由query_national_model_records的codes[].ID取得原编码，重名先按厂站消歧')], metric_id: Annotated[str,Field(description='按对象基础表检索国调metrics取得MEAS_ID，不跨类型套码')], data_source_id: Annotated[str,Field(description='由discover_national_measurements限定对象/指标返回的verified_bindings[].data_source_id取得；不是national-sg、provider_id或source_fingerprint')], start_time: Annotated[str,Field(description='用户原始开始时间，带时区且分钟对齐')], end_time: Annotated[str,Field(description='用户原始结束时间，不包含该时刻；不擅自改日期或缩短范围')], sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=10000) -> Result:
+async def prepare_national_measurement_query(method: str, object_ids: Annotated[list[str],Field(min_length=1,max_length=10,description='由query_national_model_records的codes[].ID取得原编码，重名先按厂站消歧')], metric_id: Annotated[str,Field(description='按对象基础表检索国调metrics取得MEAS_ID，不跨类型套码')], data_source_id: Annotated[str,Field(description='由discover_national_measurements限定对象/指标返回的verified_bindings[].data_source_id取得；不是national-sg、provider_id或source_fingerprint')], start_time: Annotated[str,Field(description='用户原始开始时间，带时区且分钟对齐')], end_time: Annotated[str,Field(description='用户原始结束时间，不包含该时刻；不擅自改日期或缩短范围')], sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=10000, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, max_initial_calls: Annotated[int,Field(ge=1,le=20)]=10, background_if_incomplete: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
     """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围；只查定义不取量测。"""
     raise RuntimeError('Unbound')
 
-async def fetch_national_measurements(job_id: str, max_calls: Annotated[int,Field(ge=1,le=50)]=10, retry_failed: bool=False, background: bool=False) -> Result:
+async def fetch_national_measurements(job_id: str, max_calls: Annotated[int,Field(ge=1,le=50)]=10, retry_failed: bool=False, background: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
     """取国调原始量测并持久保存。默认单步最多30秒；background=true由网关持续推进到完成/失败/取消/总预算耗尽，不要求模型逐片调用。失败必须显式retry_failed，重启后可按同job_id续跑。"""
     raise RuntimeError('Unbound')
 
-async def get_national_measurement_query(job_id: str) -> Result:
+async def get_national_measurement_query(job_id: str, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
     """查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。"""
     raise RuntimeError('Unbound')
 
-async def read_national_measurements(job_id: str, cursor: str|None=None, limit: Annotated[int,Field(ge=1,le=1000)]=100) -> Result:
+async def read_national_measurements(job_id: str, cursor: str|None=None, limit: Annotated[int,Field(ge=1,le=5000)]=100) -> Result:
     """分页读已保存量测点及原始isNull、collectTime和source_time_ms。不重新取源。time为逻辑记录时间，collectTime单列；保留未知单位、质量及覆盖缺口。partial=false仅代表任务执行结束，不代表采样覆盖；统计用get_national_measurement_query的完整任务结果。"""
     raise RuntimeError('Unbound')
 
@@ -93,7 +127,7 @@ async def cancel_national_measurement_query(job_id: str) -> Result:
     """取消量测任务后续执行，保留已提交数据；不能据此宣称源端RPC已取消。"""
     raise RuntimeError('Unbound')
 
-async def prepare_national_export(source_job_id: str, source_kind: Literal['measurement','records','hourly_mean']='measurement', max_rows: Annotated[int,Field(ge=1,le=10000000)]=10000000, max_bytes: Annotated[int,Field(ge=1,le=268435456)]=268435456, ttl_seconds: Annotated[int,Field(ge=1,le=31536000)]=86400) -> Result:
+async def prepare_national_export(source_job_id: str, source_kind: Literal['measurement','records','hourly_mean']='measurement', max_rows: Annotated[int,Field(ge=1,le=10000000)]=10000000, max_bytes: Annotated[int,Field(ge=1,le=268435456)]=268435456, ttl_seconds: Annotated[int,Field(ge=1,le=31536000)]=86400, run_sync: bool=False) -> Result:
     """将已完成国调任务准备为CSV分片导出。source_kind=measurement导出原始量测，records导出结构化查询原列及__source_codes源编码；hourly_mean对已保存的亚小时原始样本按对象/指标/来源及北京时间小时计算有效样本算术均值，附有效/未知/无效点数与完整性，空桶不补零；不猜单位/质量。只读已保存结果，不取源、不改采样或聚合口径。保留未知单位、质量与覆盖缺口；完成时附delivery-report.json报告与分片哈希，max_bytes包括报告。返回job_ref用于推进。"""
     raise RuntimeError('Unbound')
 
@@ -113,7 +147,7 @@ async def describe_national_artifact(artifact_id: str) -> Result:
     """读取当前国调来源文件的大小、SHA256、有效期和来源。过期或跨来源引用拒绝。"""
     raise RuntimeError('Unbound')
 
-async def read_national_artifact(artifact_id: str, offset: Annotated[int,Field(ge=0)]=0, limit: Annotated[int,Field(ge=1,le=262144)]=65536) -> Result:
+async def read_national_artifact(artifact_id: str, offset: Annotated[int,Field(ge=0)]=0, limit: Annotated[int,Field(ge=1,le=2097152)]=65536) -> Result:
     """有界下载文件字节，data_base64解码后按offset拼接，next_offset为空表示结束。完整下载须核对size_bytes和SHA256。不重新取源。"""
     raise RuntimeError('Unbound')
 
@@ -185,7 +219,7 @@ def load(gateway,contract):
                     if operation=='search_national_directory':return bus.search_directory(**arguments)
                     if operation=='lookup_national_dictionary':return bus.lookup_dictionary(**arguments)
                     if operation=='query_national_model_records':
-                        args=dict(arguments);domain=args.pop('domain');return bus.query_model_records(domain,**args)
+                        args=dict(arguments);domain=args.pop('domain',None);return bus.query_model_records(domain,**args)
                     if operation in GROUPS['national_delivery_runs'][1]:
                         runs=bus.deliveries()
                         mapping={'prepare_national_delivery':'prepare','advance_national_delivery':'advance',
@@ -204,9 +238,9 @@ def load(gateway,contract):
                         'fetch_national_measurements':'fetch','get_national_measurement_query':'status',
                         'read_national_measurements':'read','cancel_national_measurement_query':'cancel'}
                     if operation in measurement_mapping:
-                        return getattr(bus.measurements(),measurement_mapping[operation])(**arguments)
+                        return _query_step(bus.measurements(),measurement_mapping[operation],arguments,measurement=True)
                     mapping={'prepare_national_query':'prepare_records','advance_national_query':'advance','get_national_query':'status','read_national_result':'read','cancel_national_query':'cancel'}
-                    return getattr(bus,mapping[operation])(**arguments)
+                    return _query_step(bus,mapping[operation],arguments)
                 counter=[0,[]]
                 token=SOURCE_CALLS.set(counter)
                 try:
@@ -235,7 +269,27 @@ def load(gateway,contract):
                     if reason=='invalid_aggregate_alias':message='聚合alias须为大写SQL标识符，例如ROW_COUNT；这是查询构造问题，不代表源不可用。'
                     if reason=='source_fields_not_declared':message='源目录未声明这些字段，见invalid_fields；先读取该表字段定义，不猜列名，也不解释为业务数据不可用。'
                     if reason=='data_source_is_provider_label':message='data_source_id不能使用来源标签；请用discover_national_measurements按原对象、指标和时间取得已观察绑定，不猜码。'
-                    return result('error',gaps=[gap(reason,message,source_code=getattr(error,'source_code',None),**getattr(error,'public_details',{}))],
+                    details = dict(getattr(error,'public_details',{}))
+                    guidance = {
+                        'model_domain_required': '表未登记唯一模型服务，请显式选择 domain。',
+                        'unsupported_model_filter': '模型服务要求唯一字段、eq 运算符和字符串值。',
+                        'partitioned_in_requires_single_detail_filter': '大 IN 列表支持一个明细筛选条件。',
+                    }
+                    if reason in guidance:
+                        message = guidance[reason]
+                    if isinstance(error, ValueError):
+                        safe_validation_messages = {
+                            'Invalid bounded model request', 'Invalid model filters', 'Unknown catalog access mode',
+                            'Conditions require field/op/value', 'Unsupported condition operator',
+                            'Invalid bounded condition value', 'IN requires 1–1000 values',
+                            'Expected 1–8 nonempty directory keywords', 'Invalid bounded directory request',
+                            'Invalid result cursor', 'Unknown query job',
+                        }
+                        detail = str(error)
+                        details['detail'] = (detail if detail in safe_validation_messages else message)[:240]
+                    elif isinstance(error, BridgeError):
+                        details['phase'] = operation
+                    return result('error',gaps=[gap(reason,message,source_code=getattr(error,'source_code',None),**details)],
                                   provenance={'provider_id':PROVIDER_ID,'retry_policy':'explicit_only','remote_cancellation_confirmed':False,'source_access_attempted':counter[0]>0,'source_requests':counter[0],'service_bus_calls':current_bus_calls(counter)})
                 finally:
                     SOURCE_CALLS.reset(token)

@@ -44,7 +44,7 @@ class ArtifactChunk(ArtifactMetadata):
         except (ValueError, UnicodeError) as error:
             raise ValueError('Invalid artifact base64') from error
         end = self.offset + len(chunk)
-        if len(chunk) > 262144 or end > self.size_bytes:
+        if len(chunk) > 2_097_152 or end > self.size_bytes:
             raise ValueError('Artifact chunk exceeds declared bounds')
         expected = end if end < self.size_bytes else None
         if self.next_offset != expected or (not chunk and end < self.size_bytes):

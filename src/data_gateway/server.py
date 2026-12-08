@@ -152,6 +152,12 @@ def create_server(gateway, host='127.0.0.1', port=8000):
     from .derived_trial import SLICE_VIEW_GUIDANCE
     slice_tools_enabled = os.getenv("DATA_GATEWAY_ENABLE_DERIVED_PREVIEW") == "1"
     slice_instructions = SLICE_VIEW_GUIDANCE if slice_tools_enabled else ""
+    dictionary_path = os.getenv("DATA_GATEWAY_STANDARD_DICTIONARY")
+    dictionary_instructions = (
+        " 业务指标取数先查 search_gateway_metric_bindings。命中 resolution 时，使用其固定指标原码"
+        "和 resolve_gateway_metric_query 生成参数，再调用授权取数工具；不得用目录物理量分类码替换原指标码。"
+        if dictionary_path else ""
+    )
     mcp = FastMCP(
         'sgai-grid-data-gateway',
         host=host,
@@ -159,7 +165,7 @@ def create_server(gateway, host='127.0.0.1', port=8000):
         json_response=True,
         stateless_http=True,
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=allowed_hosts),
-        instructions='任务选中本服务后初始化；复用同版本授权目录与契约缓存。使用握手声明的轻量目录或discover_gateway获取网关公共规则与可见providers的self_description。业务能力、探索入口、流程、预算和引用语义以各provider及工具声明为准，不推断其他provider具有相同能力。按需用describe_gateway_contract读取精确契约，分段读取使用expected_revision。工具完整标识来自发现结果，统一在当前网关会话调用。契约更新使用check_gateway_contract；工具发布不证明源端连通或数据覆盖。' + slice_instructions,
+        instructions='任务选中本服务后初始化；复用同版本授权目录与契约缓存。使用握手声明的轻量目录或discover_gateway获取网关公共规则与可见providers的self_description。业务能力、探索入口、流程、预算和引用语义以各provider及工具声明为准，不推断其他provider具有相同能力。按需用describe_gateway_contract读取精确契约，分段读取使用expected_revision。工具完整标识来自发现结果，统一在当前网关会话调用。契约更新使用check_gateway_contract；工具发布不证明源端连通或数据覆盖。' + slice_instructions + dictionary_instructions,
     )
     import sys
     from importlib.metadata import version
@@ -277,6 +283,15 @@ def create_server(gateway, host='127.0.0.1', port=8000):
             return await contract_service()
         except ContractPublicationError as exc:
             return publication_error(exc)
+
+    if dictionary_path:
+        from .dictionary_tools import register_dictionary_tools
+        register_dictionary_tools(
+            mcp, index=Path(dictionary_path).resolve(),
+            annotations=annotations, platform_response=platform_response,
+            get_visible_runtime=lambda: visible_runtime(runtime),
+            dameng_provider=os.getenv("DATA_GATEWAY_DICTIONARY_DAMENG_PROVIDER"),
+        )
 
     if slice_tools_enabled:
         from .slice_tools import register_slice_tools

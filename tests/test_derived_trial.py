@@ -152,10 +152,10 @@ def test_sqlite_slice_can_be_saved_and_called_after_restart(tmp_path, monkeypatc
         explored = await server.call_tool(explore["tool"], explore["arguments"])
         assert explored.structuredContent["data"]["profile"]["columns"]["name"]["distinct_count"] == 2
         save = prepared.structuredContent["data"]["next_action"]
-        checked = await server.call_tool(save["tool"], {**save["arguments"], "filter_parameters": {"name": "string"}})
-        authorization = checked.structuredContent["data"]["next_action"]
-        response = await server.call_tool(authorization["tool"], authorization["arguments"])
-        duplicate = await server.call_tool(authorization["tool"], authorization["arguments"])
+        assert save["tool"] == "save_slice_view"
+        save_arguments = {**save["arguments"], "filter_parameters": {"name": "string"}}
+        response = await server.call_tool(save["tool"], save_arguments)
+        duplicate = await server.call_tool(save["tool"], save_arguments)
         assert duplicate.structuredContent["data"]["slice_view_id"] == response.structuredContent["data"]["slice_view_id"]
         action = response.structuredContent["data"]["next_action"]
         restarted = create_server(Gateway.from_file(config))
@@ -278,7 +278,7 @@ def test_metric_slice_preserves_distinct_definitions_and_explicit_source_selecti
         assert [item["definition"] for item in metrics["data"]["metrics"]] == ["实测", "预测"]
         sources = await prepare_metric_slice(source, dict, **(params | metrics["data"]["next_actions"][1]))
         preview = await prepare_metric_slice(source, dict, **(params | sources["data"]["next_actions"][0]))
-        assert preview["data"]["next_action"]["tool"] == "validate_slice_view"
+        assert preview["data"]["next_action"]["tool"] == "save_slice_view"
 
     asyncio.run(run())
 

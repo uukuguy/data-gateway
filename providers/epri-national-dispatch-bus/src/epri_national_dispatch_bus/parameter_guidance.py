@@ -1,5 +1,14 @@
 """Parameter meanings shipped in every precise public tool schema."""
 COMMON={
+ 'queries': '在同一目录范围内查询 1 至 8 个关键词。',
+ 'run_sync': '已完成且不超过十万行的源任务可同步写出分片。',
+ 'wait_seconds': '有界等待秒数。0 保留立即返回。',
+ 'sync_max_pages': '同步阶段最多读取的源分页数。',
+ 'max_initial_calls': '同步阶段最多执行的量测源调用数。',
+ 'background_if_incomplete': '同步后仍可继续时，由后台推进。',
+ 'inline_limit': '随任务状态附带的首页行数或点数。0 仅返回状态。',
+ 'omit_identical_codes': '省略与显示值完全相同的源编码。',
+
  "business_metric":"服务已发布的业务键或别名，例如 grid.load；显式 metric_id 优先。",
  'dictionary':'从当前国调表目录发现的SG_DIC_字典表名，保留原名。',
  'value':'词典中实际使用的业务标签，可先按字典名称定位。',

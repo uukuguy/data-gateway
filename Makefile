@@ -206,6 +206,7 @@ test-fast:
 		tests/test_cache_operation_locks.py \
 		tests/test_sqlite_temporal_index.py \
 		tests/test_gateway_contracts.py \
+		tests/test_dictionary_ooxml.py \
 		tests/test_workbench_remote_catalog.py \
 		tests/test_aggregate_management.py \
 		tests/test_registered_catalog.py \

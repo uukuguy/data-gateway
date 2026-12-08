@@ -414,6 +414,12 @@
             "title": "Ttl Seconds",
             "type": "integer",
             "description": "每个完成文件的保留秒数，最大一年。"
+          },
+          "run_sync": {
+            "default": false,
+            "title": "Run Sync",
+            "type": "boolean",
+            "description": "已完成且不超过十万行的源任务可同步写出分片。"
           }
         },
         "required": [
@@ -1083,7 +1089,7 @@
           },
           "limit": {
             "default": 65536,
-            "maximum": 262144,
+            "maximum": 2097152,
             "minimum": 1,
             "title": "Limit",
             "type": "integer",

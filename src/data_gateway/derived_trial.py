@@ -9,7 +9,7 @@ SLICE_VIEW_GUIDANCE = (
     "选中后用 describe_slice_view 取得参数契约，保存 slice_view_id 作为分析输入。按 analysis_actions 调用 summarize_slice_view 直接统计，仅需明细时执行 run_slice_view。"
     "没有合适视图时可直接一次性取数，或用 prepare_slice_view 探索并构建草案；preview_derived_source 可直接预览已确认的来源切片。"
     "要建跨省复用的时序视图，向 prepare_slice_view 传 provincial=true，先确认指标口径，再选一个省网和短窗试读。"
-    "按返回的业务选项处理来源差异，无需用户输入原生 ID。获授权后，用 validate_slice_view 试读或检查定义，将返回的引用直接交给 save_slice_view。"
+    "按返回的业务选项处理来源差异，无需用户输入原生 ID。获授权后可调用 save_slice_view 试读并保存，也可用 validate_slice_view 单独检查定义。"
     "视图按当前来源重新取数；样本时间仅为验证证据。工具名以客户端发现结果为准。"
 )
 SLICE_TOOL_NAMES = frozenset({
@@ -267,7 +267,7 @@ async def prepare_metric_slice(source, action, *, object_type, object_name, obje
             return {**packet, "data": {**data, "stage": "metric_slice",
                 "value_profile": {"scope": "returned_points", "point_count": len(points),
                                   "columns": distribution}, "next_action": ({
-                "tool": "validate_slice_view", "arguments": {"tool": "query_object_series",
+                "tool": "save_slice_view", "arguments": {"tool": "query_object_series",
                     "arguments": binding, **window, "name": name},
             } if data.get("points") else None)}}
         packet = await source("discover_metric_sources", {"metric_ref": metric_ref, **window})

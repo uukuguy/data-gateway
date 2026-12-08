@@ -29,6 +29,12 @@ class NationalExportTests(unittest.TestCase):
             self.assertEqual(rows[0]['value'],"'=1+2")
             self.assertEqual(last['gaps'],[{'reason':'coverage_unknown'}])
             with self.assertRaises(ValueError):MeasurementExports(folder,'source-b',Source()).status(job)
+            inline = reopened.prepare('source-job', run_sync=True)
+            self.assertEqual(inline['state'], 'succeeded')
+            self.assertEqual(inline['rows'], 2)
+            self.assertEqual(len(inline['artifacts']), 2)
+            self.assertTrue(inline['report']['sha256'])
+
 
     def test_cancel_and_incomplete_source(self):
         from epri_national_dispatch_bus.exports import MeasurementExports

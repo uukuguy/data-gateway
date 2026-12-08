@@ -34,6 +34,59 @@ class ProviderTests(unittest.TestCase):
         self.bus.search_directory('tables',query="O'Brien",limit=3)
         p=self.calls[-1]['params'];self.assertEqual(p['pageSize'],3);self.assertIn("O''Brien",p['sql'])
 
+    def test_short_record_query_inlines_first_page_and_legacy_prepare_stays_queued(self):
+        from epri_national_dispatch_bus.implementation import _query_step
+        args = {'table': 'SG_CON_PLANT_B', 'columns': ['ID', 'NAME'], 'domain': 'container', 'page_size': 1}
+        legacy = _query_step(self.bus, 'prepare_records', args)
+        self.assertEqual(legacy['state'], 'queued')
+        self.assertNotIn('rows', legacy)
+        response = _query_step(self.bus, 'prepare_records', {**args, 'wait_seconds': 2, 'inline_limit': 1})
+        self.assertEqual(response['state'], 'succeeded')
+        self.assertEqual(response['rows'][0]['ID'], '1')
+        page = self.bus.read(response['job_id'], cursor=response['next_cursor'], limit=1)
+        self.assertEqual(page['rows'][0]['ID'], '2')
+
+    def test_long_poll_returns_on_background_completion(self):
+        from unittest.mock import Mock, patch
+        from epri_national_dispatch_bus.implementation import _query_step
+        service = Mock()
+        service.status.side_effect = [
+            {'job_id': 'job', 'state': 'running', 'background_running': True},
+            {'job_id': 'job', 'state': 'succeeded', 'stored_rows': 1},
+        ]
+        service.read.return_value = {'rows': [{'ID': 'one'}], 'source_codes': [{}], 'next_cursor': None}
+        with patch('epri_national_dispatch_bus.implementation.sleep') as pause:
+            response = _query_step(service, 'status', {'job_id': 'job', 'wait_seconds': 20, 'inline_limit': 1})
+        pause.assert_called_once_with(0.5)
+        self.assertEqual(response['state'], 'succeeded')
+        self.assertEqual(response['rows'], [{'ID': 'one'}])
+
+    def test_large_in_filter_resumes_with_one_job_and_one_result_cursor(self):
+        values = [f'id-{index:04d}' for index in range(1000)]
+        query = self.bus.prepare_records('SG_CON_PLANT_B', ['ID', 'NAME'],
+                                         filters=[{'field': 'ID', 'op': 'in', 'value': values}])
+        job = query['job_id']
+        first = self.bus.advance(job, max_pages=1)
+        self.assertEqual(first['state'], 'paused')
+        page = self.bus.read(job, limit=1)
+        restarted = NationalBus(self.bus.config, call=self.bus.call)
+        restarted.advance(job, max_pages=8)
+        final = restarted.advance(job)
+        self.assertEqual(final['state'], 'succeeded')
+        self.assertEqual(final['reported_count'], 10)
+        remaining = restarted.read(job, cursor=page['next_cursor'], limit=2000)
+        self.assertEqual(len(remaining['rows']), 9)
+        sql = [request['params']['sql'] for request in self.calls if 'SG_CON_PLANT_B WHERE' in request['params'].get('sql', '')]
+        self.assertEqual(len(sql), 10)
+        self.assertTrue(all(statement.count("'id-") == 100 for statement in sql))
+
+    def test_model_records_infers_registered_domain_and_accepts_equality_list(self):
+        table = 'SG_CON_PLANT_B'
+        plain = self.bus.query_model_records('container', table, ['ID', 'NAME'], filters={'ID': 'one'}, page_size=1)
+        inferred = self.bus.query_model_records(None, table, ['ID', 'NAME'],
+                                                filters=[{'field': 'ID', 'op': 'eq', 'value': 'one'}], page_size=1)
+        self.assertEqual(plain['rows'], inferred['rows'])
+
     def test_record_job_survives_restart_and_pages_result(self):
         p=self.bus.prepare_records('SG_CON_PLANT_B',['ID','NAME'],domain='container',page_size=1)
         j=p['job_id'];self.bus.advance(j,max_pages=1)

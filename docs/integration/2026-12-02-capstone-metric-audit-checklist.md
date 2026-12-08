@@ -259,8 +259,8 @@
 |---|---|---|---|
 | S01 | 模型清单：`SG_CON_PLANT_B(PLANT_TYPE=1006)` + `SG_CON_PLANT_B_PUMPEDSTORAGE` + `SG_DEV_GENERATOR_B(ST_ID)` | 实测 `SG_CON_PLANT_B` 返回 `10+` 座抽蓄电厂（张河湾/西龙池/呼和浩特等）；专表 `39` 行含 `EFFICIENCY=0.76`/`DESIGN_USAGE=1675`/上下库 ID；`SG_DEV_GENERATOR_B` 返回各站 `4` 台机组（`MVA_RATE=300`）。归属有效期字段 `OPERATE_DATE`/`EXPIRY_DATE` 可读，动态变更日志待应用确认 | **已核准可用**（网关模型表直接可取；动态归属变更规则由数据侧补充） |
 | S02 | 双向有符号功率：电厂 `PlantConMeasure(30022001)`、机组 `GeneratorDevMeasure(00002001)`（**正值=发电，负值=抽水**）；独立抽水码 `42192001`/`13302001` 实测空 | 2026-06-15 呼和浩特/张河湾/西龙池实测：晚峰 `19:00–21:00` `120` 点正值（`+401.7`/`+482.1 MW`），午间 `10:00–13:00` `180` 点负值（`-606.95`/`-1022.3`/`-606.6 MW`）；`time` 与 `isNull` 返回但单位与工程质量由源留空 | **已核准可用（双向有符号）**；单位/工程质量标注 `unknown`（源侧责任） |
-| S03 | 静态库容与死/最高水位：`SG_COM_PUMPTORESV_B`（`107` 行）；电网蓄能 `SG_CON_PWRGRID_H_ENE_STO`（`153,474` 行）；电厂级实时水位/蓄能 `00001006`/`00001022` 实测空、`00008112` 未绑表 | `SG_CON_PLANT_B_PUMPEDSTORAGE` 可关联 `UP_RESERVOIR_ID`/`DOWN_RESERVOIR_ID` 至 `SG_COM_PUMPTORESV_B` 取得 `UPCAPACITY`/`UPVALIDCAPACITY`/`UPMAXLEVEL`/`UPINVARLEVEL`。但站级逐分钟动态水位/实时蓄能量测在国调当前量测接口为空 | **部分可用**（静态库容/水位限值可用；动态站级水位曲线缺源端绑定，源侧责任） |
-| S04 | 装机容量：`SG_DEV_GENERATOR_B.MVA_RATE`/`MAX_OUTPUT` 与 `13031014`/`13031018` 目录项；可用容量 `11062001` 实测空；利用率无现成源指标（需应用侧公式推导） | 呼和浩特 `#1` 机组 `MVA_RATE=300.0`、`MAX_OUTPUT=300.0`；`GeneratorDevMeasure(11062001)` 在 `2026-06-15` 返回空。利用率可由 Capstone 基于 `30022001`/`00002001` 实测序列与装机容量按约定公式计算 | **部分可用 / 派生**（装机与实发功率可用；现成可用容量/利用率序列源端缺数，计算公式归 Capstone） |
+| S03 | 静态库容与死/最高水位：`SG_COM_PUMPTORESV_B`（`107` 行）；电网蓄能 `SG_CON_PWRGRID_H_ENE_STO`（`153,474` 行）；电厂级实时水位/蓄能 `00001006`/`00001022` 实测空、`00008112` 未绑表；水文候选 `SG_COM_HYDROLOGY_H_LIVE_2026.WATER_LEVEL` | `SG_CON_PLANT_B_PUMPEDSTORAGE` 可关联 `UP_RESERVOIR_ID`/`DOWN_RESERVOIR_ID` 至 `SG_COM_PUMPTORESV_B` 查询静态库容和水位限值。张河湾上下库原码均命中记录，多个字段值为空。呼和浩特样本未返回该专表行；候选 `SG_COM_HYDROLOGY_H_LIVE_2026` 的 2026-06-15 日窗和无时间过滤探针均返回 0 行，测站与水库编码关系未验证 | **部分可用**（静态库容/水位限值可用；动态站级水位曲线缺源端绑定，源侧责任） |
+| S04 | 装机容量：`SG_DEV_GENERATOR_B.MVA_RATE`/`MAX_OUTPUT` 及 `GeneratorDevMeasure(00002001)` 有符号原始功率与 `13031014`/`13031018` 目录项；可用容量 `11062001` 实测空；利用率无现成源指标（需应用侧公式推导） | 呼和浩特 `#1` 机组 `MVA_RATE=300.0`、`MAX_OUTPUT=300.0`；`GeneratorDevMeasure(11062001)` 在 `2026-06-15` 返回空。利用率可由 Capstone 基于 `30022001`/`00002001` 实测序列与装机容量按约定公式计算；需先明确分母类别、充发方向、单位和有效时间 | **部分可用 / 派生**（装机与实发功率可用；现成可用容量/利用率序列源端缺数，计算公式归 Capstone） |
 | S05 | 同期历史参照：2025 同窗 `PwrgridConMeasure(13032001)`、`PlantConMeasure(30022001)`、`GeneratorDevMeasure(00002001)` | 实测 `2025-06-15 00:00–01:00` 浙江 `13032001` 返回 `60` 点、呼和浩特 `30022001` 返回 `60` 点（`894.45 MW`）；同口径对照可按任意指定历史窗拉取 | **已核准可用**（与本期同口径同码对比） |
 | S06 | 同期风光与负荷：`11032001`（省网负荷）、`13062001`（光伏）、`16012001`（浙/皖风电）；吉林风电改用 `SG_CON_PWRGRID_H1_MEA_{year}(13052001)` | 2025/2026 京/浙/吉 `11032001` 均 `60` 点；浙/吉 `13062001` 午间 `60` 点（`10142`/`1451.6 MW`）；吉林 `16012001` 返回 `0` 点，结构化查询 `SG_CON_PWRGRID_H1_MEA_2026` 确认吉林 `13052001` 有数（`1171.79 MW`）。预测装机由平衡/目录另查 | **已核准可用**（注意吉林风电须走 `13052001` 结构化查询口径） |
 | S07 | 通道清单：`SG_CON_SECTION_B`（断面，含 `PG_ID→grid` 关系）、`SG_CON_HVDCSYS_B`（直流）、`SG_DEV_ACLINE_B`（交流线路） | `SG_CON_SECTION_B` `25` 行、`SG_DEV_ACLINE_B` `5` 行及 `01509901000001/02` 庆东/锦苏直流均已查实。两端省网关联与运行有效期部分表字段未完整填充，需按对象表字段核对 | **已核准可用**（清单及归属关系可查） |
@@ -272,47 +272,47 @@
 
 | 用例 | 网关核定来源 / 指标编码 / 口径 | 实测验证与覆盖边界 | 状态 |
 |---|---|---|---|
-| Q01 | `SG_CON_PWRGRID_H_STA_QUA_2025`（`3,136,501` 行）/ `_2026`（`1,631,142` 行），含 `INTEGRAL_VALUE` 与 `REPORT_VALUE`（`STAT_TYPE=1101`）；联络线日电量 `SG_CON_CONNECTIONLINE_H_STA_QUA_2025/2026`（`48,022`/`36,536` 行） | 北京 `2026-01-05` 与浙江 `2025-01-01` 实测返回两类电量值，明确区分积分电量与上报电量 | **已核准可用** |
+| Q01 | `SG_CON_PWRGRID_H_STA_QUA_2025`（`3,136,501` 行）/ `SG_CON_PWRGRID_H_STA_QUA_2026`（`1,631,142` 行），含 `INTEGRAL_VALUE` 与 `REPORT_VALUE`（`STAT_TYPE=1101`）；联络线日电量 `SG_CON_CONNECTIONLINE_H_STA_QUA_2025` / `SG_CON_CONNECTIONLINE_H_STA_QUA_2026`（`48,022`/`36,536` 行） | 北京 `2026-01-05` 与浙江 `2025-01-01` 实测返回两类电量值，明确区分积分电量与上报电量 | **已核准可用** |
 | Q02 | 同 Q01（`SG_CON_PWRGRID_H_STA_QUA_2016..2026`）按目标年份分表读取 | 2025/2026 均已证实高密度日记录，支持跨年曲线与年初至截止日对比 | **已核准可用** |
 | Q03 | `grid.load` → `PwrgridConMeasure(11032001)`（首选）/`21032001`（全口径备选）；日峰值特征表 `SG_CON_PWRGRID_H_STA_POW_2026`（`5,452,206` 行） | 京/浙/吉/冀（河北 `28,082 MW`）均 `60` 点通过；`STA_POW` 含 `AVERAGE`/`MAX_VALUE`/`MAX_VALUE_TIME` | **已核准可用** |
 | Q04 | `11032001` 2025 与 2026 跨年窗口 + `SG_CON_PWRGRID_H_STA_POW_2025/2026` | 2025-06-15 京/浙/吉均 `60` 点（`12,765.9`/`74,061.6`/`8,392.4 MW`），2026 同期可复跑 | **已核准可用** |
-| Q05 | 日峰值序列：`SG_CON_PWRGRID_H_STA_POW_2025/2026` 或 `11032001` 亚小时/小时采样自算日极值 | 原始峰值序列可用；“稳定回落持续期”属应用分析口径，由 Capstone 定义 | **已核准可用（口径归 Capstone）** |
+| Q05 | 日峰值序列：`SG_CON_PWRGRID_H_STA_POW_2025.MAX_VALUE` / `SG_CON_PWRGRID_H_STA_POW_2026.MAX_VALUE`，按对象、日期、来源与 `MEAS_TYPE=11032001` 读取 或 `11032001` 亚小时/小时采样自算日极值 | 北京 2026-01-05 两个来源均返回日峰值，需分别保留；“稳定回落持续期”属应用分析口径，由 Capstone 定义 | **已核准可用（口径归 Capstone）** |
 | Q06 | 负荷预测：`SG_CON_PWRGRID_H_STA_PLAN_2026`（`1,009,041` 行，`MEAS_TYPE=00002024`）、`SG_CON_CONTROLAREA_F_SYSLOAD_FORECAST_2026`（`8` 行） | 实测浙江 `2026-01-05` `00002024` 返回 `AVERAGE=78,563.3 / MAX_VALUE=88,043.3`；注：`PwrgridConMeasure` 直接查 `11032024` 因目录登记在发电机表被拦截，须走 `STA_PLAN` 结构化表 | **已核准可用（走结构化预测表）** |
 | Q07 | 同 Q03/Q05（`11032001` + `SG_CON_PWRGRID_H_STA_POW_2026`） | 完整连续日峰可用；过程窗口标注归应用侧 | **已核准可用** |
 | Q08 | `SG_CON_PWRGRID_H_WEATHERLIVE_2025/2026`（`22,723,879`/`20,608,063` 行）+ `SG_COM_TYPHOON_B`（`2,736` 行）+ `11032001` | 实测北京气象含 `TEMPERATURE`/`HUMIDITY`/`RAIN`/`WIND_VELOCITY`；`WEATHERSTATION_H5_LIVE_2026` 为 `0` 行，故气象实况统一走 `PWRGRID_H_WEATHERLIVE` | **已核准可用** |
 | Q09 | 站点清单 `SG_COM_WEATHERSTATION_B`（`8,148` 行）+ `SG_CON_PWRGRID_H_WEATHERLIVE_2025/2026` | 站名清单可查；实测 `WEATHERSTATION_H5_LIVE_2026` 空，城市权重与历年气候基线需结合电网气象表或外部基线 | **部分可用**（电网级多年实况完备，城市站实况空） |
-| Q10 | 降温负荷：`SG_SYS_MEAS_B` 检索“降温”返回 `0` 项；气象输入来自 `WEATHERLIVE`，实际负荷来自 `11032001` | 源端无现成降温负荷模型参数或输出指标；须由 Capstone 基于同步气温与负荷自行建模分离 | **源端缺模型（仅原始气象+负荷输入，建模归 Capstone）** |
+| Q10 | 降温负荷：`SG_SYS_MEAS_B` 检索“降温”返回 `0` 项；气象输入来自 `SG_CON_PWRGRID_H_WEATHERLIVE_2025.TEMPERATURE` / `SG_CON_PWRGRID_H_WEATHERLIVE_2026.TEMPERATURE`，实际负荷来自 `11032001`；已查源端结果表 `SG_CON_PWRGRID_H_ISOTHERMALRATE_RESULT_2026.COOLING_LOAD_MAX` 与 `DAY_COOLING_LOAD_MAX_TODAY` | 国调指标目录未登记独立降温负荷原始序列。北京 2026-01-05 同对象、来源和时刻有两条结果；按 `ASSESS_RESULT=1001`（正常）和 `1002`（告警）分别查询，各返回一条，今日降温负荷最大值分别为 8804 和 0。进一步使用需明确评价口径、公式和单位 | **部分可用（结果表样本可查，评价场景需指定）** |
 | Q11 | 同 Q08 + Q04（`11032001` + `SG_CON_PWRGRID_H_WEATHERLIVE_2025/2026`） | 2025/2026 同期电网负荷与气温均实测有数 | **已核准可用** |
-| Q12 | 风电 `16012001`（浙/皖）与 `SG_CON_PWRGRID_H1_MEA_2026(13052001)`（浙/吉）+ 装机目录 `16011014` | 风电出力实测有数；时点动态装机容量需核对设备投退日期 `OPERATE_DATE`/`EXPIRY_DATE` | **已核准可用** |
+| Q12 | 风电 `16012001`（浙/皖）与 `SG_CON_PWRGRID_H1_MEA_2026(13052001)`（浙/吉）+ 装机目录 `16011014` 声明冲突；按 `SG_CON_PWRGRID_B.PARENT_ID` → `SG_CON_PLANT_B.CONNECTIVE_PG_ID` → `SG_DEV_GENERATOR_B.ST_ID` 查容量与投退日期 | 浙江省网直接挂接查询为空，沿 105 个下级电网读到 67 个风场和 1,916 条机组记录；4 个风场无机组记录。按 2026-06-15 检查厂站与机组日期，546 台有完整日期和正的最大出力字段，1,140 台日期不全，230 台在日期范围外 | **部分可用（装机证据缺口，需确定容量口径与有效期）** |
 | Q13 | `HvdcsysConMeasure(00002001/00002005)`、`SectionConMeasure(00002001/00002020/00002021)`、`SG_CON_SECTION_H_POWERVIO`（`3,050` 行） | 庆东/锦苏直流 `00002001` 与庆东容量 `00002005`（`8000 MW`）均 `60` 点；断面上下限可用；直流实时稳控控制动作记录暂缺 | **部分可用**（潮流/能力/越限可用；直流安控动作记录缺） |
 | Q14 | 受电 `PwrgridConMeasure(11022001)` + 平衡表 `SG_CON_PWRGRID_F_BALANCE_FORECAST_2026`（`33,759` 行，`COAL_BOOTUP_CAPACITY` 等）+ `SG_DEV_GENERATOR_H_AHEADSHUTDOWN`（`1,606,269` 行） | 浙江 `11022001` 返回 `60` 点；煤电开机容量与日前停运表均有大批量数据；“变幅定义”由 Capstone 规定 | **已核准可用** |
 | Q15 | 台风 `SG_COM_TYPHOON_B`（`2,736` 行）；`SG_DEV_ACLINE_H_TYPHOONDISASTERWARN_2026` `0` 行；断面上下限 `00002020`/`00002021` | 台风基础台账可用，2026 线路气象灾害预警样本窗为 `0` 行 | **部分可用**（台风台账与断面限额可用；线路级灾害恢复前后台账缺） |
 | Q16 | `SG_CON_PWRGRID_H_FAULT`（`0` 行）；`SG_DEV_GENERATOR_H_AHEADSHUTDOWN`（`1,606,269` 行）；配网负荷损失仅见 `SG_PSR_INDICATORS_*` 目录定义 | 统调火电日前停运有数；国调电网故障总表实测 `0` 行，配网明细故障/失负荷事件源缺 | **部分可用 / 源缺配网事件** |
-| Q17 | 保护表 `SG_ACC_ACTION_B` 等有目录登记；直流故障与年度基线需按具体事故表探查 | 保护/故障表结构已编目，2026 实测覆盖待针对特定事件窗口核查 | **目录已登记（待事件窗口实查）** |
+| Q17 | 保护动作 `SG_ACC_ACTION_B.EVENT_ID` 关联事故事件 `SG_ACC_EVENT_B.ID`；使用 `START_TIME` 限定动作窗口 | 2026-06-15 单日读取 58 条动作，以一条动作的事件原码查得唯一事故记录，设备和时刻一致。直流专属事故覆盖与年度基线仍需按指定事件和口径核对 | **部分可用（动作与事件关联已实测）** |
 | Q18 | 检修计划 `SG_EVN_OUTAGEPLAN_B_DAY`（`47,729` 行）/ `_MONTH`（`19,116` 行）；关联设备表 `SG_EVN_OUTAGEPLAN_R_DAY_DEV` | 日/月检修计划表均有完整记录（含申请/批复起止时间与工作内容） | **已核准可用** |
 | Q19 | 负荷 `11032001` + 风电 `16012001`/`13052001` + 光伏 `13062001` + 火/水/核 `13012001`/`13022001`/`13042001` + `SG_PSR_INDICATORS_H_NEWENERGYDAILY`（`855` 行） | 浙江同窗火/水/核/风/光/负荷均返回 `60` 点；新能源日可靠出力指标表有 `855` 行 | **已核准可用** |
 | Q20 | 同 Q19（风电 `16012001`/`13052001` + 负荷 `11032001`）+ 2025/2026 同窗对比 | 同期分钟序列均可用；晚峰时段窗口由应用定义 | **已核准可用** |
-| Q21 | 同 Q12 + Q20（风电出力 + 装机目录 `16011014` / `SG_DEV_GENERATOR_B.OPERATE_DATE`） | 风电序列与静态装机可用，2025/2026 同比可用 | **已核准可用** |
+| Q21 | 同 Q12 + Q20（风电出力 + 装机目录 `16011014` / `SG_DEV_GENERATOR_B.OPERATE_DATE`） | 风电序列可走已有取数路径；Q12 机组及日期目录提供部分有效装机输入，现有日期缺口阻止核准浙江全省 2025/2026 同口径装机比较 | **部分可用（风电样本已核，时点装机覆盖不全）** |
 | Q22 | 温度 `SG_CON_PWRGRID_H_WEATHERLIVE_2025/2026` + 风电 + 负荷 `11032001` | 同期电网级气温、风电与负荷均实测有数 | **已核准可用** |
-| Q23 | `SG_CON_PWRGRID_H_WEATHERLIVE_2025/2026`（`22.7M`/`20.6M` 行） | 全国各省网逐时气象历史可用；高温日数/阈值由 Capstone 按温度序列计算 | **已核准可用（高温定义归 Capstone）** |
+| Q23 | `SG_CON_PWRGRID_H_WEATHERLIVE_2025.TEMPERATURE` / `SG_CON_PWRGRID_H_WEATHERLIVE_2026.TEMPERATURE`（`22.7M`/`20.6M` 行） | 全国各省网逐时气象历史可用；北京 2026-01-05 连续 24 个小时均有有效数值；高温日计数需先明确阈值、来源、区域权重和日覆盖 | **已核准可用（高温定义归 Capstone）** |
 | Q24 | 同 Q04（`11032001` 本期/去年/窗口前历史负荷） | 已实测京/浙/吉 2025 与 2026 连续取数 | **已核准可用** |
 | Q25 | 同 Q08 + Q03（`11032001` + `SG_CON_PWRGRID_H_WEATHERLIVE_2026`，不限截止至 9 月上旬） | 源数据支持延伸至 2026-09 窗口；过程起止标注归应用 | **已核准可用** |
-| Q26 | 同 Q05 + Q08（日峰值 + 同步气象曲线） | 原始序列完备，峰谷过程端点由 Capstone 识别 | **已核准可用** |
+| Q26 | 同 Q05 + Q08（日峰值 `SG_CON_PWRGRID_H_STA_POW_2025` / `SG_CON_PWRGRID_H_STA_POW_2026`，同步气象 `SG_CON_PWRGRID_H_WEATHERLIVE_2025` / `SG_CON_PWRGRID_H_WEATHERLIVE_2026`） | 原始序列完备，峰谷过程端点由 Capstone 识别 | **已核准可用** |
 | Q27 | 华东区域负荷可查 `SG_CON_PWRGRID_B` 对应区域电网 `11032001`；**欧洲负荷属外部数据源，国调总线不含** | 华东区域可查；欧洲同口径负荷须由 Capstone 外部提供或标注缺口 | **部分可用（缺欧洲外部数据）** |
 | Q28 | 平衡表 `SG_CON_PWRGRID_F_BALANCE_FORECAST_2026`（`33,759` 行）+ 充裕度 `SG_PSR_INDICATORS_H_ADEQUACYPPOWER`（`29` 行）+ `OFFELECTRICITY`/`DEMANDSIDE`（各 `886` 行） | 供需平衡裕度、煤电可调/受阻、负荷管理与需求侧响应指标均有实数，可支撑措施前后对比 | **已核准可用** |
-| Q29 | `SG_CON_PWRGRID_H_WEATHERLIVE_2025/2026`（及目录内早年年表） | 多年度逐日/逐时气象可查；气候均值基准由 Capstone 基于多年序列计算 | **已核准可用** |
-| Q30 | 仅有 `11032001` 负荷与 `WEATHERLIVE` 气温；无源端降温负荷指标 | 源端缺降温负荷专项指标与省权重，须由 Capstone 拟合拆分 | **仅原始输入可用（降温算法归 Capstone）** |
-| Q31 | 同 Q30 + Q28（平衡裕度/缺口表 `SG_CON_PWRGRID_F_BALANCE_FORECAST_2026`） | 供需缺口可查平衡表；降温负荷依赖 Q30 建模 | **部分可用 / 派生** |
-| Q32 | 同 Q08 + Q23（逐日/逐时气象表 `WEATHERLIVE`） | 气象原始网格可用；“同热率/情景分类”属应用侧算法 | **已核准可用（算法归 Capstone）** |
+| Q29 | `SG_CON_PWRGRID_H_WEATHERLIVE_2025` / `SG_CON_PWRGRID_H_WEATHERLIVE_2026`（及目录内早年年表） | 多年度逐日/逐时气象可查；气候均值基准由 Capstone 基于多年序列计算；需指定基线年份、日历对齐和区域权重 | **已核准可用** |
+| Q30 | `11032001` 负荷与 `SG_CON_PWRGRID_H_WEATHERLIVE_2025.TEMPERATURE` / `SG_CON_PWRGRID_H_WEATHERLIVE_2026.TEMPERATURE` 气温；结果表 `SG_CON_PWRGRID_H_ISOTHERMALRATE_RESULT_2026` 提供最大值字段 | 北京单日两条结果可用 `ASSESS_RESULT` 区分，仍缺省权重、计算公式、单位及各评价结果的业务选取规则。日最大值不可替代完整曲线 | **部分可用（源结果样本已核，所需口径未齐）** |
+| Q31 | 同 Q30 + Q28（平衡裕度/缺口表 `SG_CON_PWRGRID_F_BALANCE_FORECAST_2026`） | 供需缺口可查平衡表；降温负荷依赖 Q30 建模，需按同区域、同日期与缺口数据对齐 | **部分可用 / 派生** |
+| Q32 | 同 Q08 + Q23（逐日/逐时气象表 `SG_CON_PWRGRID_H_WEATHERLIVE_2025` / `SG_CON_PWRGRID_H_WEATHERLIVE_2026`，同热率结果 `SG_CON_PWRGRID_H_ISOTHERMALRATE_RESULT_2026.ISOTHERMAL_RATE_TODAY`） | 原始气象可用；`SG_CON_PWRGRID_H_ISOTHERMALRATE_RESULT_2026.ISOTHERMAL_RATE_TODAY` 已读到按 `ASSESS_RESULT` 区分的结果，公式与情景分类规则仍待核 | **部分可用（历史结果可查，算法待核）** |
 | Q33 | `11032001` + `11012001` + `11022001` + `SG_PSR_INDICATORS_H_ADEQUACYPPOWER` + `SG_CON_SECTION_B`/`HVDCSYS_B` | 同时点负荷/发电/受电/充裕度及通道清单均有实数 | **已核准可用** |
-| Q34 | 平衡表 `BALANCE_MARGIN` + 旋转备用 `11082001` + `ACTIVERESERVE`（`2,564` 行）+ 断面潮流/上下限/越限表 `POWERVIO`（`3,050` 行） | 实测均返回有效数据 | **已核准可用** |
+| Q34 | `SG_CON_PWRGRID_F_BALANCE_FORECAST_2026.BALANCE_MARGIN` + 旋转备用 `11082001` + `SG_PSR_INDICATORS_H_ACTIVERESERVE`（`2,564` 行）+ 断面潮流/上下限/越限表 `SG_CON_SECTION_H_POWERVIO`（`3,050` 行） | 实测均返回有效数据 | **已核准可用** |
 | Q35 | 同 Q34 + `SG_CON_PWRGRID_B`/`SG_CON_SECTION_B` 拓扑关联（含 `33aadec` 断面→电网关系） | 供需、断面潮流/限额与电网归属可查；全网潮流计算模型拓扑参数另有达梦库支撑 | **已核准可用** |
 | Q36 | `SG_CON_PWRGRID_F_BALANCE_FORECAST_2026`（开机/可调/受阻/裕度）+ `SG_PSR_INDICATORS_H_OFFELECTRICITY` + `SG_EVN_OUTAGEPLAN_B_DAY` | 机组受阻/开机、检修、限额与负荷控制记录均有实数 | **已核准可用** |
 | Q37 | `SG_PSR_INDICATORS_H_OFFELECTRICITY`（`886` 行，含 `PMLOAD`/`PMSHIFT`/`S1`）+ `SG_CON_ORDERLYPOWER_H15_GRID_SCHEDULE_2025`（`2,890` 行，2026 年 `0` 行） | 负荷管理指标表 2026-11 有最新记录；有序用电 15 分钟计划 2025 有数、2026 为空 | **已核准可用（2026 用 `OFFELECTRICITY`）** |
-| Q38 | `SG_PSR_INDICATORS_H_DEMANDSIDE`（`886` 行，含 `DRL`/`PLOAD`/`PMAX`）；分钟量测 `60342001` 返回空 | 需求侧响应日指标实测有数（`2026-11-01` `DRL=0.2876`）；缺逐事件基线明细 | **部分可用（日指标可用，缺逐事件明细）** |
+| Q38 | `SG_PSR_INDICATORS_H_DEMANDSIDE`（`886` 行，含 `DRL`/`PLOAD`/`PMAX`）；分钟量测 `60342001` 返回空 | 2026-11-01 至 11-07 共返回 56 条日统计，`DRL` 在该样本均与 `PLOAD / PMAX` 四舍五入到四位小数一致。正式公式未在标准字段备注中给出，逐事件计量与基线明细缺源证据 | **部分可用（日指标可用，缺逐事件明细）** |
 | Q39 | `SG_CON_PWRGRID_F_BALANCE_FORECAST_2026` + `SG_CON_PWRGRID_H_STA_POW_2026` + `SG_PSR_INDICATORS_H_NEWENERGYDAILY`（`855` 行） | 历年峰值之和与晚峰指标可由原始序列计算；多年能力口径需逐年核对平衡表 | **已核准可用** |
 | Q40 | `SG_CON_PWRGRID_F_BALANCE_FORECAST_2026`（直接提供 `COAL_LACK_STOP`/`COAL_BLOCK_SUM`/`COAL_PLAN_RECONDITION`/`COAL_UNIT_BLOCK`）+ `AHEADSHUTDOWN`（`1,606,269` 行）；`SG_DEV_GENERATOR_F_UMCAPACITY_2026` 为 `0` 行 | 煤电受阻与缺煤停机分量可直接读取平衡表；水文来水深度字段缺、可用能力还原算法归 Capstone | **部分可用（煤电受阻与非停可用，还原算法归 Capstone）** |
-| Q41 | `SG_META_TABLE` 检索“投产”返回 `0` 项；静态机组/厂站仅见 `OPERATE_DATE`（投运日期） | 国调无独立“基建投产计划版本 vs 实际日期”台账表，仅可按设备 `OPERATE_DATE` 反查已投运时间 | **部分缺口（缺计划版本台账，源侧责任）** |
+| Q41 | `SG_META_TABLE` 检索“投产”返回 `0` 项；`SG_DEV_GENERATOR_B.OPERATE_DATE` 为正式商运发电时间，`SG_CON_PLANT_B.OPERATE_DATE` 为投运日期 | 国调无独立“基建投产计划版本 vs 实际日期”台账表，仅可按设备 `OPERATE_DATE` 反查已投运时间 | **部分缺口（缺计划版本台账，源侧责任）** |
 | Q42 | 依赖 Q41 + 中长期情景与平衡预测 `SG_CON_PWRGRID_F_BALANCE_FORECAST_2026`（含 `BALANCE_FORECAST_*_MONTH/YEAR` 目录表） | 平衡预测可用；未来投产计划与外部气象/经济情景依赖外部输入 | **部分可用（需外部投产与情景假设）** |
 | Q43 | 两期电量 `SG_CON_PWRGRID_H_STA_QUA_2025/2026` + 负荷 `11032001` + 负荷管理 `OFFELECTRICITY` + 需求响应 `DEMANDSIDE` | 两期对比与措施执行指标均有实测记录 | **已核准可用** |
 | Q44 | 同 Q04 + Q03（`11032001` 本期与去年同期区域/省网负荷） | 京/浙/吉/冀 2025 与 2026 均实测可用 | **已核准可用** |

@@ -156,14 +156,58 @@ class NationalBus:
 
     def query_model_records(self,domain,table,columns,filters=None,page_index=1,page_size=20,access_mode='auto'):
         if access_mode not in {'auto','source','cache'}:raise ValueError('Unknown catalog access mode')
+        if domain is None:
+            from .directory_catalog import BINDINGS
+            binding = BINDINGS.get(table)
+            if binding is None:
+                raise QueryPlanError('model_domain_required', allowed_domains=[])
+            domain = binding[0]
+        if isinstance(filters, list):
+            conditions = {}
+            for item in filters:
+                if (set(item) != {'field','op','value'} or item['op'] != 'eq'
+                        or not isinstance(item['field'], str) or not isinstance(item['value'], str)
+                        or item['field'] in conditions):
+                    raise QueryPlanError('unsupported_model_filter', expected_filter_format='unique string equality conditions')
+                conditions[item['field']] = item['value']
+            filters = conditions
         return self.directory_catalog().model(domain,table,columns,filters,page_index,page_size,refresh=access_mode=='source',allow_source=access_mode!='cache')
 
     def _live_model(self,domain,table,columns,filters=None,page_index=1,page_size=20,metadata_batch=False):
         return ModelReader(self.call).query(DOMAINS[domain],table,columns,filters=filters,page_index=page_index,page_size=page_size,max_page_rows=1000 if metadata_batch else 200)
 
-    def search_directory(self,kind,query='',table=None,page_index=1,limit=20,object_code=None,access_mode='auto'):
-        if access_mode not in {'auto','source','cache'}:raise ValueError('Unknown catalog access mode')
-        return self.directory_catalog().directory(kind,query,table,page_index,limit,object_code,refresh=access_mode=='source',allow_source=access_mode!='cache')
+    def search_directory(self,kind,query='',table=None,page_index=1,limit=20,object_code=None,access_mode='auto',queries=None):
+        if access_mode not in {'auto','source','cache'}:
+            raise ValueError('Unknown catalog access mode')
+        catalog = self.directory_catalog()
+
+        def search(word):
+            return catalog.directory(kind,word,table,page_index,limit,object_code,
+                                     refresh=access_mode=='source',allow_source=access_mode!='cache')
+
+        if queries is None:
+            data = search(query)
+        else:
+            if not 1 <= len(queries) <= 8 or any(not word.strip() or len(word) > 128 for word in queries):
+                raise ValueError('Expected 1–8 nonempty directory keywords')
+            matches, hits = {}, []
+            for word in dict.fromkeys(queries):
+                page = search(word)
+                hits.append({'query': word, 'returned': len(page['rows']),
+                             'reported_count': page.get('reported_count'), 'next_page': page.get('next_page')})
+                for row, codes in zip(page['rows'], page['codes']):
+                    matches.setdefault(json.dumps([row,codes],sort_keys=True), (row, codes))
+            selected = list(matches.values())[:limit]
+            data = {'rows': [row for row, _ in selected], 'codes': [codes for _, codes in selected],
+                    'query_hits': hits, 'truncated': len(matches) > limit, 'next_page': None}
+        if kind == 'metrics':
+            from .measurements import ROUTES
+            methods = {table_name: method for method, (_, table_name) in ROUTES.items()}
+            data['rows'] = [
+                {**row, 'measurement_method': methods.get(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG'))}
+                for row, codes in zip(data['rows'], data['codes'])
+            ]
+        return data
 
     def _live_directory(self,kind,query='',table=None,page_index=1,limit=20,object_code=None,service_tables=None):
         if kind not in DIRECTORIES:raise ValueError('Unknown directory kind')
@@ -234,14 +278,23 @@ class NationalBus:
         if len(filters)>16 or len(group_by)>8 or len(aggregates)>16:raise ValueError('Query shape exceeds budget')
         fields=set(columns)|{ident(c) for c in group_by}
         where=[]
+        partitions = None
         ops={'eq':'=','ne':'<>','gt':'>','gte':'>=','lt':'<','lte':'<=','like':'LIKE'}
         for f in filters:
             if set(f)!={'field','op','value'}:raise ValueError('Conditions require field/op/value')
             name=ident(f['field']);fields.add(name);op=f['op']
             if op=='in':
                 values=f['value']
-                if not isinstance(values,list) or not 1<=len(values)<=100:raise ValueError('IN requires 1–100 values')
-                where.append(name+' IN ('+','.join(literal(v) for v in values)+')')
+                if not isinstance(values,list) or not 1<=len(values)<=1000:
+                    raise ValueError('IN requires 1–1000 values')
+                encoded = list(dict.fromkeys(literal(value) for value in values))
+                if len(encoded) <= 100:
+                    where.append(name+' IN ('+','.join(encoded)+')')
+                else:
+                    if partitions is not None or aggregates:
+                        raise QueryPlanError('partitioned_in_requires_single_detail_filter')
+                    partitions = [name+' IN ('+','.join(encoded[start:start+100])+')'
+                                  for start in range(0,len(encoded),100)]
             elif op in ops:where.append(name+' '+ops[op]+' '+literal(f['value']))
             else:raise ValueError('Unsupported condition operator')
         selections=list(columns);output=list(columns)
@@ -265,17 +318,26 @@ class NationalBus:
             if fields-known:raise QueryPlanError('source_fields_not_declared',invalid_fields=sorted(fields-known))
             validate_time_filters(filters,definitions['rows'])
         sql='SELECT '+','.join(selections)+' FROM SG_DB:'+table
+        partition_sql = None
+        if partitions is not None:
+            partition_sql = [sql+' WHERE '+' AND '.join([*where, part]) for part in partitions]
         if where:sql+=' WHERE '+' AND '.join(where)
         if group_by:sql+=' GROUP BY '+','.join(ident(c) for c in group_by)
         if not aggregates:
             order=[c for c in ('ID','CREATE_TIME','DATE_TIME','MEAS_TYPE','DATASOURCE_ID','STAT_TYPE') if c in columns]
-            sql+=' ORDER BY '+','.join(order or columns[:1])
+            ordering = ' ORDER BY '+','.join(order or columns[:1])
+            sql += ordering
+            if partition_sql is not None:
+                partition_sql = [statement+ordering for statement in partition_sql]
+                sql = partition_sql[0]
         elif group_by:sql+=' ORDER BY '+','.join(group_by)
         if domain is not None and domain not in DOMAINS:raise ValueError('Unknown model domain')
         mode='native' if domain is not None and table.endswith('_B') and not aggregates and all(f['op']=='eq' and f['field'] in columns and isinstance(f['value'],str) for f in filters) else 'sql'
         plan={'source_fingerprint':self.fingerprint,'table':table,'columns':output,'filters':filters,
               'domain':domain,'mode':mode,'sql':sql,'page_size':page_size,'max_source_calls':max_source_calls,
               'aggregate':bool(aggregates),'group_by':list(group_by),'row_identity_verified':bool(aggregates) or 'ID' in output,'scan_cost':'unknown','transaction_snapshot_verified':False}
+        if partition_sql is not None:
+            plan.update(partition_sql=partition_sql, partition_index=0, partition_start_page=1, partition_completed_count=0)
         plan['execution_policy']=execution_policy(self.config,table,bool(aggregates))
         plan['row_identity_verified']=row_identity_strategy(plan)!='page_position'
         plan['request']={'table':table,'columns':columns,'filters':filters,'domain':domain,'group_by':group_by,'aggregates':aggregates,'page_size':page_size,'max_source_calls':max_source_calls}
@@ -298,8 +360,12 @@ class NationalBus:
             worker=self._record_workers.get(job_id)
             task=task_status(job_id,'record_query',r['state'],completed=max(0,r['page']-1),total=None,unit='pages',
                              recovery='new_task' if replan_required(p,r['state']) else 'explicit_retry' if r['state']=='failed' else None)
+            reported_count = r['expected']
+            if p.get('partition_sql'):
+                reported_count = (p.get('partition_completed_count',0) + reported_count
+                                  if r['state']=='succeeded' and reported_count is not None else None)
             return {'task':task,'job_id':job_id,'service_bus_calls':self.bus_call_history('records',job_id,r['attempts']),'state':r['state'],'source_calls':r['attempts'],'next_source_page':r['page'],
-                    'reported_count':r['expected'],'stored_rows':n,'error':json.loads(r['error']) if r['error'] else None,'plan':p,
+                    'reported_count':reported_count,'stored_rows':n,'error':json.loads(r['error']) if r['error'] else None,'plan':p,
                     'data_coverage':'unknown','transaction_snapshot_verified':False,
                     'execution_policy':p.get('execution_policy') or execution_policy(self.config,p['table'],p['aggregate']),
                     'elapsed_source_seconds':r['elapsed_source_seconds'],
@@ -364,8 +430,15 @@ class NationalBus:
                         if r['page']==1 and result['rows']:
                             p['paging_profile']=page_profile(p,result['reported_count'],payload_bytes,len(result['rows']))
                         done=result['next_page'] is None
+                        expected = result['reported_count']
+                        if done and p.get('partition_sql') and p['partition_index'] + 1 < len(p['partition_sql']):
+                            p['partition_index'] += 1
+                            p['partition_completed_count'] = p.get('partition_completed_count',0) + expected
+                            p['partition_start_page'] = r['page'] + 1
+                            expected = None
+                            done = False
                         state='succeeded' if done else ('budget_exhausted' if current['attempts']>=p['max_source_calls'] else 'paused')
-                        db.execute('UPDATE jobs SET state=?,page=?,expected=?,error=NULL,plan=? WHERE id=?',(state,r['page']+1,result['reported_count'],json.dumps(p),job_id))
+                        db.execute('UPDATE jobs SET state=?,page=?,expected=?,error=NULL,plan=? WHERE id=?',(state,r['page']+1,expected,json.dumps(p),job_id))
                     if done or replan_required(p,state):break
                 except Exception as error:
                     reason=getattr(error,'reason',type(error).__name__)
@@ -385,9 +458,9 @@ class NationalBus:
             self._job(db,job_id);db.execute("UPDATE jobs SET state='cancelled' WHERE id=? AND state!='succeeded'",(job_id,))
         return self.status(job_id)
 
-    def read(self,job_id,cursor=None,limit=20):
+    def read(self,job_id,cursor=None,limit=20,omit_identical_codes=False):
         positive(limit,'limit')
-        if limit>200:raise ValueError('Read at most 200 records')
+        if limit>2000:raise ValueError('Read at most 2000 records')
         seq=0
         if cursor:
             try:
@@ -408,6 +481,10 @@ class NationalBus:
             last=selected[-1]['seq'] if selected else seq
             token=base64.urlsafe_b64encode(json.dumps([job_id,last]).encode()).decode() if has_more or job['state'] not in {'succeeded','cancelled'} else None
             values=[json.loads(r['payload']) for r in selected]
+            if omit_identical_codes:
+                for value in values:
+                    value['codes'] = {key: code for key, code in value['codes'].items()
+                                      if key not in value['row'] or code != value['row'][key]}
             task=task_status(job_id,'record_query',job['state'],completed=max(0,job['page']-1),total=None,unit='pages',
                              recovery='new_task' if replan_required(plan,job['state']) else 'explicit_retry' if job['state']=='failed' else None)
             return {'task':task,'job_id':job_id,'service_bus_calls':self.bus_call_history('records',job_id,job['attempts']),'state':job['state'],'rows':[v['row'] for v in values],

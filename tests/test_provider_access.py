@@ -57,6 +57,52 @@ class ProviderAccessTests(unittest.TestCase):
             self.assertEqual(unknown, {t.name for t in server._tool_manager.platform.list_tools()})
         asyncio.run(run())
 
+    def test_dictionary_binding_tracks_callers_provider_grant(self):
+        from dataclasses import replace
+        from data_gateway.provider_access import ProviderGrant, access_scope
+        from data_gateway.server import create_server
+        from scripts.build_dictionary_index import build
+
+        root = Path(self.tmp.name)
+        standard = root / "standards.jsonl"
+        standard.write_text("", encoding="utf-8")
+        index = root / "dictionary.sqlite"
+        build(standard, index)
+        with patch.dict("os.environ", {"DATA_GATEWAY_STANDARD_DICTIONARY": str(index)}):
+            server = create_server(self.gateway)
+        runtime = server.toolset_runtime
+        existing = runtime.tools["discover_measurement_services"]
+        name = "prepare_national_query"
+        runtime.tools[name] = replace(existing, provider_metadata={"provider_id": "epri-national-dispatch-bus"})
+        runtime.published.add(name)
+        runtime.tools["search_national_directory"] = runtime.tools[name]
+        runtime.published.add("search_national_directory")
+        args = {
+            "metric_id": "13052001", "object_id": "0101220000", "source_id": "0021220000",
+            "start_time": "2026-06-15T12:00:00+08:00", "end_time": "2026-06-15T13:00:00+08:00",
+        }
+        partition = {"kind": "field", "scope": "SG_CON_PWRGRID_H_ISOTHERMALRATE_RESULT_2026"}
+
+        async def run():
+            with access_scope(ProviderGrant(frozenset({"epri-national-dispatch-bus"}))):
+                allowed = (await server.call_tool("resolve_gateway_metric_query", args)).structuredContent
+                self.assertEqual(allowed["data"]["tool"], name)
+                self.assertFalse(allowed["data"]["requested_window_verified"])
+                entry = (await server.call_tool("search_gateway_dictionary", {"query": "S02"})).structuredContent
+                self.assertEqual(entry["data"]["navigation"][0]["tool"], "search_gateway_metric_bindings")
+                entry = (await server.call_tool("search_gateway_dictionary", partition)).structuredContent
+                self.assertEqual(entry["data"]["navigation"][0]["arguments"]["table"], partition["scope"])
+            with access_scope(ProviderGrant(frozenset({"epri-service-bus"}))):
+                denied = (await server.call_tool("resolve_gateway_metric_query", args)).structuredContent
+                self.assertEqual(denied["gaps"][0]["reason"], "dictionary_source_unavailable")
+                entry = (await server.call_tool("search_gateway_dictionary", {"query": "S02"})).structuredContent
+                self.assertNotIn("navigation", entry["data"])
+                entry = (await server.call_tool("search_gateway_dictionary", partition)).structuredContent
+                self.assertNotIn("navigation", entry["data"])
+
+        asyncio.run(run())
+
+
     def test_scoped_http_requests_and_management(self):
         from data_gateway.server import create_server, BearerMiddleware
         from starlette.testclient import TestClient
@@ -108,6 +154,7 @@ class GrantConfigTests(unittest.TestCase):
         for token in ['reader', 'manager']:
             with self.assertRaises(ValueError):
                 BearerMiddleware(None, 'reader', 'manager', grants={token:{'providers':['bus']}})
+
 
 
 if __name__ == '__main__':

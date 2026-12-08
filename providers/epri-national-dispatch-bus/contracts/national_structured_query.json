@@ -318,6 +318,36 @@
             "title": "Max Source Calls",
             "type": "integer",
             "description": "该业务取数任务累计源调用上限；prepare所做目录校验另计。按计划分片/分页估算，不自动扩大预算或缩短用户范围。"
+          },
+          "wait_seconds": {
+            "default": 0,
+            "maximum": 30,
+            "minimum": 0,
+            "title": "Wait Seconds",
+            "type": "integer",
+            "description": "有界等待秒数。0 保留立即返回。"
+          },
+          "sync_max_pages": {
+            "default": 8,
+            "maximum": 8,
+            "minimum": 1,
+            "title": "Sync Max Pages",
+            "type": "integer",
+            "description": "同步阶段最多读取的源分页数。"
+          },
+          "background_if_incomplete": {
+            "default": false,
+            "title": "Background If Incomplete",
+            "type": "boolean",
+            "description": "同步后仍可继续时，由后台推进。"
+          },
+          "inline_limit": {
+            "default": 0,
+            "maximum": 500,
+            "minimum": 0,
+            "title": "Inline Limit",
+            "type": "integer",
+            "description": "随任务状态附带的首页行数或点数。0 仅返回状态。"
           }
         },
         "required": [
@@ -481,6 +511,14 @@
             "title": "Background",
             "type": "boolean",
             "description": "默认false；true由网关后台按原计划/累计预算持续推进，立即返回。随后get看进度、read读已保存结果，不反复启动。"
+          },
+          "inline_limit": {
+            "default": 0,
+            "maximum": 500,
+            "minimum": 0,
+            "title": "Inline Limit",
+            "type": "integer",
+            "description": "随任务状态附带的首页行数或点数。0 仅返回状态。"
           }
         },
         "required": [
@@ -609,6 +647,22 @@
             "title": "Job Id",
             "type": "string",
             "description": "对应prepare工具返回的任务引用。结构化任务和量测任务各用自己的get/read/advance或fetch/cancel工具，不跨任务类型混用。"
+          },
+          "wait_seconds": {
+            "default": 0,
+            "maximum": 30,
+            "minimum": 0,
+            "title": "Wait Seconds",
+            "type": "integer",
+            "description": "有界等待秒数。0 保留立即返回。"
+          },
+          "inline_limit": {
+            "default": 0,
+            "maximum": 500,
+            "minimum": 0,
+            "title": "Inline Limit",
+            "type": "integer",
+            "description": "随任务状态附带的首页行数或点数。0 仅返回状态。"
           }
         },
         "required": [
@@ -753,11 +807,17 @@
           },
           "limit": {
             "default": 20,
-            "maximum": 200,
+            "maximum": 2000,
             "minimum": 1,
             "title": "Limit",
             "type": "integer",
             "description": "本次读取的展示记录上限，范围以schema为准；本地结果读取不再取源。目录limit是当次目录页大小，不是总体统计范围。"
+          },
+          "omit_identical_codes": {
+            "default": false,
+            "title": "Omit Identical Codes",
+            "type": "boolean",
+            "description": "省略与显示值完全相同的源编码。"
           }
         },
         "required": [

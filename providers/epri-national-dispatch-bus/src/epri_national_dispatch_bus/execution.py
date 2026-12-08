@@ -322,8 +322,8 @@ class QueryEngine:
 
     def read(self, job_id, *, cursor=None, limit=100):
         positive(limit, 'limit')
-        if limit > 1000:
-            raise ValueError('Result limit must be at most 1000')
+        if limit > 5000:
+            raise ValueError('Result limit must be at most 5000')
         seq = 0
         if cursor is not None:
             try:

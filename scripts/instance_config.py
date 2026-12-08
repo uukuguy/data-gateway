@@ -82,6 +82,15 @@ try:
     if payload.get('derived_preview'):
      from data_gateway.derived_trial import SLICE_TOOL_NAMES
      names=names|SLICE_TOOL_NAMES
+    if payload.get('dictionary_path'):
+     from mcp.server.fastmcp import FastMCP
+     from data_gateway.dictionary_tools import register_dictionary_tools
+     dictionary=FastMCP('config-check')
+     register_dictionary_tools(dictionary, index=Path(payload['dictionary_path']),
+         annotations=None, platform_response=None, get_visible_runtime=None,
+         dameng_provider=payload.get('dictionary_dameng_provider'))
+     import asyncio
+     names=names|{tool.name for tool in asyncio.run(dictionary.list_tools())}
     result['published_tools']=sorted(names)
     result['toolsets']=len(manager.runtime.groups)
     result['bus_configured']=settings.measurement.mode!='disabled' or bool(settings.service_bus_models) or bool(settings.service_bus_measurements)
@@ -93,8 +102,10 @@ except Exception as error:
 '''
 
 
-def inspect_config(release,config,state,active=None,*,derived_preview=False):
-    payload={'config':config,'root':str(state),'state':str(state),'active':active,'derived_preview':derived_preview}
+def inspect_config(release,config,state,active=None,*,derived_preview=False,dictionary_path=None,
+                   dictionary_dameng_provider=None):
+    payload={'config':config,'root':str(state),'state':str(state),'active':active,'derived_preview':derived_preview,
+             'dictionary_path':dictionary_path,'dictionary_dameng_provider':dictionary_dameng_provider}
     env={k:v for k,v in os.environ.items() if not k.startswith('DATA_GATEWAY_') and k!='PYTHONPATH'}
     proc=subprocess.run([str(release/'.venv/bin/python'),'-I','-c',INSPECT],input=json.dumps(payload),text=True,
                         capture_output=True,cwd=release,env=env,timeout=60)
@@ -172,8 +183,16 @@ def check(state,target_release=None):
     release_info=read(target/'release.json') if target_release is not None else {}
     if not isinstance(release_info,dict):raise ValueError('Invalid prepared release manifest')
     launch=read(launchfile);launcher_arguments(target,state,launch)
-    derived_preview=launch.get('environment_variables',{}).get('DATA_GATEWAY_ENABLE_DERIVED_PREVIEW')=='1'
-    desired=read(source);new=inspect_config(target,desired,state,active,derived_preview=derived_preview)
+    environment=launch.get('environment_variables',{})
+    derived_preview=environment.get('DATA_GATEWAY_ENABLE_DERIVED_PREVIEW')=='1'
+    dictionary_path=environment.get('DATA_GATEWAY_STANDARD_DICTIONARY')
+    if dictionary_path:
+        dictionary_path=dictionary_path.replace('{release}',str(target))
+        if not (target/Path(dictionary_path)).is_file():
+            raise ValueError('Configured dictionary snapshot is missing')
+    desired=read(source);new=inspect_config(target,desired,state,active,derived_preview=derived_preview,
+        dictionary_path=dictionary_path,
+        dictionary_dameng_provider=environment.get('DATA_GATEWAY_DICTIONARY_DAMENG_PROVIDER'))
     new['release_info']=release_info
     new['release_integrity']=integrity
     new['configuration']=desired;new['launcher']=launch

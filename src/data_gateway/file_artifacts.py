@@ -106,7 +106,7 @@ class FileArtifacts:
                 raise
 
     def read(self, identity, *, offset=0, limit=65536):
-        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 262144:
+        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 2_097_152:
             raise ValueError('Invalid artifact read bounds')
         with self._lock():
             meta = self._describe(identity)

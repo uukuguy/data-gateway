@@ -49,7 +49,7 @@ class MeasurementExports:
             return RecordExportSource(self.records)
         raise ValueError('Unsupported export source kind')
 
-    def prepare(self, source_job_id, *, source_kind='measurement', max_rows=10000000, max_bytes=256*1024*1024, ttl_seconds=86400):
+    def prepare(self, source_job_id, *, source_kind='measurement', max_rows=10000000, max_bytes=256*1024*1024, ttl_seconds=86400, run_sync=False):
         for value in (max_rows, max_bytes, ttl_seconds):
             if type(value) is not int or value <= 0:
                 raise ValueError('Positive export budgets required')
@@ -64,7 +64,13 @@ class MeasurementExports:
             'csv_fields': source.get('csv_fields', list(FIELDS)),
             'max_rows': max_rows, 'max_bytes': max_bytes, 'ttl_seconds': ttl_seconds,
             'format': 'csv-partitions/1', 'spreadsheet_escape': 'leading apostrophe for formula prefixes'})
-        return self.status(self.jobs.create_job(plan)['job_ref'])
+        job_id = self.jobs.create_job(plan)['job_ref']
+        status = self.status(job_id)
+        count = source.get('point_count')
+        if run_sync and count is not None and count <= 100_000:
+            while status['state'] in {'queued', 'paused'}:
+                status = self.advance(job_id, max_pages=8)
+        return status
 
     def status(self, job_id, *, artifact_offset=0, artifact_limit=50):
         if type(artifact_offset) is not int or artifact_offset < 0 or type(artifact_limit) is not int or not 1 <= artifact_limit <= 100:

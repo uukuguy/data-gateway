@@ -63,19 +63,6 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
-          "domain": {
-            "enum": [
-              "container",
-              "generation",
-              "transformation",
-              "transmission",
-              "dc",
-              "distribution"
-            ],
-            "title": "Domain",
-            "type": "string",
-            "description": "对象模型访问域：container=电网厂站容器、generation=发电设备、transformation=变电、transmission=输电、dc=直流、distribution=配电；按对象表和已核实路由选择，不猜服务。"
-          },
           "table": {
             "title": "Table",
             "type": "string",
@@ -89,6 +76,27 @@
             "type": "array",
             "description": "从该表fields取得的实际字段名，不填中文显示名。只选任务需要字段；历史宽表V槽位与单位未核实不自动转时序。"
           },
+          "domain": {
+            "anyOf": [
+              {
+                "enum": [
+                  "container",
+                  "generation",
+                  "transformation",
+                  "transmission",
+                  "dc",
+                  "distribution"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Domain",
+            "description": "对象模型访问域：container=电网厂站容器、generation=发电设备、transformation=变电、transmission=输电、dc=直流、distribution=配电；按对象表和已核实路由选择，不猜服务。"
+          },
           "filters": {
             "anyOf": [
               {
@@ -96,6 +104,13 @@
                   "type": "string"
                 },
                 "type": "object"
+              },
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
               },
               {
                 "type": "null"
@@ -133,7 +148,6 @@
           }
         },
         "required": [
-          "domain",
           "table",
           "columns"
         ],

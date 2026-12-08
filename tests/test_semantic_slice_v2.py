@@ -332,9 +332,9 @@ def test_save_slice_views_preserves_progressive_publication_revision_within_task
         val_b = await bound_call('validate_slice_view', {
             'tool': 'query_source_records',
             'arguments': {'table': 'main.SG_CON_PWRGRID_B', 'columns': ['ID', 'NAME', 'LEVEL']},
-            'name': '省网目录切片',
+            'name': '默认省网目录切片',
         })
-        save_b = await bound_call('save_slice_view', {'validation_ref': val_b['data']['validation_ref']})
+        save_b = await bound_call('save_slice_view', {'validation_ref': val_b['data']['validation_ref'], 'name': '省网目录切片'})
         view_b = save_b['data']['slice_view_id']
         assert view_b != view_a
 
