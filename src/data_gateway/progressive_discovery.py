@@ -3,7 +3,7 @@ from base64 import urlsafe_b64decode, urlsafe_b64encode
 from copy import deepcopy
 import hashlib
 import json
-from .capability_summary import capability_for, contract_section, discovery_entry
+from .capability_summary import capability_for, contract_section, discovery_entry, operation_role
 
 EXTENSION = 'data-gateway/progressive-discovery'
 BASE = 'gateway://discovery/v1/'
@@ -60,7 +60,8 @@ def _object(properties, required=()):
 STRING = {'type': 'string', 'minLength': 1}
 INPUTS = {
     'catalog': _object({'publication_revision': STRING, 'view': {'enum': ['toolsets', 'tools']},
-                        'toolset_id': STRING, 'cursor': STRING,
+                        'toolset_id': STRING, 'provider_id': STRING,
+                        'operation_role': STRING, 'discovery_role': STRING, 'cursor': STRING,
                         'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50}}),
     'contracts': _object({'publication_revision': STRING, 'requests': {'type': 'array', 'minItems': 1, 'maxItems': 8,
         'items': _object({'tool_key': STRING, 'tool_contract_revision': STRING,
@@ -123,7 +124,7 @@ class Snapshot:
         self.views_revision = views_revision
         self.verified_view_summary = deepcopy(verified_view_summary or {"total_verified": 0})
         self.view_search_aliases = list(view_search_aliases or [])
-        self.revision = fingerprint({'entry_tools': self.entry_tools(self.entries.values()), 'providers': self.providers, 'gateway_rules': self.gateway_rules, 'instance': self.identity, 'access_view_id': access_view_id, 'entries': self.entries})
+        self.revision = fingerprint({'catalog_schema': INPUTS['catalog'], 'entry_tools': self.entry_tools(self.entries.values()), 'providers': self.providers, 'gateway_rules': self.gateway_rules, 'instance': self.identity, 'access_view_id': access_view_id, 'entries': self.entries})
 
     def envelope(self, **fields):
         return {'protocol_version': '1', 'status': 'ok', 'publication_revision': self.revision,
@@ -164,28 +165,51 @@ class Snapshot:
                         return result
         return result
 
+    @staticmethod
+    def matches_filters(entry, filters):
+        semantics = entry['capability']['semantics']
+        exploration = semantics.get('exploration')
+        values = {
+            'provider_id': entry['provider_id'],
+            'toolset_id': entry['toolset_id'],
+            'operation_role': operation_role(semantics.get('operation_role')),
+            'discovery_role': exploration.get('role') if isinstance(exploration, dict) else None,
+        }
+        return all(values[key] == value for key, value in filters.items())
+
+    def toolset_summaries(self, entries):
+        groups = {}
+        for entry in entries:
+            key = (entry['provider_id'], entry['toolset_id'])
+            groups.setdefault(key, {})[entry['name']] = entry
+        items = []
+        for (provider, toolset), members in groups.items():
+            hints = self.entry_tools(members.values())[:2]
+            samples = list(dict.fromkeys([*hints, *members]))[:2]
+            roles = sorted({role for entry in members.values()
+                            if (role := operation_role(entry['capability']['semantics'].get('operation_role')))})
+            items.append({
+                'provider_id': provider, 'toolset_id': toolset, 'tool_count': len(members),
+                'entry_tools': [{'tool_key': members[name]['tool_key'], 'name': name} for name in hints],
+                'purpose_samples': [members[name]['capability']['semantics'].get('purpose') for name in samples],
+                'operation_roles': roles[:16], 'operation_roles_truncated': len(roles) > 16,
+            })
+        return items
+
     def catalog(self, request):
         self.validate('catalog', request)
-        view, group = request.get('view', 'toolsets'), request.get('toolset_id')
-        entries = list(self.entries.values())
+        view = request.get('view', 'toolsets')
+        filters = {key: request[key] for key in ('provider_id', 'toolset_id', 'operation_role', 'discovery_role')
+                   if key in request}
+        entries = [entry for entry in self.entries.values() if self.matches_filters(entry, filters)]
         catalog_metadata = {}
         if view == 'tools':
-            items = [entry for entry in entries if group is None or entry['toolset_id'] == group]
+            items = entries
             catalog_metadata['entry_tools'] = self.entry_tools(items)
         else:
-            groups = {}
-            for entry in entries:
-                key = (entry['provider_id'], entry['toolset_id'])
-                if group is not None and key[1] != group:
-                    continue
-                item = groups.setdefault(key, {'provider_id': key[0], 'toolset_id': key[1], 'tool_count': 0,
-                                               'entry_tools': [], 'purpose_samples': []})
-                item['tool_count'] += 1
-                if len(item['entry_tools']) < 2:
-                    item['entry_tools'].append({'tool_key': entry['tool_key'], 'name': entry['name']})
-                    item['purpose_samples'].append(entry['capability']['semantics'].get('purpose'))
-            items = list(groups.values())
-        signature = {'publication_revision': self.revision, 'access_view_id': self.access_view_id, 'view': view, 'toolset_id': group}
+            items = self.toolset_summaries(entries)
+        signature = {'publication_revision': self.revision, 'access_view_id': self.access_view_id,
+                     'view': view, 'filters': filters}
         offset = 0
         if request.get('cursor'):
             cursor = decode_request(request['cursor'])

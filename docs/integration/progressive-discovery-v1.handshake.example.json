@@ -1,5 +1,5 @@
 {
-  "note": "Actual local integration handshake; provider policy and revision may change. No credentials included.",
+  "note": "Local integration example with updated catalog filters. Read current identity and revision from initialization. No credentials included.",
   "capabilities": {
     "experimental": {
       "data-gateway/progressive-discovery": {
@@ -40,6 +40,18 @@
                   ]
                 },
                 "toolset_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provider_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "operation_role": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "discovery_role": {
                   "type": "string",
                   "minLength": 1
                 },

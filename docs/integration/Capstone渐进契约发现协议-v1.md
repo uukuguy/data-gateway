@@ -12,11 +12,21 @@
 
 ## 目录、选择与缓存
 
-catalog 首次默认 view="toolsets"，可按需 view="tools"，可加 toolset_id。默认每页20，最多50；响应正文上限128KiB。返回 total、truncated、next_cursor。下一页携带返回的 cursor、同一 publication_revision 和相同 view/filter。只支持当前快照，发布变化返回 publication_changed，不保留旧快照。
+初次请求 `catalog` 默认使用 `view="toolsets"`，按需切换到 `view="tools"`。两种视图均可按握手中 `entries.catalog.input_schema` 声明的字段筛选。可选的 `provider_id`、`toolset_id`、`operation_role` 和 `discovery_role` 用精确值匹配，多项条件必须同时成立。角色值包括版本。省略条件可浏览完整授权目录。无匹配时返回空列表，调用方不能据此判断未授权服务是否存在。
+
+默认每页 20 项，最多 50 项，响应正文上限 128 KiB。返回 `total`、`truncated`、`next_cursor`。续页将 `next_cursor` 传入 `cursor`，保持原有视图、筛选条件和 `publication_revision`。变更条件需从第一页开始。发布变化返回 `publication_changed`，服务端只保留当前快照。
+
+先查来源说明，再按已选提供方查找预检操作的请求示例分别如下。
 
 ```json
-{"view":"tools","toolset_id":"<目录返回的工具集ID>","limit":20,"publication_revision":"<握手版本>"}
+{"view":"tools","discovery_role":"source-description/1","publication_revision":"<握手版本>"}
 ```
+
+```json
+{"view":"tools","provider_id":"<目录返回的提供方ID>","operation_role":"query-preflight/1","publication_revision":"<握手版本>"}
+```
+
+工具集视图按提供方和工具集分组。`tool_count` 只计匹配的已发布工具。`operation_roles` 最多列 16 种角色，`operation_roles_truncated=true` 时可继续精确筛选。`entry_tools` 最多列两个符合推荐条件的入口，可以为空。`purpose_samples` 仅供了解用途。筛选仅影响结果项及入口，顶层 `providers` 仍描述当前授权范围。角色声明不能替代输入契约、调用权限或来源核对。
 
 工具项包含 name/id/provider_id/registration_id/toolset_id/tool_key，capability 摘要、效果声明、tool_contract_revision、summary_revision、section_fingerprints 和 output_schema_state。tool_key 是网关生成的组合身份键，客户端原样回传；不假定不同provider的短tool_id唯一。效果未声明为unknown，不能推断可执行权限。
 
