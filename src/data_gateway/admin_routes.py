@@ -48,9 +48,16 @@ def register_admin_routes(
     async def health(request):
         return JSONResponse({'status': 'ok', 'service': 'data-gateway', 'source_checked': False})
 
+    def management_catalog():
+        runtime = get_runtime()
+        body = runtime.catalog()
+        if getattr(runtime, "read_admission", None):
+            body["read_admission"] = runtime.read_admission
+        return body
+
     def admission_response(new_runtime, documents):
         bind_runtime(new_runtime)
-        catalog = get_runtime().catalog()
+        catalog = management_catalog()
         enabled = {group['id']: group['enabled'] for group in catalog['toolsets']}
         held = sorted({doc['id'] for doc in documents if not enabled.get(doc['id'], False)})
         updated = sorted({doc['id'] for doc in documents if enabled.get(doc['id'], False)})
@@ -82,7 +89,14 @@ def register_admin_routes(
         if not isinstance(name, str) or not isinstance(arguments, dict):
             raise ValueError('name必须为工具名称，arguments必须为JSON对象')
         started = time.monotonic()
-        outcome = await get_runtime().call(name, arguments, include_unpublished=True)
+        from .controlled_read import is_composed
+        runtime = get_runtime()
+        if is_composed(getattr(runtime, "tools", {}).get(name)):
+            if name not in runtime.published:
+                raise ValueError("组合工具未发布，请先核对准入回执和启用状态。")
+            outcome = await mcp._tool_manager.call_tool(name, arguments)
+        else:
+            outcome = await runtime.call(name, arguments, include_unpublished=True)
         elapsed = round(time.monotonic() - started, 3)
         return JSONResponse({'status': 'verified', 'response': outcome.model_dump(mode='json', exclude_none=True),
                              'state': {'elapsed_seconds': elapsed}})
@@ -289,7 +303,7 @@ def register_admin_routes(
     async def handle_locked_action(action, payload):
         async with management_lock:
             if action == 'catalog':
-                body = get_runtime().catalog()
+                body = management_catalog()
                 contracts = await contract_service()
                 for group in body['toolsets']:
                     group['tool_selection'] = [{'name': name, **contracts.tool_selection(name)} for name in group['tools']]
@@ -303,7 +317,7 @@ def register_admin_routes(
                     tool_name=payload.get('tool_name'),
                     provider_id=payload.get('provider_id'),
                 ))
-                return JSONResponse({'status': 'active', **get_runtime().catalog()})
+                return JSONResponse({'status': 'active', **management_catalog()})
             if action == 'export_contract':
                 return JSONResponse(management.export_contract(
                     registration_id=payload.get('registration_id'),

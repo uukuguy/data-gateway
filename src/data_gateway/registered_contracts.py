@@ -96,13 +96,14 @@ def _provider_relation(provider_id, metadata):
 
 class RegisteredContracts:
     def __init__(self, runtime, platform_tools, contract_updated_at=None):
+        from .controlled_read import binding_contract
         self.runtime = runtime
         self.platform_concepts = platform_concepts()
         self.platform = {t.name: t for t in platform_tools}
         self.contract_updated_at = contract_updated_at
         self.revision = hashlib.sha256(json.dumps({'catalog': runtime.catalog(), 'tools': {
             n: {'input': t.definition.input_schema, 'output': t.definition.output_schema, 'contract': t.contract,'metadata':t.metadata,'provider_metadata':t.provider_metadata,
-                'operation': getattr(t, 'operation', {}) or {},
+                'operation': getattr(t, 'operation', {}) or {}, **binding_contract(t),
                 'execution':{'kind':t.definition.execution.kind,'target':t.definition.execution.target,'environment_id':t.definition.execution.environment_id}}
             for n, t in runtime.tools.items()}, 'schemas': runtime.schemas, 'concepts': runtime.concepts,
             'platform_tools': {n:{'input':t.inputSchema,'output':t.outputSchema,'description':t.description} for n,t in self.platform.items()},

@@ -1,4 +1,5 @@
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -229,8 +230,8 @@ def test_partial_child_cannot_be_promoted_to_success():
     assert run(manager)["gaps"][0]["reason"] == "source_read_incomplete"
 
 
-def test_rebuilt_gateway_checks_pins_and_parent_revision(tmp_path, monkeypatch):
-    import json
+@pytest.fixture
+def published_reads(tmp_path, monkeypatch):
     import sys
 
     from data_gateway.controlled_read import composed_reads
@@ -253,7 +254,7 @@ def test_rebuilt_gateway_checks_pins_and_parent_revision(tmp_path, monkeypatch):
 
     monkeypatch.setattr(module, "directory", directory, raising=False)
 
-    def build(version, pin=None):
+    def build(version, pin=None, *, single=False, unsafe=None):
         paths = []
         if pin:
 
@@ -264,6 +265,12 @@ def test_rebuilt_gateway_checks_pins_and_parent_revision(tmp_path, monkeypatch):
             async def report(read):
                 await read("lookup", {})
                 return await read("items", {})
+
+            if single:
+
+                @composed_read(ReadBinding("inventory", "fixture", pin))
+                async def report(read):
+                    return await read({})
 
             monkeypatch.setattr(module, "report", report, raising=False)
         for name, provider in [
@@ -300,6 +307,8 @@ def test_rebuilt_gateway_checks_pins_and_parent_revision(tmp_path, monkeypatch):
                     }
                 ],
             }
+            if unsafe == name:
+                manifest["tools"][0]["annotations"]["openWorldHint"] = True
             path = tmp_path / f"{name}.json"
             path.write_text(json.dumps(manifest))
             paths.append(str(path))
@@ -316,6 +325,15 @@ def test_rebuilt_gateway_checks_pins_and_parent_revision(tmp_path, monkeypatch):
             if row["name"] == name
         )
 
+    baseline = build("v1")._tool_manager
+    lookup_pin = revision(baseline, "directory")
+    pin = revision(baseline, "inventory")
+    return build, calls, revision, lookup_pin, pin
+
+
+def test_rebuilt_gateway_checks_pins_and_parent_revision(published_reads):
+    build, calls, revision, lookup_pin, pin = published_reads
+
     async def client_read(server):
         from mcp.shared.memory import create_connected_server_and_client_session
 
@@ -325,9 +343,6 @@ def test_rebuilt_gateway_checks_pins_and_parent_revision(tmp_path, monkeypatch):
             }
             return await client.call_tool("report", {})
 
-    baseline = build("v1")._tool_manager
-    lookup_pin = revision(baseline, "directory")
-    pin = revision(baseline, "inventory")
     result = asyncio.run(client_read(build("v1", pin)))
     steps = result.structuredContent["provenance"]["controlled_reads"]
     assert [s["tool_contract_revision"] for s in steps] == [lookup_pin, pin]
@@ -337,7 +352,12 @@ def test_rebuilt_gateway_checks_pins_and_parent_revision(tmp_path, monkeypatch):
     assert stopped["gaps"][0]["reason"] == "source_contract_changed"
     assert calls == ["directory", "inventory"]
     updated = build("v2", revision(stale, "inventory"))._tool_manager
-    assert revision(updated, "report") != revision(stale, "report")
+    assert "report" not in {tool.name for tool in stale.list_tools()}
+    assert "report" not in {
+        row["name"] for row in stale.dispatch_snapshot().entries.values()
+    }
+    rejected = stale.runtime.read_admission["tools"]["report"]
+    assert revision(updated, "report") != rejected["parent_revision"]
     with access_scope(ProviderGrant(frozenset({"application", "catalog"}))):
         denied = asyncio.run(updated.call_tool("report", {})).structuredContent
     assert denied["gaps"][0]["reason"] == "source_not_authorized"
@@ -398,3 +418,168 @@ def test_partial_keeps_cursor_and_receipt():
     assert packet["data"]["cursor"] == "next"
     assert packet["provenance"]["request_id"] == "r"
     assert packet["provenance"]["controlled_reads"][1]["status"] == "partial"
+
+
+@pytest.mark.parametrize("single", [True, False])
+def test_admission_receipt_tracks_pins_without_data_access(
+    published_reads, tmp_path, single
+):
+    from data_gateway.progressive_discovery import fingerprint
+
+    build, calls, revision, _, pin = published_reads
+    path = tmp_path / "contract-publication.json"
+    server = build("v1", pin, single=single)
+    receipt = server.toolset_runtime.read_admission
+    assert receipt == json.loads(path.read_text())["read_admission"]
+    assert receipt["source_accessed"] is False
+    assert receipt["revision"] == fingerprint(receipt["tools"])
+    parent = receipt["tools"]["report"]
+    assert parent["status"] == "admitted"
+    assert parent["parent_revision"] == revision(server._tool_manager, "report")
+    assert "read_admission" not in server.toolset_runtime.catalog()
+    stale = build("v2", pin, single=single)
+    held = json.loads(path.read_text())
+    assert held["read_admission"]["tools"]["report"]["status"] == "held"
+    assert stale.toolset_runtime.published == {"inventory", "directory"}
+    # Changes to a held package update its private receipt only.
+    build("v2", "f" * 64, single=single)
+    other = json.loads(path.read_text())
+    assert other["contract_updated_at"] == held["contract_updated_at"]
+    assert other["read_admission"]["revision"] != held["read_admission"]["revision"]
+    build("v2")
+    assert "read_admission" not in json.loads(path.read_text())
+    assert not calls
+
+
+@pytest.mark.parametrize(
+    "unsafe,reason",
+    [
+        ("inventory", "invalid_read_dependency"),
+        ("report", "invalid_composition"),
+    ],
+)
+def test_unsafe_composition_held_before_publication(published_reads, unsafe, reason):
+    build, calls, _, _, pin = published_reads
+    runtime = build("v1", pin, unsafe=unsafe).toolset_runtime
+    assert runtime.read_admission["tools"]["report"]["reason"] == reason
+    assert "report" not in runtime.published and not calls
+
+
+def test_admin_disable_and_restore_source_recomputes_admission(
+    published_reads, tmp_path
+):
+    import httpx
+
+    build, calls, _, _, pin = published_reads
+    server = build("v1", pin)
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=server.streamable_http_app())
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://localhost"
+        ) as client:
+
+            async def admin(**payload):
+                response = await client.post("/admin/toolsets", json=payload)
+                assert response.status_code == 200, response.text
+                return response.json()
+
+            initial = await admin(action="catalog")
+            disabled = await admin(
+                action="set_activation", provider_id="fixture", enabled=False
+            )
+            assert "report" not in disabled["published_tools"]
+            assert "directory" in disabled["published_tools"]
+            rejected = await client.post(
+                "/admin/toolsets",
+                json={
+                    "action": "verify_tool",
+                    "name": "report",
+                    "arguments": {},
+                },
+            )
+            assert rejected.status_code == 400 and not calls
+            receipt = disabled["read_admission"]
+            assert receipt["tools"]["report"]["reason"] == "source_not_published"
+            assert receipt == (await admin(action="catalog"))["read_admission"]
+            assert (
+                receipt
+                == json.loads((tmp_path / "contract-publication.json").read_text())[
+                    "read_admission"
+                ]
+            )
+            enabled = await admin(
+                action="set_activation", provider_id="fixture", enabled=True
+            )
+            assert "report" in enabled["published_tools"]
+            assert enabled["read_admission"] == initial["read_admission"]
+            assert not calls
+            verified = await admin(action="verify_tool", name="report", arguments={})
+            steps = verified["response"]["structuredContent"]["provenance"][
+                "controlled_reads"
+            ]
+            assert [step["name"] for step in steps] == ["directory", "inventory"]
+
+    asyncio.run(scenario())
+    assert calls == ["directory", "inventory"]
+
+
+def test_admission_rolls_back_with_failed_activation(
+    published_reads, tmp_path, monkeypatch
+):
+    import httpx
+    from data_gateway.toolset_management import ToolsetManagement
+
+    build, calls, _, _, pin = published_reads
+    server = build("v1", pin)
+    path = tmp_path / "contract-publication.json"
+    prior = path.read_bytes()
+    observed = []
+
+    def fail_after_receipt(self, entries):
+        observed.append(
+            json.loads(path.read_text())["read_admission"]["tools"]["report"]["status"]
+        )
+        raise OSError("synthetic failure")
+
+    monkeypatch.setattr(ToolsetManagement, "_write_active", fail_after_receipt)
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=server.streamable_http_app())
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://localhost"
+        ) as client:
+            failed = await client.post(
+                "/admin/toolsets",
+                json={
+                    "action": "set_activation",
+                    "provider_id": "fixture",
+                    "enabled": False,
+                },
+            )
+            assert failed.status_code == 502
+            current = (
+                await client.post("/admin/toolsets", json={"action": "catalog"})
+            ).json()
+            assert current["read_admission"] == json.loads(prior)["read_admission"]
+            assert "report" in current["published_tools"]
+
+    asyncio.run(scenario())
+    assert observed == ["held"]
+    assert path.read_bytes() == prior
+    assert "report" in build("v1", pin).toolset_runtime.published
+    assert not calls
+
+
+def test_held_details_not_exposed_by_public_call(published_reads):
+    build, calls, _, _, pin = published_reads
+    manager = build("v2", pin)._tool_manager
+    with access_scope(ProviderGrant(frozenset({"application"}))):
+        response = asyncio.run(manager.call_tool("report", {})).structuredContent
+        assert response["data"] == {"complete": False, "executed": False}
+        assert pin not in str(response) and "inventory" not in str(response)
+        assert "read_admission" not in str(manager.dispatch_snapshot().entries)
+    with access_scope(ProviderGrant(frozenset({"fixture"}))):
+        with pytest.raises(ValueError, match="not authorized"):
+            asyncio.run(manager.call_tool("report", {}))
+    assert not calls

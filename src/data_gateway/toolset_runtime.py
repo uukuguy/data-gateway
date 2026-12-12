@@ -391,6 +391,8 @@ class ToolsetRuntime:
                 tools=tuple(replace(t.definition, enabled=self.states[t.definition.tool_id]['enabled']) for t in group.tools)))
         self.registry = snapshot
         self.published = {name for name, tool in self.tools.items() if self.states[tool.definition.tool_id]['enabled'] and tool.definition.toolset_id not in suspended_toolsets and tool.availability.get('status') != 'not_configured'}
+        from .read_admission import admit_reads
+        self.read_admission = admit_reads(self)
         for attribute in ('_default_tool_context','_native_bus_tool_context','_bound_dataset_tool_context'):
             context=getattr(gateway,attribute,None)
             if context is not None:context.set_publication({tool.definition.execution.target:name for name,tool in self.tools.items() if name in self.published and tool.definition.execution.kind=='local'})

@@ -74,11 +74,46 @@ def _decorate(dependencies):
     return decorate
 
 
-def is_composed(tool):
+def read_bindings(tool):
     handler = getattr(tool, "handler", None)
-    return isinstance(getattr(handler, "controlled_read_v1", None), ReadBinding) or (
-        isinstance(getattr(handler, "controlled_reads", None), MappingProxyType)
+    named = getattr(handler, "controlled_reads", None)
+    if isinstance(named, MappingProxyType):
+        return named
+    single = getattr(handler, "controlled_read_v1", None)
+    return {"source": single} if isinstance(single, ReadBinding) else {}
+
+
+def is_composed(tool):
+    return bool(read_bindings(tool))
+
+
+def binding_contract(tool):
+    bindings = read_bindings(tool)
+    if not bindings:
+        return {}
+    key = (
+        "controlled_reads"
+        if hasattr(tool.handler, "controlled_reads")
+        else "controlled_read_v1"
     )
+    return {key: {alias: vars(binding).copy() for alias, binding in bindings.items()}}
+
+
+def valid_parent(tool):
+    return tool.definition.execution.kind == "local" and _read_only(tool)
+
+
+def dependency_failure(binding, child, entry):
+    if is_composed(child) or not _read_only(child):
+        return "invalid_read_dependency"
+    if (
+        (child.provider_metadata or {}).get("provider_id") != binding.provider_id
+        or not entry
+        or entry["provider_id"] != binding.provider_id
+        or entry["tool_contract_revision"] != binding.revision
+    ):
+        return "source_contract_changed"
+    return None
 
 
 def _read_only(tool):
@@ -98,11 +133,7 @@ class _Request:
         self.parent = parent
         self.handler = runtime.tools[parent].handler
         self.named = hasattr(self.handler, "controlled_reads")
-        self.bindings = (
-            self.handler.controlled_reads
-            if self.named
-            else {"source": self.handler.controlled_read_v1}
-        )
+        self.bindings = read_bindings(runtime.tools[parent])
         self.steps = []
         self.reading = False
         self.used = False
@@ -114,7 +145,7 @@ class _Request:
         try:
             execution.check(name)
             parent = self.runtime.tools[name]
-            if parent.definition.execution.kind != "local" or not _read_only(parent):
+            if not valid_parent(parent):
                 execution.reject("invalid_composition")
             if self.named:
                 self.preflight()
@@ -132,25 +163,16 @@ class _Request:
         execution.check(self.parent)
         for binding in self.bindings.values():
             execution.check(binding.name)
-            child = self.runtime.tools[binding.name]
-            if is_composed(child) or not _read_only(child):
-                execution.reject("invalid_read_dependency")
-            if (child.provider_metadata or {}).get(
-                "provider_id"
-            ) != binding.provider_id:
-                execution.reject("source_contract_changed")
         entries = {
             row["name"]: row
             for row in self.manager.dispatch_snapshot().entries.values()
         }
         for binding in self.bindings.values():
-            entry = entries.get(binding.name)
-            if (
-                not entry
-                or entry["provider_id"] != binding.provider_id
-                or entry["tool_contract_revision"] != binding.revision
-            ):
-                execution.reject("source_contract_changed")
+            reason = dependency_failure(
+                binding, self.runtime.tools[binding.name], entries.get(binding.name)
+            )
+            if reason:
+                execution.reject(reason)
 
     def check_scope(self):
         if (

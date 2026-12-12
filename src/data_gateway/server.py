@@ -96,6 +96,11 @@ class RegisteredToolManager:
         grant = current_grant.get()
         if grant is not None and (name not in bound_runtime.tools or not grant.allows(bound_runtime.tools[name])):
             raise ValueError("Tool not authorized")
+        receipt = getattr(bound_runtime, "read_admission", {}).get("tools", {}).get(name)
+        if receipt and receipt["status"] == "held":
+            # Old callers get a stop signal without disclosing dependency details.
+            return as_result(result("partial", {"complete": False, "executed": False},
+                                    gaps=[gap(receipt["reason"], "组合工具未通过发布检查，请重新发现。")]))
         from .controlled_read import dispatch_composed, is_composed
         if name in bound_runtime.published and is_composed(bound_runtime.tools[name]):
             return await dispatch_composed(self, bound_runtime, name, arguments)

@@ -49,6 +49,7 @@ def _data_tool_selection(runtime, name):
 
 def contract_snapshot(runtime, platform_tools, instructions):
     """External contract only. Data-source listings and live availability stay out."""
+    from .controlled_read import binding_contract
     tools = []
     for name in sorted(runtime.published):
         tool = runtime.tools[name]
@@ -60,6 +61,7 @@ def contract_snapshot(runtime, platform_tools, instructions):
             'selection': _data_tool_selection(runtime, name),
             'contract': tool.contract or {},
             'operation': getattr(tool, 'operation', None) or {},
+            **binding_contract(tool),
         })
     for tool in sorted(platform_tools, key=lambda item: item.name):
         tools.append({
@@ -145,8 +147,15 @@ def publish_contract(runtime, platform_tools, instructions):
     path = publication_path()
     fingerprint = contract_fingerprint(runtime, platform_tools, instructions)
     existing = _parse_record(path)
+    admission = getattr(runtime, 'read_admission', {})
     if existing is not None and existing['fingerprint'] == fingerprint:
-        return existing['contract_updated_at']
-    stamp = datetime.now(CHINA).isoformat(timespec='microseconds')
-    _write_record(path, {'fingerprint': fingerprint, 'contract_updated_at': stamp})
+        stamp = existing['contract_updated_at']
+        if existing.get('read_admission', {}) == admission:
+            return stamp
+    else:
+        stamp = datetime.now(CHINA).isoformat(timespec='microseconds')
+    record = {'fingerprint': fingerprint, 'contract_updated_at': stamp}
+    if admission:
+        record['read_admission'] = admission
+    _write_record(path, record)
     return stamp
