@@ -15,6 +15,7 @@ from scripts.capstone_plant_thresholds import (
     check_threshold,
     verify_upper_boundary,
 )
+from scripts.capstone_plant_segments import verify_segments
 from scripts.capstone_plant_daily import DAY, ZONE, sql_means
 
 SIZE = 1440
@@ -194,6 +195,9 @@ async def verify_multiday(
                 maximum=await verify_upper_boundary(
                     gateway, ref, key, streams[key], edges, maximum
                 ),
+            )
+            result["split_day"] = await verify_segments(
+                gateway, ref, key, streams[key], edges, median, packet["data"][0]
             )
             summaries.append(result)
         for summary, column in zip(summaries, columns, strict=True):

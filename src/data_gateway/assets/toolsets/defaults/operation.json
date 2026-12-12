@@ -4265,7 +4265,7 @@
     {
       "id": "query_object_series",
       "name": "query_object_series",
-      "description": "用list_object_metrics返回的metric_ref查询原生时序；statistics非空时复用通用统计。时间带时区且左闭右开。引用版本变化需重新发现，多来源要求显式选择，不猜单位、不补零、不跨区域自动加总。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 计有效点缺口，分桶与缺测见 usage.sample_quality。min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。",
+      "description": "用list_object_metrics返回的metric_ref查询原生时序；statistics非空时复用通用统计。时间带时区且左闭右开。引用版本变化需重新发现，多来源要求显式选择，不猜单位、不补零、不跨区域自动加总。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 计有效点缺口，分桶与缺测见 usage.sample_quality。min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。分段 above_days 不能直接相加，按北京时间日期去重。",
       "input_schema": {
         "properties": {
           "metric_ref": {
@@ -4474,7 +4474,7 @@
       },
       "contract": {
         "name": "query_object_series",
-        "description": "用list_object_metrics返回的metric_ref查询原生时序；statistics非空时复用通用统计。时间带时区且左闭右开。引用版本变化需重新发现，多来源要求显式选择，不猜单位、不补零、不跨区域自动加总。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 计有效点缺口，分桶与缺测见 usage.sample_quality。min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。",
+        "description": "用list_object_metrics返回的metric_ref查询原生时序；statistics非空时复用通用统计。时间带时区且左闭右开。引用版本变化需重新发现，多来源要求显式选择，不猜单位、不补零、不跨区域自动加总。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 计有效点缺口，分桶与缺测见 usage.sample_quality。min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。分段 above_days 不能直接相加，按北京时间日期去重。",
         "input_schema": {
           "properties": {
             "metric_ref": {
@@ -5000,13 +5000,18 @@
             "source_revision": "核对 provenance.source_revision，统计还需检查 data[0].result.provenance.source_revision。月缓存命中仍需核对来源版本。若返回 source_changed，整窗作废，重新发现并核实对象、指标、来源和单位后重查。不同版本不可拼接，版本相同也不保证跨库事务一致。",
             "numeric_comparison": "min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。",
             "decimal_verification": "不同十进制读数舍入后可能相同，峰谷时刻与超限结论都可能改变。省略 statistics，按同一 source_id 分段读取整窗 data.points，跳过无效点，用十进制解析 source_value 和原始阈值，按北京时间复算。仅回查返回的极值时刻不足以排除舍入并列。"
+          },
+          "split_days": {
+            "rule": "分段 above_days 不能直接相加，按北京时间日期去重。",
+            "merge_day_buckets": "同一对象、指标、source_id、source_revision、单位和 threshold 才能合并。请求 resolution=day，检查 window_start/window_end 连续无重叠，按日桶 start_time 的北京时间日期合并 above_count，统计有命中的不同日期。count=0 表示无有效观测。跨段只有整窗天数时无法判断同日重复，需重查日桶。"
           }
         },
         "capability_summary": {
           "composition_constraints": [
             "missing_points 表示有效点数缺口。用 invalid_points 与 unobserved_points 区分无效与未观测。partial_bucket 表示边界裁剪，样本完整性看 coverage。",
             "若返回 source_changed，丢弃本次结果，重新发现后重查整个窗口。",
-            "min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。"
+            "min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。",
+            "分段 above_days 不能直接相加，按北京时间日期去重。"
           ]
         }
       },

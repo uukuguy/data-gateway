@@ -94,6 +94,12 @@
                       "daily_decimal_counts_match": true
                     }
                   },
+                  "split_day": {
+                    "segments": 2,
+                    "summed_above_days": 3,
+                    "distinct_above_days": 2,
+                    "daily_counts_verified": true
+                  },
                   "native_columns": {
                     "valid_minutes": 2160,
                     "populated_columns": 60,
@@ -144,6 +150,12 @@
                       "decimal_above_days": 0,
                       "daily_decimal_counts_match": true
                     }
+                  },
+                  "split_day": {
+                    "segments": 2,
+                    "summed_above_days": 3,
+                    "distinct_above_days": 2,
+                    "daily_counts_verified": true
                   },
                   "native_columns": {
                     "valid_minutes": 2160,
@@ -202,6 +214,12 @@
                       "daily_decimal_counts_match": true
                     }
                   },
+                  "split_day": {
+                    "segments": 2,
+                    "summed_above_days": 2,
+                    "distinct_above_days": 1,
+                    "daily_counts_verified": true
+                  },
                   "native_columns": {
                     "valid_minutes": 2340,
                     "populated_columns": 60,
@@ -252,6 +270,12 @@
                       "decimal_above_days": 0,
                       "daily_decimal_counts_match": true
                     }
+                  },
+                  "split_day": {
+                    "segments": 2,
+                    "summed_above_days": 2,
+                    "distinct_above_days": 1,
+                    "daily_counts_verified": true
                   },
                   "native_columns": {
                     "valid_minutes": 2340,
@@ -527,6 +551,12 @@
                       "daily_decimal_counts_match": true
                     }
                   },
+                  "split_day": {
+                    "segments": 2,
+                    "summed_above_days": 3,
+                    "distinct_above_days": 2,
+                    "daily_counts_verified": true
+                  },
                   "native_columns": {
                     "valid_minutes": 1500,
                     "populated_columns": 60,
@@ -577,6 +607,12 @@
                       "decimal_above_days": 0,
                       "daily_decimal_counts_match": true
                     }
+                  },
+                  "split_day": {
+                    "segments": 2,
+                    "summed_above_days": 3,
+                    "distinct_above_days": 2,
+                    "daily_counts_verified": true
                   },
                   "native_columns": {
                     "valid_minutes": 1500,
@@ -837,8 +873,8 @@
   },
   "discovery_revision_checks": 29,
   "definition_pagination_verified": true,
-  "series_revision_checks": 344,
+  "series_revision_checks": 356,
   "coverage_revision_checks": 48,
-  "plant_gateway_calls": 425,
+  "plant_gateway_calls": 437,
   "inventory_calls": 14
 }

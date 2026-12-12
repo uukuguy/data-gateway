@@ -98,3 +98,13 @@ def test_series_cannot_recommend_only_rechecking_rounded_extrema(contracts):
             rules["decimal_verification"] = "仅复核已返回时刻的 source_value"
     with pytest.raises(AssertionError):
         verify(rows)
+
+
+def test_series_cannot_sum_days_across_clipped_buckets(contracts):
+    rows = deepcopy(contracts)
+    for name in ("query_object_series", "query_database_series"):
+        for section in ("usage", "complete"):
+            rules = rows[name][1][section]["usage"]["split_days"]
+            rules["merge_day_buckets"] = "直接累加分段 above_days"
+    with pytest.raises(AssertionError):
+        verify(rows)

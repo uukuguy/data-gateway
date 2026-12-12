@@ -39,13 +39,13 @@ async def list_object_metrics(object_ref: dict[str, str], limit: int=50, offset:
 
 @tool_definition(annotations=ANNOTATIONS)
 async def query_database_series(mapping: str, object_id: str, measurement_id: str, start_time: str | None=None, end_time: str | None=None, source_id: str | None=None, statistics: list[StatisticName] | None=None, resolution: StatisticsResolution='period', threshold: float | None=None, cache_mode: CacheMode='use') -> Result:
-    """按 discover_data_inventory 映射和准确源键查达梦或 SQLite，无需 data_ref。不猜对象或单位，不补零。statistics 为空返回原始秒/分钟采样，不读写缓存。统计可复用月缓存。多来源未选 source_id 返回 ambiguous_data_source。用 list_object_metrics 后的 discover_metric_sources 或 get_metric_availability 选择。带时区的 [start,end) 默认从最早记录至调用时，不缩窗，仍受预算限制。实际范围见 provenance.effective_time_bounds。min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。"""
+    """按 discover_data_inventory 映射和准确源键查达梦或 SQLite，无需 data_ref。不猜对象或单位，不补零。statistics 为空返回原始秒/分钟采样，不读写缓存。统计可复用月缓存。多来源未选 source_id 返回 ambiguous_data_source。用 list_object_metrics 后的 discover_metric_sources 或 get_metric_availability 选择。带时区的 [start,end) 默认从最早记录至调用时，不缩窗，仍受预算限制。实际范围见 provenance.effective_time_bounds。min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。分段 above_days 不能直接相加，按北京时间日期去重。"""
     context = current_context()
     return await context.execute('query_database_series', mapping=mapping, object_id=object_id, measurement_id=measurement_id, start_time=start_time, end_time=end_time, source_id=source_id, statistics=statistics, resolution=resolution, threshold=threshold, cache_mode=cache_mode)
 
 @tool_definition(annotations=ANNOTATIONS)
 async def query_object_series(metric_ref: dict, start_time: str | None=None, end_time: str | None=None, source_id: str | None=None, statistics: list[StatisticName] | None=None, resolution: StatisticsResolution='period', threshold: float | None=None, cache_mode: CacheMode='use') -> Result:
-    """用list_object_metrics返回的metric_ref查询原生时序；statistics非空时复用通用统计。时间带时区且左闭右开。引用版本变化需重新发现，多来源要求显式选择，不猜单位、不补零、不跨区域自动加总。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。"""
+    """用list_object_metrics返回的metric_ref查询原生时序；statistics非空时复用通用统计。时间带时区且左闭右开。引用版本变化需重新发现，多来源要求显式选择，不猜单位、不补零、不跨区域自动加总。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。分段 above_days 不能直接相加，按北京时间日期去重。"""
     context = current_context()
     return await context.execute('query_object_series', metric_ref=metric_ref, start_time=start_time, end_time=end_time, source_id=source_id, statistics=statistics, resolution=resolution, threshold=threshold, cache_mode=cache_mode)
 

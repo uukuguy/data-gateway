@@ -247,6 +247,13 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
             first_timestamps_verified=True,
         )
         assert b["extrema"]["max_occurrences"] == 60
+        assert a["split_day"] is None
+        assert b["split_day"] == dict(
+            segments=2,
+            summed_above_days=2,
+            distinct_above_days=1,
+            daily_counts_verified=True,
+        )
         for source in (a, b):
             upper = source["test_boundaries"]["maximum"]
             assert upper["daily_above_minutes"] == [0, None, 0]

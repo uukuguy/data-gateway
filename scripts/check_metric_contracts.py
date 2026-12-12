@@ -166,6 +166,25 @@ def verify_sections(name, entry, sections):
         assert "provenance.source_revision" in rules["source_revision"]
         assert any("source_changed" in constraint for constraint in constraints)
     if name in ("query_object_series", "query_database_series"):
+        split_rules = short["usage"]["split_days"]
+        split = split_rules["rule"]
+        assert split in constraints and split in full["description"]
+        assert all(
+            word in split for word in ("above_days", "不能直接相加", "北京时间日期去重")
+        )
+        assert all(
+            word in split_rules["merge_day_buckets"]
+            for word in (
+                "source_id",
+                "source_revision",
+                "threshold",
+                "resolution=day",
+                "window_start/window_end",
+                "连续无重叠",
+                "above_count",
+                "count=0",
+            )
+        )
         comparison = rules["numeric_comparison"]
         assert comparison in constraints and comparison in full["description"]
         assert all(
@@ -274,6 +293,10 @@ def verify(rows):
     assert set(rows) == set(TOOLS)
     rules = {n: verify_sections(n, *rows[n]) for n in TOOLS}
     assert rules["query_object_series"] == rules["query_database_series"]
+    assert (
+        rows["query_object_series"][1]["usage"]["usage"]["split_days"]
+        == rows["query_database_series"][1]["usage"]["usage"]["split_days"]
+    )
     for field in ("sample_status", "source_counts", "missing_points"):
         assert (
             rules["get_metric_coverage_report"][field]
@@ -292,6 +315,7 @@ async def main():
         section_fingerprints_verified=True,
         series_rules_match=True,
         series_numeric_comparison_verified=True,
+        split_day_rules_verified=True,
         report_and_index_rules_match=True,
         report_recovery_actions_verified=True,
         source_change_restart_verified=True,

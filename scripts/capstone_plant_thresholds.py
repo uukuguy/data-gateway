@@ -15,7 +15,7 @@ def observed_boundaries(stream):
     return valid[(len(valid) - 1) // 2], valid[-1]
 
 
-def check_threshold(data, start, stream, boundary):
+def check_threshold(data, start, stream, boundary, *, require_equal=True):
     """Recompute by Beijing date, separately retaining decimal comparison evidence."""
     observed = Counter()
     above = Counter()
@@ -31,7 +31,8 @@ def check_threshold(data, start, stream, boundary):
             above[date] += 1
         if v > boundary:
             exact[date] += 1
-    assert equal > 0
+    if require_equal:
+        assert equal > 0
 
     def check(stats, count, hits, days):
         assert stats["count"] == count
