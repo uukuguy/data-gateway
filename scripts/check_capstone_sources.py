@@ -110,6 +110,34 @@ def baseline_sources(baseline, expected):
     return sources
 
 
+def catalog_mismatch(report, baseline):
+    for field in CATALOG_FIELDS:
+        key = field + "_sha256"
+        if report[key] != baseline[key]:
+            return field + "_mismatch"
+    return None
+
+
+def select_target(catalog, expected, baseline, source_sha256, service_sha256=None):
+    """Resolve a reviewed target without contacting any upstream service."""
+    pinned = baseline_sources(baseline, expected)
+    mismatch = catalog_mismatch(catalog_receipt(catalog), baseline)
+    if mismatch:
+        return mismatch, None
+    providers = {fingerprint(p): p for p in description_keys(catalog)}
+    if set(providers) != set(pinned):
+        return "providers_mismatch", None
+    matches = [
+        (providers[key], service, source)
+        for key, (service, source) in pinned.items()
+        if source == source_sha256
+        and (service_sha256 is None or service == service_sha256)
+    ]
+    if len(matches) != 1:
+        return "ambiguous_target" if matches else "target_unavailable", None
+    return "ok", matches[0]
+
+
 async def check_sources(client, expected, baseline=None):
     if expected not in ENVIRONMENTS:
         raise ValueError("Expected environment must be known")
@@ -126,10 +154,9 @@ async def check_sources(client, expected, baseline=None):
         )
 
     if pinned is not None:
-        for field in CATALOG_FIELDS:
-            key = field + "_sha256"
-            if report[key] != baseline[key]:
-                return stop(field + "_mismatch")
+        mismatch = catalog_mismatch(report, baseline)
+        if mismatch:
+            return stop(mismatch)
     selected = description_keys(catalog)
     if pinned is not None and {fingerprint(p) for p in selected} != set(pinned):
         return stop("providers_mismatch")

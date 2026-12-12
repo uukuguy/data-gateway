@@ -1,7 +1,8 @@
 """Exercise a synthetic query from the authorized catalog, without public tool names."""
 
 import asyncio
-from contextlib import closing
+from contextlib import AsyncExitStack, closing
+from copy import deepcopy
 import json
 from pathlib import Path
 from secrets import token_hex, randbelow
@@ -16,10 +17,16 @@ from data_gateway.server import create_server
 from data_gateway.service import Gateway
 from data_gateway.toolset_import import discover, draft
 from scripts.check_capstone_months import serve
-from scripts.check_capstone_sources import description_keys, identity
+from scripts.check_capstone_catalog import fingerprint
+from scripts.check_capstone_sources import (
+    check_sources,
+    description_keys,
+    identity,
+    select_target,
+)
 
 
-def path_from_catalog(catalog):
+def path_from_catalog(catalog, provider_id=None):
     """Only a unique five-stage query path can be used for this task."""
     tools = catalog["tools"]
     by_name = {item["name"]: key for key, item in tools.items()}
@@ -27,6 +34,8 @@ def path_from_catalog(catalog):
         return None
     paths = []
     for provider, start in description_keys(catalog).items():
+        if provider_id is not None and provider != provider_id:
+            continue
         stack = [[start]]
         while stack:
             path = stack.pop()
@@ -55,8 +64,8 @@ def path_from_catalog(catalog):
     return paths[0] if paths else None
 
 
-async def query_route(client, catalog):
-    route = path_from_catalog(catalog)
+async def query_route(client, catalog, provider_id=None):
+    route = path_from_catalog(catalog, provider_id)
     if not route:
         return "no_unique_authorized_path", None
     contracts = await client.exact_contracts(route, catalog)
@@ -94,9 +103,20 @@ async def query_route(client, catalog):
     return "ok", route
 
 
-async def count_keys(client, expected):
+async def count_keys(
+    client, expected, *, baseline=None, source_sha256=None, service_sha256=None
+):
     catalog = await client.prepare()
-    status, route = await query_route(client, catalog)
+    target = None
+    if baseline is not None or source_sha256 is not None or service_sha256 is not None:
+        if baseline is None or not source_sha256:
+            return "incomplete_target", None
+        status, target = select_target(
+            catalog, expected, baseline, source_sha256, service_sha256
+        )
+        if target is None:
+            return status, None
+    status, route = await query_route(client, catalog, target[0] if target else None)
     if not route:
         return status, None
     description, search, describe, prepare, execute = route
@@ -104,6 +124,8 @@ async def count_keys(client, expected):
     source, service, environment = identity(reply)
     if environment != expected:
         return "environment_mismatch", None
+    if target and (fingerprint(service), fingerprint(source)) != target[1:]:
+        return "target_identity_changed", None
     constraints = reply["structuredContent"]["data"].get("read_constraints")
     if not constraints:
         return "read_constraints_unavailable", None
@@ -182,48 +204,65 @@ async def run(root, patch):
         return original(*args, **kwargs)
 
     patch.setattr(Exploration, "query", counted)
-    app, _ = create_app(
-        dict(
-            driver="sqlite",
-            data_path=str(db),
-            source_id=token_hex(8),
-            instance_id=token_hex(8),
-            data_environment="synthetic",
-            schemas=["main"],
-            allowed_tables=["main." + table],
-        ),
-        upstream,
-    )
-    async with serve(root, app, adapter) as make:
-        make("upstream.json", upstream)
-        connection = dict(
-            kind="mcp",
-            url=json.loads((root / "upstream.json").read_text())["url"],
-            environment_id=None,
-            headers_env={"Authorization": "MCP_AUTH_NAVIGATION"},
-        )
-        tools = await discover(connection)
-        aliases = {n: "entry_" + token_hex(8) for n in tools}
-        doc = draft(
-            tools,
-            connection_id="native",
-            selections=aliases,
-            toolset_id="temporary",
-            title="Fixture",
-            description="Synthetic navigation",
-            provider="fixture",
-            version="1",
-            environment_id=None,
-        )
-        doc.update(
-            metadata=dict(provider_id="p" + token_hex(5)),
-            connections=dict(native=connection),
-        )
-        (root / "tools.json").write_text(json.dumps(doc))
+    async with AsyncExitStack() as stack:
+        registrations = []
+        targets = []
+        published_names = set()
+        for index in range(2):
+            name = f"native{index}"
+            source_id = token_hex(8)
+            provider_id = "p" + token_hex(5)
+            database = db
+            if index:
+                database = root / "other.db"
+                with closing(sqlite3.connect(database)) as conn, conn:
+                    conn.execute(f"CREATE TABLE {table} ({column} INTEGER PRIMARY KEY)")
+                    conn.execute(f"INSERT INTO {table} VALUES (42)")
+            app, _ = create_app(
+                dict(
+                    driver="sqlite",
+                    data_path=str(database),
+                    source_id=source_id,
+                    instance_id=token_hex(8),
+                    data_environment="synthetic",
+                    schemas=["main"],
+                    allowed_tables=["main." + table],
+                ),
+                upstream,
+            )
+            make = await stack.enter_async_context(serve(root, app, adapter))
+            make(name + ".json", upstream)
+            connection = dict(
+                kind="mcp",
+                url=json.loads((root / (name + ".json")).read_text())["url"],
+                environment_id=None,
+                headers_env={"Authorization": "MCP_AUTH_NAVIGATION"},
+            )
+            tools = await discover(connection)
+            aliases = {n: "entry_" + token_hex(8) for n in tools}
+            published_names.update(aliases.values())
+            doc = draft(
+                tools,
+                connection_id=name,
+                selections=aliases,
+                toolset_id=name,
+                title="Fixture",
+                description="Synthetic navigation",
+                provider=provider_id,
+                version="1",
+                environment_id=None,
+            )
+            doc.update(
+                metadata=dict(provider_id=provider_id), connections={name: connection}
+            )
+            filename = name + "-tools.json"
+            (root / filename).write_text(json.dumps(doc))
+            registrations.append(filename)
+            targets.append((fingerprint(source_id), aliases["execute_data_query"]))
         config = root / "gateway.json"
         config.write_text(
             json.dumps(
-                dict(limits=dict(cache_path=None), toolset_sources=["tools.json"])
+                dict(limits=dict(cache_path=None), toolset_sources=registrations)
             )
         )
         gateway = create_server(Gateway.from_file(config))
@@ -233,16 +272,44 @@ async def run(root, patch):
             adapter,
         ) as connect:
             client = connect("reader.json", token)
+            business_calls = []
+            dispatch = client.call
+
+            async def observe(key, arguments, catalog):
+                if key not in description_keys(catalog).values():
+                    business_calls.append(
+                        catalog["tools"][key]["progressive"]["provider_id"]
+                    )
+                return await dispatch(key, arguments, catalog)
+
+            patch.setattr(client, "call", observe)
             endpoint = json.loads((root / "reader.json").read_text())[
                 "url"
             ].removesuffix("/mcp")
-            assert await count_keys(client, "live_production") == (
-                "environment_mismatch",
+            assert await count_keys(client, "synthetic") == (
+                "no_unique_authorized_path",
                 None,
             )
-            assert count == 0
-            assert await count_keys(client, "synthetic") == ("ok", total)
-            assert count == 1
+            baseline = await check_sources(client, "synthetic")
+            assert not baseline["stop_reason"] and baseline["distinct_source_ids"] == 2
+            selected = dict(baseline=baseline, source_sha256=targets[0][0])
+            assert await count_keys(
+                client, "synthetic", baseline=baseline, source_sha256="0" * 64
+            ) == ("target_unavailable", None)
+            replaced = deepcopy(baseline)
+            for row in replaced["descriptions"]:
+                row["service_sha256"] = "0" * 64
+            assert await count_keys(
+                client, "synthetic", baseline=replaced, source_sha256=targets[0][0]
+            ) == ("target_identity_changed", None)
+            assert count == 0 and not business_calls
+            assert await count_keys(client, "synthetic", **selected) == ("ok", total)
+            assert await count_keys(
+                client, "synthetic", baseline=baseline, source_sha256=targets[1][0]
+            ) == ("ok", 1)
+            assert count == 2 and len(business_calls) == 8
+            assert len(set(business_calls[:4])) == len(set(business_calls[4:])) == 1
+            assert business_calls[0] != business_calls[4]
             async with httpx.AsyncClient(
                 base_url=endpoint,
                 trust_env=False,
@@ -253,24 +320,46 @@ async def run(root, patch):
                         "/admin/toolsets",
                         json=dict(
                             action="set_activation",
-                            tool_name=aliases["execute_data_query"],
+                            tool_name=targets[0][1],
                             enabled=enabled,
                         ),
                     )
                     response.raise_for_status()
                     if not enabled:
-                        assert await count_keys(client, "synthetic") == (
-                            "no_unique_authorized_path",
+                        assert await count_keys(client, "synthetic", **selected) == (
+                            "contracts_mismatch",
                             None,
                         )
-                        assert count == 1
+                        assert await count_keys(client, "live_production") == (
+                            "environment_mismatch",
+                            None,
+                        )
+                        current = await check_sources(client, "synthetic")
+                        assert await count_keys(
+                            client,
+                            "synthetic",
+                            baseline=current,
+                            source_sha256=targets[0][0],
+                        ) == ("no_unique_authorized_path", None)
+                        assert count == 2 and len(business_calls) == 8
                     else:
-                        assert await count_keys(client, "synthetic") == ("ok", total)
-                        assert count == 2
+                        current = await check_sources(client, "synthetic")
+                        assert await count_keys(
+                            client,
+                            "synthetic",
+                            baseline=current,
+                            source_sha256=targets[0][0],
+                        ) == ("ok", total)
+                        assert count == 3 and business_calls[8:] == business_calls[:4]
     return dict(
         scope="synthetic_randomized_navigation",
         model_called=False,
-        renamed_tools=len(aliases),
+        renamed_tools=len(published_names),
+        distinct_query_sources=baseline["distinct_source_ids"],
+        ambiguous_route_stop=True,
+        changed_identity_stop=True,
+        business_calls=len(business_calls),
+        stale_catalog_stop=True,
         matched_counts=count,
         environment_stop=True,
         verified_read_constraints=True,

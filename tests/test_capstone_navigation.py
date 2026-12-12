@@ -119,3 +119,23 @@ def test_each_business_step_reuses_only_verified_constraints(monkeypatch, availa
     assert [call.args[0] for call in calls] == route
     for call in calls[1:]:
         assert constraints.items() <= call.args[1].items()
+
+
+@pytest.mark.parametrize(
+    "selection",
+    [{"baseline": {}}, {"source_sha256": "0" * 64}, {"service_sha256": "0" * 64}],
+)
+def test_incomplete_selection_never_falls_back_to_only_route(selection):
+    from scripts.check_capstone_navigation import count_keys
+
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value=dict(tools=chain("single"))),
+        exact_contracts=AsyncMock(),
+        call=AsyncMock(),
+    )
+    assert asyncio.run(count_keys(client, "synthetic", **selection)) == (
+        "incomplete_target",
+        None,
+    )
+    client.exact_contracts.assert_not_called()
+    client.call.assert_not_called()

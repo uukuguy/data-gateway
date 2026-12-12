@@ -242,3 +242,23 @@ def test_untrusted_read_constraints_rejected_before_second_provider(change):
     with pytest.raises(ValueError, match="constraints"):
         accepted(client)
     assert client.calls == ["renamed-1"]
+
+
+def test_reviewed_target_requires_unique_match_and_unchanged_authorization():
+    from scripts.check_capstone_sources import select_target
+
+    client = Client()
+    baseline = accepted(client)
+    first = baseline["descriptions"][0]
+    args = (client.catalog, "historical_copy", baseline, first["source_sha256"])
+    assert select_target(*args) == ("ambiguous_target", None)
+    assert select_target(*args, "0" * 64) == ("target_unavailable", None)
+    assert select_target(*args, first["service_sha256"]) == (
+        "ok",
+        ("private-1", first["service_sha256"], first["source_sha256"]),
+    )
+    client.catalog["progressive"]["access_view_id"] = "other"
+    assert select_target(*args, first["service_sha256"]) == (
+        "access_view_mismatch",
+        None,
+    )
