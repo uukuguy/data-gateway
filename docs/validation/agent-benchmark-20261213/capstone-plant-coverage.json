@@ -468,6 +468,56 @@
                     "following_hour": {
                       "valid_valid": 60,
                       "equal_valid_minutes": 60
+                    },
+                    "pair_comparison": {
+                      "before": {
+                        "minutes": 1070,
+                        "coverage": {
+                          "valid_valid": 1070,
+                          "equal_valid_minutes": 688
+                        },
+                        "comparisons": {
+                          "equal_zero": 688,
+                          "equal_nonzero": 0,
+                          "anchor_zero_only": 382,
+                          "peer_zero_only": 0,
+                          "opposite_sign": 0,
+                          "different_same_sign": 0
+                        },
+                        "aligned_common_minutes": 1070
+                      },
+                      "after": {
+                        "minutes": 1028,
+                        "coverage": {
+                          "valid_valid": 1028,
+                          "equal_valid_minutes": 699
+                        },
+                        "comparisons": {
+                          "equal_zero": 699,
+                          "equal_nonzero": 0,
+                          "anchor_zero_only": 329,
+                          "peer_zero_only": 0,
+                          "opposite_sign": 0,
+                          "different_same_sign": 0
+                        },
+                        "aligned_common_minutes": 1028
+                      },
+                      "preceding_hour": {
+                        "equal_zero": 20,
+                        "equal_nonzero": 0,
+                        "anchor_zero_only": 40,
+                        "peer_zero_only": 0,
+                        "opposite_sign": 0,
+                        "different_same_sign": 0
+                      },
+                      "following_hour": {
+                        "equal_zero": 60,
+                        "equal_nonzero": 0,
+                        "anchor_zero_only": 0,
+                        "peer_zero_only": 0,
+                        "opposite_sign": 0,
+                        "different_same_sign": 0
+                      }
                     }
                   },
                   "native_columns": {
@@ -1138,8 +1188,8 @@
   },
   "discovery_revision_checks": 29,
   "definition_pagination_verified": true,
-  "series_revision_checks": 434,
+  "series_revision_checks": 452,
   "coverage_revision_checks": 48,
-  "plant_gateway_calls": 515,
+  "plant_gateway_calls": 533,
   "inventory_calls": 14
 }

@@ -80,3 +80,86 @@ def test_inconsistent_recheck_is_not_accepted(monkeypatch, fault):
         asyncio.run(
             lookback.verify_lookback(None, {}, start, streams, previous, "a", "MW")
         )
+
+
+def test_comparison_counts_each_position_once_and_keeps_direction():
+    from scripts.capstone_plant_lookback import compare_stretch
+
+    anchor = [0, 0, 0, -2, -2, -2, None, ABSENT, Decimal(2**53)]
+    peer = [0, 1, None, 0, -2, 1, ABSENT, ABSENT, Decimal(2**53 + 1)]
+    result = compare_stretch(anchor, peer)
+    assert result["minutes"] == 9
+    assert result["coverage"] == dict(
+        valid_valid=6,
+        valid_null=1,
+        null_missing_row=1,
+        missing_row_missing_row=1,
+        equal_valid_minutes=2,
+    )
+    assert result["comparisons"] == dict(
+        equal_zero=1,
+        equal_nonzero=1,
+        anchor_zero_only=1,
+        peer_zero_only=1,
+        opposite_sign=1,
+        different_same_sign=1,
+    )
+    assert compare_stretch([0], [1])["comparisons"]["anchor_zero_only"] == 1
+    assert compare_stretch([1], [0])["comparisons"]["peer_zero_only"] == 1
+    with pytest.raises(ValueError):
+        compare_stretch(anchor, peer[:-1])
+
+
+@pytest.mark.parametrize("fault", [None, "last_value", "next_minute", "alignment"])
+def test_first_hour_does_not_stand_in_for_complete_run(monkeypatch, fault):
+    import asyncio
+    from datetime import datetime
+
+    from scripts import capstone_plant_lookback as lookback
+    from scripts.capstone_plant_daily import ZONE
+
+    start = datetime(2024, 3, 1, tzinfo=ZONE)
+    previous = {"a": [4] * 1440, "b": [4] * 1440}
+    streams = {
+        "a": [0] * 60 + [ABSENT] * 60 + [0] * 241 + [1, 0],
+        "b": [1] * 60 + [ABSENT] * 60 + [0] * 60 + [1] * 180 + [None, 1, 0],
+    }
+    batches = []
+
+    async def read(gateway, ref, key, left, samples, unit):
+        result = list(samples)
+        if key == "b" and left == start:
+            assert len(samples) == 362
+            if fault == "last_value":
+                result[-2] = 0
+            if fault == "next_minute":
+                result[-1] = 0
+        return result
+
+    async def align(gateway, bounds, refs, samples, reasons):
+        assert [key for _, key in refs] == ["a", "b"]
+        first = datetime.fromisoformat(bounds["start_time"])
+        last = datetime.fromisoformat(bounds["end_time"])
+        left, right = ((t - start) // lookback.MINUTE for t in (first, last))
+        batches.append((left, right))
+        assert samples == [streams[key][left:right] for key in ("a", "b")]
+        if right == 361:
+            assert reasons == [None, "no_valid_samples"]
+            return int(fault == "alignment")
+        return right - left
+
+    monkeypatch.setattr(lookback, "read_minutes", read)
+    monkeypatch.setattr(lookback, "align", align)
+    job = lookback.verify_lookback(None, {}, start, streams, previous, "a", "MW")
+    if fault:
+        with pytest.raises(AssertionError):
+            asyncio.run(job)
+    else:
+        comparison = asyncio.run(job)["pair_comparison"]
+        assert batches == [(0, 60), (120, 360), (360, 361)]
+        assert comparison["following_hour"]["equal_zero"] == 60
+        after = comparison["after"]
+        assert after["minutes"] == 241
+        assert after["aligned_common_minutes"] == 240
+        assert after["coverage"]["valid_null"] == 1
+        assert after["comparisons"]["anchor_zero_only"] == 180

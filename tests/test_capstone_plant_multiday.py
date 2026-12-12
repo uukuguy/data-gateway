@@ -270,7 +270,15 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch, lo
             assert result["interruption"] == dict(
                 missing_row_missing_row=2820, equal_valid_minutes=0
             )
+            comparison = result["pair_comparison"]
+            before, after = comparison["before"], comparison["after"]
+            assert before["minutes"] == before["aligned_common_minutes"] == 105
+            assert before["comparisons"]["equal_zero"] == 45
+            assert before["comparisons"]["anchor_zero_only"] == 60
+            assert after["minutes"] == after["aligned_common_minutes"] == 60
+            assert after["comparisons"]["anchor_zero_only"] == 60
             for period in ("preceding_hour", "following_hour"):
+                assert comparison[period]["anchor_zero_only"] == 60
                 assert result[period] == dict(valid_valid=60, equal_valid_minutes=0)
             return
         assert calls == ["prepare_data_query", "execute_data_query"] * 7
