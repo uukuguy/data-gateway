@@ -6,6 +6,7 @@ import hashlib
 from .model_engines import BASELINE, engine_version as version
 from importlib.metadata import PackageNotFoundError
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -18,6 +19,29 @@ from .analysis_store import _alive, _process_token
 from .network_model_source import ModelSource, VERSION
 from .regions import resolve_region_scope, REGIONS, MODEL_SCOPES, default_selection_profile
 from .model_scenario import ModelScenario
+from .source_errors import SourceError
+
+
+class InvalidArtifact(SourceError):
+    def __init__(self):
+        super().__init__('model_artifact_invalid', 'Model package or manifest is inconsistent. Discard partial bytes and rebuild.')
+
+
+def _manifest(path, ref):
+    try:
+        data = json.loads(path.read_text())
+        if not isinstance(data, dict) or data.get('artifact_ref') != ref:
+            raise InvalidArtifact()
+        size, expiry = data.get('bytes'), data.get('expires_at')
+        if type(size) is not int or size <= 0:
+            raise InvalidArtifact()
+        if type(expiry) not in (int, float) or not math.isfinite(expiry):
+            raise InvalidArtifact()
+        if not isinstance(data.get('sha256'), str) or not re.fullmatch('[0-9a-f]{64}', data['sha256']):
+            raise InvalidArtifact()
+        return data
+    except (ValueError, OverflowError) as exc:
+        raise InvalidArtifact() from exc
 
 
 class NetworkModels:
@@ -308,7 +332,8 @@ class NetworkModels:
                         self.artifact(previous['artifact_ref'])
                         from .model_job_progress import job_response
                         return job_response({**previous,'cache_hit':True})
-                    except ValueError:pass
+                    except (ValueError, InvalidArtifact):
+                        pass
             if len(self.pending)>=4:raise ValueError('Model job queue is full; retry after a running job finishes')
             data={'owner_pid':os.getpid(),'owner_token':_process_token(os.getpid()),'job_ref':ref,'request':args,'state':'queued','stage':'queued','created_at':time.time(),
                   'expires_at':time.time()+self.ttl_seconds,'cache_hit':False}
@@ -369,7 +394,11 @@ class NetworkModels:
         total=sum(p.stat().st_size for p in files)
         for p in files:
             meta=self.root/(p.stem+'.artifact.json')
-            expired=not meta.exists() or json.loads(meta.read_text())['expires_at']<=time.time()
+            try:
+                expired = not meta.exists() or _manifest(meta, p.stem)['expires_at'] <= time.time()
+            except InvalidArtifact:
+                # A corrupt entry must not block publishing its replacement.
+                expired = True
             if expired or total+incoming>self.max_bytes:
                 total-=p.stat().st_size;p.unlink();meta.unlink(missing_ok=True)
 
@@ -388,24 +417,38 @@ class NetworkModels:
             from .model_job_progress import job_response
             return job_response(json.loads(path.read_text()))
 
-    def artifact(self,artifact_ref):
+    def _package(self, artifact_ref):
+        ref = self._ref(artifact_ref)
+        meta = self._located(ref, '.artifact.json')
+        archive = self._located(ref, '.zip')
+        if meta is None or archive is None:
+            raise ValueError('Unknown or evicted model artifact')
+        if meta.parent != archive.parent:
+            raise InvalidArtifact()
+        data = _manifest(meta, ref)
+        if data['expires_at'] <= time.time():
+            raise ValueError('Model artifact expired; rebuild the model')
+        if archive.stat().st_size != data['bytes']:
+            raise InvalidArtifact()
+        os.utime(archive, None)
+        return data, archive
+
+    def artifact(self, artifact_ref):
         with self.lock:
-            ref=self._ref(artifact_ref);meta=self._located(ref,'.artifact.json');archive=self._located(ref,'.zip')
-            if meta is None or archive is None:raise ValueError('Unknown or evicted model artifact')
-            data=json.loads(meta.read_text())
-            if data['expires_at']<=time.time():raise ValueError('Model artifact expired; rebuild the model')
-            archive.touch()
-            return data
+            return self._package(artifact_ref)[0]
 
     def read(self,artifact_ref,offset=0,length=196608):
         if type(offset) is not int or offset<0 or type(length) is not int or not 1<=length<=196608:
             raise ValueError('offset must be nonnegative; length must be 1..196608')
         with self.lock:
-            manifest=self.artifact(artifact_ref)
-            archive=self._located(self._ref(artifact_ref),'.zip')
-            if archive is None:raise ValueError('Unknown or evicted model artifact')
-            if offset>manifest['bytes']:raise ValueError('Offset exceeds artifact length')
-            with archive.open('rb') as file:file.seek(offset);chunk=file.read(length)
+            manifest, archive = self._package(artifact_ref)
+            if offset > manifest['bytes']:
+                raise ValueError('Offset exceeds artifact length')
+            with archive.open('rb') as file:
+                file.seek(offset)
+                chunk = file.read(length)
+            if len(chunk) != min(length, manifest['bytes'] - offset):
+                raise InvalidArtifact()
             return {'artifact_ref':artifact_ref,'offset':offset,'bytes':len(chunk),'total_bytes':manifest['bytes'],
                     'base64':base64.b64encode(chunk).decode(),'sha256':manifest['sha256'],
                     'next_offset':offset+len(chunk) if offset+len(chunk)<manifest['bytes'] else None}

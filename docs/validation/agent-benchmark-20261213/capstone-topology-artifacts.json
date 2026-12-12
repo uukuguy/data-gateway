@@ -1,0 +1,23 @@
+{
+  "scope": "synthetic_topology",
+  "language_model_called": false,
+  "old_chunks": 5,
+  "new_chunks": 5,
+  "old_job_resolved_after_reconnect": true,
+  "source_revision_changed": true,
+  "historical_bytes_resumed": true,
+  "archive_hashes_verified": 3,
+  "truncated_archive_rejected": true,
+  "rebuilt_from_zero": true,
+  "same_reference_after_rebuild": true,
+  "digest_changed_after_rebuild": true,
+  "denied_tools": [
+    "get_network_model_job",
+    "get_network_model_artifact",
+    "read_network_model_artifact"
+  ],
+  "denied_business_dispatches": 0,
+  "interrupted_transfer_published": false,
+  "capstone_input_receipts_verified": 2,
+  "power_flow_ready": false
+}

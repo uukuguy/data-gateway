@@ -19,21 +19,7 @@ class NetworkModelsTest(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.db = self.root/'source.sqlite'
         with sqlite3.connect(self.db) as c:
-            c.executescript('''
-            CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY,NAME TEXT,PARENT_ID TEXT);
-            INSERT INTO SG_CON_PWRGRID_B VALUES('0101990100','国家电网',NULL),('0101990101','华北电网','0101990100');
-            CREATE TABLE SG_CON_SUBSTATION_B(ID TEXT PRIMARY KEY,NAME TEXT,PG_ID TEXT);
-            INSERT INTO SG_CON_SUBSTATION_B VALUES('s1','站1','0101990101'),('s2','站2','0101990101');
-            CREATE TABLE SG_CON_PLANT_B(ID TEXT PRIMARY KEY,NAME TEXT,CONNECTIVE_PG_ID TEXT);
-            CREATE TABLE SG_DEV_ACLINE_B(ID TEXT PRIMARY KEY,NAME TEXT,START_ST_ID TEXT,END_ST_ID TEXT,VOLTAGE_TYPE INTEGER,LENGTH TEXT);
-            INSERT INTO SG_DEV_ACLINE_B VALUES('l','线路','s1','s2',1003,'12');
-            CREATE TABLE SG_DEV_ACLINEEND_B(ID TEXT PRIMARY KEY,NAME TEXT,LINE_ID TEXT,ST_ID TEXT);
-            INSERT INTO SG_DEV_ACLINEEND_B VALUES('e1','端1','l','s1'),('e2','端2','l','s2');
-            CREATE TABLE SG_CON_PWRGRID_R_TOPO(ID TEXT PRIMARY KEY,FIRST_NODE_ID TEXT,SECOND_NODE_ID TEXT);
-            INSERT INTO SG_CON_PWRGRID_R_TOPO VALUES('e1','n1',NULL),('e2','n2',NULL);
-            CREATE TABLE SG_CON_PWRGRID_P_NODE(ID TEXT PRIMARY KEY,TYPE TEXT);
-            INSERT INTO SG_CON_PWRGRID_P_NODE VALUES('n1','x'),('n2','x');
-            ''')
+            c.executescript((Path(__file__).parent/'fixtures/two_station_grid.sql').read_text())
         self.backend = DatabaseBackend(SQLiteDriver(self.db),source_id='fixture',schemas=['main'])
         self.rules = Path('config/business/model-selection.json').resolve()
         self.service = NetworkModels(self.backend, self.root/'models', self.rules, schema='main')
