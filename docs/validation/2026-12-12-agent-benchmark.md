@@ -261,3 +261,17 @@ PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m sc
 ```sh
 PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_alignment
 ```
+
+### 双来源任务逐次核对网关执行记录
+
+旧回执缺少逐次调用标识，无法按时间可靠补配。用 Capstone 772e0c65 的实际适配器和本机 SQLite 业务副本重新执行固定脚本，见[脱敏回执](agent-benchmark-20261212/capstone-execution.json)。未调用模型。核验范围为带任务上下文的九次串行业务调用，目录握手和契约加载不计入。
+
+- 回执指向 `tool.execute`，其父节点是网关请求。按任务、运行、调用、请求和父子节点标识依次核验 18 条请求事件和 18 条工具执行事件。以外层结束记录核对业务状态和拒绝原因。
+- 过期指标引用返回 `metric_revision_changed`，未记录读取。未指定来源返回 `ambiguous_data_source`，记录 8 个读取步骤。两条拒绝路径均无业务数据。随后按预设用例分别指定两个已发现的来源，各自的统计引用与原始序列一致。
+- 未出现相同工具和相同参数的重复调用。读取步骤按 `database.read`、`source.read` 成对计数，包含元数据访问，不能据此判断物理查询是否重复。原始序列和绕过缓存的统计请求用于独立核对。
+
+复验时仅在内存中关联标识和参数，输出汇总计数。缺失记录、额外调用、执行节点错配或拒绝原因不一致均会使验收失败。
+
+```sh
+PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_metrics --audit
+```

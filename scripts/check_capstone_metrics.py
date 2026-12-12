@@ -1,5 +1,6 @@
 """Compare local Capstone measurements with the SQLite business copy, emitting no samples."""
 
+import argparse
 import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -84,7 +85,7 @@ def verify_statistics(result, values):
         )
 
 
-async def evaluate():
+async def evaluate(*, audit=False):
     path = ROOT / "runtime/connections/local-integration.json"
     assert load(path)["url"] == "http://127.0.0.1:18001/mcp"
     original = binding()
@@ -94,9 +95,18 @@ async def evaluate():
     assert "progressive" in catalog
     assert catalog["instance"]["instance_id"] == "3db5bb96-2c27-4d97-8584-346bc4a18656"
     calls = []
+    if audit:
+        from uuid import uuid4
+        from capstone_agent.gateway_diagnostics import attempt_diagnostics
+        from scripts.agent_execution_audit import ExecutionAudit
+
+        execution = ExecutionAudit(attempt_diagnostics(uuid4().hex))
 
     async def call(tool, reject=None, **args):
-        reply = await client.call("data_gateway_" + tool, args, catalog)
+        if audit:
+            reply = await execution.call(client, tool, args, catalog)
+        else:
+            reply = await client.call("data_gateway_" + tool, args, catalog)
         packet = reply["structuredContent"]
         if reject:
             assert packet["status"] == "error" and not packet.get("data")
@@ -181,7 +191,7 @@ async def evaluate():
             assert p["metadata_semantics_verified"] is True
         assert result["provenance"]["data_ref"] == raw["data"]["data_ref"]
     assert len(refs) == 2 and binding() == original
-    return dict(
+    report = dict(
         scope="local_sqlite_copy",
         model_called=False,
         snapshot=original[2],
@@ -195,9 +205,27 @@ async def evaluate():
         energy_conversion_performed=False,
         calls=calls,
     )
+    if audit:
+        report["execution"] = execution.verify_file(
+            ROOT / "runtime/integration/service/diagnostics/calls.jsonl"
+        )
+        reads = report["execution"]["read_spans_by_call"]
+        for call_info, count in zip(calls, reads, strict=True):
+            if call_info["outcome"] == "metric_revision_changed":
+                assert count == 0
+        report["execution"]["verified_source_references"] = len(refs)
+    return report
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Enable assertions for acceptance")
-    print(json.dumps(asyncio.run(evaluate()), ensure_ascii=False, indent=2))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--audit", action="store_true")
+    print(
+        json.dumps(
+            asyncio.run(evaluate(audit=parser.parse_args().audit)),
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
