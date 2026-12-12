@@ -675,3 +675,28 @@ def test_review_preserves_distinct_discovery_and_all_gaps():
     assert second["data"] == dict(same_discovery_as_turn=1, next_action={"page": 2})
     assert second["gaps"] == [{"reason": "2"}]
     assert "candidates" in rows[1]["reply"]["data"]
+
+
+def test_series_log_distinguishes_attempted_reads_from_success(tmp_path):
+    from scripts.agent_benchmark_report import verify_series_log
+
+    path = tmp_path / "calls.jsonl"
+    events = [
+        dict(stage=stage, span_id=stage, event=event, status="failed")
+        for stage in ("platform.execution", "tool.execute")
+        for event in ("started", "finished")
+    ]
+
+    def write(rows):
+        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+    write(events)
+    verify_series_log(path, 1, 1)
+    with pytest.raises(ValueError, match="tool.execute"):
+        verify_series_log(path, 1, 0)
+    write(events[:-1])
+    with pytest.raises(ValueError, match="tool.execute"):
+        verify_series_log(path, 1, 1)
+    write(events + events)
+    with pytest.raises(ValueError, match="platform.execution"):
+        verify_series_log(path, 2, 2)

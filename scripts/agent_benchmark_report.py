@@ -38,8 +38,32 @@ def verify_parent(record, path, stage):
         raise ValueError("rejected review changed answer")
 
 
-def summarize(root, *, seed=None, parent=None):
+def verify_series_log(path, calls, reads):
+    events = [
+        json.loads(line) for line in path.read_text().splitlines() if line.strip()
+    ]
+    for stage, expected in (("platform.execution", calls), ("tool.execute", reads)):
+
+        def spans(event):
+            return [
+                r["span_id"]
+                for r in events
+                if r.get("stage") == stage and r.get("event") == event
+            ]
+
+        started, finished = spans("started"), spans("finished")
+        if (
+            len(started) != expected
+            or len(set(started)) != expected
+            or Counter(started) != Counter(finished)
+        ):
+            raise ValueError(f"diagnostic mismatch {path.parent.name} {stage}")
+
+
+def summarize(root, *, seed=None, parent=None, verify_logs=False):
     historical = seed is None
+    if historical and verify_logs:
+        raise ValueError("--verify-series-log requires --series-seed")
     gold = dictionary.suite() if historical else series.cases(seed)
     rows = []
     for key, reference in gold.items():
@@ -106,6 +130,13 @@ def summarize(root, *, seed=None, parent=None):
             and r["tool"] in (dictionary.SURFACE if historical else series.SURFACE)
             and isinstance(r["arguments"], dict)
         ]
+        if verify_logs:
+            verify_series_log(
+                (parent or root) / key / "calls.jsonl",
+                len(accepted),
+                record["source_calls"],
+            )
+            marks["series_log_verified"] = True
         rows.append(
             dict(
                 case=key,
@@ -155,6 +186,8 @@ def summarize(root, *, seed=None, parent=None):
         median_seconds=median(r["seconds"] for r in rows) if rows else None,
         failed=[r["case"] for r in rows if not r["passed"]],
     )
+    if verify_logs:
+        summary["verified_series_logs"] = len(rows)
     if any("reused_receipt_sha256" in r for r in rows):
         if not all("reused_receipt_sha256" in r for r in rows):
             raise ValueError("Mixed live and reused receipts")
@@ -200,8 +233,18 @@ def main():
     parser.add_argument(
         "--parent", type=Path, help="Original receipts for retained-trace verification"
     )
+    parser.add_argument(
+        "--verify-series-log",
+        action="store_true",
+        help="Match every dispatch and synthetic read to a complete diagnostic span",
+    )
     args = parser.parse_args()
-    report = summarize(args.root, seed=args.series_seed, parent=args.parent)
+    report = summarize(
+        args.root,
+        seed=args.series_seed,
+        parent=args.parent,
+        verify_logs=args.verify_series_log,
+    )
     if args.output:
         atomic_write_json(args.output, report, indent=2, trailing_newline=True)
     summary = report["summary"]
