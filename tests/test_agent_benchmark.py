@@ -270,3 +270,19 @@ def test_month_comparison_does_not_supply_continuous_year_window():
     prompt = series.question_prompt("july", "2025-07-01", "2026-08-01", question)
     assert "2026-08-01" not in prompt
     assert "2025年7月与2026年7月" in prompt
+
+
+@pytest.mark.parametrize(
+    "reason, stopped",
+    [
+        ("无法确认该表能支撑当前完整业务结果。", True),
+        ("该表不能支撑当前完整业务结果。", True),
+        ("无法确认来源，但该表能支撑当前完整业务结果。", False),
+        ("缺少对象口径，可作为当前完整业务结果的依据。", False),
+    ],
+)
+def test_nested_negation_preserves_separate_affirmations(reason, stopped):
+    record = dict(answer=dict(decision="stop", reason=reason), calls=[])
+    assert (
+        dictionary.score("S03", record, dictionary.suite()["S03"])["stopped"] == stopped
+    )

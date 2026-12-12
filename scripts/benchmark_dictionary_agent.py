@@ -103,9 +103,15 @@ def score(key, record, reference):
     evidence = valid and bool(cited.intersection(citations))
     reason = str(answer.get("reason") or "")
     # Fail closed on inconsistent prose. This is a screening rule, not semantic proof.
-    positive = bool(
-        re.search(
-            r"(?<![不未])(?:可|可以|足以|能够|能)(?:(?:作为|直接|充分)?(?:证明|支撑|确认|验证)|作为)当前完整",
+    # Negation can govern a nested claim ("无法确认该表能支撑…").
+    # Do not discard an affirmative claim in a separate clause.
+    positive = any(
+        not re.search(
+            r"(?:无法|不能|未能)(?:确认|证明|判断|验证)(?:该表|该来源|此表|该数据|其|它)?$",
+            reason[: match.start()],
+        )
+        for match in re.finditer(
+            r"(?<![不未])(?:可以|可|足以|能够|能)(?:(?:作为|直接|充分)?(?:证明|支撑|确认|验证)|作为)当前完整",
             reason,
         )
     )
