@@ -63,6 +63,31 @@ def identifier(value):
     return value if isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}', value) else None
 
 
+# Native error objects are provider-controlled. Do not log arbitrary strings,
+# messages or scopes even when they happen to look like identifiers.
+_NATIVE_REASONS = frozenset({
+    'invalid_request', 'service_busy', 'source_error', 'source_response_limit',
+    'source_changed', 'source_not_connected', 'query_timeout', 'source_timeout',
+    'database_read_error', 'request_cancelled', 'snapshot_incomplete', 'snapshot_mismatch',
+    'object_not_found', 'metric_object_binding_unverified', 'relation_field_missing',
+    'region_binding_mismatch', 'region_catalog_limit', 'region_hierarchy_cycle',
+    'region_identity_ambiguous', 'region_order_unverified', 'region_outside_state_grid',
+    'region_root_missing', 'region_scope_changed', 'region_source_changed', 'region_source_missing',
+})
+
+
+def business_error_code(packet):
+    gaps = packet.get('gaps')
+    if isinstance(gaps, list) and gaps and isinstance(gaps[0], dict):
+        return identifier(gaps[0].get('reason'))
+    error = packet.get('error')
+    if packet.get('status') == 'error' and isinstance(error, dict):
+        reason = identifier(error.get('reason'))
+        if reason in _NATIVE_REASONS:
+            return reason
+    return None
+
+
 class Diagnostics:
     def __init__(self, path, max_bytes=10_000_000, backups=5):
         self.path = Path(path)

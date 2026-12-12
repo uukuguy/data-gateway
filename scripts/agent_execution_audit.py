@@ -115,12 +115,16 @@ class ExecutionAudit:
         )
 
     def verify_file(self, path):
-        def events():
-            for file in (path.with_suffix(path.suffix + ".1"), path):
-                if file.exists():
-                    with file.open() as stream:
-                        for line in stream:
-                            if self.context["run_id"] in line:
-                                yield json.loads(line)
+        return self.verify(run_events(path, self.context["run_id"]))
 
-        return self.verify(events())
+
+def run_events(path, run_id):
+    """Read only this run from the current log and its immediate predecessor."""
+    for file in (path.with_suffix(path.suffix + ".1"), path):
+        if file.exists():
+            with file.open() as stream:
+                for line in stream:
+                    if run_id in line:
+                        row = json.loads(line)
+                        if row.get("run_id") == run_id:
+                            yield row

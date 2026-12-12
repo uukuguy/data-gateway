@@ -311,3 +311,20 @@ PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m sc
 ```sh
 PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_metrics --extend
 ```
+
+### 独立 MCP 的对象身份、查询预检和拒绝原因
+
+通过本机主网关调用电科院目录和结构化查询服务。两者使用同一份 SQLite 业务副本，服务实例不同。Capstone HTTP 适配器文件 SHA-256 前缀为 `c1616879a4b3`。用固定脚本驱动，未调用模型。脱敏输出仅保留工具数量、事件数量和验证结论。
+
+- 分别调用两个提供方的 `describe_service` 和 `describe_data_table`。用工作台已发布的完整工具名匹配适配器目录，核对提供方、上游原生工具名、实例和来源。目录 11 项、查询 5 项。
+- 名称检索只接受唯一、无后续页的候选。按返回的完整引用读取对象明细，再由两侧各自确认表和字段，预检后执行精确键查询。检查结果未被截断，唯一一行的标识和名称与目录及 SQLite 直查一致。这验证了同源访问的一致性，不能证明跨服务事务一致或数据来自独立来源。
+- 两个反例分别更改引用的来源和预检后的行数限制。二者都返回 `invalid_request`，无业务结果，且报告 `executed=false`。脚本分别核对原因和所属步骤。上游通信正常完成，工具执行和网关主请求均应记录业务错误。
+- 修复前，两个拒绝都只有错误状态，缺少原因码。网关现从原生 `error.reason` 读取已知原因码，不记录错误消息、参数或结果行。另有隔离测试验证派发前被拒绝的调查请求也留下成对的开始和结束事件，不会调用上游。
+
+复验命令使用现有本机接入配置，不修改上线状态。
+
+```sh
+PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_services
+```
+
+本机版本 `20261212-native-outcomes` 的[脱敏回执](agent-benchmark-20261212/capstone-services.json)记录了 10 次请求及 60 条匹配事件。每次请求的主调用、工具执行和上游调用各有一对开始与结束记录，两个拒绝的原因码均与上游一致。

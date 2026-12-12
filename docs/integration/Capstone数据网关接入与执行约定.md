@@ -10,6 +10,15 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 目录定义、已配置路由、已发布工具、源连通、窗口有记录、口径已确认是不同事实。live_data_verified=false若来自发现，仅表示本次发现没有验证取数。不能据两条专用路由限定整个报告年份，也不能由表年份推断真实覆盖。
 
+### 独立目录和结构化查询 MCP 的交叉核对
+
+在主网关使用当前授权目录中的完整工具标识。本机提供方为 `epri-catalog` 与 `epri-query`。两个服务都提供 `describe_service` 和 `describe_data_table`，应分别调用各自命名空间下的工具。先确认两项服务身份不同、来源符合预期。每次响应都要复核 `provenance.source_instance` 和 `service_instance`。共享同一业务副本只能验证两种访问方式是否一致，不构成独立来源佐证，也不保证共享事务快照。
+
+1. 目录侧按名称查找，核对分页与同名候选。保留完整 `object_ref`，按该引用读取明细，从 `source_evidence` 取得表与键。来源不匹配时停止，不自行更换来源字段。
+2. 在两侧分别核对表和所需列。目录可见性不能代替查询授权。结构化查询侧先预检，确认数据查询尚未执行，核对执行条件及扫描风险。
+3. 用同一请求和 `expected_query_ref` 执行。请求或来源变更后重新预检。检查 `query_executed`、`whole_result_returned`、`truncated`、行数及对象键值，避免把截断结果当作唯一命中。
+4. 原生服务保留自身的响应结构。即使 MCP 的 `isError` 为假，也要检查 `structuredContent.status` 和 `error.reason`。两个不同的输入错误可能都返回 `invalid_request`，具体原因需结合调用步骤判断。核查日志时用客户端传入的 `client_call_id`、运行标识和调用顺序关联主请求、工具执行与上游调用。上游传输成功不代表业务查询成功。
+
 ## 2. 发现、契约与缓存
 
 任务选中此服务后再initialize。支持渐进发现v1时，使用握手声明的轻量分页目录定位工具，按需取得精确input_schema/output_schema和usage；不拼接工具公开名称。已有同版本缓存则复用，避免SDK隐式tools/list；参考客户端用公开send_request并保留Schema校验。

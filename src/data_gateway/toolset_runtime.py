@@ -189,7 +189,7 @@ async def invoke(handler, arguments):
 
 def record_business_status(observation, response):
     """Copy the returned packet status onto the open tool.execute span."""
-    from .diagnostics import identifier
+    from .diagnostics import business_error_code, identifier
     value = response_value(response)
     if not isinstance(value, dict):
         return
@@ -202,11 +202,9 @@ def record_business_status(observation, response):
             observation['job_id'] = job_id
         if type(data.get('cache_hit')) is bool:
             observation['cache_hit'] = data['cache_hit']
-    gaps = value.get('gaps')
-    if isinstance(gaps, list) and gaps and isinstance(gaps[0], dict):
-        code = identifier(gaps[0].get('reason'))
-        if code:
-            observation['error_code'] = code
+    code = business_error_code(value)
+    if code:
+        observation['error_code'] = code
 
 
 def response_value(response):

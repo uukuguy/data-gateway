@@ -1,0 +1,18 @@
+{
+  "scope": "local_sqlite_copy",
+  "model_called": false,
+  "tools": {
+    "epri-catalog": 11,
+    "epri-query": 5
+  },
+  "execution": {
+    "matched_calls": 10,
+    "matched_events": 60,
+    "business_rejections": 2
+  },
+  "shared_transaction_verified": false,
+  "object_identity_verified": true,
+  "source_mismatch_rejected": true,
+  "changed_request_rejected": true,
+  "rows_verified": 1
+}

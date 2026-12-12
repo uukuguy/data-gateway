@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 import time
 from mcp.server.fastmcp import FastMCP
-from .diagnostics import Diagnostics
+from .diagnostics import Diagnostics, business_error_code
 
 
 class DiagnosticFastMCP(FastMCP):
@@ -37,8 +37,12 @@ class DiagnosticFastMCP(FastMCP):
             packet = error_packet(code)
             if receipt is not None:
                 packet["receipt"] = receipt
-            return CallToolResult(isError=True, structuredContent=packet,
+            response = CallToolResult(isError=True, structuredContent=packet,
                                   content=[TextContent(type="text", text=json.dumps(packet))])
+
+            elapsed = round((time.monotonic() - started) * 1000, 3)
+            self.diagnostics.finish(trace, 'error', elapsed, error_code=code)
+            return response
 
         with self.diagnostics.call(name, metadata) as trace:
             binding = None
@@ -88,10 +92,7 @@ class DiagnosticFastMCP(FastMCP):
             if isinstance(structured, dict):
                 if structured.get('status') in {'ok','partial','unavailable','error'} and status != 'error':
                     status = structured['status']
-                from .diagnostics import identifier
-                gaps = structured.get('gaps')
-                if isinstance(gaps, list) and gaps and isinstance(gaps[0], dict):
-                    error_code = identifier(gaps[0].get('reason'))
+                error_code = business_error_code(structured)
             elapsed = round((time.monotonic()-started)*1000, 3)
             self.diagnostics.finish(trace, status, elapsed, error_code=error_code)
             if binding is not None:

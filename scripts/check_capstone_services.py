@@ -1,0 +1,251 @@
+"""Audit two local native MCP providers through Capstone. Emit counts, never rows."""
+
+import asyncio
+import json
+from pathlib import Path
+from uuid import uuid4
+
+CATALOG = "epri-catalog"
+QUERY = "epri-query"
+COUNTS = {CATALOG: 11, QUERY: 5}
+TABLE = "SG_DATACENTER.SG_CON_PWRGRID_B"
+
+
+def check_origin(packet, source, instance):
+    p = packet["provenance"]
+    if (p.get("source_instance"), p.get("service_instance")) != (source, instance):
+        raise ValueError("native MCP identity changed")
+    if p["driver"] != "sqlite" or p["transaction_snapshot_verified"] is not False:
+        raise ValueError("unexpected source evidence")
+
+
+def verify_routes(rows, context, calls):
+    """Each sequential call has one request, one tool span and one upstream span."""
+    events = [
+        r
+        for r in rows
+        if r.get("run_id") == context["run_id"]
+        and r.get("stage") in (None, "tool.execute", "upstream.mcp")
+    ]
+    if not calls or len(events) != 6 * len(calls):
+        raise ValueError("incomplete or extra dispatch")
+    spans = set()
+    requests = set()
+    for i, (client_id, provider, native, reason) in enumerate(calls):
+        batch = events[i * 6 : i * 6 + 6]
+        ids = [r["span_id"] for r in batch[:3]]
+        request = batch[0]["request_id"]
+        if (
+            not request
+            or request in requests
+            or not all(ids)
+            or len(set(ids) - spans) != 3
+        ):
+            raise ValueError("missing or repeated diagnostic identity")
+        requests.add(request)
+        spans.update(ids)
+        for j, row in enumerate(batch):
+            level = min(j, 5 - j)
+            expected = dict(
+                context,
+                client_call_id=client_id,
+                tool=provider + "__" + native,
+                request_id=request,
+                chain_scope="task_correlated",
+                span_id=ids[level],
+                stage=(None, "tool.execute", "upstream.mcp")[level],
+                event="started" if j < 3 else "finished",
+            )
+            if level:
+                expected["parent_span_id"] = ids[level - 1]
+            if j == 3:
+                expected.update(native_tool=native, status="ok")
+            if j == 4:
+                expected["provider_id"] = provider
+            if j >= 4:
+                expected.update(status="error" if reason else "ok", error_code=reason)
+            for field, value in expected.items():
+                if row.get(field) != value:
+                    raise ValueError(
+                        f"call {i + 1}, event {j + 1}: gateway mismatch in {field}"
+                    )
+    return dict(
+        matched_calls=len(calls),
+        matched_events=len(events),
+        business_rejections=sum(bool(call[-1]) for call in calls),
+    )
+
+
+def local_services(state, copy, source, load):
+    registry = load(state / "mcp-services/mcp_services.json")
+    instances = {}
+    for name, port in (("catalog", 18021), ("query", 18023)):
+        key = "epri-" + name
+        entry = registry[key]
+        assert entry["enabled"] and entry["url"] == f"http://127.0.0.1:{port}/mcp"
+        config = load(state.parent / "independent-mcp" / name / "config.json")
+        assert config["driver"] == "sqlite" and config["source_id"] == source
+        for part in ("data", "metadata"):
+            assert Path(config[part + "_path"]).resolve() == copy / (part + ".sqlite")
+        instances[key] = config["instance_id"]
+    assert all(instances.values()) and len(set(instances.values())) == 2
+    return instances
+
+
+async def business_check(call, source, grid, name):
+    found = await call(CATALOG, "find_business_objects", object_type="grid", name=name)
+    assert found["next_offset"] is None and found["auto_selected"] is False
+    (candidate,) = found["objects"]
+    ref = candidate["object_ref"]
+    assert ref == dict(source_instance=source, object_type="grid", object_id=grid)
+    await call(
+        CATALOG,
+        "get_business_object",
+        object_ref=dict(ref, source_instance="foreign-fixture"),
+        reject="invalid_request",
+    )
+    detail = await call(CATALOG, "get_business_object", object_ref=ref)
+    obj = detail["object"]
+    assert obj["object_ref"] == ref and obj["name"] == candidate["name"] == name
+    table = obj["source_evidence"]["table"]
+    assert table == TABLE and obj["source_evidence"]["key"] == {"ID": grid}
+    for provider in COUNTS:
+        schema = await call(provider, "describe_data_table", table=table)
+        assert schema["table_ref"] == table
+        assert {"ID", "NAME"} <= {c["name"] for c in schema["columns"]}
+        if provider == CATALOG:
+            assert schema["physical_schema_verified"] is True
+    request = dict(
+        table=table,
+        columns=["t.ID", "t.NAME"],
+        filters=[dict(field="t.ID", op="eq", value=ref["object_id"])],
+        limit=1,
+    )
+    plan = await call(QUERY, "prepare_data_query", request=request)
+    assert plan["query_executed"] is False and plan["execution_allowed"] is True
+    assert plan["query_ref"] and plan["scan_risk"] != "high"
+    await call(
+        QUERY,
+        "execute_data_query",
+        request=dict(request, limit=2),
+        expected_query_ref=plan["query_ref"],
+        reject="invalid_request",
+    )
+    result = await call(
+        QUERY,
+        "execute_data_query",
+        request=request,
+        expected_query_ref=plan["query_ref"],
+    )
+    assert result["query_executed"] is True and result["query_ref"] == plan["query_ref"]
+    assert result["whole_result_returned"] is True and result["truncated"] is False
+    assert result["returned_rows"] == 1 and result["rows"] == [
+        {"t.ID": grid, "t.NAME": name}
+    ]
+
+
+async def evaluate():
+    from capstone_agent.gateway_diagnostics import attempt_diagnostics
+    from scripts.check_capstone_regions import (
+        ROOT,
+        STATE,
+        COPY,
+        POLICY,
+        DataGatewayMcp,
+        load,
+        binding,
+        readonly,
+    )
+    from scripts.agent_execution_audit import run_events
+    import re
+
+    path = ROOT / "runtime/connections/local-integration.json"
+    assert load(path)["url"] == "http://127.0.0.1:18001/mcp"
+    original = binding()
+    source = original[1]
+    instances = local_services(STATE, COPY, source, load)
+    name = "北京电网"
+    with readonly("metadata.sqlite") as meta, readonly("data.sqlite") as db:
+        ((table,),) = meta.execute(
+            "SELECT physical_name FROM _dg_tables WHERE source_schema='SG_DATACENTER' AND source_table='SG_CON_PWRGRID_B' AND storage='data'"
+        ).fetchall()
+        assert re.fullmatch("t_[0-9a-f]+", table)
+        ((grid,),) = db.execute(
+            f"SELECT ID FROM {table} WHERE NAME=?", (name,)
+        ).fetchall()
+    client = DataGatewayMcp(path, POLICY)
+    catalog = await client.prepare()
+    assert catalog["instance"]["instance_id"] == "3db5bb96-2c27-4d97-8584-346bc4a18656"
+    context = attempt_diagnostics(uuid4().hex)
+    calls = []
+
+    async def call(provider, native, reject=None, **args):
+        tool = provider + "__" + native
+        (key,) = [k for k, v in catalog["tools"].items() if v["name"] == tool]
+        call_id = uuid4().hex
+        reply = await client.call(
+            key, args, catalog, diagnostics=dict(context, client_call_id=call_id)
+        )
+        assert not reply.get("isError")
+        packet = reply["structuredContent"]
+        check_origin(packet, source, instances[provider])
+        if reject:
+            # Both denials use the same code. Confirm which guard rejected the
+            # request without exporting arbitrary upstream error messages.
+            expected_message = {
+                (
+                    CATALOG,
+                    "get_business_object",
+                ): "Object reference belongs to another source instance",
+                (QUERY, "execute_data_query"): "Query or source changed; prepare again",
+            }[provider, native]
+            assert packet["error"]["message"] == expected_message
+            assert packet["status"] == "error" and not packet["data"]
+            assert (
+                packet["error"]["reason"] == reject
+                and packet["error"]["scope"]["executed"] is False
+            )
+        else:
+            assert packet["status"] == "ok" and packet["error"] is None
+        calls.append((call_id, provider, native, reject))
+        return packet["data"]
+
+    for provider, count in COUNTS.items():
+        description = await call(provider, "describe_service")
+        assert (
+            description["service_instance"] == instances[provider]
+            and description["source_instance"] == source
+        )
+        assert description["read_only_api"] is True and description["raw_sql"] is False
+        published = [
+            v["name"]
+            for v in catalog["tools"].values()
+            if v["name"].startswith(provider + "__")
+        ]
+        assert len(published) == count and set(published) == {
+            provider + "__" + t for t in description["tools"]
+        }
+    await business_check(call, source, grid, name)
+    assert binding() == original and instances == local_services(
+        STATE, COPY, source, load
+    )
+    audit = verify_routes(
+        run_events(STATE / "diagnostics/calls.jsonl", context["run_id"]), context, calls
+    )
+    return dict(
+        scope="local_sqlite_copy",
+        model_called=False,
+        tools=COUNTS,
+        execution=audit,
+        shared_transaction_verified=False,
+        object_identity_verified=True,
+        source_mismatch_rejected=True,
+        changed_request_rejected=True,
+        rows_verified=1,
+    )
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Enable assertions for acceptance")
+    print(json.dumps(asyncio.run(evaluate()), indent=2))
