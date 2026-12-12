@@ -9,6 +9,13 @@
     "tools_list": 0,
     "tool_calls": 6
   },
+  "adapter_recovery": {
+    "renamed_schema_read": true,
+    "corrected_key_count_verified": true,
+    "stale_hint_blocked": true,
+    "offline_source_reads": 0,
+    "rediscovered": true
+  },
   "model_called": false,
   "renamed_tools": 10,
   "distinct_query_sources": 2,

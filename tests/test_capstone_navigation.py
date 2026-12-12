@@ -247,3 +247,87 @@ def test_roles_do_not_replace_contract_and_effect_checks(change, expected):
         contracts["key-source-4"]["annotations"]["readOnlyHint"] = False
     client = SimpleNamespace(exact_contracts=AsyncMock(return_value=contracts))
     assert asyncio.run(query_route(client, dict(tools=tools)))[0] == expected
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "ok",
+        "other_provider",
+        "wrong_role",
+        "missing_hint",
+        "unknown_origin",
+        "wrong_service",
+        "extra_guard",
+        "wrong_table",
+        "injected_parameter",
+        "executed",
+        "transport",
+        "unpublished",
+    ],
+)
+def test_recovery_only_uses_verified_route_and_original_arguments(change):
+    from scripts.capstone_role_routes import table_recovery_call
+    from scripts.check_capstone_catalog import fingerprint
+
+    tools = chain("selected")
+    route = list(tools)
+    tools.update(chain("other"))
+    catalog = {"tools": tools}
+    hint = {"name": "selected-2", "operation_role": "table-description/1"}
+    guards = dict(
+        expected_data_environment="synthetic",
+        expected_source_sha256=fingerprint("db"),
+        expected_service_sha256=fingerprint("first"),
+        expected_source_revision="pin",
+    )
+    origin = dict(
+        source_instance="db", service_instance="first", data_environment="synthetic"
+    )
+    action = dict(tool="native_name", arguments={"table": "main.detail"})
+    scope = dict(executed=False, next_action=action)
+    reply = dict(
+        _meta={"data-gateway/recovery-tool": hint},
+        structuredContent=dict(
+            status="error",
+            data={},
+            provenance=origin,
+            error=dict(reason="invalid_request", scope=scope),
+        ),
+    )
+    if change == "other_provider":
+        hint["name"] = "other-2"
+    elif change == "wrong_role":
+        hint["operation_role"] = "query-execution/1"
+    elif change == "missing_hint":
+        del reply["_meta"]
+    elif change == "unknown_origin":
+        origin["data_environment"] = guards["expected_data_environment"] = "unknown"
+    elif change == "wrong_service":
+        origin["service_instance"] = "second"
+    elif change == "extra_guard":
+        guards["request"] = {}
+    elif change == "wrong_table":
+        action["arguments"]["table"] = "main.foreign"
+    elif change == "injected_parameter":
+        action["arguments"]["expected_source_revision"] = "replacement"
+    elif change == "executed":
+        scope["executed"] = True
+    elif change == "transport":
+        reply["isError"] = True
+    elif change == "unpublished":
+        del tools[route[2]]
+    result = table_recovery_call(
+        catalog, route, reply, table="main.detail", guards=guards
+    )
+    if change == "ok":
+        assert result == (route[2], dict(table="main.detail", **guards))
+    else:
+        assert result is None
+
+
+@pytest.mark.parametrize("keys", [[], ["a", "b"]])
+def test_recovery_does_not_pick_an_arbitrary_key(keys):
+    from scripts.check_capstone_navigation import key_count_request
+
+    assert key_count_request(dict(table_ref="main.detail", primary_key=keys)) is None

@@ -17,7 +17,7 @@ from data_gateway.server import create_server
 from data_gateway.service import Gateway
 from data_gateway.toolset_import import discover, draft
 from scripts.check_capstone_months import serve
-from scripts.capstone_role_routes import QUERY_ROLES, query_route
+from scripts.capstone_role_routes import QUERY_ROLES, query_route, table_recovery_call
 from scripts.check_capstone_catalog import fingerprint
 from scripts.check_capstone_sources import (
     check_sources,
@@ -26,6 +26,22 @@ from scripts.check_capstone_sources import (
     policy_mismatch,
     select_target,
 )
+
+
+def key_count_request(schema):
+    if len(schema["primary_key"]) != 1:
+        return None
+    return dict(
+        table=schema["table_ref"],
+        aggregates=[
+            {
+                "op": "count_distinct",
+                "field": "t." + schema["primary_key"][0],
+                "as": "n",
+            }
+        ],
+        limit=1,
+    )
 
 
 async def count_keys(
@@ -102,19 +118,9 @@ async def count_keys(
         assert table["readable"]
         schema = await call(describe, table=table["table_ref"])
         assert schema["table_ref"] == table["table_ref"] and schema["readable"]
-        if len(schema["primary_key"]) != 1:
+        request = key_count_request(schema)
+        if request is None:
             return "no_single_key", None
-        request = dict(
-            table=schema["table_ref"],
-            aggregates=[
-                {
-                    "op": "count_distinct",
-                    "field": "t." + schema["primary_key"][0],
-                    "as": "n",
-                }
-            ],
-            limit=1,
-        )
         plan = await call(prepare, request=request)
         assert (
             plan["execution_allowed"]
@@ -245,9 +251,106 @@ async def verify_reference(url, token, provider, source_digest, change_source):
         )
 
 
+async def verify_adapter_recovery(
+    client, http, provider, source_digest, reads, sessions, total
+):
+    """Verify corrected execution, then prevent reuse of the hint after withdrawal."""
+    from capstone_agent.data_gateway_mcp import GatewayError
+
+    catalog = await client.prepare()
+    status, route = await query_route(client, catalog, provider)
+    assert status == "ok"
+    description, search, describe, prepare, execute = route
+    info = await client.call(description, {}, catalog)
+    source, service, environment = identity(info)
+    assert fingerprint(source) == source_digest and environment == "synthetic"
+    constraints = info["structuredContent"]["data"]["read_constraints"]
+
+    async def read(key, args):
+        reply = await client.call(key, args, catalog)
+        packet = reply["structuredContent"]
+        assert not reply.get("isError") and packet["status"] == "ok"
+        origin = packet["provenance"]
+        assert (
+            origin["source_instance"],
+            origin["service_instance"],
+            origin["data_environment"],
+        ) == (source, service, environment)
+        data = packet["data"]
+        if "expected_source_revision" in args:
+            assert data["source_revision"] == args["expected_source_revision"]
+        return data
+
+    page = await read(search, dict(limit=2, **constraints))
+    (item,) = page["tables"]
+    assert item["readable"] and page["next_offset"] is None
+    table = item["table_ref"]
+    guards = dict(expected_source_revision=page["source_revision"], **constraints)
+    old_request = key_count_request(dict(table_ref=table, primary_key=["REMOVED"]))
+    invalid = dict(request=old_request, **guards)
+    refusal = await client.call(prepare, invalid, catalog)
+    planned = table_recovery_call(catalog, route, refusal, table=table, guards=guards)
+    assert planned == (describe, dict(table=table, **guards)), refusal.get("_meta")
+    key, arguments = planned
+    before = len(reads)
+    data = await read(key, arguments)
+    assert data["table_ref"] == table and data["readable"]
+    assert len(reads) == before + 1 and reads[-1] == source and sessions
+    corrected = key_count_request(data)
+    assert corrected is not None and corrected != old_request
+    plan = await read(prepare, dict(request=corrected, **guards))
+    assert (
+        plan["execution_allowed"] and not plan["query_executed"] and plan["query_ref"]
+    )
+    result = await read(
+        execute, dict(request=corrected, expected_query_ref=plan["query_ref"], **guards)
+    )
+    assert result["query_executed"] and result["query_ref"] == plan["query_ref"]
+    assert result["whole_result_returned"] and not result["truncated"]
+    assert result["rows"] == [{"n": total}]
+    published = catalog["tools"][key]["name"]
+
+    async def activate(enabled):
+        response = await http.post(
+            "/admin/toolsets",
+            json=dict(action="set_activation", tool_name=published, enabled=enabled),
+        )
+        response.raise_for_status()
+
+    await activate(False)
+    try:
+        before = len(reads)
+        opened = len(sessions)
+        with pytest.raises(GatewayError, match="gateway_publication_changed"):
+            await client.call(key, arguments, catalog)
+        restricted = await client.prepare()
+        assert (
+            table_recovery_call(restricted, route, refusal, table=table, guards=guards)
+            is None
+        )
+        assert not any(
+            tool["name"] == published for tool in restricted["tools"].values()
+        )
+        assert len(reads) == before and len(sessions) == opened
+    finally:
+        await activate(True)
+    restored = await client.prepare()
+    status, new_route = await query_route(client, restored, provider)
+    assert status == "ok" and restored["tools"][new_route[2]]["name"] == published
+    return dict(
+        renamed_schema_read=True,
+        corrected_key_count_verified=True,
+        stale_hint_blocked=True,
+        offline_source_reads=0,
+        rediscovered=True,
+    )
+
+
 async def run(root, patch):
     from capstone_agent import data_gateway_mcp as adapter
     from epri_query.server import create_app
+    from epri_query.database.backend import DatabaseBackend
+    from epri_query.database.drivers import SQLiteDriver
     from epri_query.database.exploration import Exploration
 
     token, upstream, manager = (token_hex(24) for _ in range(3))
@@ -271,6 +374,22 @@ async def run(root, patch):
         return original(*args, **kwargs)
 
     patch.setattr(Exploration, "query", counted)
+    reads = []
+    describe_table = DatabaseBackend.describe_table
+
+    def observed_read(backend, *args, **kwargs):
+        reads.append(backend.source_id)
+        return describe_table(backend, *args, **kwargs)
+
+    patch.setattr(DatabaseBackend, "describe_table", observed_read)
+    sessions = []
+    original_session = SQLiteDriver.session
+
+    def observed_session(driver, *args, **kwargs):
+        sessions.append(driver.data_path)
+        return original_session(driver, *args, **kwargs)
+
+    patch.setattr(SQLiteDriver, "session", observed_session)
     async with AsyncExitStack() as stack:
         registrations = []
         targets = []
@@ -422,6 +541,17 @@ async def run(root, patch):
                         ) == ("ok", total)
                         assert count == 3 and business_calls[8:] == business_calls[:4]
 
+                initial_counts = count
+                recovery = await verify_adapter_recovery(
+                    connect("recovery.json", token),
+                    http,
+                    providers[0],
+                    targets[0][0],
+                    reads,
+                    sessions,
+                    total,
+                )
+
             def change_source():
                 with closing(sqlite3.connect(db)) as writer, writer:
                     writer.execute(f"INSERT INTO {table} VALUES (?)", (total,))
@@ -429,10 +559,11 @@ async def run(root, patch):
             reference = await verify_reference(
                 endpoint + "/mcp", token, providers[0], targets[0][0], change_source
             )
-            assert count == 3
+            assert count == initial_counts + 1
     return dict(
         scope="synthetic_randomized_navigation",
         reference_client=reference,
+        adapter_recovery=recovery,
         model_called=False,
         renamed_tools=len(published_names),
         distinct_query_sources=baseline["distinct_source_ids"],
@@ -440,7 +571,7 @@ async def run(root, patch):
         changed_identity_stop=True,
         business_calls=len(business_calls),
         stale_catalog_stop=True,
-        matched_counts=count,
+        matched_counts=initial_counts,
         environment_stop=True,
         verified_read_constraints=True,
         missing_execution_stop=True,
