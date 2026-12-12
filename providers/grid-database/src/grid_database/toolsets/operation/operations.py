@@ -12,12 +12,16 @@ class Operations:
             if failure is not None:return failure
             if held.database is None or self.cache.path is None:
                 return result('unavailable',gaps=[gap('coverage_index_not_configured','Persistent cache_path is required')])
-            from grid_database.domain.coverage_index import CoverageIndex, source_revision
+            from grid_database.domain.coverage_index import CoverageIndex, check_source_revision, source_revision
             from grid_database.database.source_access import DatabaseSourceAccess
             index = CoverageIndex(self.cache.path.with_name(self.cache.path.stem+'.coverage.sqlite'))
-            return DatabaseSourceAccess(held.database).response('coverage_index',index.list,
-                revision=source_revision(self),metric=metric_ref,limit=limit,offset=offset,
-                expected_index_ref=expected_index_ref)
+            def read_page():
+                revision = source_revision(self)
+                page = index.list(revision, metric=metric_ref, limit=limit, offset=offset,
+                                  expected_index_ref=expected_index_ref)
+                check_source_revision(self, revision)
+                return page
+            return DatabaseSourceAccess(held.database).response('coverage_index', read_page)
 
 
     def align_object_metrics(self, queries, start_time, end_time, bin_seconds):
@@ -37,7 +41,11 @@ class Operations:
             if held.database is None:
                 return result('unavailable', gaps=[gap('source_not_connected','Database is not configured')])
             from grid_database.domain.coverage_report import CoverageReport
-            data = CoverageReport(self).query(queries, start_time, end_time, cache_mode)
+            try:
+                data = CoverageReport(self).query(queries, start_time, end_time, cache_mode)
+            except SourceError as exc:
+                status = 'unavailable' if exc.reason in {'source_not_connected', 'binding_unavailable'} else 'error'
+                return result(status, gaps=[gap(exc.reason, str(exc), **exc.scope)], provenance=held.database.provenance())
             partial = not data['all_windows_queried'] or any(x['result']['status'] != 'ok' for x in data['items'])
             return result('partial' if partial else 'ok', data, provenance=held.database.provenance(),
                           gaps=[gap('coverage_items_incomplete','Inspect per-window results')] if partial else [])

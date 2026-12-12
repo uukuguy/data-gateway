@@ -6,7 +6,8 @@ import time
 import sqlite3
 from zoneinfo import ZoneInfo
 from data_gateway.contracts import validate_window, result, gap
-from grid_database.domain.coverage_index import CoverageIndex, assess_window, source_revision
+from data_gateway.source_errors import SourceError
+from grid_database.domain.coverage_index import CoverageIndex, assess_window, check_source_revision, source_revision
 
 
 def incomplete_windows(items):
@@ -56,13 +57,21 @@ class CoverageReport:
             raise ValueError('At most 64 metric-day windows; split the request')
         gateway=self.gateway;cache=gateway.cache;items=[];deadline=time.monotonic()+60
         revision = source_revision(gateway)
+        # Defer publication until the entire scan has passed its revision guard.
+        # Pending observations share the existing bounded response objects.
+        pending = []
+        reusable = {}
         for index,q in enumerate(queries):
             for left,right in windows:
                 identity={'format':'daily-coverage-v3','revision':revision,**q,'start':left,'end':right}
                 key=hashlib.sha256(json.dumps(identity,sort_keys=True,default=str).encode()).hexdigest()
                 hit=False;age=None;cached=None
                 if cache_mode=='use':
-                    with cache.lock:cached=cache._read(key,1000,50_000_000)
+                    if key in reusable:
+                        value, observed = reusable[key]
+                        cached = value, cache.effective_now() - observed, 300
+                    else:
+                        with cache.lock:cached=cache._read(key,1000,50_000_000)
                 if cached:
                     response,age,_=cached;hit=True
                 elif time.monotonic()>deadline:
@@ -72,19 +81,37 @@ class CoverageReport:
                         response=gateway.discover_metric_sources(metric_ref=q['metric_ref'],start_time=left,end_time=right)
                     except ValueError:
                         response=result('error',gaps=[gap('invalid_metric_reference','Rediscover the object metric reference')])
-                    if cache_mode!='bypass' and response['status'] in {'ok','partial'}:
-                        with cache.lock:cache._store(key,response,300,1000,50_000_000)
-                indexed=False
-                if cache.path is not None and response['status'] in {'ok','partial'} and not hit:
-                    try:
-                        indexed=CoverageIndex(cache.path.with_name(cache.path.stem+'.coverage.sqlite')).put(
-                            revision,q['metric_ref'],left,right,response)
-                    except (OSError, sqlite3.Error):
-                        indexed=False
-                items.append({'index_written':indexed,'query_index':index,'metric_ref':q['metric_ref'],'start_time':left,'end_time':right,
-                              'cache_hit':hit,'cache_age_seconds':age,'assessment':assess_window(response),'result':response})
+                # A nested read may have detected a transient change even if
+                # the original binding has already been restored.
+                if any(g.get('reason') == 'source_changed' for g in response.get('gaps') or []):
+                    raise SourceError('source_changed', 'Coverage read changed source. Rediscover metrics and restart the entire request.')
+                check_source_revision(gateway, revision)
+                item = {'index_written':False,'query_index':index,'metric_ref':q['metric_ref'],
+                        'start_time':left,'end_time':right,'cache_hit':hit,'cache_age_seconds':age,
+                        'assessment':assess_window(response),'result':response}
+                items.append(item)
+                if not hit and response['status'] in {'ok','partial'}:
+                    observed = cache.effective_now()
+                    pending.append((key, item, observed))
+                    if cache_mode == 'use':
+                        reusable[key] = response, observed
+
+        for key, item, observed in pending:
+            if cache_mode != 'bypass':
+                with cache.lock:
+                    remaining = 300 - (cache.effective_now() - observed)
+                    if remaining > 0:
+                        cache._store(key, item['result'], remaining, 1000, 50_000_000)
+            if cache.path is not None:
+                try:
+                    item['index_written'] = CoverageIndex(cache.path.with_name(cache.path.stem+'.coverage.sqlite')).put(
+                        revision, item['metric_ref'], item['start_time'], item['end_time'], item['result'],
+                        observed_at=observed)
+                except (OSError, sqlite3.Error):
+                    item['index_written'] = False
+        check_source_revision(gateway, revision)
         incomplete = incomplete_windows(items)
-        return {'items':items,'cache_storage':cache.storage,'cache_ttl_seconds':300,
+        return {'items':items,'source_revision':revision,'cache_storage':cache.storage,'cache_ttl_seconds':300,
                 'all_windows_queried':not incomplete, 'incomplete_windows':incomplete,
                 'whole_database_indexed':False,'sources_merged':False,
                 'limitations':['Daily boundaries use Asia/Shanghai; edge days may be partial windows',

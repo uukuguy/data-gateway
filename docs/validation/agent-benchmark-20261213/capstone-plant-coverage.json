@@ -147,6 +147,7 @@
     "database_and_object_series_quality_verified": true,
     "generator_coverage_verified": false
   },
+  "coverage_revision_checks": 32,
   "plant_gateway_calls": 147,
   "inventory_calls": 14
 }

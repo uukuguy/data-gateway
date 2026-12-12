@@ -123,6 +123,9 @@ def verify_sections(name, entry, sections):
             "all_windows_queried" if daily else "live_data_revalidated=false"
         ) in rules["freshness"]
         assert "assessment.sample_status" in constraints[0]
+        assert "source_changed" in rules["source_revision"]
+        assert "data.source_revision" in rules["source_revision"]
+        assert any("source_changed" in constraint for constraint in constraints)
         if daily:
             recovery = rules["incomplete_windows"]
             assert "query_index" in recovery["scope"]
@@ -184,6 +187,7 @@ async def main():
         series_rules_match=True,
         report_and_index_rules_match=True,
         report_recovery_actions_verified=True,
+        source_change_restart_verified=True,
     )
 
 

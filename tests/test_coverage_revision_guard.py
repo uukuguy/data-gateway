@@ -1,0 +1,247 @@
+"""Commit on a second connection while a real two-day report is in flight."""
+
+from contextlib import closing
+import json
+import sqlite3
+
+import pytest
+
+from data_gateway.service import Gateway
+from grid_database.domain.coverage_index import CoverageIndex, source_revision
+from grid_database.domain.object_metrics import ObjectMetrics
+
+START = "2025-01-01T23:00:00+08:00"
+MID = "2025-01-02T00:00:00+08:00"
+END = "2025-01-02T01:00:00+08:00"
+
+
+@pytest.fixture
+def source(tmp_path, monkeypatch):
+    path = tmp_path / "source.sqlite"
+    with closing(sqlite3.connect(path, isolation_level=None)) as db:
+        db.executescript("""
+            PRAGMA journal_mode=WAL;
+            PRAGMA wal_autocheckpoint=0;
+            CREATE TABLE H_2025(ID TEXT,MEAS_TYPE TEXT,DATASOURCE_ID TEXT,CREATE_TIME TIMESTAMP,V00 REAL,
+                PRIMARY KEY(ID,MEAS_TYPE,DATASOURCE_ID,CREATE_TIME));
+            INSERT INTO H_2025 VALUES ('site','P','a','2025-01-01 23:00:00',1);
+            INSERT INTO H_2025 VALUES ('site','P','a','2025-01-02 00:00:00',2);
+            PRAGMA wal_checkpoint(TRUNCATE);
+        """)
+        config = tmp_path / "gateway.json"
+        settings = dict(driver="sqlite", schemas=["main"], source_id="test")
+        config.write_text(
+            json.dumps(
+                dict(
+                    data_backend="database",
+                    database=dict(settings, data_path=path.name),
+                    metadata_database=dict(settings, metadata_path=path.name),
+                    database_series=[
+                        dict(
+                            id="power",
+                            table_pattern="main.H_{year}",
+                            value_columns=["V00"],
+                            sample_seconds=3600,
+                            bucket_seconds=3600,
+                        )
+                    ],
+                    limits=dict(cache_path="daily.sqlite"),
+                )
+            )
+        )
+        gateway = Gateway.from_file(config)
+        ref = dict(
+            mapping_id="power",
+            measurement_id="P",
+            measurement_object_type="plant",
+            object_ref=dict(object_id="site", object_type="plant"),
+            revision=source_revision(gateway),
+        )
+
+        def definitions(self, *args, **kwargs):
+            return dict(
+                metrics=[
+                    dict(
+                        query_options=[
+                            dict(metric_ref=dict(ref, revision=self._revision()))
+                        ]
+                    )
+                ]
+            )
+
+        monkeypatch.setattr(ObjectMetrics, "list", definitions)
+
+        def commit():
+            before = path.stat()
+            db.execute(
+                "UPDATE H_2025 SET V00=NULL WHERE CREATE_TIME='2025-01-02 00:00:00'"
+            )
+            assert path.stat().st_mtime_ns == before.st_mtime_ns
+            assert (tmp_path / "source.sqlite-wal").stat().st_size > 0
+
+        yield gateway, ref, commit, CoverageIndex(tmp_path / "daily.coverage.sqlite")
+
+
+def report(gateway, ref, end=END, mode="use"):
+    return gateway.get_metric_coverage_report(
+        [{"metric_ref": ref}], START, end, cache_mode=mode
+    )
+
+
+def rejected(packet):
+    assert packet["status"] == "error" and packet["data"] is None
+    assert packet["gaps"][0]["reason"] == "source_changed"
+
+
+def test_wal_only_commit_invalidates_daily_cache_and_index(source):
+    gateway, ref, commit, index = source
+    assert report(gateway, ref)["status"] == "ok"
+    old = index.list(ref["revision"], ref)
+    assert old["total_entries"] == 2
+    commit()
+    fresh = dict(ref, revision=source_revision(gateway))
+    assert fresh != ref
+    assert (
+        gateway.list_metric_coverage_index(metric_ref=ref)["gaps"][0]["reason"]
+        == "metric_revision_changed"
+    )
+    stale = report(gateway, ref)
+    assert stale["status"] == "partial"
+    assert all(
+        x["reason"] == "metric_revision_changed"
+        for x in stale["data"]["incomplete_windows"]
+    )
+    new = report(gateway, fresh)["data"]
+    assert new["source_revision"] == fresh["revision"]
+    assert not any(x["cache_hit"] for x in new["items"])
+    assert [x["assessment"]["sample_status"] for x in new["items"]] == [
+        "complete",
+        "incomplete",
+    ]
+    assert index.list(ref["revision"], ref) == old
+
+
+@pytest.mark.parametrize("mode", ["use", "refresh", "bypass"])
+def test_change_during_second_window_blocks_publication(source, monkeypatch, mode):
+    gateway, ref, commit, index = source
+    if mode == "use":
+        assert report(gateway, ref, MID)["status"] == "ok"
+    baseline = index.list(ref["revision"], ref)
+    original = ObjectMetrics.sources
+
+    def read(self, metric_ref, start_time, end_time):
+        data = original(self, metric_ref, start_time, end_time)
+        if end_time == END:
+            commit()
+        return data
+
+    monkeypatch.setattr(ObjectMetrics, "sources", read)
+    rejected(report(gateway, ref, mode=mode))
+    assert index.list(ref["revision"], ref) == baseline
+    with closing(sqlite3.connect(gateway.cache.path)) as cache:
+        if cache.execute("SELECT 1 FROM sqlite_master WHERE name='results'").fetchone():
+            assert cache.execute("SELECT COUNT(*) FROM results").fetchone()[0] == int(
+                mode == "use"
+            )
+
+
+@pytest.mark.parametrize("operation", ["index", "cache"])
+def test_change_during_retained_read_rejects_response(source, monkeypatch, operation):
+    gateway, ref, commit, index = source
+    assert report(gateway, ref)["status"] == "ok"
+    if operation == "index":
+        original = CoverageIndex.list
+
+        def page(*args, **kwargs):
+            result = original(*args, **kwargs)
+            commit()
+            return result
+
+        monkeypatch.setattr(CoverageIndex, "list", page)
+        rejected(gateway.list_metric_coverage_index(metric_ref=ref))
+    else:
+        original = gateway.cache._read
+
+        def cached(*args, **kwargs):
+            value = original(*args, **kwargs)
+            assert value
+            commit()
+            return value
+
+        monkeypatch.setattr(gateway.cache, "_read", cached)
+        rejected(report(gateway, ref))
+
+
+def test_transient_change_reported_by_inner_read_invalidates_entire_batch(
+    source, monkeypatch
+):
+    from data_gateway.source_errors import SourceError
+
+    gateway, ref, _, index = source
+    original = ObjectMetrics.sources
+
+    def read(self, metric_ref, start_time, end_time):
+        if end_time == END:
+            raise SourceError("source_changed", "changed while reading source")
+        return original(self, metric_ref, start_time, end_time)
+
+    monkeypatch.setattr(ObjectMetrics, "sources", read)
+    rejected(report(gateway, ref))
+    assert not index.list(ref["revision"], ref)["entries"]
+
+
+def test_duplicate_windows_reuse_one_pending_observation(source):
+    gateway, ref, _, index = source
+    data = gateway.get_metric_coverage_report([{"metric_ref": ref}] * 2, START, END)[
+        "data"
+    ]
+    assert [x["cache_hit"] for x in data["items"]] == [False, False, True, True]
+    assert [x["index_written"] for x in data["items"]] == [True, True, False, False]
+    assert index.list(ref["revision"], ref)["total_entries"] == 2
+    assert all(x["cache_hit"] for x in report(gateway, ref)["data"]["items"])
+
+
+def test_commit_during_index_write_never_exposes_old_evidence_as_current(
+    source, monkeypatch
+):
+    gateway, ref, commit, index = source
+    put = CoverageIndex.put
+    updated = False
+
+    def write(self, *args, **kwargs):
+        nonlocal updated
+        if not updated:
+            commit()
+            updated = True
+        return put(self, *args, **kwargs)
+
+    monkeypatch.setattr(CoverageIndex, "put", write)
+    rejected(report(gateway, ref))
+    assert updated
+    assert gateway.list_metric_coverage_index()["data"]["entries"] == []
+    new = dict(ref, revision=source_revision(gateway))
+    recovered = report(gateway, new)["data"]
+    assert not any(item["cache_hit"] for item in recovered["items"])
+    assert recovered["items"][1]["assessment"]["sample_status"] == "incomplete"
+    for row in index.list(ref["revision"], ref)["entries"]:
+        assert row["assessment"]["sample_status"] == "complete"
+
+
+@pytest.mark.parametrize("changed", ["metadata", "data"])
+def test_attached_file_identity_tracks_nonempty_wal_only(tmp_path, changed):
+    from grid_database.database.drivers import SQLiteDriver
+
+    paths = {name: tmp_path / (name + ".sqlite") for name in ("metadata", "data")}
+    for path in paths.values():
+        with closing(sqlite3.connect(path)) as db:
+            db.executescript("PRAGMA journal_mode=WAL; CREATE TABLE items(v INTEGER);")
+    driver = SQLiteDriver(data_path=paths["data"], metadata_path=paths["metadata"])
+    before = driver.cache_identity()
+    with closing(sqlite3.connect(paths[changed], isolation_level=None)) as db:
+        db.execute("PRAGMA wal_autocheckpoint=0")
+        db.execute("SELECT * FROM items").fetchall()
+        assert driver.cache_identity() == before
+        db.execute("INSERT INTO items VALUES(1)")
+        after = driver.cache_identity()
+        assert after.pop(str(paths[changed]) + "-wal")[1] > 0
+        assert after == before

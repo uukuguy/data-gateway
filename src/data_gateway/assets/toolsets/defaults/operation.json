@@ -5,7 +5,7 @@
   "title": "运行量测",
   "description": "发现量测指标、来源和覆盖，并按对象引用查询库表曲线。",
   "provider": "电科院达梦数据库",
-  "version": "1.4",
+  "version": "1.5",
   "scope": "complete",
   "implementation": {
     "factory": "data_gateway.default_toolsets.operation.implementation:load"
@@ -2372,12 +2372,14 @@
             },
             "source_counts": "reported_sources 是本窗报告的来源数，complete_sources 是其中 coverage.complete 为真的可核实来源数。缺少来源列表时两者为空。按来源核验，不合并补点。",
             "missing_points": "result.data.sources[].coverage 中为 expected_points - unique_observed_points。空值另计 null_points，冲突另计 conflicting_points。",
-            "freshness": "live_data_revalidated=false。observed_at_epoch 记录历史观测时间。legacy_scan_flag_corrected 表示按缺表清单修正旧扫描标记。用日报 refresh 复验并重新分页。"
+            "freshness": "live_data_revalidated=false。observed_at_epoch 记录历史观测时间。legacy_scan_flag_corrected 表示按缺表清单修正旧扫描标记。用日报 refresh 复验并重新分页。",
+            "source_revision": "用 data.source_revision 核对本次来源版本。发现 source_changed 时整批结果不可用，重新发现指标后从头查询。不能跨版本拼接，版本一致也不保证跨库事务一致。分页另需 expected_index_ref。版本核对不重新读取历史样本。"
           }
         },
         "capability_summary": {
           "composition_constraints": [
-            "历史观测 live_data_revalidated=false，不能代替实时复验。逐窗看 assessment.sample_status，missing_points 仅计未观测位置。"
+            "历史观测 live_data_revalidated=false，不能代替实时复验。逐窗看 assessment.sample_status，missing_points 仅计未观测位置。",
+            "发现 source_changed 时整批结果不可用，重新发现指标后从头查询。"
           ]
         }
       },
@@ -3588,13 +3590,15 @@
               "retry_window": "本批次预算已耗尽。单独提交此指标和时窗。",
               "check_partition": "先核对缺失年表。恢复后刷新该窗，不将缺表当作无记录。",
               "inspect_gaps": "核对该项 result.gaps 与来源状态后再决定，不盲目重试。"
-            }
+            },
+            "source_revision": "用 data.source_revision 核对本次来源版本。发现 source_changed 时整批结果不可用，重新发现指标后从头查询。不能跨版本拼接，版本一致也不保证跨库事务一致。单项 metric_revision_changed 仅表示该引用过期，按 incomplete_windows 处理。"
           }
         },
         "capability_summary": {
           "composition_constraints": [
             "all_windows_queried 仅表示各窗扫描完成。逐窗看 assessment.sample_status，missing_points 仅计未观测位置。",
-            "按 incomplete_windows[].query_index 定位原指标，仅处理对应时窗。遇到过期引用先重新发现，缺表时先核查分区。"
+            "按 incomplete_windows[].query_index 定位原指标，仅处理对应时窗。遇到过期引用先重新发现，缺表时先核查分区。",
+            "发现 source_changed 时整批结果不可用，重新发现指标后从头查询。"
           ]
         }
       },

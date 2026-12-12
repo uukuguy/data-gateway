@@ -262,6 +262,8 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                 from scripts.capstone_plant_coverage import check_plants
 
                 gateway_calls = []
+                coverage_revisions = set()
+                revision_checks = []
 
                 async def plant_gateway(
                     tool,
@@ -308,6 +310,32 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                         )
                     else:
                         assert not reply.get("isError")
+                    if tool in {
+                        "get_metric_coverage_report",
+                        "list_metric_coverage_index",
+                    }:
+                        data = packet["data"]
+                        revision = data["source_revision"]
+                        assert revision and isinstance(revision, str)
+                        coverage_revisions.add(revision)
+                        assert len(coverage_revisions) == 1
+                        for item in data[
+                            "items"
+                            if tool == "get_metric_coverage_report"
+                            else "entries"
+                        ]:
+                            if item["metric_ref"]["revision"] != revision:
+                                child = item["result"]
+                                assert tool == "get_metric_coverage_report"
+                                assert child["status"] == "error"
+                                assert (
+                                    child["gaps"][0]["reason"]
+                                    == "metric_revision_changed"
+                                )
+                                assert (
+                                    not item["cache_hit"] and not item["index_written"]
+                                )
+                        revision_checks.append(tool)
                     origins = (
                         [s["provenance"] for s in packet["data"]["series"]]
                         if tool == "align_object_metrics"
@@ -323,6 +351,11 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                 extra["plant_coverage"] = await check_plants(
                     call, plant_gateway, source, grids, units, meta, db
                 )
+                assert set(revision_checks) == {
+                    "get_metric_coverage_report",
+                    "list_metric_coverage_index",
+                }
+                extra["coverage_revision_checks"] = len(revision_checks)
                 extra["plant_gateway_calls"] = len(gateway_calls)
             elif generator_metrics:
                 from scripts.capstone_generator_metrics import check_definitions

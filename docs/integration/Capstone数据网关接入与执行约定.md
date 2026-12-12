@@ -111,6 +111,15 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 `reported_sources` 和 `complete_sources` 分别统计该窗返回的来源和其中证实完整的来源。旧回执缺少来源列表时，两项均为空。历史索引仅解释原观测，`live_data_revalidated=false`。需要重新读取时用日报 `cache_mode=refresh`。跨年窗口若前一天没有记录、后一天缺年表，只能对前一天报告无记录。
 
+#### 先核对整批来源版本
+
+日报与历史索引都返回 `data.source_revision`。它对应主网关的来源、快照、驱动标识和量测映射。核对成功项的 `metric_ref.revision` 及各次请求的来源版本，再按窗组合。同一页索引续读还须保留 `index_ref`。独立 MCP 的 `sqlite-v1` 摘要有自己的计算范围，不能和主网关的字段直接比较。
+
+- 外层 `source_changed` 表示请求期间检测到来源变化，本次不返回可拼接数据。丢弃这批结果，重新发现指标，核实映射后按新版本从头查询。读取历史索引也从首页重新开始。
+- 若整批来源稳定，只有子项返回 `metric_revision_changed`，则按下节处理过期引用。恢复后若发现来源版本变化，不能和原批次的成功项拼接。
+
+SQLite 版本检查包含业务库、元数据库及非空 WAL 文件的文件标识、大小和修改时间。空 WAL 和共享内存文件不参与。版本一致不保证多个请求共享数据库事务，也不能据此推断其他数据库驱动可以识别每次写入。
+
 #### 只处理日报中未完成扫描的窗口
 
 `get_metric_coverage_report` 返回 `partial` 时，保存已完成的子结果，读取 `data.incomplete_windows`。每项的 `query_index` 从 0 开始，定位原请求的 `queries`。用序号及该项的 `start_time`、`end_time` 一起匹配 `data.items[]`，从 `result.gaps` 查看完整原因。单独提交一个窗口时，新请求的序号从 0 重新计算。跨请求关联须保留原序号和时间边界。

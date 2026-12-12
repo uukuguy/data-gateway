@@ -27,6 +27,12 @@ def source_revision(gateway):
                         'mappings': [m.model_dump(mode='json') for m in gateway.catalog.settings.database_series]})
 
 
+def check_source_revision(gateway, expected):
+    if source_revision(gateway) != expected:
+        raise SourceError('source_changed',
+                          'Coverage source changed. Rediscover metrics and restart the entire request.')
+
+
 def assess_window(response):
     """Interpret a single observation without changing its persisted payload."""
     data = response.get('data') or {}
@@ -61,14 +67,14 @@ class CoverageIndex:
         db.execute('CREATE INDEX IF NOT EXISTS coverage_lookup ON coverage(revision,metric,start,id)')
         return db
 
-    def put(self,revision,metric,start,end,response):
+    def put(self,revision,metric,start,end,response, *, observed_at=None):
         payload=json.dumps({'metric_ref':metric,'start_time':start,'end_time':end,'result':response},ensure_ascii=False)
         size=len(payload.encode())
         if size>2_000_000:return False
         key=fingerprint([revision,metric,start,end])
         with closing(self._connect()) as db, db:
             db.execute('INSERT OR REPLACE INTO coverage VALUES (?,?,?,?,?,?,?,?)',
-                (key,revision,fingerprint(metric),start,end,time.time(),size,payload))
+                (key,revision,fingerprint(metric),start,end,time.time() if observed_at is None else observed_at,size,payload))
             while True:
                 count,total=db.execute('SELECT COUNT(*),COALESCE(SUM(size),0) FROM coverage').fetchone()
                 if count<=10000 and total<=50_000_000:break

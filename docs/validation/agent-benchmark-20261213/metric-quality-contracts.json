@@ -14,5 +14,6 @@
   "section_fingerprints_verified": true,
   "series_rules_match": true,
   "report_and_index_rules_match": true,
-  "report_recovery_actions_verified": true
+  "report_recovery_actions_verified": true,
+  "source_change_restart_verified": true
 }
