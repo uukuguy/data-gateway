@@ -244,14 +244,34 @@ async def evaluate(
 
                 gateway_calls = []
 
-                async def plant_gateway(tool, partial=None, **args):
+                async def plant_gateway(tool, partial=None, unavailable=None, **args):
                     reply = await client.call("data_gateway_" + tool, args, catalog)
                     packet = reply["structuredContent"]
-                    assert not reply.get("isError") and packet["status"] == (
-                        "partial" if partial else "ok"
-                    ), (tool, packet["status"])
-                    if partial:
-                        assert packet["gaps"][0]["reason"] == partial
+                    expected = (
+                        "unavailable" if unavailable else "partial" if partial else "ok"
+                    )
+                    assert packet["status"] == expected, (
+                        tool,
+                        packet["status"],
+                        expected,
+                    )
+                    if partial or unavailable:
+                        assert packet["gaps"][0]["reason"] == (partial or unavailable)
+                    if unavailable:
+                        inner = (
+                            packet["data"][0]["result"]
+                            if args.get("statistics")
+                            else packet
+                        )
+                        assert inner["status"] == "unavailable" and not inner["data"]
+                        assert inner["gaps"][0]["reason"] == unavailable
+                        quality = inner["calculation"]
+                        assert quality["valid_points"] == 0
+                        assert quality["received_points"] == (
+                            5 if unavailable == "no_valid_samples" else 0
+                        )
+                    else:
+                        assert not reply.get("isError")
                     assert packet["provenance"]["source_instance"] == source
                     assert packet["provenance"]["database_driver"] == "sqlite"
                     gateway_calls.append(tool)

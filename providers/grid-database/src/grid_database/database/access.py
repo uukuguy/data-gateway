@@ -156,9 +156,21 @@ def _failure(error, ref):
 def _finish(gateway, mapping, ref, start, end, accumulator, data, operation, labels, metadata_verified, database=None):
     step = _step_minutes(mapping)
     quality = accumulator.quality(start, end, step)
+    backend = gateway.database if database is None else database
     gaps = []
+    if quality['coverage'] != 'complete':
+        # Cached samples can cover a wider interval than this particular query.
+        from grid_database.database.series import annual_partitions
+        missing = [name for _, name, table in annual_partitions(backend, mapping, start, end)
+                   if table is None]
+        if missing:
+            gaps.append(gap('missing_annual_partition', 'Annual partitions are missing from the requested window',
+                            ref, missing_tables=missing))
     if not accumulator.count:
-        gaps.append(gap('no_records', 'No valid samples in requested interval; no inference about platform capability', ref))
+        if accumulator.received:
+            gaps.append(gap('no_valid_samples', 'Observed samples contain no valid values', ref))
+        elif not gaps:
+            gaps.append(gap('no_records', 'No samples observed in the requested interval', ref))
         status, data = 'unavailable', None
     else:
         status = 'ok' if quality['coverage'] == 'complete' else 'partial'
@@ -172,7 +184,6 @@ def _finish(gateway, mapping, ref, start, end, accumulator, data, operation, lab
                    'basis': 'source_samples', 'mean_definition': 'arithmetic mean of valid source samples',
                    'extrema_ties': 'earliest occurrence', 'threshold_definition': 'strictly greater; above_days counts distinct local dates',
                    'interval': '[start_time, end_time)', **quality}
-    backend = gateway.database if database is None else database
     return result(status, data, gaps, {'data_ref': ref, **labels, 'service': 'database',
                                       'start_time': start.isoformat(), 'end_time': end.isoformat(),
                                       **backend.provenance()}, calculation)

@@ -41,6 +41,16 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 - 来源发现若有 `missing_annual_partition`，保留可用分区的证据并列明 `missing_tables`。此时 `scan_complete=false`，日报 `all_windows_queried=false`。历史索引中的 `legacy_scan_flag_corrected` 表示按原记录的缺表清单修正旧标记，未重新查询源库。
 - 扫描完整与样本完整分别判断。按来源分别报告期望点数、有效点、空值和缺点。即便另一个来源覆盖完整，也不能替代当前来源的空值。
 
+#### 原始序列和统计的空窗处理
+
+| 缺口原因 | 证据和处理 |
+| --- | --- |
+| `missing_annual_partition` | 请求范围缺少年度表。查看 `scope.missing_tables`，保留可读区间的有效点，不能推断整个时窗无记录。 |
+| `no_records` | 当前对象、指标、来源和时窗未观测到样本，不能外推到其他来源或时窗。 |
+| `no_valid_samples` | 收到样本但有效点数为零。核对 `received_points`、`valid_points` 和分来源覆盖报告，禁止按零出力处理。 |
+
+没有有效值时查询返回 `unavailable`。跨年仍有有效点时保留这些点并返回 `partial`。统计外层可能只提示 `query_partial`，具体缺表范围见对应子结果的 `gaps`。有效零值参与计数。
+
 ## 2. 发现、契约与缓存
 
 任务选中此服务后再initialize。支持渐进发现v1时，使用握手声明的轻量分页目录定位工具，按需取得精确input_schema/output_schema和usage；不拼接工具公开名称。已有同版本缓存则复用，避免SDK隐式tools/list；参考客户端用公开send_request并保留Schema校验。

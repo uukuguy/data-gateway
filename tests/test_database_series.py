@@ -22,6 +22,60 @@ class DatabaseSeriesTests(unittest.TestCase):
         self.backend=DatabaseBackend(SQLiteDriver(self.path),schemas=['main'])
         self.mapping=DatabaseSeriesMapping(id='power',table_pattern='main.H_{year}',value_columns=['V00','V01','V02'],sample_seconds=60,bucket_seconds=180)
 
+    def test_raw_and_cached_statistics_distinguish_missing_empty_and_all_null(self):
+        cfg = {'data_backend':'database', 'database':{'driver':'sqlite','data_path':'data.sqlite',
+               'schemas':['main'],'source_id':'fixture'}, 'database_series':[self.mapping.model_dump()],
+               'limits':{'cache_path':'stats.sqlite'}}
+        path = self.root/'g.json'
+        path.write_text(json.dumps(cfg))
+        gateway = Gateway.from_file(path)
+        cases = [
+            ('2026-01-01T00:00','2026-01-01T00:01','missing_annual_partition',0),
+            ('2025-01-01T00:03','2025-01-01T00:04','no_records',0),
+            ('2025-01-01T00:01','2025-01-01T00:02','no_valid_samples',1),
+            ('2023-12-31T23:59','2024-01-01T00:01','missing_annual_partition',0),
+        ]
+        for left,right,reason,received in cases:
+            # Refresh invalidates a whole month. Seed each subwindow before the hit check.
+            gateway.query_database_series('power','001','P','2025-01-01T00:00:00+08:00',
+                                          '2025-01-01T00:04:00+08:00',source_id='A',statistics=['count'])
+            for mode in ('raw','use','refresh'):
+                with self.subTest(reason=reason, mode=mode):
+                    args = {} if mode=='raw' else dict(statistics=['count'], cache_mode=mode)
+                    response = gateway.query_database_series('power','001','P',left+':00+08:00',
+                                                             right+':00+08:00',source_id='A', **args)
+                    self.assertEqual(response['status'],'unavailable')
+                    self.assertEqual(response['gaps'][0]['reason'],reason)
+                    inner = response if mode=='raw' else response['data'][0]['result']
+                    self.assertIsNone(inner['data'])
+                    self.assertEqual(inner['calculation']['received_points'],received)
+                    self.assertEqual(inner['calculation']['valid_points'],0)
+                    if mode == 'use':
+                        self.assertEqual(inner['calculation']['cache_hit'], reason!='missing_annual_partition')
+
+    def test_valid_year_end_sample_survives_missing_next_partition(self):
+        with sqlite3.connect(self.path) as db:
+            db.execute("INSERT INTO H_2025 VALUES ('001','P','A','2025-12-31 23:57:00','3','2','0')")
+        cfg = {'data_backend':'database', 'database':{'driver':'sqlite','data_path':'data.sqlite',
+               'schemas':['main'],'source_id':'fixture'}, 'database_series':[self.mapping.model_dump()],
+               'limits':{'cache_path':'stats.sqlite'}}
+        path = self.root/'g.json'
+        path.write_text(json.dumps(cfg))
+        gateway = Gateway.from_file(path)
+        for mode in ('raw','refresh','use'):
+            args = {} if mode=='raw' else dict(statistics=['count'], cache_mode=mode)
+            response = gateway.query_database_series('power','001','P','2025-12-31T23:59:00+08:00',
+                                                     '2026-01-01T00:01:00+08:00',source_id='A', **args)
+            self.assertEqual(response['status'],'partial')
+            inner = response if mode=='raw' else response['data'][0]['result']
+            self.assertEqual(inner['gaps'][0]['reason'],'missing_annual_partition')
+            self.assertEqual(inner['gaps'][0]['scope']['missing_tables'],['main.H_2026'])
+            self.assertEqual(inner['calculation']['valid_points'],1)
+            if mode == 'raw':
+                self.assertEqual([point['value'] for point in inner['data']['points']], [0])
+            else:
+                self.assertEqual(inner['data']['count'],1)
+
     def test_wide_cross_year_boundary_zero_and_null(self):
         points=read_series(self.backend,self.mapping,'001','P','2024-12-31T23:59:00+08:00','2025-01-01T00:02:00+08:00','A')
         self.assertEqual([x['value']for x in points],[0,3,None]);self.assertFalse(points[-1]['valid'])

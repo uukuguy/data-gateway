@@ -116,6 +116,17 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         return choice["metric_ref"]
 
     ref = await metric(site)
+
+    async def unavailable(reason, **args):
+        await gateway("query_object_series", unavailable=reason, **args)
+        await gateway(
+            "query_object_series",
+            unavailable=reason,
+            statistics=["count"],
+            cache_mode="bypass",
+            **args,
+        )
+
     counts = []
     empty_origins = set()
     for stamp in WINDOWS:
@@ -132,6 +143,7 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         counts.append(compare_sources(data, readings))
         for key, values in readings.items():
             if all(x is None for x in values):
+                await unavailable("no_valid_samples", source_id=key, **args)
                 empty_origins.add(key)
                 continue
             raw = await gateway("query_object_series", source_id=key, **args)
@@ -148,7 +160,9 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         "discover_metric_sources", metric_ref=empty_ref, **window(start)
     )
     assert compare_sources(empty, {}) == []
+    await unavailable("no_records", metric_ref=empty_ref, **window(start))
     absent = window(start.replace(year=2026))
+    await unavailable("missing_annual_partition", metric_ref=ref, **absent)
     missing = await gateway(
         "discover_metric_sources",
         metric_ref=ref,
@@ -179,5 +193,6 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         raw_points_verified=20,
         empty_window_verified=True,
         missing_partition_partial=True,
+        raw_and_statistics_gaps_verified=True,
         generator_coverage_verified=False,
     )

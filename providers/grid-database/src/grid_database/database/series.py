@@ -10,6 +10,21 @@ from data_gateway.source_errors import SourceError
 from data_gateway.statistics import normalize_points
 
 
+def annual_partitions(backend, mapping, start, end):
+    zone = ZoneInfo(mapping.timezone)
+    tables = {t.key.casefold(): t for t in backend._catalog()}
+    by_name = {}
+    for table in tables.values():
+        by_name.setdefault(table.name.casefold(), []).append(table)
+    final_year = (end.astimezone(zone) - timedelta(microseconds=1)).year
+    for year in range(start.astimezone(zone).year, final_year + 1):
+        name = mapping.table_pattern.format(year=year)
+        table = tables.get(name.casefold())
+        if table is None and len(by_name.get(name.casefold(), [])) == 1:
+            table = by_name[name.casefold()][0]
+        yield year, name, table
+
+
 def read_series(backend, mapping, object_id, measurement_id, start_time, end_time,
                 source_id=None, max_points=6_000_000, timeout=120, discover_sources=False):
     start, end = validate_window(start_time, end_time)
@@ -19,19 +34,10 @@ def read_series(backend, mapping, object_id, measurement_id, start_time, end_tim
         raise ValueError('This mapping has no source selector')
     deadline = time.monotonic() + timeout
     zone = ZoneInfo(mapping.timezone)
-    tables = {t.key.casefold(): t for t in backend._catalog()}
-    by_name = {}
-    for table in tables.values():
-        by_name.setdefault(table.name.casefold(), []).append(table)
     points, sources = [], set()
     summaries, missing_tables, sample_count = {}, [], 0
     coverage_samples = {}
-    final_year = (end.astimezone(zone) - timedelta(microseconds=1)).year
-    for year in range(start.astimezone(zone).year, final_year + 1):
-        name = mapping.table_pattern.format(year=year)
-        table = tables.get(name.casefold())
-        if table is None and len(by_name.get(name.casefold(), [])) == 1:
-            table = by_name[name.casefold()][0]
+    for year, name, table in annual_partitions(backend, mapping, start, end):
         if table is None:
             missing_tables.append(name)
             continue  # Missing annual tables create coverage gaps, never fabricated values.
