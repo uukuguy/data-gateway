@@ -248,3 +248,14 @@ test-akg:
 
 evaluate-capstone:
 	PYTHONPATH="$(abspath $(CAPSTONE_SRC))" $(INSTANCE_PYTHON) scripts/evaluate_capstone_gateway.py
+
+.PHONY: test-akg-reads
+test-akg-reads:
+	@$(INSTANCE_PYTHON) scripts/validate_akg_reads.py --akg "$(AKG)"
+
+.PHONY: check-p07-integration
+check-p07-integration:
+	$(MAKE) test-akg-reads
+	$(MAKE) test-akg
+	$(MAKE) evaluate-capstone
+	$(MAKE) offline-check
