@@ -179,6 +179,8 @@ SQLite 版本检查包含业务库、元数据库及非空 WAL 文件的文件�
 
 收到 `gateway_publication_changed` 或 `authorization_view_changed` 时，停止使用旧目录，重新发现当前可见工具。工具不可见时停止调用。缓存模式、已知工具名、`metric_ref`、`observation_ref` 和 `index_ref` 都不能授予访问权限。恢复授权后，先重新取得工具契约，再按原筛选与分页引用续读。期间若有刷新，按下节处理分页失效。
 
+已派发的本地日报刷新可能在撤权后继续扫描后续窗口、写入共享缓存和索引，并向原调用方返回结果。不能将撤权当作取消在途调用。撤权后新发起的请求仍需通过当前授权检查。获授权的其他客户端在刷新完成前可能读到旧观测，应按窗口比对 `observation_ref`。该行为仅在本地 SQLite 日报路径验证，不能外推到尚未派发的上游 MCP 排队请求。
+
 #### 持久化覆盖索引续页
 
 1. 调用 `list_metric_coverage_index`，可用当前 `metric_ref` 筛选。首页保存 `index_ref`、`source_revision` 和 `total_entries`。同一指标和时窗再次刷新时，索引替换原观察记录。
