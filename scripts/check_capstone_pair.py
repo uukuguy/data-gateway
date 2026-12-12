@@ -65,6 +65,7 @@ async def resolve_pair(
     source_sha256=None,
     *,
     require_source_revision=False,
+    expected_driver=None,
 ):
     reason, pair = select_pair(catalog, baseline, expected, source_sha256)
     if not pair:
@@ -78,6 +79,7 @@ async def resolve_pair(
         if not checked:
             return status, None
     resolved = []
+    drivers = set()
     for route, service_digest, source_digest in pair:
         reply = await client.call(route[0], {}, catalog)
         source, service, label = identity(reply)
@@ -89,6 +91,10 @@ async def resolve_pair(
         provider = catalog["tools"][route[0]]["progressive"]["provider_id"]
         if mismatch := policy_mismatch(baseline, provider, reply):
             return mismatch, None
+        driver = reply["structuredContent"]["provenance"].get("driver")
+        if expected_driver is not None and driver != expected_driver:
+            return "driver_mismatch" if driver else "driver_unavailable", None
+        drivers.add(driver)
         if (
             require_source_revision
             and reply["structuredContent"]["data"].get("source_revision_mode")
@@ -99,13 +105,21 @@ async def resolve_pair(
         if not constraints:
             return "read_constraints_unavailable", None
         resolved.append((route, source, service, constraints))
+    if len(drivers) != 1:
+        return "pair_driver_mismatch", None
     if catalog_receipt(await client.prepare()) != catalog_receipt(catalog):
         return "catalog_changed", None
     return "ok", resolved
 
 
 async def check(
-    client, baseline, expected, source_sha256=None, *, require_source_revision=False
+    client,
+    baseline,
+    expected,
+    source_sha256=None,
+    *,
+    require_source_revision=False,
+    expected_driver=None,
 ):
     catalog = await client.prepare()
     reason, pair = await resolve_pair(
@@ -115,11 +129,13 @@ async def check(
         expected,
         source_sha256,
         require_source_revision=require_source_revision,
+        expected_driver=expected_driver,
     )
     return dict(
         scope="declared_service_pair_only",
         pair_found=bool(pair),
         source_revision_required=require_source_revision,
+        expected_driver=expected_driver,
         stop_reason=None if pair else reason,
         business_data_verified=False,
         independent_evidence_verified=False,
@@ -135,6 +151,7 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--expect", required=True, choices=ENVIRONMENTS)
     parser.add_argument("--source-sha256")
+    parser.add_argument("--expect-driver", choices=("sqlite", "dameng"))
     parser.add_argument(
         "--require-source-revision",
         action="store_true",
@@ -149,6 +166,7 @@ if __name__ == "__main__":
                 args.expect,
                 args.source_sha256,
                 require_source_revision=args.require_source_revision,
+                expected_driver=args.expect_driver,
             )
         )
     except Exception:

@@ -60,6 +60,10 @@ def identity(reply):
         ):
             raise ValueError("Source description and evidence disagree")
     label = data["data_environment"]
+    if "driver" in origin and (
+        not isinstance(origin["driver"], str) or not origin["driver"].strip()
+    ):
+        raise ValueError("Invalid driver declaration")
     if label not in (*ENVIRONMENTS, "unknown") or data.get("read_only_api") is not True:
         raise ValueError("Invalid source description")
     basis = "not_declared" if label == "unknown" else "service_configuration"
@@ -120,6 +124,8 @@ def baseline_sources(baseline, expected):
             and row["source_revision_mode"] not in REVISION_MODES
         ):
             raise ValueError("Invalid baseline revision mode")
+        if "driver_sha256" in row:
+            digest(row, "driver")
         provider = digest(row, "provider")
         if provider in sources:
             raise ValueError("Duplicate baseline provider")
@@ -133,7 +139,13 @@ def policy_mismatch(baseline, provider, reply):
     row = next(
         item for item in baseline["descriptions"] if item["provider_sha256"] == key
     )
-    data = reply["structuredContent"]["data"]
+    packet = reply["structuredContent"]
+    data = packet["data"]
+    if "driver_sha256" in row and (
+        "driver" not in packet["provenance"]
+        or fingerprint(packet["provenance"]["driver"]) != row["driver_sha256"]
+    ):
+        return "driver_changed"
     if (
         "require_query_ref" in row
         and data.get("require_query_ref") is not row["require_query_ref"]
@@ -232,12 +244,18 @@ async def check_sources(client, expected, baseline=None):
             raise ValueError("Service identity conflict")
         if sources.setdefault(source, label) != label:
             raise ValueError("Source environment conflict")
+        origin = reply["structuredContent"]["provenance"]
         observations.append(
             dict(
                 provider_sha256=fingerprint(provider),
                 service_sha256=fingerprint(service),
                 source_sha256=fingerprint(source),
                 data_environment=label,
+                **(
+                    {"driver_sha256": fingerprint(origin["driver"])}
+                    if "driver" in origin
+                    else {}
+                ),
                 **{
                     key: data[key]
                     for key in ("require_query_ref", "source_revision_mode")

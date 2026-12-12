@@ -314,3 +314,31 @@ def test_reject_invalid_or_contradictory_driver_claims(mode):
     packet["data"]["source_revision_mode"] = mode
     with pytest.raises(ValueError, match="revision mode"):
         asyncio.run(check_sources(client, "historical_copy"))
+
+
+@pytest.mark.parametrize("new", ["sqlite", None])
+def test_driver_change_or_loss_stops_before_next_service(new):
+    client = Client()
+    origin = client.responses["renamed-1"]["provenance"]
+    origin["driver"] = "private-driver"
+    baseline = accepted(client)
+    assert "private-driver" not in json.dumps(baseline)
+    if new is None:
+        del origin["driver"]
+    else:
+        origin["driver"] = new
+    client.calls.clear()
+    result = asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert result["stop_reason"] == "driver_changed"
+    assert client.calls == ["renamed-1"]
+    assert "descriptions" not in result
+
+
+def test_invalid_driver_digest_rejected_before_discovery_calls():
+    client = Client()
+    baseline = accepted(client)
+    baseline["descriptions"][0]["driver_sha256"] = "dameng"
+    client.calls.clear()
+    with pytest.raises(ValueError, match="fingerprint"):
+        asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert not client.calls

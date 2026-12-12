@@ -60,6 +60,19 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 - 下线或撤销提供方授权时，已经派发到上游的请求仍可能成功返回。按每次请求的终态分别判断。新请求的 `executed=false` 只适用于该请求，不能据此重放之前的调用。未收到先前调用的终态时，先核对诊断记录。
 - 查询引用只绑定预检内容与来源版本，不能代替授权。授权变化后重新发现，只有目标工具仍可见时才重新预检和执行。不得因主网关拒绝就自动改用原生代理。
 
+#### 现场核对数据库驱动
+
+在已能导入 Capstone 客户端的网关项目环境中，指定现场连接文件 `CONNECTION` 和本次新建的回执路径 `RECEIPT`。以下示例适用于现场明确要求达梦且环境声明为 `live_production` 的场景。先核对来源回执，再执行配对。若有多个来源，配对时用 `--source-sha256` 指定已核准的来源指纹。
+
+```sh
+.venv/bin/python -m scripts.check_capstone_sources --connection "$CONNECTION" --expect live_production > "$RECEIPT"
+.venv/bin/python -m scripts.check_capstone_pair --connection "$CONNECTION" --expect live_production --baseline "$RECEIPT" --expect-driver dameng
+```
+
+来源回执对已声明的驱动保存 `driver_sha256`。后续声明改变或消失时返回 `driver_changed`。旧回执缺少该指纹时无法追溯驱动变化，现场应重新生成。配对时指定的驱动必须由两端分别声明，缺失或不符时分别返回 `driver_unavailable` 或 `driver_mismatch`。未指定驱动时，两端声明不一致也会停止，两端均未声明时只做兼容性配对。
+
+这两步只调用服务说明并核对授权目录和契约。即使配对成功，也不能证明两端连接同一物理库、快照一致或业务数据正确。达梦尚不支持 SQLite 文件版本校验，要求该保障的任务仍须停止。
+
 #### 目录与查询服务之间的版本核对
 
 本地 SQLite 联调先核对两个服务各自的实例身份、来源名称和实际文件绑定。在同一组取数中，从首次依赖文件的目录或查询响应开始，逐次核对 `data.source_revision`。目录对象、区域成员、指标定义、两端表结构、查询预检与执行都参与比较。服务说明及静态区域发现和解析跳过。若预检版本不同，停止执行，重新查目录并预检。不得仅凭目标对象名称、编号或总量未变就沿用此前的目录。

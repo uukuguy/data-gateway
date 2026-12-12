@@ -201,3 +201,56 @@ def test_strict_pair_requires_revision_argument_before_any_call():
     )
     assert report["stop_reason"] == "unsupported_contract"
     client.call.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "drivers,expected,reason,calls",
+    [
+        (("dameng", "dameng"), "dameng", None, 2),
+        (("sqlite", "sqlite"), "dameng", "driver_mismatch", 1),
+        ((None, None), "dameng", "driver_unavailable", 1),
+        (("dameng", "sqlite"), None, "pair_driver_mismatch", 2),
+        (("dameng", None), None, "pair_driver_mismatch", 2),
+    ],
+)
+def test_driver_declarations_on_both_routes(
+    monkeypatch, drivers, expected, reason, calls
+):
+    catalog, baseline = fixture()
+    values = iter(drivers)
+
+    async def reply(key, args, current):
+        assert key.endswith("-0") and not args
+        service = current["tools"][key]["progressive"]["provider_id"] + "-service"
+        source = "private-source"
+        origin = dict(
+            source_instance=source,
+            service_instance=service,
+            data_environment="synthetic",
+        )
+        data = dict(
+            **origin,
+            read_only_api=True,
+            environment_basis="service_configuration",
+            read_constraints=dict(
+                expected_source_sha256=fingerprint(source),
+                expected_service_sha256=fingerprint(service),
+                expected_data_environment="synthetic",
+            ),
+        )
+        if driver := next(values):
+            origin["driver"] = driver
+        return dict(structuredContent=dict(status="ok", data=data, provenance=origin))
+
+    monkeypatch.setattr(
+        "scripts.check_capstone_pair.validate_route",
+        AsyncMock(return_value=("ok", True)),
+    )
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value=catalog), call=AsyncMock(side_effect=reply)
+    )
+    result = asyncio.run(check(client, baseline, "synthetic", expected_driver=expected))
+    assert result["stop_reason"] == reason
+    assert result["pair_found"] == (reason is None)
+    assert not result["production_verified"]
+    assert client.call.await_count == calls
