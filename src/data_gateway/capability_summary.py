@@ -3,6 +3,17 @@ from copy import deepcopy
 import hashlib
 import json
 import math
+import re
+
+OPERATION_ROLE = 'data-gateway/operation-role'
+
+
+def operation_role(value):
+    # Transport versioned provider semantics without guessing from tool names.
+    if isinstance(value, str) and re.fullmatch(r'[a-z][a-z0-9-]{0,63}/[1-9][0-9]{0,3}', value):
+        return value
+    return None
+
 
 FIELDS=('purpose','exploration','applicable_questions','prerequisites','input_reference_kinds','output_reference_kinds',
         'composition_constraints','pagination','budgets','data_access','execution_choice','out_of_scope','search_aliases','companion_tools')
@@ -64,6 +75,9 @@ def capability_for(tool,contract_revision=None, *, runtime=None):
     declared=published_summary(tool, runtime) if runtime is not None else (tool.contract or {}).get('capability_summary')
     declared=declared if isinstance(declared,dict) else {}
     truncated=[];semantics={k:bounded(declared.get(k),k,truncated) for k in FIELDS}
+    role = operation_role(declared.get('operation_role'))
+    if role:
+        semantics['operation_role'] = role
     if semantics['purpose'] is None:semantics['purpose']=tool.definition.description[:512]
     # Enforce a byte budget as well as per-field bounds; omitted fields stay unknown.
     for field in reversed(FIELDS[1:]):

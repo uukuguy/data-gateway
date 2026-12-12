@@ -67,8 +67,11 @@ class RegisteredToolManager:
         for name in sorted(visible.published):
             registered = visible.tools[name]
             tool = registered.definition
-            from .capability_summary import DISCOVERY_ENTRY, DISCOVERY_ROLE, SOURCE_DESCRIPTION, capability_for, discovery_entry
+            from .capability_summary import DISCOVERY_ENTRY, DISCOVERY_ROLE, OPERATION_ROLE, SOURCE_DESCRIPTION, capability_for, discovery_entry
             metadata = {'data-gateway/toolset': tool.toolset_id, 'data-gateway/capability': capability_for(registered, runtime=visible)}
+            role = metadata['data-gateway/capability']['semantics'].get('operation_role')
+            if role:
+                metadata[OPERATION_ROLE] = role
             companions = metadata['data-gateway/capability']['semantics'].get('companion_tools')
             if companions:
                 metadata['data-gateway/companion-tools'] = companions

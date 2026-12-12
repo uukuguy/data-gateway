@@ -16,6 +16,18 @@ from .service import CatalogService
 
 GROUPS = {'directory_objects': ['discover_business_objects', 'find_business_objects', 'get_business_object', 'find_related_objects'], 'directory_regions': ['discover_region_scopes', 'resolve_region_scope', 'get_region_members'], 'directory_metrics': ['list_object_metrics'], 'directory_schema': ['search_data_catalog', 'describe_data_table'], 'service': ['describe_service']}
 GROUP_DESCRIPTIONS = {'directory_objects': ('对象目录', '发现、检索和查看业务对象及其关联关系。'), 'directory_regions': ('区域范围', '发现和解析区域范围，查看区域成员。'), 'directory_metrics': ('对象指标', '查看业务对象可用的指标。'), 'directory_schema': ('数据表与字段目录', '搜索数据表并查看表及字段说明。'), 'service': ('服务说明', '了解服务来源、能力及使用边界。')}
+OPERATION_ROLES = {
+    'search_data_catalog': 'table-search/1',
+    'describe_data_table': 'table-description/1',
+    'discover_business_objects': 'object-types/1',
+    'find_business_objects': 'object-search/1',
+    'get_business_object': 'object-description/1',
+    'find_related_objects': 'object-relations/1',
+    'list_object_metrics': 'object-metrics/1',
+    'discover_region_scopes': 'region-scopes/1',
+    'resolve_region_scope': 'region-resolution/1',
+    'get_region_members': 'region-members/1',
+}
 COMPANIONS = {
     'describe_service': ['discover_business_objects', 'discover_region_scopes', 'search_data_catalog'],
     'discover_business_objects': ['find_business_objects'],
@@ -44,6 +56,8 @@ def create_app(config, token, host='127.0.0.1', port=8000):
     for name in service.tools:
         group = next(group for group,names in GROUPS.items() if name in names)
         meta = {'data-gateway/toolset': group}
+        if name in OPERATION_ROLES:
+            meta['data-gateway/operation-role'] = OPERATION_ROLES[name]
         if name in COMPANIONS:
             meta['data-gateway/companion-tools'] = COMPANIONS[name]
         if name == 'describe_service':

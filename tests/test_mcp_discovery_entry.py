@@ -93,3 +93,35 @@ def test_role_requires_explicit_closed_world_no_argument_entry():
     t["annotations"]["openWorldHint"] = False
     t["meta"].pop(DISCOVERY_ENTRY)
     assert "contract" not in imported()
+
+
+@pytest.mark.parametrize(
+    "role", ["table-search/1", "query-preflight/1", "custom-operation/2"]
+)
+def test_operation_role_survives_refresh_summary_and_reexport(role):
+    key = "data-gateway/operation-role"
+    upstream = dict(native(), meta={key: role})
+    first, _ = refresh([upstream], seed=classification())
+    member = docs(first)[0]["tools"][0]
+    assert member["contract"]["capability_summary"]["operation_role"] == role
+    service, tool = fixture(member["contract"])
+    tool.annotations = dict(EFFECTS)
+    manager = RegisteredToolManager(
+        SimpleNamespace(list_tools=lambda: []), service.runtime
+    )
+    assert manager.list_tools()[0].meta[key] == role
+    assert (
+        service.discover()["tools"][0]["capability"]["semantics"]["operation_role"]
+        == role
+    )
+    second, _ = refresh([native()], docs(first))
+    assert "operation_role" not in str(docs(second)[0]["tools"][0])
+
+
+@pytest.mark.parametrize(
+    "role", ["bad role/1", "query/0", "query", "a" * 65 + "/1", {}, None]
+)
+def test_malformed_operation_roles_are_not_imported(role):
+    t = dict(native(), meta={"data-gateway/operation-role": role})
+    document, _ = refresh([t], seed=classification())
+    assert "operation_role" not in str(docs(document)[0]["tools"][0])

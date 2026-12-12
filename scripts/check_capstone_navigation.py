@@ -26,6 +26,14 @@ from scripts.check_capstone_sources import (
 )
 
 
+QUERY_ROLES = (
+    "table-search/1",
+    "table-description/1",
+    "query-preflight/1",
+    "query-execution/1",
+)
+
+
 def path_from_catalog(catalog, provider_id=None):
     """Only a unique five-stage query path can be used for this task."""
     tools = catalog["tools"]
@@ -39,7 +47,7 @@ def path_from_catalog(catalog, provider_id=None):
         stack = [[start]]
         while stack:
             path = stack.pop()
-            if len(path) == 5:
+            if len(path) == len(QUERY_ROLES) + 1:
                 paths.append(path)
                 if len(paths) > 1:
                     return None
@@ -60,7 +68,14 @@ def path_from_catalog(catalog, provider_id=None):
                     and target not in path
                     and tools[target]["progressive"]["provider_id"] == provider
                 ):
-                    stack.append([*path, target])
+                    candidate = tools[target]["progressive"]["capability"]
+                    if "operation_role" in candidate.get("truncated_fields", []):
+                        return None
+                    if (
+                        candidate["semantics"].get("operation_role")
+                        == QUERY_ROLES[len(path) - 1]
+                    ):
+                        stack.append([*path, target])
     return paths[0] if paths else None
 
 
@@ -73,7 +88,7 @@ async def query_route(client, catalog, provider_id=None):
         route,
         [
             set(),
-            {"limit", "offset", "query", "refresh"},
+            {"limit"},
             {"table"},
             {"request"},
             {"request", "expected_query_ref"},
@@ -88,16 +103,21 @@ async def query_route(client, catalog, provider_id=None):
             or effects.get("openWorldHint") is not False
         ):
             return "unsafe_tool", None
-        props = set(tool["inputSchema"]["properties"])
-        if props != (
-            fields
-            | {
-                "expected_data_environment",
-                "expected_source_sha256",
-                "expected_service_sha256",
-            }
-            if fields
-            else set()
+        schema = tool["inputSchema"]
+        supplied = set(fields)
+        if fields:
+            supplied.update(
+                {
+                    "expected_data_environment",
+                    "expected_source_sha256",
+                    "expected_service_sha256",
+                }
+            )
+        if (
+            schema.get("type") != "object"
+            or (not fields and schema.get("properties"))
+            or not supplied.issubset(schema.get("properties", {}))
+            or not set(schema.get("required", [])).issubset(supplied)
         ):
             return "unsupported_contract", None
     return "ok", route

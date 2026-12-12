@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .capability_summary import DISCOVERY_ENTRY, DISCOVERY_ROLE, SOURCE_DESCRIPTION, discovery_entry
+from .capability_summary import DISCOVERY_ENTRY, DISCOVERY_ROLE, OPERATION_ROLE, SOURCE_DESCRIPTION, operation_role, discovery_entry
 from .connection_secrets import lookup, save, validate_credential_variable
 from .mcp_provider_connection import connect_mcp_provider
 from .toolset_runtime import validate_effects
@@ -395,6 +395,10 @@ def draft(tools, *, connection_id, selections, toolset_id, title, description, p
                     'role': SOURCE_DESCRIPTION, 'arguments': {},
                     'purpose': 'Read service and source identity, declared environment and limits. Verify freshness and coverage separately.'
                 }}}
+        role = operation_role(meta.get(OPERATION_ROLE)) if isinstance(meta, dict) else None
+        if role:
+            summary = members[-1].setdefault('contract', {}).setdefault('capability_summary', {})
+            summary['operation_role'] = role
         companions = meta.get('data-gateway/companion-tools') if isinstance(meta, dict) else None
         if (isinstance(companions, list) and 0 < len(companions) <= 16
                 and all(isinstance(n, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', n) for n in companions)):

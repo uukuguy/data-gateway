@@ -16,6 +16,12 @@ from .service import QueryService
 
 GROUPS = {'query_schema': ['search_data_catalog', 'describe_data_table'], 'structured_query': ['prepare_data_query', 'execute_data_query'], 'service': ['describe_service']}
 GROUP_DESCRIPTIONS = {'query_schema': ('数据表与字段目录', '搜索可查询的数据表并查看表及字段说明。'), 'structured_query': ('结构化查询', '准备和执行受约束的结构化数据查询。'), 'service': ('服务说明', '了解服务来源、能力及使用边界。')}
+OPERATION_ROLES = {
+    'search_data_catalog': 'table-search/1',
+    'describe_data_table': 'table-description/1',
+    'prepare_data_query': 'query-preflight/1',
+    'execute_data_query': 'query-execution/1',
+}
 COMPANIONS = {
     'describe_service': ['search_data_catalog'],
     'search_data_catalog': ['describe_data_table'],
@@ -42,6 +48,8 @@ def create_app(config, token, host='127.0.0.1', port=8000):
     for name in service.tools:
         group = next(group for group,names in GROUPS.items() if name in names)
         meta = {'data-gateway/toolset': group}
+        if name in OPERATION_ROLES:
+            meta['data-gateway/operation-role'] = OPERATION_ROLES[name]
         if name in COMPANIONS:
             meta['data-gateway/companion-tools'] = COMPANIONS[name]
         if name == 'describe_service':

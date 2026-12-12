@@ -32,6 +32,11 @@ class ProtocolTests(unittest.TestCase):
                 for tool in definitions:
                     companions = tool.meta.get('data-gateway/companion-tools', [])
                     self.assertTrue(set(companions) <= published - {tool.name})
+                    role = tool.meta.get('data-gateway/operation-role')
+                    if tool.name == 'describe_service':
+                        self.assertIsNone(role)
+                    else:
+                        self.assertRegex(role, r'^[a-z-]+/1$')
                     props = tool.inputSchema['properties']
                     for field in ('expected_source_sha256', 'expected_service_sha256'):
                         self.assertEqual(field in props, tool.name != 'describe_service')

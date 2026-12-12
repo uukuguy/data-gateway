@@ -12,6 +12,13 @@ def chain(provider, count=5):
     tools = {}
     for i, name in enumerate(names):
         semantics = dict(companion_tools=names[i + 1 : i + 2])
+        if i:
+            semantics["operation_role"] = [
+                "table-search/1",
+                "table-description/1",
+                "query-preflight/1",
+                "query-execution/1",
+            ][i - 1]
         if i == 0:
             semantics["exploration"] = dict(role="source-description/1", arguments={})
         tools["key-" + name] = dict(
@@ -139,3 +146,53 @@ def test_incomplete_selection_never_falls_back_to_only_route(selection):
     )
     client.exact_contracts.assert_not_called()
     client.call.assert_not_called()
+
+
+@pytest.mark.parametrize("role", [None, "query-execution/1", "query-preflight/2"])
+def test_chain_length_cannot_substitute_for_declared_role(role):
+    tools = chain("source")
+    tools["key-source-3"]["progressive"]["capability"]["semantics"][
+        "operation_role"
+    ] = role
+    assert path_from_catalog(dict(tools=tools)) is None
+
+
+@pytest.mark.parametrize(
+    "change,expected",
+    [
+        ("optional", "ok"),
+        ("required", "unsupported_contract"),
+        ("entry_arg", "unsupported_contract"),
+        ("unsafe", "unsafe_tool"),
+    ],
+)
+def test_roles_do_not_replace_contract_and_effect_checks(change, expected):
+    tools = chain("source")
+    contracts = {}
+    for key, fields in zip(
+        tools,
+        [[], ["limit"], ["table"], ["request"], ["request", "expected_query_ref"]],
+        strict=True,
+    ):
+        if fields:
+            fields.extend(
+                [
+                    "expected_data_environment",
+                    "expected_source_sha256",
+                    "expected_service_sha256",
+                ]
+            )
+        contracts[key] = dict(
+            inputSchema={"type": "object", "properties": {name: {} for name in fields}},
+            annotations=dict(tools[key]["annotations"]),
+        )
+    schema = contracts["key-source-1"]["inputSchema"]
+    schema["properties"]["additional_option"] = {}
+    if change == "required":
+        schema["required"] = ["additional_option"]
+    if change == "entry_arg":
+        contracts["key-source-0"]["inputSchema"]["properties"]["limit"] = {}
+    if change == "unsafe":
+        contracts["key-source-4"]["annotations"]["readOnlyHint"] = False
+    client = SimpleNamespace(exact_contracts=AsyncMock(return_value=contracts))
+    assert asyncio.run(query_route(client, dict(tools=tools)))[0] == expected
