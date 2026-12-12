@@ -166,6 +166,9 @@ def verify_sections(name, entry, sections):
         assert "provenance.source_revision" in rules["source_revision"]
         assert any("source_changed" in constraint for constraint in constraints)
     if name in ("get_metric_coverage_report", "list_metric_coverage_index"):
+        identity = short["usage"]["observation_identity"]
+        assert identity in constraints and identity in full["description"]
+        assert "observation_ref" in identity and "index_ref" in identity
         daily = name == "get_metric_coverage_report"
         path = "data.items[]" if daily else "data.entries[]"
         assert path + ".assessment" in rules["result_path"]
@@ -249,6 +252,7 @@ async def main():
         discovery_revision_rules_verified=True,
         winding_station_rules_verified=True,
         calendar_year_bounds_verified=True,
+        observation_identity_verified=True,
     )
 
 

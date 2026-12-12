@@ -221,6 +221,7 @@
     "coverage_index": {
       "filtered_pages": 3,
       "windows_verified": 7,
+      "observation_refs_verified": true,
       "refresh_rejected_old_page": true,
       "unrelated_metric_unchanged": true,
       "stale_metric_rejected": true,

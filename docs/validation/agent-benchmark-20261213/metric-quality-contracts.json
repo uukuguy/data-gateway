@@ -22,5 +22,6 @@
   "series_alignment_revision_rules_verified": true,
   "discovery_revision_rules_verified": true,
   "winding_station_rules_verified": true,
-  "calendar_year_bounds_verified": true
+  "calendar_year_bounds_verified": true,
+  "observation_identity_verified": true
 }

@@ -67,8 +67,8 @@ class CoverageIndex:
         db.execute('CREATE INDEX IF NOT EXISTS coverage_lookup ON coverage(revision,metric,start,id)')
         return db
 
-    def put(self,revision,metric,start,end,response, *, observed_at=None):
-        payload=json.dumps({'metric_ref':metric,'start_time':start,'end_time':end,'result':response},ensure_ascii=False)
+    def put(self,revision,metric,start,end,response, *, observed_at=None, observation_ref=None):
+        payload=json.dumps({'observation_ref':observation_ref,'metric_ref':metric,'start_time':start,'end_time':end,'result':response},ensure_ascii=False)
         size=len(payload.encode())
         if size>2_000_000:return False
         key=fingerprint([revision,metric,start,end])
@@ -111,7 +111,7 @@ class CoverageIndex:
         total = len(selection)
         entries = []
         for observed, payload in rows:
-            entry = {'observed_at_epoch': observed, **json.loads(payload)}
+            entry = {'observed_at_epoch': observed, 'observation_ref': None, **json.loads(payload)}
             # Preserve the stored observation, correcting only its legacy interpretation on read.
             response = entry['result']
             data = response.get('data') or {}

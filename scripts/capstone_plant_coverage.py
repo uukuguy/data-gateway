@@ -84,6 +84,12 @@ def check_assessment(item, expected):
     )
 
 
+def observation(item):
+    identity = item["observation_ref"]
+    assert isinstance(identity, str) and identity
+    return {"observation_ref": identity, "result": item["result"]}
+
+
 async def year_boundary(gateway, ref, db, table, site):
     boundary = datetime.fromisoformat("2026-01-01T00:00:00+08:00")
     assert (
@@ -130,9 +136,9 @@ async def year_boundary(gateway, ref, db, table, site):
                 assert result["gaps"][0]["reason"] == "missing_annual_partition"
             check_assessment(item, result["data"])
             if mode == "refresh":
-                expected[key] = result
+                expected[key] = observation(item)
             else:
-                assert result == expected[key]
+                assert observation(item) == expected[key]
     return expected
 
 
@@ -159,9 +165,9 @@ async def daily(gateway, bounds, ref, expected):
         if incomplete:
             assert result["gaps"][0]["reason"] == "missing_annual_partition"
         if mode == "refresh":
-            original = result
+            original = observation(item)
         else:
-            assert result == original and not item["index_written"]
+            assert observation(item) == original and not item["index_written"]
 
     return {(item["start_time"], item["end_time"]): original}
 
@@ -197,9 +203,13 @@ async def indexed_windows(gateway, ref, expected):
         assert page["next_offset"] == (len(entries) if len(entries) < total else None)
         if page["next_offset"] is None:
             break
-    for key, result in expected.items():
-        assert entries[key]["result"] == result
-        check_assessment(entries[key], result["data"])
+    for key, saved in expected.items():
+        assert key in entries, "daily observation no longer indexed"
+        assert entries[key].get("observation_ref") == saved["observation_ref"], (
+            "daily observation replaced or unidentified"
+        )
+        assert observation(entries[key]) == saved
+        check_assessment(entries[key], saved["result"]["data"])
     return pages, token
 
 
@@ -237,11 +247,12 @@ async def verify_mixed_report(gateway, metric, bounds, good, empty, target, orig
             assert not item["index_written"]
             child = item["result"]
             if i == failure["query_index"]:
+                assert item["observation_ref"] is None
                 assert not item["cache_hit"] and child["status"] == "error"
                 assert child["gaps"][0]["reason"] == failure["reason"]
                 assert item["assessment"]["sample_status"] == "unverified"
             else:
-                assert item["cache_hit"] and child == originals[i]
+                assert item["cache_hit"] and observation(item) == originals[i]
                 check_assessment(item, child["data"])
     await gateway(index_tool, limit=1, expected_index_ref=baseline["index_ref"])
 
@@ -265,7 +276,7 @@ async def verify_mixed_report(gateway, metric, bounds, good, empty, target, orig
         )
         assert page["index_ref"] == pin
     await indexed_windows(
-        gateway, fresh, {(retry["start_time"], retry["end_time"]): fixed["result"]}
+        gateway, fresh, {(retry["start_time"], retry["end_time"]): observation(fixed)}
     )
     return dict(
         mixed_queries=3,
@@ -306,10 +317,11 @@ async def check_index(gateway, ref, empty_ref, expected, empty_expected):
     )
     (item,) = report["items"]
     assert item["index_written"] and not item["cache_hit"]
-    assert item["result"]["data"] == expected[key]["data"]
+    assert item["observation_ref"] != expected[key]["observation_ref"]
+    assert item["result"]["data"] == expected[key]["result"]["data"]
     assert (
         item["result"]["provenance"]["request_id"]
-        != expected[key]["provenance"]["request_id"]
+        != expected[key]["result"]["provenance"]["request_id"]
     )
     await gateway(
         tool,
@@ -323,12 +335,13 @@ async def check_index(gateway, ref, empty_ref, expected, empty_expected):
     )
     assert unaffected["index_ref"] == empty_token
     again, current = await indexed_windows(
-        gateway, ref, {**expected, key: item["result"]}
+        gateway, ref, {**expected, key: observation(item)}
     )
     assert again == pages and current != token
     return dict(
         filtered_pages=pages,
         windows_verified=len(expected) + len(empty_expected),
+        observation_refs_verified=True,
         refresh_rejected_old_page=True,
         unrelated_metric_unchanged=True,
         stale_metric_rejected=True,

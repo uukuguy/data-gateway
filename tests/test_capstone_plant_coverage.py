@@ -122,6 +122,8 @@ def test_alignment_receipt_checks_missing_and_null_positions_and_joint_bins():
         "foreign",
         "live",
         "changed_result",
+        "replaced",
+        "unidentified",
         "skipped",
         "wrong_assessment",
     ],
@@ -141,6 +143,11 @@ def test_index_receipt_cannot_mix_observations(defect):
             }
         }
         for i in range(3)
+    }
+
+    expected = {
+        key: dict(observation_ref=str(key[0]), result=value)
+        for key, value in expected.items()
     }
 
     async def gateway(tool, **args):
@@ -170,7 +177,7 @@ def test_index_receipt_cannot_mix_observations(defect):
                         reported_sources=0,
                         complete_sources=0,
                     ),
-                    result=expected[i, i + 1],
+                    **expected[i, i + 1],
                 )
             )
         if offset:
@@ -183,6 +190,10 @@ def test_index_receipt_cannot_mix_observations(defect):
                 entry["metric_ref"] = {"revision": "other"}
             if defect == "live":
                 page["live_data_revalidated"] = True
+            if defect == "replaced":
+                entry["observation_ref"] = "fresh"
+            if defect == "unidentified":
+                entry["observation_ref"] = None
             if defect == "changed_result":
                 entry["result"] = {}
             if defect == "wrong_assessment":
@@ -459,4 +470,7 @@ def test_hourly_receipt_uses_real_gateway_counts_and_null_positions(
             "no_records",
             "unverified",
         ]
-        assert [x["result"] for x in page["entries"]] == list(expected.values())
+        assert [
+            dict(observation_ref=x["observation_ref"], result=x["result"])
+            for x in page["entries"]
+        ] == list(expected.values())

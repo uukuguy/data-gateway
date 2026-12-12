@@ -198,6 +198,8 @@ def test_duplicate_windows_reuse_one_pending_observation(source):
     assert [x["cache_hit"] for x in data["items"]] == [False, False, True, True]
     assert [x["index_written"] for x in data["items"]] == [True, True, False, False]
     assert index.list(ref["revision"], ref)["total_entries"] == 2
+    refs = [x["observation_ref"] for x in data["items"]]
+    assert refs[:2] == refs[2:] and refs[0] != refs[1]
     assert all(x["cache_hit"] for x in report(gateway, ref)["data"]["items"])
 
 
@@ -389,3 +391,80 @@ def test_discovery_revision_after_scan(source, monkeypatch, annual):
     assert lookup(ref)["gaps"][0]["reason"] == "metric_revision_changed"
     fresh = dict(ref, revision=source_revision(gateway))
     assert lookup(fresh)["data"]["source_revision"] == fresh["revision"]
+
+
+def test_refresh_before_first_index_page_is_visible_even_with_identical_samples(
+    source, tmp_path
+):
+    gateway, ref, _, _ = source
+    import asyncio
+    from scripts.capstone_plant_coverage import indexed_windows, observation
+
+    async def read_page(tool, **args):
+        assert tool == "list_metric_coverage_index"
+        return gateway.list_metric_coverage_index(**args)["data"]
+
+    peer = Gateway.from_file(tmp_path / "gateway.json")
+    first, other = report(gateway, ref)["data"]["items"]
+    (replacement,) = report(peer, ref, end=MID, mode="refresh")["data"]["items"]
+    assert replacement["result"]["data"] == first["result"]["data"]
+    assert replacement["observation_ref"] != first["observation_ref"]
+    expected = {(START, MID): observation(first), (MID, END): observation(other)}
+    with pytest.raises(AssertionError, match="daily observation replaced"):
+        asyncio.run(indexed_windows(read_page, ref, expected))
+    # Only an explicitly selected new receipt can be reconciled with this index.
+    updated = {**expected, (START, MID): observation(replacement)}
+    pages, _ = asyncio.run(indexed_windows(read_page, ref, updated))
+    assert pages == 1 and expected[(START, MID)] == observation(first)
+    page = gateway.list_metric_coverage_index(metric_ref=ref, limit=1)["data"]
+    (current,) = page["entries"]
+    assert current["observation_ref"] == replacement["observation_ref"]
+    assert current["observation_ref"] != first["observation_ref"]
+    cached, unchanged = report(gateway, ref)["data"]["items"]
+    assert (
+        cached["cache_hit"] and cached["observation_ref"] == current["observation_ref"]
+    )
+    assert unchanged["observation_ref"] == other["observation_ref"]
+    (newer,) = report(peer, ref, end=MID, mode="bypass")["data"]["items"]
+    assert newer["observation_ref"] != current["observation_ref"]
+    assert newer["index_written"]
+    stale = gateway.list_metric_coverage_index(
+        metric_ref=ref,
+        limit=1,
+        offset=page["next_offset"],
+        expected_index_ref=page["index_ref"],
+    )
+    assert stale["gaps"][0]["reason"] == "coverage_index_changed"
+    (before,) = report(gateway, ref, end=MID)["data"]["items"]
+    assert (
+        before["cache_hit"] and before["observation_ref"] == cached["observation_ref"]
+    )
+    latest = gateway.list_metric_coverage_index(metric_ref=ref)["data"]["entries"]
+    assert [x["observation_ref"] for x in latest] == [
+        newer["observation_ref"],
+        other["observation_ref"],
+    ]
+
+
+def test_identical_payload_and_clock_do_not_alias_new_observation(source, monkeypatch):
+    gateway, ref, _, index = source
+    response = {"status": "ok", "data": {"scan_complete": True, "sources": []}}
+    monkeypatch.setattr(gateway, "discover_metric_sources", lambda **kw: response)
+    monkeypatch.setattr(gateway.cache, "effective_now", lambda: 123.0)
+    (first,) = report(gateway, ref, end=MID, mode="refresh")["data"]["items"]
+    (second,) = report(gateway, ref, end=MID, mode="refresh")["data"]["items"]
+    assert first["result"] == second["result"] == response
+    assert (
+        first["observation_ref"]
+        and first["observation_ref"] != second["observation_ref"]
+    )
+    (current,) = index.list(ref["revision"], ref)["entries"]
+    assert current["observation_ref"] == second["observation_ref"]
+    # Pre-upgrade observations have no identity even if the payload matches.
+    with closing(sqlite3.connect(index.path)) as db, db:
+        payload = json.loads(db.execute("SELECT payload FROM coverage").fetchone()[0])
+        del payload["observation_ref"]
+        db.execute("UPDATE coverage SET payload=?", (json.dumps(payload),))
+    (legacy,) = index.list(ref["revision"], ref)["entries"]
+    assert legacy["observation_ref"] is None
+    assert legacy["result"] == response

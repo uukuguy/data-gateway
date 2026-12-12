@@ -160,7 +160,7 @@ class CoverageReportTests(unittest.TestCase):
         from pathlib import Path
         from data_gateway.coverage_index import CoverageIndex, source_revision
         from data_gateway.contracts import gap, result
-        from scripts.capstone_plant_coverage import verify_mixed_report
+        from scripts.capstone_plant_coverage import observation, verify_mixed_report
 
         revision = source_revision(self.g)
         calls = []
@@ -191,7 +191,7 @@ class CoverageReportTests(unittest.TestCase):
             good, empty, target = [asyncio.run(metric(k)) for k in ("good", "empty", "target")]
             bounds = dict(start_time="2025-01-01T00:00:00+08:00", end_time="2025-01-01T00:05:00+08:00")
             seed = service.query([dict(metric_ref=r) for r in (good, empty)], **bounds)
-            originals = {i*2: item["result"] for i,item in enumerate(seed["items"])}
+            originals = {i*2: observation(item) for i,item in enumerate(seed["items"])}
             calls.clear()
             asyncio.run(verify_mixed_report(gateway, metric, bounds, good, empty, target, originals))
             self.assertEqual(calls, [("target", "expired-fixture")]*2 + [("target", revision)])
