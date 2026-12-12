@@ -43,3 +43,19 @@ class ReleaseCheckTests(unittest.TestCase):
             return SimpleNamespace(__file__=str(Path('/wheel')/files[name]))
         with patch('data_gateway.release_check.importlib.metadata.distribution',return_value=distribution), patch('data_gateway.release_check.importlib.import_module',side_effect=load):
             with self.assertRaises(ModuleNotFoundError):check_distribution()
+
+
+def test_release_requires_monitor_assets_and_series_runtime(tmp_path):
+    import pytest
+    from data_gateway.release_check import check_resources
+    root = Path(__file__).resolve().parents[1] / "src/data_gateway"
+    for name in ("assets/toolsets/registration.schema.json", "assets/toolsets/manifest.schema.json",
+                 "assets/database-catalog.html", "assets/monitor.html", "assets/monitor.js"):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if name in ("assets/monitor.html", "assets/monitor.js"):
+            with pytest.raises(RuntimeError, match=name):
+                check_resources(tmp_path)
+        target.write_bytes((root / name).read_bytes())
+    assert {"data_gateway." + name for name in ("monitor_routes", "monitor_store", "runtime_monitor",
+            "series_analysis", "series_store", "series_tools")} <= set(MODULES)

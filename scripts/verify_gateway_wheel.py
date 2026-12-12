@@ -18,9 +18,50 @@ PROJECTS = {'gateway': ROOT, 'catalog': ROOT / 'services/epri-catalog-mcp',
 DISTRIBUTIONS = {'gateway': 'data-gateway', 'catalog': 'epri-catalog-mcp', 'query': 'epri-query-mcp'}
 
 
+async def probe_monitor(root):
+    """Verify both installed ASGI apps offline with no source or listening socket."""
+    import httpx
+    from unittest.mock import patch
+    from data_gateway.instance_context import InstanceContext
+    from data_gateway.server import BearerMiddleware, create_server
+    from data_gateway.task_ui import create_task_app
+
+    config = root / 'monitor-gateway.json'
+    config.write_text('{"toolset_sources":[]}')
+    log = root / 'calls.jsonl'
+    with patch.dict(os.environ, {'DATA_GATEWAY_STATE_DIR': str(root),
+                                'DATA_GATEWAY_DIAGNOSTICS_PATH': str(log),
+                                'DATA_GATEWAY_WORKBENCH_TOKEN': 'fixture-workbench'}):
+        server = create_server(InstanceContext.from_file(config))
+        app = BearerMiddleware(server.streamable_http_app(), 'fixture-reader', 'fixture-admin')
+        ui = create_task_app(config, None, root / 'runs', root / 'presets')
+        before = log.read_bytes()
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://127.0.0.1') as client:
+            assert (await client.get('/admin/runtime', headers={'Authorization':'Bearer fixture-reader'})).status_code == 401
+            packet = await client.get('/admin/runtime', headers={'Authorization':'Bearer fixture-admin'})
+            assert packet.status_code == 200 and packet.json()['active'] == 0
+        async with ui.router.lifespan_context(ui):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=ui), base_url='http://127.0.0.1') as client:
+                page = await client.get('/monitor')
+                assert page.status_code == 200 and '/api/monitor?' in page.text and '/*monitor-script*/' not in page.text
+                assert (await client.get('/api/monitor')).status_code == 401
+                async with asyncio.timeout(5):
+                    while True:
+                        packet = await client.get('/api/monitor', headers={'Authorization':'Bearer fixture-workbench'})
+                        if packet.status_code == 200 and packet.json()['updated'] is not None:
+                            break
+                        assert packet.status_code in (200, 503)
+                        await asyncio.sleep(.05)
+                assert packet.json()['coverage']['state'] == 'ok'
+                assert packet.json()['counts']['tools'] == packet.json()['counts']['sources'] == 0
+        assert log.read_bytes() == before
+        server.diagnostics.close()
+
+
 def probe_gateway(root):
     from data_gateway.release_check import check_distribution, check_resources, check_runtime
     check_distribution(); check_resources(); check_runtime()
+    asyncio.run(probe_monitor(root))
     from grid_database.database.backend import DatabaseBackend
     from grid_database.database.drivers import SQLiteDriver
     path = root / 'grid.sqlite'
@@ -42,7 +83,7 @@ def probe_gateway(root):
     for name in ('data_gateway', 'grid_database', 'epri_service_bus', 'epri_national_dispatch_bus'):
         origin = Path(importlib.import_module(name).__file__).resolve()
         assert Path(sys.prefix).resolve() in origin.parents, (name, origin)
-    return {'mcp': 'stdio', 'providers': ['grid_database', 'epri_service_bus', 'epri_national_dispatch_bus']}
+    return {'mcp': 'stdio', 'monitor': 'verified', 'providers': ['grid_database', 'epri_service_bus', 'epri_national_dispatch_bus']}
 
 
 def probe_service(root, kind):
