@@ -349,11 +349,22 @@ def test_optional_format_fix_cannot_add_sources_or_change_decision(
 def test_review_keeps_first_answer_and_never_exposes_oracle(monkeypatch):
     calls = []
 
-    async def choose(client, messages):
+    async def choose(client, messages, schema):
+        if schema == series.FIELD_SCHEMA:
+            assert messages[-1]["content"] == "取数"
+            assert "secret_oracle" not in str(messages) and "test" not in str(messages)
+            return '{"fields":["均值"]}'
         assert "secret_oracle" not in str(messages)
         calls.append(messages)
         return json.dumps(
-            {"answer": {"decision": "answer", "values": [7], "evidence": [1]}}
+            {
+                "answer": {
+                    "decision": "answer",
+                    "reason": "ok",
+                    "values": [7],
+                    "evidence": [1],
+                }
+            }
         )
 
     monkeypatch.setattr(series, "choose", choose)
@@ -408,9 +419,18 @@ def test_retained_review_uses_first_answer_without_tools_or_oracle(
 
     async def client_post(self, url, *, json):
         assert url == "/api/chat"
-        assert json["format"]["properties"]["answer"]["properties"]["values"][
-            "items"
-        ] == {"type": "number"}
+        if json["format"] == series.FIELD_SCHEMA:
+            import httpx
+
+            assert '["121"]' not in str(json)
+            return httpx.Response(
+                200,
+                request=httpx.Request("POST", "http://localhost/api/chat"),
+                json={"message": {"content": '{"fields":["峰值"]}'}},
+            )
+        assert json["format"]["properties"]["answer"]["properties"]["values"]["anyOf"][
+            0
+        ]["items"] == {"type": "number"}
         assert "private_oracle" not in str(
             json
         ) and "discard previous review" not in str(json)
@@ -422,7 +442,7 @@ def test_retained_review_uses_first_answer_without_tools_or_oracle(
             request=httpx.Request("POST", "http://localhost/api/chat"),
             json={
                 "message": {
-                    "content": '{"answer":{"decision":"answer","values":[121],"evidence":[]}}'
+                    "content": '{"answer":{"decision":"answer","values":[121],"reason":"ok","evidence":[]}}'
                 }
             },
         )
@@ -430,9 +450,131 @@ def test_retained_review_uses_first_answer_without_tools_or_oracle(
     monkeypatch.setattr(series.httpx.AsyncClient, "post", client_post)
     out = tmp_path / "after"
     asyncio.run(review_directory(root, out))
-    report = summarize(out, seed=1)
+    with pytest.raises(ValueError, match="requires --parent"):
+        summarize(out, seed=1)
+    report = summarize(out, seed=1, parent=root)
     assert report["results"][0]["reused_receipt_sha256"] == fingerprint(source)
     assert report["summary"]["new_source_reads"] == 0
     assert report["summary"]["source_reads"] == 2
     assert report["summary"]["strict_pass"] == 0
     assert json.loads(path.read_text()) == source
+    child = out / "Q03" / "receipt.json"
+    altered = json.loads(child.read_text())
+    altered["source_calls"] = 0
+    child.write_text(json.dumps(altered))
+    with pytest.raises(ValueError, match="changed first answer or trace"):
+        summarize(out, seed=1, parent=root)
+
+
+def test_unknown_blocks_repeat_and_review_binds_interruption(monkeypatch):
+    from types import SimpleNamespace
+
+    class Session:
+        count = 0
+
+        async def list_tools(self):
+            return SimpleNamespace(
+                tools=[SimpleNamespace(name="read", description="", inputSchema={})]
+            )
+
+        async def call_tool(self, name, args):
+            self.count += 1
+            return SimpleNamespace(
+                structuredContent={"gaps": [{"reason": "analysis_outcome_unknown"}]}
+            )
+
+    async def choose(client, messages, schema=None):
+        if schema is None:
+            return '{"tool":"read","arguments":{}}'
+        props = schema["properties"]["answer"]["properties"]
+        assert props["evidence"]["items"]["enum"] == [1]
+        assert props["decision"]["enum"] == ["stop"]
+        return (
+            '{"answer":{"decision":"stop","values":[],"reason":"未知","evidence":[1]}}'
+        )
+
+    monkeypatch.setattr(series, "choose", choose)
+    session = Session()
+    record = asyncio.run(series.interact(None, session, "求均值", {"read"}))
+    assert session.count == 1 and record["answer"] is None
+    assert record["inference_failure"]["type"] == "dispatch_blocked_after_unknown"
+    record["answer"] = {"decision": "stop", "values": [], "evidence": []}
+    asyncio.run(series.review_answer(None, record))
+    assert record["review"]["terminal_turn"] == 1
+    assert record["answer"]["evidence"] == [1]
+    assert (
+        "enum"
+        not in series.REVIEW_SCHEMA["properties"]["answer"]["properties"]["evidence"][
+            "items"
+        ]
+    )
+
+
+@pytest.mark.parametrize("values,refs", [([1, 2, 3], [1]), ([1, 2], [9]), ([], [1])])
+def test_unsupported_review_preserves_first_response(monkeypatch, values, refs):
+    prompt = "给出两市总量。解释谁更高，给出该市均值。"
+    original = dict(decision="answer", values=[3, 5], reason="原始回答", evidence=[1])
+    record = dict(
+        prompt=prompt,
+        answer=original,
+        seconds=0,
+        calls=[dict(turn=1, tool="read", arguments={}, reply={"data": {"total": 3}})],
+    )
+
+    async def choose(client, messages, schema):
+        if schema == series.FIELD_SCHEMA:
+            assert messages[-1]["content"] == "给出两市总量。给出该市均值"
+            return '{"fields":["总量","该市均值"]}'
+        assert messages[1]["content"] == prompt
+        return json.dumps(
+            dict(
+                answer=dict(
+                    decision="answer", values=values, reason="复核", evidence=refs
+                )
+            )
+        )
+
+    monkeypatch.setattr(series, "choose", choose)
+    asyncio.run(series.review_answer(None, record))
+    assert record["review"]["error"] == "invalid_review"
+    assert record["answer"] == original
+
+
+def test_retained_dictionary_checks_parent_log_and_only_repairs_multiple(
+    tmp_path, monkeypatch
+):
+    from scripts.review_series_receipts import review_directory
+    from scripts.agent_benchmark_report import summarize
+
+    root = tmp_path / "parent"
+    root.mkdir()
+    questions = dictionary.suite()
+    for case, values in (("Q01", ["a", "b"]), ("S02", ["c"])):
+        record = dict(
+            case=case,
+            prompt=questions[case]["prompt"],
+            model=series.MODEL,
+            scope="metadata_only",
+            source_calls=0,
+            calls=[],
+            seconds=1,
+            contract_sha256="test",
+            answer=dict(decision="stop", reason="不足", values=values, evidence=[]),
+        )
+        (root / f"{case}.json").write_text(json.dumps(record))
+
+    async def choose(client, messages):
+        assert "Q01" in str(messages)
+        return '{"value":"b"}'
+
+    monkeypatch.setattr(dictionary, "choose", choose)
+    out = tmp_path / "after"
+    asyncio.run(review_directory(root, out, dictionary=True))
+    log = root / "calls.jsonl"
+    log.write_text('{"stage":"source.read"}\n')
+    with pytest.raises(ValueError, match="business source traffic"):
+        summarize(out, parent=root)
+    log.write_text('{"stage":"metadata"}\n')
+    result = summarize(out, parent=root)["summary"]
+    assert result["format_attempts"] == 1 and result["observed"] == 2
+    assert result["new_tool_calls"] == 0 and result["strict_pass"] == 0

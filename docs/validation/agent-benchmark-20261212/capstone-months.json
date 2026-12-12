@@ -1,0 +1,67 @@
+{
+  "scope": "synthetic_loopback",
+  "model_called": false,
+  "progressive": true,
+  "steps": [
+    "discover_series_sources",
+    "prepare_monthly_comparison",
+    "run_series_plan",
+    "run_series_plan",
+    "run_series_plan"
+  ],
+  "source_reads": 15,
+  "replay_reads": 0,
+  "summary": {
+    "baseline": {
+      "month": "2025-07",
+      "power_unit": "MW",
+      "peak": "127",
+      "mean": "117",
+      "converted_energy_MWh": "87048"
+    },
+    "target": {
+      "month": "2026-07",
+      "power_unit": "MW",
+      "peak": "157",
+      "mean": "137",
+      "converted_energy_MWh": "101928",
+      "reported_energy_MWh": "101959",
+      "converted_minus_reported_MWh": "-31"
+    },
+    "power_change_unit": "MW",
+    "target_minus_baseline_by_time": [
+      {
+        "from_hour": 0,
+        "to_hour": 12,
+        "mean_increase": "10"
+      },
+      {
+        "from_hour": 12,
+        "to_hour": 24,
+        "mean_increase": "30"
+      },
+      {
+        "from_hour": 0,
+        "to_hour": 6,
+        "mean_increase": "10"
+      },
+      {
+        "from_hour": 6,
+        "to_hour": 12,
+        "mean_increase": "10"
+      },
+      {
+        "from_hour": 12,
+        "to_hour": 18,
+        "mean_increase": "30"
+      },
+      {
+        "from_hour": 18,
+        "to_hour": 24,
+        "mean_increase": "30"
+      }
+    ],
+    "timezone": "+08:00"
+  },
+  "adapter_sha256": "c1616879a4b31594ffe9e4dd82f388b6aceecbe3acd7b45f01e5c16fa64145bd"
+}

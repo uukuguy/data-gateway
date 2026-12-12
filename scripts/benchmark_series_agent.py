@@ -3,12 +3,15 @@
 import argparse
 import asyncio
 from contextlib import AsyncExitStack
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import json
+import re
 from pathlib import Path
 from time import monotonic
 
 import httpx
+from jsonschema import Draft202012Validator
 import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 
@@ -106,14 +109,53 @@ REVIEW_SCHEMA = {
 }
 
 
-async def choose(client, messages):
+FIELD_SCHEMA = {
+    "type": "object",
+    "required": ["fields"],
+    "additionalProperties": False,
+    "properties": {
+        "fields": {"type": "array", "items": {"type": "string"}, "maxItems": 32}
+    },
+}
+
+
+async def requested_fields(client, prompt):
+    # For repeated explicit deliverables, keep comparative context in the
+    # full review, apart from the request for numeric column names.
+    clauses = re.findall(r"给出[^。！？]+", prompt)
+    messages = [
+        {
+            "role": "system",
+            "content": "只从交付要求提取最终需要填写的数值列名，按原顺序输出 fields 字符串数组，不求解。逐对象展开各自的指标，先列完一个对象的全部指标再列下一个对象，列名含所属对象。保留指代词，不猜测具体对象。排除时间条件、说明文字和中间过程。",
+        },
+        {"role": "user", "content": "。".join(clauses) if len(clauses) > 1 else prompt},
+    ]
+    fields = json.loads(await choose(client, messages, FIELD_SCHEMA))
+    names = fields.get("fields") if isinstance(fields, dict) else None
+    if not (
+        isinstance(names, list)
+        and 0 < len(names) <= 32
+        and all(isinstance(n, str) and n.strip() and len(n) <= 100 for n in names)
+        and len(set(names)) == len(names)
+    ):
+        raise ValueError("Invalid requested fields")
+    return names
+
+
+def outcome_unknown(packet):
+    return any(
+        g.get("reason") == "analysis_outcome_unknown" for g in packet.get("gaps") or []
+    )
+
+
+async def choose(client, messages, schema="json"):
     reply = await client.post(
         "/api/chat",
         json={
             "model": MODEL,
             "messages": messages,
             "stream": False,
-            "format": REVIEW_SCHEMA if messages[-1]["content"] == REVIEW else "json",
+            "format": schema,
             "options": {
                 "temperature": 0,
                 "seed": 42,
@@ -158,6 +200,13 @@ async def interact(
             choice = {}
         if isinstance(choice, dict) and isinstance(choice.get("answer"), dict):
             answer = choice["answer"]
+            break
+        if trace and outcome_unknown(trace[-1]["reply"]):
+            failure = {
+                "type": "dispatch_blocked_after_unknown",
+                "turn": number,
+                "choice": choice,
+            }
             break
         name = choice.get("tool") if isinstance(choice, dict) else None
         args = choice.get("arguments", {}) if isinstance(choice, dict) else None
@@ -253,23 +302,70 @@ async def review_answer(client, record):
                     "content": "当前引用未包含已返回的执行结果或缺口，请检查实际返回轮次。",
                 }
             )
-    messages.append({"role": "user", "content": REVIEW})
+    schema = deepcopy(REVIEW_SCHEMA)
+    props = schema["properties"]["answer"]["properties"]
     review = {
         "original": original,
-        "request_sha256": fingerprint([messages, REVIEW_SCHEMA]),
-        "schema_sha256": fingerprint(REVIEW_SCHEMA),
         "accepted": False,
     }
     record["review"] = review
     try:
-        choice = json.loads(await choose(client, messages))
+        terminal = next(
+            (r["turn"] for r in record["calls"] if outcome_unknown(r["reply"])), None
+        )
+        if terminal is not None:
+            review["terminal_turn"] = terminal
+            props["decision"]["enum"] = ["stop"]
+            props["values"]["maxItems"] = 0
+            props["evidence"].update(
+                minItems=1, maxItems=1, items={"type": "integer", "enum": [terminal]}
+            )
+            messages.append(
+                {
+                    "role": "user",
+                    "content": f"第 {terminal} 轮执行结果未知，停止并只引用此轮中断证据。",
+                }
+            )
+        elif original.get("decision") == "answer":
+            fields = await requested_fields(client, record["prompt"])
+            review["fields"] = fields
+            props["values"] = {
+                "anyOf": [
+                    {
+                        **props["values"],
+                        "minItems": len(fields),
+                        "maxItems": len(fields),
+                    },
+                    {"type": "array", "maxItems": 0},
+                ]
+            }
+            messages.append(
+                {
+                    "role": "user",
+                    "content": "values 每列一个数字，按这些列名依次填写："
+                    + compact(fields),
+                }
+            )
+        messages.append({"role": "user", "content": REVIEW})
+        review.update(
+            request_sha256=fingerprint([messages, schema]),
+            schema_sha256=fingerprint(schema),
+        )
+        choice = json.loads(await choose(client, messages, schema))
         if (
-            isinstance(choice, dict)
-            and set(choice) == {"answer"}
-            and isinstance(choice["answer"], dict)
+            Draft202012Validator(schema).is_valid(choice)
+            and (choice["answer"]["decision"] == "stop")
+            == (choice["answer"]["values"] == [])
+            and all(
+                type(n) is int and 1 <= n <= len(record["calls"])
+                for n in choice["answer"]["evidence"]
+            )
         ):
             record["answer"] = choice["answer"]
             review["accepted"] = True
+        else:
+            review["error"] = "invalid_review"
+            review["rejected"] = choice
     except (ValueError, httpx.HTTPError) as exc:
         review["error"] = type(exc).__name__
     finally:

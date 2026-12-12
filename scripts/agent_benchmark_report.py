@@ -12,7 +12,33 @@ from scripts import benchmark_series_agent as series
 from scripts import benchmark_dictionary_agent as dictionary
 
 
-def summarize(root, *, seed=None):
+def verify_parent(record, path, stage):
+    source = json.loads(path.read_text())
+    if fingerprint(source) != record.get("reused_receipt_sha256"):
+        raise ValueError(f"parent receipt mismatch {path.name}")
+
+    def immutable(row):
+        original = (row.get(stage) or {}).get("original", row["answer"])
+        return {
+            **{
+                k: v
+                for k, v in row.items()
+                if k not in {stage, "score", "seconds", "reused_receipt_sha256"}
+            },
+            "answer": original,
+        }
+
+    if fingerprint(immutable(source)) != fingerprint(immutable(record)):
+        raise ValueError(f"changed first answer or trace {path.name}")
+    if (
+        stage in record
+        and not record[stage]["accepted"]
+        and record["answer"] != record[stage]["original"]
+    ):
+        raise ValueError("rejected review changed answer")
+
+
+def summarize(root, *, seed=None, parent=None):
     historical = seed is None
     gold = dictionary.suite() if historical else series.cases(seed)
     rows = []
@@ -23,6 +49,14 @@ def summarize(root, *, seed=None):
         record = json.loads(path.read_text())
         if record["case"] != key or record["model"] != series.MODEL:
             raise ValueError(f"receipt identity mismatch {key}")
+        if "reused_receipt_sha256" in record or parent is not None:
+            if parent is None:
+                raise ValueError("retained review requires --parent")
+            verify_parent(
+                record,
+                parent / path.relative_to(root),
+                "format_repair" if historical else "review",
+            )
         if historical:
             if (
                 record["prompt"] != reference["prompt"]
@@ -53,13 +87,13 @@ def summarize(root, *, seed=None):
             ):
                 raise ValueError(f"unexpected question or oracle {key}")
             marks = series.score(record, reference[1])
-            if "reused_receipt_sha256" in record:
-                marks["reused_receipt_sha256"] = record["reused_receipt_sha256"]
             if review := record.get("review"):
                 marks["initial_passed"] = series.score(
                     {**record, "answer": review["original"]}, reference[1]
                 )["passed"]
                 marks["review_accepted"] = review["accepted"]
+        if parent is not None:
+            marks["reused_receipt_sha256"] = record["reused_receipt_sha256"]
         actions = record["calls"]
         requested = [fingerprint([r["tool"], r["arguments"]]) for r in actions]
         accepted = [
@@ -136,7 +170,7 @@ def summarize(root, *, seed=None):
             summary["strict_before_repair"] = sum(
                 r.get("initial_passed", r["passed"]) for r in rows
             )
-        log = root / "calls.jsonl"
+        log = (parent or root) / "calls.jsonl"
         if log.is_file():
             stages = Counter(
                 json.loads(line).get("stage")
@@ -157,8 +191,11 @@ def main():
     parser.add_argument("--series-seed", type=int, choices=range(28))
     parser.add_argument("--output", type=Path)
     parser.add_argument("--require-pass", action="store_true")
+    parser.add_argument(
+        "--parent", type=Path, help="Original receipts for retained-trace verification"
+    )
     args = parser.parse_args()
-    report = summarize(args.root, seed=args.series_seed)
+    report = summarize(args.root, seed=args.series_seed, parent=args.parent)
     if args.output:
         atomic_write_json(args.output, report, indent=2, trailing_newline=True)
     summary = report["summary"]
