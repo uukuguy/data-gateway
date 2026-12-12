@@ -5,11 +5,13 @@ A reconnect does not accept a result from the broken session.
 """
 import asyncio
 import contextvars
+import logging
 import os
 import time
 from datetime import timedelta
 
 import anyio
+import httpx
 from mcp.server.fastmcp.exceptions import ToolError
 
 from .diagnostics import span
@@ -17,14 +19,28 @@ from .diagnostics import span
 
 def _recoverable(error):
     current = error
-    if isinstance(current, BaseExceptionGroup):
+    while isinstance(current, BaseExceptionGroup):
         if len(current.exceptions) != 1:
             return False
         current = current.exceptions[0]
     if isinstance(current, ToolError):
         return False
     names = ('ClosedResourceError', 'BrokenResourceError', 'EndOfStream', 'TimeoutError', 'HTTPError', 'McpError', 'OSError')
-    return isinstance(current, (TimeoutError, OSError, ConnectionError)) or type(current).__name__ in names
+    return isinstance(current, (TimeoutError, OSError, ConnectionError, httpx.TransportError)) or type(current).__name__ in names
+
+
+class ReconnectFailed(ToolError):
+    reason = "mcp_connect_failed"
+
+
+class SessionLost(ToolError):
+    def __init__(self, sent):
+        if sent:
+            self.reason = "mcp_execution_unknown"
+            super().__init__("MCP execution outcome is unknown; request was not replayed")
+        else:
+            self.reason = "mcp_session_lost_before_dispatch"
+            super().__init__("MCP session ended before tool execution")
 
 
 class _Call:
@@ -53,9 +69,22 @@ class _Lane:
         self._catalog_at = 0.0
         self.last_used = time.monotonic()
         self._inflight = 0
+        self._pending = set()
         self._send, self._receive = anyio.create_memory_object_stream(8)
         # A fresh context keeps this worker out of the caller's AnyIO cancel scope.
         self._task = asyncio.get_running_loop().create_task(self._serve(), context=contextvars.Context())
+        self._task.add_done_callback(self._worker_finished)
+
+    def _worker_finished(self, task):
+        # Transport task groups can cancel their owner while it is awaiting
+        # tools/list or tools/call. Wake both queued callers and blocked senders.
+        self._receive.close()
+        for call in self._pending:
+            if not call.done.is_set():
+                call.error = SessionLost(call.sent)
+                call.done.set()
+        if not task.cancelled() and (error := task.exception()) is not None:
+            logging.getLogger(__name__).error("MCP session worker exited: %s", type(error).__name__)
 
     async def request(self, item, native_name, arguments, trace):
         from .diagnostics import capture_caller
@@ -64,13 +93,18 @@ class _Lane:
         caller_trace, caller_sink = capture_caller()
         call = _Call(item, native_name, arguments, trace, caller_trace, caller_sink)
         call.deadline = min(time.monotonic() + self._timeout, anyio.current_effective_deadline())
+        self._pending.add(call)
         try:
-            await self._send.send(call)
+            try:
+                await self._send.send(call)
+            except (anyio.BrokenResourceError, anyio.ClosedResourceError):
+                raise SessionLost(call.sent) from None
             await call.done.wait()
         except BaseException:
             call.cancelled = True
             raise
         finally:
+            self._pending.discard(call)
             self._inflight -= 1
             self.last_used = time.monotonic()
         if call.error is not None:
@@ -83,10 +117,13 @@ class _Lane:
         try:
             # Embedded clients/tests may close their event loop before the
             # shared pool. Its cancelled worker cannot receive a stop message.
-            if self._task.cancelled():
+            if self._task.done():
                 return
-            await self._send.send(None)
-            await self._task
+            try:
+                await self._send.send(None)
+            except (anyio.BrokenResourceError, anyio.ClosedResourceError):
+                return
+            await asyncio.wait({self._task})
         finally:
             await self._send.aclose()
             await self._receive.aclose()
@@ -133,6 +170,8 @@ class _Lane:
                 answered = False
                 while True:
                     try:
+                        if call.cancelled or time.monotonic() >= call.deadline:
+                            raise ToolError("MCP request expired before execution")
                         await ensure()
                         if call.cancelled or time.monotonic() >= call.deadline:
                             raise ToolError("MCP request expired before execution")
@@ -147,13 +186,13 @@ class _Lane:
                             call.error = exc
                             break
                         if call.sent:
-                            call.error = ToolError("MCP execution outcome is unknown; request was not replayed")
+                            call.error = SessionLost(True)
                             call.done.set()
                             answered = True
                             await drop()
                             break
                         if retried:
-                            call.error = ToolError('MCP connection failed after one reconnect')
+                            call.error = ReconnectFailed('MCP connection failed after one reconnect')
                             call.done.set()
                             answered = True
                             await drop()

@@ -98,6 +98,14 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 保持 SQLite 写连接开启，只提交 WAL 更新，确认主文件大小与修改时间未变。旧明细和聚合引用均在执行数据查询前失效，重新预检获得两个新引用。服务单测另覆盖预检中变化、读取期间变化及元数据与数据分文件存储。这里验证的是可观察到的来源变化与同源复算，未验证跨请求事务快照、历史结果存储或外部业务真实性。
 
+## 原生服务重启与连接恢复
+
+本地首次超时请求始于 00:59:12，查询服务于 00:59:17 恢复监听。该请求在 30 秒后超时，只有主请求和工具执行事件。历史日志没有记录当时的会话任务状态。
+
+隔离测试在本机临时端口运行真实 HTTP MCP，先预热会话再停止监听。修复前，后台任务已取消，调用方仍等到外层截止时间。修复后，关闭目录缓存时发现阶段中断，诊断为 `mcp_session_lost_before_dispatch`。开启缓存跳过发现时，进入原生调用后中断，诊断为 `mcp_execution_unknown`。两种情况下都能在同一端口恢复后执行下一请求，服务只收到预热和恢复两次调用。
+
+另测首次连接被拒绝、模拟一个已派发请求加十二个等待请求时后台任务退出。确认等待者全部收到分类结果，没有自动重放。本组没有重启本地联调提供方。
+
 ## 复验
 
 保持两个本机独立 MCP 上线，在仓库根目录执行以下命令。单对象、区域和设备场景可分别复验。
@@ -108,6 +116,7 @@ PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m sc
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --publication
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_query_evidence
 node tests/browser/data_service_overview.cjs
+.venv/bin/python -m pytest -q tests/test_mcp_session_restart.py tests/test_mcp_session_cleanup.py tests/test_execution_reliability.py tests/test_publication_and_upstream_session.py
 .venv/bin/python -m pytest -q tests/test_provider_access.py tests/test_progressive_discovery.py tests/test_mcp_service_integration.py tests/test_mcp_provider_registration.py tests/test_capstone_native_grants.py
 .venv/bin/python -m scripts.check_capstone_alignment
 .venv/bin/python -m scripts.check_capstone_services --plants
