@@ -121,6 +121,8 @@ def _failure(error):
     if not code.startswith("analysis_") or not identifier(code):
         code = "analysis_invalid_request"
     message = {
+        "analysis_incompatible_group": "group_seconds 必须是每个来源采样间隔 seconds 的整数倍。细粒度分组可单独选择支持该粒度的来源，不能拆分粗粒度观测。",
+        "analysis_group_budget": "group_seconds 必须为正且不超过窗口长度，最多 2048 组。可缩短窗口或增大分组间隔。",
         "analysis_storage_unavailable": "存储暂不可用，请恢复后先检查原计划状态，勿自动重取。",
         "analysis_checksum_failed": "计划或证据完整性检查失败。保留原引用并核查存储，勿自动重取。",
         "analysis_source_unavailable": "来源不在当前授权目录，请重新发现并核实对象与权限，不要猜测标识。",
@@ -754,7 +756,7 @@ def register_series_tools(
         expected_catalog_revision: str | None = None,
         execute_short: bool = False,
     ) -> Result:
-        """从 discover_series_sources 选一或两个不同定义。时间带时区且左闭右开。summary 比较均值，peak 比较峰值并返回首次峰值时间，energy 仅按已核准区间均值或区间电量折算 MWh。默认只预检。显式 execute_short 仅在不超过 8 片、4096 点时直接执行，否则返回计划。新窗口或重取请重新准备。"""
+        """从 discover_series_sources 选一或两个不同定义。时间带时区且左闭右开。summary 比较均值，peak 比较峰值并返回首次峰值时间，energy 仅按已核准区间均值或区间电量折算 MWh。不同时间窗分别建计划。group_seconds 从窗口起点连续分组，必须对齐全部来源的采样间隔，省略时按整个窗口统计。每条时序同时返回 min、max、mean 和分组。默认只预检。显式 execute_short 仅在不超过 8 片、4096 点时直接执行，否则返回计划。新窗口或重取请重新准备。"""
         try:
             if (
                 expected_catalog_revision is not None

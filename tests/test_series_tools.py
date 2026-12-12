@@ -767,3 +767,25 @@ def test_discovery_navigation_pins_revision_and_stops_after_replay(fixture):
         assert len(calls) == 3
 
     asyncio.run(scenario())
+
+
+def test_group_rejection_explains_resolution_before_read(fixture):
+    build, calls, _, _ = fixture
+    server = build()
+
+    async def scenario():
+        for group, reason, hint in [
+            (1800, "analysis_incompatible_group", "整数倍"),
+            (7200, "analysis_group_budget", "2048"),
+        ]:
+            packet = await call(
+                server, "prepare_series_plan", **prepare(group_seconds=group)
+            )
+            assert packet["status"] == "error"
+            assert packet["gaps"][0]["reason"] == reason
+            assert hint in str(packet["gaps"][0])
+        assert not calls
+        await plan(server, group_seconds=1800, series_ids=["load"])
+        assert not calls
+
+    asyncio.run(scenario())
