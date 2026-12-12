@@ -218,11 +218,13 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
     async def contract_asset(request):
         return FileResponse(Path(__file__).parent/'assets/workbench-contracts.js', media_type='text/javascript',headers={'Cache-Control':'no-store'})
 
-    # Capture gateway and provider identity once, not on each browser poll.
+    # This describes the workbench process. The target gateway is observed via
+    # the MCP initialize response in the existing discovery request.
     from importlib.metadata import version
     from .source_revision import source_revision
     build_info = {'version': version('data-gateway'),
                   'release': os.getenv('DATA_GATEWAY_RELEASE', ''),
+                  'scope': 'workbench_process',
                   'source_revision': source_revision()}
     build_info['display'] = 'v' + build_info['version'] + '+' + build_info['source_revision']
 

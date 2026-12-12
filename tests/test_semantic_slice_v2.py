@@ -141,7 +141,11 @@ def test_national_substation_jurisdiction_semantic_slice(tmp_path, monkeypatch):
     schema_dropped = {'value': False}
     jobs = {}
 
+    transient = set()
+
     async def fake_national(runtime, name, args):
+        if name in transient:
+            return as_result(result('error', gaps=[{'reason': 'source_timeout', 'message': 'timeout'}]))
         if name == 'search_national_directory' and args.get('kind') == 'fields':
             if args['table'] == 'SG_CON_SUBSTATION_B':
                 cols = ['ID', 'NAME', 'PG_ID'] if schema_dropped['value'] else ['ID', 'NAME', 'PG_ID', 'REGION']
@@ -245,6 +249,16 @@ def test_national_substation_jurisdiction_semantic_slice(tmp_path, monkeypatch):
         uri = 'gateway://discovery/v1/catalog/' + encode_request({'view': 'tools', 'limit': 1})
         before = json.loads(list(await server.read_resource(uri))[0].content)
         assert before['verified_view_summary']['total_verified'] == 1
+
+        for child in ('read_national_result', 'search_national_directory'):
+            transient.add(child)
+            failed = (await server.call_tool('run_slice_view', {
+                'slice_view_id': view_id, 'parameters': {'substation_name': '千松坝站'},
+            })).structuredContent
+            assert failed['status'] == 'error' and failed['gaps'][0]['reason'] == 'source_timeout'
+            assert failed['data']['request_id']
+            transient.clear()
+            assert server._tool_manager.progressive_snapshot().verified_view_summary['total_verified'] == 1
 
         schema_dropped['value'] = True
         drift = (await server.call_tool('run_slice_view', {

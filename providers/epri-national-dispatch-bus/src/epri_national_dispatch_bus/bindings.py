@@ -23,15 +23,25 @@ def observed_bindings(service,method,object_ids,metric_id):
         if not wanted.intersection(q.get('object_ids',[])):continue
         folder=service.root/'source-pages'/job['id']
         if not folder.is_dir():continue
-        for path in sorted(folder.glob('*.json')):
+        with service.engine._db() as db:
+            shards=list(db.execute("SELECT idx,evidence_id,evidence_sha256 FROM shards WHERE job=? AND state='done' ORDER BY idx",(job['id'],)))
+        for committed in shards:
             if scanned>=MAX_PAGES:complete=False;break
             scanned+=1
-            if path.stat().st_size>MAX_PAGE_BYTES:complete=False;continue
+            index=committed['idx']
+            # Legacy committed shards predate evidence digests and used idx.json.
+            path=folder / ((committed['evidence_id'] or str(index))+'.json')
             try:
-                index=int(path.stem);shard=plan.shards[index]
+                if path.is_symlink() or not path.is_file():complete=False;continue
+                if path.stat().st_size>MAX_PAGE_BYTES:complete=False;continue
+                shard=plan.shards[index]
                 raw=path.read_bytes();page=json.loads(raw)
+                if committed['evidence_sha256'] and hashlib.sha256(raw).hexdigest()!=committed['evidence_sha256']:
+                    complete=False;continue
                 if page['request']!=service.source_request(q,shard):continue
                 normalized=normalize_measurements(page['response'],q['object_ids'],shard.start,shard.end,q['sample_minutes'],metric_id,q['data_source_id'])
+            except OSError:
+                complete=False;continue
             except (ValueError,KeyError,IndexError,TypeError,BridgeError):continue
             observed={p['source_metadata']['object_id'] for p in normalized['points'] if p['quality']=='valid'} & wanted
             if not observed:continue

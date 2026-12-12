@@ -68,7 +68,7 @@ class ServiceManifestTests(unittest.TestCase):
             root=Path(directory);(root/'metadata').mkdir()
             csv=root/'metadata/grid.csv';csv.write_text('ID,NAME\n0001,old\n')
             gateway_config=root/'gateway.json';gateway_config.write_text(json.dumps({
-                'measurement':{'mode':'dubbo_diagnostic','host':'127.0.0.1','port':source.getsockname()[1],
+                'tool_selection':{'toolsets':{'epri_service_discovery':True,'epri_measurement_data':True,'epri_test_measurements':True}},'measurement':{'mode':'dubbo_diagnostic','host':'127.0.0.1','port':source.getsockname()[1],
                                'discovery_manifest':'registered.json'},
                 'source_metadata':{'directory':'metadata'},'datasets':[], 'toolset_sources':['python:data_gateway.grid_toolsets:load', str(Path(__import__('data_gateway').__file__).parent / 'assets/toolsets/examples/legacy_source_metadata.json')]}))
             gateway=Gateway.from_file(gateway_config);gateway.list_source_tables()

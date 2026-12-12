@@ -2,20 +2,19 @@
 
 import asyncio
 from contextlib import closing
-from datetime import datetime, timedelta
 import re
-from zoneinfo import ZoneInfo
 import json
 from pathlib import Path
 import sqlite3
 
 from .contracts import Result, gap, result
 from .dictionary_types import compare_type
+from .platform_execution import bounded_map, local_read
 from .dictionary_preflight import national_preflight, preflight_route
-from .toolset_runtime import as_result, response_value
+from .toolset_runtime import as_result
 
 
-def standard_entry(database, row):
+def standard_entry(database, row, relation_cache=None):
     entry = dict(row)
     entry["attributes"] = json.loads(entry["attributes"])
     relations = []
@@ -47,7 +46,14 @@ def standard_entry(database, row):
         else:
             predicate = "kind = 'field' AND scope = ?"
             params = (target,)
-        exists = database.execute(f"SELECT 1 FROM entries WHERE {predicate} LIMIT 1", params).fetchone()
+        cache_key = (predicate, params)
+        if relation_cache is None:
+            exists = database.execute(f"SELECT 1 FROM entries WHERE {predicate} LIMIT 1", params).fetchone()
+        else:
+            if cache_key not in relation_cache:
+                relation_cache[cache_key] = database.execute(
+                    f"SELECT 1 FROM entries WHERE {predicate} LIMIT 1", params).fetchone()
+            exists = relation_cache[cache_key]
         relation["target_status"] = "present_in_standard" if exists else "missing_in_standard"
         relations.append(relation)
     entry["relations"] = relations
@@ -55,6 +61,12 @@ def standard_entry(database, row):
     if child_kind:
         entry["children_search"] = {"kind": child_kind, "scope": entry["code"], "query": ""}
     return entry
+
+
+def snapshot_revision(path):
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.1)) as db:
+        row = db.execute("SELECT revision FROM snapshot").fetchone()
+        return row[0] if row else None
 
 
 def describe_standard(path, source, table_number, row_number, expected_revision=None):
@@ -88,7 +100,8 @@ def search_standard(path, query, kind, scope, offset, limit, expected_revision=N
                      source, table_number, row_number
             LIMIT ? OFFSET ?
         """, (kind, kind, scope, scope, query, query, query, query, limit+1, offset)).fetchall()
-        entries = [standard_entry(database, row) for row in rows[:limit]]
+        relation_cache = {}
+        entries = [standard_entry(database, row, relation_cache) for row in rows[:limit]]
     return {
         "revision": revision,
         "evidence_scope": "standard_declaration",
@@ -155,49 +168,12 @@ def search_physical(path, query, schema, table, offset, limit, expected_revision
 
 NATIONAL_PROVIDER = "epri-national-dispatch-bus"
 NATIONAL_QUERY = "prepare_national_query"
-HISTORICAL_GRID = "SG_CON_PWRGRID_H1_MEA_2026"
-METRIC_BINDINGS = (
-    ("13052001", "接入电网口径风电电力", ("吉林风电", "风电实际", "接入电网口径风电实际出力", "吉林电网接入电网口径风电实际出力"),
-     "grid", HISTORICAL_GRID, "historical_sample_verified", "S06：吉林、浙江 2026 年样本"),
-    ("12022026", "调度口径新能源受阻电力", ("新能源受阻电力",),
-     "grid", HISTORICAL_GRID, "historical_sample_verified", "local-dev 抽蓄分析：浙江、江苏、山西样本"),
-    ("13662006", "火电（燃煤）负载率", ("火电负载率", "燃煤负载率"),
-     "grid", HISTORICAL_GRID, "multiple_series_unresolved", "local-dev 抽蓄分析：山西双序列，部分值超过 1"),
-    ("00002026", "受阻电力", ("省网受阻电力",),
-     "grid", None, "binding_unverified", "指标目录未给出适用表"),
-    ("00002026", "断面受阻电力", ("断面受阻电力",),
-     "section", "SG_CON_SECTION_B", "declaration_only", "达梦字典声明，时序路径待核验"),
+# Compatibility exports for existing gateway callers. Business route ownership
+# lives with the national provider and is versioned with its implementation.
+from epri_national_dispatch_bus.dictionary_rules import (
+    HISTORICAL_GRID as HISTORICAL_GRID, METRIC_BINDINGS as METRIC_BINDINGS,
+    find_metric_bindings, historical_metric_arguments,
 )
-
-
-def find_metric_bindings(query, visible_tools):
-    if NATIONAL_QUERY not in visible_tools:
-        return []
-    query = query.strip().casefold()
-    if not query:
-        return []
-    terms = query.split()
-    rows = []
-    for code, label, aliases, scope, table, status, evidence in METRIC_BINDINGS:
-        names = (code, label, *aliases)
-        if all(any(term in value.casefold() for value in names) for term in terms):
-            rows.append({
-                "code": code, "label": label, "object_scope": scope, "table": table,
-                "status": status, "evidence": evidence,
-                "tool": NATIONAL_QUERY if status in {
-                    "historical_sample_verified", "multiple_series_unresolved",
-                } else None,
-                "resolution": {
-                    "tool": "resolve_gateway_metric_query",
-                    "arguments": {"metric_id": code},
-                    "requires": ["object_id", "source_id", "start_time", "end_time"],
-                    "metric_field": "MEAS_TYPE",
-                    "metric_value": code,
-                    "instruction": "固定使用此指标原码生成查询参数；源显示值和物理量分类码不能替换它。",
-                } if code in {"13052001", "12022026"} else None,
-            })
-    return rows
-
 
 def search_metric_declarations(path, query, route_codes, offset, limit, expected_revision=None,
                                visible_tools=frozenset()):
@@ -309,37 +285,16 @@ def annual_field_navigation(query, kind, scope, has_rows, visible_tools):
     }]
 
 
-def historical_metric_arguments(metric_id, object_id, source_id, start_time, end_time):
-    if metric_id not in {"13052001", "12022026"}:
-        raise ValueError("No verified wide-table route for this metric")
-    if not all(re.fullmatch(r"[0-9]{10}", code) for code in (object_id, source_id)):
-        raise ValueError("Explicit grid and data source codes are required")
-    start, end = map(datetime.fromisoformat, (start_time, end_time))
-    if start.utcoffset() is None or end.utcoffset() is None:
-        raise ValueError("The requested timestamps must include time zones")
-    china = ZoneInfo("Asia/Shanghai")
-    start, end = start.astimezone(china), end.astimezone(china)
-    if (start.year != 2026 or end > datetime(2027, 1, 1, tzinfo=china)
-            or not timedelta(0) < end - start <= timedelta(days=1)
-            or any(t.minute or t.second or t.microsecond for t in (start, end))):
-        raise ValueError("Use an hour-aligned window of at most one day in the verified 2026 partition")
-    filters = [
-        {"field": field, "op": op, "value": value}
-        for field, op, value in (
-            ("ID", "eq", object_id), ("DATASOURCE_ID", "eq", source_id),
-            ("MEAS_TYPE", "eq", metric_id), ("CREATE_TIME", "gte", start.isoformat(sep=" ")[:19]),
-            ("CREATE_TIME", "lt", end.isoformat(sep=" ")[:19]),
-        )
-    ]
-    return {"table": HISTORICAL_GRID, "columns": ["ID", "CREATE_TIME", "DATASOURCE_ID", "MEAS_TYPE",
-            *(f"V{minute:02}" for minute in range(60))], "filters": filters,
-            "page_size": 200, "max_source_calls": 10}
 
-
-def find_business_evidence(path, query, metric_codes=()):
+def find_business_evidence(path, query, metric_codes=(), expected_revision=None):
     query = query.strip()
     codes = sorted({query, *metric_codes})
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as database:
+        database.execute("BEGIN")
+        if expected_revision is not None:
+            current, = database.execute("SELECT revision FROM snapshot").fetchone()
+            if current != expected_revision:
+                raise ValueError("dictionary_revision_changed")
         if re.fullmatch(r"[SQ][0-9]{2}", query.upper()):
             row = database.execute(
                 "SELECT payload FROM business_evidence WHERE case_id = ?",
@@ -428,12 +383,25 @@ def search_national(path, query, kind, offset, limit, expected_revision=None, ta
 
 def merged_search_pages(pages, limit):
     rows = {}
+    matched = {}
     hits = []
     for query, page in pages:
-        hits.append({"query": query, "returned": len(page["rows"]), "next_offset": page.get("next_offset")})
+        keys = []
         for row in page["rows"]:
-            rows.setdefault(json.dumps(row, sort_keys=True, ensure_ascii=False), row)
-    return {"rows": list(rows.values())[:limit], "query_hits": hits, "truncated": len(rows) > limit}
+            key = json.dumps(row, sort_keys=True, ensure_ascii=False)
+            for fields in (("source", "table_number", "row_number"), ("kind", "page", "position"),
+                           ("slice_view_id",), ("code", "object_scope", "table", "label")):
+                if all(field in row for field in fields):
+                    key = tuple(row[field] for field in fields)
+                    break
+            rows.setdefault(key, row)
+            matched.setdefault(key, {})[query] = None
+            keys.append(row)
+        hits.append({"query": query, "returned": len(keys), "next_offset": page.get("next_offset"),
+                     "rows": keys})
+    return {"rows": list(rows.values()), "query_hits": hits, "matched_queries": [list(matched[key]) for key in rows],
+            "truncated": any(hit["next_offset"] is not None for hit in hits),
+            "limit_per_query": limit}
 
 
 def register_dictionary_tools(mcp, *, index: Path, annotations, platform_response, get_visible_runtime, dameng_provider=None):
@@ -443,11 +411,11 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
         if not 1 <= len(queries) <= 8 or any(not word.strip() or len(word) > 128 for word in queries):
             return as_result(result("error", gaps=[gap("dictionary_invalid_query", "请输入 1 至 8 个有效关键词。")]))
         pages = []
-        for word in dict.fromkeys(queries):
-            response = await search(word)
-            packet = response_value(response)
+        words = list(dict.fromkeys(queries))
+        packets = await bounded_map(words, lambda word: local_read(search, word=word))
+        for word, packet in zip(words, packets):
             if packet["status"] != "ok":
-                return response
+                return as_result(packet)
             pages.append((word, packet["data"]))
         revisions = {page.get("revision") for _, page in pages}
         if len(revisions) > 1:
@@ -459,7 +427,7 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
                                         scope: str | None = None, offset: int = 0,
                                         limit: int = 20, expected_revision: str | None = None,
                                         queries: list[str] | None = None) -> Result:
-        """检索标准字典编码、名称和作用域。关系目标可作为下一次检索作用域。查询业务案例或量测路径时，使用返回的 navigation 跳转指标字典。"""
+        """检索标准字典编码、名称和作用域。queries 模式下 limit 是每个关键词的上限，query_hits 保留各自结果和 next_offset，可按单词续查并传 expected_revision。"""
         if queries is not None:
             return await batch_search(queries, limit, lambda word: search_gateway_dictionary(
                 word, kind, scope, offset, limit, expected_revision))
@@ -506,7 +474,7 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
     }}})
     async def search_gateway_metric_bindings(query: str, offset: int = 0, limit: int = 20,
                                              expected_revision: str | None = None) -> Result:
-        """检索已登记的指标取数路径和口径歧义。历史样本仅验证所述范围，当前窗口需实际查询。"""
+        """检索已登记的指标取数路径和口径歧义。路径与目录声明按相同 offset 各取至多 limit 行，按顶层 next_offset 续查。历史样本仅验证所述范围，当前窗口需实际查询。"""
         if not query.strip() or len(query) > 128 or not 1 <= limit <= 100 or not 0 <= offset <= 100000:
             return as_result(result("error", gaps=[gap("dictionary_invalid_query", "关键词或分页超出限制。")]))
         runtime = get_visible_runtime()
@@ -528,8 +496,14 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
                         gap("dictionary_revision_changed", "字典版本已更新，请重新检索。"),
                     ]))
             if NATIONAL_QUERY in national_tools:
+                if "revision" not in declarations:
+                    current = await asyncio.to_thread(snapshot_revision, index)
+                    if expected_revision is not None and current != expected_revision:
+                        raise ValueError("dictionary_revision_changed")
+                    declarations["revision"] = current
                 codes.update(row["metric_id"] for row in declarations["rows"])
-                evidence = await asyncio.to_thread(find_business_evidence, index, query.strip(), codes)
+                evidence = await asyncio.to_thread(find_business_evidence, index, query.strip(), codes,
+                                                   declarations.get("revision"))
                 if evidence and not declarations.get("scope_unavailable"):
                     revision = declarations["revision"]
                     catalog_tables = await asyncio.to_thread(catalog_table_names, index, revision)
@@ -540,9 +514,18 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
                     tables = business_table_navigation(evidence, catalog_tables, revision)
         except sqlite3.Error:
             return as_result(result("error", gaps=[gap("dictionary_snapshot_unavailable", "字典快照暂不可读。")]))
-        return platform_response({"rows": rows, "historical_evidence": evidence,
+        except ValueError as exc:
+            if str(exc) != "dictionary_revision_changed":
+                raise
+            return as_result(result("error", gaps=[gap("dictionary_revision_changed", "字典版本已更新，请重新检索。")]))
+        # A shared offset advances both the curated bindings and the declarations.
+        # Either stream may outlast the other, including when the catalog is unavailable.
+        next_offset = offset + limit if len(rows) > offset + limit else declarations.get("next_offset")
+        return platform_response({"rows": rows[offset:offset + limit], "historical_evidence": evidence,
                                   "structured_tables": tables,
                                   "declarations": declarations,
+                                  "revision": declarations.get("revision"),
+                                  "next_offset": next_offset,
                                   "navigation": metric_navigation(query, national_tools),
                                   "coverage": "registered_bindings_and_authorized_catalog"})
 
@@ -550,7 +533,7 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
     async def search_gateway_national_catalog(kind: str, query: str = "", offset: int = 0,
                                              limit: int = 20, expected_revision: str | None = None,
                                              table: str | None = None, queries: list[str] | None = None) -> Result:
-        """检索已采集的国调目录快照。kind 支持 types、tables、fields、metrics。字段可按 table 精确限定物理分表。"""
+        """检索国调目录快照。queries 模式的 limit 按关键词分别计算，query_hits 保留结果和续页位置。续查时指定单词与 expected_revision。"""
         if queries is not None:
             return await batch_search(queries, limit, lambda word: search_gateway_national_catalog(
                 kind, word, offset, limit, expected_revision, table))
@@ -596,39 +579,60 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
     async def resolve_gateway_metadata(queries: list[str], include_dictionary: bool = True,
                                        include_national_catalog: bool = True, include_metric_bindings: bool = True,
                                        include_slice_views: bool = True, limit_per_section: int = 15) -> Result:
-        """一次检索本地字典、国调目录快照、指标绑定和已验证切片视图。"""
+        """一次检索多个知识分段。limit_per_section 为每个关键词的单页上限，receipts 保留状态、完整证据和续页信息。字典修订不一致时拒绝组合结果。"""
         if (not 1 <= len(queries) <= 8 or any(not word.strip() or len(word) > 128 for word in queries)
                 or not 1 <= limit_per_section <= 50):
             return as_result(result("error", gaps=[gap("dictionary_invalid_query", "关键词或分段行数超出限制。")]))
         sections = {}
         actions = []
+        statuses = []
+        revisions = set()
         searches = {}
         if include_dictionary:
             searches["dictionary"] = (search_gateway_dictionary, "rows")
         if include_national_catalog:
             for kind in ("types", "tables", "fields", "metrics"):
-                searches[f"national_catalog_{kind}"] = (
-                    lambda **kwargs: search_gateway_national_catalog(kind=kwargs.pop("kind"), **kwargs), "rows")
+                searches[f"national_catalog_{kind}"] = (search_gateway_national_catalog, "rows")
         if include_metric_bindings:
             searches["metric_bindings"] = (search_gateway_metric_bindings, "rows")
         if include_slice_views:
             tool = platform_tools.get_tool("list_slice_views")
             if tool is not None:
                 searches["slice_views"] = (tool.fn, "views")
+        if not searches:
+            return as_result(result("error", gaps=[gap("dictionary_no_sections", "请至少选择一个可查询的分段。")]))
         for section, (search, row_key) in searches.items():
-            pages, gaps = [], []
+            pages, gaps, receipts = [], [], []
             options = {"kind": section.removeprefix("national_catalog_")} if section.startswith("national_catalog_") else {}
-            for word in dict.fromkeys(queries):
-                packet = response_value(await search(query=word, limit=limit_per_section, **options))
+            words = list(dict.fromkeys(queries))
+            packets = await bounded_map(words, lambda word: local_read(
+                search, query=word, limit=limit_per_section, **options))
+            for word, packet in zip(words, packets):
                 gaps.extend(item for item in packet.get("gaps", []) if item not in gaps)
                 data = packet.get("data") or {}
+                statuses.append(packet["status"])
+                receipts.append({"query": word, "status": packet["status"], "data": data,
+                                 "gaps": packet.get("gaps", [])})
+                if any(item.get("reason") == "dictionary_revision_changed" for item in packet.get("gaps", [])):
+                    return as_result(result("error", gaps=[gap("dictionary_revision_changed", "字典版本已更新，请重新检索。")]))
+                revision = data.get("revision") or (data.get("declarations") or {}).get("revision")
+                if revision is not None:
+                    revisions.add(revision)
                 if packet["status"] == "ok":
                     pages.append((word, {"rows": data[row_key], "next_offset": data.get("next_offset")}))
                     for action in data.get("navigation", []):
                         if action not in actions:
                             actions.append(action)
-            sections[section] = {**merged_search_pages(pages, limit_per_section), "gaps": gaps}
-        return platform_response({"sections": sections, "next_actions": actions[:limit_per_section]})
+            section_status = ("ok" if all(item["status"] == "ok" for item in receipts) else
+                              "partial" if any(item["status"] == "ok" for item in receipts) else "error")
+            sections[section] = {**merged_search_pages(pages, limit_per_section), "status": section_status,
+                                 "gaps": gaps, "receipts": receipts}
+        if len(revisions) > 1:
+            return as_result(result("error", gaps=[gap("dictionary_revision_changed", "字典版本已更新，请重新检索。")]))
+        status = "ok" if all(value == "ok" for value in statuses) else (
+            "partial" if any(value == "ok" for value in statuses) else "error")
+        return as_result(result(status, {"sections": sections, "next_actions": actions[:limit_per_section],
+                                         "revision": next(iter(revisions), None)}))
 
     if not dameng_provider:
         return

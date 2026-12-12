@@ -187,11 +187,16 @@ class ProductionMeasurements:
         return {'query_ref':ref,**data,'effective_unit':self._metric(route,metric_id).get('unit'),'unit_basis':self._metric(route,metric_id).get('unit_basis'),'source_accessed':False,'mapping':deepcopy(route),'next_tool':'fetch_production_measurements'}
 
     def fetch(self,query_ref,dataset_ref=None,page_size=24,*,timeout=None):
+        # Keep the input branch pinned until the new immutable page is published.
+        with self.store.pin_dataset(dataset_ref):
+            return self._fetch(query_ref,dataset_ref,page_size,timeout=timeout)
+
+    def _fetch(self,query_ref,dataset_ref=None,page_size=24,*,timeout=None):
         integer(page_size,'page_size',1,120)
         query=self.store.get(query_ref,'production_query')['data'];name=query['route_id']
         if name not in self.routes or self.fingerprint(name)!=query['source_fingerprint']:raise ValueError('Production configuration changed; prepare a new query')
         route=self.routes[name];config=self.models._source(route['source_id'],online=True)
-        old=self.store.get(dataset_ref,'dataset')['data'] if dataset_ref else None
+        old=self.store.get_dataset_head(dataset_ref) if dataset_ref else None
         if old and (old['metadata'].get('production_query_ref')!=query_ref or old['metadata'].get('page_size')!=page_size):raise ValueError('Resume must use matching query and page_size')
         if old and old['metadata']['complete']:return self._summary(dataset_ref,old,False)
         page=old['metadata']['next_page'] if old else 1
@@ -217,7 +222,7 @@ class ProductionMeasurements:
         total=data['count'];records=data['values'];offset=(page-1)*page_size
         if total*60>query['estimated_max_points'] or len(records)!=min(page_size,max(0,total-offset)):raise SourceError('source_protocol_error','Production count/page contradicts window budget')
         if old and old['metadata']['reported_rows']!=total:raise SourceError('source_changed_during_fetch','Production count changed; prepare a new query')
-        rows=deepcopy(old['rows']) if old else []
+        rows=[]
         previous=parse_time(old['metadata']['last_row_time']) if old and old['metadata'].get('last_row_time') else None
         for record in records:
             if not isinstance(record,dict) or set(record)!=set(KEYS+route['slots']):raise SourceError('source_protocol_error','Missing or unexpected production fields')
@@ -233,7 +238,7 @@ class ProductionMeasurements:
                 value=cell_value(record[slot]);valid=type(value) in (int,float) and math.isfinite(value)
                 rows.append({'object_id':query['object_id'],'time':time.isoformat(),'value':value if valid else None,'valid':valid,
                              'raw':{'slot':slot,'cell':record[slot],'source_row_time':text}})
-        if len(rows)>50000:raise ValueError('Production artifact budget exceeded')
+        if len(rows)+(old['row_count'] if old else 0)>50000:raise ValueError('Production artifact budget exceeded')
         next_page=page+1 if offset+len(records)<total else None
         metric=self._metric(route,query['metric_id'])
         gaps=[]
@@ -246,13 +251,17 @@ class ProductionMeasurements:
                   'quality_semantics':'valid means finite numeric value, not certified source quality','start_time':query['start_time'],'end_time':query['end_time'],
                   'requested_objects':[query['object_id']],'production_query_ref':query_ref,'page_size':page_size,'next_page':next_page,'reported_rows':total,
                   'last_row_time':previous.isoformat() if previous else None,'complete':next_page is None,'gaps':gaps,'snapshot_consistency':'separate requests; no transaction snapshot guarantee'}
-        document={'rows':rows,'metadata':metadata};ref=self.store.put('dataset',document,parents=[query_ref]+([dataset_ref] if dataset_ref else []))
+        ref, document=self.store.put_dataset_page(rows,metadata,dataset_ref,query_ref)
         return self._summary(ref,document,True)
 
     @staticmethod
     def _summary(ref,document,source_accessed):
-        return {'dataset_ref':ref,'result_ref':ref,'row_count':len(document['rows']),'metadata':deepcopy(document['metadata']),
+        from data_gateway.evidence_scope import reconciliation_scope
+        count = document.get('row_count', len(document.get('rows', [])))
+        valid_count = document.get('valid_count', sum(bool(r.get('valid')) for r in document.get('rows', [])))
+        return {'dataset_ref':ref,'result_ref':ref,'row_count':count,'metadata':deepcopy(document['metadata']),
                 'source_accessed':source_accessed,'next_page':document['metadata']['next_page'],'read_tool':'read_measurement_result',
-                'result_assessment':{'records_found':bool(document['rows']),'valid_numeric_points':sum(bool(r.get('valid')) for r in document['rows']),
+                'result_assessment':{'records_found':bool(count),'valid_numeric_points':valid_count,
                                      'pagination_complete':document['metadata']['complete'],'whole_route_coverage_verified':False,
+                                     'exact_reconciliation':reconciliation_scope(retained_inputs=True),
                                      'load_state':'unknown','empty_result_interpretation':'No matching rows for this exact query; not evidence that table is empty or historical data is not loaded.'}}

@@ -14,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
+from functools import wraps
 import uuid
 
 
@@ -82,6 +84,14 @@ def _alive(pid, token):
     return not (token is not None and current is not None and token != current)
 
 
+def _reference_synchronized(function):
+    @wraps(function)
+    def wrapper(self, *args, **kwargs):
+        with self._reference_guard():
+            return function(self, *args, **kwargs)
+    return wrapper
+
+
 class Store:
     def __init__(self, root: Path, namespace: str, max_bytes=32*1024*1024, max_total_bytes=256*1024*1024):
         if not isinstance(namespace, str) or not namespace:
@@ -91,6 +101,8 @@ class Store:
         self.path.mkdir(parents=True, exist_ok=True, mode=0o700)
         os.chmod(self.path, 0o700)
         self.max_bytes, self.max_total_bytes = max_bytes, max_total_bytes
+        self._reference_mutex = threading.RLock()
+        self._reference_local = threading.local()
 
     @contextlib.contextmanager
     def _lock(self, name, blocking=True):
@@ -103,6 +115,102 @@ class Store:
             yield
         finally:
             os.close(fd)
+
+    @contextlib.contextmanager
+    def _reference_guard(self):
+        with self._reference_mutex:
+            depth = getattr(self._reference_local, 'depth', 0)
+            if depth:
+                self._reference_local.depth = depth + 1
+                try:
+                    yield
+                finally:
+                    self._reference_local.depth -= 1
+            else:
+                with self._lock('references'):
+                    self._reference_local.depth = 1
+                    try:
+                        yield
+                    finally:
+                        self._reference_local.depth = 0
+
+    @contextlib.contextmanager
+    def pin_dataset(self, ref):
+        """Protect a continuation and its ancestors without holding the store across I/O."""
+        if ref is None:
+            yield
+            return
+        with self._reference_guard():
+            try:
+                handle = self._file(ref, '.artifact').open('rb')
+            except FileNotFoundError as exc:
+                raise ReferenceError('reference unavailable') from exc
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_SH)
+            except BaseException:
+                handle.close()
+                raise
+        with handle:
+            yield
+
+    @_reference_synchronized
+    def collect_expired_production_pages(self, ttl_seconds, *, now=None, protected_refs=()):
+        """Collect expired unreferenced page artifacts. All other files are roots."""
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, (int, float)) or ttl_seconds <= 0:
+            raise ValueError('positive retention required')
+        now = time.time() if now is None else now
+        files = [p for p in self.path.iterdir() if p.suffix in ('.artifact', '.job', '.exploration')]
+        documents = {}
+        candidates = set()
+        for path in files:
+            try:
+                data = json.loads(self._read(path))
+                if not isinstance(data, dict) or data.get('namespace') != self.namespace:
+                    raise ValueError('namespace mismatch')
+                if path.suffix == '.artifact':
+                    if hashlib.sha256(self._read(path)).hexdigest() != path.stem:
+                        raise ValueError('artifact digest mismatch')
+                    if (data.get('kind') == 'dataset' and isinstance(data.get('data'), dict)
+                            and data['data'].get('_format') == 'production-delta/1'
+                            and isinstance(data.get('created_at'), (int, float))
+                            and data['created_at'] + ttl_seconds <= now):
+                        with path.open('rb') as page:
+                            try:
+                                fcntl.flock(page.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            except BlockingIOError:
+                                pass  # In flight. Treat this document as a root.
+                            else:
+                                candidates.add(path.stem)
+                documents[path] = data
+            except (ValueError, OSError, TypeError) as exc:
+                raise ReferenceError('cannot safely collect with unreadable store documents') from exc
+        def refs(value):
+            if isinstance(value, dict):
+                for item in value.values():
+                    yield from refs(item)
+            elif isinstance(value, list):
+                for item in value:
+                    yield from refs(item)
+            elif isinstance(value, str) and re.fullmatch(r'[0-9a-f]{64}', value):
+                yield value
+        reachable = set()
+        pending = list(protected_refs)
+        by_ref = {p.stem: doc for p, doc in documents.items() if p.suffix == '.artifact'}
+        for path, doc in documents.items():
+            if path.suffix != '.artifact' or path.stem not in candidates:
+                pending.extend(refs(doc))
+        while pending:
+            ref = pending.pop()
+            if ref in reachable:
+                continue
+            reachable.add(ref)
+            if ref in by_ref:
+                pending.extend(refs(by_ref[ref]))
+        removed = []
+        for ref in candidates - reachable:
+            self._file(ref, '.artifact').unlink()
+            removed.append(ref)
+        return {'removed': len(removed), 'references': sorted(removed)}
 
     def _file(self, ref, suffix):
         if not isinstance(ref, str) or not re.fullmatch(r'[0-9a-f]{64}', ref):
@@ -119,6 +227,7 @@ class Store:
             raise ReferenceError('stored document exceeds size limit')
         return data
 
+    @_reference_synchronized
     def _write(self, path, payload, job_limit=False):
         if len(payload) > self.max_bytes:
             raise ValueError('document exceeds size limit')
@@ -139,6 +248,7 @@ class Store:
             finally:
                 if os.path.exists(name): os.unlink(name)
 
+    @_reference_synchronized
     def put(self, kind, data, parents=None):
         for parent in parents or []:
             self.get(parent)
@@ -148,7 +258,7 @@ class Store:
         self._write(self._file(ref, '.artifact'), payload)
         return ref
 
-    def get(self, ref, kind=None):
+    def _get_artifact(self, ref, kind=None):
         payload = self._read(self._file(ref, '.artifact'))
         if hashlib.sha256(payload).hexdigest() != ref:
             raise ReferenceError('corrupt artifact')
@@ -159,6 +269,71 @@ class Store:
         if doc.get('namespace') != self.namespace or (kind is not None and doc.get('kind') != kind):
             raise ReferenceError('artifact mismatch')
         return dict(doc, ref=ref)
+
+    @_reference_synchronized
+    def get(self, ref, kind=None):
+        doc = self._get_artifact(ref, kind)
+        data = doc.get('data')
+        if doc.get('kind') != 'dataset' or not isinstance(data, dict) or data.get('_format') != 'production-delta/1':
+            return doc
+        metadata = data['metadata']
+        chunks, seen = [], set()
+        current = doc
+        while current['data'].get('_format') == 'production-delta/1':
+            current_ref = current['ref']
+            if current_ref in seen or len(seen) >= 50001:
+                raise ReferenceError('invalid dataset chain')
+            seen.add(current_ref)
+            chunks.append(current['data']['rows'])
+            previous = current['data'].get('previous')
+            if previous is None:
+                current = None
+                break
+            current = self._get_artifact(previous, 'dataset')
+        rows = [] if current is None else list(current['data']['rows'])
+        for chunk in reversed(chunks):
+            rows.extend(chunk)
+        if len(rows) != data['row_count'] or len(rows) > 50000:
+            raise ReferenceError('invalid dataset row count')
+        return dict(doc, data={'rows': rows, 'metadata': metadata})
+
+    @_reference_synchronized
+    def get_dataset_head(self, ref):
+        doc = self._get_artifact(ref, 'dataset')
+        data = doc['data']
+        if data.get('_format') == 'production-delta/1':
+            return {'metadata': data['metadata'], 'row_count': data['row_count'],
+                    'valid_count': data['valid_count']}
+        rows = data['rows']
+        return {'metadata': data['metadata'], 'row_count': len(rows),
+                'valid_count': sum(bool(row.get('valid')) for row in rows)}
+
+    @_reference_synchronized
+    def put_dataset_page(self, rows, metadata, previous, query_ref):
+        # One immutable document is both the page and its manifest. os.replace
+        # publishes the complete page and continuation atomically.
+        self._get_artifact(query_ref, 'production_query')
+        head = self.get_dataset_head(previous) if previous else {'row_count': 0, 'valid_count': 0}
+        count = head['row_count'] + len(rows)
+        if count > 50000:
+            raise ValueError('Production artifact budget exceeded')
+        data = {'_format': 'production-delta/1', 'previous': previous, 'rows': rows,
+                'row_count': count, 'valid_count': head['valid_count'] + sum(bool(r.get('valid')) for r in rows),
+                'metadata': metadata}
+        doc = {'kind': 'dataset', 'data': data, 'parents': [query_ref] + ([previous] if previous else []),
+               'created_at': time.time(), 'namespace': self.namespace}
+        payload = json.dumps(doc, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
+        ref = hashlib.sha256(payload).hexdigest()
+        try:
+            self._write(self._file(ref, '.artifact'), payload)
+        except ValueError as exc:
+            if str(exc) != 'storage budget exceeded':
+                raise
+            # Retry once after reclaiming pages older than seven days. The
+            # branch being extended is pinned even when its TTL has elapsed.
+            self.collect_expired_production_pages(7 * 86400, protected_refs=[previous] if previous else [])
+            self._write(self._file(ref, '.artifact'), payload)
+        return ref, data
 
     def create_job(self, plan_ref):
         self.get(plan_ref, kind='plan')

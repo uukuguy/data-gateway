@@ -10,9 +10,9 @@ class IntegrationReleaseTests(unittest.TestCase):
     def test_copy_is_independent_and_snapshot_is_readonly_input_reference(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'source'
-            for name in ['src', 'providers', 'scripts', 'config', 'engines', 'runtime/dameng']:
+            for name in ['src/data_gateway', 'providers', 'scripts', 'config', 'engines', 'runtime/dameng']:
                 (root / name).mkdir(parents=True)
-            (root / 'src/code.py').write_text('original')
+            (root / 'src/data_gateway/code.py').write_text('original')
             (root / 'providers/plugin.py').write_text('provider-original')
             for name in ['pyproject.toml', 'uv.lock', 'README.md']:
                 (root / name).write_text('test')
@@ -24,10 +24,10 @@ class IntegrationReleaseTests(unittest.TestCase):
                 release.prepare(target)
                 with self.assertRaises(FileExistsError):
                     release.prepare(target)
-            (root / 'src/code.py').write_text('changed')
+            (root / 'src/data_gateway/code.py').write_text('changed')
             (root / 'providers/plugin.py').write_text('provider-changed')
             self.assertEqual((target / 'providers/plugin.py').read_text(), 'provider-original')
-            self.assertEqual((target / 'src/code.py').read_text(), 'original')
+            self.assertEqual((target / 'src/data_gateway/code.py').read_text(), 'original')
             config = json.loads((target / 'config/gateway.database.sqlite.json').read_text())
             self.assertEqual(config['database']['data_path'], str((root / 'snapshot/data.sqlite').resolve()))
             self.assertEqual((target / 'runtime/dameng/connection.json').stat().st_mode & 0o777, 0o600)

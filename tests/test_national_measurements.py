@@ -65,6 +65,9 @@ class MeasurementJobTests(unittest.TestCase):
         }, measurement=True)
         self.assertEqual(response['state'], 'succeeded')
         self.assertEqual(len(response['points']), 1)
+        self.assertEqual(response['inline_page_scope'], 'first_page_of_committed_results')
+        self.assertTrue(response['inline_page_has_more'])
+        self.assertEqual(response['aggregate_result_scope'], 'all_committed_points_not_only_inline_page')
         self.assertEqual(response['aggregates'][0]['count'], 3)
         self.assertEqual(len(self.service.read(response['job_id'], cursor=response['next_cursor'])['points']), 2)
 

@@ -58,7 +58,7 @@ class RegionScopesTests(unittest.TestCase):
         finder=next(tool for tool in objects['tools'] if tool['name']=='find_business_objects')
         self.assertIn('调用本工具获得 resolve_region_scope 的可输入值', discovered['description'])
         self.assertEqual(discovered['contract']['description'], discovered['description'])
-        self.assertIn('调用本工具获得 object_ref', finder['description'])
+        self.assertIn('返回 object_ref', finder['description'])
         self.assertEqual(finder['contract']['description'], finder['description'])
         jsonschema.validate({'scope':'南三区'}, item['input_schema'])
         with self.assertRaises(jsonschema.ValidationError):

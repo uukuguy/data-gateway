@@ -11,7 +11,7 @@ import re
 import time
 from uuid import uuid4
 
-from .atomic_files import atomic_write_json, sync_directory, write_exclusive_json
+from .atomic_files import atomic_write_json, atomic_write_text, sync_directory, write_exclusive_json
 from .registration_contract import validate_contract, provider_contract
 from .toolset_import import draft
 from .toolset_runtime import ToolsetRuntime, provider_names
@@ -36,6 +36,9 @@ class ToolsetManagement:
         self.active=self.state/'active.json'
         self.fingerprint=hashlib.sha256(gateway.catalog.settings.model_dump_json().encode()).hexdigest()
         self.tickets={}
+        self.before_activate=None
+        with self._exclusive_publication():
+            self._recover_publication()
         self.entries,self.policy=self._load_saved()
         self.runtime=self.build(self.entries)
 
@@ -169,6 +172,48 @@ class ToolsetManagement:
         write_exclusive_json(path,document,mode=0o600,indent=2,trailing_newline=True,sync_parent=True)
         self._sync_directory(path.parent.parent)
 
+    def _recover_publication(self):
+        """Roll back an interrupted two-file activation before loading runtime."""
+        journal=self.state/'publication-transaction.json'
+        if not journal.exists():
+            return
+        from .contract_publication import publication_path
+        transaction=json.loads(journal.read_text(encoding='utf-8'))
+        contract=publication_path()
+        if transaction.get('contract_path') != str(contract.resolve()):
+            raise ValueError('Interrupted publication belongs to another contract path')
+        for path,key in ((self.active,'active'),(contract,'contract')):
+            prior=transaction[key]
+            if prior is None:
+                path.unlink(missing_ok=True)
+                if path.parent.exists():
+                    sync_directory(path.parent)
+            else:
+                atomic_write_text(path,prior,mode=0o600,sync_parent=True)
+        journal.unlink()
+        sync_directory(self.state)
+
+    def _commit_candidate(self,candidate,entries):
+        if self.before_activate is None:
+            self._write_active(entries)
+            return
+        from .contract_publication import publication_path
+        contract=publication_path()
+        journal=self.state/'publication-transaction.json'
+        self._recover_publication()
+        transaction={'contract_path':str(contract.resolve()),
+                     'active':self.active.read_text(encoding='utf-8') if self.active.exists() else None,
+                     'contract':contract.read_text(encoding='utf-8') if contract.exists() else None}
+        atomic_write_json(journal,transaction,mode=0o600,sync_parent=True)
+        try:
+            self.before_activate(candidate)
+            self._write_active(entries)
+        except BaseException:
+            self._recover_publication()
+            raise
+        journal.unlink()
+        sync_directory(self.state)
+
     def _write_active(self,entries):
         atomic_write_json(self.active,{'base':self.fingerprint,'entries':entries,'policy':self.policy},
                           mode=0o600,indent=2,trailing_newline=False,sync_parent=True)
@@ -176,6 +221,7 @@ class ToolsetManagement:
 
     def publish_contract(self,document,*,allow_removals=False,expected_generation=None,hold_new_toolsets=False):
         with self._exclusive_publication():
+            self._recover_publication()
             current=(self.entries,self.policy,self.runtime)
             self._reload()
             if self.entries==current[0] and self.policy==current[1]:
@@ -233,7 +279,7 @@ class ToolsetManagement:
                 if entry['path'] in {str(p.resolve()) for p in staging}:
                     target=self.revision_folder(entry['registration_id'])/(entry['revision']+'.json')
                     entry['path']=str(target.resolve())
-            self._write_active(entries)
+            self._commit_candidate(candidate,entries)
         except BaseException:
             self.policy=previous_policy
             raise
@@ -244,7 +290,11 @@ class ToolsetManagement:
 
     def set_activation(self,*,enabled,toolset_id=None,tool_name=None,provider_id=None):
         with self._exclusive_publication():
+            self._recover_publication()
+            prior=(self.entries,self.policy,self.runtime)
             self._reload()
+            if self.entries==prior[0] and self.policy==prior[1]:
+                self.runtime=prior[2]
             return self._activate_loaded(enabled=enabled,toolset_id=toolset_id,tool_name=tool_name,provider_id=provider_id)
 
     def _provider_record(self, token):
@@ -305,7 +355,7 @@ class ToolsetManagement:
         try:
             candidate=self.build(self.entries)
             self.state.mkdir(parents=True,exist_ok=True)
-            self._write_active(self.entries)
+            self._commit_candidate(candidate,self.entries)
         except BaseException:
             self.policy=previous;raise
         self.runtime=candidate

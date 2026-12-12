@@ -84,6 +84,24 @@ class AggregateCacheTests(unittest.TestCase):
         self.assertFalse(any('COUNT(' in sql for sql in statements))
         self.assertFalse(any('ORDER BY' in sql for sql in statements))
 
+    def test_explicit_bypass_scans_instead_of_using_cache(self):
+        request = {'table': 'MEA', 'columns': [], 'aggregates': [
+            {'op': 'count', 'field': '*', 'as': 'n'}], 'limit': 5}
+        self.assertTrue(self.exploration.query(request)['aggregate_cache']['served_from_cache'])
+        request['cache_policy'] = 'bypass'
+        plan = self.exploration.prepare(request)
+        self.assertNotIn('aggregate_cache', plan)
+        response = self.exploration.query(request, plan['query_ref'])
+        self.assertEqual(response['rows'], [{'n': 3}])
+        self.assertNotIn('aggregate_cache', response)
+        request['cache_policy'] = 'use'
+        request['purpose'] = 'exact_reconciliation'
+        result = self.exploration.query(request)
+        self.assertNotIn('aggregate_cache', result)
+        self.assertTrue(result['aggregate_cache_bypassed'])
+        self.assertFalse(result['transaction_snapshot_verified'])
+        self.assertEqual(result['exact_reconciliation']['status'], 'unverified')
+
     def test_filtered_count_and_numeric_min_still_execute(self):
         counted = self.exploration.query({'table': 'MEA', 'columns': [], 'filters': [{'field': 't.ID', 'op': 'eq', 'value': '0101120000'}],
                                           'aggregates': [{'op': 'count', 'field': 't.ID', 'as': 'n'}], 'limit': 5})

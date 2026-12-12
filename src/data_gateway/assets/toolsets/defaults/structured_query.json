@@ -504,7 +504,7 @@
     {
       "id": "execute_data_query",
       "name": "execute_data_query",
-      "description": "执行与prepare_data_query同结构的自主只读查询，可绑定预检query_ref防请求/快照变化。返回语义上下文、来源、最多1000行/2MB以及截断标记。聚合单位/可加性由应用核实，连接可能放大记录；数据库算术可能舍入。不自动把探索结果认定为已核准业务事实。request仅接受table、columns、filters、joins、group_by、aggregates、limit，不支持order_by。未知属性、不可读表和聚合投影冲突在查询执行前拒绝，gaps.scope给出字段路径、拒绝值及合法值来源；仅声明表按next_action查看结构，不能通过改年份或limit变为可读。",
+      "description": "执行与prepare_data_query同结构的自主只读查询，可绑定预检query_ref防请求/快照变化。返回语义上下文、来源、最多1000行/2MB以及截断标记。聚合单位/可加性由应用核实，连接可能放大记录；数据库算术可能舍入。不自动把探索结果认定为已核准业务事实。request仅接受table、columns、filters、joins、group_by、aggregates、limit、cache_policy、purpose，不支持order_by。cache_policy=use默认使用预处理缓存，bypass强制直接查询数据库。精确对账设置purpose=exact_reconciliation将强制绕过缓存，仍不保证多次查询的跨请求事务快照。未知属性、不可读表和聚合投影冲突在查询执行前拒绝，gaps.scope给出字段路径、拒绝值及合法值来源；仅声明表按next_action查看结构，不能通过改年份或limit变为可读。",
       "input_schema": {
         "properties": {
           "request": {
@@ -632,7 +632,7 @@
       },
       "contract": {
         "name": "execute_data_query",
-        "description": "执行与prepare_data_query同结构的自主只读查询，可绑定预检query_ref防请求/快照变化。返回语义上下文、来源、最多1000行/2MB以及截断标记。聚合单位/可加性由应用核实，连接可能放大记录；数据库算术可能舍入。不自动把探索结果认定为已核准业务事实。request仅接受table、columns、filters、joins、group_by、aggregates、limit，不支持order_by。未知属性、不可读表和聚合投影冲突在查询执行前拒绝，gaps.scope给出字段路径、拒绝值及合法值来源；仅声明表按next_action查看结构，不能通过改年份或limit变为可读。",
+        "description": "执行与prepare_data_query同结构的自主只读查询，可绑定预检query_ref防请求/快照变化。返回语义上下文、来源、最多1000行/2MB以及截断标记。聚合单位/可加性由应用核实，连接可能放大记录；数据库算术可能舍入。不自动把探索结果认定为已核准业务事实。request仅接受table、columns、filters、joins、group_by、aggregates、limit、cache_policy、purpose，不支持order_by。cache_policy=use默认使用预处理缓存，bypass强制直接查询数据库。精确对账设置purpose=exact_reconciliation将强制绕过缓存，仍不保证多次查询的跨请求事务快照。未知属性、不可读表和聚合投影冲突在查询执行前拒绝，gaps.scope给出字段路径、拒绝值及合法值来源；仅声明表按next_action查看结构，不能通过改年份或limit变为可读。",
         "input_schema": {
           "properties": {
             "request": {
@@ -1061,7 +1061,7 @@
     {
       "id": "prepare_data_query",
       "name": "prepare_data_query",
-      "description": "自主查询预检，不执行数据查询。request={table,columns:['t.ID'],filters:[{field:'t.ID',op:'eq',value:'...'}],joins:[{table,alias:'r',left:'t.ID',right:'r.ID',kind:'left'|'inner'}],group_by:[],aggregates:[{op:'count'|'count_distinct'|'min'|'max'|'sum'|'avg',field:'t.ID'或count用'*',as:'n'}],limit:100}。基础别名t，最多2连接/30条件/40输出，limit最多1000。条件eq/ne/gt/gte/lt/lte/range，range左闭右开；聚合columns必须等于group_by。返回语义上下文、指纹、SQLite实际执行计划、execution_allowed及next_actions；大表扫描风险仅作信息提示，取数/编程策略由智能体自行决定；预检不保证耗时；输出上限不等于扫描上限，不接受任意SQL。request仅接受table、columns、filters、joins、group_by、aggregates、limit，不支持order_by。未知属性、不可读表和聚合投影冲突在查询执行前拒绝，gaps.scope给出字段路径、拒绝值及合法值来源；仅声明表按next_action查看结构，不能通过改年份或limit变为可读。",
+      "description": "自主查询预检，不执行数据查询。request={table,columns:['t.ID'],filters:[{field:'t.ID',op:'eq',value:'...'}],joins:[{table,alias:'r',left:'t.ID',right:'r.ID',kind:'left'|'inner'}],group_by:[],aggregates:[{op:'count'|'count_distinct'|'min'|'max'|'sum'|'avg',field:'t.ID'或count用'*',as:'n'}],limit:100}。基础别名t，最多2连接/30条件/40输出，limit最多1000。条件eq/ne/gt/gte/lt/lte/range，range左闭右开；聚合columns必须等于group_by。返回语义上下文、指纹、SQLite实际执行计划、execution_allowed及next_actions；大表扫描风险仅作信息提示，取数/编程策略由智能体自行决定；预检不保证耗时；输出上限不等于扫描上限，不接受任意SQL。request仅接受table、columns、filters、joins、group_by、aggregates、limit、cache_policy、purpose，不支持order_by。cache_policy=use默认使用预处理缓存，bypass强制直接查询数据库。精确对账设置purpose=exact_reconciliation将强制绕过缓存，仍不保证多次查询的跨请求事务快照。未知属性、不可读表和聚合投影冲突在查询执行前拒绝，gaps.scope给出字段路径、拒绝值及合法值来源；仅声明表按next_action查看结构，不能通过改年份或limit变为可读。",
       "input_schema": {
         "properties": {
           "request": {
@@ -1177,7 +1177,7 @@
       },
       "contract": {
         "name": "prepare_data_query",
-        "description": "自主查询预检，不执行数据查询。request={table,columns:['t.ID'],filters:[{field:'t.ID',op:'eq',value:'...'}],joins:[{table,alias:'r',left:'t.ID',right:'r.ID',kind:'left'|'inner'}],group_by:[],aggregates:[{op:'count'|'count_distinct'|'min'|'max'|'sum'|'avg',field:'t.ID'或count用'*',as:'n'}],limit:100}。基础别名t，最多2连接/30条件/40输出，limit最多1000。条件eq/ne/gt/gte/lt/lte/range，range左闭右开；聚合columns必须等于group_by。返回语义上下文、指纹、SQLite实际执行计划、execution_allowed及next_actions；大表扫描风险仅作信息提示，取数/编程策略由智能体自行决定；预检不保证耗时；输出上限不等于扫描上限，不接受任意SQL。request仅接受table、columns、filters、joins、group_by、aggregates、limit，不支持order_by。未知属性、不可读表和聚合投影冲突在查询执行前拒绝，gaps.scope给出字段路径、拒绝值及合法值来源；仅声明表按next_action查看结构，不能通过改年份或limit变为可读。",
+        "description": "自主查询预检，不执行数据查询。request={table,columns:['t.ID'],filters:[{field:'t.ID',op:'eq',value:'...'}],joins:[{table,alias:'r',left:'t.ID',right:'r.ID',kind:'left'|'inner'}],group_by:[],aggregates:[{op:'count'|'count_distinct'|'min'|'max'|'sum'|'avg',field:'t.ID'或count用'*',as:'n'}],limit:100}。基础别名t，最多2连接/30条件/40输出，limit最多1000。条件eq/ne/gt/gte/lt/lte/range，range左闭右开；聚合columns必须等于group_by。返回语义上下文、指纹、SQLite实际执行计划、execution_allowed及next_actions；大表扫描风险仅作信息提示，取数/编程策略由智能体自行决定；预检不保证耗时；输出上限不等于扫描上限，不接受任意SQL。request仅接受table、columns、filters、joins、group_by、aggregates、limit、cache_policy、purpose，不支持order_by。cache_policy=use默认使用预处理缓存，bypass强制直接查询数据库。精确对账设置purpose=exact_reconciliation将强制绕过缓存，仍不保证多次查询的跨请求事务快照。未知属性、不可读表和聚合投影冲突在查询执行前拒绝，gaps.scope给出字段路径、拒绝值及合法值来源；仅声明表按next_action查看结构，不能通过改年份或limit变为可读。",
         "input_schema": {
           "properties": {
             "request": {

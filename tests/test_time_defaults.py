@@ -32,7 +32,7 @@ class TimeDefaultsTests(unittest.TestCase):
 
 class OptionalTimeMCPTests(unittest.TestCase):
  def test_optional_start_resolves_through_mcp_and_preserves_effective_bounds(self):
-  import asyncio,json,tempfile,sys
+  import asyncio,tempfile,sys
   from pathlib import Path
   from unittest.mock import patch
   sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
@@ -41,6 +41,8 @@ class OptionalTimeMCPTests(unittest.TestCase):
   from data_gateway.server import create_server
   with tempfile.TemporaryDirectory() as directory:
    root=Path(directory);build(root/'fixture',profile='small')
+   from serve_offline import prepare_synthetic_binding
+   prepare_synthetic_binding(root, root/'fixture', state_dir=root/'state')
    gateway=Gateway.from_file(root/'fixture/gateway.json')
    with patch.dict('os.environ',{'DATA_GATEWAY_STATE_DIR':str(root/'state')}):server=create_server(gateway)
    async def run():

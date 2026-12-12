@@ -68,8 +68,8 @@ class ProductionExploration:
 
     def _save(self,ref,value):self.store._write(self.store._file(ref,'.exploration'),json.dumps(value,allow_nan=False,separators=(',',':')).encode())
 
-    def _dataset(self,ref,q):
-        data=self.store.get(ref,'dataset')['data'];meta=data.get('metadata',{})
+    def _dataset(self,ref,q,*,head_only=False):
+        data=self.store.get_dataset_head(ref) if head_only else self.store.get(ref,'dataset')['data'];meta=data.get('metadata',{})
         if meta.get('source_environment')!='production' or meta.get('production_query_ref')!=q['query_ref'] or meta.get('source_fingerprint')!=q['source_fingerprint']:
             raise ValueError('Dataset must belong to this exact production query and source')
         for key,expected in [('measurement_id',q['metric_id']),('source_id',q['data_source_id']),('start_time',q['start_time']),('end_time',q['end_time'])]:
@@ -82,7 +82,7 @@ class ProductionExploration:
         self._query(query_ref)
         integer(page_size,'page_size',1,120)
         if page_size!=plan['budget']['page_size']:raise ValueError('Use the page_size declared by this exploration plan')
-        old=self._dataset(dataset_ref,query) if dataset_ref else None
+        old=self._dataset(dataset_ref,query,head_only=True) if dataset_ref else None
         if old and old['metadata'].get('page_size')!=page_size:raise ValueError('Resume requires the same dataset page_size')
         if old and old['metadata'].get('complete') is True:
             reused=self.production.fetch(query_ref,dataset_ref,page_size)
@@ -144,9 +144,9 @@ class ProductionExploration:
         if not isinstance(refs,list) or len(refs)>128:raise ValueError('At most 128 selected cumulative dataset references')
         selected={};queries={q['query_ref']:q for q in plan['queries']}
         for ref in refs:
-            doc=self.store.get(ref,'dataset')['data'];query_ref=doc.get('metadata',{}).get('production_query_ref')
+            doc=self.store.get_dataset_head(ref);query_ref=doc.get('metadata',{}).get('production_query_ref')
             if query_ref not in queries or query_ref in selected:raise ValueError('Select at most one cumulative dataset branch for each planned query')
-            self._dataset(ref,queries[query_ref]);selected[query_ref]=ref
+            self._dataset(ref,queries[query_ref],head_only=True);selected[query_ref]=ref
         # This is recorded evidence, not a live health probe or a circuit breaker.
         blocked_endpoints={}
         for attempt in ledger['attempts']:

@@ -2,6 +2,8 @@
 from collections import Counter
 from decimal import Decimal, InvalidOperation, localcontext
 
+from .slice_store import SliceViews as SliceViews
+
 
 SLICE_VIEW_GUIDANCE = (
     "记录分析用 prepare_dynamic_slice 构建临时记录视图，再用 analyze_dynamic_slice 引用 plan_ref 聚合，需明细时用 read_dynamic_records。总线记录选择实际 provider_id、已发现的 bus_source 或 model_domain，按本源回执推进分析任务。需要跨任务复用时才保存。临时取数先用 prepare_dynamic_slice，再执行回执动作。数据库时序读取和续页使用 read_dynamic_series。"
@@ -141,42 +143,6 @@ def profile_slice_values(rows, columns, numeric_columns=()):
                            top_values=[{"value": value, "count": count} for value, count in counts.most_common(8)])
         profiles[column] = profile
     return profiles
-
-
-class SliceViews:
-    """Persist immutable slice definitions within the gateway instance."""
-
-    def __init__(self, directory):
-        self.directory = directory
-
-    def save(self, definition):
-        import json
-        from uuid import NAMESPACE_URL, uuid5
-
-        from .metadata import atomic_write
-
-        identity = {key: value for key, value in definition.items()
-                    if key not in {"name", "sample_window", "sample_parameters", "validation", "validated_at"}}
-        ref = uuid5(NAMESPACE_URL, json.dumps(identity, sort_keys=True, ensure_ascii=False)).hex
-        path = self.directory / f"{ref}.json"
-        if not path.exists():
-            atomic_write(path, json.dumps(definition, ensure_ascii=False))
-        return ref
-
-    def load(self, ref):
-        import json
-        from uuid import UUID
-
-        if UUID(ref).hex != ref:
-            raise ValueError("Invalid slice view reference")
-        try:
-            return json.loads((self.directory / f"{ref}.json").read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            raise ValueError("Unknown slice view reference") from None
-
-    def list(self):
-        for path in sorted(self.directory.glob("*.json")):
-            yield path.stem, self.load(path.stem)
 
 
 def bind_slice_window(arguments, time_column, start_time, end_time):

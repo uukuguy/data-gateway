@@ -6,8 +6,8 @@
   const c=await response.json();
   el('deployment-environment').textContent=c.environment?.label||'环境未标明';
   el('deployment-offline').hidden=!c.offline;
-  el('deployment-version').textContent=c.build?.display||'版本未标明';
-  el('connection-text').textContent='当前实例';
+  el('deployment-version').textContent='工作台 '+(c.build?.display||'版本未知');
+  el('connection-text').textContent='目标网关身份未知';
   const url=c.gateway?.url;
   el('endpoint-transport').textContent=c.gateway?.transport==='stdio'?'stdio':'HTTP MCP';
   el('mcp-endpoint').textContent=url||'本地 stdio';

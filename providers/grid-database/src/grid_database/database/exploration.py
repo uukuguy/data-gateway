@@ -32,7 +32,7 @@ class Exploration:
         self.aggregate_cache_path = aggregate_cache_path
 
     def _compile(self, request):
-        allowed = {'table', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
+        allowed = {'table', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit', 'cache_policy', 'purpose'}
         if not isinstance(request, dict):
             raise ArgumentRejection('request must be an object. 本调用未执行。', path='/request', value=request)
         unknown = sorted(set(request) - allowed)
@@ -43,6 +43,10 @@ class Exploration:
                 correctable=False, legal_value_source='describe_gateway_contract: execute_data_query request; allowed: ' + ', '.join(sorted(allowed)))
             error.scope['rejected_attributes'] = [{'path':'/request/' + k.replace('~', '~0').replace('/', '~1'), 'value':request[k]} for k in unknown]
             raise error
+        if request.get('cache_policy', 'use') not in {'use', 'bypass'}:
+            raise ValueError('cache_policy must be use or bypass')
+        if request.get('purpose') not in {None, 'exact_reconciliation'}:
+            raise ValueError('Unsupported query purpose')
         limit = request.get('limit', 100)
         self.backend._page_limits(limit, 0)
         aliases, types, tables = {}, {}, []
@@ -153,9 +157,16 @@ class Exploration:
                     'Ordering is not a unique identity; no stable pagination promise']
         if joins: warnings.append('Joins may multiply rows; validate key cardinality before aggregation')
         if numeric: warnings.append('Engine arithmetic may round decimals; retain original source values for exact calculations')
+        if request.get('purpose') == 'exact_reconciliation':
+            warnings.append('Direct source read does not prove cross-request snapshot consistency or business semantics')
         plan={'query_ref':ref, 'tables':tables, 'outputs':names, 'limit':limit,
             'warnings':warnings, 'cost_estimate_kind':'catalog_counts_only', 'filtered_rows_estimate':None,
             'business_semantics_verified':False, 'query_executed':False}
+        if request.get('purpose') == 'exact_reconciliation':
+            from data_gateway.evidence_scope import reconciliation_scope
+            plan.update(query_purpose='exact_reconciliation', aggregate_cache_bypassed=True,
+                        exact_reconciliation=reconciliation_scope(),
+                        transaction_snapshot_verified=False)
         explain=getattr(self.backend.driver,'query_plan',None)
         if explain:
             bounded,bound=self.backend.driver.page(sql,parameters,limit+1,0)
@@ -289,6 +300,8 @@ class Exploration:
         raise SourceError('query_timeout', ''.join(parts), **scope)
 
     def _cached_aggregate(self, request, plan):
+        if request.get('cache_policy') == 'bypass' or request.get('purpose') == 'exact_reconciliation':
+            return None
         from grid_database.database.aggregate_cache import cached_aggregate
         found = cached_aggregate(self, request, plan)
         if found is None:

@@ -22,6 +22,31 @@ def write_json(path, value):
     temporary.replace(path)
 
 
+def gateway_handshake(session):
+    """Describe only facts returned by this session's initialize response."""
+    initialized = getattr(session, 'gateway_initialize', None)
+    if hasattr(initialized, 'model_dump'):
+        initialized = initialized.model_dump(mode='json', by_alias=True, exclude_none=True)
+    initialized = initialized if isinstance(initialized, dict) else {}
+    def mapping(value):
+        return value if isinstance(value, dict) else {}
+    capabilities = mapping(initialized.get('capabilities'))
+    experimental = mapping(capabilities.get('experimental'))
+    identity = mapping(experimental.get('data-gateway/identity'))
+    discovery = mapping(experimental.get('data-gateway/progressive-discovery'))
+    server = mapping(initialized.get('serverInfo'))
+    def present(value):
+        return value if isinstance(value, str) and value else None
+    return {'status': 'observed' if initialized else 'unknown',
+            'server_name': present(server.get('name')), 'server_version': present(server.get('version')),
+            'instance_id': present(identity.get('instance_id')), 'instance_name': present(identity.get('instance_name')),
+            'source_sha256': present(identity.get('source_sha256')),
+            'publication_revision': present(discovery.get('publication_revision')),
+            'access_view_id': present(discovery.get('access_view_id')),
+            'dictionary_revision': present(discovery.get('dictionary_revision')),
+            'views_revision': present(discovery.get('views_revision'))}
+
+
 async def discover(config, url, query='', refresh=False):
     async with connect(config, url) as session:
         client = LocalMCPClient(session)
@@ -31,7 +56,7 @@ async def discover(config, url, query='', refresh=False):
         capabilities=result.get('capabilities')
         if capabilities is None and 'discover_data_capabilities' in names:
             capabilities=await client.request('tools/call',{'name':'discover_data_capabilities','arguments':{}})
-        return {'capabilities':capabilities.get('structuredContent') if capabilities else None, 'discovery_tool':result.get('discovery_tool'), 'tools': result['tools']['tools'], 'source_tables': source_tables.get('structuredContent') if source_tables else None, 'data': result['data'].get('structuredContent'),
+        return {'target_gateway': gateway_handshake(session), 'capabilities':capabilities.get('structuredContent') if capabilities else None, 'discovery_tool':result.get('discovery_tool'), 'tools': result['tools']['tools'], 'source_tables': source_tables.get('structuredContent') if source_tables else None, 'data': result['data'].get('structuredContent'),
                 'isError': result['data'].get('isError', False)}
 
 

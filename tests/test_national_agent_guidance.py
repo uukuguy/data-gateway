@@ -52,13 +52,103 @@ class GuidanceTests(unittest.TestCase):
             page=json.loads(path.read_text());page['request']['params']['dataSourceId']='tampered'
             path.write_text(json.dumps(page))
         r=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')
-        self.assertEqual(r['binding_status'],'not_observed')
+        self.assertEqual(r['binding_status'],'scan_incomplete')
         with self.service.engine._db() as db:
             plan=json.loads(db.execute('SELECT plan FROM jobs WHERE id=?',(job,)).fetchone()['plan'])
             plan['source_fingerprint']='other-source'
             db.execute('UPDATE jobs SET plan=? WHERE id=?',(json.dumps(plan),job))
         r=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')
         self.assertEqual(r['verified_bindings'],[])
+    def test_only_committed_attempts_are_used_as_binding_evidence(self):
+        from unittest.mock import patch
+        job=self.prepare()['job_id']
+        with patch.object(self.service.engine, '_insert', side_effect=RuntimeError('commit failed')):
+            self.assertEqual(self.service.fetch(job)['state'], 'failed')
+        evidence=self.service.root/'source-pages'/job
+        before=list(evidence.glob('*.json'))
+        self.assertEqual(len(before),1)
+        self.assertEqual(self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')['verified_bindings'],[])
+        self.assertEqual(self.service.fetch(job,retry_failed=True)['state'],'succeeded')
+        after=list(evidence.glob('*.json'))
+        self.assertGreater(len(after),len(before))
+        attempts=self.service.status(job)['recent_attempts']
+        failed=next(a for a in attempts if a['state']=='failed')
+        self.assertEqual(failed['evidence_id']+'.json',before[0].name)
+        committed=[a for a in attempts if a['state']=='committed']
+        self.assertTrue(committed)
+        self.assertTrue(all(a['evidence_id'] and a['evidence_sha256'] for a in committed))
+        self.assertTrue(before[0].is_file())
+        bindings=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')['verified_bindings']
+        self.assertEqual(len(bindings),1)
+        import hashlib
+        self.assertNotIn(hashlib.sha256(before[0].read_bytes()).hexdigest(), [e['sha256'] for e in bindings[0]['evidence']])
+
+    def test_expired_orphans_are_removed_but_committed_pages_are_preserved(self):
+        import os
+        from unittest.mock import patch
+        job=self.prepare()['job_id'];self.service.fetch(job)
+        folder=self.service.root/'source-pages'/job
+        committed=list(folder.glob('*.json'))
+        orphan=folder/('0-'+'a'*32+'.json');orphan.write_text('{}')
+        past=time.time()-8*86400
+        for path in [orphan,*committed]:os.utime(path,(past,past))
+        self.service._reserve_evidence(job,folder,1)
+        self.assertFalse(orphan.exists())
+        self.assertTrue(all(path.exists() for path in committed))
+        with patch('epri_national_dispatch_bus.measurements.EVIDENCE_JOB_MAX_BYTES',1):
+            with self.assertRaisesRegex(ValueError,'storage budget'):
+                self.service._reserve_evidence(job,folder,1)
+        self.assertTrue(all(path.exists() for path in committed))
+
+    def test_global_quota_protects_committed_and_live_job_evidence(self):
+        import fcntl, os
+        from unittest.mock import patch
+        first=self.prepare()['job_id'];self.service.fetch(first)
+        root=self.service.root/'source-pages'
+        committed=list((root/first).glob('*.json'))
+        second=self.prepare()['job_id']
+        folder=root/second;folder.mkdir()
+        orphan=folder/('0-'+'b'*32+'.json');orphan.write_text('{}')
+        old=time.time()-8*86400;os.utime(orphan,(old,old))
+        lock_path=self.service.engine.root/(second+'.lock')
+        with lock_path.open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            self.service._reserve_evidence(first,root/first,1)
+            self.assertTrue(orphan.exists())
+        self.service._reserve_evidence(first,root/first,1)
+        self.assertFalse(orphan.exists())
+        self.assertTrue(all(p.exists() for p in committed))
+        with patch('epri_national_dispatch_bus.measurements.EVIDENCE_TOTAL_MAX_BYTES',1):
+            with self.assertRaisesRegex(ValueError,'Global source evidence'):
+                self.service._reserve_evidence(second,folder,1)
+        self.assertTrue(all(p.exists() for p in committed))
+
+    def test_concurrent_jobs_cannot_exceed_global_quota(self):
+        from unittest.mock import patch
+        start='2021-01-01T00:00:00+08:00';end='2021-01-01T00:01:00+08:00'
+        def prepare():
+            return self.service.prepare('PwrgridConMeasure',['fixture-grid'],'metric-fixture','source-fixture',start,end)['job_id']
+        baseline=prepare();self.service.fetch(baseline)
+        root=self.service.root/'source-pages'
+        size=sum(p.stat().st_size for p in (root/baseline).glob('*.json'))
+        first,second=prepare(),prepare()
+        barrier=threading.Barrier(2)
+        original=self.service.call
+        def simultaneous(req,timeout):
+            if req['method']!='getDataListBySQL':barrier.wait(timeout=5)
+            return original(req,timeout)
+        self.service.call=simultaneous
+        statuses=[]
+        def fetch(job):statuses.append(self.service.fetch(job)['state'])
+        with patch('epri_national_dispatch_bus.measurements.EVIDENCE_TOTAL_MAX_BYTES',size*2+100):
+            threads=[threading.Thread(target=fetch,args=(job,)) for job in (first,second)]
+            for thread in threads:thread.start()
+            for thread in threads:thread.join(10)
+            self.assertTrue(all(not thread.is_alive() for thread in threads))
+        self.assertEqual(sorted(statuses),['failed','succeeded'])
+        self.assertLessEqual(sum(p.stat().st_size for p in root.glob('*/*.json')),size*2+100)
+        self.assertEqual(len(list((root/baseline).glob('*.json'))),1)
+
     def test_truncated_evidence_does_not_issue_prepare_action(self):
         from unittest.mock import patch
         job=self.prepare()['job_id'];self.service.fetch(job)
@@ -86,7 +176,7 @@ class GuidanceTests(unittest.TestCase):
             while self.service.status(job)['state']!='succeeded' and time.monotonic()<until:time.sleep(.01)
         finally:SOURCE_CALLS.reset(token)
         self.assertTrue(observed);self.assertEqual(observed[0][0],'trace-fixture');self.assertIsNone(observed[0][1])
-        page=json.loads((self.service.root/'source-pages'/job/'0.json').read_text())
+        page=json.loads(next((self.service.root/'source-pages'/job).glob('0-*.json')).read_text())
         self.assertEqual(page['correlation']['job_id'],job)
 
 class DeclarationTests(unittest.TestCase):
@@ -161,7 +251,7 @@ class ClientContractTests(unittest.TestCase):
             rows=[json.loads(l) for l in (Path(fixture.tmp.name)/'calls.jsonl').read_text().splitlines()]
             spans=[r for r in rows if r.get('stage')=='source.read' and r.get('job_id')==job]
             self.assertTrue(spans);self.assertTrue(all(r['request_id']==caller['request_id'] for r in spans))
-            page=json.loads((service.root/'source-pages'/job/'0.json').read_text())
+            page=json.loads(next((service.root/'source-pages'/job).glob('0-*.json')).read_text())
             self.assertEqual(page['correlation']['request_id'],caller['request_id'])
             self.assertEqual(page['correlation']['job_id'],job)
         finally:fixture.doCleanups()

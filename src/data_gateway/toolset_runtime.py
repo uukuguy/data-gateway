@@ -1,6 +1,7 @@
 """Toolset contract, loading and execution shared by every provider."""
 from dataclasses import dataclass, field, replace
 from copy import deepcopy
+from functools import lru_cache
 import importlib
 import inspect
 import json
@@ -96,6 +97,20 @@ def validate_effects(annotations):
 
 
 def validate_schema(schema):
+    # A single contract is checked on import, registration and publication.
+    # Cache only successful checks of identical JSON, never a mutable document.
+    encoded = json.dumps(schema, sort_keys=True, ensure_ascii=False, allow_nan=False)
+    if len(encoded) <= 65536:
+        return _checked_schema(encoded)
+    _check_schema(schema)
+
+
+@lru_cache(maxsize=512)
+def _checked_schema(encoded):
+    _check_schema(json.loads(encoded))
+
+
+def _check_schema(schema):
     Draft202012Validator.check_schema(schema)
     def walk(value):
         if isinstance(value, dict):
@@ -580,7 +595,9 @@ class ToolsetRuntime:
             output_validator = tool.output_validator()
             if output_validator is not None and not (isinstance(response, CallToolResult) and response.isError):
                 output_validator.validate(value)
-            return self._resolve_next_actions(tool,response)
+            resolved = self._resolve_next_actions(tool, response)
+            # Local and HTTP handlers may return a plain structured object.
+            return as_result(resolved) if isinstance(resolved, dict) else resolved
         except ToolError:
             raise
         except TimeoutError:

@@ -1,5 +1,5 @@
 """Native gateway tool bindings for the national-dispatch provider."""
-from functools import wraps, partial
+from functools import wraps
 from time import monotonic, sleep
 from typing import Annotated, Literal, Any
 import anyio
@@ -7,9 +7,9 @@ from pydantic import Field
 from mcp.server.fastmcp.tools import Tool
 from mcp.types import ToolAnnotations
 from data_gateway.contracts import Result, result, gap
-from . import PROVIDER_ID, DISPLAY_NAME
-from .operations import NationalBus, DOMAINS, SOURCE_CALLS
-from .source import BridgeError, ModelReader
+from . import PROVIDER_ID
+from .operations import NationalBus, SOURCE_CALLS
+from .source import BridgeError
 from .bus_observation import current_call as current_bus_calls
 
 def _query_step(service, method, arguments, *, measurement=False):
@@ -42,6 +42,11 @@ def _query_step(service, method, arguments, *, measurement=False):
         page = service.read(data['job_id'], limit=inline)
         keys = ('points', 'next_cursor') if measurement else ('rows', 'source_codes', 'next_cursor')
         data.update({key: page[key] for key in keys})
+        data['inline_page_scope'] = 'first_page_of_committed_results'
+        data['inline_page_count'] = len(page['points' if measurement else 'rows'])
+        data['inline_page_has_more'] = page['next_cursor'] is not None
+        if measurement:
+            data['aggregate_result_scope'] = 'all_committed_points_not_only_inline_page'
     return data
 
 

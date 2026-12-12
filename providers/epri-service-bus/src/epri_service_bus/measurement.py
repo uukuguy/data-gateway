@@ -1,5 +1,5 @@
 """Unified measurement access; diagnostic transport is explicitly configured."""
-from datetime import datetime, timedelta
+from datetime import datetime
 import json
 import math
 import re
@@ -102,7 +102,8 @@ class DubboDiagnosticTransport:
         return services
 
     def _exchange(self, command, timeout=None):
-        duration = min(self.config.timeout_seconds, timeout) if timeout is not None else self.config.timeout_seconds
+        from data_gateway.execution_budget import remaining_timeout
+        duration = remaining_timeout(min(self.config.timeout_seconds, timeout) if timeout is not None else self.config.timeout_seconds)
         deadline = time.monotonic() + duration
         received = bytearray()
         began=time.monotonic();phase='connect';connected=False;sent=False

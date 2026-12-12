@@ -47,23 +47,22 @@ class ChangeMarkerTests(unittest.TestCase):
         self.assertFalse(_dameng_unchanged(backend,SimpleNamespace(physical='"S"."T"'),profile))
 
 class DailyRecheckTests(unittest.TestCase):
-    def test_expired_unchanged_profile_is_renewed_without_rebuild(self):
+    def test_expired_unchanged_profile_requires_rebuild(self):
         from data_gateway.database.aggregate_cache import refresh_expired, TableAggregateCache, _identity
         from tempfile import TemporaryDirectory
         from pathlib import Path
         from unittest.mock import patch
         table=SimpleNamespace(key='S.MEA',name='MEA',physical='"S"."MEA"',available=True,kind='table',row_count=100001)
         driver=SimpleNamespace(name='dameng',cache_identity=lambda:{})
-        backend=SimpleNamespace(driver=driver,source_id='s',snapshot_id=None,_catalog=lambda:[table])
+        backend=SimpleNamespace(driver=driver,source_id='s',snapshot_id=None,_catalog=lambda:[table],describe_table=lambda _: {'columns':[]})
         with TemporaryDirectory() as d:
             path=Path(d)/'cache.sqlite3';cache=TableAggregateCache(path)
             from data_gateway.database.aggregate_cache import CACHE_VERSION
             cache.write(_identity(backend,table),{'cache_version':CACHE_VERSION,'row_count':100001,'columns':{},'months':{},'basis':'dameng_exact_preprocessing','built_at':'2000-01-01T00:00:00+00:00','expires_at':'2000-01-02T00:00:00+00:00','change_markers':{'UPDATE_TIME':'same'}})
-            with patch('data_gateway.database.aggregate_cache._dameng_marker',return_value='same'),patch('data_gateway.database.aggregate_cache._profile') as build:
-                result=refresh_expired(backend,path)
-            self.assertEqual(result['fresh'],1)
-            build.assert_not_called()
-            self.assertEqual(cache.read(_identity(backend,table))['built_at'],'2000-01-01T00:00:00+00:00')
+            with patch('data_gateway.database.aggregate_cache._dameng_marker',return_value='same'),patch('data_gateway.database.aggregate_cache._profile', return_value={'built_at':'new','row_count':100001,'months':{}}) as build:
+                refresh_expired(backend,path)
+            build.assert_called_once()
+            self.assertEqual(cache.read(_identity(backend,table))['built_at'],'new')
 
 class RetryCooldownTests(unittest.TestCase):
     def test_failed_table_is_not_retried_in_next_cycle(self):

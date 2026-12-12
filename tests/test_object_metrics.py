@@ -1,4 +1,3 @@
-import json
 import sqlite3
 import tempfile
 import unittest
@@ -33,6 +32,29 @@ class ObjectMetricTests(unittest.TestCase):
         self.assertEqual(by['P']['unit'],'MW');self.assertEqual(len(by['P']['query_options']),1)
         self.assertEqual(by['OLD']['query_options'],[])
         self.assertFalse(by['P']['window_data_verified'])
+
+    def test_discovery_batches_units_and_preserves_ambiguity(self):
+        from contextlib import contextmanager
+        with sqlite3.connect(self.gateway.database.driver.data_path) as db:
+            db.execute("INSERT INTO SG_SYS_MEAS_B VALUES ('0101','P2','SG_CON_PWRGRID_B',2002,'其他','其他')")
+            db.execute("INSERT INTO SG_DIC_MEASTYPE VALUES (2002,'kV')")
+        calls = []
+        original = self.gateway.database.driver.session
+        @contextmanager
+        def trace(*args, **kwargs):
+            with original(*args, **kwargs) as session:
+                read = session.read
+                def record(sql, parameters=(), max_rows=1000):
+                    if 'SG_DIC_MEASTYPE' in sql:
+                        calls.append((sql, parameters))
+                    return read(sql, parameters, max_rows)
+                session.read = record
+                yield session
+        self.gateway.database.driver.session = trace
+        rows = self.service.list(self.ref)['metrics']
+        self.assertEqual({r['measurement_id']: r['unit'] for r in rows}['P2'], 'kV')
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(set(calls[0][1]), {'2001', '2002'})
 
     def test_metric_search_by_business_label_and_exact_code(self):
         found=self.service.list(self.ref,query='发电')

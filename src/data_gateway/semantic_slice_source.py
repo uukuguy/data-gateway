@@ -88,7 +88,7 @@ def evaluate(gateway, table, parameters, previous_binding=None):
                 desc = backend.driver.describe(source)
             except Exception:
                 if previous_binding:
-                    return previous_binding, {'status': 'revalidation_required', 'changed_fields': [name]}
+                    return previous_binding, {'status': 'unavailable', 'reason': 'schema_unavailable', 'table': name}
                 raise
             sources[name] = (backend, source, desc)
         schemas = {name: {'table': source.key, 'source_id': backend.source_id, 'columns': {c['name']: c.get('data_type') for c in desc['columns']},
@@ -187,17 +187,47 @@ _NATIONAL_REQUIRED = {
 }
 
 
-async def evaluate_national(read, table, parameters, previous_binding=None):
+def _failure(packet, stage, reason=None):
+    """Keep child references and machine-readable reasons, never raw exception text."""
+    data = packet.get('data') or {}
+    state = data.get('state')
+    status = packet.get('status')
+    if status == 'error' or state == 'failed':
+        status = 'error'
+    elif status != 'unavailable':
+        status = 'partial'
+    return {'status': status, 'stage': stage,
+            'reason': reason or (packet.get('gaps') or [{}])[0].get('reason') or 'source_incomplete',
+            'request_id': (packet.get('provenance') or {}).get('request_id'),
+            'job_id': data.get('job_id'), 'state': state}
+
+
+def _incomplete(packet, stage):
+    data = packet.get('data') or {}
+    if (packet.get('status') not in {'ok', 'no_data'} or data.get('partial')
+            or data.get('state') not in (None, 'succeeded')
+            or data.get('truncated') or data.get('next_page') or data.get('next_cursor')
+            or data.get('next_offset') is not None or data.get('coverage_complete') is False
+            or data.get('data_coverage') in ('partial', 'incomplete')
+            or (type(data.get('reported_count')) is int and data['reported_count'] > len(data.get('rows') or []))
+            or (type(data.get('stored_rows')) is int and data['stored_rows'] > len(data.get('rows') or []))
+            or (packet.get('status') == 'ok' and not isinstance(data.get('rows'), list))):
+        return _failure(packet, stage)
+
+
+async def evaluate_national(read, table, parameters, previous_binding=None, *, published=None):
     """Evaluate bounded substation jurisdiction projection over national dispatch bus."""
     identifier, name = _validate_substation_inputs(table, parameters)
     schemas = {}
     for model_table in _NATIONAL_REQUIRED:
         packet = await read('search_national_directory', {'kind': 'fields', 'table': model_table, 'limit': 200})
-        rows = ((packet or {}).get('data') or {}).get('rows') or [] if (packet or {}).get('status') in {'ok', 'partial'} else []
-        if not rows:
-            if previous_binding:
-                return previous_binding, {'status': 'revalidation_required', 'changed_fields': [model_table]}
-            raise ValueError('Registered national table unavailable: ' + model_table)
+        issue = _incomplete(packet, 'directory')
+        rows = (packet.get('data') or {}).get('rows') or []
+        if issue or not rows or any(not item.get('PROPERTY_NAME_ENG') for item in rows):
+            failure = issue or _failure(packet, 'directory', 'schema_unavailable')
+            if failure['status'] != 'error':
+                failure['status'] = 'unavailable'
+            return previous_binding, {**failure, 'table': model_table}
         cols = {item['PROPERTY_NAME_ENG']: item.get('DATA_TYPE') for item in rows if item.get('PROPERTY_NAME_ENG')}
         schemas[model_table] = {
             'table': model_table,
@@ -221,8 +251,8 @@ async def evaluate_national(read, table, parameters, previous_binding=None):
         'filters': {'ID': identifier} if identifier else {'NAME': name},
         'page_index': 1, 'page_size': 20,
     })
-    if exact.get('status') not in {'ok', 'partial', 'no_data'}:
-        raise ValueError((exact.get('gaps') or [{}])[0].get('message') or '国调变电站查询失败')
+    if issue := _incomplete(exact, 'exact'):
+        return binding, issue
     exact_data = exact.get('data') or {}
     rows = exact_data.get('rows') or []
     codes = exact_data.get('codes') or []
@@ -232,6 +262,9 @@ async def evaluate_national(read, table, parameters, previous_binding=None):
         normalized = _normal(name)
         if not normalized:
             raise ValueError('Name has no searchable content')
+        required = {'prepare_national_query', 'advance_national_query', 'read_national_result'}
+        if published is not None and not required.issubset(published):
+            return binding, {'status': 'unavailable', 'stage': 'fuzzy', 'reason': 'fuzzy_tools_unavailable'}
         prep = await read('prepare_national_query', {
             'domain': 'container', 'table': 'SG_CON_SUBSTATION_B',
             'columns': station_cols,
@@ -239,12 +272,15 @@ async def evaluate_national(read, table, parameters, previous_binding=None):
             'page_size': 20,
         })
         job_id = (prep.get('data') or {}).get('job_id') if prep.get('status') in {'ok', 'partial'} else None
-        if not job_id:
-            raise ValueError('国调变电站模糊检索任务创建失败')
-        adv = await read('advance_national_query', {'job_id': job_id, 'max_pages': 1})
-        if adv.get('status') not in {'ok', 'partial'}:
-            raise ValueError('国调变电站模糊检索任务推进失败')
+        if not job_id or prep['data'].get('state') not in (None, 'queued', 'succeeded'):
+            return binding, _failure(prep, 'prepare')
+        if prep['data'].get('state') != 'succeeded':
+            adv = await read('advance_national_query', {'job_id': job_id, 'max_pages': 1})
+            if adv.get('status') != 'ok' or (adv.get('data') or {}).get('state') != 'succeeded':
+                return binding, _failure(adv, 'advance')
         res = await read('read_national_result', {'job_id': job_id, 'limit': 11})
+        if issue := _incomplete(res, 'read_result'):
+            return binding, {**issue, 'job_id': job_id}
         res_data = res.get('data') or {}
         rows = res_data.get('rows') or []
         codes = res_data.get('source_codes') or []
@@ -258,11 +294,15 @@ async def evaluate_national(read, table, parameters, previous_binding=None):
                     'columns': station_cols, 'filters': {'ID': str(single_id)},
                     'page_index': 1, 'page_size': 1,
                 })
-                if refetched.get('status') in {'ok', 'partial'}:
-                    ref_data = refetched.get('data') or {}
-                    if ref_data.get('rows'):
-                        rows = ref_data['rows']
-                        codes = ref_data.get('codes') or []
+                if issue := _incomplete(refetched, 'refetch'):
+                    return binding, issue
+                ref_data = refetched.get('data') or {}
+                rows = ref_data.get('rows') or []
+                codes = ref_data.get('codes') or []
+                if len(rows) != 1 or str((codes or [{}])[0].get('ID') or rows[0].get('ID')) != str(single_id):
+                    return binding, _failure(refetched, 'refetch', 'candidate_changed')
+            else:
+                return binding, _failure(res, 'read_result', 'missing_station_id')
 
     if len(rows) > 1:
         return binding, {'status': 'ambiguous', 'ambiguous_candidates': rows[:10], 'truncated': len(rows) > 10}
@@ -271,6 +311,8 @@ async def evaluate_national(read, table, parameters, previous_binding=None):
 
     row = rows[0]
     raw = codes[0] if codes else {}
+    if (raw.get('ID') or row.get('ID')) in (None, ''):
+        return binding, _failure(exact, 'station', 'missing_station_id')
     sub_id = str(raw['ID'] if raw.get('ID') not in (None, '') else row['ID'])
     pg_id = raw['PG_ID'] if raw.get('PG_ID') not in (None, '') else row.get('PG_ID')
     region_code = raw['REGION'] if raw.get('REGION') not in (None, '') else row.get('REGION')
@@ -297,6 +339,7 @@ async def evaluate_national(read, table, parameters, previous_binding=None):
     has_level = 'LEVEL' in schemas['SG_CON_PWRGRID_B']['columns']
     if has_level:
         grid_cols.append('LEVEL')
+    parent_issue = None
     seen, grid = set(), []
     key = str(pg_id) if pg_id not in (None, '') else None
     while key:
@@ -310,6 +353,9 @@ async def evaluate_national(read, table, parameters, previous_binding=None):
             'columns': grid_cols, 'filters': {'ID': key},
             'page_index': 1, 'page_size': 1,
         })
+        if parent_issue := _incomplete(found_pkt, 'parent_grid'):
+            diagnostics.append({'kind': 'SG_CON_PWRGRID_B', 'key': key, **parent_issue})
+            break
         found_data = found_pkt.get('data') or {}
         found_rows = found_data.get('rows') or []
         found_codes = found_data.get('codes') or []
@@ -317,7 +363,11 @@ async def evaluate_national(read, table, parameters, previous_binding=None):
             diagnostics.append({'kind': 'SG_CON_PWRGRID_B', 'reason': 'missing_or_ambiguous', 'key': key}); break
         f_row = found_rows[0]
         f_raw = found_codes[0] if found_codes else {}
-        item_id = str(f_raw['ID'] if f_raw.get('ID') not in (None, '') else f_row['ID'])
+        item_id = str(f_raw.get('ID') or f_row.get('ID') or '')
+        if item_id != key:
+            parent_issue = _failure(found_pkt, 'parent_grid', 'parent_identity_mismatch')
+            diagnostics.append({'kind': 'SG_CON_PWRGRID_B', 'key': key, **parent_issue})
+            break
         parent_val = f_raw['PARENT_ID'] if f_raw.get('PARENT_ID') not in (None, '') else f_row.get('PARENT_ID')
         item = {'ID': item_id, 'NAME': f_row.get('NAME'), 'PARENT_ID': str(parent_val) if parent_val not in (None, '') else None}
         if has_level:
@@ -330,10 +380,12 @@ async def evaluate_national(read, table, parameters, previous_binding=None):
     provincial_grid = next((g for g in grid if str(g.get('LEVEL')) in {'1003', '省级'}), None)
     if not has_level:
         diagnostics.append({'kind': 'SG_CON_PWRGRID_B', 'reason': 'level_unavailable'})
-    elif grid and provincial_grid is None:
+    elif grid and provincial_grid is None and not parent_issue:
         diagnostics.append({'kind': 'SG_CON_PWRGRID_B', 'reason': 'province_level_not_found'})
     return binding, {
-        'status': 'ok', 'matched_by': matched, 'substation': substation,
+        'status': 'partial' if parent_issue else 'ok', 'matched_by': matched, 'substation': substation,
+        **({'reason': parent_issue['reason'], 'request_id': parent_issue['request_id'],
+            'unresolved': [] if provincial_grid else ['dispatch_provincial_grid']} if parent_issue else {}),
         'admin_province': province_name,
         'dispatch_provincial_grid': provincial_grid['NAME'] if provincial_grid else None,
         'region_chain': region, 'grid_chain': grid, 'source_refs': refs, 'diagnostics': diagnostics,

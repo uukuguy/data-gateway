@@ -3,14 +3,18 @@ from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import contextvars
+import fcntl
 import hashlib
 import math
 import json
+import os
 from pathlib import Path
 import re
 import threading
+import time
+import uuid
 from zoneinfo import ZoneInfo
-from .execution import Point, Page, QueryEngine
+from .execution import Point, Page, QueryEngine, current_attempt_id
 from data_gateway.task_contract import task_status
 from .planning import QueryPlan, aware, plan_query, positive
 from .source import BridgeError, query_sql
@@ -27,6 +31,9 @@ ROUTES={
  'BusbarDevMeasure':('DevMeasureHis','SG_DEV_BUSBAR_B'),
  'TransformerWindDevMeasure':('DevMeasureHis','SG_DEV_TRANSFMWD_B')}
 CHINA=ZoneInfo('Asia/Shanghai')
+EVIDENCE_JOB_MAX_BYTES=1024*1024*1024
+EVIDENCE_TOTAL_MAX_BYTES=10*1024*1024*1024
+EVIDENCE_ORPHAN_RETENTION_SECONDS=7*86400
 
 def source_id(value):
     if not isinstance(value,str) or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}',value):raise ValueError('Explicit source-returned identifier required')
@@ -109,6 +116,49 @@ class NationalMeasurements:
             self.metric_definitions[method, metric_id] = definition
             for alias in {entry['key'], *entry.get('aliases', [])}:
                 self.metric_defaults.setdefault((method, alias.strip().casefold()), []).append(definition)
+
+    def _reserve_evidence(self, job_id, folder, size):
+        """Called under the global evidence lock and the current job lock."""
+        total=job_total=0
+        now=time.time()
+        for directory in folder.parent.iterdir():
+            if directory.is_symlink() or not directory.is_dir():
+                continue
+            other_lock=None
+            if directory.name != job_id:
+                # Never wait for another worker while holding the global lock.
+                other_lock=(self.engine.root/(directory.name+'.lock')).open('a') if re.fullmatch('[0-9a-f]{32}',directory.name) else None
+                if other_lock:
+                    os.fchmod(other_lock.fileno(),0o600)
+                    try:fcntl.flock(other_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        other_lock.close();other_lock=None
+                        locked=True
+                    else:locked=False
+                else:locked=True
+            else:locked=False
+            try:
+                committed=set()
+                if not locked:
+                    with self.engine._db() as db:
+                        rows=db.execute("SELECT idx,evidence_id FROM shards WHERE job=? AND state='done'",(directory.name,)).fetchall()
+                        attempts=db.execute("SELECT evidence_id FROM attempts WHERE job=? AND state='committed' AND evidence_id IS NOT NULL",(directory.name,)).fetchall()
+                    committed={(row['evidence_id'] or str(row['idx']))+'.json' for row in rows}
+                    committed.update(row['evidence_id']+'.json' for row in attempts)
+                for path in directory.glob('*.json'):
+                    if path.is_symlink():continue
+                    info=path.stat()
+                    if not locked and path.name not in committed and now-info.st_mtime>EVIDENCE_ORPHAN_RETENTION_SECONDS:
+                        path.unlink(missing_ok=True)
+                    else:
+                        total+=info.st_size
+                        if directory.name==job_id:job_total+=info.st_size
+            finally:
+                if other_lock:other_lock.close()
+        if job_total+size>EVIDENCE_JOB_MAX_BYTES:
+            raise ValueError('Source evidence storage budget exceeded')
+        if total+size>EVIDENCE_TOTAL_MAX_BYTES:
+            raise ValueError('Global source evidence storage budget exceeded')
 
     def resolve_default_metric(self,method,business_metric):
         if method not in ROUTES or not isinstance(business_metric,str) or not business_metric.strip():
@@ -243,14 +293,25 @@ class NationalMeasurements:
         if envelope.get('success')is not True:raise BridgeError('source_measurement_proxy_error')
         body=envelope.get('body');packet=json.loads(body) if isinstance(body,str) else body
         normalized=normalize_measurements(packet,query['object_ids'],shard.start,shard.end,query['sample_minutes'],query['metric_id'],query['data_source_id'])
-        # The evidence file is source-side only; normalization and engine commit have independent audit trails.
+        # Keep each attempt immutable. The engine binds the selected digest in its
+        # page transaction, so an uncommitted attempt cannot become binding evidence.
         evidence=self.root/'source-pages'/job_id;evidence.mkdir(parents=True,exist_ok=True,mode=0o700)
-        (evidence/(str(shard.index)+'.json')).write_text(json.dumps({'request':request,'response':packet,'correlation':correlation,'assessment':{k:v for k,v in normalized.items() if k!='points'}},ensure_ascii=False,allow_nan=False))
+        evidence_id=f'{shard.index}-{current_attempt_id.get() or uuid.uuid4().hex}'
+        raw=json.dumps({'attempt_id':evidence_id,'request':request,'response':packet,'correlation':correlation,'assessment':{k:v for k,v in normalized.items() if k!='points'}},ensure_ascii=False,allow_nan=False).encode()
+        if len(raw)>2_162_688:raise ValueError('Source evidence exceeds byte budget')
+        lock_fd=os.open(evidence.parent/'.evidence.lock',os.O_CREAT|os.O_RDWR,0o600)
+        try:
+            fcntl.flock(lock_fd,fcntl.LOCK_EX)
+            self._reserve_evidence(job_id,evidence,len(raw))
+            from data_gateway.atomic_files import atomic_write_text
+            atomic_write_text(evidence/(evidence_id+'.json'),raw.decode(),sync_parent=True)
+        finally:os.close(lock_fd)
         step=query['sample_minutes']*60;first=((int(start.timestamp())+step-1)//step)*step
         expected=len(range(first,int(end.timestamp()),step))*len(query['object_ids'])
         points=[Point(**p) for p in normalized['points']]
         complete=expected>0 and len(points)==expected and all(p.quality=='valid' and aware(p.time).timestamp()%step==0 for p in points)
-        return Page(points,coverage_verified=complete,response_bytes=len(json.dumps(packet,ensure_ascii=False,allow_nan=False).encode()))
+        return Page(points,coverage_verified=complete,response_bytes=len(json.dumps(packet,ensure_ascii=False,allow_nan=False).encode()),
+                    evidence_id=evidence_id,evidence_sha256=hashlib.sha256(raw).hexdigest())
 
     def status(self,job_id):
         plan,query=self._plan(job_id);r=self.engine.summary(job_id)

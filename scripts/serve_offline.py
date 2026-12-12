@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Launch synthetic MCP and optional workbench in isolated, freshly generated state."""
 import argparse
-import hashlib
 import ipaddress
 import json
 import os
@@ -78,9 +77,34 @@ def prepare_fixture(args, fixture_root):
     validate_fixture(fixture_root)
 
 
+def prepare_synthetic_binding(root, fixture_root, *, state_dir=None):
+    from grid_database.binding import BindingStore, SYNTHETIC_CONFIG
+    from data_gateway.atomic_files import atomic_write_json
+    config = json.loads((fixture_root / 'gateway.json').read_text())
+    binding = dict(config['database'])
+    if binding.get('driver') != 'sqlite':
+        raise ValueError('Offline fixtures require SQLite')
+    binding['origin'] = 'synthetic'
+    binding.setdefault('metadata_path', binding['data_path'])
+    for key in ('data_path', 'metadata_path'):
+        path = (fixture_root / binding[key]).resolve()
+        if not path.is_relative_to(fixture_root.resolve()) or not path.is_file():
+            raise ValueError('Invalid synthetic fixture database')
+        binding[key] = str(path)
+    target = root / SYNTHETIC_CONFIG
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    atomic_write_json(target, {'database': binding}, mode=0o600)
+    store = BindingStore(state_dir or root, root)
+    store.prepare(defaults={'name': 'synthetic'})
+    if store.capture()['name'] != 'synthetic':
+        raise ValueError('Offline state must use a synthetic binding')
+
+
 def serve_child(args, root):
     fixture_root = root / 'fixture'
     prepare_fixture(args, fixture_root)
+    if args.child != 'workbench' and args.fixture in {'database', 'model', 'research'}:
+        prepare_synthetic_binding(root, fixture_root)
     preserved = {key: value for key, value in os.environ.items() if key in {'PATH', 'HOME', 'LANG', 'TMPDIR', 'VIRTUAL_ENV', 'PYTHONPATH', 'DATA_GATEWAY_TOKEN', 'DATA_GATEWAY_MANAGEMENT_TOKEN', 'DATA_GATEWAY_INSTANCE_ID', 'DATA_GATEWAY_IDENTITY_PATH', 'DATA_GATEWAY_OFFLINE_RESUME'}}
     os.environ.clear()
     os.environ.update(preserved)

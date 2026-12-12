@@ -71,7 +71,7 @@ class ServiceScanTests(unittest.TestCase):
             thread=threading.Thread(target=serve,daemon=True);thread.start()
             try:
                 root=Path(directory)
-                (root/'gateway.json').write_text(json.dumps({'measurement':{'mode':'dubbo_diagnostic','host':'127.0.0.1','port':listener.getsockname()[1]},'datasets':[]}))
+                (root/'gateway.json').write_text(json.dumps({'tool_selection':{'toolsets':{'epri_service_discovery':True,'epri_measurement_data':True,'epri_test_measurements':True}},'measurement':{'mode':'dubbo_diagnostic','host':'127.0.0.1','port':listener.getsockname()[1]},'datasets':[]}))
                 config={'gateway_config':'gateway.json','output_dir':'out','probes':[{'id':'empty',
                     'service':P+'ConMeasureHis','method':'PwrgridConMeasure','request':{
                         'ids':[{'sgDevId':'0001'}],'measType':'0001','startTime':'2021-01-01T00:00:00+08:00',

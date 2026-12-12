@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Build and exercise each locked wheel from a fresh offline environment."""
+import argparse
+import asyncio
+import importlib
+import importlib.metadata
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECTS = {'gateway': ROOT, 'catalog': ROOT / 'services/epri-catalog-mcp',
+            'query': ROOT / 'services/epri-query-mcp'}
+DISTRIBUTIONS = {'gateway': 'data-gateway', 'catalog': 'epri-catalog-mcp', 'query': 'epri-query-mcp'}
+
+
+def probe_gateway(root):
+    from data_gateway.release_check import check_distribution, check_resources, check_runtime
+    check_distribution(); check_resources(); check_runtime()
+    from grid_database.database.backend import DatabaseBackend
+    from grid_database.database.drivers import SQLiteDriver
+    path = root / 'grid.sqlite'
+    with sqlite3.connect(path) as db:
+        db.execute('CREATE TABLE fixture (ID TEXT PRIMARY KEY, VALUE INTEGER)')
+        db.execute("INSERT INTO fixture VALUES ('g1', 42)")
+    backend = DatabaseBackend(SQLiteDriver(path), source_id='fixture', schemas=['main'])
+    assert backend.query_records('main.fixture', columns=['ID', 'VALUE'])['rows'] == [{'ID': 'g1', 'VALUE': 42}]
+    from epri_service_bus.analytics import run
+    rows = [{'object_id': 'g1', 'time': '2026-01-01T00:00:00+08:00', 'value': 42, 'valid': True}]
+    result = run('summarize', [{'rows': rows, 'metadata': {}}], {})
+    assert result['rows'][0]['mean'] == 42 and result['rows'][0]['count'] == 1
+    from epri_national_dispatch_bus.source import ModelReader
+    def fake(request, timeout):
+        return {'success': True, 'body': json.dumps({'code': '200', 'data': {'count': 1, 'values': [
+            {'ID': {'value': 'g1'}, 'NAME': {'value': 'Fixture'}}]}})}
+    response = ModelReader(fake).query('dcloud.model.common.ConModel', 'SG_CON_PLANT_B', ['ID', 'NAME'])
+    assert response['rows'][0]['ID'] == 'g1'
+    for name in ('data_gateway', 'grid_database', 'epri_service_bus', 'epri_national_dispatch_bus'):
+        origin = Path(importlib.import_module(name).__file__).resolve()
+        assert Path(sys.prefix).resolve() in origin.parents, (name, origin)
+    return {'mcp': 'stdio', 'providers': ['grid_database', 'epri_service_bus', 'epri_national_dispatch_bus']}
+
+
+def probe_service(root, kind):
+    name = 'epri_' + kind
+    assert importlib.util.find_spec('data_gateway') is None
+    assert importlib.util.find_spec('epri_' + ('query' if kind == 'catalog' else 'catalog')) is None
+    path = root / 'fixture.sqlite'
+    with sqlite3.connect(path) as db:
+        db.executescript("CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY, NAME TEXT, PARENT_ID TEXT);"
+                         "INSERT INTO SG_CON_PWRGRID_B VALUES('g1','Fixture grid',NULL);")
+    module = importlib.import_module(name + '.server')
+    config = {'driver': 'sqlite', 'data_path': str(path), 'source_id': 'synthetic', 'schemas': ['main'],
+              'allowed_tables': ['main.SG_CON_PWRGRID_B']}
+    if kind == 'catalog': config['catalog_schema'] = 'main'
+    app, server = module.create_app(config, 'a' * 32)
+    async def check():
+        import httpx
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://127.0.0.1') as client:
+            assert (await client.get('/health')).status_code == 200
+            assert (await client.post('/mcp', json={})).status_code == 401
+        if kind == 'catalog':
+            response = await server.call_tool('find_business_objects', {'object_type': 'grid', 'name': 'Fixture grid'})
+            assert response[1]['status'] == 'ok' and response[1]['data']['objects'][0]['object_ref']['object_id'] == 'g1'
+        else:
+            response = await server.call_tool('execute_data_query', {'request': {'table': 'main.SG_CON_PWRGRID_B',
+                                              'columns': ['t.ID'], 'limit': 10}})
+            assert response[1]['status'] == 'ok' and response[1]['data']['rows'] == [{'t.ID': 'g1'}]
+    asyncio.run(check())
+    assert Path(sys.prefix).resolve() in Path(importlib.import_module(name).__file__).resolve().parents
+    return {'auth': 'verified', 'fixture_query': 'verified', 'gateway_dependency': False}
+
+
+def run(cmd, *, cwd, env, stdout=None):
+    subprocess.run(cmd, cwd=cwd, env=env, check=True, stdout=stdout, timeout=300)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--probe', choices=list(PROJECTS), help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.probe:
+        with tempfile.TemporaryDirectory(prefix='wheel-fixture-') as directory:
+            result = probe_gateway(Path(directory)) if args.probe == 'gateway' else probe_service(Path(directory), args.probe)
+        print(json.dumps({'project': args.probe, 'version': importlib.metadata.version(DISTRIBUTIONS[args.probe]), **result}))
+        return
+    clean = {k: v for k, v in os.environ.items() if k not in {'PYTHONPATH', 'PYTHONHOME', 'PYTHONOPTIMIZE', 'VIRTUAL_ENV', 'UV_PROJECT_ENVIRONMENT'}
+             and not k.startswith(('DATA_GATEWAY_', 'GRID_AGENT_', 'MCP_AUTH_'))}
+    clean['UV_OFFLINE'] = '1'
+    clean['PYTHONNOUSERSITE'] = '1'
+    with tempfile.TemporaryDirectory(prefix='gateway-wheel-verify-') as tmp:
+        temporary = Path(tmp)
+        for kind, project in PROJECTS.items():
+            wheels = temporary / (kind + '-wheels'); wheels.mkdir()
+            requirements = temporary / (kind + '-requirements.txt')
+            envdir = temporary / (kind + '-venv')
+            run(['uv', 'build', '--offline', '--wheel', '--out-dir', str(wheels), str(project)], cwd=temporary, env=clean)
+            run(['uv', 'export', '--locked', '--offline', '--no-dev', '--no-emit-project',
+                 '--output-file', str(requirements)], cwd=project, env=clean)
+            run(['uv', 'venv', '--offline', '--python', sys.executable, str(envdir)], cwd=temporary, env=clean)
+            python = envdir / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+            run(['uv', 'pip', 'sync', '--offline', '--python', str(python), str(requirements)], cwd=temporary, env=clean)
+            built = list(wheels.glob('*.whl'))
+            if len(built) != 1: raise RuntimeError('Expected exactly one wheel for ' + kind)
+            run(['uv', 'pip', 'install', '--offline', '--no-deps', '--python', str(python), str(built[0])], cwd=temporary, env=clean)
+            run([str(python), '-I', str(Path(__file__).resolve()), '--probe', kind], cwd=temporary, env=clean)
+    print('Fresh locked wheel checks passed for all three distributions.')
+
+
+if __name__ == '__main__':
+    main()

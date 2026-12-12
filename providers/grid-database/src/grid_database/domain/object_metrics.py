@@ -40,22 +40,55 @@ class ObjectMetrics:
         same_identity_domain = bool(self.gateway.database and self.gateway.database.source_id == self.metadata.source_id)
         revision = self._revision()
         metrics = []
+        unit_table = self.schema + '.SG_DIC_MEASTYPE'
+        unit_available = any(t.key.casefold() == unit_table.casefold() and t.available for t in self.metadata._catalog())
+        unit_cache = {}
+        if unit_available and page['rows']:
+            from grid_database.database.drivers import quote
+            codes = list(dict.fromkeys(str(row['MEAS_TYPE']) for row in page['rows']))
+            source_table = self.metadata.require_physical_table(unit_table)
+            definition = self.metadata.describe_table(unit_table)
+            columns = {col['name']: col['data_type'] for col in definition['columns']}
+            # One bounded, parameterized read per chunk. A duplicate code is
+            # ambiguous and therefore never produces an inferred unit.
+            for start in range(0, len(codes), 40):
+                chunk = codes[start:start + 40]
+                predicate = ' OR '.join(self.metadata.driver.comparison(
+                    quote('CODE'), '=', columns['CODE']) for _ in chunk)
+                sql = ('SELECT ' + quote('CODE') + ', ' + quote('DIMENSION') +
+                       ' FROM ' + source_table.physical + ' WHERE ' + predicate)
+                try:
+                    with self.metadata.driver.session() as session:
+                        units = session.read(sql, tuple(chunk), max_rows=min(self.metadata.max_rows, len(chunk) * 2))
+                except SourceError as exc:
+                    if exc.reason != 'source_response_limit':
+                        raise
+                    # A non-unique source dictionary needs the existing
+                    # bounded per-code lookup to classify ambiguity.
+                    for code in chunk:
+                        found = self.metadata.query_records(unit_table, filters={'CODE': code}, limit=2)['rows']
+                        unit_cache[code] = found[0].get('DIMENSION') if len(found) == 1 else None
+                    continue
+                grouped = {code: [] for code in chunk}
+                for unit in units:
+                    grouped.get(str(unit['CODE']), []).append(unit.get('DIMENSION'))
+                unit_cache.update({code: values[0] if len(values) == 1 else None
+                                   for code, values in grouped.items()})
+        data_catalog = self.gateway.database._catalog() if same_identity_domain else ()
         for row in page['rows']:
             label = row.get('NAME_CHN') or row.get('DESCR')
             obsolete = any('作废' in str(row.get(k) or '') for k in ['NAME_CHN', 'DESCR'])
             unit = None
-            unit_table = self.schema + '.SG_DIC_MEASTYPE'
-            if any(t.key.casefold() == unit_table.casefold() and t.available for t in self.metadata._catalog()):
-                units = self.metadata.query_records(unit_table, filters={'CODE': str(row['MEAS_TYPE'])}, limit=2)['rows']
-                if len(units) == 1:
-                    unit = units[0].get('DIMENSION')
+            if unit_available:
+                code = str(row['MEAS_TYPE'])
+                unit = unit_cache.get(code)
             options = []
             if same_identity_domain and not obsolete:
                 for mapping in self.gateway.catalog.settings.database_series:
                     if mapping.object_table and mapping.object_table.casefold() == table.casefold() and mapping.object_type == row['OBJ_ID']:
                         pattern = re.compile(re.escape(mapping.table_pattern).replace(r'\{year\}', r'(\d{4})'), re.IGNORECASE)
                         years = []
-                        for source_table in self.gateway.database._catalog():
+                        for source_table in data_catalog:
                             match = pattern.fullmatch(source_table.key) or pattern.fullmatch(source_table.name)
                             if match and match.lastindex and source_table.available:
                                 years.append(int(match.group(1)))

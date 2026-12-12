@@ -246,7 +246,9 @@ class ExecutionTests(unittest.TestCase):
         def resume(s, c, t):
             cursors.append(c)
             return Page([])
-        result = self.advance(resume)
+        self.assertEqual(self.advance(resume)['state'], 'failed')
+        self.assertEqual(cursors, [])
+        result = self.advance(resume, retry_failed=True)
         self.assertEqual(cursors[0], 'committed')
         self.assertEqual(result['state'], 'succeeded')
         self.assertEqual(result['point_count'], 1)
@@ -275,3 +277,71 @@ class ExecutionTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class InterruptedMeasurementTests(unittest.TestCase):
+    def test_interrupted_dispatch_requires_explicit_retry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            engine = QueryEngine(directory)
+            job = engine.create(plan())
+            calls = []
+            def fetch(shard, cursor, timeout):
+                calls.append(shard.index)
+                if len(calls) == 1:
+                    raise SystemExit('interrupted during source request')
+                return Page([])
+            with self.assertRaises(SystemExit):
+                engine.advance(job, fetch, source_fingerprint='national-fixture-v1')
+            engine = QueryEngine(directory)
+            state = engine.summary(job)
+            self.assertEqual(state['state'], 'failed')
+            self.assertEqual(state['failure']['reason'], 'process_interrupted_outcome_unknown')
+            self.assertEqual(state['recent_attempts'][0]['state'], 'unknown')
+            self.assertEqual(state['recent_attempts'][0]['shard'], 0)
+            self.assertEqual(engine.advance(job, fetch, source_fingerprint='national-fixture-v1')['state'], 'failed')
+            self.assertEqual(calls, [0])
+            self.assertEqual(engine.advance(job, fetch, source_fingerprint='national-fixture-v1', retry_failed=True)['state'], 'succeeded')
+            self.assertEqual(calls, [0, 0, 1])
+            self.assertEqual([a['state'] for a in engine.summary(job)['recent_attempts']], ['committed','committed','unknown'])
+
+    def test_recovery_after_commit_does_not_require_a_replay(self):
+        with tempfile.TemporaryDirectory() as directory:
+            engine = QueryEngine(directory)
+            job = engine.create(plan())
+            engine.advance(job, lambda *args: Page([]), source_fingerprint='national-fixture-v1')
+            with engine._db() as db:
+                db.execute("UPDATE jobs SET state='running' WHERE id=?", (job,))
+            self.assertEqual(QueryEngine(directory).summary(job)['state'], 'succeeded')
+
+    def test_reserved_but_undispatched_preserves_call_accounting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            engine = QueryEngine(directory)
+            job = engine.create(plan())
+            with engine._db() as db:
+                db.execute("UPDATE jobs SET state='running',source_calls=1 WHERE id=?", (job,))
+                db.execute("INSERT INTO attempts(id,job,shard,state,created,updated) VALUES('a',?,0,'reserved',0,0)", (job,))
+            recovered = QueryEngine(directory).summary(job)
+            self.assertEqual(recovered['state'], 'paused')
+            self.assertEqual(recovered['source_calls'], 1)
+            self.assertEqual(recovered['recent_attempts'][0]['state'], 'not_dispatched')
+
+    def test_recovery_does_not_interrupt_live_lock_owner(self):
+        import threading
+        with tempfile.TemporaryDirectory() as directory:
+            engine = QueryEngine(directory)
+            job = engine.create(plan())
+            started, release = threading.Event(), threading.Event()
+            def fetch(shard, cursor, timeout):
+                started.set()
+                release.wait(5)
+                return Page([])
+            worker = threading.Thread(target=lambda: engine.advance(job, fetch, source_fingerprint='national-fixture-v1'))
+            worker.start()
+            try:
+                self.assertTrue(started.wait(2))
+                other = QueryEngine(directory)
+                self.assertEqual(other.summary(job)['state'], 'running')
+            finally:
+                release.set()
+                worker.join(5)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(engine.summary(job)['state'], 'succeeded')

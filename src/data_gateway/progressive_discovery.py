@@ -122,7 +122,8 @@ class Snapshot:
                 'access_view_id': self.access_view_id, 'source_accessed': False, **fields}
 
     def declaration(self):
-        return {'version': '1', 'identity': self.identity, 'publication_revision': self.revision,
+        return {'version': '1', 'identity': deepcopy(self.identity), 'publication_revision': self.revision,
+                **({'views_revision': self.views_revision} if self.views_revision is not None else {}),
                 'access_view_id': self.access_view_id, 'fingerprint_version': 'canonical-json-sha256/1',
                 'transport': 'resources/read', 'request_encoding': 'base64url-unpadded-utf8-json',
                 'entries': {key: {'uri_template': BASE + key + '/{request}', 'input_schema': schema}

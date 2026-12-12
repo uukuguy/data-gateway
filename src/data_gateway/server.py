@@ -28,6 +28,9 @@ class RegisteredToolManager:
     def __init__(self, platform, runtime):
         self.platform, self.runtime = platform, runtime
 
+    def dispatch_snapshot(self):
+        return self.progressive_snapshot()
+
     def view_publication(self):
         publish = getattr(self.platform, "verified_view_summary", None)
         return publish() if publish else ({"total_verified": 0}, None, [])
@@ -81,14 +84,15 @@ class RegisteredToolManager:
         metadata = request_meta.model_dump() if hasattr(request_meta, 'model_dump') else (request_meta or {})
         if EXTENSION in metadata:
             try:
-                self.progressive_snapshot().validate_call(name, metadata[EXTENSION])
+                self.dispatch_snapshot().validate_call(name, metadata[EXTENSION])
             except ProtocolError as exc:
                 from mcp.types import CallToolResult, TextContent
                 packet = {'status': 'error', 'executed': False, 'error': exc.packet()}
                 return CallToolResult(isError=True, structuredContent=packet,
                                       content=[TextContent(type='text', text=json.dumps(packet))])
         if self.platform.get_tool(name) is not None:
-            return await self.platform.call_tool(name, arguments, **options)
+            from .platform_execution import dispatch
+            return await dispatch(self.platform, bound_runtime, lambda: self.runtime, name, arguments, options)
         grant = current_grant.get()
         if grant is not None and (name not in bound_runtime.tools or not grant.allows(bound_runtime.tools[name])):
             raise ValueError("Tool not authorized")
@@ -114,11 +118,10 @@ def attach_startup_binding(gateway, state_dir):
 def _binding_repo_root(catalog_root):
     # catalog.root is the gateway file's parent. Binding files live at <repo>/config/.
     catalog_root = Path(catalog_root)
-    marker = Path('config/gateway.database.sqlite.json')
-    if (catalog_root / marker).is_file():
-        return catalog_root
-    if (catalog_root.parent / marker).is_file():
-        return catalog_root.parent
+    from grid_database.binding import SQLITE_CONFIG, SYNTHETIC_CONFIG
+    for candidate in (catalog_root, catalog_root.parent):
+        if any((candidate / marker).is_file() for marker in (SQLITE_CONFIG, SYNTHETIC_CONFIG)):
+            return candidate
     return catalog_root
 
 
@@ -216,33 +219,64 @@ def create_server(gateway, host='127.0.0.1', port=8000):
             handshake_identity['source_sha256'] = source_digest
             if source_authorized():
                 investigation[debug_source.CAPABILITY] = debug_source.DECLARATION
+        declaration = progressive_snapshot().declaration()
+        if dictionary_path:
+            import sqlite3
+            from .dictionary_tools import snapshot_revision
+            try:
+                revision = snapshot_revision(Path(dictionary_path))
+                if revision:
+                    declaration["dictionary_revision"] = revision
+            except sqlite3.Error:
+                pass  # No revision is more accurate than a stale build identifier.
         return original_capabilities(
             notification_options,
             {**experimental_capabilities, **investigation, 'data-gateway/identity': handshake_identity,
-             'data-gateway/progressive-discovery': progressive_snapshot().declaration()},
+             'data-gateway/progressive-discovery': declaration},
         )
 
     mcp._mcp_server.get_capabilities = capabilities_with_identity
 
-    def progressive_snapshot():
+    from collections import OrderedDict
+    from copy import copy, deepcopy
+    snapshots = OrderedDict()
+
+    def contract_snapshot():
+        """Cache immutable contracts per runtime generation and authorization projection."""
         from mcp.types import Tool
         from .progressive_discovery import Snapshot, fingerprint
         manager = mcp._tool_manager
-        summary, views_revision, view_terms = manager.view_publication()
-        platform_tools = [Tool(name=t.name, description=t.description, inputSchema=t.parameters,
-                               outputSchema=t.output_schema, annotations=t.annotations, _meta=t.meta) for t in manager.platform_publications(())]
         grant = current_grant.get()
+        tools = manager.platform.list_tools()
+        key = (id(runtime), frozenset(runtime.published), tuple((t.name, id(t)) for t in tools),
+               grant.providers if grant else None, grant.mcp_services if grant else None)
+        if key in snapshots:
+            snapshots.move_to_end(key)
+            return snapshots[key]
+        platform_tools = [Tool(name=t.name, description=t.description, inputSchema=t.parameters,
+                               outputSchema=t.output_schema, annotations=t.annotations, _meta=t.meta) for t in tools]
         access_view = fingerprint({'scope': 'instance' if grant is None else 'restricted',
                                   'providers': sorted(grant.providers) if grant else [],
                                   'mcp_services': sorted(grant.mcp_services) if grant else []})
-        visible = visible_runtime(runtime)
-        service = RegisteredContracts(visible, platform_tools)
-        return Snapshot(service, current_identity(), access_view, summary, views_revision, view_search_aliases=view_terms)
+        service = RegisteredContracts(visible_runtime(runtime), platform_tools)
+        snapshot = Snapshot(service, current_identity(), access_view)
+        snapshots[key] = snapshot
+        if len(snapshots) > 32:
+            snapshots.popitem(last=False)
+        return snapshot
+
+    def progressive_snapshot():
+        snapshot = copy(contract_snapshot())
+        summary, revision, terms = mcp._tool_manager.view_publication()
+        snapshot.verified_view_summary = deepcopy(summary)
+        snapshot.views_revision = revision
+        snapshot.view_search_aliases = list(terms)
+        return snapshot
 
     @mcp.resource('gateway://discovery/v1/{operation}/{request}', mime_type='application/json')
     async def progressive_resource(operation: str, request: str) -> str:
         from .progressive_discovery import decode_request, ProtocolError, canonical
-        snapshot = progressive_snapshot()
+        snapshot = progressive_snapshot() if operation == "catalog" else contract_snapshot()
         try:
             if operation not in {'catalog', 'contracts', 'check'}:
                 raise ProtocolError('unknown_operation', 'Unknown progressive discovery operation')
@@ -399,7 +433,7 @@ def create_server(gateway, host='127.0.0.1', port=8000):
         mcp.data_tool_registry = runtime.registry
         mcp.toolset_runtime = runtime
         contracts = None
-        publish_contract(runtime, mcp._tool_manager.platform.list_tools(), mcp.instructions)
+        snapshots.clear()
 
     from .admin_routes import register_admin_routes
     register_admin_routes(
@@ -418,6 +452,9 @@ def create_server(gateway, host='127.0.0.1', port=8000):
     mcp.toolset_runtime = runtime
     mcp._tool_manager = RegisteredToolManager(mcp._tool_manager, runtime)
     mcp._tool_manager.progressive_snapshot = progressive_snapshot
+    mcp._tool_manager.dispatch_snapshot = contract_snapshot
+    management.before_activate = lambda candidate: publish_contract(
+        candidate, mcp._tool_manager.platform.list_tools(), mcp.instructions)
     publish_contract(runtime, mcp._tool_manager.platform.list_tools(), mcp.instructions)
     from .mcp_service_proxy import MCPServiceProxy
     from .investigation import BASE as INVESTIGATION_BASE, BindingStore, VERSION as INVESTIGATION_VERSION
@@ -436,7 +473,7 @@ def create_server(gateway, host='127.0.0.1', port=8000):
         provider = (tool.provider_metadata or {}).get("provider_id")
         if not provider:
             return None
-        entry = next((entry for entry in progressive_snapshot().entries.values() if entry["name"] == name), None)
+        entry = next((entry for entry in contract_snapshot().entries.values() if entry["name"] == name), None)
         return (provider, entry["tool_contract_revision"]) if entry else None
 
     def investigation_providers():

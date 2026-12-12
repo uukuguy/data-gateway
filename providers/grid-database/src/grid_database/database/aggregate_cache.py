@@ -178,10 +178,10 @@ def _build_months(backend, table, profile, leaders, types):
     statement = ('SELECT COUNT(*) AS n, MIN(' + named + ') AS mn, MAX(' + named + ') AS mx FROM ' + physical
                  + ' INDEXED BY ' + indexed + ' WHERE ' + named + ' >= ? AND ' + named + ' < ?')
     buckets = []
-    for opening, closing in bounds:
-        row = _read_row(backend, statement, (opening, closing))
+    for opening, month_end in bounds:
+        row = _read_row(backend, statement, (opening, month_end))
         count = 0 if row is None else int(row['n'])
-        buckets.append({'start': opening, 'end': closing, 'n': count,
+        buckets.append({'start': opening, 'end': month_end, 'n': count,
                         'min': None if count == 0 else row['mn'], 'max': None if count == 0 else row['mx']})
     return {'column': name, 'buckets': buckets}
 
@@ -316,12 +316,25 @@ def _profile(backend, table, types):
 
 def _expires_at(profile):
     if profile.get('basis') == 'dameng_exact_preprocessing':
-        return profile.get('recheck_at') or (datetime.fromisoformat(profile['built_at']) + timedelta(hours=24)).isoformat()
+        built = datetime.fromisoformat(profile['built_at'])
+        maximum = built + timedelta(hours=24)
+        recheck = profile.get('recheck_at')
+        return min(maximum, datetime.fromisoformat(recheck)).isoformat() if recheck else maximum.isoformat()
     return profile.get('expires_at')
 
 
 def _fresh(profile):
-    return isinstance(profile, dict) and not profile.get('source_changed') and (not _expires_at(profile) or datetime.fromisoformat(_expires_at(profile)) > datetime.now(timezone.utc)) and profile.get('cache_version') == CACHE_VERSION and 'months' in profile and 'row_count' in profile
+    if not isinstance(profile, dict):
+        return False
+    now = datetime.now(timezone.utc)
+    if profile.get('basis') == 'dameng_exact_preprocessing':
+        try:
+            built = datetime.fromisoformat(profile['built_at'])
+            if built.tzinfo is None or built > now or now - built >= timedelta(hours=24):
+                return False
+        except (KeyError, ValueError, TypeError):
+            return False
+    return not profile.get('source_changed') and (not _expires_at(profile) or datetime.fromisoformat(_expires_at(profile)) > now) and profile.get('cache_version') == CACHE_VERSION and 'months' in profile and 'row_count' in profile
 
 
 def source_update_info(profile):
@@ -333,7 +346,8 @@ def source_update_info(profile):
     reason = ('source_timestamp_changed' if profile.get('source_changed') else 'recheck_due' if stale else None)
     return {'data_last_updated_at': updates.get(field), 'data_update_field': field,
             'data_update_checked_at': profile.get('marker_checked_at'),
-            'cache_stale': stale, 'cache_invalidation_reason': reason}
+            'cache_stale': stale, 'cache_invalidation_reason': reason,
+            'source_freshness_verified': False if profile.get('basis') == 'dameng_exact_preprocessing' else None}
 
 
 def _cacheable(request, plan):
@@ -468,7 +482,8 @@ def _compose_months(backend, table, profile, aggregates, start, end):
             row[item['as']] = highest
     return row, {'served_from_cache': True, 'data_scan': False, 'basis': 'dameng_monthly_preprocessing' if profile['basis'] == 'dameng_exact_preprocessing' else 'monthly_index_buckets',
                  'built_at': profile['built_at'], 'expires_at': _expires_at(profile), 'row_count': count, 'index_range_reads': index_reads,
-                 'warning': ('达梦精确月桶预处理，有效时间见expires_at；结果不是实时事务快照。' if profile['basis'] == 'dameng_exact_preprocessing' else '') + '时间段 count、min、max 按自然月预处理。整月直接取月桶；不足一个月的两端只扫该月的时间索引，不扫全表。'}
+                 'source_freshness_verified': False if profile['basis'] == 'dameng_exact_preprocessing' else None,
+                 'warning': ('达梦月桶为构建时统计，时间上界不变不能证明历史记录未修改；结果不是实时事务快照。' if profile['basis'] == 'dameng_exact_preprocessing' else '') + '时间段 count、min、max 按自然月预处理。整月直接取月桶；不足一个月的两端只扫该月的时间索引，不扫全表。'}
 
 
 def _range_answerable(profile, aggregates, column):
@@ -503,7 +518,8 @@ def whole_table_aggregate(exploration, request, plan):
         return None
     return row, {'served_from_cache': True, 'data_scan': False, 'basis': profile['basis'],
                  'built_at': profile['built_at'], 'expires_at': _expires_at(profile), 'row_count': profile['row_count'],
-                 'warning': ('达梦精确预处理结果；每24小时先核对时间戳，未变化不重建，不代表实时事务快照。' if profile['basis'] == 'dameng_exact_preprocessing' else '全表 count、min、max 来自表聚合预处理缓存。count 用导入时核对过的行数；min、max 取索引起止，不扫描全表。')}
+                 'source_freshness_verified': False if profile['basis'] == 'dameng_exact_preprocessing' else None,
+                 'warning': ('达梦统计为构建时结果，时间上界不变不能证明历史记录未修改；不代表实时事务快照。' if profile['basis'] == 'dameng_exact_preprocessing' else '全表 count、min、max 来自表聚合预处理缓存。count 用导入时核对过的行数；min、max 取索引起止，不扫描全表。')}
 
 
 def refresh_expired(backend, cache_path, min_rows=LARGE_TABLE_ROWS, force=False, progress=None, table_ref=None):
@@ -550,9 +566,7 @@ def refresh_expired(backend, cache_path, min_rows=LARGE_TABLE_ROWS, force=False,
                     current = _fresh(profile)
                     unchanged = (_dameng_unchanged(backend, table, profile, force_check=not current)
                                  if backend.driver.name == 'dameng' else current)
-                    if unchanged is True or (unchanged is None and current):
-                        if not current:
-                            profile['recheck_at'] = profile['expires_at'] = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
+                    if current and unchanged is not False:
                         cache.write(key, profile)
                         fresh += 1
                         if progress:
@@ -560,7 +574,7 @@ def refresh_expired(backend, cache_path, min_rows=LARGE_TABLE_ROWS, force=False,
                         continue
                     if unchanged is False and backend.driver.name == 'dameng':
                         cache.write(key, profile)
-                    if unchanged is None:
+                    if unchanged is None and current:
                         if progress:
                             progress(table.key, 'unverifiable', '缺少可核对时间戳，未自动重建；可手动重建')
                         continue

@@ -19,6 +19,9 @@ _STAGES = {
     "source.read": ("source", "read"),
     "cache.read": ("cache", "read"),
     "execution.budget": ("execution", "budget"),
+    "platform.execution": ("execution", "budget"),
+    "platform.child": ("gateway", "execute"),
+    "platform.lookup": ("gateway", "read"),
 }
 _ERRORS = {
     "query_timeout": "timeout", "source_timeout": "timeout",

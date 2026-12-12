@@ -130,6 +130,8 @@ class InstanceDataSources:
                 raise SourceError('binding_unavailable',error.message) from error
             if not captured.get('available'):
                 raise SourceError('binding_unavailable',f"{captured.get('name')} 绑定不可用")
+            from .platform_execution import bind_source
+            bind_source("database", captured["generation"])
             if self._primary is None or self._binding_generation!=captured['generation']:
                 self._primary=self._backend_from_capture(captured)
                 self._binding_generation=captured['generation']

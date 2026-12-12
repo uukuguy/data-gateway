@@ -37,3 +37,8 @@ packages = ["src/data_gateway", "providers/epri-service-bus/src/epri_service_bus
 
 [tool.hatch.build.targets.wheel.force-include]
 "providers/epri-national-dispatch-bus/contracts" = "epri_national_dispatch_bus/contracts"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]

@@ -83,3 +83,29 @@ class RemoteCatalogTests(unittest.TestCase):
                 r=client.post('/api/toolsets/manage',json={'action':'apply_mcp_refresh','ticket':'server-ticket','generation':'123'});self.assertEqual(r.status_code,200,r.text)
                 for payload in [{'action':'refresh_mcp','url':'http://other/mcp'}, {'action':'refresh_mcp','connection_id':'team','overrides':{}}, {'action':'import_contract','document':{}}, {'action':'apply_mcp_refresh','ticket':'x','document':{}}]:
                     self.assertEqual(client.post('/api/toolsets/manage',json=payload).status_code,403)
+
+class WorkbenchTargetIdentityTests(unittest.TestCase):
+    def test_handshake_identity_is_target_scoped_and_missing_values_unknown(self):
+        from types import SimpleNamespace
+        from data_gateway.workbench import gateway_handshake
+        session=SimpleNamespace(gateway_initialize={'serverInfo':{'name':'gateway','version':'2'},
+            'capabilities':{'experimental':{'data-gateway/identity':{'instance_id':'remote','source_sha256':'digest'},
+            'data-gateway/progressive-discovery':{'publication_revision':'pub','access_view_id':'scope','views_revision':'views'}}}})
+        value=gateway_handshake(session)
+        self.assertEqual((value['instance_id'],value['server_version'],value['source_sha256']),('remote','2','digest'))
+        self.assertEqual((value['publication_revision'],value['access_view_id'],value['views_revision']),('pub','scope','views'))
+        self.assertIsNone(value['dictionary_revision'])
+        self.assertEqual(gateway_handshake(SimpleNamespace())['status'],'unknown')
+
+    def test_workbench_fingerprint_includes_national_provider(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from data_gateway.source_revision import source_revision
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            national=root/'national';national.mkdir();(national/'fixture.py').write_text('one')
+            with patch('epri_national_dispatch_bus.__file__',str(national/'__init__.py')):
+                before=source_revision()
+                (national/'fixture.py').write_text('two')
+                self.assertNotEqual(before,source_revision())

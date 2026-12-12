@@ -6,6 +6,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from decimal import Decimal
 import json
+import os
 import re
 from pathlib import Path
 import sqlite3
@@ -373,6 +374,10 @@ class DamengDriver:
                 finally:
                     statement.close()
                 yield JDBCSession(connection, self.timeout)
+            elif os.getenv('DATA_GATEWAY_DAMENG_ISOLATION') == '1':
+                from .isolated_dameng import isolated_session
+                with isolated_session(cfg, remaining_timeout(self.timeout)) as session:
+                    yield session
             else:
                 import dmPython
                 connection = dmPython.connect(**cfg, autoCommit=False, connection_timeout=max(1, int(remaining_timeout(self.timeout))))

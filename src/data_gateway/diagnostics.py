@@ -6,7 +6,6 @@ from datetime import datetime, timezone
 import json
 import logging
 from logging.handlers import RotatingFileHandler
-import os
 from pathlib import Path
 import re
 import time
@@ -137,6 +136,9 @@ class Diagnostics:
 
 @contextmanager
 def span(stage):
+    if stage in {"database.read", "source.read"}:
+        from .platform_execution import source_read
+        source_read()
     sink = _sink.get()
     parent = current_trace()
     fields = {}

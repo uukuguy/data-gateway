@@ -1,41 +1,7 @@
 """Resolve business requests into bounded reads without persistent views."""
 from .derived_trial import metric_window, prepare_national_slice, slice_time_page
-
-
-NATIONAL_DICTIONARY_OBJECTS = {
-    "grid": ("container", "SG_CON_PWRGRID_B", ["ID", "NAME", "PARENT_ID", "LEVEL"]),
-    "电网": ("container", "SG_CON_PWRGRID_B", ["ID", "NAME", "PARENT_ID", "LEVEL"]),
-    "plant": ("container", "SG_CON_PLANT_B", ["ID", "NAME"]),
-    "电厂": ("container", "SG_CON_PLANT_B", ["ID", "NAME"]),
-    "substation": ("container", "SG_CON_SUBSTATION_B", ["ID", "NAME", "PG_ID", "REGION"]),
-    "变电站": ("container", "SG_CON_SUBSTATION_B", ["ID", "NAME", "PG_ID", "REGION"]),
-    "section": ("container", "SG_CON_SECTION_B", ["ID", "NAME"]),
-    "断面": ("container", "SG_CON_SECTION_B", ["ID", "NAME"]),
-    "dc": ("container", "SG_CON_HVDCSYS_B", ["ID", "NAME"]),
-    "直流系统": ("container", "SG_CON_HVDCSYS_B", ["ID", "NAME"]),
-    "converter": ("container", "SG_CON_CONVERTER_B", ["ID", "NAME"]),
-    "换流器": ("container", "SG_CON_CONVERTER_B", ["ID", "NAME"]),
-    "generator": ("generation", "SG_DEV_GENERATOR_B", ["ID", "NAME"]),
-    "发电机": ("generation", "SG_DEV_GENERATOR_B", ["ID", "NAME"]),
-    "line": ("transmission", "SG_DEV_ACLINE_B", ["ID", "NAME"]),
-    "交流线路": ("transmission", "SG_DEV_ACLINE_B", ["ID", "NAME"]),
-    "busbar": ("transformation", "SG_DEV_BUSBAR_B", ["ID", "NAME"]),
-    "母线": ("transformation", "SG_DEV_BUSBAR_B", ["ID", "NAME"]),
-    "winding": ("transformation", "SG_DEV_TRANSFMWD_B", ["ID", "NAME"]),
-    "变压器绕组": ("transformation", "SG_DEV_TRANSFMWD_B", ["ID", "NAME"]),
-}
-
-
-def prepare_national_dictionary(object_type, province_only=False):
-    if object_type not in NATIONAL_DICTIONARY_OBJECTS:
-        raise ValueError("请选择受支持的国调对象类型")
-    domain, table, columns = NATIONAL_DICTIONARY_OBJECTS[object_type]
-    if province_only and table != "SG_CON_PWRGRID_B":
-        raise ValueError("省级电网清单需要电网对象目录")
-    arguments = {"domain": domain, "table": table, "columns": columns, "page_index": 1, "page_size": 100}
-    if province_only:
-        arguments["filters"] = {"LEVEL": "1003"}
-    return {"reads": [{"tool": "query_national_model_records", "arguments": arguments}], "issues": []}
+from .platform_execution import bounded_map
+from epri_national_dispatch_bus.dictionary_rules import prepare_national_dictionary as prepare_national_dictionary
 
 
 class DynamicSlice:
@@ -47,30 +13,43 @@ class DynamicSlice:
             return {"reads": [{"tool": "find_business_objects", "arguments": {
                 "object_type": object_type, "limit": 50, "offset": 0}}], "issues": []}
         window = metric_window(start, end)
-        reads, issues = [], []
-        for name in names:
+        async def resolve(name):
+            reads, issues = [], []
             packet = await self.read("find_business_objects", {"object_type": object_type, "name": name})
             data = packet.get("data") or {}
             objects = data.get("objects", [])
-            if not objects and object_type == "grid" and not name.endswith("电网"):
+            if (packet.get("status") in {"ok", "no_data"} and data.get("next_offset") is None
+                    and not data.get("truncated") and not objects and object_type == "grid" and not name.endswith("电网")):
                 packet = await self.read("find_business_objects", {"object_type": object_type, "name": name + "电网"})
                 objects = (packet.get("data") or {}).get("objects", [])
-            if len(objects) != 1:
+            data = packet.get("data") or {}
+            if (packet.get("status") != "ok" or data.get("next_offset") is not None
+                    or data.get("truncated") or len(objects) != 1):
                 issues.append({"object": name, "reason": "object_unresolved", "receipt": packet})
-                continue
+                return reads, issues
             packet = await self.read("list_object_metrics", {
                 "object_ref": objects[0]["object_ref"], "query": metric, "limit": 50})
             data = packet.get("data") or {}
             options = [(item, option) for item in data.get("metrics", []) for option in item.get("query_options", [])
                        if sample_seconds is None or option.get("sample_seconds") == sample_seconds]
-            if len(options) != 1:
-                issues.append({"object": name, "reason": "metric_selection_required", "receipt": packet})
+            offset = data.get("next_offset")
+            incomplete = packet.get("status") != "ok" or offset is not None or data.get("truncated")
+            if incomplete or len(options) != 1:
+                issue = {"object": name, "reason": "metric_selection_required", "receipt": packet}
+                if offset is not None:
+                    issue["next_page"] = {"tool": "list_object_metrics", "arguments": {
+                        "object_ref": objects[0]["object_ref"], "query": metric, "limit": 50, "offset": offset}}
+                issues.append(issue)
             for item, option in options:
-                reads.append({"object": name, "requires_choice": len(options) > 1,
+                reads.append({"object": name, "requires_choice": bool(incomplete or len(options) > 1),
                               "metric": item.get("name"), "unit": item.get("unit"),
                               "sample_seconds": option.get("sample_seconds"),
                               "arguments": {"metric_ref": option["metric_ref"], **window}})
-        return {"reads": reads, "issues": issues}
+            return reads, issues
+
+        resolved = await bounded_map(list(dict.fromkeys(names)), resolve)
+        return {"reads": [item for reads, _ in resolved for item in reads],
+                "issues": [item for _, issues in resolved for item in issues]}
 
     async def prepare_national(self, metric, object_type, names, start, end):
         metric_window(start, end)
@@ -99,17 +78,27 @@ class DynamicSlice:
         window, following = slice_time_page(start, end, 30)
         if source_id is None:
             packet = await self.read("discover_metric_sources", {"metric_ref": metric_ref, **window})
-            if packet["status"] not in {"ok", "partial"}:
+            if packet["status"] not in {"ok", "no_data"}:
                 return packet
-            sources = (packet.get("data") or {}).get("sources", [])
+            data = packet.get("data") or {}
+            sources = data.get("sources", [])
             args = {"metric_ref": metric_ref, "start_time": start, "end_time": end}
+            if not sources:
+                empty = {"stage": "empty_window", "page_window": window}
+                if following:
+                    empty["next_page"] = {"tool": "read_dynamic_series",
+                                          "arguments": {**args, "start_time": following}}
+                return {**packet, "status": "no_data", "data": empty}
             options = [{"source": item, "action": {"tool": "read_dynamic_series",
                         "arguments": {**args, "source_id": item["source_id"]}}}
-                       for item in sources if item.get("source_id") is not None]
-            if len(sources) != 1 or len(options) != 1:
-                return {"status": "ok", "data": {"stage": "choose_source" if options else "source_unresolved",
-                                                "options": options, "window": window}}
-            source_id = options[0]["action"]["arguments"]["source_id"]
+                       for item in sources if item.get("source_id") not in (None, "")]
+            no_selector = data.get("has_source_column") is False and len(sources) == 1 and not options
+            if data.get("truncated") or data.get("next_offset") is not None or len(sources) != 1 or (not options and not no_selector):
+                return {**packet, "data": {"stage": "choose_source" if options else "source_unresolved",
+                                          "options": options, "window": window,
+                                          "unselectable_sources": len(sources) - len(options)}}
+            if options:
+                source_id = options[0]["action"]["arguments"]["source_id"]
         packet = await self.read("query_object_series", {"metric_ref": metric_ref, "source_id": source_id, **window})
         if packet["status"] in {"ok", "partial", "no_data"}:
             data = {**(packet.get("data") or {}), "page_window": window, "source_id": source_id}

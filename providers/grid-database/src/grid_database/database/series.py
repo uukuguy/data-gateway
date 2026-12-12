@@ -123,6 +123,7 @@ def read_series(backend, mapping, object_id, measurement_id, start_time, end_tim
             else:
                 summary['coverage'] = summarize_coverage(coverage_samples[source], start, end, mapping.sample_seconds, zone)
         return {'sources': [{**v, 'tables': sorted(v['tables'])} for v in summaries.values()],
+                'has_source_column': mapping.source_column is not None,
                 'missing_tables': missing_tables, 'window_start': start.isoformat(), 'window_end': end.isoformat(),
                 'scan_complete': True, 'coverage_complete': False,
                 'limitations': ['Counts are source sample records, not unique timestamps or continuity guarantees',

@@ -61,7 +61,7 @@ def guidance(backend, published_tools=(), aggregate_cache=False):
             'aggregate_projection_rule':'columns must equal group_by; count(*) counts stored rows, not decoded samples',
             'table_aggregate_cache':{
                 'configured': bool(aggregate_cache) and backend.driver.name in {'sqlite', 'dameng'},
-                'freshness': '达梦为精确预处理；每60秒核对有索引的创建/修改时间，变化则重建，每24小时兜底先检查时间戳，未变化保留缓存，变化才重建。built_at为构建时间，非实时事务快照。达梦月中边界走源查询。SQLite为固定快照。',
+                'freshness': '达梦缓存最长保留自构建起24小时，时间上界不变不能证明历史记录未修改。精确对账设置cache_policy=bypass直接查询，仍不保证跨请求事务快照。built_at为构建时间。达梦月中边界走源查询。SQLite为固定快照。',
                 'tools': ['prepare_data_query', 'execute_data_query'],
                 'result_field': 'data.aggregate_cache',
                 'plan_field': 'aggregate_cache',

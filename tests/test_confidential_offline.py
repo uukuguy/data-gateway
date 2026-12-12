@@ -115,17 +115,19 @@ for action in [lambda: socket.getaddrinfo('example.com',443), lambda: socket.soc
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             try:
                 with httpx.Client(trust_env=False, timeout=2) as client:
-                    for _ in range(80):
+                    for _ in range(300):
                         try:
                             config = client.get(f'http://127.0.0.1:{ui}/api/config')
                             if config.status_code == 200 and client.get(f'http://127.0.0.1:{port}/health').status_code == 200:
                                 break
                         except httpx.HTTPError:
                             pass
-                        self.assertIsNone(process.poll())
+                        if process.poll() is not None:
+                            self.fail('Offline pair exited: ' + process.stderr.read().decode(errors='replace'))
                         time.sleep(.1)
                     else:
-                        self.fail('Offline pair did not start')
+                        logs = [p.read_text(errors='replace') for p in state.glob('*.log')]
+                        self.fail('Offline pair did not start: ' + '\n'.join(logs))
                     self.assertFalse(config.json()['configured'])
                     self.assertEqual(config.json()['origin'], 'synthetic')
                     denied = client.post(f'http://127.0.0.1:{ui}/api/runs', json={})
@@ -198,15 +200,17 @@ class OfflineRegressionTests(unittest.TestCase):
             state = Path(directory) / 'state'
             env = dict(os.environ)
             env.pop('DATA_GATEWAY_TOKEN', None)
-            process = subprocess.Popen([sys.executable, str(ROOT / 'scripts/serve_offline.py'), '--transport', 'streamable-http', '--state', str(state), '--port', str(port)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            process = subprocess.Popen([sys.executable, str(ROOT / 'scripts/serve_offline.py'), '--transport', 'streamable-http', '--state', str(state), '--port', str(port)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             try:
                 with httpx.Client(trust_env=False, timeout=1) as client:
-                    for _ in range(60):
+                    for _ in range(300):
                         try:
                             if client.get(f'http://127.0.0.1:{port}/health').status_code == 200:
                                 break
                         except httpx.HTTPError:
                             pass
+                        if process.poll() is not None:
+                            self.fail('Standalone HTTP exited: ' + process.stderr.read().decode(errors='replace'))
                         time.sleep(.1)
                     else:
                         self.fail('Standalone HTTP startup failed')
@@ -218,7 +222,7 @@ class OfflineRegressionTests(unittest.TestCase):
                     self.assertEqual((state / 'connection.json').stat().st_mode & 0o777,0o600)
             finally:
                 process.terminate()
-                process.wait(timeout=15)
+                process.communicate(timeout=15)
 
     def test_legacy_launchers_require_explicit_real_source_opt_in(self):
         import subprocess

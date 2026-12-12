@@ -169,7 +169,9 @@ class DeclaredTableTests(unittest.TestCase):
 
         class Host(Operations):
             def __init__(self):
-                self.metadata_database = backend
+                from types import SimpleNamespace
+                self.catalog = SimpleNamespace(settings=SimpleNamespace(metadata_database=None))
+                self.database = self.metadata_database = backend
                 self.source_access = None
 
         with self.assertRaises(ArgumentRejection) as caught:

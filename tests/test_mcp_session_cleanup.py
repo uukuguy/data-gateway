@@ -26,7 +26,8 @@ class SessionCleanupTests(unittest.TestCase):
                 async with anyio.create_task_group():
                     yield object()
                 counts['closed'] += 1
-            async def invoke(*args):
+            async def invoke(*args, lane):
+                self.assertIsNotNone(lane)
                 counts['calls'] += 1
                 if counts['calls'] == 1:
                     raise anyio.ClosedResourceError()

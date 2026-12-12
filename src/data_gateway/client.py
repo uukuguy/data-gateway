@@ -22,13 +22,13 @@ async def connect(config, url=None):
         async with httpx.AsyncClient(headers=headers, trust_env=False, timeout=150) as client:
             async with streamable_http_client(url, http_client=client) as (reader, writer, _):
                 async with ClientSession(reader, writer, read_timeout_seconds=timedelta(seconds=150)) as session:
-                    await session.initialize()
+                    session.gateway_initialize = await session.initialize()
                     yield session
     else:
         params = StdioServerParameters(command=sys.executable, args=['-m', 'data_gateway', '--config', str(Path(config).resolve()), '--transport', 'stdio'])
         async with stdio_client(params) as (reader, writer):
             async with ClientSession(reader, writer, read_timeout_seconds=timedelta(seconds=150)) as session:
-                await session.initialize()
+                session.gateway_initialize = await session.initialize()
                 yield session
 
 
@@ -226,7 +226,6 @@ def main():
             return 0
         if args.command == 'run':
             from .agent_runner import run_task
-            from .llm import ToolCallingModel
             task = parse_json(args.task_file.read_text(encoding='utf-8')) if args.task_file else {}
             question = args.question or task.get('question')
             if not question or not question.strip():

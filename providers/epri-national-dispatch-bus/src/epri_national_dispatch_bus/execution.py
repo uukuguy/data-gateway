@@ -4,14 +4,18 @@ from dataclasses import asdict, dataclass, field
 from datetime import timezone
 from decimal import Decimal, InvalidOperation, localcontext
 import base64
+from contextvars import ContextVar
 import fcntl
 import json
 from pathlib import Path
+import re
 import sqlite3
 import time
 import uuid
 
 from .planning import QueryPlan, aware, positive
+
+current_attempt_id = ContextVar('national_measurement_attempt_id', default=None)
 
 
 @dataclass(frozen=True)
@@ -30,6 +34,8 @@ class Page:
     next_cursor: str | None = None
     coverage_verified: bool = False
     response_bytes: int = 0
+    evidence_id: str | None = None
+    evidence_sha256: str | None = None
 
 
 class QueryEngine:
@@ -51,6 +57,11 @@ class QueryEngine:
                     PRIMARY KEY(job,idx));
                 CREATE TABLE IF NOT EXISTS cursors(
                     job TEXT, idx INTEGER, cursor TEXT, PRIMARY KEY(job,idx,cursor));
+                CREATE TABLE IF NOT EXISTS attempts(
+                    id TEXT PRIMARY KEY, job TEXT NOT NULL, shard INTEGER NOT NULL,
+                    cursor TEXT, state TEXT NOT NULL, created REAL NOT NULL,
+                    updated REAL NOT NULL, evidence_id TEXT, evidence_sha256 TEXT, error TEXT);
+                CREATE INDEX IF NOT EXISTS attempts_by_job ON attempts(job,created);
                 CREATE TABLE IF NOT EXISTS points(
                     seq INTEGER PRIMARY KEY AUTOINCREMENT,
                     job TEXT, series TEXT, time TEXT, value TEXT, unit TEXT, quality TEXT, source_metadata TEXT NOT NULL DEFAULT '{}',
@@ -62,7 +73,53 @@ class QueryEngine:
             ''')
             if 'source_metadata' not in {r[1] for r in db.execute('PRAGMA table_info(points)')}:
                 db.execute("ALTER TABLE points ADD COLUMN source_metadata TEXT NOT NULL DEFAULT '{}' ")
+            shard_columns = {r[1] for r in db.execute('PRAGMA table_info(shards)')}
+            if 'evidence_id' not in shard_columns:
+                db.execute('ALTER TABLE shards ADD COLUMN evidence_id TEXT')
+            if 'evidence_sha256' not in shard_columns:
+                db.execute('ALTER TABLE shards ADD COLUMN evidence_sha256 TEXT')
         self.path.chmod(0o600)
+        self._recover_interrupted()
+
+    def _recover_interrupted(self):
+        # A live worker holds the per-job lock across its source request.
+        with self._db() as db:
+            jobs = [row['id'] for row in db.execute("SELECT id FROM jobs WHERE state='running'")]
+        for job_id in jobs:
+            if len(job_id) != 32 or any(c not in '0123456789abcdef' for c in job_id):
+                continue
+            lock_path = self.root / (job_id + '.lock')
+            with lock_path.open('a') as lock:
+                lock_path.chmod(0o600)
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    continue
+                self._mark_interrupted(job_id)
+
+    def _mark_interrupted(self, job_id):
+        failure = {'reason': 'process_interrupted_outcome_unknown',
+                   'source_outcome': 'unknown', 'remote_cancellation_confirmed': False,
+                   'explicit_retry_required': True}
+        with self._db() as db:
+            job = self._job(db, job_id)
+            if job['state'] != 'running':
+                return
+            last = db.execute("SELECT state FROM attempts WHERE job=? ORDER BY rowid DESC LIMIT 1",
+                              (job_id,)).fetchone()
+            if last and last['state'] in {'reserved', 'committed'}:
+                # No new request could have left the dispatcher. Preserve the
+                # charged reservation and the last atomically committed cursor.
+                pending = db.execute("SELECT 1 FROM shards WHERE job=? AND state!='done' LIMIT 1",
+                                     (job_id,)).fetchone()
+                db.execute("UPDATE attempts SET state='not_dispatched',updated=? WHERE job=? AND state='reserved'",
+                           (time.time(), job_id))
+                db.execute("UPDATE jobs SET state=? WHERE id=?", ('paused' if pending else 'succeeded', job_id))
+                return
+            db.execute("UPDATE jobs SET state='failed', error=?, failure=? WHERE id=? AND state='running'",
+                       (failure['reason'], json.dumps(failure), job_id))
+            db.execute("UPDATE attempts SET state='unknown',updated=?,error=? WHERE job=? AND state IN ('reserved','dispatched')",
+                       (time.time(), failure['reason'], job_id))
 
     @contextmanager
     def _db(self):
@@ -133,6 +190,13 @@ class QueryEngine:
             raise ValueError('Invalid continuation cursor')
         if type(page.coverage_verified) is not bool or type(page.response_bytes) is not int or page.response_bytes < 0:
             raise ValueError('Invalid source-page evidence')
+        if (page.evidence_id is None) != (page.evidence_sha256 is None):
+            raise ValueError('Evidence identity and digest must be supplied together')
+        if page.evidence_id is not None and (not isinstance(page.evidence_id, str)
+                or not isinstance(page.evidence_sha256, str)
+                or not re.fullmatch(r'[0-9]+-[0-9a-f]{32}', page.evidence_id)
+                or not re.fullmatch(r'[0-9a-f]{64}', page.evidence_sha256)):
+            raise ValueError('Invalid evidence identity or digest')
         points = [self._normalize(p, shard) for p in page.points]
         normalized_bytes = len(json.dumps([asdict(p) for p in points]).encode())
         if max(page.response_bytes, normalized_bytes) > self.max_page_bytes:
@@ -192,6 +256,8 @@ class QueryEngine:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
                 raise RuntimeError('Query is already advancing') from error
+            # The lock establishes that an earlier running state has no owner.
+            self._mark_interrupted(job_id)
             return self._advance(job_id, fetch, source_fingerprint, max_calls,
                                  max_elapsed_seconds, retry_failed)
 
@@ -219,18 +285,32 @@ class QueryEngine:
                     db.execute("UPDATE jobs SET state='budget_exhausted' WHERE id=?", (job_id,))
                 else:
                     db.execute('UPDATE jobs SET source_calls=source_calls+1 WHERE id=?', (job_id,))
+                    attempt_id=uuid.uuid4().hex
+                    now=time.time()
+                    db.execute('INSERT INTO attempts(id,job,shard,cursor,state,created,updated) VALUES(?,?,?,?,?,?,?)',
+                               (attempt_id,job_id,row['idx'],row['cursor'],'reserved',now,now))
             if job['source_calls'] >= job['max_calls']:
                 return self.summary(job_id)
             shard = plan.shards[row['idx']]
             stage = 'source_fetch'
             try:
-                page = fetch(shard, row['cursor'], max(0.001, deadline - time.monotonic()))
+                with self._db() as db:
+                    db.execute("UPDATE attempts SET state='dispatched',updated=? WHERE id=?",(time.time(),attempt_id))
+                token=current_attempt_id.set(attempt_id)
+                try:
+                    page = fetch(shard, row['cursor'], max(0.001, deadline - time.monotonic()))
+                finally:
+                    current_attempt_id.reset(token)
+                with self._db() as db:
+                    db.execute('UPDATE attempts SET evidence_id=?,evidence_sha256=?,updated=? WHERE id=?',
+                               (page.evidence_id,page.evidence_sha256,time.time(),attempt_id))
                 if time.monotonic() > deadline:
                     raise TimeoutError('Source request exceeded advance deadline; remote cancellation is unverified')
                 stage = 'page_validation'
                 points = self._page(page, shard)
                 with self._db() as db:
                     if self._job(db, job_id)['state'] == 'cancelled':
+                        db.execute("UPDATE attempts SET state='cancelled',updated=? WHERE id=?",(time.time(),attempt_id))
                         return self.summary(job_id)
                     stage = 'page_commit'
                     if page.next_cursor is not None:
@@ -241,9 +321,12 @@ class QueryEngine:
                         db.execute('INSERT INTO cursors VALUES(?,?,?)', (job_id, shard.index, page.next_cursor))
                     for point in points:
                         self._insert(db, job_id, point)
-                    db.execute('UPDATE shards SET state=?,cursor=?,coverage=? WHERE job=? AND idx=?',
+                    db.execute('UPDATE shards SET state=?,cursor=?,coverage=?,evidence_id=?,evidence_sha256=? WHERE job=? AND idx=?',
                                ('done' if page.next_cursor is None else 'pending', page.next_cursor,
-                                int(bool(row['coverage']) and page.coverage_verified), job_id, shard.index))
+                                int(bool(row['coverage']) and page.coverage_verified), page.evidence_id,
+                                page.evidence_sha256, job_id, shard.index))
+                    db.execute("UPDATE attempts SET state='committed',updated=?,evidence_id=?,evidence_sha256=? WHERE id=?",
+                               (time.time(),page.evidence_id,page.evidence_sha256,attempt_id))
             except Exception as error:
                 with self._db() as db:
                     # Do not persist source exception text: it may contain records or credentials.
@@ -254,6 +337,8 @@ class QueryEngine:
                                    'shard_index': shard.index}
                         db.execute("UPDATE jobs SET state='failed',error=?,failure=? WHERE id=?",
                                    (type(error).__name__, json.dumps(failure), job_id))
+                    db.execute("UPDATE attempts SET state=?,updated=?,error=? WHERE id=?",
+                               ('unknown' if stage == 'source_fetch' else 'failed',time.time(),type(error).__name__,attempt_id))
                 return self.summary(job_id)
         with self._db() as db:
             remaining = db.execute("SELECT count(*) FROM shards WHERE job=? AND state!='done'", (job_id,)).fetchone()[0]
@@ -281,6 +366,8 @@ class QueryEngine:
             job = self._job(db, job_id)
             counts = db.execute("SELECT count(*),sum(state='done'),min(coverage) FROM shards WHERE job=?", (job_id,)).fetchone()
             point_count = db.execute('SELECT count(*) FROM points WHERE job=?', (job_id,)).fetchone()[0]
+            evidence_count = db.execute("SELECT count(*) FROM shards WHERE job=? AND state='done' AND evidence_id IS NOT NULL", (job_id,)).fetchone()[0]
+            attempt_rows = db.execute('SELECT id,shard,cursor,state,created,updated,evidence_id,evidence_sha256,error FROM attempts WHERE job=? ORDER BY rowid DESC LIMIT 21',(job_id,)).fetchall()
             groups = []
             aggregate_groups = db.execute('SELECT count(*) FROM aggregates WHERE job=?', (job_id,)).fetchone()[0]
             condition = ' AND (series,unit)>(?,?)' if after else ''
@@ -303,6 +390,9 @@ class QueryEngine:
                     'max_source_calls': job['max_calls'], 'error': job['error'],
                     'failure': json.loads(job['failure']) if job['failure'] else None,
                     'completed_shards': counts[1], 'total_shards': counts[0], 'point_count': point_count,
+                    'committed_evidence_pages': evidence_count,
+                    'recent_attempts': [dict(row) for row in attempt_rows[:20]],
+                    'attempts_truncated': len(attempt_rows)>20,
                     'data_coverage': 'verified' if counts[1] == counts[0] and counts[2] else 'unknown',
                     'aggregate_groups': aggregate_groups,
                     'next_aggregate_cursor': next_group_cursor,
@@ -314,6 +404,7 @@ class QueryEngine:
             job = self._job(db, job_id)
             if job['state'] != 'succeeded':
                 db.execute("UPDATE jobs SET state='cancelled' WHERE id=?", (job_id,))
+                db.execute("UPDATE attempts SET state='unknown',updated=?,error='cancelled_remote_outcome_unknown' WHERE job=? AND state IN ('reserved','dispatched')",(time.time(),job_id))
         return self.summary(job_id)
 
     @staticmethod

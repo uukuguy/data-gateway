@@ -16,6 +16,7 @@ from . import PROVIDER_ID, DISPLAY_NAME
 from .source import HTTPBridge, ModelReader, query_sql, IDENTIFIER, BridgeError
 from .planning import positive
 from data_gateway.task_contract import task_status
+from data_gateway.evidence_scope import reconciliation_scope
 from .paging_policy import validate_time_filters, page_profile, replan_required, cost_gaps
 from .record_execution import execution_policy, recover_interrupted, read_page, row_identity_strategy, QueryPlanError, identity_gaps
 
@@ -55,6 +56,8 @@ class NationalBus:
         def counted_call(request,timeout):
             if not self.source_access_allowed():
                 raise BridgeError('provider_source_access_disabled')
+            from data_gateway.execution_budget import remaining_timeout
+            timeout = remaining_timeout(timeout)
             from .bus_observation import begin,finish,update_job
             from data_gateway.diagnostics import span,current_trace
             counter=SOURCE_CALLS.get()
@@ -193,13 +196,16 @@ class NationalBus:
             matches, hits = {}, []
             for word in dict.fromkeys(queries):
                 page = search(word)
+                if len(page['rows']) != len(page['codes']):
+                    raise ValueError('Directory rows and codes have inconsistent lengths')
                 hits.append({'query': word, 'returned': len(page['rows']),
-                             'reported_count': page.get('reported_count'), 'next_page': page.get('next_page')})
+                             'reported_count': page.get('reported_count'), 'next_page': page.get('next_page'),
+                             'rows': page['rows'], 'codes': page['codes']})
                 for row, codes in zip(page['rows'], page['codes']):
                     matches.setdefault(json.dumps([row,codes],sort_keys=True), (row, codes))
-            selected = list(matches.values())[:limit]
+            selected = list(matches.values())
             data = {'rows': [row for row, _ in selected], 'codes': [codes for _, codes in selected],
-                    'query_hits': hits, 'truncated': len(matches) > limit, 'next_page': None}
+                    'query_hits': hits, 'truncated': any(hit['next_page'] is not None for hit in hits), 'next_page': None}
         if kind == 'metrics':
             from .measurements import ROUTES
             methods = {table_name: method for method, (_, table_name) in ROUTES.items()}
@@ -367,6 +373,7 @@ class NationalBus:
             return {'task':task,'job_id':job_id,'service_bus_calls':self.bus_call_history('records',job_id,r['attempts']),'state':r['state'],'source_calls':r['attempts'],'next_source_page':r['page'],
                     'reported_count':reported_count,'stored_rows':n,'error':json.loads(r['error']) if r['error'] else None,'plan':p,
                     'data_coverage':'unknown','transaction_snapshot_verified':False,
+                    'exact_reconciliation':reconciliation_scope(row_identity=row_identity_strategy(p)!='page_position'),
                     'execution_policy':p.get('execution_policy') or execution_policy(self.config,p['table'],p['aggregate']),
                     'elapsed_source_seconds':r['elapsed_source_seconds'],
                     'gaps':identity_gaps(p)+cost_gaps(p,r['state']),
@@ -488,4 +495,7 @@ class NationalBus:
             task=task_status(job_id,'record_query',job['state'],completed=max(0,job['page']-1),total=None,unit='pages',
                              recovery='new_task' if replan_required(plan,job['state']) else 'explicit_retry' if job['state']=='failed' else None)
             return {'task':task,'job_id':job_id,'service_bus_calls':self.bus_call_history('records',job_id,job['attempts']),'state':job['state'],'rows':[v['row'] for v in values],
-                    'source_codes':[v['codes'] for v in values],'next_cursor':token,'row_identity_verified':row_identity_strategy(plan)!='page_position','gaps':identity_gaps(plan),'partial':job['state']!='succeeded'}
+                    'source_codes':[v['codes'] for v in values],'next_cursor':token,'row_identity_verified':row_identity_strategy(plan)!='page_position','gaps':identity_gaps(plan),'partial':job['state']!='succeeded',
+                    'data_coverage':'unknown','transaction_snapshot_verified':False,
+                    'exact_reconciliation':reconciliation_scope(row_identity=row_identity_strategy(plan)!='page_position'),
+                    'result_consistency':'separate_source_requests_without_verified_snapshot'}
