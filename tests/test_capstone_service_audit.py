@@ -3,9 +3,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from scripts.capstone_sqlite_evidence import EvidenceRevision
 from scripts.check_capstone_services import (
     CATALOG,
-    EvidenceRevision,
     business_check,
     check_origin,
     verify_routes,

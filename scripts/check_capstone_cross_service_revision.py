@@ -6,7 +6,8 @@ import json
 import sqlite3
 
 from scripts.check_capstone_native_grants import EXECUTE, PREPARE, run
-from scripts.check_capstone_services import EvidenceRevision, check_origin
+from scripts.check_capstone_services import check_origin
+from scripts.capstone_sqlite_evidence import EvidenceRevision, watch_sqlite
 
 FIND = "epri-catalog__find_business_objects"
 
@@ -78,17 +79,40 @@ async def verify(client, path):
         else:
             raise AssertionError("stale directory accepted")
         assert executions == 1
-        fresh = EvidenceRevision()
-        after = await lookup(fresh)
-        assert after == before
-        await match(fresh, after)
+        # Start with a local independent read before either provider returns.
+        with watch_sqlite("synthetic", path) as fresh:
+            with closing(
+                sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+            ) as reader:
+                reference = reader.execute(
+                    "SELECT ID, NAME FROM SG_CON_PWRGRID_B WHERE ID='g1'"
+                ).fetchone()
+            after = await lookup(fresh)
+            assert after == before
+            assert (after["object_ref"]["object_id"], after["name"]) == reference
+            await match(fresh, after)
         assert executions == 2
+
+        # Even when all provider calls succeeded, a commit before finalization
+        # must stop the report from certifying mixed independent evidence.
+        try:
+            with watch_sqlite("synthetic", path) as final:
+                assert await lookup(final) == before
+                await match(final, before)
+                db.execute("UPDATE SG_CON_PWRGRID_B SET NAME='West' WHERE ID='g2'")
+        except ValueError as exc:
+            assert str(exc) == "SQLite source revision changed"
+        else:
+            raise AssertionError("stale final receipt accepted")
+        assert executions == 3
 
     return dict(
         scope="isolated_synthetic_sqlite_wal",
         model_called=False,
         distinct_service_instances=2,
         matching_directory_queries=executions,
+        independent_read_verified=True,
+        late_commit_blocked_receipt=True,
         unchanged_target_object=True,
         mixed_version_rejected_at_preflight=True,
         mixed_version_executions=0,

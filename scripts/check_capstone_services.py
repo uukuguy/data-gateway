@@ -7,32 +7,12 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
+from scripts.capstone_sqlite_evidence import watch_copy
+
 CATALOG = "epri-catalog"
 QUERY = "epri-query"
 COUNTS = {CATALOG: 11, QUERY: 5}
 TABLE = "SG_DATACENTER.SG_CON_PWRGRID_B"
-
-
-class EvidenceRevision:
-    """Pin one local SQLite evidence set. A failed comparison invalidates the set."""
-
-    def __init__(self):
-        self._revision = None
-        self._invalid = False
-
-    def observe(self, data):
-        revision = data.get("source_revision")
-        if self._invalid:
-            raise ValueError("restart the evidence set")
-        if not isinstance(revision, str) or not re.fullmatch(
-            r"sqlite-v1:[0-9a-f]{64}", revision
-        ):
-            self._invalid = True
-            raise ValueError("missing or unsupported SQLite source revision")
-        if self._revision is not None and self._revision != revision:
-            self._invalid = True
-            raise ValueError("SQLite source revision changed")
-        self._revision = revision
 
 
 def check_origin(packet, source, instance):
@@ -171,6 +151,16 @@ async def business_check(call, source, grid, name):
 async def evaluate(
     *, regions=False, equipment=False, generator_metrics=False, plants=False
 ):
+    from scripts.check_capstone_regions import COPY, binding
+
+    original = binding()
+    with watch_copy(original[1], COPY) as evidence:
+        return await _evaluate(
+            original, evidence, regions, equipment, generator_metrics, plants
+        )
+
+
+async def _evaluate(original, evidence, regions, equipment, generator_metrics, plants):
     from capstone_agent.gateway_diagnostics import attempt_diagnostics
     from scripts.check_capstone_regions import (
         ROOT,
@@ -186,7 +176,6 @@ async def evaluate(
 
     path = ROOT / "runtime/connections/local-integration.json"
     assert load(path)["url"] == "http://127.0.0.1:18001/mcp"
-    original = binding()
     source = original[1]
     instances = local_services(STATE, COPY, source, load)
     name = "北京电网"
@@ -204,9 +193,9 @@ async def evaluate(
     assert catalog["instance"]["instance_id"] == "3db5bb96-2c27-4d97-8584-346bc4a18656"
     context = attempt_diagnostics(uuid4().hex)
     calls = []
-    evidence_revision = EvidenceRevision()
 
     async def call(provider, native, reject=None, **args):
+        evidence.check()
         tool = provider + "__" + native
         (key,) = [k for k, v in catalog["tools"].items() if v["name"] == tool]
         call_id = uuid4().hex
@@ -215,6 +204,7 @@ async def evaluate(
         )
         assert not reply.get("isError"), (tool, "MCP call failed", len(calls) + 1)
         packet = reply["structuredContent"]
+        evidence.check()
         check_origin(packet, source, instances[provider])
         if reject:
             # Verify the guard without exporting upstream error messages.
@@ -241,7 +231,7 @@ async def evaluate(
                 "discover_region_scopes",
                 "resolve_region_scope",
             }:
-                evidence_revision.observe(packet["data"])
+                evidence.observe(packet["data"])
         calls.append((call_id, provider, native, reject))
         return packet["data"]
 
@@ -265,7 +255,7 @@ async def evaluate(
         from scripts.check_capstone_regions import verified_inventory
         from scripts.capstone_equipment_evidence import check_equipment
 
-        receipt, grids, units = await verified_inventory()
+        receipt, grids, units = await verified_inventory(original, evidence)
         assert receipt["snapshot"] == original[2]
         with readonly("metadata.sqlite") as meta, readonly("data.sqlite") as db:
             if plants:
@@ -276,7 +266,9 @@ async def evaluate(
                 async def plant_gateway(
                     tool, partial=None, unavailable=None, reject=None, **args
                 ):
+                    evidence.check()
                     reply = await client.call("data_gateway_" + tool, args, catalog)
+                    evidence.check()
                     packet = reply["structuredContent"]
                     if reject:
                         assert packet["status"] == "error" and not packet["data"]
@@ -309,13 +301,13 @@ async def evaluate(
                         )
                     else:
                         assert not reply.get("isError")
-                    evidence = (
+                    origins = (
                         [s["provenance"] for s in packet["data"]["series"]]
                         if tool == "align_object_metrics"
                         else [packet["provenance"]]
                     )
-                    assert evidence
-                    for origin in evidence:
+                    assert origins
+                    for origin in origins:
                         assert origin["source_instance"] == source
                         assert origin["database_driver"] == "sqlite"
                     gateway_calls.append(tool)
@@ -329,9 +321,11 @@ async def evaluate(
                 from scripts.capstone_generator_metrics import check_definitions
 
                 async def gateway(**args):
+                    evidence.check()
                     reply = await client.call(
                         "data_gateway_list_object_metrics", args, catalog
                     )
+                    evidence.check()
                     packet = reply["structuredContent"]
                     assert not reply.get("isError") and packet["status"] == "ok"
                     assert packet["provenance"]["source_instance"] == source

@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import sqlite3
 
+from scripts.capstone_sqlite_evidence import watch_copy
 from scripts.evaluate_capstone_gateway import ROOT, DataGatewayMcp
 from scripts.validate_capstone_local_architecture import POLICY
 
@@ -93,21 +94,25 @@ def expected_ids():
     return str(beijing), north, local, units
 
 
-async def verified_inventory():
+async def verified_inventory(initial, evidence):
     path = ROOT / "runtime/connections/local-integration.json"
     assert load(path)["url"] == "http://127.0.0.1:18001/mcp"
-    initial = binding()
+    assert binding() == initial
+    evidence.check()
     source = initial[1]
     client = DataGatewayMcp(path, POLICY)
     catalog = await client.prepare()
     assert "progressive" in catalog
     assert catalog["instance"]["instance_id"] == "3db5bb96-2c27-4d97-8584-346bc4a18656"
     beijing, north, local, units = expected_ids()
+    evidence.check()
     snapshots = set()
     checks = []
 
     async def call(tool, reject=None, **args):
+        evidence.check()
         reply = await client.call("data_gateway_" + tool, args, catalog)
+        evidence.check()
         packet = reply["structuredContent"]
         if reject:
             assert packet["status"] == "error" and not packet.get("data")
@@ -226,8 +231,10 @@ async def verified_inventory():
 
 
 async def evaluate():
-    receipt, _, _ = await verified_inventory()
-    return receipt
+    initial = binding()
+    with watch_copy(initial[1], COPY) as evidence:
+        receipt, _, _ = await verified_inventory(initial, evidence)
+        return receipt
 
 
 if __name__ == "__main__":

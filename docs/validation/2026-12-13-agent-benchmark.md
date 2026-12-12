@@ -108,6 +108,12 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 本地验证驱动按任务核对两个服务所有依赖 SQLite 文件的成功响应。服务说明和静态区域定义不参与，其他网关工具仍使用各自的引用。未验证跨主机副本、达梦或共享事务。
 
+### 独立复算和最后一次读取后的变化
+
+本地驱动在直接读取元数据和业务数据前，对两个文件分别打开只读连接，并独立计算与原生服务兼容的 `sqlite-v1` 摘要。首次原生响应即须与该摘要一致。区域分页、设备分批和指标核对沿用同一组连接，在网关调用前后和返回回执前复查。连接不保持长读事务。每条连接上的 `PRAGMA data_version` 只和自身初值比较，发现其他连接提交后停止核验。文件被替换或非空 WAL 变化时，也会因摘要不符停止。
+
+[隔离回执](agent-benchmark-20261213/capstone-cross-service-revision.json)还核对了直接 SQL 查询、目录查回和原生查询的一致性。最后一轮在查询返回后、回执生成前提交更新，驱动未生成成功回执。单测分别对两个临时库覆盖修改时间恢复原值、末页后 WAL 提交、文件替换与文件缺失。文件未变不能证明不同服务共享事务，独立复算仍取自同一业务副本。
+
 ## 原生服务重启与连接恢复
 
 本地首次超时请求始于 00:59:12，查询服务于 00:59:17 恢复监听。该请求在 30 秒后超时，只有主请求和工具执行事件。历史日志没有记录当时的会话任务状态。
@@ -135,7 +141,7 @@ node tests/browser/data_service_overview.cjs
 .venv/bin/python -m scripts.check_capstone_services --equipment
 .venv/bin/python -m scripts.check_capstone_services --regions
 .venv/bin/python -m scripts.check_capstone_services
-.venv/bin/python -m pytest -q tests/test_capstone_plant_coverage.py tests/test_capstone_generator_metrics.py tests/test_capstone_equipment_evidence.py tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_agent_execution_audit.py
+.venv/bin/python -m pytest -q tests/test_capstone_plant_coverage.py tests/test_capstone_generator_metrics.py tests/test_capstone_equipment_evidence.py tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_capstone_sqlite_evidence.py tests/test_agent_execution_audit.py
 .venv/bin/python -m pytest -q tests/test_metric_availability.py tests/test_metric_alignment.py tests/test_database_series.py tests/test_coverage_report.py tests/test_coverage_index.py tests/test_object_metrics.py tests/test_series_tools.py tests/test_synthetic_suite.py
 (cd services/epri-query-mcp && .venv/bin/python -m unittest discover -s tests)
 (cd services/epri-catalog-mcp && .venv/bin/python -m unittest discover -s tests)

@@ -6,7 +6,7 @@ import json
 import sqlite3
 from unittest.mock import Mock, patch
 
-from scripts.check_capstone_services import EvidenceRevision
+from scripts.capstone_sqlite_evidence import EvidenceRevision
 
 from scripts.check_capstone_native_grants import EXECUTE, PREPARE, run
 
