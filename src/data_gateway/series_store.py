@@ -57,18 +57,38 @@ class SeriesStore:
 
     @contextmanager
     def lease(self, ref):
-        # Fixed lock stripes bound file count. Nonblocking across workers and processes.
-        path = self.root / f"lock-{int(fingerprint(ref)[:2],16)}"
-        with path.open("a") as lock:
+        # Shared compatibility lock excludes legacy workers using the old
+        # exclusive stripe, without serializing unrelated plans on new workers.
+        stripe = self.root / f"lock-{int(fingerprint(ref)[:2], 16)}"
+        with stripe.open("a") as legacy:
             try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(legacy, fcntl.LOCK_SH | fcntl.LOCK_NB)
             except BlockingIOError:
                 yield False
-            else:
-                yield True
+                return
+            # Serialize lock-file creation with expiry. Never hold SQL across I/O.
+            with self.tx() as db:
+                if not db.execute(
+                    "SELECT 1 FROM jobs WHERE ref=? AND expires>?", (ref, self.clock())
+                ).fetchone():
+                    raise ValueError("analysis_reference_unavailable")
+                lock = self._lock_path(ref).open("a")
+            with lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    yield False
+                else:
+                    yield True
+
+    def _lock_path(self, ref):
+        return self.root / ("plan-lock-" + fingerprint(ref))
 
     def _quota(self, db, incoming):
-        db.execute("DELETE FROM jobs WHERE expires<=?", (self.clock(),))
+        now = self.clock()
+        for (ref,) in db.execute("SELECT ref FROM jobs WHERE expires<=?", (now,)):
+            self._lock_path(ref).unlink(missing_ok=True)
+        db.execute("DELETE FROM jobs WHERE expires<=?", (now,))
         size = db.execute(
             """SELECT coalesce(sum(length(plan)),0) +
                 (SELECT coalesce(sum(length(payload)),0) FROM shards) FROM jobs"""

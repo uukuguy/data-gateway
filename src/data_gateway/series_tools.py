@@ -120,19 +120,13 @@ def _failure(error):
     code = str(error)
     if not code.startswith("analysis_") or not identifier(code):
         code = "analysis_invalid_request"
-    return as_result(
-        result(
-            "error",
-            gaps=[
-                gap(
-                    code,
-                    "存储暂不可用，请恢复后先检查原计划状态，勿自动重取。"
-                    if code == "analysis_storage_unavailable"
-                    else "核对授权目录、对象、时间、采样边界和预算。引用失效时请重新准备。",
-                )
-            ],
-        )
-    )
+    message = {
+        "analysis_storage_unavailable": "存储暂不可用，请恢复后先检查原计划状态，勿自动重取。",
+        "analysis_checksum_failed": "计划或证据完整性检查失败。保留原引用并核查存储，勿自动重取。",
+        "analysis_catalog_changed": "目录修订已变化。请从首页重新发现，勿合并跨版本候选。",
+        "analysis_binding_changed": "定义、契约或来源绑定已变化。请重新发现和预检，勿续用旧分片。",
+    }.get(code, "核对授权目录、对象、时间、采样边界和预算。引用失效时请重新准备。")
+    return as_result(result("error", gaps=[gap(code, message)]))
 
 
 def _action(ref, action):
@@ -201,7 +195,7 @@ class Analysis:
             and not is_composed(runtime.tools[s.tool])
         }
 
-    def discover(self, query, operation, start, end, offset, limit):
+    def discover(self, query, operation, start, end, offset, limit, expected_revision):
         if (
             not 1 <= limit <= 50
             or offset < 0
@@ -211,8 +205,12 @@ class Analysis:
             raise ValueError("analysis_invalid_query")
         if start:
             validate_window(start, end)
+        visible = self.visible()
+        revision = self.catalog_revision(visible)
+        if expected_revision is not None and expected_revision != revision:
+            raise ValueError("analysis_catalog_changed")
         matches = []
-        for key, s in sorted(self.visible().items()):
+        for key, s in sorted(visible.items()):
             text = [
                 key,
                 s.metric,
@@ -250,19 +248,36 @@ class Analysis:
             )
             if len({m[k] for m in matches}) > 1
         ]
-        return {
+        data = {
             "candidates": matches[offset : offset + limit],
             "total": len(matches),
             "next_offset": offset + limit if len(matches) > offset + limit else None,
             "conflicts": conflicts,
             "selection_required": len(matches) > 1,
-            "catalog_revision": self.catalog_revision(),
+            "catalog_revision": revision,
             "source_accessed": False,
             "next_tool": "prepare_series_plan" if matches else None,
         }
 
-    def catalog_revision(self):
-        return fingerprint({key: s.model_dump() for key, s in self.visible().items()})
+        if data["next_offset"] is not None:
+            data["next_action"] = {
+                "tool": "discover_series_sources",
+                "arguments": {
+                    "query": query,
+                    "operation": operation,
+                    "start_time": start,
+                    "end_time": end,
+                    "offset": data["next_offset"],
+                    "limit": limit,
+                    "expected_catalog_revision": revision,
+                },
+            }
+        return data
+
+    def catalog_revision(self, visible=None):
+        if visible is None:
+            visible = self.visible()
+        return fingerprint({key: s.model_dump() for key, s in visible.items()})
 
     def bindings(self, ids):
         visible = self.visible()
@@ -627,6 +642,8 @@ class Analysis:
                     else []
                 ),
             )
+        if action == "replay":
+            info.pop("next_action", None)
         pages = self.store.pages(ref, owner)
         if [[p["id"], p["window"]] for p in pages] != plan["shards"]:
             raise ValueError("analysis_checksum_failed")
@@ -691,14 +708,21 @@ def register_series_tools(
         end_time: str | None = None,
         offset: int = 0,
         limit: int = 20,
+        expected_catalog_revision: str | None = None,
     ) -> Result:
-        """按对象原码、统一标识、别名或指标发现当前授权的时序定义、来源、口径冲突与有效期。不读源，声明不证明实际覆盖。"""
+        """按对象原码、统一标识、别名或指标发现当前授权的时序定义、来源、口径冲突与有效期。不读源，声明不证明实际覆盖。翻页与预检传回 catalog_revision 作为 expected_catalog_revision，修订变化后从首页重新发现。"""
         try:
             return as_result(
                 result(
                     "ok",
                     engine.discover(
-                        query, operation, start_time, end_time, offset, limit
+                        query,
+                        operation,
+                        start_time,
+                        end_time,
+                        offset,
+                        limit,
+                        expected_catalog_revision,
                     ),
                 )
             )

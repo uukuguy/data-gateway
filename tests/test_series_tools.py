@@ -19,6 +19,10 @@ def fixture(tmp_path, monkeypatch):
 
     async def power(object_id, start_time, end_time):
         calls.append(("power", object_id, start_time, end_time))
+        if "async_power" in options:
+            return await options["async_power"](object_id, start_time, end_time)
+        if "power" in options:
+            return options["power"](start_time, end_time)
         if options.get("batch"):
             from datetime import datetime, timedelta
 
@@ -49,6 +53,8 @@ def fixture(tmp_path, monkeypatch):
 
     async def report(object_id, start_time, end_time):
         calls.append(("report", object_id, start_time, end_time))
+        if "report" in options:
+            return options["report"](start_time, end_time)
         return {
             "status": "ok",
             "data": {
@@ -876,5 +882,33 @@ with store.lease(ref) as held:
         assert len(calls) == 1
         assert (await run(reopened, ref, "retry"))["status"] == "ok"
         assert len(calls) == 3 and len(set(calls)) == 3
+
+    asyncio.run(scenario())
+
+
+def test_discovery_navigation_pins_revision_and_stops_after_replay(fixture):
+    build, calls, profiles, _ = fixture
+    server = build()
+
+    async def scenario():
+        first = await call(server, "discover_series_sources", query="region-a", limit=1)
+        action = first["data"]["next_action"]
+        assert (
+            action["arguments"]["expected_catalog_revision"]
+            == first["data"]["catalog_revision"]
+        )
+        second = await call(server, action["tool"], **action["arguments"])
+        assert second["data"]["next_offset"] is None
+        profiles[1]["revision"] = "v3"
+        stale = await call(build(), action["tool"], **action["arguments"])
+        assert stale["gaps"][0]["reason"] == "analysis_catalog_changed"
+        assert "首页" in stale["gaps"][0]["message"]
+        assert not calls
+        ref = await plan(server)
+        done = await run(server, ref)
+        replay = done["data"]["next_action"]
+        result = await call(server, replay["tool"], **replay["arguments"])
+        assert "next_action" not in result["data"]
+        assert len(calls) == 3
 
     asyncio.run(scenario())
