@@ -78,3 +78,12 @@ class CacheOperationLockTests(unittest.TestCase):
             second = MonthlySamples(cache, limits, identity, start, end, 'use', 'r3', fetch, 60)
             list(second.batches())
             self.assertEqual(fetched_windows, [(2, 4), (6, 10)])
+
+
+def test_cache_age_does_not_shrink_when_wall_clock_recovers():
+    cache = ResultCache()
+    with patch('data_gateway.cache.time.time', side_effect=[1000, 900, 1001]), \
+         patch('data_gateway.cache.time.monotonic', side_effect=[10, 65, 75]):
+        assert cache._store('k', {'v': 1}, 60, entries=4, max_bytes=1024)
+        assert cache._read('k', entries=4, max_bytes=1024)[1] == 55
+        assert cache._read('k', entries=4, max_bytes=1024) is None

@@ -23,16 +23,18 @@ class ResultCache:
         self.bytes = 0
         self.lock = threading.Lock()
         self._clock_mark = None
+        self._clock_lock = threading.Lock()
         self._initialized_paths = set()
 
     def effective_now(self):
         """Monotonic high-water mark. A backward civil clock does not shrink cache age."""
-        wall, mono = time.time(), time.monotonic()
-        mark = self._clock_mark
-        if mark is None or wall >= mark[0]:
+        with self._clock_lock:
+            wall, mono = time.time(), time.monotonic()
+            if self._clock_mark is not None:
+                previous, tick = self._clock_mark
+                wall = max(wall, previous + (mono - tick))
             self._clock_mark = (wall, mono)
             return wall
-        return mark[0] + (mono - mark[1])
 
     def operation_lock(self, identity):
         # Callers retain a strong reference while waiting or using the lock.

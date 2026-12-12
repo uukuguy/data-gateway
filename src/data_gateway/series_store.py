@@ -28,6 +28,16 @@ class SeriesStore:
                     ref TEXT REFERENCES jobs(ref) ON DELETE CASCADE,
                     seq INTEGER, digest TEXT, payload BLOB, cache_key TEXT,
                     cache_until REAL, PRIMARY KEY(ref,seq));
+                CREATE TABLE IF NOT EXISTS shard_progress(
+                    ref TEXT PRIMARY KEY REFERENCES jobs(ref) ON DELETE CASCADE,
+                    completed INTEGER NOT NULL);
+                CREATE TRIGGER IF NOT EXISTS track_shard_progress AFTER INSERT ON shards
+                BEGIN
+                    INSERT INTO shard_progress VALUES(NEW.ref, NEW.seq + 1)
+                    ON CONFLICT(ref) DO UPDATE SET completed=max(completed,excluded.completed);
+                END;
+                INSERT OR IGNORE INTO shard_progress
+                    SELECT ref,max(seq)+1 FROM shards GROUP BY ref;
                 CREATE TABLE IF NOT EXISTS cache_writers(
                     ref TEXT PRIMARY KEY REFERENCES jobs(ref) ON DELETE CASCADE,
                     cache_key TEXT NOT NULL);
@@ -114,14 +124,26 @@ class SeriesStore:
     def load(self, ref, owner):
         with self.tx() as db:
             record = db.execute(
-                """SELECT *, (SELECT count(*) FROM shards WHERE ref=jobs.ref) AS completed
+                """SELECT jobs.*, coalesce((SELECT completed FROM shard_progress
+                            WHERE ref=jobs.ref),0) AS completed
                         FROM jobs WHERE ref=? AND owner=? AND expires>?""",
                 (ref, owner, self.clock()),
             ).fetchone()
             if not record:
                 raise ValueError("analysis_reference_unavailable")
             job = dict(record)
+            # A missing middle or trailing shard must not rewind a resumed source read.
+            indices = db.execute(
+                "SELECT count(*),min(seq),max(seq) FROM shards WHERE ref=?", (ref,)
+            ).fetchone()
+            n = job["completed"]
+            if indices[0] != n or (n and (indices[1] != 0 or indices[2] != n - 1)):
+                raise ValueError("analysis_checksum_failed")
             job["plan"] = json.loads(job["plan"])
+            if "shards" in job["plan"]:
+                total = len(job["plan"]["shards"])
+                if n > total or (job["state"] == "succeeded" and n != total):
+                    raise ValueError("analysis_checksum_failed")
             if fingerprint(job["plan"]) != job["digest"]:
                 raise ValueError("analysis_checksum_failed")
             return job

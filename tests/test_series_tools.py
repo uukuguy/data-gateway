@@ -783,3 +783,98 @@ def test_legacy_running_request_requires_abandoned_lease(fixture, monkeypatch):
         assert not calls
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("seq", [0, 1])
+def test_missing_shard_blocks_resume_before_duplicate_read(fixture, seq):
+    build, calls, _, _ = fixture
+    server = build()
+
+    async def scenario():
+        ref = await plan(server, cache_mode="bypass")
+        await run(server, ref, max_shards=2)
+        with server.series_store.tx() as db:
+            db.execute("DELETE FROM shards WHERE ref=? AND seq=?", (ref, seq))
+        response = await run(build(), ref)
+        assert len(calls) == 2
+        assert response["gaps"][0]["reason"] == "analysis_checksum_failed"
+
+    asyncio.run(scenario())
+
+
+def test_storage_failure_preserves_unknown_outcome(fixture, monkeypatch):
+    import sqlite3
+
+    build, calls, _, _ = fixture
+    server = build()
+
+    async def scenario():
+        ref = await plan(server, cache_mode="bypass")
+        with server.series_store.tx() as db:
+            db.execute("""CREATE TRIGGER full BEFORE INSERT ON shards
+                BEGIN SELECT RAISE(ABORT, 'private disk error'); END""")
+        failed = await run(server, ref)
+        assert failed["data"]["task"]["state"] == "interrupted"
+        assert "private disk error" not in str(failed)
+        with server.series_store.tx() as db:
+            db.execute("DROP TRIGGER full")
+        assert (await run(build(), ref))["data"]["task"]["state"] == "interrupted"
+        assert len(calls) == 1
+        with monkeypatch.context() as m:
+
+            def unavailable(*args, **kwargs):
+                raise sqlite3.OperationalError("private disk error")
+
+            m.setattr(sqlite3, "connect", unavailable)
+            packet = await run(server, ref, "status")
+            assert packet["gaps"][0]["reason"] == "analysis_storage_unavailable"
+            assert "private disk error" not in str(packet)
+        assert (await run(server, ref, "retry"))["status"] == "ok"
+
+    asyncio.run(scenario())
+
+
+def test_process_exit_during_read_requires_explicit_retry(fixture):
+    import subprocess
+
+    build, calls, _, _ = fixture
+    server = build()
+
+    async def scenario():
+        ref = await plan(server, cache_mode="bypass")
+        await run(server, ref, max_shards=1)
+        worker = """
+import os, sys
+from pathlib import Path
+from data_gateway.series_store import SeriesStore
+store = SeriesStore(Path(sys.argv[1]))
+ref = sys.argv[2]
+with store.lease(ref) as held:
+    assert held and store.mark(ref, 'running')
+    print('running', flush=True)
+    sys.stdin.readline()
+    os._exit(17)
+"""
+        with subprocess.Popen(
+            [sys.executable, "-c", worker, str(server.series_store.root), ref],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        ) as child:
+            try:
+                assert child.stdout.readline().strip() == "running"
+                assert (await run(server, ref))["data"]["task"]["state"] == "running"
+            finally:
+                child.communicate("\n", timeout=10)
+            assert child.returncode == 17
+        reopened = build()
+        status = await run(reopened, ref, "status")
+        assert status["data"]["task"]["state"] == "interrupted"
+        assert (await run(reopened, ref))["data"]["task"][
+            "recovery"
+        ] == "explicit_retry"
+        assert len(calls) == 1
+        assert (await run(reopened, ref, "retry"))["status"] == "ok"
+        assert len(calls) == 3 and len(set(calls)) == 3
+
+    asyncio.run(scenario())

@@ -38,6 +38,8 @@ class SliceViews:
         path = self.directory / "events" / ref / (event + ".json")
         if not path.exists():
             atomic_write_json(path, definition, sync_parent=True)
+        elif _event_id(_read(path)) != event:
+            raise ValueError("Validation digest mismatch")
         return event
 
     def save(self, definition, *, invalidations=None):
@@ -112,11 +114,19 @@ class TemporarySlices:
         self.max_files, self.max_bytes = max_files, max_bytes
         self.metrics = {"reclaimed_files": 0, "reclaimed_bytes": 0, "quota_rejections": 0}
 
-    def _sweep(self, now):
+    def _sweep(self, now, *, check_document=False):
         size = count = 0
         for path in self.directory.glob("*.json"):
             stat = path.stat()
-            if stat.st_mtime + self.ttl <= now:
+            expiry = stat.st_mtime + self.ttl
+            if check_document and expiry > now:
+                try:
+                    document = _read(path)
+                    expiry = min(expiry, document.get("expires_at", expiry), document.get("expires", expiry))
+                except (ValueError, TypeError, AttributeError, OSError):
+                    # Never evict an unreadable reference before its file TTL.
+                    pass
+            if expiry <= now:
                 path.unlink()
                 self.metrics["reclaimed_files"] += 1
                 self.metrics["reclaimed_bytes"] += stat.st_size
@@ -128,19 +138,23 @@ class TemporarySlices:
 
     def collect(self):
         with file_lock(self.directory / ".lock"):
-            self._sweep(time())
+            self._sweep(time(), check_document=True)
             return self.metrics.copy()
 
     def save(self, definition):
         ref = _key(definition)
         path = self.directory / f"{ref}.json"
         with file_lock(self.directory / ".lock"):
-            count, size = self._sweep(time())
             incoming = len(json.dumps(definition, ensure_ascii=False).encode())
-            if path.exists():
-                size -= path.stat().st_size
-                count -= 1
-            if count >= self.max_files or size + incoming > self.max_bytes:
+            # Parse live files only under pressure, since receipts may expire before TTL.
+            for check_document in (False, True):
+                count, size = self._sweep(time(), check_document=check_document)
+                if path.exists():
+                    size -= path.stat().st_size
+                    count -= 1
+                if count < self.max_files and size + incoming <= self.max_bytes:
+                    break
+            else:
                 self.metrics["quota_rejections"] += 1
                 raise ValueError("临时引用容量已满，请在已有引用到期后重新准备")
             atomic_write_json(path, definition)
@@ -153,6 +167,8 @@ class TemporarySlices:
             try:
                 expiry = path.stat().st_mtime + self.ttl
                 document = _read(path)
+                if not isinstance(document, dict) or _key(document) != ref:
+                    raise ValueError("临时引用与内容不一致，请重新准备")
                 if time() < min(expiry, document.get("expires_at", expiry), document.get("expires", expiry)):
                     return document
                 path.unlink()

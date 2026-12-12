@@ -3,6 +3,7 @@
 import asyncio
 import contextvars
 import logging
+import sqlite3
 import json
 from pathlib import Path
 from typing import Literal
@@ -125,7 +126,9 @@ def _failure(error):
             gaps=[
                 gap(
                     code,
-                    "核对授权目录、对象、时间、采样边界和预算。引用失效时请重新准备。",
+                    "存储暂不可用，请恢复后先检查原计划状态，勿自动重取。"
+                    if code == "analysis_storage_unavailable"
+                    else "核对授权目录、对象、时间、采样边界和预算。引用失效时请重新准备。",
                 )
             ],
         )
@@ -699,6 +702,8 @@ def register_series_tools(
                     ),
                 )
             )
+        except (OSError, sqlite3.Error):
+            return _failure(ValueError("analysis_storage_unavailable"))
         except ValueError as exc:
             return _failure(exc)
 
@@ -730,6 +735,8 @@ def register_series_tools(
                 packet["data"]["budget"] = prepared["budget"]
                 return as_result(packet)
             return as_result(result("ok", prepared))
+        except (OSError, sqlite3.Error):
+            return _failure(ValueError("analysis_storage_unavailable"))
         except ValueError as exc:
             return _failure(exc)
 
@@ -742,6 +749,8 @@ def register_series_tools(
             return as_result(
                 result("ok", engine.evidence(plan_ref, shard, offset, limit))
             )
+        except (OSError, sqlite3.Error):
+            return _failure(ValueError("analysis_storage_unavailable"))
         except ValueError as exc:
             return _failure(exc)
 
@@ -756,5 +765,7 @@ def register_series_tools(
         """按计划推进分片，background 后台分批执行，status 查回，cancel 停止后续读取，结果未知须先核对再显式 retry。replay 按原公式和留存输入复算。旧版计划只读，可查询状态、证据或取消，未完成时按提示重新预检。比较方向为左减右。"""
         try:
             return as_result(await engine.run(plan_ref, action, max_shards))
+        except (OSError, sqlite3.Error):
+            return _failure(ValueError("analysis_storage_unavailable"))
         except ValueError as exc:
             return _failure(exc)
