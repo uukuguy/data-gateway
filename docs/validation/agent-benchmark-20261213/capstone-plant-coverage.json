@@ -64,7 +64,25 @@
                     "min_occurrences": 1,
                     "max_occurrences": 1,
                     "raw_minutes_checked": 2,
-                    "first_timestamps_verified": true
+                    "first_timestamps_verified": true,
+                    "consecutive": {
+                      "min": {
+                        "runs": 1,
+                        "single_minute_runs": 1,
+                        "longest_minutes": 1,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      },
+                      "max": {
+                        "runs": 1,
+                        "single_minute_runs": 1,
+                        "longest_minutes": 1,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      }
+                    }
                   },
                   "test_boundaries": {
                     "lower_median": {
@@ -121,7 +139,25 @@
                     "min_occurrences": 2,
                     "max_occurrences": 1,
                     "raw_minutes_checked": 3,
-                    "first_timestamps_verified": true
+                    "first_timestamps_verified": true,
+                    "consecutive": {
+                      "min": {
+                        "runs": 2,
+                        "single_minute_runs": 2,
+                        "longest_minutes": 1,
+                        "longest_ties": 2,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      },
+                      "max": {
+                        "runs": 1,
+                        "single_minute_runs": 1,
+                        "longest_minutes": 1,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      }
+                    }
                   },
                   "test_boundaries": {
                     "lower_median": {
@@ -184,7 +220,25 @@
                     "min_occurrences": 1,
                     "max_occurrences": 1,
                     "raw_minutes_checked": 2,
-                    "first_timestamps_verified": true
+                    "first_timestamps_verified": true,
+                    "consecutive": {
+                      "min": {
+                        "runs": 1,
+                        "single_minute_runs": 1,
+                        "longest_minutes": 1,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      },
+                      "max": {
+                        "runs": 1,
+                        "single_minute_runs": 1,
+                        "longest_minutes": 1,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      }
+                    }
                   },
                   "test_boundaries": {
                     "lower_median": {
@@ -241,7 +295,25 @@
                     "min_occurrences": 1988,
                     "max_occurrences": 1,
                     "raw_minutes_checked": 3,
-                    "first_timestamps_verified": true
+                    "first_timestamps_verified": true,
+                    "consecutive": {
+                      "min": {
+                        "runs": 2,
+                        "single_minute_runs": 0,
+                        "longest_minutes": 1028,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      },
+                      "max": {
+                        "runs": 1,
+                        "single_minute_runs": 1,
+                        "longest_minutes": 1,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      }
+                    }
                   },
                   "test_boundaries": {
                     "lower_median": {
@@ -521,7 +593,25 @@
                     "min_occurrences": 1,
                     "max_occurrences": 1,
                     "raw_minutes_checked": 2,
-                    "first_timestamps_verified": true
+                    "first_timestamps_verified": true,
+                    "consecutive": {
+                      "min": {
+                        "runs": 1,
+                        "single_minute_runs": 1,
+                        "longest_minutes": 1,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      },
+                      "max": {
+                        "runs": 1,
+                        "single_minute_runs": 1,
+                        "longest_minutes": 1,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      }
+                    }
                   },
                   "test_boundaries": {
                     "lower_median": {
@@ -578,7 +668,25 @@
                     "min_occurrences": 1,
                     "max_occurrences": 1,
                     "raw_minutes_checked": 2,
-                    "first_timestamps_verified": true
+                    "first_timestamps_verified": true,
+                    "consecutive": {
+                      "min": {
+                        "runs": 1,
+                        "single_minute_runs": 1,
+                        "longest_minutes": 1,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      },
+                      "max": {
+                        "runs": 1,
+                        "single_minute_runs": 1,
+                        "longest_minutes": 1,
+                        "longest_ties": 1,
+                        "neighbors_checked": 2,
+                        "touches_window_edge": false
+                      }
+                    }
                   },
                   "test_boundaries": {
                     "lower_median": {
@@ -873,8 +981,8 @@
   },
   "discovery_revision_checks": 29,
   "definition_pagination_verified": true,
-  "series_revision_checks": 356,
+  "series_revision_checks": 372,
   "coverage_revision_checks": 48,
-  "plant_gateway_calls": 437,
+  "plant_gateway_calls": 453,
   "inventory_calls": 14
 }

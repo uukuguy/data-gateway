@@ -5,7 +5,7 @@ from datetime import datetime
 from scripts.capstone_bucket_evidence import ABSENT, MINUTE
 from scripts.capstone_plant_columns import window_filters
 from scripts.capstone_region_evidence import execute
-from scripts.capstone_source_pairs import number
+from scripts.capstone_source_pairs import Runs, number
 from scripts.capstone_year_boundary import MINUTE_FIELDS, check_raw_points
 
 
@@ -69,6 +69,50 @@ def locate(values, start, summary):
     return counts, sorted(offsets)
 
 
+def extreme_run(values, op):
+    target = op(v for v in values if v is not ABSENT and v is not None)
+    run = Runs()
+    for i, value in enumerate(values):
+        if value == target:
+            run.add(i)
+    return run
+
+
+async def verify_longest(gateway, ref, key, start, values, unit, run):
+    """Read the first longest stretch plus both in-window neighbors."""
+    first = max(0, run.start - 1)
+    stop = run.start + run.longest
+    end = min(len(values), stop + 1)
+    # Balance requests so a final missing neighbor never gets queried alone.
+    parts = (end - first + 239) // 240
+    edges = [first + (end - first) * i // parts for i in range(parts + 1)]
+    for a, b in zip(edges, edges[1:]):
+        window = values[a:b]
+        left = start + a * MINUTE
+        missing, invalid = window.count(ABSENT), window.count(None)
+        packet = await gateway(
+            "query_object_series",
+            metric_ref=ref,
+            source_id=key,
+            start_time=left.isoformat(),
+            end_time=(start + b * MINUTE).isoformat(),
+            partial="insufficient_coverage" if missing or invalid else None,
+            return_packet=True,
+        )
+        assert packet["provenance"]["source_id"] == key
+        quality = packet["calculation"]
+        assert quality["unobserved_points"] == missing
+        assert quality["invalid_points"] == invalid
+        assert quality["valid_points"] == len(window) - missing - invalid
+        assert quality["duplicate_records"] == quality["off_grid_points"] == 0
+        check_raw_points(packet["data"], left, key, window, unit)
+    return dict(
+        **run.summary(),
+        neighbors_checked=end - first - run.longest,
+        touches_window_edge=run.start == 0 or stop == len(values),
+    )
+
+
 async def verify_extrema(gateway, ref, key, start, values, summary, unit):
     counts, offsets = locate(values, start, summary)
     for offset in offsets:
@@ -84,6 +128,16 @@ async def verify_extrema(gateway, ref, key, start, values, summary, unit):
         assert packet["provenance"]["source_id"] == key
         assert packet["calculation"]["valid_points"] == 1
         check_raw_points(packet["data"], left, key, [values[offset]], unit)
+    durations = {}
+    for name, op in (("min", min), ("max", max)):
+        run = extreme_run(values, op)
+        assert run.minutes == counts[name + "_occurrences"]
+        durations[name] = await verify_longest(
+            gateway, ref, key, start, values, unit, run
+        )
     return dict(
-        **counts, raw_minutes_checked=len(offsets), first_timestamps_verified=True
+        **counts,
+        raw_minutes_checked=len(offsets),
+        first_timestamps_verified=True,
+        consecutive=durations,
     )

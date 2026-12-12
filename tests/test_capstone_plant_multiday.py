@@ -240,7 +240,13 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
         )
         assert calls == ["prepare_data_query", "execute_data_query"] * 7
         a, b = window["sources"]
+        durations = a["extrema"]["consecutive"]
+        assert durations["min"]["longest_minutes"] == 60
+        assert durations["max"]["longest_minutes"] == 120
+        assert durations["max"]["neighbors_checked"] == 2
+        assert not durations["max"]["touches_window_edge"]
         assert a["extrema"] == dict(
+            consecutive=durations,
             min_occurrences=60,
             max_occurrences=120,
             raw_minutes_checked=4,
