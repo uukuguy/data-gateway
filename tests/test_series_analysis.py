@@ -1,32 +1,7 @@
-from data_gateway.series_analysis import Series, calculate, plan_windows
+from data_gateway.series_analysis import calculate, plan_windows
 import pytest
 
-START = "2026-07-01T00:00:00+08:00"
-MID = "2026-07-01T00:30:00+08:00"
-END = "2026-07-01T01:00:00+08:00"
-
-
-def profile(**changes):
-    base = dict(
-        id="load",
-        provider="grid",
-        tool="power",
-        object_id="A",
-        canonical_id="region-a",
-        metric="用电",
-        scope="net",
-        direction="in",
-        revision="r1",
-        unit="MW",
-        sampling="interval_mean",
-        seconds=1800,
-        approved=True,
-        evidence="fixture/v1",
-        arguments={"object_id": "A"},
-        valid_from=START,
-        valid_to=END,
-    )
-    return Series(**{**base, **changes})
+from scripts.series_fixture import START, MID, END, profile
 
 
 def page(rows, **changes):
