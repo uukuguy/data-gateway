@@ -158,7 +158,7 @@ def source_revision_reader(gateway, get_runtime):
             raise ValueError("View source tool is unavailable")
         binding_store = getattr(gateway.data_sources, "binding_store", None)
         binding = {}
-        if binding_store is not None and tool in {"query_source_records", "query_object_series"}:
+        if binding_store is not None and tool in {"query_source_records", "query_object_series", "query_database_series"}:
             from grid_database.binding import BindingError
 
             try:

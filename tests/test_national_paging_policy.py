@@ -21,6 +21,11 @@ class PagingPolicyTests(unittest.TestCase):
   deadline=time.monotonic()+2
   while self.bus.status(j)['background_running'] and time.monotonic()<deadline:time.sleep(.01)
   s=self.bus.status(j);self.assertEqual((s['state'],s['source_calls'],s['stored_rows']),('paused',1,5))
+  before=len(self.calls)
+  snapshot=self.bus.monitor_state()
+  self.assertEqual(len(self.calls),before)
+  self.assertEqual((snapshot[0]['stored_rows'],snapshot[0]['page_size'],snapshot[0]['source_calls']),(5,5,1))
+  self.assertNotIn('sql',snapshot[0])
   self.assertTrue(s['replan_required']);self.assertEqual(s['paging_profile']['recommended_page_size'],200)
   self.bus.advance(j,max_pages=8);self.assertEqual(self.bus.status(j)['source_calls'],1)
   from epri_national_dispatch_bus.guidance import actions

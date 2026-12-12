@@ -269,6 +269,16 @@ class Analysis:
             for s in (visible[key],)
         ]
 
+    @staticmethod
+    def source_arguments(series, window, mode):
+        args = series.arguments_for(window)
+        if (
+            series.tool in {"query_object_series", "query_database_series"}
+            and mode != "use"
+        ):
+            args["cache_mode"] = mode
+        return args
+
     def prepare(self, ids, start, end, operation, group_seconds, mode):
         if not 1 <= len(ids) <= 2 or len(set(ids)) != len(ids):
             raise ValueError("analysis_select_distinct_sources")
@@ -286,7 +296,7 @@ class Analysis:
                 raise ValueError("analysis_incompatible_group")
             validator = self.runtime().tools[s.tool].input_validator()
             for window in plan_windows(s, start, end):
-                if not validator.is_valid(s.arguments_for(window)):
+                if not validator.is_valid(self.source_arguments(s, window, mode)):
                     raise ValueError("analysis_input_contract_changed")
                 shards.append([key, window])
             expected += seconds // s.seconds
@@ -337,11 +347,16 @@ class Analysis:
         key, window = plan["shards"][seq]
         s = self.index[key]
         owner = job["owner"]
-        args = s.arguments_for(window)
-        checksum = fingerprint(
-            [FORMULA, owner, plan["bindings"][plan["ids"].index(key)], args]
-        )
         mode = plan["cache_mode"]
+        args = self.source_arguments(s, window, mode)
+        checksum = fingerprint(
+            [
+                FORMULA,
+                owner,
+                plan["bindings"][plan["ids"].index(key)],
+                s.arguments_for(window),
+            ]
+        )
         page = None
         if mode == "use" and s.cache_seconds:
             page = self.store.cached(owner, checksum)
@@ -611,6 +626,7 @@ def register_series_tools(
     mcp, *, path, root, instance, gateway, runtime, snapshot, annotations
 ):
     engine = Analysis(path, root, instance, gateway, runtime, snapshot)
+    mcp.series_store = engine.store
 
     @mcp.tool(annotations=annotations)
     async def discover_series_sources(

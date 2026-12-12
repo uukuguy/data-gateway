@@ -5,6 +5,9 @@ from pathlib import Path
 import pytest
 
 REQUIRED = {
+    'tests/test_monitor.py::test_runtime_admin',
+    'tests/test_series_tools.py::test_large_plan_cold_warm_and_replay',
+    'tests/test_series_tools.py::test_background_revocation_does_not_commit_late_input',
     'tests/test_dameng_aggregate_cache.py::DailyRecheckTests::test_expired_unchanged_profile_requires_rebuild',
     'tests/test_slice_certainty.py::test_no_false_absence_or_drift',
     'tests/test_dictionary_batch_regression.py::test_joint_receipt_preserves_binding_pages_and_evidence',

@@ -1,0 +1,251 @@
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+import pytest
+from data_gateway.monitor_store import MonitorStore, bucket
+
+NOW = 1797000000
+
+
+def event(req, span=None, **kw):
+    return dict(
+        at=datetime.fromtimestamp(NOW, timezone.utc).isoformat(),
+        request_id=req,
+        span_id=span or req,
+        stage="source.read" if span else None,
+        event="finished",
+        tool="fetch",
+        status="ok",
+        elapsed_ms=12,
+        **kw,
+    )
+
+
+@pytest.mark.parametrize(
+    "file",
+    [
+        "summer-incident-20261110/original-call-counts",
+        "summer-second-run-20261110/call-counts",
+    ],
+)
+def test_archived_counts_reconstructed(tmp_path, file):
+    golden = json.loads(
+        (Path(__file__).parents[1] / "docs/validation" / (file + ".json")).read_text()
+    )
+    run = golden["attempt_id"]
+    n = golden["gateway_tool_calls"]
+    m = golden.get("source_read_calls", golden.get("source_calls"))
+    errors = golden.get("source_business_501", 0)
+    rows = [event(str(i), run_id=run) for i in range(n)]
+    rows += [
+        event(
+            str(i % n),
+            str(i),
+            run_id=run,
+            source_outcome="response_received",
+            source_business_result=(
+                "declared_error" if i < errors else "declared_success"
+            ),
+            sql="secret",
+        )
+        for i in range(m)
+    ]
+    path = tmp_path / "calls.jsonl"
+    path.write_text(
+        "".join(json.dumps(row) + "\n" for row in rows * 2 + [event("other")])
+    )
+    store = MonitorStore(tmp_path / "index.sqlite", path)
+    store.ingest(NOW)
+    result = store.report(NOW - 60, NOW + 1, "5s", {"run_id": run}, 0, 10)
+    assert [
+        result["counts"][k] for k in ("tools", "sources", "responses", "source_errors")
+    ] == [n, m, m, errors]
+    assert len(result["rows"]) == 10
+    assert b"secret" not in store.path.read_bytes()
+    assert store.ingest(NOW)["lines"] == 0
+
+
+def test_rotate_partial_truncate_history(tmp_path):
+    path = tmp_path / "calls.jsonl"
+    store = MonitorStore(tmp_path / "index.sqlite", path)
+    assert store.ingest(NOW)["state"] == "missing"
+    path.write_text(json.dumps(event("a")) + "\n{")
+    store.ingest(NOW)
+    path.rename(tmp_path / "calls.jsonl.1")
+    path.write_text(json.dumps(event("b")) + "\n")
+    store.ingest(NOW)
+    path.write_text(json.dumps(event("c")) + "\n")
+    assert store.ingest(NOW)["truncated"]
+    store.sample(NOW, dict(process="x", cpu_seconds=1, rss_bytes=10, active=2, jobs=[]))
+    store.sample(
+        NOW + 1, dict(process="x", cpu_seconds=1.25, rss_bytes=20, active=1, jobs=[])
+    )
+    store.sample(NOW + 2, None)
+    report = store.report(NOW, NOW + 3, "1s", {}, 0, 20)
+    assert report["counts"]["tools"] == 3
+    assert [x["cpu"] for x in report["points"]] == [None, 25, None]
+    store.ingest(NOW + 8 * 86400)
+    report = store.report(NOW - 60, NOW + 60, "1m", {}, 0, 20)
+    assert report["counts"]["tools"] == 3 and not report["rows"]
+    assert max(x["rss_peak"] or 0 for x in report["points"]) == 20
+    store.ingest(NOW + 370 * 86400)
+    assert store.report(NOW - 60, NOW + 60, "1m", {}, 0, 20)["counts"]["tools"] == 0
+
+
+def test_natural_month():
+    t = int(datetime.fromisoformat("2026-11-30T16:00:00+00:00").timestamp())
+    assert bucket(t, "1mo") == t and bucket(t - 1, "1mo") != t
+
+
+def test_runtime_admin(tmp_path, monkeypatch):
+    from data_gateway.server import create_server, BearerMiddleware
+    from data_gateway.instance_context import InstanceContext
+    from starlette.testclient import TestClient
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("DATA_GATEWAY_STATE_DIR", str(tmp_path))
+    cfg = tmp_path / "gateway.json"
+    cfg.write_text('{"toolset_sources":[]}')
+    gateway = InstanceContext.from_file(cfg)
+    server = create_server(gateway)
+    gateway._resources["test"] = SimpleNamespace(
+        monitor_state=lambda: [
+            dict(
+                job_id="a", state="running", page_size=5, source_calls=60, sql="SECRET"
+            )
+        ]
+    )
+    with TestClient(
+        BearerMiddleware(server.streamable_http_app(), "reader", "manager"),
+        base_url="http://127.0.0.1:8000",
+    ) as client:
+        assert (
+            client.get(
+                "/admin/runtime", headers={"Authorization": "Bearer reader"}
+            ).status_code
+            == 401
+        )
+        with server.diagnostics.call("sample"):
+            before = server.diagnostics.path.read_bytes()
+            for _ in range(2):
+                r = client.get(
+                    "/admin/runtime", headers={"Authorization": "Bearer manager"}
+                )
+                assert r.status_code == 200 and "SECRET" not in r.text
+                assert (
+                    r.json()["active"] == 1
+                    and r.json()["rss_bytes"] > 0
+                    and r.json()["jobs"][0]["cost_warning"]
+                )
+            assert before == server.diagnostics.path.read_bytes()
+        assert server.diagnostics.active == 0
+
+
+def test_workbench_monitor(tmp_path, monkeypatch):
+    from data_gateway.task_ui import create_task_app
+    from starlette.testclient import TestClient
+    import time
+
+    monkeypatch.setenv("DATA_GATEWAY_WORKBENCH_TOKEN", "protected")
+    monkeypatch.delenv("DATA_GATEWAY_MANAGEMENT_TOKEN", raising=False)
+    log = tmp_path / "calls.jsonl"
+    log.write_text(
+        json.dumps(
+            event("single", run_id="run")
+            | {"at": datetime.now(timezone.utc).isoformat()}
+        )
+        + "\n"
+    )
+    monkeypatch.setenv("DATA_GATEWAY_DIAGNOSTICS_PATH", str(log))
+    app = create_task_app(None, None, tmp_path / "runs", tmp_path / "presets")
+    with TestClient(app) as client:
+        assert client.get("/api/monitor").status_code == 401
+        client.headers["Authorization"] = "Bearer protected"
+        for bad in (
+            "path=x",
+            "limit=501",
+            "grain=3",
+            "run_id=x&run_id=y",
+            "offset=-1",
+            "start=0",
+            "end=foo",
+        ):
+            assert client.get("/api/monitor?" + bad).status_code == 400
+        assert "运行监视" in client.get("/monitor").text
+        for _ in range(40):
+            packet = client.get("/api/monitor?run_id=run").json()
+            if packet["counts"]["tools"]:
+                break
+            time.sleep(0.05)
+        assert packet["counts"]["tools"] == 1 and packet["runtime"] is None
+        assert packet["connection"] == "not_configured"
+        assert "protected" not in str(packet)
+
+
+def test_started_finished_filter_and_late_source(tmp_path):
+    path = tmp_path / "calls.jsonl"
+    root = event("request", run_id="run") | {"span_id": "root"}
+    rows = [
+        root | {"event": "started"},
+        root
+        | {
+            "stage": "tool.execute",
+            "provider_id": "grid",
+            "cache_hit": True,
+            "job_id": "job",
+            "status": "error",
+        },
+        root | {"status": "error"},
+        root | {"event": "started"},
+        event(
+            "request",
+            "span",
+            provider_id="grid",
+            run_id="run",
+            source_outcome="response_received",
+            source_business_result="declared_error",
+        ),
+    ]
+    path.write_text(
+        "!\n" + "x" * 70000 + "\n" + "".join(json.dumps(row) + "\n" for row in rows)
+    )
+    store = MonitorStore(tmp_path / "index.sqlite", path)
+    assert store.ingest(NOW)["malformed"] == 2
+    r = store.report(NOW, NOW + 1, "1s", {"provider": "grid", "run_id": "run"}, 0, 25)
+    assert r["counts"]["request_errors"] == r["counts"]["source_errors"] == 1
+    assert r["rows"][1]["cache_hit"] == 1 and r["rows"][1]["span_id"] == "root"
+    assert r["rows"][1]["failure_stage"] == "tool.execute"
+    assert r["rows"][0]["failure_stage"] == "source.read"
+
+
+def test_unreachable_and_restart(tmp_path, monkeypatch):
+    import asyncio
+    import httpx
+    from data_gateway.monitor_routes import Monitor
+
+    monkeypatch.setenv("DATA_GATEWAY_MANAGEMENT_TOKEN", "private")
+    seen = []
+
+    async def fail(self, url, **kwargs):
+        seen.append(url)
+        raise httpx.ConnectError("unreachable")
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fail)
+
+    async def check():
+        monitor = Monitor(tmp_path, None, "http://localhost:8000/mcp")
+        task = asyncio.create_task(monitor.collect())
+        try:
+            async with asyncio.timeout(2):
+                while monitor.latest["updated"] is None:
+                    await asyncio.sleep(0.01)
+            assert (
+                monitor.latest["connection"] == "unreachable"
+                and monitor.latest["runtime"] is None
+            )
+            assert seen == ["http://localhost:8000/admin/runtime"]
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(check())

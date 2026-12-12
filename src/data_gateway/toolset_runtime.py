@@ -195,6 +195,13 @@ def record_business_status(observation, response):
         return
     if value.get('status') in {'ok', 'partial', 'unavailable', 'error'}:
         observation['status'] = value['status']
+    data = value.get('data')
+    if isinstance(data, dict):
+        job_id = identifier(data.get('job_id') or data.get('plan_ref'))
+        if job_id:
+            observation['job_id'] = job_id
+        if type(data.get('cache_hit')) is bool:
+            observation['cache_hit'] = data['cache_hit']
     gaps = value.get('gaps')
     if isinstance(gaps, list) and gaps and isinstance(gaps[0], dict):
         code = identifier(gaps[0].get('reason'))
@@ -591,6 +598,9 @@ class ToolsetRuntime:
             with anyio.fail_after(self.max_seconds):
                 with span('tool.execute') as observation:
                     observation.update(toolset_id=tool.definition.toolset_id, provider=tool.provider)
+                    provider_id = (tool.provider_metadata or {}).get("provider_id")
+                    if provider_id:
+                        observation["provider_id"] = provider_id
                     response = await invoke(tool.handler, arguments)
                     record_business_status(observation, response)
             value = response_value(response)

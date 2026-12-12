@@ -11,6 +11,8 @@
 
 ## Current Architecture
 
+- 网关新增可选[时序发现、分片计划与留存输入复算](../validation/2026-12-12-series.md)，以及[网关运行监视](../validation/2026-12-12-monitor.md)。工作台按秒采集管理快照和本机诊断日志。当前为源码及隔离验证，常驻实例保持原版本。
+
 - [AKG 双仓协作与验收](../integration/2026-12-12-akg-cooperation.md)。平级仓库 application-knowledge-gateway 管理业务知识。网关在 `controlled_read.py` 提供单依赖与多步只读接口。多步接口预检全部固定依赖，共享预算，逐步记录回执摘要。`read_admission.py` 在构建候选目录时暂缓不兼容的组合工具。准入回执随契约发布事务保存，管理目录可查。常驻联调未安装 AKG。
 
 - 网关向智能体提供数据工具。Capstone 负责任务编排、求解和报告。工具集是工具的组织单位。

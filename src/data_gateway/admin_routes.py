@@ -18,6 +18,7 @@ def register_admin_routes(
     mcp,
     *,
     gateway,
+    instance,
     management,
     service_registry,
     data_maintenance,
@@ -43,6 +44,14 @@ def register_admin_routes(
             return JSONResponse({**outcome, **(await service_registry.manage({'action': 'list'}))})
         except (ValueError, KeyError, TypeError):
             return JSONResponse({'error': 'Invalid MCP service management request'}, 400)
+
+    @mcp.custom_route('/admin/runtime', methods=['GET'])
+    async def runtime_snapshot(request):
+        from .runtime_monitor import snapshot
+        if request.query_params:
+            return JSONResponse({'error': 'Unexpected parameters'}, 400)
+        state = await asyncio.to_thread(snapshot, mcp, gateway, instance)
+        return JSONResponse(state, headers={'Cache-Control': 'no-store'})
 
     @mcp.custom_route('/health', methods=['GET'])
     async def health(request):

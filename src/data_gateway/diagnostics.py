@@ -9,6 +9,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import re
 import time
+from threading import Lock
 from uuid import uuid4
 
 _sink = ContextVar('gateway_diagnostic_sink', default=None)
@@ -67,6 +68,8 @@ class Diagnostics:
         self.path = Path(path)
         self.handler = None
         self.write_failures = 0
+        self.active = 0
+        self.counter_lock = Lock()
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             self.handler = RotatingFileHandler(self.path, maxBytes=max_bytes, backupCount=backups, encoding='utf-8')
@@ -118,6 +121,8 @@ class Diagnostics:
         sink_token = _sink.set(self)
         started = time.monotonic()
         self.emit(trace, 'started')
+        with self.counter_lock:
+            self.active += 1
         try:
             yield trace
         except BaseException as exc:
@@ -126,6 +131,8 @@ class Diagnostics:
                       exception_chain=exception_kinds(exc), elapsed_ms=round((time.monotonic()-started)*1000, 3))
             raise
         finally:
+            with self.counter_lock:
+                self.active -= 1
             _context.reset(token)
             _sink.reset(sink_token)
 

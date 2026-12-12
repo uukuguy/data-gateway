@@ -360,6 +360,21 @@ class NationalBus:
         if plan['source_fingerprint']!=self.fingerprint:raise ValueError('Query belongs to another source configuration')
         return row,plan
 
+    def monitor_state(self):
+        """Read only local progress and policy fields. Do not open a source."""
+        from contextlib import closing
+        with closing(sqlite3.connect(self.path.resolve().as_uri()+'?mode=ro',uri=True,timeout=.1)) as db:
+            db.row_factory=sqlite3.Row
+            rows=db.execute("""SELECT id AS job_id,state,attempts AS source_calls,elapsed_source_seconds,
+                json_extract(plan,'$.paging_profile.requires_replan') AS replan_required,
+                json_extract(plan,'$.page_size') AS page_size,json_extract(plan,'$.max_source_calls') AS max_source_calls,
+                json_extract(plan,'$.execution_policy.max_total_source_seconds') AS max_total_source_seconds,
+                CASE WHEN json_extract(plan,'$.partition_sql') IS NULL THEN expected END AS reported_count,
+                (SELECT count(*) FROM records WHERE job=jobs.id) AS stored_rows
+                FROM jobs WHERE json_extract(plan,'$.source_fingerprint')=?
+                ORDER BY state='running' DESC,rowid DESC LIMIT 50""",(self.fingerprint,))
+            return [dict(row,type='record_query') for row in rows]
+
     def status(self,job_id):
         with self.db() as db:
             r,p=self._job(db,job_id);n=db.execute('SELECT count(*) FROM records WHERE job=?',(job_id,)).fetchone()[0]

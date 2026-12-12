@@ -65,7 +65,12 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
 
     @asynccontextmanager
     async def lifespan(app):
-        yield
+        collector = asyncio.create_task(monitor.collect())
+        try:
+            yield
+        finally:
+            collector.cancel()
+            await asyncio.gather(collector, return_exceptions=True)
         for task in tasks.values():
             if not task.done():
                 task.cancel()
@@ -111,6 +116,9 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
     diagnostic_file = os.getenv('DATA_GATEWAY_DIAGNOSTICS_PATH')
     if not diagnostic_file and os.getenv('DATA_GATEWAY_STATE_DIR'):
         diagnostic_file = str(Path(os.environ['DATA_GATEWAY_STATE_DIR'])/'diagnostics/calls.jsonl')
+
+    from .monitor_routes import Monitor
+    monitor = Monitor(runs_dir, diagnostic_file, mcp_url)
 
     async def bus_catalog_page(request):
         from .workbench_layout import render_page
@@ -481,7 +489,7 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
     async def workbench_health(request):
         return JSONResponse({'status': 'ok', 'service': 'data-gateway-workbench'})
 
-    app = Starlette(routes=[Route('/', home), Route('/health', workbench_health), Route('/cache', aggregate_page), Route('/bus-catalog',bus_catalog_page), Route('/database-catalog', database_catalog_page), Route('/api/database-bindings', database_bindings, methods=['GET', 'POST']), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
+    app = Starlette(routes=[*monitor.routes, Route('/', home), Route('/health', workbench_health), Route('/cache', aggregate_page), Route('/bus-catalog',bus_catalog_page), Route('/database-catalog', database_catalog_page), Route('/api/database-bindings', database_bindings, methods=['GET', 'POST']), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
         Route('/api/toolsets/manage', manage_toolsets, methods=['POST']),
         Route('/mcp-services',mcp_services_page), Route('/assets/mcp-services.js',mcp_services_asset),
         Route('/api/mcp-services/manage',manage_mcp_services,methods=['POST']),

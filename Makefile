@@ -233,7 +233,7 @@ test-fast: test-packages
 		tests/test_national*.py tests/test_semantic_slice_v2.py tests/test_slice_*.py \
 		tests/test_dictionary_batch_regression.py tests/test_progressive_discovery.py \
 		tests/test_investigation*.py tests/test_instance_identity.py tests/test_table_digest.py \
-		tests/test_debug_source_sync.py tests/test_platform_execution.py tests/test_controlled_read.py tests/test_series_analysis.py tests/test_series_tools.py tests/test_publication_transaction.py tests/test_reconciliation_scope.py
+		tests/test_debug_source_sync.py tests/test_platform_execution.py tests/test_controlled_read.py tests/test_series_analysis.py tests/test_series_tools.py tests/test_monitor.py tests/test_publication_transaction.py tests/test_reconciliation_scope.py
 
 test-all: test-packages test-wheel
 	$(UV) sync --locked --inexact --project engines/pypsa --python "$(CURDIR)/.venv/bin/python"

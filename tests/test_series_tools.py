@@ -409,6 +409,7 @@ def test_synthetic_sqlite_series_under_real_binding(tmp_path, monkeypatch):
         )
         packet = await run(server, ref)
         assert packet["status"] == "ok", packet
+        assert server.series_store.monitor_state()[0]["completed_shards"] == 2
         assert packet["data"]["series"][0]["valid"] == 60
         page = await call(
             server, "read_series_evidence", plan_ref=ref, shard=1, limit=10

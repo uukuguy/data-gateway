@@ -62,6 +62,27 @@ class SeriesStore:
         if size + incoming > self.max_bytes:
             raise ValueError("analysis_storage_exhausted")
 
+    def monitor_state(self):
+        with closing(
+            sqlite3.connect(
+                self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.1
+            )
+        ) as db:
+            return [
+                dict(
+                    job_id=ref,
+                    state=state,
+                    type="measurement_query",
+                    completed_shards=count,
+                )
+                for ref, state, count in db.execute(
+                    """
+                SELECT ref,state,(SELECT count(*) FROM shards s WHERE s.ref=jobs.ref)
+                FROM jobs WHERE expires>? ORDER BY state='running' DESC,updated DESC LIMIT 50""",
+                    (self.clock(),),
+                )
+            ]
+
     def create(self, owner, plan):
         ref = uuid4().hex
         expires = self.clock() + self.ttl

@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><head><style>
+.monitor{--stroke:#dae4eb;--ink:#142f46;--accent:#05786e;color:var(--ink);display:grid;gap:16px;min-width:0}
+.monitor *{box-sizing:border-box}
+.monitor section,.monitor article,.metric{background:white;border:1px solid var(--stroke);border-radius:12px;padding:16px;min-width:0}
+.monitor h1,.monitor h2,.monitor p{margin:0}.monitor h1{font-size:22px}.monitor h2{font-size:16px}.monitor p,.legend,.monitor label{font-size:13px;color:#486378;line-height:1.7;overflow-wrap:anywhere}
+.monitor .bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.monitor .spread{justify-content:space-between}
+.monitor input,.monitor select,.monitor button{border:1px solid #c1d1dd;border-radius:7px;background:white;color:var(--ink);padding:7px 10px;min-height:34px;font:inherit;font-size:13px;max-width:100%}
+.monitor button{cursor:pointer}.monitor button:disabled{opacity:.5;cursor:default}.monitor button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+.monitor label{display:grid;gap:2px}.monitor .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:8px;margin:10px 0}.monitor .fields input{width:100%}
+.monitor .metrics,.monitor .charts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.monitor .charts{grid-template-columns:repeat(2,minmax(0,1fr))}.metric b{display:block;font-size:24px;line-height:1.6;font-variant-numeric:tabular-nums}
+.monitor .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.monitor svg{width:100%;display:block;overflow:visible}.monitor .scroll{overflow:auto;max-height:440px;margin:12px 0}
+.monitor table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:13px}.monitor td,.monitor th{text-align:left;padding:9px;border-bottom:1px solid var(--stroke)}.monitor th{background:#f3f7fa;position:sticky;top:0}.monitor details{max-width:420px;white-space:normal;overflow-wrap:anywhere}.monitor summary{cursor:pointer;color:var(--accent)}.monitor .warn{color:#9e4200}
+@media(max-width:1100px){.monitor .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:850px){.monitor .charts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:550px){.monitor .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.monitor section,.monitor article,.metric{padding:11px}.monitor .bar{gap:6px}}
+</style></head><body><main><div class="monitor">
+<div class="bar spread"><h1>运行监视</h1><div class="bar"><label>刷新间隔<select id="interval"></select></label><label>统计粒度<select id="grain"></select></label><label>时间范围<select id="range"><option value="900">近 15 分钟</option><option value="3600">近 1 小时</option><option value="86400">近 1 天</option><option value="604800">近 7 天</option><option value="2592000">近 30 天</option><option value="31536000">近 365 天</option></select></label><button id="pause">暂停</button><button class="primary" id="now">立即刷新</button></div></div>
+<p id="coverage" role="status">正在连接网关…</p>
+<form id="access" hidden><label>工作台访问令牌<input type="password" autocomplete="off" id="credential"></label><button>连接</button></form>
+<div id="metrics" class="metrics"></div>
+<div id="charts" class="charts"></div>
+<p>曲线按北京时间分桶。空白处缺少观测，收到响应仍可能业务失败。进程数据为实例全局值，CPU 以单核为 100%。明细和 P95 保留 7 天，更早仅显示未筛选的分钟汇总。</p>
+<section><div class="bar spread"><h2>调用追踪</h2><a href="/diagnostics">调用任务诊断 ↗</a></div>
+<form id="filters"><div class="fields" id="fields"></div><div class="bar"><button class="primary">应用筛选</button><button type="reset">清空</button><p>筛选同时应用于调用统计。可单独查询运行标识。</p></div></form>
+<div class="scroll"><table><thead><tr><th>时间</th><th>类型</th><th>提供方</th><th>工具</th><th>状态</th><th>耗时 ms</th><th>缓存</th><th>关联与详情</th></tr></thead><tbody id="calls"></tbody></table></div>
+<div class="bar"><button id="prev">上一页</button><p id="pagination"></p><button id="next">下一页</button></div></section>
+<section><h2>后台任务与预算</h2><div class="scroll"><table><thead><tr><th>提供方</th><th>任务</th><th>类型</th><th>状态</th><th>页大小</th><th>已存 / 源报告</th><th>调用 / 预算</th><th>源耗时 / 预算（秒）</th><th>成本提示</th></tr></thead><tbody id="jobs"></tbody></table></div><p id="unsupported"></p></section>
+</div></main><script>/*monitor-script*/</script></body></html>

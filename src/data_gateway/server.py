@@ -453,6 +453,7 @@ def create_server(gateway, host='127.0.0.1', port=8000):
     register_admin_routes(
         mcp,
         gateway=gateway,
+        instance=identity["instance_id"],
         management=management,
         service_registry=service_registry,
         data_maintenance=data_maintenance,
