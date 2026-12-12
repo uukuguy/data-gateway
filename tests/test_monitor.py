@@ -249,3 +249,33 @@ def test_unreachable_and_restart(tmp_path, monkeypatch):
             await asyncio.gather(task, return_exceptions=True)
 
     asyncio.run(check())
+
+
+def test_on_site_check_requires_both_runs_and_finished_calls(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    from verify_monitor_runs import AS_OF, EXPECTED, verify
+
+    path = tmp_path / "calls.jsonl"
+    assert not verify(path)["verified"]
+    at = datetime.fromtimestamp(AS_OF - 86400, timezone.utc).isoformat()
+    lines = []
+    for run, (tools, sources, _) in EXPECTED.items():
+        for i in range(tools):
+            lines.append(event(f"{run}-{i}", run_id=run) | {"at": at})
+        for i in range(sources):
+            lines.append(
+                event(
+                    f"{run}-{i%tools}",
+                    str(i),
+                    run_id=run,
+                    source_outcome="response_received",
+                    sql="secret",
+                )
+                | {"at": at}
+            )
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    packet = verify(path)
+    assert packet["verified"] and "secret" not in json.dumps(packet)
+    lines[0]["event"] = "started"
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    assert not verify(path)["verified"]
