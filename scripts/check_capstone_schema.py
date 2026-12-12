@@ -1,0 +1,186 @@
+"""Identify one authorized table from a reviewed source without reading records."""
+
+import argparse
+import asyncio
+import json
+from pathlib import Path
+
+from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
+from scripts.capstone_sqlite_evidence import EvidenceRevision
+from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
+from scripts.check_capstone_sources import (
+    ENVIRONMENTS,
+    catalog_mismatch,
+    identity,
+    policy_mismatch,
+    select_target,
+)
+
+
+async def discover(
+    client, baseline, expected, source_sha256, service_sha256, driver, query
+):
+    """Return a schema to the caller only after rechecking the authorized view."""
+    if (
+        driver not in ("sqlite", "dameng")
+        or not isinstance(query, str)
+        or not query.strip()
+    ):
+        raise ValueError("A driver and a nonempty table search are required")
+    catalog = await client.prepare()
+    reason, target = select_target(
+        catalog, expected, baseline, source_sha256, service_sha256
+    )
+    if not target:
+        return reason, None
+    provider, service_digest, source_digest = target
+    route = path_from_catalog(catalog, provider, QUERY_ROLES[:2])
+    if not route:
+        return "no_unique_metadata_path", None
+    fields = {"table"}
+    if driver == "sqlite":
+        fields.add("expected_source_revision")
+    status, checked = await validate_route(
+        client, catalog, route, ({"query", "limit", "refresh"}, fields)
+    )
+    if not checked:
+        return status, None
+    description, search, describe = route
+    reply = await client.call(description, {}, catalog)
+    source, service, label = identity(reply)
+    if (fingerprint(source), fingerprint(service), label) != (
+        source_digest,
+        service_digest,
+        expected,
+    ):
+        return "target_identity_changed", None
+    if reason := policy_mismatch(baseline, provider, reply):
+        return reason, None
+    packet = reply["structuredContent"]
+    if packet["provenance"].get("driver") != driver:
+        return "driver_mismatch", None
+    guards = packet["data"].get("read_constraints")
+    if not guards:
+        return "read_constraints_unavailable", None
+    pin = None
+    if driver == "sqlite":
+        if packet["data"].get("source_revision_mode") != "sqlite-v1":
+            return "source_revision_unavailable", None
+        pin = EvidenceRevision()
+
+    async def read(key, **args):
+        if pin:
+            args.update(pin.guard())
+        response = await client.call(key, dict(args, **guards), catalog)
+        packet = response["structuredContent"]
+        origin = packet["provenance"]
+        if any(
+            origin.get(k) != v
+            for k, v in dict(
+                source_instance=source,
+                service_instance=service,
+                data_environment=expected,
+                driver=driver,
+            ).items()
+        ):
+            return "target_identity_changed", None
+        if response.get("isError") or packet.get("status") != "ok":
+            return "metadata_read_failed", None
+        data = packet["data"]
+        if pin:
+            try:
+                pin.observe(data)
+            except ValueError:
+                return "source_revision_invalid", None
+        return "ok", data
+
+    status, page = await read(search, query=query, limit=2, refresh=True)
+    if page is None:
+        return status, None
+    tables = page["tables"]
+    if page["total"] == 0 and not tables and page["next_offset"] is None:
+        return "table_not_found", None
+    if (
+        type(page["total"]) is not int
+        or page["total"] != 1
+        or len(tables) != 1
+        or page["next_offset"] is not None
+    ):
+        return "table_not_unique", None
+    table = tables[0]
+    ref = table.get("table_ref")
+    if not isinstance(ref, str) or query.casefold() not in ref.casefold():
+        return "table_mismatch", None
+    if table.get("readable") is not True:
+        return "table_unreadable", None
+    status, schema = await read(describe, table=ref)
+    if schema is None:
+        return status, None
+    if schema.get("table_ref") != ref or schema.get("readable") is not True:
+        return "table_mismatch", None
+    names = [field["name"] for field in schema["columns"]]
+    keys = schema["primary_key"]
+    if (
+        not names
+        or any(not isinstance(n, str) or not n for n in names)
+        or len({n.casefold() for n in names}) != len(names)
+        or not isinstance(keys, list)
+        or len(set(keys)) != len(keys)
+        or not set(keys).issubset(names)
+    ):
+        return "invalid_schema", None
+    if reason := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
+        return reason, None
+    return "ok", schema
+
+
+def receipt(status, schema):
+    report = dict(
+        scope="authorized_table_metadata_only",
+        stop_reason=None if status == "ok" else status,
+        business_data_verified=False,
+        production_verified=False,
+    )
+    if schema is not None:
+        report.update(
+            table_sha256=fingerprint(schema["table_ref"]),
+            schema_sha256=fingerprint([schema["columns"], schema["primary_key"]]),
+            columns=len(schema["columns"]),
+            primary_key_columns=len(schema["primary_key"]),
+        )
+    return report
+
+
+if __name__ == "__main__":
+    from capstone_agent.data_gateway_mcp import DataGatewayMcp
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--connection", type=Path, required=True)
+    parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--expect", choices=ENVIRONMENTS, required=True)
+    parser.add_argument("--expect-driver", choices=("sqlite", "dameng"), required=True)
+    parser.add_argument("--source-sha256", required=True)
+    parser.add_argument("--service-sha256", required=True)
+    parser.add_argument("--query", required=True)
+    args = parser.parse_args()
+    try:
+        result = receipt(
+            *asyncio.run(
+                discover(
+                    DataGatewayMcp(args.connection, POLICY),
+                    json.loads(args.baseline.read_text(encoding="utf-8")),
+                    args.expect,
+                    args.source_sha256,
+                    args.service_sha256,
+                    args.expect_driver,
+                    args.query,
+                )
+            )
+        )
+    except Exception:
+        raise SystemExit(
+            "Metadata discovery failed. Discard partial evidence and rediscover."
+        ) from None
+    print(json.dumps(result, indent=2))
+    if result["stop_reason"]:
+        raise SystemExit(2)

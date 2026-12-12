@@ -1,0 +1,190 @@
+import asyncio
+from copy import deepcopy
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from scripts.check_capstone_catalog import fingerprint
+from scripts.check_capstone_schema import discover, receipt
+from test_capstone_pair import fixture
+
+
+@pytest.mark.parametrize(
+    "case,reason,calls",
+    [
+        ("dameng", None, 3),
+        ("sqlite", None, 3),
+        ("ambiguous", "table_not_unique", 2),
+        ("empty", "table_not_found", 2),
+        ("unreadable", "table_unreadable", 2),
+        ("wrong", "table_mismatch", 3),
+        ("revoked", "access_view_mismatch", 3),
+        ("changed", "source_revision_invalid", 3),
+        ("driver", "target_identity_changed", 2),
+        ("missing_key", "invalid_schema", 3),
+        ("collision", "invalid_schema", 3),
+        ("unsafe", "unsafe_tool", 0),
+        ("missing_refresh", "unsupported_contract", 0),
+    ],
+)
+def test_metadata_only(case, reason, calls):
+    catalog, baseline = fixture()
+    after = deepcopy(catalog)
+    if case == "revoked":
+        after["progressive"]["access_view_id"] = "changed"
+    source = "private-source"
+    service = "private-search-service"
+    driver = "sqlite" if case in ("sqlite", "changed") else "dameng"
+    guards = dict(
+        expected_source_sha256=fingerprint(source),
+        expected_service_sha256=fingerprint(service),
+        expected_data_environment="synthetic",
+    )
+    keys = list(catalog["tools"])[:3]
+    contracts = {}
+    for key, fields in zip(
+        keys,
+        [
+            [],
+            [*guards, "limit", "query", "refresh"],
+            [*guards, "table", "expected_source_revision"],
+        ],
+        strict=True,
+    ):
+        contracts[key] = dict(
+            annotations=deepcopy(catalog["tools"][key]["annotations"]),
+            inputSchema=dict(type="object", properties=dict.fromkeys(fields, {})),
+        )
+    if case == "unsafe":
+        contracts[keys[2]]["annotations"]["readOnlyHint"] = False
+    if case == "missing_refresh":
+        del contracts[keys[1]]["inputSchema"]["properties"]["refresh"]
+    revision = "sqlite-v1:" + "a" * 64
+    ref = "private.Demo"
+
+    async def call(key, args, current):
+        assert current is catalog
+        origin = dict(
+            source_instance=source,
+            service_instance=service,
+            data_environment="synthetic",
+            driver=driver,
+        )
+        if key == keys[0]:
+            assert not args
+            data = dict(
+                **origin,
+                read_only_api=True,
+                environment_basis="service_configuration",
+                read_constraints=guards,
+                source_revision_mode=(
+                    "sqlite-v1" if driver == "sqlite" else "unavailable"
+                ),
+            )
+        elif key == keys[1]:
+            assert args == dict(guards, query="demo", refresh=True, limit=2)
+            if case == "driver":
+                origin["driver"] = "sqlite"
+            data = dict(
+                tables=[dict(table_ref=ref, readable=case != "unreadable")],
+                total=1,
+                next_offset=None,
+            )
+            if case == "empty":
+                data.update(tables=[], total=0)
+            if case == "ambiguous":
+                data.update(total=3, next_offset=2)
+            if driver == "sqlite":
+                data["source_revision"] = revision
+        else:
+            assert key == keys[2]
+            expected = dict(guards, table=ref)
+            data = dict(
+                table_ref=ref if case != "wrong" else "other",
+                readable=True,
+                columns=[
+                    dict(name="private_id"),
+                    dict(name="PRIVATE_ID" if case == "collision" else "other"),
+                ],
+                primary_key=["missing" if case == "missing_key" else "private_id"],
+            )
+            if driver == "sqlite":
+                expected.update(expected_source_revision=revision)
+                data["source_revision"] = (
+                    revision if case != "changed" else "sqlite-v1:" + "b" * 64
+                )
+            assert args == expected
+        return dict(structuredContent=dict(status="ok", provenance=origin, data=data))
+
+    client = SimpleNamespace(
+        prepare=AsyncMock(side_effect=[catalog, after]),
+        exact_contracts=AsyncMock(return_value=contracts),
+        call=AsyncMock(side_effect=call),
+    )
+    result = receipt(
+        *asyncio.run(
+            discover(
+                client,
+                baseline,
+                "synthetic",
+                fingerprint(source),
+                fingerprint(service),
+                driver,
+                "demo",
+            )
+        )
+    )
+    assert result["stop_reason"] == reason
+    assert client.call.await_count == calls
+    assert "private" not in json.dumps(result)
+    assert not result["business_data_verified"] and not result["production_verified"]
+    if reason:
+        assert "schema_sha256" not in result
+    else:
+        assert result["columns"] == 2 and result["primary_key_columns"] == 1
+
+
+def test_schema_refresh_over_capstone_http():
+    import sqlite3
+    from contextlib import closing
+
+    pytest.importorskip("capstone_agent.data_gateway_mcp")
+    pytest.importorskip("epri_query.server")
+    pytest.importorskip("epri_catalog.server")
+    from scripts.check_capstone_native_grants import run
+    from scripts.check_capstone_sources import check_sources
+
+    async def verify(client, path):
+        base = await check_sources(client, "synthetic")
+        (row,) = [
+            r
+            for r in base["descriptions"]
+            if r["service_sha256"] == fingerprint("fixture-query")
+        ]
+
+        async def probe(term):
+            return receipt(
+                *await discover(
+                    client,
+                    base,
+                    "synthetic",
+                    row["source_sha256"],
+                    row["service_sha256"],
+                    "sqlite",
+                    term,
+                )
+            )
+
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY)")
+        assert (await probe("absent"))["stop_reason"] == "table_not_found"
+        old = await probe("PWRG")
+        assert old["columns"] == 1
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("ALTER TABLE SG_CON_PWRGRID_B ADD COLUMN extra TEXT")
+        new = await probe("PWRG")
+        assert new["columns"] == 2 and new["schema_sha256"] != old["schema_sha256"]
+
+    asyncio.run(run(evidence_check=verify, with_catalog=True))
