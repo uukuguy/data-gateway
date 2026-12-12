@@ -12,6 +12,8 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 独立 MCP 可在 `tools/list` 的单个工具上声明 `_meta["data-gateway/discovery-entry"] = true`，同时满足上述只读注解要求。网关在导入或刷新发布后按公开名称推荐，撤回标记后重新刷新即移除推荐。该标记不授予调用权限。独立目录和结构化查询服务都将 `describe_service` 作为入口。使用当前目录给出的完整名称，分别核对服务实例、来源身份、工具边界和预算。两个服务可以共用同一数据源。服务自述不能扩大网关已授权的工具范围。
 
+独立服务可同时声明 `_meta["data-gateway/discovery-role"] = "source-description/1"`。网关对只读、非破坏、闭域且无参数的入口发布 `capability.semantics.exploration.role`。客户端可按该角色定位来源说明，无需预知工具名。使用当前授权目录中的完整标识，不能根据服务自述中的工具名称扩大权限。
+
 两个独立服务的 `describe_service` 返回 `data_environment`、声明依据 `environment_basis` 和本次核验范围。未配置时为 `unknown`，旧服务缺少该字段时也按未知处理。`coverage_verified=false` 和 `freshness_verified=false` 表示自述没有核实覆盖或时效。后续每次读取均核对 `provenance` 中的来源、服务实例和数据环境。如果声明变化或冲突，停止合并并重新发现。生产来源要求不能由历史副本或未知标签满足。
 
 切换实例或权限变化后，重新读取目录和契约。优先查清当前提供方的对象类型、来源、标识作用域和查询条件，再据任务核实映射、单位及覆盖。不可把上一个实例的对象标识、历史缺口或无映射结论当作新实例的先验条件。

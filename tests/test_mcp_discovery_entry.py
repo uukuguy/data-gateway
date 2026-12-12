@@ -70,3 +70,26 @@ def test_reexport_uses_effects_and_does_not_promote_unsafe_tool():
     assert manager.list_tools()[0].meta[DISCOVERY_ENTRY] is True
     tool.annotations["readOnlyHint"] = False
     assert DISCOVERY_ENTRY not in manager.list_tools()[0].meta
+
+
+def test_role_requires_explicit_closed_world_no_argument_entry():
+    from data_gateway.capability_summary import DISCOVERY_ROLE, SOURCE_DESCRIPTION
+
+    t = dict(native(), meta={DISCOVERY_ENTRY: True, DISCOVERY_ROLE: SOURCE_DESCRIPTION})
+
+    def imported():
+        result, _ = refresh([t], seed=classification())
+        return docs(result)[0]["tools"][0]
+
+    assert (
+        imported()["contract"]["capability_summary"]["exploration"]["role"]
+        == SOURCE_DESCRIPTION
+    )
+    t["inputSchema"]["properties"]["q"] = {"type": "string"}
+    assert "contract" not in imported()
+    t["inputSchema"]["properties"].clear()
+    t["annotations"]["openWorldHint"] = True
+    assert "contract" not in imported()
+    t["annotations"]["openWorldHint"] = False
+    t["meta"].pop(DISCOVERY_ENTRY)
+    assert "contract" not in imported()

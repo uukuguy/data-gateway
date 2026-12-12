@@ -14,6 +14,18 @@ PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m sc
 
 实例、授权视图和工具契约分别记录指纹。即使三者相同，也须在目标环境重新核对来源版本、对象范围、映射、单位和时段覆盖。目录可见性无法证明数据可读或业务口径一致。现场结果单独留证。
 
+### 按授权发现独立服务来源
+
+```sh
+export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
+.venv/bin/python -m scripts.check_capstone_sources --connection runtime/connections/local-integration.json --expect historical_copy
+.venv/bin/python -m scripts.check_capstone_sources --connection runtime/connections/local-integration.json --expect live_production
+```
+
+两条命令使用同一个本机连接，第二条仅改变预期标签。驱动遍历授权目录，按 `source-description/1` 选择最多 16 个声明入口。调用前检查全部候选的注解与参数契约，调用后核对来源、实例、环境和授权目录。输出仅保留指纹、数量和环境标签。未声明此角色的提供方单独计数，不参与判定。退出码 0 仅表示参与核对的声明符合预期。无声明、环境未知或不匹配返回 2，身份冲突或检查失败返回 1 并丢弃部分证据。
+
+本机 20261213-source-discovery 发布后，Capstone 从 91 个工具中找到两个服务说明，两个服务 ID 对应一个来源 ID，另一个提供方未声明该角色。历史副本检查通过，生产预期返回 `environment_mismatch`。未读取业务记录、调用模型或连接生产环境。此检查由验收驱动执行，网关不会自动拦截普通业务调用。
+
 ## 华北电网目录与分组
 
 [脱敏回执](agent-benchmark-20261213/capstone-service-regions.json)记录 24 次调用和 144 条成对事件。目录 5 页共 482 个成员，含 1 个根节点。每页核对来源、根节点、范围引用、成员总数、续页位置和对象标识。过期引用单独验证，返回 `region_scope_changed`，未沿用该次请求的成员。

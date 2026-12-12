@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .capability_summary import DISCOVERY_ENTRY, discovery_entry
+from .capability_summary import DISCOVERY_ENTRY, DISCOVERY_ROLE, SOURCE_DESCRIPTION, discovery_entry
 from .connection_secrets import lookup, save, validate_credential_variable
 from .mcp_provider_connection import connect_mcp_provider
 from .toolset_runtime import validate_effects
@@ -386,6 +386,15 @@ def draft(tools, *, connection_id, selections, toolset_id, title, description, p
         meta = tool.get('_meta', tool.get('meta'))
         if isinstance(meta, dict) and discovery_entry(meta.get(DISCOVERY_ENTRY), tool.get('annotations')):
             members[-1]['metadata'] = {'discovery_entry': True}
+            schema = tool['inputSchema']
+            if (meta.get(DISCOVERY_ROLE) == SOURCE_DESCRIPTION
+                    and tool['annotations'].get('openWorldHint') is False
+                    and isinstance(schema, dict) and schema.get('type') == 'object'
+                    and not schema.get('properties') and not schema.get('required')):
+                members[-1]['contract'] = {'capability_summary': {'exploration': {
+                    'role': SOURCE_DESCRIPTION, 'arguments': {},
+                    'purpose': 'Read service and source identity, declared environment and limits. Verify freshness and coverage separately.'
+                }}}
     return {'contract_version': 1, 'id': toolset_id, 'title': title, 'description': description,
             'provider': provider, 'version': version, 'extend': extend, 'tools': members}
 

@@ -88,6 +88,8 @@ def contract_section(service,tool_name,section,expected_revision):
 
 
 DISCOVERY_ENTRY = 'data-gateway/discovery-entry'
+DISCOVERY_ROLE = 'data-gateway/discovery-role'
+SOURCE_DESCRIPTION = 'source-description/1'
 
 
 def discovery_entry(declared, effects):

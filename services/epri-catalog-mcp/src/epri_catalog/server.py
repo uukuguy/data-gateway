@@ -38,6 +38,7 @@ def create_app(config, token, host='127.0.0.1', port=8000):
         meta = {'data-gateway/toolset': group}
         if name == 'describe_service':
             meta['data-gateway/discovery-entry'] = True
+            meta['data-gateway/discovery-role'] = 'source-description/1'
         server.add_tool(bind(getattr(service,name)),annotations=EFFECTS,meta=meta)
 
     @server.resource('data-gateway://toolsets', mime_type='application/json')
