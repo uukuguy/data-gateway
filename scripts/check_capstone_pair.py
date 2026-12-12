@@ -191,6 +191,17 @@ async def directory_options(client, catalog, pair, baseline, expected, driver):
     ):
         return "target_identity_changed", None
     data = packet["data"]
+    status, report = directory_report(data, pair, baseline, expected, driver)
+    if report is None:
+        return status, None
+    if mismatch := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
+        return mismatch, None
+    return "ok", report
+
+
+def directory_report(data, pair, baseline, expected, driver):
+    """Build the same receipt from a fresh directory read before using any mapping."""
+    _, source, service, _ = pair[0]
     binding = dict(
         baseline_sha256=fingerprint(baseline),
         source_sha256=fingerprint(source),
@@ -209,9 +220,16 @@ async def directory_options(client, catalog, pair, baseline, expected, driver):
     options = object_options(data)
     if options is None:
         return "invalid_object_mapping", None
-    if mismatch := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
-        return mismatch, None
     return "ok", dict(
+        scope="authorized_directory_metadata_only",
+        pair_found=True,
+        source_revision_required=driver == "sqlite",
+        expected_driver=driver,
+        stop_reason=None,
+        business_data_verified=False,
+        independent_evidence_verified=False,
+        production_verified=False,
+        directory_mapping_sha256=fingerprint(data["object_types"]),
         object_types=options,
         evidence_binding=binding,
         query_schema_checked=False,
@@ -261,7 +279,7 @@ async def check(
         if options is None:
             report["stop_reason"] = status
         else:
-            report.update(scope="authorized_directory_metadata_only", **options)
+            return options
     return report
 
 

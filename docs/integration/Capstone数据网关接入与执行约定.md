@@ -127,19 +127,21 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 #### 按对象类型核对关系字段
 
-未知对象类型和关系名时，先从已核准的双服务回执列出当前可选项。此步骤需要明确指定驱动。SQLite 会同时要求两端声明支持来源版本核验。
+未知对象类型和关系名时，先从已核准的双服务回执列出当前可选项。此步骤需要明确指定驱动。SQLite 会同时要求两端声明支持来源版本核验。将 `DIRECTORY_RECEIPT` 设为新的清单文件路径，与来源回执 `RECEIPT` 分开保存。
 
 ```sh
-"$CAPSTONE_PYTHON" -I data-gateway-check.pyz pair --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --list-objects
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz pair --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --list-objects > "$DIRECTORY_RECEIPT"
 ```
 
 普通 `pair` 只读服务说明。加上 `--list-objects` 后，工具还会调用目录服务的 `object-types/1` 并复核授权视图。先检查退出码和 `stop_reason`，配对成功后目录读取仍可能失败。成功时 `object_types` 仅列出目录可查的类型标识、显示名称和关系状态，不含表名、字段名或对象记录。空列表不代表现场没有业务对象。
 
-根据任务核对 `label`，用同一项的 `object_type` 设置 `OBJECT_TYPE`，按需从 `relations` 选择状态为 `schema_ready` 的关系名设置 `RELATION`。目录声明尚未核对查询侧授权，`query_schema_checked` 和 `relationship_verified` 均为 `false`。下例通过查询服务继续核对结构。对照两次回执中的 `evidence_binding`，若来源、服务或可比版本指纹变化，丢弃旧清单并重新发现。
+根据任务核对 `label`，用同一项的 `object_type` 设置 `OBJECT_TYPE`，按需从 `relations` 选择状态为 `schema_ready` 的关系名设置 `RELATION`。目录声明尚未核对查询侧授权，`query_schema_checked` 和 `relationship_verified` 均为 `false`。下例通过查询服务继续核对结构。提供 `--directory-receipt` 后，工具会在搜索物理表之前重新读取对象目录，自动核对已审阅的清单。
 
 ```sh
-"$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --object-type "$OBJECT_TYPE" --relation "$RELATION"
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --directory-receipt "$DIRECTORY_RECEIPT" --object-type "$OBJECT_TYPE" --relation "$RELATION"
 ```
+
+自动核对覆盖来源回执、两个服务、环境、驱动、对象清单、底层映射指纹以及 SQLite 文件版本。即使显示名称相同，映射或可比版本变化也会返回 `directory_receipt_mismatch`。此时重新发现并审阅清单，保留旧回执供比对。早期清单缺少 `directory_mapping_sha256` 时也需重新生成。成功回执记录清单内容指纹 `directory_receipt_sha256`。指纹用于一致性检查，不证明审阅者身份或达梦数据快照一致。省略该参数时只按本次授权目录发现，不核对历史清单。
 
 只核对身份字段时省略 `--relation`。对象映射替代 `--query`、`--column` 和 `--term`。工具从目录服务读取映射，向同来源的查询服务搜索完整表名并检查 `identity_fields` 和指定关系的 `source_field`。表名不一致或搜索结果不唯一时停止。SQLite 将目录映射返回的版本约束带到查询服务，达梦仅复核双方声明与当前可见结构。
 

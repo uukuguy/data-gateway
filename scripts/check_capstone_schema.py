@@ -10,7 +10,7 @@ from grid_database.database.declared_types import numeric_type, temporal_kind
 from scripts.capstone_metadata import EvidenceRevision, local_time_key, object_mapping
 from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
-from scripts.check_capstone_pair import resolve_pair
+from scripts.check_capstone_pair import directory_report, resolve_pair
 from scripts.check_capstone_sources import (
     ENVIRONMENTS,
     catalog_mismatch,
@@ -94,8 +94,23 @@ async def discover(
     from_pair=False,
     object_type=None,
     relation=None,
+    directory_receipt=None,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
+    if directory_receipt is not None:
+        if not from_pair or object_type is None:
+            raise ValueError("Directory receipts require paired object discovery")
+        if (
+            not isinstance(directory_receipt, dict)
+            or directory_receipt.get("scope") != "authorized_directory_metadata_only"
+            or directory_receipt.get("stop_reason", False) is not None
+            or directory_receipt.get("pair_found") is not True
+            or directory_receipt.get("expected_driver") != driver
+            or not isinstance(directory_receipt.get("evidence_binding"), dict)
+            or directory_receipt["evidence_binding"].get("baseline_sha256")
+            != fingerprint(baseline)
+        ):
+            return "directory_receipt_mismatch", None
     if relation is not None and object_type is None:
         raise ValueError("A relation requires an object type")
     if object_type is not None and (
@@ -311,6 +326,12 @@ async def discover(
         status, data = await read(directory[0][1], directory_read=True)
         if data is None:
             return status, None
+        if directory_receipt is not None:
+            status, current = directory_report(data, pair, baseline, expected, driver)
+            if current is None:
+                return status, None
+            if fingerprint(current) != fingerprint(directory_receipt):
+                return "directory_receipt_mismatch", None
         status, mapping = object_mapping(data, object_type, relation)
         if mapping is None:
             return status, None
@@ -445,6 +466,8 @@ async def discover(
     if from_pair:
         binding["directory_service_sha256"] = fingerprint(directory[2])
     if object_type is not None:
+        if directory_receipt is not None:
+            binding["directory_receipt_sha256"] = fingerprint(directory_receipt)
         binding["object_type_sha256"] = fingerprint(object_type)
         binding["mapping_fields_sha256"] = fingerprint(required_columns)
         if relation is not None:
@@ -606,6 +629,7 @@ def receipt(status, schema, *, preflight=False, verify_synthetic=False):
         "field_type_unavailable": "Obtain the declared field type before choosing a table.",
         "no_unique_object_type": "Select an exact object type from the current directory.",
         "object_type_unavailable": "Review the authorized directory mapping and connection.",
+        "directory_receipt_mismatch": "Discard the old object list and review a fresh pair --list-objects receipt.",
         "invalid_object_mapping": "Check the directory identity and schema declarations.",
         "no_unique_relation": "Select an exact direct relation declared for this object type.",
         "relation_schema_unavailable": "Check the source field and all declared target types before following the relation.",
@@ -678,6 +702,11 @@ def main(*, allow_synthetic=True):
     )
     parser.add_argument("--query", default="")
     parser.add_argument(
+        "--directory-receipt",
+        type=Path,
+        help="Recheck a reviewed pair --list-objects receipt before querying table metadata",
+    )
+    parser.add_argument(
         "--object-type", help="Use the paired directory's exact object type mapping"
     )
     parser.add_argument(
@@ -727,7 +756,18 @@ def main(*, allow_synthetic=True):
         parser.error("--service-sha256 requires --source-sha256")
     if args.from_pair and (args.verify_synthetic or args.reference is not None):
         parser.error("--from-pair permits metadata and preflight only")
+    if args.directory_receipt is not None and (
+        not args.from_pair or not args.object_type
+    ):
+        parser.error("--directory-receipt requires --from-pair and --object-type")
     try:
+        directory_receipt = None
+        if args.directory_receipt is not None:
+            directory_receipt = json.loads(
+                args.directory_receipt.read_text(encoding="utf-8")
+            )
+            if not isinstance(directory_receipt, dict):
+                raise ValueError("Invalid directory receipt")
         reference = None
         if args.reference is not None:
             reference = json.loads(args.reference.read_text(encoding="utf-8"))
@@ -754,6 +794,7 @@ def main(*, allow_synthetic=True):
                     from_pair=args.from_pair,
                     object_type=args.object_type,
                     relation=args.relation,
+                    directory_receipt=directory_receipt,
                 )
             ),
             preflight=args.preflight is not None,

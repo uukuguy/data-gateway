@@ -126,17 +126,24 @@ def test_field_cli_over_isolated_http(tmp_path):
         assert result["evidence_binding"]["source_revision_bound"]
         assert "test_window" not in json.dumps(result)
         await cli("schema", *args, "--verify-synthetic", code=2)
-        mapped = await cli(
-            "schema",
+        receipt = tmp_path / "directory.json"
+        receipt.write_text(json.dumps(directory))
+        selection = (
             *common,
             "--from-pair",
+            "--directory-receipt",
+            receipt,
             "--object-type",
             grid["object_type"],
             "--relation",
             edge,
         )
+        mapped = await cli("schema", *selection)
         assert mapped["stop_reason"] is None, mapped
         binding = mapped["evidence_binding"]
+        from scripts.check_capstone_catalog import fingerprint
+
+        assert binding["directory_receipt_sha256"] == fingerprint(directory)
         assert binding["relationship_verified"] is False
         assert all(
             binding[key] == value
@@ -175,6 +182,27 @@ def test_field_cli_over_isolated_http(tmp_path):
             station["evidence_binding"]["target_schemas_sha256"]
             == binding["target_schemas_sha256"]
         )
+        from unittest.mock import patch
+        from epri_query.database.backend import DatabaseBackend
+
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("ALTER TABLE test_window ADD COLUMN changed TEXT")
+        with patch.object(
+            DatabaseBackend,
+            "list_tables",
+            side_effect=AssertionError("stale selection"),
+        ) as search:
+            stale = await cli("schema", *selection, code=2)
+            assert stale["stop_reason"] == "directory_receipt_mismatch"
+            assert "evidence_binding" not in stale
+            search.assert_not_called()
+        fresh = await cli("pair", *common, "--list-objects")
+        assert fresh["object_types"] == directory["object_types"]
+        assert (
+            fresh["directory_mapping_sha256"] == directory["directory_mapping_sha256"]
+        )
+        receipt.write_text(json.dumps(fresh))
+        assert (await cli("schema", *selection))["stop_reason"] is None
         assert not reads
 
     asyncio.run(

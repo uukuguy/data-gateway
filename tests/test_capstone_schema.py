@@ -870,3 +870,42 @@ def test_verify_all_relation_targets_before_accepting_evidence(case, reason):
         )
     else:
         assert digest is None
+
+
+@pytest.mark.parametrize(
+    "case", ["partial", "wrong_driver", "wrong_baseline", "failed", "bad_scope"]
+)
+def test_directory_receipt_rejected_before_any_dispatch(case):
+    catalog, baseline = fixture()
+    client = SimpleNamespace(prepare=AsyncMock(return_value=catalog))
+    saved = dict(
+        scope="authorized_directory_metadata_only",
+        expected_driver="dameng",
+        pair_found=True,
+        stop_reason=None,
+        evidence_binding=dict(baseline_sha256=fingerprint(baseline)),
+    )
+    if case == "partial":
+        del saved["stop_reason"]
+    elif case == "wrong_driver":
+        saved["expected_driver"] = "sqlite"
+    elif case == "wrong_baseline":
+        saved["evidence_binding"]["baseline_sha256"] = fingerprint("other")
+    elif case == "failed":
+        saved["stop_reason"] = "revoked"
+    elif case == "bad_scope":
+        saved["scope"] = "declared_service_pair_only"
+    assert asyncio.run(
+        discover(
+            client,
+            baseline,
+            "synthetic",
+            None,
+            None,
+            "dameng",
+            from_pair=True,
+            object_type="selected",
+            directory_receipt=saved,
+        )
+    ) == ("directory_receipt_mismatch", None)
+    client.prepare.assert_not_called()

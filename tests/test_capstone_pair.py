@@ -354,3 +354,29 @@ def test_directory_options_do_not_leak_partial_or_physical_metadata(case, reason
         assert (
             not result["relationship_verified"] and not result["query_schema_checked"]
         )
+
+
+def test_directory_report_detects_mapping_changes_even_without_file_revision():
+    from scripts.check_capstone_pair import directory_report
+
+    _, baseline = fixture()
+    pair = [([], "source", "catalog", {}), ([], "source", "query", {})]
+    data = dict(
+        object_types=[
+            dict(
+                object_type="entry",
+                queryable=True,
+                label="类别",
+                identity_fields=["id"],
+                direct_relations=[],
+                exploration=dict(table="private.A"),
+            )
+        ]
+    )
+    status, first = directory_report(data, pair, baseline, "synthetic", "dameng")
+    assert status == "ok" and not first["evidence_binding"]["source_revision_bound"]
+    data["object_types"][0]["exploration"]["table"] = "private.B"
+    status, second = directory_report(data, pair, baseline, "synthetic", "dameng")
+    assert status == "ok" and first["object_types"] == second["object_types"]
+    assert "private" not in json.dumps(second)
+    assert first["directory_mapping_sha256"] != second["directory_mapping_sha256"]
