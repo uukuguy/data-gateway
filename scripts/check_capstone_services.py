@@ -272,8 +272,15 @@ async def evaluate(
                         )
                     else:
                         assert not reply.get("isError")
-                    assert packet["provenance"]["source_instance"] == source
-                    assert packet["provenance"]["database_driver"] == "sqlite"
+                    evidence = (
+                        [s["provenance"] for s in packet["data"]["series"]]
+                        if tool == "align_object_metrics"
+                        else [packet["provenance"]]
+                    )
+                    assert evidence
+                    for origin in evidence:
+                        assert origin["source_instance"] == source
+                        assert origin["database_driver"] == "sqlite"
                     gateway_calls.append(tool)
                     return packet["data"]
 

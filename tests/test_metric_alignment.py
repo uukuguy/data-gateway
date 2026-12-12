@@ -35,7 +35,7 @@ class JointCoverageTests(unittest.TestCase):
             metrics = factory.return_value
             metrics._validate_ref.side_effect = lambda ref: SimpleNamespace(
                 sample_seconds=60 if ref['id'] == 'fast' else slow_step)
-            metrics.query.side_effect = lambda ref, start, end, source: dict(
+            metrics.query.side_effect = lambda ref, start, end, source, *, retain_invalid_points: dict(
                 status='partial', data=dict(points=series[source], unit='MW'))
             try:
                 return MetricAlignment(None).query(queries, self.start, self.end, width)

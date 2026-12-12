@@ -70,3 +70,42 @@ def test_unverified_empty_result(sources, missing, complete):
         compare_sources(
             dict(sources=sources, missing_tables=missing, scan_complete=complete), {}
         )
+
+
+def test_alignment_receipt_checks_missing_and_null_positions_and_joint_bins():
+    from scripts.capstone_plant_coverage import check_bins
+
+    query = dict(metric_ref={"id": "sample"}, source_id="test")
+    null = dict(
+        expected_points=1,
+        complete=False,
+        valid_points=0,
+        invalid_points=1,
+        missing_points=0,
+        mean=None,
+        min=None,
+        max=None,
+    )
+    item = dict(
+        **query,
+        source_status="unavailable",
+        gaps=[{"reason": "no_valid_samples"}],
+        sample_seconds=60,
+        bins=[null.copy() for _ in range(5)],
+    )
+    data = dict(
+        bin_seconds=60,
+        cross_source_filling_performed=False,
+        interpolation_performed=False,
+        series=[item],
+        common_coverage={"total_bins": 5, "complete_bin_indices": []},
+    )
+    args = (data, [query], [[None] * 5], ["no_valid_samples"])
+    assert check_bins(*args) == 0
+    data["common_coverage"]["complete_bin_indices"] = [0]
+    with pytest.raises(AssertionError):
+        check_bins(*args)
+    data["common_coverage"]["complete_bin_indices"] = []
+    item["bins"][0].update(invalid_points=0, missing_points=1)
+    with pytest.raises(AssertionError):
+        check_bins(*args)

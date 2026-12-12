@@ -59,7 +59,7 @@ class MetricAlignment:
             align_points([],start_time,end_time,bin_seconds,mapping.sample_seconds)
         for q in queries:
             mapping=metrics._validate_ref(q['metric_ref'])
-            response=metrics.query(q['metric_ref'],start_time,end_time,q['source_id'])
+            response=metrics.query(q['metric_ref'],start_time,end_time,q['source_id'], retain_invalid_points=True)
             rows=align_points((response.get('data') or {}).get('points',[]),start_time,end_time,bin_seconds,mapping.sample_seconds)
             partial |= response['status']!='ok' or any(not r['complete'] for r in rows)
             items.append({**q,'sample_seconds':mapping.sample_seconds,'bins':rows,'unit':(response.get('data') or {}).get('unit'),

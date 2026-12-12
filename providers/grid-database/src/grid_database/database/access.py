@@ -30,7 +30,7 @@ class _DatabaseAccumulator(Accumulator):
 
 
 def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end_time,
-                 source_id=None, statistics=None, resolution='period', threshold=None, cache_mode='use', *, opened_backend=None):
+                 source_id=None, statistics=None, resolution='period', threshold=None, cache_mode='use', *, opened_backend=None, retain_invalid_points=False):
     if opened_backend is None:
         try:
             database = gateway.database
@@ -61,7 +61,8 @@ def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end
               'metadata_source': metadata.source_id if metadata else None,
               'data_revision': database.snapshot_id}
     if statistics is None:
-        response = _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified, database)
+        response = _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified, database,
+                                retain_invalid_points=retain_invalid_points)
         targets = [response]
     else:
         response = _read_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity,
@@ -189,7 +190,8 @@ def _finish(gateway, mapping, ref, start, end, accumulator, data, operation, lab
                                       **backend.provenance()}, calculation)
 
 
-def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified, database=None):
+def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified, database=None,
+                 *, retain_invalid_points=False):
     start, end = validate_window(start_time, end_time)
     budget = _budget(gateway, mapping, ref, start, end)
     if budget:
@@ -204,7 +206,13 @@ def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, st
                 output.append(point)
                 if len(output) > gateway.limits.max_output_points:
                     return result('unavailable', gaps=[gap('result_limit_exceeded', 'Use statistics or a shorter interval', ref)])
-        return _finish(gateway, mapping, ref, start, end, accumulator, {'data_ref': ref, 'unit': labels['unit'], 'points': output}, 'series', labels, metadata_verified, database)
+        data = {'data_ref': ref, 'unit': labels['unit'], 'points': output}
+        response = _finish(gateway, mapping, ref, start, end, accumulator, data, 'series', labels, metadata_verified, database)
+        # Only alignment needs the timestamp of each observed null. A public
+        # unavailable series still carries no data, and no values are invented.
+        if retain_invalid_points and output and not accumulator.count:
+            response['data'] = data
+        return response
     except ArgumentRejection:
         raise
     except (SourceError, OSError, ValueError, TypeError, KeyError, AttributeError) as error:

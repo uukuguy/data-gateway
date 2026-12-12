@@ -85,6 +85,85 @@ def compare_sources(data, readings):
     return sorted(counts)
 
 
+def check_bins(data, queries, samples, reasons):
+    assert data["bin_seconds"] == 60 and not data["cross_source_filling_performed"]
+    assert not data["interpolation_performed"]
+    common = set(range(5))
+    for item, query, values, reason in zip(
+        data["series"], queries, samples, reasons, strict=True
+    ):
+        assert (
+            item["metric_ref"] == query["metric_ref"]
+            and item["source_id"] == query["source_id"]
+        )
+        assert item["sample_seconds"] == 60 and len(item["bins"]) == 5
+        if reason:
+            assert (
+                item["source_status"] == "unavailable"
+                and item["gaps"][0]["reason"] == reason
+            )
+        else:
+            assert item["source_status"] == "ok" and not item["gaps"]
+        for index, row in enumerate(item["bins"]):
+            missing = values is None
+            invalid = not missing and values[index] is None
+            valid = not missing and not invalid
+            assert row["expected_points"] == 1 and row["complete"] is valid
+            assert (
+                row["missing_points"],
+                row["invalid_points"],
+                row["valid_points"],
+            ) == (int(missing), int(invalid), int(valid))
+            if not valid:
+                common.discard(index)
+            expected = float(values[index]) if valid else None
+            assert row["mean"] == row["min"] == row["max"] == expected
+    coverage = data["common_coverage"]
+    assert coverage["total_bins"] == 5 and coverage["complete_bin_indices"] == sorted(
+        common
+    )
+    return len(common)
+
+
+async def align(gateway, bounds, refs, samples, reasons):
+    queries = [dict(metric_ref=ref, source_id=key) for ref, key in refs]
+    data = await gateway(
+        "align_object_metrics",
+        queries=queries,
+        bin_seconds=60,
+        partial="alignment_incomplete" if any(reasons) else None,
+        **bounds,
+    )
+    return check_bins(data, queries, samples, reasons)
+
+
+async def daily(gateway, bounds, ref, expected):
+    incomplete = bool(expected["missing_tables"])
+    for mode in ("refresh", "use"):
+        report = await gateway(
+            "get_metric_coverage_report",
+            queries=[dict(metric_ref=ref)],
+            cache_mode=mode,
+            partial="coverage_items_incomplete" if incomplete else None,
+            **bounds,
+        )
+        assert (
+            report["all_windows_queried"] is not incomplete
+            and not report["sources_merged"]
+        )
+        (item,) = report["items"]
+        assert item["metric_ref"] == ref and item["cache_hit"] is (mode == "use")
+        result = item["result"]
+        assert result["status"] == ("partial" if incomplete else "ok")
+        assert result["data"] == expected
+        if incomplete:
+            assert result["gaps"][0]["reason"] == "missing_annual_partition"
+        if mode == "refresh":
+            original = result
+        else:
+            assert result == original and not item["index_written"]
+
+
 async def check_plants(call, gateway, source, grids, units, meta, db):
     owners = reference(meta, db, units)
     assert all(kind == "plant" and grid in grids for kind, _, grid in owners.values())
@@ -129,6 +208,7 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
 
     counts = []
     empty_origins = set()
+    complete_bins = []
     for stamp in WINDOWS:
         start = datetime.fromisoformat(stamp)
         rows = db.execute(
@@ -141,6 +221,19 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         args = dict(metric_ref=ref, **window(start))
         data = await gateway("discover_metric_sources", **args)
         counts.append(compare_sources(data, readings))
+        await daily(gateway, window(start), ref, data)
+        complete_bins.append(
+            await align(
+                gateway,
+                window(start),
+                [(ref, key) for key in readings],
+                list(readings.values()),
+                [
+                    "no_valid_samples" if all(x is None for x in values) else None
+                    for values in readings.values()
+                ],
+            )
+        )
         for key, values in readings.items():
             if all(x is None for x in values):
                 await unavailable("no_valid_samples", source_id=key, **args)
@@ -160,6 +253,18 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         "discover_metric_sources", metric_ref=empty_ref, **window(start)
     )
     assert compare_sources(empty, {}) == []
+    await daily(gateway, window(start), empty_ref, empty)
+    key = min(readings)
+    assert (
+        await align(
+            gateway,
+            window(start),
+            [(ref, key), (empty_ref, key)],
+            [readings[key], None],
+            [None, "no_records"],
+        )
+        == 0
+    )
     await unavailable("no_records", metric_ref=empty_ref, **window(start))
     absent = window(start.replace(year=2026))
     await unavailable("missing_annual_partition", metric_ref=ref, **absent)
@@ -182,7 +287,14 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
     assert report["all_windows_queried"] is False
     (entry,) = report["items"]
     assert entry["result"]["status"] == "partial" and entry["result"]["data"] == missing
+    await daily(gateway, absent, ref, missing)
+    assert (
+        await align(gateway, absent, [(ref, key)], [None], ["missing_annual_partition"])
+        == 0
+    )
     return dict(
+        complete_joint_bins_per_window=complete_bins,
+        daily_cache_hits_verified=5,
         plants=len(sites),
         years=[2024, 2025],
         plants_with_rows_each_year=1,

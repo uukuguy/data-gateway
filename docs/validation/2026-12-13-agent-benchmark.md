@@ -44,9 +44,15 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 按北京时间分别从 2025 年 4 月 16 日 09 时、5 月 2 日 02 时和 6 月 1 日零时起取五分钟。两个来源在前两个时窗轮流出现 5 个空值，另一来源各有 5 个有效点。第三个时窗各有 5 个有效点。按来源逐点核对共 20 个有效值和时间戳，未跨来源填充。另抽一座无行电厂核对完整扫描的空窗。
 
-缺少 2026 年表的反例触发 `missing_annual_partition`，来源发现与日报均为 `partial`。此前分区缺失时 `scan_complete` 和 `all_windows_queried` 均可误报为真。新版本隔离旧日报缓存，历史索引在读取时标注修正，保留原始记录。独立 MCP 的 8 次调用核对 48 条事件，另计 14 次清单相关调用及 20 次电厂网关调用。
+缺少 2026 年表的反例触发 `missing_annual_partition`，来源发现与日报均为 `partial`。此前分区缺失时 `scan_complete` 和 `all_windows_queried` 均可误报为真。新版本隔离旧日报缓存，历史索引在读取时标注修正，保留原始记录。独立 MCP 的 8 次调用核对 48 条事件，另计 14 次清单相关调用及 35 次电厂网关调用。
 
 本机版本 `20261213-series-gaps` 在两个全空来源窗口、一个无行电厂窗口和一个缺分区窗口分别调用原始序列与统计。四组均返回 `unavailable`，原因依次为两次 `no_valid_samples`、一次 `no_records` 和一次 `missing_annual_partition`。全空窗各收到 5 个点，无行及缺表窗收到 0 个点，均未产生统计数值。合成回归另验证缓存命中、刷新以及跨年缺表时保留上一年有效零值。
+
+## 多来源对齐与日报缓存
+
+本机版本 `20261213-alignment-null-bins` 保留全空来源的观测位置。修复前，原始序列在没有有效值时不返回数据，对齐过程把这些时间位置都计为缺点。合成反例中，前 3 分钟无记录、后 3 分钟有行但全为空值。修复后分别报告 3 个缺点和 3 个无效点，外部原始查询仍保持 `unavailable` 和空数据。
+
+电厂两个来源对齐到 60 秒桶。三个五分钟时窗共同完整的桶数依次为 0、0 和 5。另将有效电厂与无行电厂对齐，以及检查缺年表时窗，共同完整桶数均为 0。五个日报时窗分别刷新和复用，5 次缓存命中的子结果、缺口和来源证据均与刷新结果一致。另复验[电网双指标对齐](agent-benchmark-20261212/capstone-alignment.json)，脱敏回执与上一版逐字节相同。
 
 ## 复验
 
@@ -54,13 +60,14 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 ```sh
 export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
+.venv/bin/python -m scripts.check_capstone_alignment
 .venv/bin/python -m scripts.check_capstone_services --plants
 .venv/bin/python -m scripts.check_capstone_services --generator-metrics
 .venv/bin/python -m scripts.check_capstone_services --equipment
 .venv/bin/python -m scripts.check_capstone_services --regions
 .venv/bin/python -m scripts.check_capstone_services
 .venv/bin/python -m pytest -q tests/test_capstone_plant_coverage.py tests/test_capstone_generator_metrics.py tests/test_capstone_equipment_evidence.py tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_agent_execution_audit.py
-.venv/bin/python -m pytest -q tests/test_database_series.py tests/test_coverage_report.py tests/test_coverage_index.py tests/test_object_metrics.py tests/test_series_tools.py tests/test_synthetic_suite.py
+.venv/bin/python -m pytest -q tests/test_metric_alignment.py tests/test_database_series.py tests/test_coverage_report.py tests/test_coverage_index.py tests/test_object_metrics.py tests/test_series_tools.py tests/test_synthetic_suite.py
 (cd services/epri-query-mcp && .venv/bin/python -m unittest discover -s tests)
 (cd services/epri-catalog-mcp && .venv/bin/python -m unittest discover -s tests)
 ```

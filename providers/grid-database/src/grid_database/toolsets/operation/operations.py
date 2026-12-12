@@ -95,7 +95,8 @@ class Operations:
 
 
     def query_database_series(self, mapping, object_id, measurement_id, start_time, end_time,
-                              source_id=None, statistics=None, resolution='period', threshold=None, cache_mode='use'):
+                              source_id=None, statistics=None, resolution='period', threshold=None, cache_mode='use',
+                              *, retain_invalid_points=False):
         from data_gateway.instance_data_sources import call_binding_failure, captured_backends
         with captured_backends(self) as held:
             failure=call_binding_failure(held)
@@ -105,7 +106,8 @@ class Operations:
             return self.providers.execute(self.series_provider_id, 'series.query',
                 mapping=mapping, object_id=object_id, measurement_id=measurement_id,
                 start_time=start_time, end_time=end_time, source_id=source_id,
-                statistics=statistics, resolution=resolution, threshold=threshold, cache_mode=cache_mode)
+                statistics=statistics, resolution=resolution, threshold=threshold, cache_mode=cache_mode,
+                **({'retain_invalid_points': True} if retain_invalid_points else {}))
 
 
     def _failure(self, error, data_ref=None):

@@ -143,12 +143,13 @@ class ObjectMetrics:
             metric_ref['measurement_id'],start_year,end_year,source_id)
 
     def query(self, metric_ref, start_time, end_time, source_id=None, statistics=None,
-              resolution='period', threshold=None, cache_mode='use'):
+              resolution='period', threshold=None, cache_mode='use', *, retain_invalid_points=False):
         self._validate_ref(metric_ref)
         response = self.gateway.query_database_series(mapping=metric_ref['mapping_id'],
             object_id=metric_ref['object_ref']['object_id'], measurement_id=metric_ref['measurement_id'],
             start_time=start_time, end_time=end_time, source_id=source_id, statistics=statistics,
-            resolution=resolution, threshold=threshold, cache_mode=cache_mode)
+            resolution=resolution, threshold=threshold, cache_mode=cache_mode,
+            **({'retain_invalid_points': True} if retain_invalid_points else {}))
 
         if metric_ref['object_ref']['object_type']=='storage_unit' and response['status'] in {'ok','partial'}:
             response['status']='partial'

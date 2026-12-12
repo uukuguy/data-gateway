@@ -76,6 +76,36 @@ class DatabaseSeriesTests(unittest.TestCase):
             else:
                 self.assertEqual(inner['data']['count'],1)
 
+    def test_alignment_preserves_positions_of_null_only_source_and_sparse_hours(self):
+        from unittest.mock import patch
+        from grid_database.domain.object_metrics import ObjectMetrics
+
+        with sqlite3.connect(self.path) as db:
+            db.execute("INSERT INTO H_2025 VALUES ('001','P','B','2025-01-01 00:03:00',NULL,NULL,NULL)")
+        cfg = {'data_backend':'database', 'database':{'driver':'sqlite','data_path':'data.sqlite',
+               'schemas':['main'],'source_id':'fixture'}, 'database_series':[self.mapping.model_dump()],
+               'limits':{'cache_path':None}}
+        path = self.root/'g.json'
+        path.write_text(json.dumps(cfg))
+        gateway = Gateway.from_file(path)
+        ref = dict(mapping_id='power',object_ref={'object_id':'001','object_type':'grid'},measurement_id='P')
+        start, end = '2025-01-01T00:00:00+08:00', '2025-01-01T00:06:00+08:00'
+        queries = [dict(metric_ref=ref, source_id=key) for key in ('A','B','C')]
+        with patch.object(ObjectMetrics, '_validate_ref', return_value=self.mapping):
+            packet = gateway.align_object_metrics(queries, start, end, 180)
+            raw = gateway.query_object_series(ref,start,end,source_id='B')
+        self.assertIsNone(raw['data'])
+        self.assertEqual(packet['status'],'partial')
+        self.assertEqual(packet['data']['common_coverage']['complete_bin_indices'],[])
+        a,b,c = packet['data']['series']
+        self.assertEqual(a['bins'][0]['valid_points'],2)
+        self.assertEqual(b['source_status'],'unavailable')
+        self.assertEqual(b['gaps'][0]['reason'],'no_valid_samples')
+        self.assertEqual(c['gaps'][0]['reason'],'no_records')
+        self.assertEqual([(r['invalid_points'], r['missing_points']) for r in b['bins']],[(0,3),(3,0)])
+        self.assertEqual([(r['invalid_points'], r['missing_points']) for r in c['bins']],[(0,3),(0,3)])
+        self.assertTrue(all(r['mean'] is None and not r['complete'] for r in b['bins']+c['bins']))
+
     def test_wide_cross_year_boundary_zero_and_null(self):
         points=read_series(self.backend,self.mapping,'001','P','2024-12-31T23:59:00+08:00','2025-01-01T00:02:00+08:00','A')
         self.assertEqual([x['value']for x in points],[0,3,None]);self.assertFalse(points[-1]['valid'])
