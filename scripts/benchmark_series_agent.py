@@ -22,6 +22,7 @@ MODEL = "Qwen3-4B-Instruct-2507:Q8_0"
 SURFACE = {
     "discover_series_sources",
     "prepare_series_plan",
+    "prepare_monthly_comparison",
     "run_series_plan",
     "read_series_evidence",
 }
@@ -334,6 +335,47 @@ def setup(root, patch, case, seed):
     return build, calls, profiles, start.isoformat(), end.isoformat()
 
 
+def monthly_period_evidence(data, expected):
+    """Validate both months and every day-part against independent fixture arithmetic."""
+    change = data.get("daily_period_change", {})
+    if (
+        change.get("unit") != "MW"
+        or change.get("blockers")
+        or data.get("window")
+        != ["2026-07-01T00:00:00+08:00", "2026-08-01T00:00:00+08:00"]
+        or data["baseline"].get("window")
+        != ["2025-07-01T00:00:00+08:00", "2025-08-01T00:00:00+08:00"]
+    ):
+        return False
+    halves = [
+        item
+        for item in [change, *change.get("additional_periods", [])]
+        if item.get("period_hours") == 12
+    ]
+    if len(halves) != 1 or len(halves[0].get("periods", [])) != 2:
+        return False
+    periods = halves[0]["periods"]
+    if (
+        change.get("order") != "target_minus_baseline"
+        or change.get("timezone") != "+08:00"
+    ):
+        return False
+    for i, row in enumerate(periods):
+        old = expected[1] + (-10 if not i else 10)
+        new = expected[4] + (-20 if not i else 20)
+        if (
+            row.get("start_hour"),
+            row.get("end_hour"),
+            row.get("baseline_count"),
+            row.get("target_count"),
+            row.get("baseline_mean"),
+            row.get("target_mean"),
+            row.get("difference"),
+        ) != (12 * i, 12 * (i + 1), 372, 372, str(old), str(new), str(new - old)):
+            return False
+    return halves[0].get("largest_increase") == [periods[1]]
+
+
 def score(record, expected):
     answer = record["answer"] or {}
     trace = record["calls"]
@@ -444,6 +486,12 @@ def score(record, expected):
         if case == "Q01":
             support = support and any(balance(d, expected) for d in data)
         if case == "july":
+            comparison = [
+                d
+                for d in data
+                if d.get("baseline") and monthly_period_evidence(d, expected)
+            ]
+            data = data + [d["baseline"] for d in comparison]
             for year, index in [(2025, 0), (2026, 3)]:
                 window = [
                     f"{year}-07-01T00:00:00+08:00",
@@ -459,13 +507,16 @@ def score(record, expected):
                     if d.get("operation") == "energy"
                     for row in d.get("series", [])
                 )
-                support = support and any(
-                    verified(row, "MW")
-                    and row["valid"] == 744
-                    and len(row.get("groups", [])) == 62
-                    and all(g["count"] == 12 for g in row["groups"])
-                    for d in month
-                    for row in d.get("series", [])
+                support = support and (
+                    bool(comparison)
+                    or any(
+                        verified(row, "MW")
+                        and row["valid"] == 744
+                        and len(row.get("groups", [])) == 62
+                        and all(g["count"] == 12 for g in row["groups"])
+                        for d in month
+                        for row in d.get("series", [])
+                    )
                 )
                 if year == 2026:
                     support = support and any(balance(d, expected[5:8]) for d in month)

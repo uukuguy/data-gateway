@@ -33,6 +33,7 @@ from .series_analysis import (
     comparison_blockers,
     plan_windows,
 )
+from .series_months import MONTH_FORMULA, calculate_months, month_window
 from .series_store import SeriesStore
 from .slice_bindings import source_revision_reader
 from .source_errors import SourceError
@@ -123,6 +124,8 @@ def _failure(error):
     if not code.startswith("analysis_") or not identifier(code):
         code = "analysis_invalid_request"
     message = {
+        "analysis_invalid_month": "请使用 YYYY-MM 自然月，基准月必须早于目标月。",
+        "analysis_month_sampling": "主来源须为区间平均功率，上报来源须为独立的区间电量。",
         "analysis_incompatible_group": "group_seconds 必须是每个来源采样间隔 seconds 的整数倍。细粒度分组可单独选择支持该粒度的来源，不能拆分粗粒度观测。",
         "analysis_group_budget": "group_seconds 必须为正且不超过窗口长度，最多 2048 组。可缩短窗口或增大分组间隔。",
         "analysis_storage_unavailable": "存储暂不可用，请恢复后先检查原计划状态，勿自动重取。",
@@ -136,6 +139,10 @@ def _failure(error):
 
 def _action(ref, action):
     return {"tool": "run_series_plan", "arguments": {"plan_ref": ref, "action": action}}
+
+
+def _current_formula(plan):
+    return MONTH_FORMULA if "baseline_window" in plan else FORMULA
 
 
 def _summary(job, *, recovery=None):
@@ -154,18 +161,22 @@ def _summary(job, *, recovery=None):
         "plan_ref": job["ref"],
         "plan_sha256": job["digest"],
         "formula": plan["formula"],
-        "current_formula": FORMULA,
+        "current_formula": _current_formula(plan),
         "task": task,
         "expires_at": job["expires"],
         "reason": job["reason"],
     }
-    if plan["formula"] != FORMULA and plan["operation"] == "energy":
+    if plan["formula"] != _current_formula(plan) and plan["operation"] == "energy":
         data["formula_notice"] = (
             "历史公式先对区间换算系数舍入，可能产生微小差额。按新版核算请另建计划。"
         )
     if task["recovery"] == "advance" and state != "running":
         data["next_action"] = _action(job["ref"], "advance")
-    if state == "paused" and not job["reason"] and plan["formula"] == FORMULA:
+    if (
+        state == "paused"
+        and not job["reason"]
+        and plan["formula"] == _current_formula(plan)
+    ):
         data["remaining_shards"] = len(plan["shards"]) - job["completed"]
         data["guidance"] = (
             "计划尚未完成，分片证据仅供查证，不能替代完整统计。先核对计划窗口和剩余预算，再按 next_action 继续。"
@@ -270,6 +281,11 @@ class Analysis:
             "next_tool": "prepare_series_plan" if matches else None,
         }
 
+        if matches:
+            data["planning_options"] = {
+                "prepare_monthly_comparison": "两个月份的峰值、均值、电量与分时增量，需比对上报量时另选上报来源。",
+                "prepare_series_plan": "单一窗口的统计、核算与分组。",
+            }
         if not matches:
             data["guidance"] = (
                 "当前关键词未命中，不能推断无数据或无权限。空格分隔的词须全部匹配。若要判断可见目录是否缺少目标，请用空查询查完目录并引用相应页。"
@@ -380,7 +396,18 @@ class Analysis:
             args["cache_mode"] = mode
         return args
 
-    def prepare(self, ids, start, end, operation, group_seconds, mode):
+    def prepare(
+        self,
+        ids,
+        start,
+        end,
+        operation,
+        group_seconds,
+        mode,
+        *,
+        baseline=None,
+        period_hours=None,
+    ):
         if not 1 <= len(ids) <= 2 or len(set(ids)) != len(ids):
             raise ValueError("analysis_select_distinct_sources")
         bindings = self.bindings(ids)
@@ -391,15 +418,43 @@ class Analysis:
             raise ValueError("analysis_group_budget")
         shards, definitions = [], []
         expected = 0
+
+        def add_windows(key, left, right):
+            s = self.index[key]
+            validator = self.runtime().tools[s.tool].input_validator()
+            for window in plan_windows(s, left, right):
+                if not validator.is_valid(self.source_arguments(s, window, mode)):
+                    raise ValueError("analysis_input_contract_changed")
+                shards.append([key, window])
+
+        month_info = {}
+        if baseline:
+            primary = self.index[ids[0]]
+            if primary.sampling != "interval_mean" or (
+                len(ids) == 2 and self.index[ids[1]].sampling != "interval_total"
+            ):
+                raise ValueError("analysis_month_sampling")
+            if (
+                not 1 <= period_hours <= 24
+                or 24 % period_hours
+                or (period_hours * 3600) % primary.seconds
+            ):
+                raise ValueError("analysis_incompatible_group")
+            left, right = validate_window(*baseline)
+            if right > first:
+                raise ValueError("analysis_invalid_month")
+            add_windows(ids[0], *baseline)
+            expected = int((right - left).total_seconds()) // primary.seconds
+            month_info = dict(
+                baseline_window=baseline,
+                baseline_shards=len(shards),
+                period_hours=period_hours,
+            )
         for key in ids:
             s = self.index[key]
             if group % s.seconds:
                 raise ValueError("analysis_incompatible_group")
-            validator = self.runtime().tools[s.tool].input_validator()
-            for window in plan_windows(s, start, end):
-                if not validator.is_valid(self.source_arguments(s, window, mode)):
-                    raise ValueError("analysis_input_contract_changed")
-                shards.append([key, window])
+            add_windows(key, start, end)
             expected += seconds // s.seconds
             definitions.append(
                 {
@@ -418,7 +473,8 @@ class Analysis:
             "end": last.isoformat(),
             "group_seconds": group,
             "cache_mode": mode,
-            "formula": FORMULA,
+            "formula": MONTH_FORMULA if baseline else FORMULA,
+            **month_info,
         }
         blockers = comparison_blockers([self.index[key] for key in ids], operation)
         blocked = bool(blockers or any(d["missing"] for d in definitions))
@@ -434,6 +490,7 @@ class Analysis:
         return {
             **info,
             "definitions": definitions,
+            **month_info,
             "budget": {
                 "expected_points": expected,
                 "planned_reads": len(shards),
@@ -453,9 +510,11 @@ class Analysis:
             raise ValueError("analysis_authorization_changed")
         if plan["bindings"] != self.bindings(plan["ids"]):
             raise ValueError("analysis_binding_changed")
-        if plan["formula"] not in REPLAY_FORMULAS:
+        if plan["formula"] not in (
+            {MONTH_FORMULA} if "baseline_window" in plan else REPLAY_FORMULAS
+        ):
             raise ValueError("analysis_formula_unsupported")
-        if not historical and plan["formula"] != FORMULA:
+        if not historical and plan["formula"] != _current_formula(plan):
             raise ValueError("analysis_replan_required")
 
     async def read(self, job, seq):
@@ -666,7 +725,7 @@ class Analysis:
         owner = _owner(self.instance)
         job = self.store.load(ref, owner)
         plan = job["plan"]
-        historical = plan["formula"] != FORMULA
+        historical = plan["formula"] != _current_formula(plan)
         if action != "cancel":
             self.check(plan, historical=historical)
             if job["state"] == "running" and (historical or action == "status"):
@@ -734,17 +793,21 @@ class Analysis:
         pages = self.store.pages(ref, owner)
         if [[p["id"], p["window"]] for p in pages] != plan["shards"]:
             raise ValueError("analysis_checksum_failed")
-        groups = [[p for p in pages if p["id"] == key] for key in plan["ids"]]
-        data = await asyncio.to_thread(
-            calculate,
-            [self.index[key] for key in plan["ids"]],
-            plan["start"],
-            plan["end"],
-            plan["operation"],
-            plan["group_seconds"],
-            groups,
-            formula=plan["formula"],
-        )
+        definitions = [self.index[key] for key in plan["ids"]]
+        if "baseline_window" in plan:
+            data = await asyncio.to_thread(calculate_months, plan, definitions, pages)
+        else:
+            groups = [[p for p in pages if p["id"] == key] for key in plan["ids"]]
+            data = await asyncio.to_thread(
+                calculate,
+                definitions,
+                plan["start"],
+                plan["end"],
+                plan["operation"],
+                plan["group_seconds"],
+                groups,
+                formula=plan["formula"],
+            )
         self.check(plan, historical=historical)
         evidence = {
             "bindings": plan["bindings"],
@@ -776,9 +839,11 @@ class Analysis:
                 + ("本计划未计算跨源差额。" if len(plan["ids"]) == 1 else "")
             ),
         }
-        verified = all(
-            s["quality"]["status"] == "verified" for s in data["series"]
-        ) and not data.get("comparison", {}).get("blockers")
+        verified = (
+            all(s["quality"]["status"] == "verified" for s in data["series"])
+            and not data.get("comparison", {}).get("blockers")
+            and not data.get("daily_period_change", {}).get("blockers")
+        )
         return result(
             "ok" if verified else "partial",
             {**info, **data},
@@ -812,7 +877,7 @@ def register_series_tools(
         limit: int = 20,
         expected_catalog_revision: str | None = None,
     ) -> Result:
-        """按对象原码、统一标识、别名或指标发现当前授权的时序定义、来源、口径冲突与有效期。时间按请求时区左闭右开，北京时间用 +08:00，整月结束于下一月首日零点。空格分隔多个关键词时要求全部命中。无结果时缩短关键词或留空，不读源，声明不证明实际覆盖。翻页与预检传回 catalog_revision 作为 expected_catalog_revision，修订变化后从首页重新发现。"""
+        """按对象原码、统一标识、别名或指标发现当前授权的时序定义、来源、口径冲突与有效期。时间按请求时区左闭右开，北京时间用 +08:00，整月结束于下一月首日零点。检索多个指标请只传共同对象名，避免把计算要求当关键词。空格分隔多个关键词时要求全部命中。无结果时缩短关键词或留空，不读源，声明不证明实际覆盖。翻页与预检传回 catalog_revision 作为 expected_catalog_revision，修订变化后从首页重新发现。"""
         try:
             return as_result(
                 result(
@@ -834,6 +899,40 @@ def register_series_tools(
             return _failure(exc)
 
     @mcp.tool(annotations=annotations)
+    async def prepare_monthly_comparison(
+        power_series_id: str,
+        baseline_month: str,
+        target_month: str,
+        reported_series_id: str | None = None,
+        period_hours: int = 1,
+        expected_catalog_revision: str | None = None,
+    ) -> Result:
+        """比较两个自然月（含跨年）的负荷峰值、均值、折算电量和每日分时均值变化。必须先调用 discover_series_sources，query 仅传对象名即可同时获取功率和上报电量标识。禁止构造标识。月份用 YYYY-MM，北京时间。需上报量及折算减上报差额时传 reported_series_id，仅在目标月读上报。period_hours 传每个时段的小时数，如半日 12、每六小时 6，须整除 24。仅预检，按计划推进后返回 baseline 基准、目标月 series、comparison 及 daily_period_change。"""
+        try:
+            if (
+                expected_catalog_revision is not None
+                and engine.catalog_revision() != expected_catalog_revision
+            ):
+                raise ValueError("analysis_catalog_changed")
+            ids = [power_series_id]
+            if reported_series_id is not None:
+                ids.append(reported_series_id)
+            prepared = engine.prepare(
+                ids,
+                *month_window(target_month),
+                "energy",
+                None,
+                "use",
+                baseline=month_window(baseline_month),
+                period_hours=period_hours,
+            )
+            return as_result(result("ok", prepared))
+        except (OSError, sqlite3.Error):
+            return _failure(ValueError("analysis_storage_unavailable"))
+        except ValueError as exc:
+            return _failure(exc)
+
+    @mcp.tool(annotations=annotations)
     async def prepare_series_plan(
         series_ids: list[str],
         start_time: str,
@@ -844,7 +943,7 @@ def register_series_tools(
         expected_catalog_revision: str | None = None,
         execute_short: bool = False,
     ) -> Result:
-        """从 discover_series_sources 选一或两个不同定义。时间带时区且左闭右开。summary 比较均值，peak 比较峰值并返回首次峰值时间，energy 仅按已核准区间均值或区间电量折算 MWh。不同时间窗分别建计划。group_seconds 从窗口起点连续分组，必须对齐全部来源的采样间隔，省略时按整个窗口统计。每条时序同时返回 min、max、mean 和分组。默认只预检。显式 execute_short 仅在声明齐全、可比且不超过 8 片、4096 点时直接执行，否则返回计划。新窗口或重取请重新准备。"""
+        """从 discover_series_sources 选一或两个不同定义。时间带时区且左闭右开。summary 比较均值，peak 比较峰值并返回首次峰值时间，energy 仅按已核准区间均值或区间电量折算 MWh。双月对比使用 prepare_monthly_comparison。其余不同时间窗分别建计划。group_seconds 从窗口起点连续分组，必须对齐全部来源的采样间隔，省略时按整个窗口统计。每条时序同时返回 min、max、mean 和分组。默认只预检。显式 execute_short 仅在声明齐全、可比且不超过 8 片、4096 点时直接执行，否则返回计划。新窗口或重取请重新准备。"""
         try:
             if (
                 expected_catalog_revision is not None

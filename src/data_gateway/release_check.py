@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 MODULES = ('data_gateway.monitor_routes', 'data_gateway.monitor_store', 'data_gateway.runtime_monitor',
-           'data_gateway.series_analysis', 'data_gateway.series_store', 'data_gateway.series_tools',
+           'data_gateway.series_analysis', 'data_gateway.series_months', 'data_gateway.series_store', 'data_gateway.series_tools',
            'grid_database.binding_migration', 'data_gateway.task_contract', 'data_gateway.artifact_contract', 'data_gateway.file_artifacts',
            'data_gateway.data_maintenance', 'epri_national_dispatch_bus.exports', 'epri_national_dispatch_bus.hourly_mean',
            'epri_national_dispatch_bus.hourly_export_source',
@@ -88,7 +88,7 @@ async def check_series_runtime(root, parameters):
         "canonical_id": "grid", "metric": "load", "scope": "synthetic", "direction": "in",
         "revision": "fixture-v1", "approved": True, "evidence": "synthetic-release",
         "unit": "MW", "sampling": "interval_mean", "seconds": 900,
-        "valid_from": start, "valid_to": end,
+        "valid_from": "2024-06-01T00:00:00+08:00", "valid_to": "2024-08-01T00:00:00+08:00",
     }]}))
     env = {**parameters.env, "DATA_GATEWAY_SERIES_CATALOG": str(catalog)}
     async with asyncio.timeout(30):
@@ -106,6 +106,12 @@ async def check_series_runtime(root, parameters):
                 found = await invoke("discover_series_sources", query="grid")
                 if [row["id"] for row in found["data"]["candidates"]] != ["release"]:
                     raise RuntimeError("Installed series catalog did not resolve the synthetic grid")
+                monthly = await invoke("prepare_monthly_comparison", power_series_id="release",
+                                       baseline_month="2024-06", target_month="2024-07", period_hours=6,
+                                       expected_catalog_revision=found["data"]["catalog_revision"])
+                if (monthly["data"]["source_accessed"] or monthly["data"]["budget"]["expected_points"] != 61 * 96
+                        or monthly["data"]["formula"] != "gateway-months/1"):
+                    raise RuntimeError("Installed monthly preflight does not match the calendar")
                 packet = await invoke("prepare_series_plan", series_ids=["release"], start_time=start,
                                       end_time=end, operation="energy", execute_short=True,
                                       expected_catalog_revision=found["data"]["catalog_revision"])
