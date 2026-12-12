@@ -18,6 +18,21 @@ class QueryTests(unittest.TestCase):
         from epri_query.service import QueryService
         self.service=QueryService({'driver':'sqlite','data_path':str(self.path),'source_id':'synthetic','schemas':['main'],'allowed_tables':['main.stations','main.readings']})
 
+    def test_aggregate_requires_complete_numeric_declaration(self):
+        with sqlite3.connect(self.path) as db:
+            db.execute('CREATE TABLE type_check (A POINT, B INTERVAL, C DECIMAL(12,2), D DOUBLE PRECISION)')
+        from epri_query.service import QueryService
+        service = QueryService(dict(driver='sqlite', data_path=str(self.path), source_id='synthetic',
+                                    schemas=['main'], allowed_tables=['main.type_check']))
+        for op in ('sum', 'avg'):
+            for name in 'ABCD':
+                request = dict(table='main.type_check', aggregates=[dict(op=op, field='t.'+name, **{'as':'n'})])
+                with self.subTest(op=op, column=name):
+                    reply = service.prepare_data_query(request)
+                    self.assertEqual(reply['status'], 'error' if name in 'AB' else 'ok')
+                    if name in 'AB':
+                        self.assertIn('Numeric aggregation', reply['error']['message'])
+
     def test_terms_use_only_authorized_metadata_before_paging(self):
         search = self.service.search_data_catalog
         self.assertEqual(search(metadata_terms=['pass'])['data']['total'], 0)

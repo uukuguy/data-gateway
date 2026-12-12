@@ -5,6 +5,7 @@ import asyncio
 import json
 from pathlib import Path
 
+from grid_database.database.declared_types import numeric_type
 from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
 from scripts.capstone_sqlite_evidence import EvidenceRevision
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
@@ -63,8 +64,26 @@ async def discover(
     *,
     required_columns=None,
     metadata_terms=None,
+    numeric_field=None,
+    time_field=None,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
+    requirements = {
+        kind: fragment.strip().casefold()
+        for kind, fragment in (("numeric", numeric_field), ("time", time_field))
+        if isinstance(fragment, str)
+    }
+    if any(
+        value is not None
+        and (
+            not isinstance(value, str)
+            or not value.strip()
+            or len(value) > 128
+            or "\x00" in value
+        )
+        for value in (numeric_field, time_field)
+    ):
+        raise ValueError("Invalid field fragment")
     if (
         driver not in ("sqlite", "dameng")
         or not isinstance(query, str)
@@ -117,7 +136,7 @@ async def discover(
     fields = {"table"}
     if driver == "sqlite":
         fields.add("expected_source_revision")
-    search_args = dict(query=query, limit=2, refresh=True)
+    search_args = dict(query=query, limit=5 if requirements else 2, refresh=True)
     if metadata_terms:
         search_args["metadata_terms"] = metadata_terms
     if required_columns:
@@ -184,12 +203,74 @@ async def discover(
         return "table_not_found", None
     if (
         type(page["total"]) is not int
-        or page["total"] != 1
-        or len(tables) != 1
+        or not tables
+        or page["total"] != len(tables)
         or page["next_offset"] is not None
+        or len(tables) > (5 if requirements else 1)
     ):
+        return "candidate_set_incomplete" if requirements else "table_not_unique", None
+    candidates = []
+    seen = set()
+    for table in tables:
+        ref = table.get("table_ref")
+        if isinstance(ref, str) and ref.casefold() in seen:
+            return "duplicate_candidate", None
+        status, schema = await read_schema(
+            read, describe, table, query, required_columns, metadata_terms, driver
+        )
+        if schema is None:
+            return status, None
+        seen.add(schema["table_ref"].casefold())
+        if requirements:
+            status, bindings = match_fields(schema, requirements)
+            if status == "no_matching_fields":
+                continue
+            if status != "ok":
+                return status, None
+            schema = dict(
+                schema,
+                field_bindings=bindings,
+                candidates_checked=len(tables),
+                business_semantics_verified=False,
+            )
+        candidates.append(schema)
+    if reason := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
+        return reason, None
+    if not candidates:
+        return "no_matching_fields", None
+    if len(candidates) != 1:
         return "table_not_unique", None
-    table = tables[0]
+    return "ok", candidates[0]
+
+
+def match_fields(schema, requirements):
+    """Use explicit column-name fragments and declared types, never sample values."""
+    bindings = {}
+    for kind, fragment in requirements.items():
+        matches = []
+        for column in schema["columns"]:
+            if fragment not in column["name"].casefold():
+                continue
+            dtype = column.get("data_type")
+            if not isinstance(dtype, str) or not dtype.strip():
+                return "field_type_unavailable", None
+            if (
+                numeric_type(dtype)
+                if kind == "numeric"
+                else dtype.strip().upper() in {"DATE", "TIME", "DATETIME", "TIMESTAMP"}
+            ):
+                matches.append(column["name"])
+        if not matches:
+            return "no_matching_fields", None
+        if len(matches) > 1:
+            return "field_not_unique", None
+        bindings[kind] = matches[0]
+    return "ok", bindings
+
+
+async def read_schema(
+    read, describe, table, query, required_columns, metadata_terms, driver
+):
     ref = table.get("table_ref")
     if (
         not isinstance(ref, str)
@@ -225,8 +306,6 @@ async def discover(
             metadata_matches=table["metadata_matches"],
             business_semantics_verified=False,
         )
-    if reason := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
-        return reason, None
     return "ok", schema
 
 
@@ -237,6 +316,15 @@ def receipt(status, schema):
         business_data_verified=False,
         production_verified=False,
     )
+    guidance = {
+        "candidate_set_incomplete": "Narrow the search by table, column or metadata terms before comparing schemas.",
+        "table_not_unique": "Specify a narrower table reference or an additional field requirement.",
+        "field_not_unique": "Use a more specific numeric or time column name fragment.",
+        "field_type_unavailable": "Obtain the declared field type before choosing a table.",
+        "no_matching_fields": "Check field spelling and declared types. Do not assume text is numeric or temporal.",
+    }
+    if status in guidance:
+        report["next_action"] = guidance[status]
     if schema is not None:
         report.update(
             table_sha256=fingerprint(schema["table_ref"]),
@@ -244,6 +332,12 @@ def receipt(status, schema):
             columns=len(schema["columns"]),
             primary_key_columns=len(schema["primary_key"]),
         )
+        if "field_bindings" in schema:
+            report.update(
+                candidates_checked=schema["candidates_checked"],
+                matched_field_types=sorted(schema["field_bindings"]),
+                business_semantics_verified=False,
+            )
         if "metadata_matches" in schema:
             report.update(
                 match_sources=[hit["matched_on"] for hit in schema["metadata_matches"]],
@@ -271,6 +365,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "--term", action="append", help="Literal metadata keyword, repeat up to 5 times"
     )
+    parser.add_argument(
+        "--numeric-field",
+        help="Require a unique numeric column matching this name fragment",
+    )
+    parser.add_argument(
+        "--time-field", help="Require a unique time column matching this name fragment"
+    )
     args = parser.parse_args()
     try:
         result = receipt(
@@ -285,6 +386,8 @@ if __name__ == "__main__":
                     args.query,
                     required_columns=args.column,
                     metadata_terms=args.term,
+                    numeric_field=args.numeric_field,
+                    time_field=args.time_field,
                 )
             )
         )

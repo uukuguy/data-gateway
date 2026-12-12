@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import time
+from .declared_types import numeric_type
 from .join_review import composite_counts, composite_keys, join_review, observe_keys
 from .drivers import quote
 from ..errors import SourceError
@@ -182,7 +183,7 @@ class Exploration:
                 raise ValueError('Use a short aggregate alias')
             expr, dtype = ('*', '') if a['field'] == '*' and a['op'] == 'count' else field(a['field'], f'/request/aggregates/{aggregate_index}/field')
             if a['op'] in {'sum', 'avg'}:
-                if not any(k in dtype.upper() for k in ['INT', 'NUMBER', 'NUMERIC', 'DECIMAL', 'REAL', 'FLOAT', 'DOUBLE']):
+                if not numeric_type(dtype):
                     raise ValueError('Numeric aggregation requires a declared numeric field; no implicit text cast')
                 numeric = True
             if a['op'] in {'min', 'max', 'count_distinct'}:

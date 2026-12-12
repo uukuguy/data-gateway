@@ -173,7 +173,7 @@ def test_schema_refresh_over_capstone_http():
             if r["service_sha256"] == fingerprint("fixture-query")
         ]
 
-        async def probe(term="", columns=None, keywords=None):
+        async def probe(term="", columns=None, keywords=None, **requirements):
             return receipt(
                 *await discover(
                     client,
@@ -185,6 +185,7 @@ def test_schema_refresh_over_capstone_http():
                     term,
                     required_columns=columns,
                     metadata_terms=keywords,
+                    **requirements,
                 )
             )
 
@@ -205,7 +206,43 @@ def test_schema_refresh_over_capstone_http():
         new = await probe(columns=["ID", "extra"])
         assert new["columns"] == 2 and new["schema_sha256"] != old["schema_sha256"]
 
-    asyncio.run(run(evidence_check=verify, with_catalog=True))
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executescript("""
+                CREATE TABLE candidate_a(measure POINT, stamp TIMESTAMP);
+                CREATE TABLE candidate_b(measure DECIMAL(12,2), stamp TEXT);
+                CREATE TABLE candidate_c(measure REAL, stamp DATETIME);
+            """)
+        requirements = dict(numeric_field="meas", time_field="STAMP")
+        chosen = await probe("candidate", **requirements)
+        assert chosen["table_sha256"] == fingerprint("main.candidate_c")
+        assert chosen["candidates_checked"] == 3
+        assert chosen["matched_field_types"] == ["numeric", "time"]
+        assert "measure" not in json.dumps(chosen)
+        assert (await probe("candidate", numeric_field="meas"))[
+            "stop_reason"
+        ] == "table_not_unique"
+        assert (await probe("candidate", time_field="absent"))[
+            "stop_reason"
+        ] == "no_matching_fields"
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("ALTER TABLE candidate_c ADD COLUMN measure2 REAL")
+        assert (await probe("candidate", **requirements))[
+            "stop_reason"
+        ] == "field_not_unique"
+        with closing(sqlite3.connect(path)) as db, db:
+            for i in range(3):
+                db.execute(f"CREATE TABLE candidate_{i}(measure REAL, stamp TIMESTAMP)")
+        assert (await probe("candidate", **requirements))[
+            "stop_reason"
+        ] == "candidate_set_incomplete"
+
+    asyncio.run(
+        run(
+            evidence_check=verify,
+            with_catalog=True,
+            extra_query_tables=("main.candidate_*",),
+        )
+    )
 
 
 @pytest.mark.parametrize(

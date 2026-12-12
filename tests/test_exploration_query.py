@@ -8,6 +8,19 @@ class ExplorationTests(unittest.TestCase):
         test_database_backend.DatabaseBackendTests.setUp(self); self.e=Exploration(self.backend)
         with sqlite3.connect(self.path) as c:
             c.executescript("CREATE TABLE LINKS (ID TEXT, KIND TEXT); INSERT INTO LINKS VALUES ('001','a'),('001','b'),('002','a');")
+    def test_aggregate_requires_complete_numeric_declaration(self):
+        with sqlite3.connect(self.path) as db:
+            db.execute('CREATE TABLE type_check (A POINT, B INTERVAL, C DECIMAL(12,2), D DOUBLE PRECISION)')
+        for op in ('sum', 'avg'):
+            for name in 'ABCD':
+                request = dict(table='main.type_check', aggregates=[dict(op=op, field='t.'+name, **{'as':'n'})])
+                with self.subTest(op=op, column=name):
+                    if name in 'AB':
+                        with self.assertRaisesRegex(ValueError, 'Numeric aggregation'):
+                            self.e.prepare(request)
+                    else:
+                        self.assertFalse(self.e.prepare(request)['query_executed'])
+
     def test_prepare_and_bound_filter(self):
         q={'table':'OBJECTS','columns':['t.ID'],'filters':[{'field':'t.NOTE','op':'eq','value':"x' OR 1=1 --"}]}
         p=self.e.prepare(q)

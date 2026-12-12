@@ -490,6 +490,7 @@ async def run(
     evidence_check=None,
     shared_check=None,
     with_catalog=False,
+    extra_query_tables=(),
 ):
     from capstone_agent import data_gateway_mcp as adapter
     from epri_query.server import create_app
@@ -525,7 +526,7 @@ async def run(
                 data_path=str(path),
                 source_id="synthetic",
                 schemas=["main"],
-                allowed_tables=["main.SG_CON_PWRGRID_B"]
+                allowed_tables=["main.SG_CON_PWRGRID_B", *extra_query_tables]
                 if with_catalog
                 else ["main.stations"],
                 instance_id="fixture-query",
