@@ -54,6 +54,9 @@ class Exploration:
         limit = request.get('limit', 100)
         self.backend._page_limits(limit, 0)
         aliases, types, tables = {}, {}, []
+        # Dameng cache_identity identifies the connection, not the current schema.
+        # Recheck each authorized table once per compilation, including join targets.
+        schema_bindings = {}
 
         def add(name, alias, path):
             if not re.fullmatch('[a-z][a-z0-9_]{0,15}', alias) or alias in aliases:
@@ -65,19 +68,34 @@ class Exploration:
                 raise
             if not table.available:
                 raise SourceError('source_not_connected', 'Requested table is not connected')
-            desc = self.backend.describe_table(table.key)
+            if self.backend.driver.name == 'dameng':
+                if table.key not in schema_bindings:
+                    current = self.backend.describe_table(table.key, refresh=True)
+                    if not current['columns']:
+                        raise SourceError('schema_unavailable', 'No visible column definitions. Rediscover the table.',
+                                          path=path, executed=False)
+                    schema_bindings[table.key] = {
+                        'columns': current['columns'], 'primary_key': current['primary_key'],
+                        'physical': table.physical, 'kind': table.kind}
+                desc = schema_bindings[table.key]
+            else:
+                desc = self.backend.describe_table(table.key)
             aliases[alias] = table
             types[alias] = {c['name']: c['data_type'] for c in desc['columns']}
             tables.append({'alias': alias, 'table_ref': table.key, 'estimated_rows': table.row_count,
                            'row_count_is_exact': False, 'primary_key': desc['primary_key']})
             return table.physical + ' ' + quote(alias)
 
-        def field(ref):
-            if not isinstance(ref, str) or ref.count('.') != 1:
-                raise ValueError('Fields must use alias.field, base alias is t')
-            alias, name = ref.split('.')
-            if alias not in types or name not in types[alias]:
-                raise ValueError('Unknown discovered field')
+        def field(ref, path):
+            alias, sep, name = ref.partition('.') if isinstance(ref, str) else ('', '', '')
+            if not sep or alias not in aliases:
+                raise ArgumentRejection('Use a declared alias and field name. The base alias is t.',
+                    path=path, correctable=False, legal_value_source='request.table and preceding request.joins[].alias',
+                    next_action='review_aliases')
+            if name not in types[alias]:
+                raise ArgumentRejection('Field absent from the current table definition. Verify its meaning before preparing again.',
+                    path=path, correctable=False, legal_value_source='describe_data_table columns[].name',
+                    next_action={'tool':'describe_data_table', 'arguments':{'table':aliases[alias].key}})
             return quote(alias) + '.' + quote(name), types[alias][name]
 
         source = add(request.get('table'), 't', '/request/table')
@@ -87,22 +105,24 @@ class Exploration:
         for join_index, join in enumerate(joins):
             if set(join) != {'table', 'alias', 'left', 'right', 'kind'} or join['kind'] not in {'inner', 'left'}:
                 raise ValueError('Join requires table, alias, left, right, kind=inner|left')
-            left, left_type = field(join['left'])
+            left, left_type = field(join['left'], f'/request/joins/{join_index}/left')
             left = self.backend.driver.ordering(left, left_type)
             target = add(join['table'], join['alias'], f'/request/joins/{join_index}/table')
-            right, _ = field(join['right'])
+            right, _ = field(join['right'], f'/request/joins/{join_index}/right')
             if join['right'].split('.')[0] != join['alias']:
-                raise ValueError('Right key must belong to the new join table')
+                raise ArgumentRejection('Right key must belong to the new join table',
+                    path=f'/request/joins/{join_index}/right', correctable=False,
+                    legal_value_source=f'/request/joins/{join_index}/alias', next_action='review_aliases')
             source += ' ' + join['kind'].upper() + ' JOIN ' + target + ' ON ' + left + '=' + right
         parameters, conditions = [], []
         filters = request.get('filters', [])
         if not isinstance(filters, list) or len(filters) > 30:
             raise ValueError('At most 30 filters')
         membership_values = 0
-        for f in filters:
+        for filter_index, f in enumerate(filters):
             if set(f) != {'field', 'op', 'value'}:
                 raise ValueError('Filter requires field, op, value')
-            col, dtype = field(f['field'])
+            col, dtype = field(f['field'], f'/request/filters/{filter_index}/field')
             op, value = f['op'], f['value']
             if op == 'in':
                 if not isinstance(value, list) or not value or None in value:
@@ -140,16 +160,18 @@ class Exploration:
         if groups and not aggregates or aggregates and columns != groups:
             raise ArgumentRejection('Aggregate projections must exactly equal group_by; group_by requires aggregates. 本调用未执行。', path='/request/columns' if aggregates else '/request/group_by', value=columns if aggregates else groups, example=groups if aggregates else None, legal_value_source='describe_gateway_contract: execute_data_query request columns/group_by/aggregates', correctable=False)
         projections, names, numeric = [], [], False
-        for ref in columns:
-            expression, _ = field(ref)
+        projection_key = 'columns' if 'columns' in request else 'group_by' if aggregates else 'table'
+        for index, ref in enumerate(columns):
+            path = '/request/table' if projection_key == 'table' else f'/request/{projection_key}/{index}'
+            expression, _ = field(ref, path)
             projections.append(expression + ' AS ' + quote(ref)); names.append(ref)
-        for a in aggregates:
+        for aggregate_index, a in enumerate(aggregates):
             if set(a) != {'op', 'field', 'as'} or a['op'] not in {'count', 'count_distinct', 'min', 'max', 'sum', 'avg'}:
                 raise ValueError('Aggregate requires op=count|count_distinct|min|max|sum|avg, field, as')
             name = a['as']
             if not isinstance(name, str) or not re.fullmatch('[A-Za-z][A-Za-z0-9_]{0,31}', name):
                 raise ValueError('Use a short aggregate alias')
-            expr, dtype = ('*', '') if a['field'] == '*' and a['op'] == 'count' else field(a['field'])
+            expr, dtype = ('*', '') if a['field'] == '*' and a['op'] == 'count' else field(a['field'], f'/request/aggregates/{aggregate_index}/field')
             if a['op'] in {'sum', 'avg'}:
                 if not any(k in dtype.upper() for k in ['INT', 'NUMBER', 'NUMERIC', 'DECIMAL', 'REAL', 'FLOAT', 'DOUBLE']):
                     raise ValueError('Numeric aggregation requires a declared numeric field; no implicit text cast')
@@ -162,15 +184,19 @@ class Exploration:
             raise ValueError('Select nonempty unique output names')
         sql = 'SELECT '+','.join(projections)+' FROM '+source
         if conditions: sql += ' WHERE '+' AND '.join(conditions)
-        if groups: sql += ' GROUP BY '+','.join(field(x)[0] for x in groups)
+        if groups: sql += ' GROUP BY '+','.join(field(x, f'/request/group_by/{i}')[0] for i, x in enumerate(groups))
         # Ordering by all selected values is deterministic for distinct values, not a unique row identity.
         sql += ' ORDER BY '+','.join(str(i+1) for i in range(len(names)))
         identity = {'request':request, 'source':self.backend.source_id, 'revision':revision,
                     'service_instance':self.service_instance, 'data_environment':self.data_environment}
+        if schema_bindings:
+            identity['schema_bindings'] = schema_bindings
         ref = hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
         warnings = ['Output limit does not bound scanned rows; driver timeout remains active',
                     'No unit conversion or business aggregation validity is inferred',
                     'Ordering is not a unique identity; no stable pagination promise']
+        if schema_bindings:
+            warnings.append('Query reference checks column definitions and primary keys. It does not pin data or view contents.')
         if joins: warnings.append('Joins may multiply rows; validate key cardinality before aggregation')
         if numeric: warnings.append('Engine arithmetic may round decimals; retain original source values for exact calculations')
         plan={'query_ref':ref, 'tables':tables, 'outputs':names, 'limit':limit,

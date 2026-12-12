@@ -94,9 +94,9 @@ class DatabaseBackend:
                  'row_count_is_exact': False} for t in selected[offset:offset+limit]]
         return {'tables': data, 'total': len(selected), 'next_offset': offset+limit if offset+limit < len(selected) else None}
 
-    def describe_table(self, table):
+    def describe_table(self, table, *, refresh=False):
         source = self._table(table)
-        if source.key not in self._descriptions:
+        if refresh or source.key not in self._descriptions:
             self._descriptions[source.key] = self.driver.describe(source)
         return {'schema': source.schema, 'table': source.name, 'table_ref': source.key,
                 'category': source.category, 'readable': source.available, **self._descriptions[source.key]}

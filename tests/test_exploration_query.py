@@ -153,3 +153,28 @@ class ExplorationTests(unittest.TestCase):
             self.assertEqual(caught.exception.scope['path'],path)
             self.assertEqual(caught.exception.scope['next_action']['tool'],'describe_data_table')
             self.assertFalse(caught.exception.scope['executed'])
+
+    def test_connection_identity_alone_cannot_pin_a_changing_table(self):
+        from unittest.mock import patch
+        driver = self.backend.driver
+        request = {'table': 'LINKS', 'columns': ['t.ID']}
+        with patch.object(driver, 'name', 'dameng'), patch.object(
+            driver, 'cache_identity', return_value={'server': 'fixed'}
+        ), patch.object(driver, 'query_plan', None):
+            plan = self.e.prepare(request)
+            with sqlite3.connect(self.path) as db:
+                db.executescript('DROP TABLE LINKS; CREATE TABLE LINKS (ID TEXT PRIMARY KEY, KIND TEXT);')
+            with self.assertRaisesRegex(ValueError, 'prepare again'):
+                self.e.query(request, plan['query_ref'])
+            fresh = self.e.prepare(request)
+            self.assertNotEqual(plan['query_ref'], fresh['query_ref'])
+            self.assertEqual(self.e.query(request, fresh['query_ref'])['rows'], [])
+
+    def test_missing_join_field_recovers_from_the_join_target_only(self):
+        from data_gateway.contracts import ArgumentRejection
+        request = {'table': 'OBJECTS', 'joins': [
+            {'table': 'LINKS', 'alias': 'l', 'left': 't.ID', 'right': 'l.MISSING', 'kind': 'left'}]}
+        with self.assertRaises(ArgumentRejection) as rejected:
+            self.e.prepare(request)
+        self.assertEqual(rejected.exception.scope['path'], '/request/joins/0/right')
+        self.assertEqual(rejected.exception.scope['next_action']['arguments'], {'table': 'main.LINKS'})

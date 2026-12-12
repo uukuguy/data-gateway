@@ -220,3 +220,174 @@ class RevisionTests(unittest.TestCase):
                     data = self.service.describe_service()["data"]
                     self.assertEqual(data["source_revision_mode"], expected)
                     self.assertNotIn("source_revision", data)
+
+    def test_stable_connection_cannot_reuse_plan_after_projection_change(self):
+        driver = self.service.backend.driver
+        request = {"table": "main.readings"}
+        with (
+            patch.object(driver, "name", "dameng"),
+            patch.object(driver, "cache_identity", return_value={"server": "fixed"}),
+            patch.object(driver, "query_plan", None),
+        ):
+            first = self.service.prepare_data_query(request)["data"]
+            self.assertEqual(first["outputs"], ["t.ID", "t.VALUE"])
+            self.writer.execute("ALTER TABLE readings ADD COLUMN EXTRA TEXT")
+            stale = self.service.execute_data_query(request, first["query_ref"])
+            self.assertEqual(stale["data"], {})
+            self.assertEqual(stale["error"]["scope"]["next_action"], "prepare_again")
+            self.assertIs(stale["error"]["scope"]["executed"], False)
+            fresh = self.service.prepare_data_query(request)["data"]
+            self.assertEqual(fresh["outputs"], ["t.ID", "t.VALUE", "t.EXTRA"])
+            self.assertNotIn("source_revision", fresh)
+            self.assertNotEqual(first["query_ref"], fresh["query_ref"])
+            self.assertEqual(
+                self.service.execute_data_query(request, fresh["query_ref"])["status"],
+                "ok",
+            )
+
+    def test_joined_table_type_change_invalidates_same_named_output(self):
+        self.writer.execute("CREATE TABLE details(ID INTEGER, LABEL TEXT)")
+        config = self.service.settings.model_dump()
+        service = QueryService({**config, "allowed_tables": ["main.*"]})
+        driver = service.backend.driver
+        request = dict(
+            table="main.readings",
+            columns=["t.ID", "d.LABEL"],
+            joins=[
+                dict(
+                    table="main.details",
+                    alias="d",
+                    left="t.ID",
+                    right="d.ID",
+                    kind="left",
+                )
+            ],
+        )
+        with (
+            patch.object(driver, "name", "dameng"),
+            patch.object(driver, "cache_identity", return_value={"server": "fixed"}),
+            patch.object(driver, "query_plan", None),
+        ):
+            first = service.prepare_data_query(request)["data"]
+            self.writer.executescript(
+                "DROP TABLE details; CREATE TABLE details(ID INTEGER, LABEL INTEGER);"
+            )
+            stale = service.execute_data_query(request, first["query_ref"])
+            self.assertEqual(stale["status"], "error")
+            self.assertEqual(stale["error"]["scope"]["path"], "/expected_query_ref")
+            fresh = service.prepare_data_query(request)["data"]
+            self.assertEqual(first["outputs"], fresh["outputs"])
+            self.assertNotEqual(first["query_ref"], fresh["query_ref"])
+
+    def test_missing_field_identifies_request_location_without_guessing(self):
+        for changes, path in (
+            (dict(columns=["t.ID", "t.OLD"]), "columns/1"),
+            (
+                dict(filters=[dict(field="t.OLD", op="eq", value="private")]),
+                "filters/0/field",
+            ),
+            (
+                dict(aggregates=[{"op": "max", "field": "t.OLD", "as": "n"}]),
+                "aggregates/0/field",
+            ),
+            (
+                dict(
+                    group_by=["t.OLD"],
+                    aggregates=[{"op": "count", "field": "*", "as": "n"}],
+                ),
+                "group_by/0",
+            ),
+            (
+                dict(
+                    joins=[
+                        dict(
+                            table="main.readings",
+                            alias="d",
+                            left="t.ID",
+                            right="d.OLD",
+                            kind="left",
+                        )
+                    ]
+                ),
+                "joins/0/right",
+            ),
+        ):
+            with self.subTest(path=path):
+                packet = self.service.execute_data_query(
+                    dict(table="main.readings", **changes)
+                )
+                scope = packet["error"]["scope"]
+                self.assertEqual(scope["path"], "/request/" + path)
+                self.assertFalse(scope["executed"])
+                self.assertNotIn("private", str(scope))
+                self.assertNotIn("suggestion", scope)
+                action = scope["next_action"]
+                self.assertEqual(action["tool"], "describe_data_table")
+                self.assertEqual(action["arguments"], {"table": "main.readings"})
+
+    def test_unknown_alias_does_not_guess_table(self):
+        packet = self.service.prepare_data_query(
+            dict(table="main.readings", columns=["other.ID"])
+        )
+        scope = packet["error"]["scope"]
+        self.assertEqual(scope["path"], "/request/columns/0")
+        self.assertEqual(scope["next_action"], "review_aliases")
+
+
+class DamengSchemaTests(unittest.TestCase):
+    def test_changed_precision_and_missing_metadata_stop_before_data_sql(self):
+        service = QueryService(
+            dict(
+                driver="dameng",
+                source_id="synthetic",
+                credentials_file="unused",
+                schemas=["DEMO"],
+                allowed_tables=["DEMO.READINGS"],
+            )
+        )
+        driver = service.backend.driver
+        request = dict(table="DEMO.READINGS", columns=["t.AMOUNT"])
+        column = dict(
+            COLUMN_NAME="AMOUNT",
+            DATA_TYPE="NUMBER",
+            DATA_PRECISION=12,
+            DATA_SCALE=2,
+            NULLABLE="Y",
+        )
+        metadata = [column]
+        queries = []
+
+        def read(sql, params, max_rows):
+            if "FROM ALL_TABLES" in sql:
+                return [dict(OWNER="DEMO", TABLE_NAME="READINGS", NUM_ROWS=100)]
+            if "FROM ALL_VIEWS" in sql or "FROM ALL_CONSTRAINTS" in sql:
+                return []
+            if "FROM ALL_TAB_COLUMNS" in sql:
+                self.assertEqual(params, ["DEMO", "READINGS"])
+                return metadata
+            queries.append(sql)
+            return []
+
+        with (
+            patch.object(
+                driver,
+                "_load_credentials",
+                return_value=dict(server="fixture", port=1234, user="reader"),
+            ),
+            patch.object(driver, "session") as session,
+        ):
+            session.return_value.__enter__.return_value.read.side_effect = read
+            first = service.prepare_data_query(request)["data"]
+            column["DATA_SCALE"] = 4
+            denied = service.execute_data_query(request, first["query_ref"])
+            self.assertEqual(denied["error"]["scope"]["path"], "/expected_query_ref")
+            metadata.clear()
+            unavailable = service.prepare_data_query(
+                dict(
+                    table="DEMO.READINGS",
+                    aggregates=[{"op": "count", "field": "*", "as": "n"}],
+                )
+            )
+            self.assertEqual(unavailable["error"]["reason"], "schema_unavailable")
+            self.assertIs(unavailable["error"]["scope"]["executed"], False)
+            self.assertEqual(queries, [])
