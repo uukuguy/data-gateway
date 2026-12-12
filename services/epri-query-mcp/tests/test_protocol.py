@@ -29,6 +29,14 @@ class ProtocolTests(unittest.TestCase):
                 request_schema=next(t.inputSchema for t in definitions if t.name=='prepare_data_query')
                 self.assertTrue(request_schema.get('$defs'), 'Query schema must describe nested fields, not an opaque object')
                 for tool in definitions:
+                    props = tool.inputSchema['properties']
+                    if tool.name == 'describe_service':
+                        self.assertNotIn('expected_data_environment', props)
+                    else:
+                        guard = props['expected_data_environment']
+                        self.assertIn('live_production', str(guard))
+                        self.assertNotIn('unknown', str(guard.get('anyOf', [])))
+                        self.assertNotIn('expected_data_environment', tool.inputSchema.get('required', []))
                     self.assertIsNotNone(tool.outputSchema)
                     self.assertTrue(tool.annotations.readOnlyHint)
                     Draft202012Validator.check_schema(tool.inputSchema)

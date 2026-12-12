@@ -222,6 +222,8 @@ async def _evaluate(
 
     async def call(provider, native, reject=None, **args):
         evidence.check()
+        if native != "describe_service":
+            args["expected_data_environment"] = "historical_copy"
         tool = provider + "__" + native
         (key,) = [k for k, v in catalog["tools"].items() if v["name"] == tool]
         call_id = uuid4().hex

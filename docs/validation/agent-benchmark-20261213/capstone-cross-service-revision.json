@@ -1,6 +1,7 @@
 {
   "scope": "isolated_synthetic_sqlite_wal",
   "model_called": false,
+  "environment_rejections_before_access": 3,
   "distinct_service_instances": 2,
   "matching_directory_queries": 3,
   "independent_read_verified": true,

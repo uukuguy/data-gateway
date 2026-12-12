@@ -28,6 +28,14 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(len(definitions),11)
                 self.assertNotIn('execute_data_query',{t.name for t in definitions})
                 for tool in definitions:
+                    props = tool.inputSchema['properties']
+                    if tool.name == 'describe_service':
+                        self.assertNotIn('expected_data_environment', props)
+                    else:
+                        guard = props['expected_data_environment']
+                        self.assertIn('live_production', str(guard))
+                        self.assertNotIn('unknown', str(guard.get('anyOf', [])))
+                        self.assertNotIn('expected_data_environment', tool.inputSchema.get('required', []))
                     self.assertIsNotNone(tool.outputSchema)
                     self.assertTrue(tool.annotations.readOnlyHint)
                     Draft202012Validator.check_schema(tool.inputSchema)

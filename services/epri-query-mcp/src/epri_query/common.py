@@ -5,11 +5,17 @@ import json
 import logging
 import threading
 import time
-from typing import Literal
+from typing import Annotated, Literal
 from typing_extensions import TypedDict
-from .config import DataEnvironment, create_backend
+from pydantic import Field
+from .config import DataEnvironment, KnownEnvironment, create_backend
 from .errors import SourceError, ArgumentRejection
 from .execution_budget import request_budget, checkpoint
+
+ExpectedEnvironment = Annotated[KnownEnvironment | None, Field(
+    description='Require this declared source environment before reading. A mismatch or undeclared environment stops the call. Omit for unconstrained reads.'
+)]
+
 
 class Provenance(TypedDict):
     source_instance: str
@@ -33,8 +39,15 @@ def operation(function):
         data, error = {}, None
         # Serialized per service process: avoid races in the driver metadata caches.
         # Queueing is bounded and does not leave an abandoned database thread.
-        acquired = self.lock.acquire(timeout=self.settings.request_timeout_seconds)
+        acquired = False
         try:
+            expected = kwargs.pop('expected_data_environment', None)
+            actual = self.settings.data_environment
+            if expected is not None and (actual == 'unknown' or expected != actual):
+                reason = 'data_environment_unknown' if actual == 'unknown' else 'data_environment_mismatch'
+                raise SourceError(reason, 'Required data environment unavailable; rediscover a matching source',
+                                  executed=False, source_accessed=False, actual=actual)
+            acquired = self.lock.acquire(timeout=self.settings.request_timeout_seconds)
             if not acquired:
                 raise SourceError('service_busy', 'Request queue budget exhausted; retry later', executed=False)
             remaining = self.settings.request_timeout_seconds - (time.monotonic()-started)

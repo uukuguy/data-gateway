@@ -19,6 +19,33 @@ class CatalogTests(unittest.TestCase):
         self.service=CatalogService({'driver':'sqlite','data_path':str(path),'source_id':'synthetic','schemas':['main'],'catalog_schema':'main','allowed_tables':['main.*']})
         self.ref={'source_instance':'synthetic','object_type':'grid','object_id':'0101990101'}
 
+    def test_environment_guard_runs_before_any_database_access(self):
+        from unittest.mock import patch
+        driver = self.service.backend.driver
+        with patch.object(driver, 'session') as opened, patch.object(driver, 'cache_identity') as observed:
+            for name in self.service.tools:
+                if name == 'describe_service':
+                    continue
+                with self.subTest(tool=name):
+                    result = getattr(self.service, name)(expected_data_environment='live_production')
+                    self.assertEqual(result['status'], 'error')
+                    self.assertEqual(result['data'], {})
+                    self.assertEqual(result['error']['reason'], 'data_environment_unknown')
+                    self.assertIs(result['error']['scope']['executed'], False)
+                    self.assertIs(result['error']['scope']['source_accessed'], False)
+            opened.assert_not_called()
+            observed.assert_not_called()
+
+    def test_environment_guard_matching_and_mismatched_copy(self):
+        service = type(self.service)({**self.service.settings.model_dump(), 'data_environment':'historical_copy'})
+        result = service.search_data_catalog(expected_data_environment='live_production')
+        self.assertEqual(result['error']['reason'], 'data_environment_mismatch')
+        self.assertEqual(result['provenance']['data_environment'], 'historical_copy')
+        self.assertEqual(result['data'], {})
+        matched = service.search_data_catalog(expected_data_environment='historical_copy')
+        self.assertEqual(matched['status'], 'ok')
+        self.assertEqual(matched['data'], service.search_data_catalog()['data'])
+
     def test_source_environment_requires_explicit_configuration(self):
         from epri_catalog.service import CatalogService
         config = self.service.settings.model_dump()

@@ -18,6 +18,33 @@ class QueryTests(unittest.TestCase):
         from epri_query.service import QueryService
         self.service=QueryService({'driver':'sqlite','data_path':str(self.path),'source_id':'synthetic','schemas':['main'],'allowed_tables':['main.stations','main.readings']})
 
+    def test_environment_guard_runs_before_any_database_access(self):
+        from unittest.mock import patch
+        driver = self.service.backend.driver
+        with patch.object(driver, 'session') as opened, patch.object(driver, 'cache_identity') as observed:
+            for name in self.service.tools:
+                if name == 'describe_service':
+                    continue
+                with self.subTest(tool=name):
+                    result = getattr(self.service, name)(expected_data_environment='live_production')
+                    self.assertEqual(result['status'], 'error')
+                    self.assertEqual(result['data'], {})
+                    self.assertEqual(result['error']['reason'], 'data_environment_unknown')
+                    self.assertIs(result['error']['scope']['executed'], False)
+                    self.assertIs(result['error']['scope']['source_accessed'], False)
+            opened.assert_not_called()
+            observed.assert_not_called()
+
+    def test_environment_guard_matching_and_mismatched_copy(self):
+        service = type(self.service)({**self.service.settings.model_dump(), 'data_environment':'historical_copy'})
+        result = service.search_data_catalog(expected_data_environment='live_production')
+        self.assertEqual(result['error']['reason'], 'data_environment_mismatch')
+        self.assertEqual(result['provenance']['data_environment'], 'historical_copy')
+        self.assertEqual(result['data'], {})
+        matched = service.search_data_catalog(expected_data_environment='historical_copy')
+        self.assertEqual(matched['status'], 'ok')
+        self.assertEqual(matched['data'], service.search_data_catalog()['data'])
+
     def test_source_environment_requires_explicit_configuration(self):
         from epri_query.service import QueryService
         config = self.service.settings.model_dump()

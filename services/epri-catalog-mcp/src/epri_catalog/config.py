@@ -5,7 +5,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .database.backend import DatabaseBackend
 from .database.drivers import SQLiteDriver, DamengDriver
 
-DataEnvironment = Literal['live_production', 'historical_copy', 'historical', 'synthetic', 'recorded_sample', 'unknown']
+KnownEnvironment = Literal['live_production', 'historical_copy', 'historical', 'synthetic', 'recorded_sample']
+DataEnvironment = Literal[KnownEnvironment, 'unknown']
 
 
 class Settings(BaseModel):

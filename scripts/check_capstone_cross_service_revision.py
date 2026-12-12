@@ -16,12 +16,30 @@ async def verify(client, path):
     catalog = await client.prepare()
     keys = {tool["name"]: key for key, tool in catalog["tools"].items()}
     executions = 0
+    # Deliberately wrong environment before the fixture table even exists.
+    for name, args in (
+        (FIND, dict(object_type="grid", object_id="g1")),
+        (PREPARE, dict(request=dict(table="main.SG_CON_PWRGRID_B", columns=["t.ID"]))),
+        (EXECUTE, dict(request=dict(table="main.SG_CON_PWRGRID_B", columns=["t.ID"]))),
+    ):
+        reply = await client.call(
+            keys[name], dict(args, expected_data_environment="live_production"), catalog
+        )
+        assert not reply.get("isError")
+        packet = reply["structuredContent"]
+        assert packet["status"] == "error" and packet["data"] == {}
+        assert packet["error"]["reason"] == "data_environment_mismatch"
+        assert packet["error"]["scope"]["executed"] is False
+        assert packet["error"]["scope"]["source_accessed"] is False
+        assert packet["provenance"]["data_environment"] == "synthetic"
 
     async def call(pin, name, **arguments):
         nonlocal executions
         if name == EXECUTE:
             executions += 1
-        reply = await client.call(keys[name], arguments, catalog)
+        reply = await client.call(
+            keys[name], dict(arguments, expected_data_environment="synthetic"), catalog
+        )
         assert not reply.get("isError")
         packet = reply["structuredContent"]
         check_origin(
@@ -112,6 +130,7 @@ async def verify(client, path):
     return dict(
         scope="isolated_synthetic_sqlite_wal",
         model_called=False,
+        environment_rejections_before_access=3,
         distinct_service_instances=2,
         matching_directory_queries=executions,
         independent_read_verified=True,
