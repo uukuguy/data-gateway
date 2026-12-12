@@ -10,11 +10,11 @@ class Operations:
         with captured_backends(self) as held:
             failure=call_binding_failure(held)
             if failure is not None:return failure
-            if held.database is None or self.cache.path is None:
-                return result('unavailable',gaps=[gap('coverage_index_not_configured','Persistent cache_path is required')])
             from grid_database.domain.coverage_index import CoverageIndex, check_source_revision, source_revision
+            index = CoverageIndex.for_cache(self.cache) if held.database is not None else None
+            if index is None:
+                return result('unavailable',gaps=[gap('coverage_index_not_configured','Persistent cache_path is required')])
             from grid_database.database.source_access import DatabaseSourceAccess
-            index = CoverageIndex(self.cache.path.with_name(self.cache.path.stem+'.coverage.sqlite'))
             def read_page():
                 revision = source_revision(self)
                 page = index.list(revision, metric=metric_ref, limit=limit, offset=offset,

@@ -2,8 +2,8 @@
   "scope": "isolated_synthetic_http",
   "model_called": false,
   "client_sessions": 2,
-  "calls": 21,
-  "distinct_observations": 8,
+  "calls": 30,
+  "distinct_observations": 11,
   "first_page_replacement_detected": true,
   "stale_continuation_rejected": true,
   "bypass_kept_cached_identity": true,
@@ -12,5 +12,7 @@
   "original_receipts_preserved": true,
   "publication_flags_verified": true,
   "delayed_overwrite_prevented": true,
-  "unaffected_second_window_written": true
+  "unaffected_second_window_written": true,
+  "index_failure_reconciled": true,
+  "index_available_after_cache_fallback": true
 }

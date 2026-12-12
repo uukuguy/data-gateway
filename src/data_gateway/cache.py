@@ -18,6 +18,8 @@ LOG = logging.getLogger('data_gateway')
 class ResultCache:
     def __init__(self, path=None):
         self.path = Path(path) if path is not None else None
+        # Companion stores keep their configured location after a memory fallback.
+        self.configured_path = self.path
         self.entries = OrderedDict()
         self.operation_locks = weakref.WeakValueDictionary()
         self.bytes = 0

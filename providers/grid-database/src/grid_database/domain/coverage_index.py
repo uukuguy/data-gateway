@@ -60,6 +60,11 @@ def assess_window(response):
 class CoverageIndex:
     def __init__(self,path):self.path=path
 
+    @classmethod
+    def for_cache(cls, cache):
+        path = cache.configured_path
+        return cls(path.with_name(path.stem + '.coverage.sqlite')) if path is not None else None
+
     def _connect(self):
         self.path.parent.mkdir(parents=True,exist_ok=True)
         db=sqlite3.connect(self.path,timeout=5)

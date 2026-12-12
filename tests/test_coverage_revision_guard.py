@@ -579,3 +579,96 @@ def test_delayed_observations_keep_original_age_and_cannot_displace_newer_cache(
         assert cache._read("one", 2, 1000) is None
         assert not cache._store("one", "expired", 300, 2, 1000, observed_at=120)
         assert cache._read("two", 2, 1000) == ("unchanged", 280, 300)
+
+
+@pytest.mark.parametrize(
+    "fail_cache,fail_index", [(True, False), (False, True), (True, True)]
+)
+def test_independent_publication_failures(source, fail_cache, fail_index):
+    gateway, ref, _, index = source
+    original = report(gateway, ref)["data"]["items"]
+    cache_path = gateway.cache.path
+    failures = []
+    if fail_cache:
+        failures.append((cache_path, "results"))
+    if fail_index:
+        failures.append((index.path, "coverage"))
+    for path, table in failures:
+        with closing(sqlite3.connect(path)) as db:
+            db.execute(f"""CREATE TRIGGER reject_write BEFORE INSERT ON {table}
+                        BEGIN SELECT RAISE(ABORT, 'test failure'); END""")
+
+    packet = report(gateway, ref, MID, "refresh")
+    assert packet["status"] == "ok"
+    data = packet["data"]
+    fresh = data["items"][0]
+    assert fresh["observation_ref"] != original[0]["observation_ref"]
+    assert data["cache_storage"] == ("memory" if fail_cache else "sqlite")
+    assert fresh["cache_written"]
+    cached = report(gateway, ref, MID)["data"]["items"][0]
+    assert cached["cache_hit"] and cached["observation_ref"] == fresh["observation_ref"]
+    page = gateway.list_metric_coverage_index(metric_ref=ref)
+    assert page["status"] == "ok"
+    assert fresh["index_written"] is (not fail_index)
+    expected = original[0] if fail_index else fresh
+    assert [e["observation_ref"] for e in page["data"]["entries"]] == [
+        expected["observation_ref"],
+        original[1]["observation_ref"],
+    ]
+
+    for path, _ in failures:
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("DROP TRIGGER reject_write")
+    recovered = report(gateway, ref, MID, "refresh")["data"]["items"][0]
+    assert recovered["index_written"] and recovered["cache_written"]
+    page = gateway.list_metric_coverage_index(metric_ref=ref)["data"]
+    assert page["entries"][0]["observation_ref"] == recovered["observation_ref"]
+
+
+def test_reopened_gateway_reconciles_old_disk_cache_with_independent_index(
+    source, tmp_path
+):
+    gateway, ref, _, _ = source
+    original = report(gateway, ref, MID)["data"]["items"][0]
+    with closing(sqlite3.connect(gateway.cache.path)) as db:
+        db.execute("""CREATE TRIGGER reject_write BEFORE INSERT ON results
+                    BEGIN SELECT RAISE(ABORT, 'test failure'); END""")
+        fresh = report(gateway, ref, MID, "refresh")["data"]["items"][0]
+        assert fresh["index_written"] and gateway.cache.storage == "memory"
+        db.execute("DROP TRIGGER reject_write")
+
+    reopened = Gateway.from_file(tmp_path / "gateway.json")
+    hit = report(reopened, ref, MID)["data"]["items"][0]
+    assert hit["cache_hit"] and hit["observation_ref"] == original["observation_ref"]
+    page = reopened.list_metric_coverage_index(metric_ref=ref)["data"]
+    assert (
+        page["entries"][0]["observation_ref"]
+        == fresh["observation_ref"]
+        != hit["observation_ref"]
+    )
+    repaired = report(reopened, ref, MID, "refresh")["data"]["items"][0]
+    assert repaired["cache_written"] and repaired["index_written"]
+    next_reader = Gateway.from_file(tmp_path / "gateway.json")
+    hit = report(next_reader, ref, MID)["data"]["items"][0]
+    page = next_reader.list_metric_coverage_index(metric_ref=ref)["data"]
+    assert hit["cache_hit"]
+    assert (
+        hit["observation_ref"]
+        == page["entries"][0]["observation_ref"]
+        == repaired["observation_ref"]
+    )
+
+
+def test_unconfigured_memory_cache_does_not_create_index(source, tmp_path):
+    _, ref, _, _ = source
+    config = tmp_path / "gateway.json"
+    settings = json.loads(config.read_text())
+    settings["limits"]["cache_path"] = None
+    config.write_text(json.dumps(settings))
+    gateway = Gateway.from_file(config)
+    item = report(gateway, ref, MID)["data"]["items"][0]
+    assert item["cache_written"] and not item["index_written"]
+    page = gateway.list_metric_coverage_index(metric_ref=ref)
+    assert page["status"] == "unavailable"
+    assert page["gaps"][0]["reason"] == "coverage_index_not_configured"
+    assert not list(tmp_path.glob("*.coverage.sqlite"))

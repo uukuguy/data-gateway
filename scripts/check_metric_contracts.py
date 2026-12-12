@@ -190,6 +190,7 @@ def verify_sections(name, entry, sections):
             publication = short["usage"]["publication"]
             assert publication in constraints and publication in full["description"]
             assert "cache_written" in publication and "index_written" in publication
+            assert "cache_storage" in publication and "memory" in publication and "独立读写" in publication
             recovery = rules["incomplete_windows"]
             assert "query_index" in recovery["scope"]
             assert "list_object_metrics" in recovery["rediscover_metric"]

@@ -104,14 +104,15 @@ class CoverageReport:
                     if cache_mode == 'use':
                         reusable[key] = saved, observed
 
+        coverage_index = CoverageIndex.for_cache(cache)
         for key, item, observed, saved in pending:
             if cache_mode != 'bypass':
                 with cache.lock:
                     item['cache_written'] = cache._store(
                         key, saved, 300, 1000, 50_000_000, observed_at=observed)
-            if cache.path is not None:
+            if coverage_index is not None:
                 try:
-                    item['index_written'] = CoverageIndex(cache.path.with_name(cache.path.stem+'.coverage.sqlite')).put(
+                    item['index_written'] = coverage_index.put(
                         revision, item['metric_ref'], item['start_time'], item['end_time'], item['result'],
                         observed_at=observed, observation_ref=item['observation_ref'])
                 except (OSError, sqlite3.Error):

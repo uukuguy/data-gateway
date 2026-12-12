@@ -130,7 +130,9 @@ async def exercise(a, b, gateway):
     writer, peer = await bind(b)
     assert ref == peer
 
-    async def report(call, mode, end=MID, *, delayed=False):
+    async def report(
+        call, mode, end=MID, *, delayed=False, index_failed=False, storage="sqlite"
+    ):
         data = await call(
             REPORT,
             queries=[dict(metric_ref=ref)],
@@ -141,6 +143,7 @@ async def exercise(a, b, gateway):
         assert (
             data["source_revision"] == ref["revision"] and data["all_windows_queried"]
         )
+        assert data["cache_storage"] == storage
         windows = [(START, MID)] if end == MID else [(START, MID), (MID, END)]
         for item, (left, right) in zip(data["items"], windows, strict=True):
             assert (item["start_time"], item["end_time"]) == (left, right)
@@ -151,7 +154,9 @@ async def exercise(a, b, gateway):
             observations.add(identity)
             assert item["cache_hit"] is (mode == "use")
             superseded = delayed and left == START
-            assert item["index_written"] is (mode != "use" and not superseded)
+            assert item["index_written"] is (
+                mode != "use" and not superseded and not index_failed
+            )
             assert item["cache_written"] is (mode == "refresh" and not superseded)
         return data["items"]
 
@@ -229,9 +234,32 @@ async def exercise(a, b, gateway):
     assert delayed["result"]["data"] == fast["result"]["data"]
     _, remaining = await page(1, pinned)
     assert matches(second, remaining)
+    # Reject writes only on the disposable fixture databases, keeping reads live.
+    cache = gateway.cache.path
+    with closing(sqlite3.connect(cache.with_name("daily.coverage.sqlite"))) as db:
+        db.execute("""CREATE TRIGGER reject_write BEFORE INSERT ON coverage
+                      BEGIN SELECT RAISE(ABORT, 'test failure'); END""")
+        (unindexed,) = await report(writer, "refresh", index_failed=True)
+        (cached,) = await report(reader, "use")
+        same, prior = await page()
+        assert same == pinned and matches(fast, prior)
+        assert matches(unindexed, cached) and not matches(cached, prior)
+        db.execute("DROP TRIGGER reject_write")
+    (recovered,) = await report(reader, "refresh")
+    repaired, updated = await page()
+    assert repaired != pinned and matches(recovered, updated)
+    with closing(sqlite3.connect(cache)) as db:
+        db.execute("""CREATE TRIGGER reject_write BEFORE INSERT ON results
+                      BEGIN SELECT RAISE(ABORT, 'test failure'); END""")
+        (in_memory,) = await report(writer, "refresh", storage="memory")
+        (hit,) = await report(reader, "use", storage="memory")
+        after, head = await page()
+        _, tail = await page(1, after)
+        assert after != repaired and matches(in_memory, head) and matches(hit, head)
+        assert matches(second, tail)
     assert [original, unchanged] == snapshot
-    assert len(observations) == 8
-    assert calls.count(REPORT) == 9 and calls.count(INDEX) == 8
+    assert len(observations) == 11
+    assert calls.count(REPORT) == 14 and calls.count(INDEX) == 12
     return dict(
         scope="isolated_synthetic_http",
         model_called=False,
@@ -247,6 +275,8 @@ async def exercise(a, b, gateway):
         publication_flags_verified=True,
         delayed_overwrite_prevented=True,
         unaffected_second_window_written=True,
+        index_failure_reconciled=True,
+        index_available_after_cache_fallback=True,
     )
 
 
