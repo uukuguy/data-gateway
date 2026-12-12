@@ -773,7 +773,9 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site, indexed)
                 year=year["year"],
                 sources=summaries,
                 exception_windows=exceptions,
-                multiday=await verify_multiday(gateway, ref, db, table, timeline, indexed, native),
+                multiday=await verify_multiday(
+                    gateway, ref, db, table, timeline, indexed, call, year["source_table"]
+                ),
                 daily_means=await verify_daily_means(gateway, ref, db, table, source_keys, native),
                 source_pairs=await verify_pairs(
                     call, gateway, db, table, year, ref, source_keys, summaries

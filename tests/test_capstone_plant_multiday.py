@@ -140,8 +140,6 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
     from grid_database.domain.coverage_index import source_revision
     from grid_database.domain.object_metrics import ObjectMetrics
     from pathlib import Path
-    from functools import partial
-    from scripts.capstone_plant_columns import verify_columns
     from scripts.capstone_plant_coverage import annual_timeline, indexed_windows
 
     monkeypatch.syspath_prepend(
@@ -206,6 +204,10 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
                 metrics=[dict(query_options=[dict(metric_ref=ref)])]
             ),
         )
+        monkeypatch.setattr(
+            "grid_database.database.access._dictionary",
+            lambda *args: ({"NAME": "fixture"}, {"DESCR": "power"}, "MW", True),
+        )
         timeline = annual_timeline(
             db.execute("SELECT DATASOURCE_ID,CREATE_TIME FROM H_2024")
         )
@@ -230,13 +232,21 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
             assert tool == "execute_data_query"
             return explorer.query(**args)
 
-        native = partial(verify_columns, call, "main.H_2024", ref)
         saved = {}
         (window,) = asyncio.run(
-            verify_multiday(query, ref, db, "t_abc", timeline, saved, native)
+            verify_multiday(
+                query, ref, db, "t_abc", timeline, saved, call, "main.H_2024"
+            )
         )
-        assert calls == ["prepare_data_query", "execute_data_query"] * 5
+        assert calls == ["prepare_data_query", "execute_data_query"] * 7
         a, b = window["sources"]
+        assert a["extrema"] == dict(
+            min_occurrences=60,
+            max_occurrences=120,
+            raw_minutes_checked=4,
+            first_timestamps_verified=True,
+        )
+        assert b["extrema"]["max_occurrences"] == 60
         assert [x["native_columns"]["valid_minutes"] for x in (a, b)] == [180, 120]
         assert a["daily_valid_minutes"] == [60, 0, 120] and a["equal_day_mean_differs"]
         assert (

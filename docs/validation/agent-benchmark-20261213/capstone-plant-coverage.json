@@ -6,8 +6,8 @@
     "epri-query": 5
   },
   "execution": {
-    "matched_calls": 92,
-    "matched_events": 552,
+    "matched_calls": 104,
+    "matched_events": 624,
     "business_rejections": 0
   },
   "shared_transaction_verified": false,
@@ -60,6 +60,12 @@
                   "valid_minutes": 2160,
                   "equal_day_mean_differs": true,
                   "weighted_mean_matches_sql": true,
+                  "extrema": {
+                    "min_occurrences": 1,
+                    "max_occurrences": 1,
+                    "raw_minutes_checked": 2,
+                    "first_timestamps_verified": true
+                  },
                   "native_columns": {
                     "valid_minutes": 2160,
                     "populated_columns": 60,
@@ -77,6 +83,12 @@
                   "valid_minutes": 2160,
                   "equal_day_mean_differs": true,
                   "weighted_mean_matches_sql": true,
+                  "extrema": {
+                    "min_occurrences": 2,
+                    "max_occurrences": 1,
+                    "raw_minutes_checked": 3,
+                    "first_timestamps_verified": true
+                  },
                   "native_columns": {
                     "valid_minutes": 2160,
                     "populated_columns": 60,
@@ -100,6 +112,12 @@
                   "valid_minutes": 2340,
                   "equal_day_mean_differs": true,
                   "weighted_mean_matches_sql": true,
+                  "extrema": {
+                    "min_occurrences": 1,
+                    "max_occurrences": 1,
+                    "raw_minutes_checked": 2,
+                    "first_timestamps_verified": true
+                  },
                   "native_columns": {
                     "valid_minutes": 2340,
                     "populated_columns": 60,
@@ -117,6 +135,12 @@
                   "valid_minutes": 2340,
                   "equal_day_mean_differs": true,
                   "weighted_mean_matches_sql": true,
+                  "extrema": {
+                    "min_occurrences": 1988,
+                    "max_occurrences": 1,
+                    "raw_minutes_checked": 3,
+                    "first_timestamps_verified": true
+                  },
                   "native_columns": {
                     "valid_minutes": 2340,
                     "populated_columns": 60,
@@ -357,6 +381,12 @@
                   "valid_minutes": 1500,
                   "equal_day_mean_differs": true,
                   "weighted_mean_matches_sql": true,
+                  "extrema": {
+                    "min_occurrences": 1,
+                    "max_occurrences": 1,
+                    "raw_minutes_checked": 2,
+                    "first_timestamps_verified": true
+                  },
                   "native_columns": {
                     "valid_minutes": 1500,
                     "populated_columns": 60,
@@ -374,6 +404,12 @@
                   "valid_minutes": 1500,
                   "equal_day_mean_differs": true,
                   "weighted_mean_matches_sql": true,
+                  "extrema": {
+                    "min_occurrences": 1,
+                    "max_occurrences": 1,
+                    "raw_minutes_checked": 2,
+                    "first_timestamps_verified": true
+                  },
                   "native_columns": {
                     "valid_minutes": 1500,
                     "populated_columns": 60,
@@ -633,8 +669,8 @@
   },
   "discovery_revision_checks": 29,
   "definition_pagination_verified": true,
-  "series_revision_checks": 324,
+  "series_revision_checks": 338,
   "coverage_revision_checks": 48,
-  "plant_gateway_calls": 405,
+  "plant_gateway_calls": 419,
   "inventory_calls": 14
 }

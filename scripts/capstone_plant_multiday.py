@@ -7,6 +7,8 @@ import re
 from scripts.capstone_alignment_evidence import compare_sources
 from scripts.capstone_bucket_evidence import ABSENT, MINUTE, STATISTICS, check_buckets
 from scripts.capstone_year_boundary import MINUTE_FIELDS
+from scripts.capstone_plant_columns import verify_columns
+from scripts.capstone_plant_extrema import native_minutes, verify_extrema
 from scripts.capstone_plant_daily import DAY, ZONE, sql_means
 
 SIZE = 1440
@@ -78,7 +80,9 @@ def check_report(report, ref, edges, samples, *, hit):
     return saved
 
 
-async def verify_multiday(gateway, ref, db, table, timeline, indexed, native):
+async def verify_multiday(
+    gateway, ref, db, table, timeline, indexed, call, source_table
+):
     assert re.fullmatch(r"t_[a-f0-9]+", table)
     keys = tuple(timeline)
     assert timeline[keys[0]][0] == timeline[keys[1]][0]
@@ -107,7 +111,8 @@ async def verify_multiday(gateway, ref, db, table, timeline, indexed, native):
         sql = sql_means(
             db, table, ref, keys, start, expected_positions=expected_positions, days=3
         )
-        columns = await native(start, samples, sql)
+        columns = await verify_columns(call, source_table, ref, start, samples, sql)
+        streams = await native_minutes(call, source_table, ref, start, samples)
         for mode in ("refresh", "use"):
             report = await gateway(
                 "get_metric_coverage_report",
@@ -167,6 +172,9 @@ async def verify_multiday(gateway, ref, db, table, timeline, indexed, native):
                 [p["statistics"] for p in data["points"]], data["summary"], expected
             )
             assert result["daily_valid_minutes"][1 if kind == "interior" else 2] == 0
+            result["extrema"] = await verify_extrema(
+                gateway, ref, key, start, streams[key], data["summary"], data["unit"]
+            )
             summaries.append(result)
         for summary, column in zip(summaries, columns, strict=True):
             assert summary["valid_minutes"] == column["valid_minutes"]

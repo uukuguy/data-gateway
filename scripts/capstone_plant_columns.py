@@ -9,17 +9,21 @@ from scripts.capstone_source_pairs import number
 from scripts.capstone_year_boundary import MINUTE_FIELDS
 
 
-def request_for(table, ref, start, size, fields):
+def window_filters(ref, start, size):
     left = start.replace(tzinfo=None)
+    return [
+        dict(field="t.ID", op="eq", value=ref["object_ref"]["object_id"]),
+        dict(field="t.MEAS_TYPE", op="eq", value=ref["measurement_id"]),
+        dict(field="t.CREATE_TIME", op="gte", value=str(left)),
+        dict(field="t.CREATE_TIME", op="lt", value=str(left + size * MINUTE)),
+    ]
+
+
+def request_for(table, ref, start, size, fields):
     return dict(
         table=table,
         group_by=["t.DATASOURCE_ID"],
-        filters=[
-            dict(field="t.ID", op="eq", value=ref["object_ref"]["object_id"]),
-            dict(field="t.MEAS_TYPE", op="eq", value=ref["measurement_id"]),
-            dict(field="t.CREATE_TIME", op="gte", value=str(left)),
-            dict(field="t.CREATE_TIME", op="lt", value=str(left + size * MINUTE)),
-        ],
+        filters=window_filters(ref, start, size),
         aggregates=[{"op": "count", "field": "*", "as": "records"}]
         + [
             {"op": op, "field": "t." + field, "as": op + "_" + field}
