@@ -33,6 +33,7 @@ class Execution:
     grant: object = field(default_factory=current_grant.get)
     counts: dict = field(default_factory=lambda: dict(children=0, source_calls=0, rows=0, bytes=0))
     failure: str | None = None
+    recovery: dict = field(default_factory=dict)
     bindings: dict = field(default_factory=dict)
     lock: Lock = field(default_factory=Lock)
 
@@ -73,6 +74,12 @@ class Execution:
         with self.lock:
             if self.bindings.setdefault(key, revision) != revision:
                 self.reject("source_binding_changed")
+
+
+def retain_recovery(plan_ref, status_action):
+    """Keep a safe lookup handle if an inline read reaches its outer budget."""
+    if execution := _active.get():
+        execution.recovery = {"plan_ref": plan_ref, "next_action": status_action}
 
 
 def source_read():
@@ -163,7 +170,7 @@ async def dispatch(platform, runtime, latest, name, arguments, options, *, limit
                 scope["query_hits"] = [{"query": word, "returned": 0, "next_offset": scope.get("offset", 0)}
                                        for word in dict.fromkeys(scope["queries"])]
             return as_result(result("partial", {"complete": False, "usage": execution.counts,
-                "unfinished_scope": scope, "source_outcome_verified": False},
+                "unfinished_scope": scope, "source_outcome_verified": False, **execution.recovery},
                 gaps=[gap(reason, "查询未完成，请核对已派发任务，缩小范围或重新发现来源后继续。")]))
     finally:
         _active.reset(token)

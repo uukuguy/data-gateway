@@ -11,7 +11,7 @@ from .contracts import Result, gap, result, validate_window
 from .controlled_read import is_composed, _read_only
 from .diagnostics import current_trace, identifier
 from .execution_budget import checkpoint
-from .platform_execution import invoke_registered
+from .platform_execution import invoke_registered, retain_recovery
 from .progressive_discovery import fingerprint
 from .provider_access import (
     current_grant,
@@ -35,7 +35,7 @@ from .source_errors import SourceError
 from .task_contract import task_status
 from .toolset_runtime import as_result, response_value
 
-OP = Literal["summary", "energy"]
+OP = Literal["summary", "energy", "peak"]
 
 
 def _owner(instance):
@@ -327,6 +327,8 @@ class Analysis:
             "budget": {
                 "expected_points": expected,
                 "planned_reads": len(shards),
+                "max_retained_bytes": 16 << 20,
+                "short_eligible": len(shards) <= 8 and expected <= 4096,
                 "max_shards_per_advance": 32,
                 "max_seconds_per_advance": self.runtime().max_seconds,
             },
@@ -659,27 +661,25 @@ def register_series_tools(
         group_seconds: int | None = None,
         cache_mode: Literal["use", "refresh", "bypass"] = "use",
         expected_catalog_revision: str | None = None,
+        execute_short: bool = False,
     ) -> Result:
-        """从 discover_series_sources 选一或两个不同定义。时间带时区且左闭右开。summary 按组计算，energy 仅按已核准区间均值或区间电量折算 MWh。新窗口或重取请重新准备。"""
+        """从 discover_series_sources 选一或两个不同定义。时间带时区且左闭右开。summary 比较均值，peak 比较峰值并返回首次峰值时间，energy 仅按已核准区间均值或区间电量折算 MWh。默认只预检。显式 execute_short 仅在不超过 8 片、4096 点时直接执行，否则返回计划。新窗口或重取请重新准备。"""
         try:
             if (
                 expected_catalog_revision is not None
                 and engine.catalog_revision() != expected_catalog_revision
             ):
                 raise ValueError("analysis_catalog_changed")
-            return as_result(
-                result(
-                    "ok",
-                    engine.prepare(
-                        series_ids,
-                        start_time,
-                        end_time,
-                        operation,
-                        group_seconds,
-                        cache_mode,
-                    ),
-                )
+            prepared = engine.prepare(
+                series_ids, start_time, end_time, operation, group_seconds, cache_mode
             )
+            if execute_short and prepared["budget"]["short_eligible"]:
+                ref = prepared["plan_ref"]
+                retain_recovery(ref, _action(ref, "status"))
+                packet = await engine.run(ref, "advance", 8)
+                packet["data"]["budget"] = prepared["budget"]
+                return as_result(packet)
+            return as_result(result("ok", prepared))
         except ValueError as exc:
             return _failure(exc)
 

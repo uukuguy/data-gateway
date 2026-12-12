@@ -136,3 +136,27 @@ def test_cache_rejects_bad_samples(rows):
     from data_gateway.series_analysis import cacheable_samples
 
     assert not cacheable_samples(profile(), page(rows, window=[START, END]))
+
+
+def test_peak_comparison_marks_first_tie_and_rejects_incomplete_day():
+    from datetime import datetime, timedelta
+
+    start = datetime.fromisoformat(START)
+    end = (start + timedelta(days=1)).isoformat()
+    stamps = [(start + timedelta(hours=i)).isoformat() for i in range(24)]
+    left = profile(seconds=3600, valid_to=end)
+    right = profile(seconds=3600, valid_to=end, provider="audit", tool="other")
+    inputs = [
+        [page([[t, 110 if i in (10, 15) else 90] for i, t in enumerate(stamps)])],
+        [page([[t, 105 if i == 9 else 80] for i, t in enumerate(stamps)])],
+    ]
+
+    def peak():
+        return calculate([left, right], START, end, "peak", 86400, inputs)
+
+    packet = peak()
+    assert packet["series"][0]["peak_time"] == stamps[10]
+    assert packet["comparison"]["difference"] == "5"
+    assert packet["comparison"]["field"] == "max"
+    inputs[0][0]["rows"].pop()
+    assert peak()["comparison"]["difference"] is None

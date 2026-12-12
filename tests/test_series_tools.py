@@ -494,3 +494,94 @@ def test_large_plan_cold_warm_and_replay(fixture):
             assert len(calls) - before == (20 if mode == "cold" else 0)
 
     asyncio.run(scenario())
+
+
+def test_short_plan_explicit_execution_and_long_preflight(fixture):
+    from datetime import datetime, timedelta
+
+    build, calls, profiles, _ = fixture
+    profiles[0]["valid_to"] = (
+        datetime.fromisoformat(START) + timedelta(days=1)
+    ).isoformat()
+    server = build()
+
+    async def scenario():
+        short = await call(server, "prepare_series_plan", **prepare(execute_short=True))
+        assert short["data"]["comparison"]["difference"] == "-2"
+        assert short["data"]["budget"]["planned_reads"] == len(calls) == 3
+        assert short["data"]["task"]["state"] == "succeeded"
+        long = await call(
+            server,
+            "prepare_series_plan",
+            **prepare(
+                series_ids=["load"],
+                execute_short=True,
+                end_time=profiles[0]["valid_to"],
+            ),
+        )
+        assert long["data"]["source_accessed"] is False
+        assert long["data"]["budget"]["planned_reads"] == 48
+        assert long["data"]["task"]["state"] == "queued"
+        assert len(calls) == 3
+
+    asyncio.run(scenario())
+
+
+def test_short_budget_stop_returns_recoverable_plan(fixture, monkeypatch):
+    from data_gateway import platform_execution as execution
+
+    build, calls, _, _ = fixture
+    server = build()
+    limit = execution.Limits(children=1)
+    monkeypatch.setattr(execution, "Limits", lambda: limit)
+
+    async def scenario():
+        packet = await call(
+            server, "prepare_series_plan", **prepare(execute_short=True)
+        )
+        assert packet["status"] == "partial"
+        ref = packet["data"]["plan_ref"]
+        assert packet["data"]["next_action"]["arguments"] == {
+            "plan_ref": ref,
+            "action": "status",
+        }
+        assert len(calls) == 1
+        await run(server, ref, "status")
+        await run(server, ref, "advance")
+        assert len(calls) == 1
+
+    asyncio.run(scenario())
+
+
+def test_joint_metadata_search_includes_authorized_series(
+    fixture, monkeypatch, tmp_path
+):
+    import sqlite3
+    from contextlib import closing
+
+    index = tmp_path / "dictionary.sqlite"
+    with closing(sqlite3.connect(index)) as db, db:
+        db.execute("CREATE TABLE snapshot(revision TEXT)")
+        db.execute("INSERT INTO snapshot VALUES ('r1')")
+    monkeypatch.setenv("DATA_GATEWAY_STANDARD_DICTIONARY", str(index))
+    build, calls, _, _ = fixture
+    server = build()
+
+    async def scenario():
+        with access_scope(ProviderGrant(frozenset({"grid"}))):
+            response = await call(
+                server,
+                "resolve_gateway_metadata",
+                queries=["region-a", "负荷"],
+                include_dictionary=False,
+                include_national_catalog=False,
+                include_metric_bindings=False,
+            )
+            assert "sections" in response["data"], response
+            section = response["data"]["sections"]["series_sources"]
+            assert [row["id"] for row in section["rows"]] == ["load"]
+            assert section["matched_queries"] == [["region-a", "负荷"]]
+            assert section["receipts"][0]["data"]["catalog_revision"]
+            assert not calls
+
+    asyncio.run(scenario())

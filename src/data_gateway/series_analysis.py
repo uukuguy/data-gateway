@@ -298,7 +298,7 @@ def calculate(series, start, end, operation, group_seconds, inputs):
     if not 1 <= len(series) <= 2 or len(series) != len(inputs):
         raise ValueError("选择一条时序或一对可比较时序")
     if (
-        operation not in {"summary", "energy"}
+        operation not in {"summary", "energy", "peak"}
         or group_seconds <= 0
         or any(group_seconds % s.seconds for s in series)
     ):
@@ -321,7 +321,7 @@ def calculate(series, start, end, operation, group_seconds, inputs):
         if len(rows) == 2:
             a, b = series
             keys = ["canonical_id", "scope", "direction"]
-            if operation == "summary":
+            if operation in {"summary", "peak"}:
                 keys.extend(["unit", "sampling", "seconds", "metric"])
             conflicts = [key for key in keys if getattr(a, key) != getattr(b, key)]
             if (a.provider, a.tool, a.arguments, a.filters, a.value_field) == (
@@ -336,7 +336,9 @@ def calculate(series, start, end, operation, group_seconds, inputs):
                 conflicts.append("quantity")
             if any(r["quality"]["status"] != "verified" for r in rows):
                 conflicts.append("unverified_input")
-            field = "mean" if operation == "summary" else "covered_total"
+            field = {"summary": "mean", "peak": "max", "energy": "covered_total"}[
+                operation
+            ]
             comparison = {
                 "field": field,
                 "order": "left_minus_right",

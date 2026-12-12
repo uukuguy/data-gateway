@@ -599,6 +599,9 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
             tool = platform_tools.get_tool("list_slice_views")
             if tool is not None:
                 searches["slice_views"] = (tool.fn, "views")
+            series = platform_tools.get_tool("discover_series_sources")
+            if series is not None:
+                searches["series_sources"] = (series.fn, "candidates")
         if not searches:
             return as_result(result("error", gaps=[gap("dictionary_no_sections", "请至少选择一个可查询的分段。")]))
         for section, (search, row_key) in searches.items():
