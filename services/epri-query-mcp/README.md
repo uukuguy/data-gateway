@@ -36,6 +36,8 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 
 1. `describe_service` 查看当前限制。
 2. `search_data_catalog` 发现获授权物理表，`describe_data_table` 取得准确字段和索引。
+   同名表需按目录中的完整 `table_ref` 保留大小写。查表结构或预检遇到歧义时，`error.scope` 给出 `candidate_count`、最多 8 个授权示例 `example` 和 `examples_truncated`。通过当前服务的表搜索入口按 `next_action.arguments` 分页复核，确认 `readable` 和业务范围。未知表可刷新目录，拼写建议仅限可读表，指定模式时不会跨模式推荐。服务不会自动改写或执行请求。
+
    `metadata_terms` 接收 1 至 5 个关键词，每词最多 64 字符。去除首尾空白后按不区分大小写的字面子串匹配，所有词必须命中同一张授权表。SQLite 查表名和字段名。达梦还查 `ALL_TAB_COMMENTS` 与 `ALL_COL_COMMENTS`，依赖对应目录权限。每词返回一处依据，不返回注释原文。字段命中附带字段名。候选仅用于继续查证，`business_semantics_verified` 固定为假。可同时用 `query` 和 `required_columns` 限定范围，减少读取元数据的开销。
    没有表名时可传 `required_columns`，指定 1 至 8 个不重复的字段名，每个最多 128 字符，区分大小写。服务在授权范围内先筛选同时包含所有字段的表，再分页。可叠加 `query` 表名片段以减少元数据访问。SQLite 快照使用声明字段，仍须核对 `readable`。达梦按模式分批查列目录。搜索不读业务行，返回条数限制不限制元数据检索量。
 3. `prepare_data_query` 预检，保留 `query_ref`。

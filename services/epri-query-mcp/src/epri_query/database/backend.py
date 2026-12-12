@@ -42,44 +42,40 @@ class DatabaseBackend:
         return self._tables
 
     def _table(self, name):
-        if not isinstance(name, str) or not name:
-            raise ValueError('Source table is required')
-        found = [t for t in self._catalog() if name.casefold() in {t.key.casefold(), t.name.casefold()}]
-        if len(found) != 1:
-            raise ValueError('Unknown or ambiguous source table; use discovered schema.table')
-        return found[0]
-
-    def _declaration(self, name):
-        return None
+        return self.require_physical_table(name)
 
     def require_physical_table(self, name):
         from ..errors import ArgumentRejection, unique_table_ref
-        legal = 'search_data_catalog 里 readable 为 true 且 physical_registered 为 true 的 table_ref'
+
+        legal = 'search_data_catalog 返回的 tables[] 中 readable 为 true 的完整 table_ref'
         if not isinstance(name, str) or not name:
-            raise ArgumentRejection('必须给出物理表名。本调用未执行。', path='/table', executed=False, correctable=False, legal_value_source=legal)
-        found = [table for table in self._catalog() if name.casefold() in {table.key.casefold(), table.name.casefold()}]
+            raise ArgumentRejection('必须给出物理表名。本调用未执行。', path='/table',
+                                    correctable=False, legal_value_source=legal)
+        catalog = self._catalog()
+        folded = name.casefold()
+        found = [t for t in catalog if folded in {t.key.casefold(), t.name.casefold()}]
+        # A full catalog reference preserves the spelling of quoted identifiers.
+        exact = [t for t in found if t.key == name]
+        if len(exact) == 1:
+            return exact[0]
         if len(found) == 1:
             return found[0]
-        if len(found) > 1:
-            keys = sorted(table.key for table in found)
-            raise ArgumentRejection(
-                '物理表名有歧义，匹配到 ' + '、'.join(keys) + '。本调用未执行。请改用其中完整的 schema.table。',
-                path='/table', value=name, executed=False, correctable=False, example=keys, legal_value_source=legal)
-        try:
-            declared = self._declaration(name)
-        except ValueError:
-            declared = None
-        if declared is not None:
-            raise ArgumentRejection(
-                '只有声明结构，没有可读物理表。本调用未执行。',
-                path='/table', value=name, executed=False, correctable=False, legal_value_source=legal,
-                next_action={'tool': 'describe_data_table', 'arguments': {'table': declared.key}})
-        suggestion = unique_table_ref(name, [(table.key, table.name) for table in self._catalog()])
+        if found:
+            keys = sorted(t.key for t in found)
+            error = ArgumentRejection(
+                '物理表名有歧义。本调用未执行。请核对目录并使用大小写一致的完整 table_ref。',
+                path='/table', value=name, correctable=False, example=keys[:8],
+                legal_value_source=legal,
+                next_action={'tool': 'search_data_catalog', 'arguments': {'query': name}})
+            error.scope.update(candidate_count=len(keys), examples_truncated=len(keys) > 8)
+            raise error
+        suggestion = unique_table_ref(name, [(t.key, t.name) for t in catalog if t.available])
         message = '未知物理表。本调用未执行。'
         message += f' 未改写请求。唯一接近的物理表是 {suggestion}。' if suggestion else ' 没有唯一的表名改法。'
         raise ArgumentRejection(
-            message, path='/table', value=name, executed=False, correctable=suggestion is not None,
-            suggestion=suggestion, legal_value_source=legal)
+            message, path='/table', value=name, correctable=suggestion is not None,
+            suggestion=suggestion, legal_value_source=legal,
+            next_action={'tool': 'search_data_catalog', 'arguments': {'refresh': True}})
 
     def _page_limits(self, limit, offset):
         if type(limit) is not int or not 1 <= limit <= self.max_rows or type(offset) is not int or offset < 0:

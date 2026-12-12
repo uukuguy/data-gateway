@@ -190,6 +190,20 @@ async def verify_reference(url, token, provider, source_digest, change_source):
             ],
             **packet["data"]["read_constraints"],
         )
+        unknown = await client.call(
+            path[2], dict(table="absent." + table.split(".", 1)[1], **guards)
+        )
+        assert not unknown.isError and unknown.structuredContent["status"] == "error"
+        scope = unknown.structuredContent["error"]["scope"]
+        assert scope["path"] == "/table" and scope["executed"] is False
+        assert "suggestion" not in scope and scope["correctable"] is False
+        assert scope["next_action"]["arguments"] == {"refresh": True}
+        refreshed = await client.call(path[1], dict(refresh=True, **guards))
+        assert (
+            not refreshed.isError
+            and refreshed.structuredContent["data"]["tables"]
+            == result.structuredContent["data"]["tables"]
+        )
         invalid = await client.call(
             path[3], dict(request=dict(table=table, columns=["t.REMOVED"]), **guards)
         )
@@ -247,12 +261,13 @@ async def verify_reference(url, token, provider, source_digest, change_source):
             "name": path[3]["name"],
             "operation_role": "query-preflight/1",
         }
-        assert methods.count("tools/call") == 6 and "tools/list" not in methods
+        assert methods.count("tools/call") == 8 and "tools/list" not in methods
         assert methods.count("resources/read") == 8
         return dict(
             renamed_table_recovery=True,
             stale_revision_stopped=True,
             missing_query_ref_stopped=True,
+            wrong_schema_rediscovered=True,
             exact_contracts=len(client.cache),
             resource_reads=methods.count("resources/read"),
             tools_list=methods.count("tools/list"),

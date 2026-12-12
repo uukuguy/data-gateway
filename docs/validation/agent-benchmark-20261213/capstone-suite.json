@@ -9,7 +9,7 @@
       "name": "navigation",
       "catalog_cache_seconds": 0,
       "status": "passed",
-      "receipt_sha256": "19259303c3d0ba1a1fcb48db4c9aa57c4fae1b2beac4ffe055a7a0d96e9a9b41"
+      "receipt_sha256": "b4354b9168c83a705539b307f84139b01779fba9c523d113de691688b2679ace"
     },
     {
       "name": "native-grants",

@@ -60,24 +60,19 @@ def unique_table_ref(requested, tables):
     """
     if not isinstance(requested, str) or not requested:
         return None
-    pairs = [(key, name) for key, name in tables if isinstance(key, str) and isinstance(name, str)]
-    by_key = unique_near_name(requested, [key for key, _name in pairs])
-    if by_key:
-        return by_key
-    grouped = {}
-    for key, name in pairs:
-        grouped.setdefault(name, []).append(key)
-    unique = {name: keys[0] for name, keys in grouped.items() if len(keys) == 1}
-    bare = unique_near_name(requested, list(unique))
-    if bare:
-        return unique[bare]
-    if requested.count('.') != 1:
+    owner, sep, tail = requested.partition('.')
+    if sep and (not owner or not tail or '.' in tail):
         return None
-    tail = requested.split('.', 1)[1]
-    exact = [unique[name] for name in unique if name.casefold() == tail.casefold()]
-    if len(exact) == 1:
-        return exact[0]
-    if len(exact) > 1:
+    candidates = [
+        (key, name) for key, name in tables
+        if isinstance(key, str) and isinstance(name, str)
+        and (not sep or key.partition('.')[0].casefold() == owner.casefold())
+    ]
+    target = tail if sep else requested
+    exact = [key for key, name in candidates if name.casefold() == target.casefold()]
+    if exact:
+        return exact[0] if len(exact) == 1 else None
+    matches = close_names(target, [name for _, name in candidates])
+    if len(matches) != 1:
         return None
-    near = unique_near_name(tail, list(unique))
-    return unique[near] if near else None
+    return next(key for key, name in candidates if name == matches[0])
