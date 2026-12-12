@@ -502,6 +502,8 @@ async def _evaluate(
     )
     return dict(
         scope="local_sqlite_copy",
+        snapshot=original[2],
+        production_verified=False,
         model_called=False,
         tools=COUNTS,
         execution=audit,

@@ -2,6 +2,18 @@
 
 本机 Capstone HTTP 适配器以固定脚本经主网关分别调用电科院目录和结构化查询 MCP。两者使用同一份只读 SQLite 业务副本。独立 SQL 递归遍历用于核对算法，不能作为第二个业务来源，也没有验证跨服务共享事务、历史归属、运行状态或量测覆盖。未调用模型或内网。
 
+## 适用范围与换环境检查
+
+本地副本仅含部分联调数据。下文对象数量、日期、缺口、无映射等结论仅在所测副本及授权内成立。固定名称和数量只用于样本回归。内网生产环境尚未验证。
+
+切换环境后可先用目标连接文件获得当前授权目录的脱敏摘要。命令仅调用 Capstone 的目录准备流程，不发起业务查询。
+
+```sh
+PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_catalog --connection runtime/connections/local-integration.json
+```
+
+实例、授权视图和工具契约分别记录指纹。即使三者相同，也须在目标环境重新核对来源版本、对象范围、映射、单位和时段覆盖。目录可见性无法证明数据可读或业务口径一致。现场结果单独留证。
+
 ## 华北电网目录与分组
 
 [脱敏回执](agent-benchmark-20261213/capstone-service-regions.json)记录 24 次调用和 144 条成对事件。目录 5 页共 482 个成员，含 1 个根节点。每页核对来源、根节点、范围引用、成员总数、续页位置和对象标识。过期引用单独验证，返回 `region_scope_changed`，未沿用该次请求的成员。
