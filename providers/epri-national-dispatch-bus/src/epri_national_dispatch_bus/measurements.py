@@ -16,7 +16,7 @@ import uuid
 from zoneinfo import ZoneInfo
 from .execution import Point, Page, QueryEngine, current_attempt_id
 from data_gateway.task_contract import task_status
-from .planning import QueryPlan, aware, plan_query, positive
+from .planning import aware, plan_query, positive
 from .source import BridgeError, query_sql
 
 ROUTES={
@@ -263,7 +263,7 @@ class NationalMeasurements:
 
     def _plan(self,job_id):
         with self.engine._db() as db:
-            r=self.engine._job(db,job_id);plan=QueryPlan.restore(json.loads(r['plan']))
+            plan = self.engine.restored_plan(self.engine._job(db, job_id))
         if plan.source_fingerprint!=self.fingerprint:raise ValueError('Measurement task belongs to another source')
         return plan,json.loads(plan.query_json)
 

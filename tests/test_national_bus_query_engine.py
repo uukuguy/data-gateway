@@ -58,6 +58,44 @@ class ExecutionTests(unittest.TestCase):
     def advance(self, fetch, **kwargs):
         return self.engine.advance(self.job, fetch, source_fingerprint='national-fixture-v1', **kwargs)
 
+    def test_advance_reuses_connection_without_holding_transaction_during_fetch(self):
+        from unittest.mock import patch
+        connections = []
+        connect = self.engine._connect
+        def observe():
+            db = connect()
+            connections.append(db)
+            return db
+        def fetch(shard, cursor, timeout):
+            self.assertFalse(connections[-1].in_transaction)
+            with connect() as observer:
+                state = observer.execute("SELECT state FROM attempts WHERE job=? AND shard=?",
+                                         (self.job, shard.index)).fetchone()[0]
+            observer.close()
+            self.assertEqual(state, 'dispatched')
+            return Page([])
+        with patch.object(self.engine, '_connect', side_effect=observe):
+            self.assertEqual(self.advance(fetch)['state'], 'succeeded')
+        # Recovery check, bounded advance and final summary, independent of shard count.
+        self.assertEqual(len(connections), 3)
+
+    def test_restored_plan_matches_current_document_and_source(self):
+        import json
+        from unittest.mock import patch
+        from epri_national_dispatch_bus.planning import QueryPlan
+        with patch.object(QueryPlan, 'restore', wraps=QueryPlan.restore) as restore:
+            with self.engine._db() as db:
+                first = self.engine.restored_plan(self.engine._job(db, self.job))
+            self.advance(lambda *_: Page([]), max_calls=1)
+            self.assertEqual(restore.call_count, 1)
+            changed = first.document()
+            changed['source_fingerprint'] = 'different'
+            with self.engine._db() as db:
+                db.execute('UPDATE jobs SET plan=? WHERE id=?', (json.dumps(changed), self.job))
+            with self.assertRaisesRegex(ValueError, 'fingerprint'):
+                self.advance(lambda *_: self.fail('changed source must not be fetched'))
+            self.assertEqual(restore.call_count, 2)
+
     def test_unequal_shards_use_sum_count_not_average_of_means(self):
         def fetch(shard, cursor, timeout):
             values = [point(shard.start, '1')] if shard.index == 0 else [
