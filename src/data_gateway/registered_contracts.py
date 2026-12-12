@@ -94,6 +94,13 @@ def _provider_relation(provider_id, metadata):
     return relation
 
 
+def _public_metadata(metadata):
+    if metadata is None:
+        return None
+    internal = {'mcp_refresh', 'mcp_service_id', 'mcp_adapter'}
+    return {key: deepcopy(value) for key, value in metadata.items() if key not in internal}
+
+
 class RegisteredContracts:
     def __init__(self, runtime, platform_tools, contract_updated_at=None):
         from .controlled_read import binding_contract
@@ -177,9 +184,9 @@ class RegisteredContracts:
             return {**contract, 'name': tool_name, 'selection': self.tool_selection(tool_name),
                     'toolset_id': tool.definition.toolset_id, 'provider': tool.provider,
                     'id':tool.definition.tool_id,'registration_id':tool.registration_id,
-                    'provider_metadata':deepcopy(tool.provider_metadata),
-                    'metadata':deepcopy(tool.metadata),
-                    'toolset_metadata':deepcopy(self.runtime.groups[tool.definition.toolset_id].metadata),
+                    'provider_metadata':_public_metadata(tool.provider_metadata),
+                    'metadata':_public_metadata(tool.metadata),
+                    'toolset_metadata':_public_metadata(self.runtime.groups[tool.definition.toolset_id].metadata),
                     'metadata_verification':'provider_declared',
                     'execution_kind':tool.definition.execution.kind,
                     'description': tool.definition.description, 'input_schema': deepcopy(tool.definition.input_schema),
@@ -275,7 +282,7 @@ class RegisteredContracts:
         """Agent catalog: admitted providers and their published tools only."""
         names = sorted(self.runtime.published | self.platform.keys())
         visible = set(names)
-        catalog = self.runtime.catalog()
+        catalog = self.runtime.catalog().copy()
         from .instance_identity import published_data_environment
         catalog['instance_default_data_environment']=catalog.get('data_environment')
         catalog['data_environment']=published_data_environment(self.runtime)
@@ -289,7 +296,19 @@ class RegisteredContracts:
             tools = [name for name in group['tools'] if name in visible]
             if not tools:
                 continue
-            group = {**group, 'tools': tools, 'published_tools': [name for name in group.get('published_tools', []) if name in visible]}
+            members = [self.runtime.tools[name] for name in tools]
+            registrations = {member.registration_id for member in members}
+            group = {**group, 'tools': tools, 'published_tools': list(tools),
+                     'providers': sorted({member.provider for member in members}),
+                     'metadata': _public_metadata(group.get('metadata')),
+                     'registrations': [
+                         {**item, 'metadata': _public_metadata(item.get('metadata'))}
+                         for item in group.get('registrations', [])
+                         if item['registration_id'] in registrations
+                     ]}
+            group.pop('provider_lifecycle', None)
+            for field in ('configured_tools', 'inactive_tools'):
+                group[field] = [name for name in group.get(field, []) if name in tools]
             groups.append(group)
         catalog['toolsets'] = groups
         catalog['tool_availability'] = {name: item for name, item in catalog.get('tool_availability', {}).items()

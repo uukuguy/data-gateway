@@ -101,6 +101,10 @@ class Snapshot:
                 annotations = getattr(tool, 'annotations', None)
                 from .controlled_read import binding_contract
                 binding = {**vars(tool.definition.execution), **binding_contract(tool)}
+                # Keep behavior changes in the revision without publishing review material.
+                adapter = (tool.metadata or {}).get('mcp_adapter')
+                if adapter:
+                    binding['mcp_adapter'] = {key: adapter.get(key) for key in ('native_contract', 'output_mode')}
             effects = annotations.model_dump(mode='json', exclude_none=True) if hasattr(annotations, 'model_dump') else deepcopy(annotations)
             if not platform and discovery_entry((tool.metadata or {}).get('discovery_entry'), effects):
                 self.discovery_entries.add(name)
