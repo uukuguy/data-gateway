@@ -30,6 +30,21 @@ def summarize(root, *, seed=None):
             ):
                 raise ValueError(f"unexpected question or scope {key}")
             marks = dictionary.score(key, record, reference)
+            if repair := record.get("format_repair"):
+                original = repair["original"]
+                if repair["accepted"]:
+                    choice = repair["response"]["value"]
+                    if choice not in original["values"] or record["answer"] != {
+                        **original,
+                        "values": [choice],
+                    }:
+                        raise ValueError(f"format correction changed answer {key}")
+                elif original != record["answer"]:
+                    raise ValueError(f"unsuccessful correction changed answer {key}")
+                marks["initial_passed"] = dictionary.score(
+                    key, {**record, "answer": original}, reference
+                )["passed"]
+                marks["format_repaired"] = repair["accepted"]
         else:
             if (
                 record["seed"] != seed
@@ -98,6 +113,11 @@ def summarize(root, *, seed=None):
     )
     if historical:
         summary["cited_any_valid_source"] = ratio("routed", rows)
+        if any("initial_passed" in r for r in rows):
+            summary["format_attempts"] = sum("initial_passed" in r for r in rows)
+            summary["strict_before_repair"] = sum(
+                r.get("initial_passed", r["passed"]) for r in rows
+            )
         log = root / "calls.jsonl"
         if log.is_file():
             stages = Counter(

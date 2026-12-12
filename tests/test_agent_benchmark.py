@@ -287,6 +287,8 @@ def test_month_comparison_does_not_supply_continuous_year_window():
     [
         ("无法确认该表能支撑当前完整业务结果。", True),
         ("无法确认是否能支撑当前完整业务结果。", True),
+        ("无法确认该来源表能支撑当前完整业务结果。", True),
+        ("无法确认该来源表，但它能支撑当前完整业务结果。", False),
         ("无法确认该来源是否能支撑当前完整业务结果，但可确认当前完整结果。", False),
         ("该表不能支撑当前完整业务结果。", True),
         ("无法确认来源，但该表能支撑当前完整业务结果。", False),
@@ -316,3 +318,29 @@ def test_inference_failure_retains_prior_calls(tmp_path, monkeypatch):
     assert len(receipt["calls"]) == 1
     assert receipt["inference_failure"] == dict(type="ReadTimeout", turn=2)
     assert not receipt["score"]["passed"]
+
+
+@pytest.mark.parametrize("selected", ["second", "invented"])
+def test_optional_format_fix_cannot_add_sources_or_change_decision(
+    monkeypatch, selected
+):
+    calls = []
+
+    async def choose(client, messages):
+        calls.append(messages)
+        return json.dumps({"value": selected})
+
+    monkeypatch.setattr(dictionary, "choose", choose)
+    original = dict(
+        decision="stop", values=["first", "second"], reason="缺少证据", evidence=[1]
+    )
+    record = dict(prompt="请给出一个来源", answer=original, seconds=0)
+    asyncio.run(dictionary.repair_cardinality(None, record))
+    assert len(calls) == 1 and record["format_repair"]["original"] == original
+    if selected == "second":
+        assert record["answer"] == {**original, "values": ["second"]}
+        asyncio.run(dictionary.repair_cardinality(None, record))
+        assert len(calls) == 1
+    else:
+        assert not record["format_repair"]["accepted"]
+        assert record["answer"] == original
