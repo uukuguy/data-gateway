@@ -63,6 +63,16 @@ def identity(reply):
     basis = "not_declared" if label == "unknown" else "service_configuration"
     if data.get("environment_basis") != basis:
         raise ValueError("Unknown environment basis")
+    if "read_constraints" in data:
+        expected = None
+        if label != "unknown":
+            expected = dict(
+                expected_data_environment=label,
+                expected_source_sha256=fingerprint(data["source_instance"]),
+                expected_service_sha256=fingerprint(data["service_instance"]),
+            )
+        if data["read_constraints"] != expected:
+            raise ValueError("Invalid source read constraints")
     return data["source_instance"], data["service_instance"], label
 
 

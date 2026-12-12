@@ -56,3 +56,66 @@ def test_incomplete_or_ambiguous_route_stops_before_contract_calls(case):
         None,
     )
     client.exact_contracts.assert_not_called()
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_each_business_step_reuses_only_verified_constraints(monkeypatch, available):
+    from scripts import check_capstone_navigation as navigation
+    from scripts.check_capstone_catalog import fingerprint
+
+    route = ["entry", "search", "schema", "plan", "execute"]
+    monkeypatch.setattr(
+        navigation, "query_route", AsyncMock(return_value=("ok", route))
+    )
+    origin = dict(
+        source_instance="来源", service_instance="服务", data_environment="synthetic"
+    )
+    constraints = dict(
+        expected_data_environment="synthetic",
+        expected_source_sha256=fingerprint("来源"),
+        expected_service_sha256=fingerprint("服务"),
+    )
+    description = dict(
+        **origin, environment_basis="service_configuration", read_only_api=True
+    )
+    if available:
+        description["read_constraints"] = constraints
+    rows = [
+        description,
+        dict(next_offset=None, tables=[dict(table_ref="table", readable=True)]),
+        dict(table_ref="table", readable=True, primary_key=["id"]),
+        dict(execution_allowed=True, query_executed=False, query_ref="ref"),
+        dict(
+            query_ref="ref",
+            query_executed=True,
+            whole_result_returned=True,
+            truncated=False,
+            rows=[dict(n=3)],
+        ),
+    ]
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value={}),
+        call=AsyncMock(
+            side_effect=[
+                dict(
+                    structuredContent=dict(
+                        status="ok",
+                        provenance=origin,
+                        data=dict(data, source_revision="same"),
+                    )
+                )
+                for data in rows
+            ]
+        ),
+    )
+    result = asyncio.run(navigation.count_keys(client, "synthetic"))
+    calls = client.call.await_args_list
+    assert calls[0].args[1] == {}
+    if not available:
+        assert result == ("read_constraints_unavailable", None)
+        assert len(calls) == 1
+        return
+    assert result == ("ok", 3)
+    assert [call.args[0] for call in calls] == route
+    for call in calls[1:]:
+        assert constraints.items() <= call.args[1].items()

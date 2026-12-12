@@ -26,6 +26,10 @@ ExpectedService = Annotated[str | None, Field(
 )]
 
 
+def _fingerprint(value):
+    return sha256(json.dumps(value).encode()).hexdigest()
+
+
 class Provenance(TypedDict):
     source_instance: str
     service_instance: str
@@ -58,7 +62,7 @@ def operation(function):
                                   executed=False, source_accessed=False, actual=actual)
             for field, value in (('source', self.backend.source_id), ('service', self.settings.instance_id)):
                 required = kwargs.pop('expected_' + field + '_sha256', None)
-                if required is not None and required != sha256(json.dumps(value).encode()).hexdigest():
+                if required is not None and required != _fingerprint(value):
                     raise SourceError(field + '_instance_mismatch', 'Required identity changed. Review the source before retrying.',
                                       executed=False, source_accessed=False)
             acquired = self.lock.acquire(timeout=self.settings.request_timeout_seconds)
@@ -109,10 +113,18 @@ class BaseService:
 
     @operation
     def describe_service(self) -> Result:
-        """Describe source identity, declared data environment, limits and tools. Coverage and freshness require separate evidence."""
+        """Describe identity, environment and limits without reading records. After checking the intended target, copy data.read_constraints into top-level arguments for each business call to this service. Stop if null or inconsistent with the reviewed target. Coverage and freshness require separate evidence."""
+        constraints = None
+        if self.settings.data_environment != 'unknown':
+            constraints = {
+                'expected_data_environment': self.settings.data_environment,
+                'expected_source_sha256': _fingerprint(self.backend.source_id),
+                'expected_service_sha256': _fingerprint(self.settings.instance_id),
+            }
         return {'service':self.service_name, 'version':'0.1.2', 'tools':list(self.tools),
             'source_instance':self.backend.source_id, 'service_instance':self.settings.instance_id,
             'data_environment':self.settings.data_environment,
+            'read_constraints': constraints,
             'environment_basis':'not_declared' if self.settings.data_environment == 'unknown' else 'service_configuration',
             'coverage_verified':False, 'freshness_verified':False,
             'read_only_api':True, 'raw_sql':False, 'max_rows':1000, 'max_response_bytes':2000000,

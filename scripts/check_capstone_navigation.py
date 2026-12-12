@@ -16,7 +16,6 @@ from data_gateway.server import create_server
 from data_gateway.service import Gateway
 from data_gateway.toolset_import import discover, draft
 from scripts.check_capstone_months import serve
-from scripts.check_capstone_catalog import fingerprint
 from scripts.check_capstone_sources import description_keys, identity
 
 
@@ -101,23 +100,18 @@ async def count_keys(client, expected):
     if not route:
         return status, None
     description, search, describe, prepare, execute = route
-    source, service, environment = identity(await client.call(description, {}, catalog))
+    reply = await client.call(description, {}, catalog)
+    source, service, environment = identity(reply)
     if environment != expected:
         return "environment_mismatch", None
+    constraints = reply["structuredContent"]["data"].get("read_constraints")
+    if not constraints:
+        return "read_constraints_unavailable", None
     revision = None
 
     async def call(key, **args):
         nonlocal revision
-        result = await client.call(
-            key,
-            dict(
-                args,
-                expected_data_environment=expected,
-                expected_source_sha256=fingerprint(source),
-                expected_service_sha256=fingerprint(service),
-            ),
-            catalog,
-        )
+        result = await client.call(key, dict(args, **constraints), catalog)
         packet = result["structuredContent"]
         assert not result.get("isError") and packet["status"] == "ok"
         origin = packet["provenance"]
@@ -279,6 +273,7 @@ async def run(root, patch):
         renamed_tools=len(aliases),
         matched_counts=count,
         environment_stop=True,
+        verified_read_constraints=True,
         missing_execution_stop=True,
         restored_execution=True,
     )

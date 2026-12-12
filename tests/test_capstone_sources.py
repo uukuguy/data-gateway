@@ -211,3 +211,34 @@ def test_pinned_environment_change_stops_at_first_service(label):
     )
     assert client.calls == ["renamed-1"]
     assert not report["baseline_matched"] and "descriptions" not in report
+
+
+@pytest.mark.parametrize(
+    "change", ["service", "source", "environment", "extra", "missing", "null"]
+)
+def test_untrusted_read_constraints_rejected_before_second_provider(change):
+    from scripts.check_capstone_catalog import fingerprint
+
+    client = Client()
+    data = client.responses["renamed-1"]["data"]
+    constraints = dict(
+        expected_data_environment=data["data_environment"],
+        expected_source_sha256=fingerprint(data["source_instance"]),
+        expected_service_sha256=fingerprint(data["service_instance"]),
+    )
+    data["read_constraints"] = constraints
+    assert accepted(client)["stop_reason"] is None
+    client.calls.clear()
+    if change in ("service", "source"):
+        constraints[f"expected_{change}_sha256"] = fingerprint("replacement")
+    elif change == "environment":
+        constraints["expected_data_environment"] = "live_production"
+    elif change == "extra":
+        constraints["request"] = {"table": "unexpected"}
+    elif change == "missing":
+        del constraints["expected_service_sha256"]
+    else:
+        data["read_constraints"] = None
+    with pytest.raises(ValueError, match="constraints"):
+        accepted(client)
+    assert client.calls == ["renamed-1"]

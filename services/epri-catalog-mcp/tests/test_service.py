@@ -46,6 +46,7 @@ class CatalogTests(unittest.TestCase):
         for field in ('source', 'service'):
             value = description[field + '_instance']
             guards['expected_' + field + '_sha256'] = sha256(json.dumps(value).encode()).hexdigest()
+        self.assertEqual(description['read_constraints'], guards)
         driver = service.backend.driver
         with patch.object(driver, 'session') as opened, patch.object(driver, 'cache_identity') as observed:
             for name in service.tools:
@@ -78,6 +79,7 @@ class CatalogTests(unittest.TestCase):
         config = self.service.settings.model_dump()
         # Neither the source ID nor the database driver establishes environment.
         unknown = self.service.describe_service()
+        self.assertIsNone(unknown['data']['read_constraints'])
         self.assertEqual(unknown['data']['environment_basis'], 'not_declared')
         self.assertEqual(unknown['provenance']['data_environment'], 'unknown')
         with self.assertRaises(ValueError):
@@ -85,6 +87,9 @@ class CatalogTests(unittest.TestCase):
         for label in ('historical_copy', 'synthetic', 'live_production'):
             service = CatalogService({**config, 'data_environment': label})
             result = service.describe_service()
+            constraints = result['data']['read_constraints']
+            self.assertEqual(constraints['expected_data_environment'], label)
+            self.assertEqual(service.search_data_catalog(**constraints)['status'], 'ok')
             self.assertEqual(result['data']['data_environment'], label)
             self.assertEqual(result['data']['environment_basis'], 'service_configuration')
             self.assertIs(result['data']['coverage_verified'], False)

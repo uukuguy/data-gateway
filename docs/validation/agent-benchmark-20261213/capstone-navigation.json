@@ -4,6 +4,7 @@
   "renamed_tools": 5,
   "matched_counts": 2,
   "environment_stop": true,
+  "verified_read_constraints": true,
   "missing_execution_stop": true,
   "restored_execution": true
 }

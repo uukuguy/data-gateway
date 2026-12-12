@@ -65,6 +65,12 @@ receipt_dir=$(mktemp -d)
 
 内网应使用现场确认的回执与环境标签。合法换版、授权变更或来源迁移后，查明差异再另存新基准，避免自动覆盖。回执文件需由调用方保管，指纹不提供防篡改认证。此检查仅覆盖声明入口及当次连接，无法证明业务记录未变，也不会约束其他客户端后续请求。
 
+### 智能体复用服务说明中的调用参数
+
+[随机目录导航](agent-benchmark-20261213/capstone-navigation.json)先按角色定位说明入口，核对 `data.read_constraints` 与来源证据，再将三个参数逐一传给搜索、表说明、预检和执行。缺少参数时停在说明入口，额外字段或来源指纹矛盾时丢弃结果。兼容旧服务的纯来源预检仍允许说明中缺少这个字段。
+
+本机两项服务共享来源标识，服务标识各自独立。通过网关互换两份约束调用对方的目录搜索，均返回 `service_instance_mismatch`，未执行查询或读取业务数据。此测试验证跨服务误用防护，不能确认首次发现的目标符合现场部署要求。
+
 ### 业务读取前的环境核对
 
 两个独立服务共 14 个业务工具支持顶层 `expected_data_environment`、`expected_source_sha256` 和 `expected_service_sha256`。合成场景分别在目录查找、查询预检和执行中替换来源或服务指纹，六次均在源访问前停止。两个无参来源说明入口保留。隔离[跨服务回执](agent-benchmark-20261213/capstone-cross-service-revision.json)覆盖目录、预检和执行三次生产环境要求被合成来源拒绝，随后指定合成环境完成双服务核对。本机对两个服务的 `search_data_catalog` 均传 `live_production`，两次都返回 `data_environment_mismatch`，`executed` 和 `source_accessed` 均为假。指定 `historical_copy` 后原有单对象回执一致。仅在调用方传入要求时生效。
