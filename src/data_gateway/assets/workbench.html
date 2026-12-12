@@ -131,7 +131,7 @@ board.querySelectorAll('[data-open]').forEach(button=>button.onclick=()=>openToo
 board.querySelectorAll('[data-open-tool]').forEach(button=>button.onclick=()=>openLevelTool(button.dataset.toolset,button.dataset.openTool));
 board.querySelectorAll('[data-stop]').forEach(button=>button.onclick=()=>setToolset(button.dataset.stop,false));
 board.querySelectorAll('[data-start]').forEach(button=>button.onclick=()=>setToolset(button.dataset.start,true));
-board.querySelectorAll('[data-provider]').forEach(button=>button.onclick=()=>setProvider(button.dataset.provider,button.dataset.enable==='true'));
+root.querySelectorAll('[data-provider]').forEach(button=>button.onclick=()=>setProvider(button.dataset.provider,button.dataset.enable==='true'));
 board.querySelectorAll('[data-refresh-mcp]').forEach(button=>button.onclick=()=>previewProviderRefresh(button.dataset.refreshMcp,button));
 board.querySelectorAll('[data-export]').forEach(button=>button.onclick=()=>exportToolset(button.dataset.export));
 board.querySelectorAll('[data-band]').forEach(button=>button.onclick=()=>{if(button.disabled)return;toolsetPages[button.dataset.band]=(toolsetPages[button.dataset.band]||0)+Number(button.dataset.dir);paintToolsetBoard();});
@@ -178,7 +178,63 @@ function tabulate(rows, semanticLabels={}){if(!rows.length)return '<div class="e
 const statusNames={ok:'成功',partial:'部分可用',unavailable:'数据不可用',error:'调用失败'};
 function renderResult(r,tool,args){const value=r.response?.structuredContent,envelope=value&&['ok','partial','unavailable','error'].includes(value.status)&&Array.isArray(value.gaps)&&value.provenance&&typeof value.provenance==='object',details=envelope?value:null,d=envelope?value.data:value;const status=(envelope?value.status:null)||(r.response?.isError?'error':'ok');const assessment=details?.provenance?.result_assessment,completed=assessment?.execution_status==='succeeded';$('result-status').innerHTML=`<span class="pill ${esc(completed?'ok':status)}">${esc(completed?'执行成功':statusNames[status]||status)}</span><span>${esc(r.state?.elapsed_seconds??'—')} s</span>`;let body='';if(r.verification_only)body+='<div class="notice">手动验证上游工具。'+esc(({not_provided:'未声明outputSchema，本次未校验输出结构。',passed:'输出结构校验通过。',failed:'返回结果未通过输出结构校验。',missing_structured_content:'声明了outputSchema但未返回structuredContent。',upstream_error:'上游返回调用错误。'})[r.output_validation]||'')+'</div>';if(value==null&&!r.response?.isError)body+=(r.response?.content||[]).map(item=>item.type==='text'?'<pre>'+esc(item.text)+'</pre>':'<p class="muted">原生内容：'+esc(item.type)+'，请查看完整响应或下载证据。</p>').join('');if(!value&&r.response?.isError)body+=`<div class="notice error">${esc((r.response.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('；')||'MCP 调用未返回结构化结果')}</div>`;if(r.id)body+=`<div class="toolbar" style="margin-bottom:18px"><a href="/runs/${encodeURIComponent(r.id)}/evidence.zip">下载完整证据</a><span class="muted compact">${esc(r.id.slice(0,10))}</span></div>`;if(assessment?.findings?.length)body+='<h3>数据质量与范围提示</h3>'+assessment.findings.map(f=>`<div class="gap"><strong>${esc(f.title)}</strong><p>${esc(f.message)}</p><small>${esc(f.reason)}${f.source_detail?' · '+esc(f.source_detail):''}</small></div>`).join('');body+=(details?.gaps||[]).filter(g=>!assessment?.findings?.some(f=>f.reason===g.reason)).map(g=>`<div class="gap"><code>${esc(g.reason)}</code>${esc(g.reason==='bounded_exploration'?'结果或元数据搜索范围不完整，请查看返回条数及限制。':g.message)}</div>`).join('');if(d){const semanticLabels={};for(const context of Array.isArray(d.semantic_context)?d.semantic_context:[]){for(const field of context.columns||[]){const defs=(field.business_definitions||[]).filter(x=>x.EFFECT_FLAG==='Y');if(defs.length===1)semanticLabels[context.alias+'.'+field.name]=defs[0].PROPERTY_NAME_CHN;}}const arrays=Array.isArray(d)?[['结果',d]]:Object.entries(d).filter(([k,v])=>Array.isArray(v)&&v.length&&typeof v[0]==='object'&&!['semantic_context','gaps','limitations'].includes(k));arrays.sort((a,b)=>(a[0]==='rows'?-1:b[0]==='rows'?1:0));if(arrays.length)body+=arrays.slice(0,3).map(([k,v])=>`<div class="result-section"><h3>${esc(sectionNames[k]||k)}</h3>${tabulate(v,semanticLabels)}</div>`).join('');else body+=`<pre>${esc(JSON.stringify(d,null,2))}</pre>`;if(d.truncated)body+='<div class="gap">结果达到返回上限。请缩小查询范围，不能把当前结果当作全部数据。</div>';if(d.warnings)body+=d.warnings.map(w=>`<p class="footnote">${esc(warningNames[w]||w)}</p>`).join('');if(d.semantic_context)body+=`<details><summary>业务定义与字段来源</summary><pre>${esc(JSON.stringify(d.semantic_context,null,2))}</pre></details>`;}else if(r.response?.content?.some(c=>c.type==='text'))body+='<pre>'+esc(r.response.content.filter(c=>c.type==='text').map(c=>c.text).join('\n'))+'</pre>';else body+='<p class="muted">本次没有返回数据，请查看状态与缺口。</p>';if(tool==='prepare_data_query'&&d?.query_ref)body+='<button class="primary" id="use-prepared">使用此预检执行查询 →</button>';body+='<div id="result-after-main"></div>';body+=`<details><summary>调用来源与计算说明</summary><pre>${esc(JSON.stringify({provenance:details?.provenance,calculation:details?.calculation},null,2))}</pre></details><details><summary>完整 MCP 响应</summary><pre>${esc(JSON.stringify(r.response,null,2))}</pre></details>`;$('result-body').innerHTML=body;if(envelope)workbenchContracts.renderGuidance(value,$('result-after-main'));if($('use-prepared'))$('use-prepared').onclick=()=>openTool('execute_data_query',{request:args.request,expected_query_ref:d.query_ref});}
 $('tool-form').onsubmit=async e=>{e.preventDefault();if(loading||!selected)return;let args;try{args=readArguments()}catch(e){$('argument-error').textContent=e.message;return}const tool=selected.name;lastArguments=args;loading=true;$('run-tool').disabled=true;$('argument-error').textContent='';$('result-status').innerHTML='<span class="loading" role="status"><span class="spinner"></span>正在执行</span>';$('result-body').innerHTML='<div class="empty"><strong>请求已提交至 MCP</strong>正在读取数据并保存验证证据，请稍候。</div>';try{const r=await call(tool,args);renderResult(r,tool,args)}catch(e){$('result-status').innerHTML='<span class="pill error">调用失败</span>';$('result-body').innerHTML=`<div class="notice error">${esc(e.message)}</div><p class="muted">检查参数或服务连接后重试。</p>`}finally{loading=false;$('run-tool').disabled=false}};
-async function loadServiceOverview(){const root=$('service-overview');root.textContent='正在读取服务…';try{const result=await api('/api/mcp-services/manage',{action:'list'});const services=result.services||[];root.replaceChildren();if(!services.length){root.textContent='暂无已登记的数据服务。';return;}for(const service of services){const item=document.createElement('div');item.style.cssText='padding:12px 0;border-bottom:1px solid #d9e3e9;overflow-wrap:anywhere';const groups=toolsetCatalog.filter(g=>g.metadata?.mcp_service_id===service.service_id);const title=document.createElement('strong');const details=document.createElement('p');if(groups.length){const first=groups[0],id=first.metadata?.provider_id||first.provider;title.textContent=first.provider||id;const published=new Set(groups.flatMap(g=>g.published_tools||[]));details.textContent=`${groups.every(g=>g.provider_enabled!==false)?'已上线':'已下线'} · ${groups.length} 个工具集 · ${published.size} 个已发布工具`;const button=document.createElement('button');button.type='button';button.textContent='查看工具集';button.onclick=()=>{selectedProviderId=id;paintToolsetBoard();const section=[...document.querySelectorAll('[data-provider-section]')].find(item=>item.dataset.providerSection===id);(section||$('toolset-board')).scrollIntoView({behavior:'smooth',block:'start'});};item.append(title,details,button);}else{title.textContent=service.name||service.service_id;details.textContent='尚未接入数据提供方。';const link=document.createElement('a');link.href='/mcp-services';link.textContent='前往配置';item.append(title,details,link);}root.appendChild(item);}}catch(e){root.textContent='服务列表加载失败：'+e.message;}}
+async function loadServiceOverview(){
+ const root=$('service-overview');
+ root.textContent='正在读取服务…';
+ try{
+  const result=await api('/api/mcp-services/manage',{action:'list'});
+  const services=result.services||[];
+  root.replaceChildren();
+  if(!services.length){root.textContent='暂无已登记的数据服务。';return;}
+  for(const service of services){
+   const groups=toolsetCatalog.filter(g=>g.metadata?.mcp_service_id===service.service_id);
+   const ids=new Set(groups.map(g=>g.metadata.provider_id).filter(Boolean));
+   if(!ids.size){
+    const item=document.createElement('div'),link=document.createElement('a');
+    link.href='/mcp-services';link.textContent='前往配置';
+    item.append(service.name||service.service_id,' · 尚未接入数据提供方。',link);
+    root.append(item);continue;
+   }
+   for(const id of ids){
+    const entries=toolsetCatalog.filter(g=>g.metadata?.provider_id===id);
+    const item=document.createElement('div');
+    item.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--sg-border,#d9e3e9);overflow-wrap:anywhere';
+    const summary=document.createElement('div'),title=document.createElement('strong'),details=document.createElement('p');
+    summary.style.flex='1 1 240px';
+    title.textContent=entries[0].provider||id;
+    const online=entries.every(g=>g.provider_enabled===true);
+    const offline=entries.every(g=>g.provider_enabled===false);
+    const published=new Set(entries.flatMap(g=>g.published_tools||[]));
+    details.style.margin='4px 0 0';
+    details.textContent=`${online?'已上线':offline?'已下线':'状态未知'} · ${entries.length} 个工具集 · ${published.size} 个已发布工具`;
+    summary.append(title,details);item.append(summary);
+    const button=document.createElement('button');
+    button.type='button';button.textContent='查看工具集';
+    button.onclick=()=>{
+     selectedProviderId=id;paintToolsetBoard();
+     const section=[...document.querySelectorAll('[data-provider-section]')].find(item=>item.dataset.providerSection===id);
+     (section||$('toolset-board')).scrollIntoView({behavior:'smooth',block:'start'});
+    };
+    item.append(button);
+    if(online||offline){
+     const toggle=document.createElement('button');
+     toggle.type='button';toggle.dataset.provider=id;
+     toggle.textContent=online?'下线':'上线';
+     toggle.title=toggle.textContent+' '+title.textContent;
+     if(offline&&entries.every(g=>g.configuration_status==='not_configured')){
+      toggle.disabled=true;toggle.title='连接或必要能力未配置，暂不能上线';
+     }
+     toggle.onclick=()=>{
+      if(online&&!confirm('确认下线“'+title.textContent+'”（'+id+'）？主网关将收回该提供方的全部工具。'))return;
+      setProvider(id,!online);
+     };
+     item.append(toggle);
+    }
+    root.append(item);
+   }
+  }
+ }catch(e){root.textContent='服务列表加载失败：'+e.message;}
+}
 $('service-retry').onclick=loadServiceOverview;
 async function loadCases(){try{cases=(await api('/api/mcp/cases')).cases||[];const render=list=>list.map((c,i)=>`<div class="case-item"><div><strong>${esc(c.name)}</strong><code>${esc(c.tool)}</code></div><button class="compact" data-case="${esc(c.id)}">载入</button></div>`).join('')||'<div class="empty">暂无案例。完成参数配置后，可在工具验证中保存。</div>';$('cases-list').innerHTML=render(cases);document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>{const c=cases.find(c=>c.id===b.dataset.case);openTool(c.tool,c.arguments);$('case-name').value=c.name})}catch(e){message(e.message,true)}}
 $('save-case').onclick=async()=>{try{const args=readArguments(),name=$('case-name').value.trim();if(!name)throw Error('请填写案例名称');$('save-case').disabled=true;await api('/api/mcp/cases',{name,tool:selected.name,arguments:args});$('case-message').textContent='案例已保存，可从验证记录中载入复跑。';await loadCases()}catch(e){$('case-message').textContent=e.message}finally{$('save-case').disabled=false}};

@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
   if(url.pathname==='/'){return route.fulfill({path:'src/data_gateway/assets/mcp-services.html',contentType:'text/html'});}
   if(url.pathname==='/assets/mcp-services.js')return route.fulfill({path:'src/data_gateway/assets/mcp-services.js',contentType:'application/javascript'});
   if(url.pathname==='/api/mcp-services/manage')return route.fulfill({json:{services:[{service_id:'existing',name:'Existing',enabled:true}]}});
-  if(url.pathname==='/api/toolsets/manage'){const body=route.request().postDataJSON();calls.push(body);
+  if(url.pathname==='/api/toolsets/manage'){const body=route.request().postDataJSON();if(body.action!=='catalog')calls.push(body);
    if(body.action==='catalog' && catalogFails)return route.fulfill({status:500,json:{error:'failed'}});
    if(body.action==='catalog')return route.fulfill({json:{toolsets:[{provider:'Saved name',metadata:{mcp_service_id:'existing',provider_id:'saved'}}]}});
    if(body.action==='preview_mcp_provider'){
