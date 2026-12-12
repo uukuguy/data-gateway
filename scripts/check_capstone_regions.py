@@ -93,7 +93,7 @@ def expected_ids():
     return str(beijing), north, local, units
 
 
-async def evaluate():
+async def verified_inventory():
     path = ROOT / "runtime/connections/local-integration.json"
     assert load(path)["url"] == "http://127.0.0.1:18001/mcp"
     initial = binding()
@@ -171,7 +171,7 @@ async def evaluate():
                 len(seen) if len(seen) < len(expected) else None
             )
         assert seen == expected
-        return args["expected_scope_ref"]
+        return args["expected_scope_ref"], seen
 
     definition = await call("resolve_region_scope", scope="华北")
     assert (
@@ -179,7 +179,7 @@ async def evaluate():
         and definition["statistical_basis_required_separately"]
     )
     assert not definition["data_coverage_verified"]
-    north_ref = await pages("华北", north, 100)
+    north_ref, _ = await pages("华北", north, 100)
     found = await call("find_business_objects", object_type="grid", name="北京电网")
     (obj,) = found["objects"]
     grid = obj["object_ref"]
@@ -189,7 +189,7 @@ async def evaluate():
         detail["object"]["object_ref"] == grid
         and not detail["electrical_topology_verified"]
     )
-    local_ref = await pages(grid, local, 10)
+    local_ref, grids = await pages(grid, local, 10)
     assert local_ref != north_ref
     await call(
         "get_region_members",
@@ -199,7 +199,7 @@ async def evaluate():
         expected_scope_ref=north_ref,
         reject="region_scope_changed",
     )
-    await pages(grid, units, 80, local_ref)
+    _, inventory = await pages(grid, units, 80, local_ref)
     await call(
         "list_region_objects",
         scope=grid,
@@ -210,7 +210,7 @@ async def evaluate():
         reject="inventory_scope_changed",
     )
     assert binding() == initial
-    return dict(
+    receipt = dict(
         scope="local_sqlite_copy",
         model_called=False,
         snapshot=initial[2],
@@ -222,6 +222,12 @@ async def evaluate():
         measurement_coverage_verified=False,
         calls=checks,
     )
+    return receipt, grids, inventory
+
+
+async def evaluate():
+    receipt, _, _ = await verified_inventory()
+    return receipt
 
 
 if __name__ == "__main__":

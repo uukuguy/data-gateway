@@ -22,7 +22,7 @@ class QueryService(BaseService):
 
     @operation
     def prepare_data_query(self, request: QueryRequest) -> Result:
-        """Preflight without executing the data query. request={table,columns:['t.ID'],filters:[{field:'t.ID',op:'eq',value:'id'}],joins:[{table,alias:'r',left:'t.ID',right:'r.ID',kind:'inner'|'left'}],group_by:[],aggregates:[{op:'count'|'count_distinct'|'sum'|'avg'|'min'|'max',field:'t.ID' or count '*',as:'n'}],limit:100}. Base alias t; <=2 joins/30 filters/40 outputs/1000 rows. Filters eq/ne/gt/gte/lt/lte/range (inclusive start, exclusive end). Aggregate columns must equal group_by. No SQL/order_by. Output limits do not bound scans. Joins may multiply rows; units and additivity need verification."""
+        """Preflight without executing the data query. request={table,columns:['t.ID'],filters:[{field:'t.ID',op:'eq',value:'id'}],joins:[{table,alias:'r',left:'t.ID',right:'r.ID',kind:'inner'|'left'}],group_by:[],aggregates:[{op:'count'|'count_distinct'|'sum'|'avg'|'min'|'max',field:'t.ID' or count '*',as:'n'}],limit:100}. Base alias t; <=2 joins/30 filters/40 outputs/1000 rows. Filters eq/ne/gt/gte/lt/lte/range (inclusive start, exclusive end) and in (nonempty list of non-null scalars, <=100 total across in filters). Aggregate columns must equal group_by. No SQL/order_by. Output limits do not bound scans. Joins may multiply rows; units and additivity need verification."""
         return self.exploration.prepare(query_dict(request))
 
     @operation

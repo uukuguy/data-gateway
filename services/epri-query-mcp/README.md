@@ -30,7 +30,7 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 }
 ```
 
-`tools/list` 中包含完整嵌套查询参数 Schema。最多2个等值关联、30个条件、40个输出、1000行和2MB；条件支持 eq/ne/gt/gte/lt/lte/range，range左闭右开。聚合支持 count/count_distinct/min/max/sum/avg；聚合时 columns 必须与 group_by 一致。无原生 SQL、写操作或通用函数入口。
+`tools/list` 中包含完整嵌套查询参数 Schema。最多2个等值关联、30个条件、40个输出、1000行和2MB；条件支持 eq/ne/gt/gte/lt/lte/range，range左闭右开。另支持 `in`，例如 `{"field":"t.ID","op":"in","value":["a","b"]}`。数组不能为空或含 null，单次请求所有 `in` 合计最多 100 个值。分批查询需逐批预检，核对完整返回和标识集合。聚合支持 count/count_distinct/min/max/sum/avg；聚合时 columns 必须与 group_by 一致。无原生 SQL、写操作或通用函数入口。
 
 结果信封为 `status/data/error/provenance`。结果截断由 `data.truncated` 和 `whole_result_returned` 表达，不代表业务数据完整性。预检指纹不是事务快照，预检也不保证耗时。
 

@@ -7,7 +7,7 @@ class StrictModel(BaseModel):
     model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
 class Filter(StrictModel):
     field: str = Field(description='Discovered alias.field; base alias is t')
-    op: Literal['eq','ne','gt','gte','lt','lte','range']
+    op: Literal['eq','ne','gt','gte','lt','lte','range','in']
     value: Scalar | list[Scalar]
 class Join(StrictModel):
     table: str

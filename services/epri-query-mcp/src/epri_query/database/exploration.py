@@ -90,12 +90,23 @@ class Exploration:
         filters = request.get('filters', [])
         if not isinstance(filters, list) or len(filters) > 30:
             raise ValueError('At most 30 filters')
+        membership_values = 0
         for f in filters:
             if set(f) != {'field', 'op', 'value'}:
                 raise ValueError('Filter requires field, op, value')
             col, dtype = field(f['field'])
             op, value = f['op'], f['value']
-            if op == 'range':
+            if op == 'in':
+                if not isinstance(value, list) or not value or None in value:
+                    raise ValueError('in requires a nonempty list of non-null values')
+                membership_values += len(value)
+                if membership_values > 100:
+                    raise ValueError('At most 100 values across all in filters')
+                # Preserve the driver's decimal and time comparison semantics.
+                equal = self.backend.driver.comparison(col, '=', dtype)
+                conditions.append('(' + ' OR '.join([equal] * len(value)) + ')')
+                parameters.extend(self.backend._value(v) for v in value)
+            elif op == 'range':
                 if not isinstance(value, list) or len(value) != 2 or None in value:
                     raise ValueError('range requires inclusive start and exclusive end')
                 for symbol, v in zip(['>=', '<'], value):

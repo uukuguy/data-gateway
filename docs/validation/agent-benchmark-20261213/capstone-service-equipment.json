@@ -1,0 +1,34 @@
+{
+  "scope": "local_sqlite_copy",
+  "model_called": false,
+  "tools": {
+    "epri-catalog": 11,
+    "epri-query": 5
+  },
+  "execution": {
+    "matched_calls": 13,
+    "matched_events": 78,
+    "business_rejections": 0
+  },
+  "shared_transaction_verified": false,
+  "equipment": {
+    "grids": 17,
+    "generators": 158,
+    "batches": [
+      100,
+      58
+    ],
+    "indexed_batches_without_full_scan": 2,
+    "direct": 91,
+    "descendants": 67,
+    "sites": 51,
+    "by_station_type": {
+      "plant": 158
+    },
+    "catalog_paths_sampled": 2,
+    "historical_membership_verified": false,
+    "operating_status_verified": false,
+    "measurement_coverage_verified": false
+  },
+  "inventory_calls": 14
+}

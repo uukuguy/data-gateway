@@ -145,7 +145,7 @@ async def business_check(call, source, grid, name):
     ]
 
 
-async def evaluate(*, regions=False):
+async def evaluate(*, regions=False, equipment=False):
     from capstone_agent.gateway_diagnostics import attempt_diagnostics
     from scripts.check_capstone_regions import (
         ROOT,
@@ -230,7 +230,18 @@ async def evaluate(*, regions=False):
             provider + "__" + t for t in description["tools"]
         }
     extra = {}
-    if regions:
+    if equipment:
+        from scripts.check_capstone_regions import verified_inventory
+        from scripts.capstone_equipment_evidence import check_equipment
+
+        receipt, grids, units = await verified_inventory()
+        assert receipt["snapshot"] == original[2]
+        with readonly("metadata.sqlite") as meta, readonly("data.sqlite") as db:
+            extra["equipment"] = await check_equipment(
+                call, source, grid, grids, units, meta, db
+            )
+        extra["inventory_calls"] = len(receipt["calls"])
+    elif regions:
         from scripts.capstone_region_evidence import check_region
 
         with readonly("data.sqlite") as db:
@@ -263,11 +274,15 @@ if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Enable assertions for acceptance")
     parser = argparse.ArgumentParser()
-    parser.add_argument(
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--equipment",
+        action="store_true",
+        help="Verify generator to station to grid relationships",
+    )
+    group.add_argument(
         "--regions",
         action="store_true",
         help="Compare paged directory members and grouped structured queries",
     )
-    print(
-        json.dumps(asyncio.run(evaluate(regions=parser.parse_args().regions)), indent=2)
-    )
+    print(json.dumps(asyncio.run(evaluate(**vars(parser.parse_args()))), indent=2))

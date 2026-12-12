@@ -41,6 +41,25 @@ class QueryTests(unittest.TestCase):
         self.assertTrue(result['truncated'])
         self.assertFalse(result['whole_result_returned'])
 
+    def test_in_filter_is_bounded_bound_and_pinned(self):
+        values = ["x' OR 1=1 --", 'absent', 'absent']
+        query = {'table':'main.stations', 'columns':['t.ID'],
+                 'filters':[{'field':'t.NAME', 'op':'in', 'value':values}]}
+        plan = self.service.prepare_data_query(query)
+        self.assertEqual(plan['status'], 'ok')
+        ref = plan['data']['query_ref']
+        self.assertEqual(self.service.execute_data_query(query, ref)['data']['rows'], [{'t.ID':'s2'}])
+        values.append('north')
+        self.assertEqual(self.service.execute_data_query(query, ref)['status'], 'error')
+        for invalid in ([], 'north', [None], [1,None], list(range(101))):
+            query['filters'][0]['value'] = invalid
+            self.assertEqual(self.service.prepare_data_query(query)['status'], 'error')
+            self.assertEqual(self.service.execute_data_query(query)['status'], 'error')
+        query['filters'][0]['value'] = ['north'] * 100
+        self.assertEqual(self.service.execute_data_query(query)['data']['rows'], [{'t.ID':'s1'}])
+        query['filters'] *= 2
+        self.assertEqual(self.service.prepare_data_query(query)['status'], 'error')
+
     def test_invalid_queries(self):
         for q in [{'table':'main.stations','sql':'DELETE FROM stations'}, {'table':'main.stations','limit':True}, {'table':'main.stations','columns':['t.password']}, {'table':'main.stations','joins':[{'table':'main.secrets','alias':'r','left':'t.ID','right':'r.password','kind':'inner'}]}]:
             self.assertEqual(self.service.execute_data_query(q)['status'],'error',q)

@@ -119,11 +119,20 @@ def query_request(table, root, depth, grouped, limit):
     return request
 
 
-async def execute(call, request, *, truncated=False):
+async def execute(call, request, *, truncated=False, require_index=False):
     plan = await call("epri-query", "prepare_data_query", request=request)
     assert plan["query_executed"] is False and plan["execution_allowed"] is True
     assert plan["query_ref"] and plan["scan_risk"] != "high"
     assert plan["limit"] == request["limit"]
+    if require_index:
+        evidence = plan.get("execution_plan") or {}
+        if (
+            evidence.get("kind") != "sqlite_explain_query_plan"
+            or evidence.get("uses_index") is not True
+            or evidence.get("full_scan") is not False
+            or evidence.get("scan_aliases") != []
+        ):
+            raise ValueError("indexed plan without full scan required")
     result = await call(
         "epri-query",
         "execute_data_query",

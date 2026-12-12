@@ -22,14 +22,24 @@
 
 单对象流程复验的脱敏结果与[前一日回执](agent-benchmark-20261212/capstone-services.json)一致，10 次调用对应 60 条事件，包含两次预期业务拒绝。
 
+## 北京电网机组归属
+
+[设备查证回执](agent-benchmark-20261213/capstone-service-equipment.json)保留计数，不导出设备标识。Capstone 固定脚本先调用网关区域与清单工具 14 次，核对续页引用和独立 SQL 结果，再调用两个原生 MCP 共 13 次，对应 78 条诊断事件。两段分别计数。
+
+北京电网及其下级共 17 个电网节点。158 台机组分别按 100、58 个标识查询，两次 SQLite 预检均显示使用索引且无全表扫描。每台机组分别左连接电厂和变电站，逐项核对标识、厂站类型、厂站标识和电网标识。全部指向电厂，共 51 座。直属机组 91 台，下级机组 67 台。另各抽一台用目录服务沿机组、厂站、电网逐段核实。
+
+这里查证的是当前清单内的设备。清单以外的数据缺失、历史归属、在运状态和量测覆盖仍未验证。厂站缺失、跨类型重号、重复行、区域外归属和执行计划证据缺失用合成反例验证。未在达梦复验。
+
 ## 复验
 
-保持两个本机独立 MCP 上线，在仓库根目录执行以下命令。单对象与区域场景可分别复验。
+保持两个本机独立 MCP 上线，在仓库根目录执行以下命令。单对象、区域和设备场景可分别复验。
 
 ```sh
 export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
+.venv/bin/python -m scripts.check_capstone_services --equipment
 .venv/bin/python -m scripts.check_capstone_services --regions
 .venv/bin/python -m scripts.check_capstone_services
-.venv/bin/python -m pytest -q tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_agent_execution_audit.py
+.venv/bin/python -m pytest -q tests/test_capstone_equipment_evidence.py tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_agent_execution_audit.py
+(cd services/epri-query-mcp && .venv/bin/python -m unittest discover -s tests)
 (cd services/epri-catalog-mcp && .venv/bin/python -m unittest discover -s tests)
 ```
