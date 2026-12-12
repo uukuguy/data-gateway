@@ -7,6 +7,7 @@ from data_gateway.database.backend import DatabaseBackend
 from data_gateway.database.drivers import SQLiteDriver
 from data_gateway.contracts import DatabaseSeriesMapping
 from data_gateway.object_metrics import ObjectMetrics
+from data_gateway.source_errors import SourceError
 
 class ObjectMetricTests(unittest.TestCase):
     def setUp(self):
@@ -70,7 +71,18 @@ class ObjectMetricTests(unittest.TestCase):
     def test_changed_mapping_and_foreign_object_rejected(self):
         ref=next(m for m in self.service.list(self.ref)['metrics'] if m['measurement_id']=='P')['query_options'][0]['metric_ref']
         self.gateway.catalog.settings.database_series=[]
-        with self.assertRaises(ValueError):self.service.query(ref,'x','y')
+        for operation in (
+            lambda: self.service.query(ref, 'x', 'y'),
+            lambda: self.service.sources(ref, 'x', 'y'),
+            lambda: self.service.availability(ref, 2025, 2025),
+        ):
+            with self.assertRaises(SourceError) as failure:
+                operation()
+            self.assertEqual(failure.exception.reason, 'metric_revision_changed')
+            self.assertIn('list_object_metrics', str(failure.exception))
+        self.assertEqual(self.calls, [])
+        with self.assertRaises(ValueError):
+            self.service.sources({'revision': 'missing_fields'}, 'x', 'y')
         with self.assertRaises(ValueError):self.service.list({**self.ref,'source_instance':'other'})
 
     def test_discovery_exposes_partition_years_without_claiming_object_records(self):

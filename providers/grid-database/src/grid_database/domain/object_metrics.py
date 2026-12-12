@@ -119,7 +119,10 @@ class ObjectMetrics:
         if self.metadata is None:
             raise SourceError('metadata_not_connected', 'Business metric definitions are not configured')
         if metric_ref['revision'] != self._revision():
-            raise ValueError('Metric definition or mapping changed; discover metrics again')
+            raise SourceError(
+                'metric_revision_changed',
+                '指标定义或映射已变更。请用原对象重新调用 list_object_metrics，核对单位和采样间隔后使用新的 metric_ref。',
+            )
         page = self.list(metric_ref['object_ref'], limit=min(50, self.metadata.max_rows), measurement_id=metric_ref['measurement_id'])
         valid = any(o['metric_ref'] == metric_ref for m in page['metrics'] for o in m['query_options'])
         if not valid:

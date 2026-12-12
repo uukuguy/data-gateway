@@ -231,3 +231,19 @@ done
 ```sh
 PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_regions
 ```
+
+### Capstone 本机 SQLite 双来源量测查证
+
+[脱敏回执](agent-benchmark-20261212/capstone-metrics.json)对应本机联调 `20261212-metric-continuity`，使用 Capstone `991be1d5` 的 HTTP 适配器。固定脚本沿北京电网对象查找指标 `11012001`，选择 60 秒采样，在北京时间 2025 年 6 月 1 日 00:00（含）至 00:05（不含）分别核对两个来源。共 9 次 MCP 调用，其中 7 次成功，2 次按预期拒绝。
+
+- 直接只读查询 SQLite 元数据字典及小时宽表前五个分钟槽。两个来源各 5 点，原始数值、时间戳和单位 MW 均一致。两个来源的结果引用不同。
+- 分来源核对计数、算术均值、最小值、最大值及极值最早出现时间。统计请求绕过缓存。没有跨来源补点，没有折算电量。
+- 过期指标引用返回 `metric_revision_changed`。多来源窗口未选源返回 `ambiguous_data_source`。恢复方式见[量测来源和单位](../integration/Capstone数据网关接入与执行约定.md#数据库量测的来源和单位)。
+
+另用 `tests/test_database_series.py::SourceContinuityTests` 验证分片间来源变化。修复前，相邻两个月各自只有一个来源且来源不同，原始序列、月缓存统计、绕过缓存统计都返回了混合结果。修复后三条路径均拒绝合并。同来源跨月及显式选源仍可读取。
+
+验证限于本机副本及隔离测试。未判断哪一来源适合具体业务，未调用模型或内网。
+
+```sh
+PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_metrics
+```

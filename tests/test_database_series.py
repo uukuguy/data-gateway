@@ -126,3 +126,63 @@ class DatabaseSeriesTests(unittest.TestCase):
         data = read_series(self.backend,self.mapping,'001','P','2025-01-01T00:00:30+08:00',
                            '2025-01-01T00:02:30+08:00',discover_sources=True)
         self.assertEqual(data['sources'][0]['coverage']['expected_points'],2)
+
+
+class SourceContinuityTests(unittest.TestCase):
+    def test_no_silent_source_switch_across_chunks_or_cached_months(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with sqlite3.connect(root / 'source.sqlite') as db:
+                for year, source, stamp in (
+                    (2024, 'A', '2024-12-31 23:59:00'),
+                    (2025, 'B', '2025-01-01 00:00:00'),
+                ):
+                    db.execute(f'CREATE TABLE H_{year}(ID TEXT, MEAS_TYPE TEXT, DATASOURCE_ID TEXT, CREATE_TIME TIMESTAMP, V REAL)')
+                    db.execute(f'INSERT INTO H_{year} VALUES (?,?,?,?,?)', ('01','P',source,stamp,7))
+            mapping = DatabaseSeriesMapping(id='power', table_pattern='main.H_{year}',
+                                            value_column='V', sample_seconds=60, bucket_seconds=60)
+            config = root / 'gateway.json'
+            config.write_text(json.dumps(dict(
+                data_backend='database',
+                database=dict(driver='sqlite', data_path='source.sqlite', schemas=['main'], source_id='local'),
+                database_series=[mapping.model_dump()],
+                limits=dict(chunk_days=1, cache_path='cache.sqlite'),
+            )))
+            gateway = Gateway.from_file(config)
+            begin = '2024-12-31T00:00:00+08:00'
+            boundary = '2025-01-01T00:00:00+08:00'
+            end = '2025-01-01T00:01:00+08:00'
+
+            def query(left, right, **kwargs):
+                return gateway.query_database_series('power', '01', 'P', left, right, **kwargs)
+
+            for left, right in ((begin, boundary), (boundary, end)):
+                result = query(left, right, statistics=['count'])['data'][0]['result']
+                self.assertEqual(result['data']['count'], 1)
+                cached = query(left, right, statistics=['count'])
+                inner = cached['data'][0]['result']
+                self.assertTrue(inner['calculation']['cache_hit'])
+                for packet in (cached, inner):
+                    self.assertEqual(packet['provenance']['source_selection'], 'single_observed')
+                    self.assertEqual(packet['provenance']['source_id'], 'A' if left == begin else 'B')
+            for options in ({}, {'statistics': ['count']}, {'statistics': ['count'], 'cache_mode': 'bypass'}):
+                with self.subTest(options=options):
+                    result = query(begin, end, **options)
+                    if options:
+                        result = result['data'][0]['result']
+                    self.assertEqual(result['status'], 'error')
+                    self.assertEqual(result['gaps'][0]['reason'], 'ambiguous_data_source')
+                    self.assertFalse(result.get('data'))
+            one = query(begin, boundary)
+            self.assertEqual(one['provenance']['source_selection'], 'single_observed')
+            self.assertEqual(one['provenance']['source_id'], 'A')
+            explicit = query(begin, end, source_id='B')
+            self.assertEqual(explicit['provenance']['source_selection'], 'explicit')
+            self.assertEqual([p['source_id'] for p in explicit['data']['points']], ['B'])
+
+            with sqlite3.connect(root / 'source.sqlite') as db:
+                db.execute("UPDATE H_2025 SET DATASOURCE_ID='A'")
+            same = query(begin, end, statistics=['count'])['data'][0]['result']
+            self.assertEqual(same['data']['count'], 2)
+            self.assertEqual(same['provenance']['source_id'], 'A')
+            self.assertEqual(same['provenance']['source_selection'], 'single_observed')

@@ -39,6 +39,13 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 2. `get_region_members` 和 `list_region_objects` 各自从首页开始。续页保持原区域和对象类型，把同一工具上页的 `next_offset` 和 `scope_ref` 分别传入 `offset` 和 `expected_scope_ref`。当 `next_offset` 为空时停止。
 3. 设备清单的 `region_scope_ref` 用于核对成员范围。清单续页仅使用清单自己的 `scope_ref`。遇到 `region_scope_changed` 或 `inventory_scope_changed` 时停止拼接，核对来源、区域和类型，再从对应首页重新读取。保留旧页作为独立证据。
 
+### 数据库量测的来源和单位
+
+1. 用完整的对象引用调用 `list_object_metrics`。核对指标、是否作废、单位和采样间隔。出现 `metric_revision_changed` 时，用原对象重新发现并核对口径，勿仅替换版本字段。
+2. 用相同的指标引用和半开时间窗口调用 `discover_metric_sources`。分别核对各来源的有效点、缺失、冲突及覆盖。发现多个来源时须根据业务依据显式选源。依据不足时保留候选，不能只按列表顺序选取。
+3. `query_object_series` 返回 `ambiguous_data_source` 时，整个窗口的结果不可用。即使各分片各自只有一个来源，也不能把不同来源的分片拼成一条曲线。按来源分开查证，保留各自的 `data_ref`。
+4. `provenance.source_selection` 中的 `explicit` 表示请求指定了来源，`single_observed` 表示窗口内只观察到一个有标识的来源，`unspecified` 表示没有指定且未确认唯一来源。采样功率均值与极值使用原功率单位。缺少区间均值和时间覆盖依据时，不折算电量。
+
 ## 4. 长范围、预算与失败
 
 七天是单个量测源查询边界。split_long_range=true可准备同一明确年表内最多366天的不重叠query_refs；先prepare，再规划预算。不同指标分别规划，引用数、源请求数、展开样本数和输出组数分开核算。跨年选择明确已配置年表；不自动猜表或保证不同路由指纹可直接比较。

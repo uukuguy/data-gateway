@@ -47,10 +47,15 @@ def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end
                                     start_time, end_time, statistics, resolution, threshold, cache_mode, labels, metadata_verified, database)
         inner = response['data'][0]['result'] if response.get('data') else response
         targets = [response] if inner is response else [response, inner]
+    observed = labels.get('source_id')
+    selection = ('explicit' if source_id is not None else
+                 'single_observed' if observed is not None else 'unspecified')
     for target in targets:
         target['provenance'].update(database.provenance())
         target['provenance'].update(database_mapping=mapping.id, source_object_id=object_id,
-                                    source_measurement_id=measurement_id, source_id=source_id, unit=unit,
+                                    source_measurement_id=measurement_id, unit=unit,
+                                    source_id=source_id if source_id is not None else observed,
+                                    source_selection=selection,
                                     metadata_semantics_verified=metadata_verified,
                                     source_sample_seconds=mapping.sample_seconds,
                                     numeric_representation='float64 statistics; exact source_value available from raw series/record queries')
@@ -96,6 +101,20 @@ def _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, 
         cursor = stop
 
 
+def _single_source(batches, source_id, labels):
+    """Check across chunks and cached months before returning any result."""
+    observed = set()
+    for batch in batches:
+        if source_id is None:
+            observed.update(point.get('source_id') for point in batch)
+            if len(observed) > 1:
+                raise SourceError('ambiguous_data_source',
+                                  'Multiple data sources match; select source_id explicitly')
+        yield batch
+    if observed:
+        labels['source_id'] = observed.pop()
+
+
 def _step_minutes(mapping):
     return mapping.sample_seconds / 60
 
@@ -134,7 +153,6 @@ def _finish(gateway, mapping, ref, start, end, accumulator, data, operation, lab
                    'interval': '[start_time, end_time)', **quality}
     backend = gateway.database if database is None else database
     return result(status, data, gaps, {'data_ref': ref, **labels, 'service': 'database',
-                                      'source_selection': 'explicit',
                                       'start_time': start.isoformat(), 'end_time': end.isoformat(),
                                       **backend.provenance()}, calculation)
 
@@ -146,7 +164,9 @@ def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, st
         return budget
     accumulator, output = Accumulator(), []
     try:
-        for batch in _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, gateway.limits.max_query_seconds, database):
+        batches = _chunks(gateway, mapping, object_id, measurement_id, source_id,
+                          start, end, gateway.limits.max_query_seconds, database)
+        for batch in _single_source(batches, source_id, labels):
             for point in batch:
                 accumulator.add(point, _step_minutes(mapping))
                 output.append(point)
@@ -204,7 +224,7 @@ def _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, r
                              gateway.limits.max_query_seconds)
     accumulator, buckets = Accumulator(query.threshold), {}
     step = _step_minutes(mapping)
-    for batch in monthly.batches():
+    for batch in _single_source(monthly.batches(), source_id, labels):
         with span('statistics.aggregate'):
             for point in batch:
                 accumulator.add(point, step)
