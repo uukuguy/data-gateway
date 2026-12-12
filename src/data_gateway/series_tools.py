@@ -353,6 +353,61 @@ class Analysis:
                 "若已看完目录仍无目标，请停止并说明可见范围缺口，禁止读取其他指标代替。"
             )
             data["next_tool"] = None
+        if operation == "summary" and any(
+            m["sampling"] == "instant" and not m["missing"] for m in data["candidates"]
+        ):
+            data["guidance"] = data.get("guidance", "") + (
+                "instant 支持观测点的算术均值，不支持直接积分。目录未取数，不能据此判断缺测。"
+                "若存在唯一符合请求的观测来源，可仅对它预检并检查实际覆盖。"
+            )
+        if (
+            operation == "energy"
+            and len(matches) == 1
+            and data["candidates"]
+            and not matches[0]["missing"]
+        ):
+            primary = visible[matches[0]["id"]]
+            other_sampling = {
+                "interval_mean": "interval_total",
+                "interval_total": "interval_mean",
+            }.get(primary.sampling)
+            related = []
+            for _, other in sorted(visible.items()):
+                if (
+                    other.sampling != other_sampling
+                    or other.semantic_gaps("energy")
+                    or comparison_blockers([primary, other], "energy")
+                ):
+                    continue
+                if start:
+                    try:
+                        plan_windows(other, start, end)
+                    except ValueError:
+                        continue
+                related.append(
+                    {
+                        k: getattr(other, k)
+                        for k in (
+                            "id",
+                            "metric",
+                            "provider",
+                            "sampling",
+                            "seconds",
+                            "unit",
+                            "revision",
+                        )
+                    }
+                )
+                if len(related) > 5:
+                    break
+            if related:
+                data["energy_counterparts"] = related[:5]
+                data["more_counterparts"] = len(related) > 5
+                data["guidance"] = (
+                    "另列可见且口径相容的功率或区间电量候选，未核实覆盖。"
+                    "若需对账，先核对独立来源，按差额顺序传两个 series_ids 并使用 energy，"
+                    "分组需对齐两者，整窗统计可省略 group_seconds。不得自动替换或消解歧义。"
+                )
         if data["next_offset"] is not None or (words and not matches and visible):
             # A bounded explicit catalog browse can recover an over-constrained search.
             # Keep it separate from matches and never select a source automatically.

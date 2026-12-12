@@ -859,3 +859,42 @@ def test_misaligned_window_invites_correction_without_source_access(fixture):
     )
     assert "next_action" not in out["data"]
     assert not calls
+
+
+def test_energy_counterparts_are_separate_bounded_and_authorized(fixture):
+    build, calls, profiles, _ = fixture
+    server = build()
+
+    async def scenario():
+        async def discover(engine):
+            return (
+                await call(
+                    engine,
+                    "discover_series_sources",
+                    query="load",
+                    operation="energy",
+                    start_time=START,
+                    end_time=END,
+                )
+            )["data"]
+
+        found = await discover(server)
+        assert found["total"] == 1 and found["candidates"][0]["id"] == "load"
+        assert [x["id"] for x in found["energy_counterparts"]] == ["reported"]
+        assert "arguments" not in str(found["energy_counterparts"])
+        with access_scope(ProviderGrant(frozenset({"grid"}))):
+            restricted = await discover(server)
+            assert "energy_counterparts" not in restricted and "reported" not in str(
+                restricted
+            )
+        profiles[1]["scope"] = "other"
+        assert "energy_counterparts" not in await discover(build())
+        profiles[1]["scope"] = profiles[0]["scope"]
+        profiles.extend(
+            [{**profiles[1], "id": "alternative" + str(i)} for i in range(6)]
+        )
+        many = await discover(build())
+        assert many["more_counterparts"] and len(many["energy_counterparts"]) == 5
+        assert not calls
+
+    asyncio.run(scenario())
