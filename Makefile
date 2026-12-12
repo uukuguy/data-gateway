@@ -7,6 +7,7 @@ SCAN_STDIO_CONFIG ?= config/scans/epri.json
 .PHONY: help scan-data-services scan-data-services-stdio check-data-services
 
 help:
+	@printf '%s\n' 'make test-akg                 Run isolated AKG wheel and gateway contract tests' 'make evaluate-capstone        Read local integration dictionary through Capstone'
 	@printf '%s\n' 'make config-check             Validate fixed instance files offline' 'make config-reload            Apply checked config, preserving saved state' 'make config-release-check RELEASE=/path  Validate a prepared program release' 'make config-deploy RELEASE=/path         Switch program, retaining instance files' 'make offline-check            Run bounded regression; remote sockets forbidden' 'make test-fast                Run fast core, provider, and standalone service tests' 'make test-all                 Run isolated services, providers and the full root pytest suite'
 	@printf '%s\n' \
 	  'make business-sqlite-validate  Read-only checks on the existing business SQLite copy' \
@@ -232,8 +233,18 @@ test-fast: test-packages
 		tests/test_national*.py tests/test_semantic_slice_v2.py tests/test_slice_*.py \
 		tests/test_dictionary_batch_regression.py tests/test_progressive_discovery.py \
 		tests/test_investigation*.py tests/test_instance_identity.py tests/test_table_digest.py \
-		tests/test_debug_source_sync.py tests/test_platform_execution.py tests/test_publication_transaction.py tests/test_reconciliation_scope.py
+		tests/test_debug_source_sync.py tests/test_platform_execution.py tests/test_controlled_read.py tests/test_publication_transaction.py tests/test_reconciliation_scope.py
 
 test-all: test-packages test-wheel
 	$(UV) sync --locked --inexact --project engines/pypsa --python "$(CURDIR)/.venv/bin/python"
 	$(ROOT_TEST) tests
+
+# Optional sibling projects. Neither is required for installation or test-all.
+AKG ?= ../application-knowledge-gateway
+CAPSTONE_SRC ?= ../capstone/packages/capstone-agent/src
+.PHONY: test-akg evaluate-capstone
+test-akg:
+	$(MAKE) -C "$(AKG)" integration GATEWAY="$(CURDIR)" CAPSTONE_SRC="$(if $(wildcard $(CAPSTONE_SRC)/capstone_agent/data_gateway_mcp.py),$(abspath $(CAPSTONE_SRC)),)"
+
+evaluate-capstone:
+	PYTHONPATH="$(abspath $(CAPSTONE_SRC))" $(INSTANCE_PYTHON) scripts/evaluate_capstone_gateway.py

@@ -96,6 +96,9 @@ class RegisteredToolManager:
         grant = current_grant.get()
         if grant is not None and (name not in bound_runtime.tools or not grant.allows(bound_runtime.tools[name])):
             raise ValueError("Tool not authorized")
+        from .controlled_read import dispatch_composed, is_composed
+        if name in bound_runtime.published and is_composed(bound_runtime.tools[name]):
+            return await dispatch_composed(self, bound_runtime, name, arguments)
         return await bound_runtime.call(name, arguments)
 
 
