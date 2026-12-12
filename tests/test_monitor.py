@@ -145,7 +145,16 @@ def test_workbench_monitor(tmp_path, monkeypatch):
     from data_gateway.task_ui import create_task_app
     from starlette.testclient import TestClient
     import time
+    from threading import Event
 
+    ready = Event()
+
+    def delayed_store(*args):
+        if not ready.wait(timeout=5):
+            raise TimeoutError("monitor startup barrier")
+        return MonitorStore(*args)
+
+    monkeypatch.setattr("data_gateway.monitor_routes.MonitorStore", delayed_store)
     monkeypatch.setenv("DATA_GATEWAY_WORKBENCH_TOKEN", "protected")
     monkeypatch.delenv("DATA_GATEWAY_MANAGEMENT_TOKEN", raising=False)
     log = tmp_path / "calls.jsonl"
@@ -172,11 +181,23 @@ def test_workbench_monitor(tmp_path, monkeypatch):
         ):
             assert client.get("/api/monitor?" + bad).status_code == 400
         assert "运行监视" in client.get("/monitor").text
+        path = "/api/monitor?run_id=run"
+        starting = client.get(path)
+        assert starting.status_code == 503
+        assert starting.json() == {"error": "监视索引尚未就绪"}
+        ready.set()
         for _ in range(40):
-            packet = client.get("/api/monitor?run_id=run").json()
-            if packet["counts"]["tools"]:
-                break
+            response = client.get(path)
+            if response.status_code == 503:
+                assert response.json() == starting.json()
+            else:
+                assert response.status_code == 200, response.text
+                packet = response.json()
+                if packet["updated"] is not None and packet["counts"]["tools"]:
+                    break
             time.sleep(0.05)
+        else:
+            pytest.fail("monitor did not finish its initial collection")
         assert packet["counts"]["tools"] == 1 and packet["runtime"] is None
         assert packet["connection"] == "not_configured"
         assert "protected" not in str(packet)
