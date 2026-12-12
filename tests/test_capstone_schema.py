@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from scripts.check_capstone_catalog import fingerprint
-from scripts.check_capstone_schema import discover, receipt
+from scripts.check_capstone_schema import discover, receipt, verified_matches
 from test_capstone_pair import fixture
 
 
@@ -173,7 +173,7 @@ def test_schema_refresh_over_capstone_http():
             if r["service_sha256"] == fingerprint("fixture-query")
         ]
 
-        async def probe(term="", columns=None):
+        async def probe(term="", columns=None, keywords=None):
             return receipt(
                 *await discover(
                     client,
@@ -184,6 +184,7 @@ def test_schema_refresh_over_capstone_http():
                     "sqlite",
                     term,
                     required_columns=columns,
+                    metadata_terms=keywords,
                 )
             )
 
@@ -197,7 +198,33 @@ def test_schema_refresh_over_capstone_http():
         assert old["columns"] == 1
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("ALTER TABLE SG_CON_PWRGRID_B ADD COLUMN extra TEXT")
+        keyword_result = await probe(keywords=["pwr", "XTR"])
+        assert keyword_result["match_sources"] == ["table_name", "column_name"]
+        assert keyword_result["business_semantics_verified"] is False
+        assert "extra" not in json.dumps(keyword_result)
         new = await probe(columns=["ID", "extra"])
         assert new["columns"] == 2 and new["schema_sha256"] != old["schema_sha256"]
 
     asyncio.run(run(evidence_check=verify, with_catalog=True))
+
+
+@pytest.mark.parametrize(
+    "kind,driver,column,term,ok",
+    [
+        ("column_comment", "dameng", "K", "业务", True),
+        ("column_comment", "sqlite", "K", "业务", False),
+        ("column_comment", "dameng", "missing", "业务", False),
+        ("column_name", "dameng", "K", "other", False),
+        ("table_name", "dameng", None, "other", False),
+        ("unknown", "dameng", None, "name", False),
+    ],
+)
+def test_provider_match_evidence(kind, driver, column, term, ok):
+    table = dict(
+        metadata_matches=[dict(term_index=0, matched_on=kind, column=column)],
+        business_semantics_verified=False,
+    )
+    schema = dict(table="name", columns=[dict(name="K")])
+    assert verified_matches(table, schema, [term], driver) is ok
+    table["business_semantics_verified"] = True
+    assert not verified_matches(table, schema, [term], driver)

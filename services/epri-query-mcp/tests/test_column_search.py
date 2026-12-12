@@ -54,3 +54,44 @@ class ColumnSearchTests(unittest.TestCase):
         ):
             with self.subTest(names=names), self.assertRaises(ValueError):
                 filter_columns(None, [], names)
+
+    def test_comment_clues_are_bounded_and_isolated_by_owner(self):
+        from epri_query.database.column_search import match_terms
+
+        tables = [Table(owner, "T", "") for owner in ("A", "B")]
+
+        def read(sql, params, max_rows):
+            self.assertNotIn("库存", sql)
+            self.assertEqual(params, [params[0], "T"])
+            if "ALL_TAB_COMMENTS" in sql:
+                return [dict(TABLE_NAME="T", COMMENTS="库存 私有原文")]
+            self.assertIn("ALL_COL_COMMENTS", sql)
+            if params[0] == "A":
+                return [dict(TABLE_NAME="T", COLUMN_NAME="Q", COMMENTS="数量 私有原文")]
+            return [dict(TABLE_NAME="T", COLUMN_NAME="Q", COMMENTS=None)]
+
+        session = Mock()
+        session.read.side_effect = read
+        driver = SimpleNamespace(name="dameng", session=lambda: nullcontext(session))
+        self.assertEqual(
+            match_terms(driver, tables, ["库存", "数量"]),
+            {
+                ("A", "T"): [
+                    dict(term_index=0, matched_on="table_comment"),
+                    dict(term_index=1, matched_on="column_comment", column="Q"),
+                ]
+            },
+        )
+
+    def test_terms_are_literal_and_normalized(self):
+        from epri_query.database.column_search import match_terms
+
+        driver = SimpleNamespace(name="sqlite", session=lambda: nullcontext(None))
+        table = Table(
+            "owner", "raw", "", stored_schema={"columns": [{"name": "温度_C"}]}
+        )
+        self.assertFalse(match_terms(driver, [table], ["%"]))
+        self.assertTrue(match_terms(driver, [table], [" 温度 ", "_c"]))
+        for invalid in (["x", " X"], [], ["  "], ["a" * 65], list("abcdef")):
+            with self.assertRaises(ValueError):
+                match_terms(driver, [], invalid)

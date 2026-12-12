@@ -7,6 +7,8 @@ from .database.exploration import Exploration
 from .errors import SourceError
 from .query_types import QueryRequest, query_dict
 
+MetadataTerm = Annotated[str, Field(min_length=1, max_length=64)]
+MetadataTerms = Annotated[list[MetadataTerm], Field(min_length=1, max_length=5)]
 ColumnName = Annotated[str, Field(min_length=1, max_length=128)]
 RequiredColumns = Annotated[list[ColumnName], Field(min_length=1, max_length=8)]
 
@@ -21,11 +23,12 @@ class QueryService(BaseService):
                                        data_environment=self.settings.data_environment)
 
     @operation
-    def search_data_catalog(self, query: str='', limit: int=50, offset: int=0, refresh: bool=False, *, required_columns: RequiredColumns | None=None, expected_data_environment: ExpectedEnvironment=None,
+    def search_data_catalog(self, query: str='', limit: int=50, offset: int=0, refresh: bool=False, *, required_columns: RequiredColumns | None=None,
+            metadata_terms: MetadataTerms | None=None, expected_data_environment: ExpectedEnvironment=None,
             expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
             expected_source_revision: ExpectedRevision=None) -> Result:
-        """List authorized physical tables. Optional required_columns matches all 1..8 exact case-sensitive column names before pagination, without reading records. Combine with a table substring in query to narrow metadata work. Confirm meaning with describe_data_table; estimated counts are not current exact counts. Use full table_ref."""
-        return self.backend.list_tables(query=query,limit=limit,offset=offset,refresh=refresh,required_columns=required_columns)
+        """List authorized physical tables. Use metadata_terms for 1..5 case-insensitive literal keywords from the question. Every term must match table or column names or Dameng comments. metadata_matches gives one clue per zero-based term_index, never verified business meaning. Optional required_columns matches all 1..8 exact case-sensitive column names before pagination, without reading records. Combine with a table substring in query to narrow metadata work. Confirm meaning with describe_data_table; estimated counts are not current exact counts. Use full table_ref."""
+        return self.backend.list_tables(query=query,limit=limit,offset=offset,refresh=refresh,required_columns=required_columns,metadata_terms=metadata_terms)
 
     @operation
     def describe_data_table(self, table: str, *, expected_data_environment: ExpectedEnvironment=None,

@@ -17,6 +17,41 @@ from scripts.check_capstone_sources import (
 )
 
 
+def verified_matches(table, schema, terms, driver):
+    """Recheck physical names. Comments are provider-reported hints only."""
+    matches = table.get("metadata_matches")
+    if (
+        table.get("business_semantics_verified") is not False
+        or not isinstance(matches, list)
+        or len(matches) != len(terms)
+    ):
+        return False
+    names = {c["name"] for c in schema["columns"]}
+    for index, (term, hit) in enumerate(zip(terms, matches, strict=True)):
+        if (
+            not isinstance(hit, dict)
+            or type(hit.get("term_index")) is not int
+            or hit["term_index"] != index
+        ):
+            return False
+        kind = hit.get("matched_on")
+        needle = term.strip().casefold()
+        if kind in ("column_name", "column_comment"):
+            column = hit.get("column")
+            if not isinstance(column, str) or column not in names:
+                return False
+            if kind == "column_name" and needle not in column.casefold():
+                return False
+        elif kind == "table_name":
+            if needle not in schema["table"].casefold():
+                return False
+        elif kind != "table_comment":
+            return False
+        if kind.endswith("_comment") and driver != "dameng":
+            return False
+    return True
+
+
 async def discover(
     client,
     baseline,
@@ -27,12 +62,29 @@ async def discover(
     query="",
     *,
     required_columns=None,
+    metadata_terms=None,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
     if (
         driver not in ("sqlite", "dameng")
         or not isinstance(query, str)
-        or (not query.strip() and not required_columns)
+        or (not query.strip() and not required_columns and not metadata_terms)
+        or (
+            metadata_terms is not None
+            and (
+                not isinstance(metadata_terms, list)
+                or not 1 <= len(metadata_terms) <= 5
+                or any(
+                    not isinstance(t, str)
+                    or not t.strip()
+                    or len(t) > 64
+                    or "\x00" in t
+                    for t in metadata_terms
+                )
+                or len({t.strip().casefold() for t in metadata_terms})
+                != len(metadata_terms)
+            )
+        )
         or (
             required_columns is not None
             and (
@@ -49,7 +101,9 @@ async def discover(
             )
         )
     ):
-        raise ValueError("Supply a driver and a table search or exact column names")
+        raise ValueError(
+            "Supply a driver and a table search or column names or keywords"
+        )
     catalog = await client.prepare()
     reason, target = select_target(
         catalog, expected, baseline, source_sha256, service_sha256
@@ -64,6 +118,8 @@ async def discover(
     if driver == "sqlite":
         fields.add("expected_source_revision")
     search_args = dict(query=query, limit=2, refresh=True)
+    if metadata_terms:
+        search_args["metadata_terms"] = metadata_terms
     if required_columns:
         search_args["required_columns"] = required_columns
     status, checked = await validate_route(
@@ -161,6 +217,14 @@ async def discover(
         return "invalid_schema", None
     if required_columns and not set(required_columns).issubset(names):
         return "required_columns_missing", None
+    if metadata_terms:
+        if not verified_matches(table, schema, metadata_terms, driver):
+            return "metadata_match_mismatch", None
+        schema = dict(
+            schema,
+            metadata_matches=table["metadata_matches"],
+            business_semantics_verified=False,
+        )
     if reason := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
         return reason, None
     return "ok", schema
@@ -180,6 +244,11 @@ def receipt(status, schema):
             columns=len(schema["columns"]),
             primary_key_columns=len(schema["primary_key"]),
         )
+        if "metadata_matches" in schema:
+            report.update(
+                match_sources=[hit["matched_on"] for hit in schema["metadata_matches"]],
+                business_semantics_verified=False,
+            )
     return report
 
 
@@ -199,6 +268,9 @@ if __name__ == "__main__":
         action="append",
         help="Require an exact column name, repeat up to 8 times",
     )
+    parser.add_argument(
+        "--term", action="append", help="Literal metadata keyword, repeat up to 5 times"
+    )
     args = parser.parse_args()
     try:
         result = receipt(
@@ -212,6 +284,7 @@ if __name__ == "__main__":
                     args.expect_driver,
                     args.query,
                     required_columns=args.column,
+                    metadata_terms=args.term,
                 )
             )
         )

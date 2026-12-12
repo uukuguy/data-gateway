@@ -18,6 +18,21 @@ class QueryTests(unittest.TestCase):
         from epri_query.service import QueryService
         self.service=QueryService({'driver':'sqlite','data_path':str(self.path),'source_id':'synthetic','schemas':['main'],'allowed_tables':['main.stations','main.readings']})
 
+    def test_terms_use_only_authorized_metadata_before_paging(self):
+        search = self.service.search_data_catalog
+        self.assertEqual(search(metadata_terms=['pass'])['data']['total'], 0)
+        page = search(metadata_terms=['id'], limit=1)['data']
+        self.assertEqual((page['total'], page['next_offset']), (2, 1))
+        one = search(metadata_terms=['READ', 'val'], required_columns=['ID'])['data']
+        self.assertEqual(one['total'], 1)
+        row = one['tables'][0]
+        self.assertEqual(row['table_ref'], 'main.readings')
+        self.assertFalse(row['business_semantics_verified'])
+        self.assertEqual(row['metadata_matches'], [
+            dict(term_index=0, matched_on='table_name'),
+            dict(term_index=1, matched_on='column_name', column='VALUE')])
+        self.assertNotIn('metadata_matches', search()['data']['tables'][0])
+
     def test_column_search_filters_before_paging_and_respects_grants(self):
         search = self.service.search_data_catalog
         page = search(required_columns=['ID'], limit=1)['data']
