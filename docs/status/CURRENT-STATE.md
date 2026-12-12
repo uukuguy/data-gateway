@@ -3,7 +3,7 @@
 ## Project Snapshot
 
 - Project: 电网智能体数据网关。
-- Current branch: main（已同步 2026-12-07 渐进发现解耦与发布记录提交 `61281f0` 及交接/决策同步，领先 `origin/main`）。
+- Current branch: main。本轮评审基线为 `a306bef`，后续本地改进见 [P07 验证记录](../validation/2026-12-12-p07-review-improvements.md)。部署状态与源码进度分别记录。
 - Theme-level focus: 动态切片与参数化视图取数、国调及内网总线可靠分页与聚合、调查诊断/调试源码契约及网关安全基线收敛。
 - Project route: managed
 - Canonical worklist: docs/WORKLIST.md
@@ -12,7 +12,7 @@
 ## Current Architecture
 
 - 网关向智能体提供数据工具。Capstone 负责任务编排、求解和报告。工具集是工具的组织单位。
-- `server.py` 提供平台入口与装配；`slice_tools.py` 承载切片视图与动态切片工具；`admin_routes.py` 处理管理、调查与调试路由；`http_middleware.py` 提供鉴权与访问控制中间件；`toolset_runtime.py` 加载、校验（含缓存 Schema 校验器）和分发；`registration_contract.py` 校验契约；`toolset_management.py` 管理修订和发布；`registered_contracts.py` 提供运行注册目录自描述；`instance_context.py` 提供显式上下文与策略切换接口。
+- `server.py` 提供平台入口与装配；`platform_execution.py` 约束组合工具的授权、代际和预算，`slice_tools.py` 装配独立的绑定、目录、准备、验证、读取和存储模块；`admin_routes.py` 处理管理、调查与调试路由；`http_middleware.py` 提供鉴权与访问控制中间件；`toolset_runtime.py` 加载、校验（含缓存 Schema 校验器）和分发；`registration_contract.py` 校验契约；`toolset_management.py` 管理修订和发布；`registered_contracts.py` 提供运行注册目录自描述；`instance_context.py` 提供显式上下文与策略切换接口。
 - 契约以 registration_id、工具集 id、工具 id 标识归属。新导入的工具集默认未开通。公开工具名称在实例内唯一。执行绑定为 local、http、mcp。
 - 来源身份来自当前已发布且获授权的 provider。`metadata.data_environment` 声明连接环境。实例 UUID 独立持久保存。`serverInfo.name` 固定为 `sgai-grid-data-gateway`。
 - 网关公共规则与 provider 业务声明分离。标准发现只组合当前可见声明。规范见 `docs/integration/provider-self-description.md`。

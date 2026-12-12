@@ -579,3 +579,9 @@ R3续进：国调exports.MeasurementExports复用analysis_store与file_artifacts
 - 按用户 2026-12-06 指示取消三区研发升级/回退演练并继续暂缓 `192.168.72.63` 与 `epri-service-bus`（复测 `192.168.40.32:20880` 仍 10–25s RPC 超时、`40.232:2030` 报 `spring/datasource ERROR`），集中完成全部国调总线未完项与内网真源闭环。
 - 54 项核对与 `metric_defaults` v5：完成 S01–S10 / Q01–Q44、秒级频率（`SG_CON_PWRGRID_H1S_MEA_2026`）、日电量（`SG_CON_PWRGRID_H_STA_QUA_*`）、负荷预测（`SG_CON_PWRGRID_H_STA_PLAN_2026`）、电力平衡（`SG_CON_PWRGRID_F_BALANCE_FORECAST_2026`）、抽蓄水库（`SG_CON_PLANT_B_PUMPEDSTORAGE`/`SG_COM_PUMPTORESV_B`）、双向有符号抽蓄功率（`30022001`/`00002001` 正发电/负抽水）及吉林 `13052001` 口径核对；`metric_defaults` 扩展至 v5（33 条）[fa0ba5d]，已逐项回填[指标台账](integration/2026-12-02-capstone-metric-audit-checklist.md)。
 - 构建、升级与闭环实测：本地 `make test-fast`（246 项）、国调 198 项、pytest 48 项及容器非可编辑 wheel `.venv/bin/python -I -m data_gateway.release_check` 全部通过；`66:18007/18793` 已直接升级至 `1.1.0-20261206-sanqu-trial`（`source_sha256=d3b7a8eb1ca1babe814d834c92b94b9df9599e8bc048dd1d4c778de03a53268f`），完成 `33aadec`、v5 导航、切片视图 V2 重验、`debug-source/v1` 分块读取、有界 1 日年度 CSV 交付（1,440 点/SHA256）、调查绑定/日志跨工作空间隔离及达梦真库 `dmPython` 只读事务（`CODE:-6506`）与 V2 实测。P07 仅余暂缓的 `epri-service-bus` / `63` 部署与中长期架构拆分项。
+
+## P07 评审改进与 AKG 接入准备（2026-12-12）
+
+- [设计与代码评审](reviews/2026-12-12-gateway-review.md)基于 `a306bef`。[实施与验证](validation/2026-12-12-p07-review-improvements.md)覆盖失败与空结果区分、按词分页、选源、任务中断、用途证据、视图复验、预算、发布恢复、存储、驱动隔离和回归门禁。
+- [产品定位与演进路线](architecture/2026-12-12-data-gateway-product-roadmap.md)建议 AKG 以独立项目维护业务知识及适配器。网关提供受控执行和证据交付。S07 直调仍需取得应用样本、权限等价性及逐项对拍证据。
+- 本轮为源码和离线验收，未发布到现有实例。P07 保持 active，内网服务总线现场补齐与 63 新实例继续暂缓。

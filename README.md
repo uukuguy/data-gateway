@@ -1,28 +1,31 @@
 # 电网运行数据网关
 
+[产品定位与演进路线](docs/architecture/2026-12-12-data-gateway-product-roadmap.md)说明 Data Gateway、AKG 与 Capstone 的分工及试点建议。[设计与代码实现评审](docs/reviews/2026-12-12-gateway-review.md)记录 `a306bef` 的工程风险和验证结果。[P07 改进与验证记录](docs/validation/2026-12-12-p07-review-improvements.md)列出本次修复、接口变化、升级注意事项及现场待验项。
+
 ## v1.1.0 架构与安全说明
 
 当前版本已演进为多提供方（Multi-Provider）语义数据网关，包含核心主机（`src/data_gateway/`）、三个可插拔提供方（`providers/grid-database`、`providers/epri-service-bus`、`providers/epri-national-dispatch-bus`）以及两个独立微服务（`services/epri-catalog-mcp`、`services/epri-query-mcp`）。
 
 - **工作台与管理安全基线**：工作台默认监听回环地址 `127.0.0.1`；远程管理变更默认关闭，仅在显式配置 `DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=1` 时放行；对外暴露时可通过 `DATA_GATEWAY_WORKBENCH_TOKEN` 为 `/api/*`（除 `/api/config`）与 `/runs/*` 启用 Bearer 鉴权。外部 MCP/HTTP 连接凭据引用（`headers_env`）禁止读取控制面及宿主敏感环境变量。
 - **达梦只读与原子状态**：达梦连接会话强制执行 `SET TRANSACTION READ ONLY` 与凭据字段白名单；绑定切换、密钥存储及工具集发布状态均使用文件锁与 `0o600` 原子写入。
-- **分层测试命令**：
-  - `make test-fast`：运行全部 Provider、独立微服务与核心快速回归测试；
-  - `make test-all`：在 `test-fast` 基础上运行完整 `tests/` 目录集成回归。
+
+### 本地回归
+
+- `make test-fast` 在各自环境运行两个独立服务，另跑三个 Provider、网关核心、字典、授权和切片测试。
+- `make test-all` 运行包级测试、全新环境 wheel 验证和根目录全部 pytest 用例。两套根测试均加载锁定的 `models` 依赖，全量测试还会独立准备 `engines/pypsa`。根目录执行清单位于 `runtime/validation/test-manifest.json`。核心用例缺失、跳过或失败会使门禁失败。
+- `make test-wheel` 单独检查三个发行包。首次联网准备依赖时，在项目根目录执行 `uv sync --locked`，在两个 `services/*-mcp` 项目执行 `uv sync --locked --group test`，并确保本机缓存包含锁定版本和 wheel 构建依赖。验证脚本本身只用本机缓存。
+
+Linux 达梦可在启动服务前设置 `DATA_GATEWAY_DAMENG_ISOLATION=1`。每个只读会话使用独立子进程，每个服务进程最多 16 个并发会话。超时回收本地子进程，远端执行结果仍需核查。该开关默认关闭，尚待真实驱动与现场负载验证。
 
 ## 人工验证工作台
 
-默认启动网络HTTP MCP网关及其验证工作台：
+`make workbench-database` 创建合成数据库，通过回环地址启动 MCP 与工作台。默认端口分别为 18003、18789。可用以下命令覆盖端口。
 
 ```sh
-make workbench-database
-# 指定客户端应访问的IP或域名：
-make workbench-database PUBLIC_HOST=192.168.1.10
+make workbench-database MCP_PORT=18003 WORKBENCH_PORT=18789
 ```
 
-默认MCP端口18001、工作台18787，两者监听网络接口；启动时打印实际访问地址。工作台经HTTP连接同一个网关，支持数据发现、参数选择、验证及证据下载，无需模型密钥。认证连接文件位于runtime/network-gateway/connection.json，权限0600，不在页面暴露令牌。
-
-仅研发时使用`make workbench-stdio`（回环18789）。`scripts/start_workbench.sh`默认连接已有HTTP服务；显式DATA_GATEWAY_WORKBENCH_STDIO=1才使用本地stdio。
+`make workbench-stdio` 使用小型合成数据库和标准输入输出。真实部署的地址、工具数量、数据来源和发行摘要以目标实例的启动回执、MCP 握手和当前授权目录为准。工作台单列自身构建信息。历史联调记录只适用于其标明的版本和环境。
 
 详见[网络部署与连接](docs/网络部署与连接.md)。
 
@@ -31,7 +34,7 @@ Python MCP 数据网关，面向电网智能体提供数据发现、运行时序
 
 两份报告第一部分的 **44 组问句**都纳入[覆盖矩阵](docs/coverage/迎峰度夏覆盖扫描.md)。工具可用与数据可得分别记录，尚未接入的数据返回 `unavailable`。
 
-**当前验证：** 2026-10-21 已通过真正的 MCP 客户端访问研发网 `192.168.40.232:2030`，返回历史五点；同窗口统计读取 75 个一分钟点。[联调证据](docs/evidence/2026-10-21-epri-mcp.json)。后续源字典已确认该样本为北京电网的“电网发电有功”，单位仍未提供，结果保持 `partial`；不能据此生成真实负荷结论或宣称整个迎峰度夏报告已贯通。
+**历史联调**　2026-10-21 已通过真正的 MCP 客户端访问研发网 `192.168.40.232:2030`，返回历史五点；同窗口统计读取 75 个一分钟点。[联调证据](docs/evidence/2026-10-21-epri-mcp.json)。后续源字典已确认该样本为北京电网的“电网发电有功”，单位仍未提供，结果保持 `partial`；不能据此生成真实负荷结论或宣称整个迎峰度夏报告已贯通。
 
 2026-10-22研发网恢复，已完成真实样本七天、跨月及缓存复测，24项技术检查通过；该处为此前技术样本观察；新源目录与定义见[数据侧接入设计](docs/数据侧元数据与服务接入设计.md)。[复测报告](docs/validation/epri-online-acceptance-2026-10-22/report.md)。
 

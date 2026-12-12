@@ -15,6 +15,10 @@
 
 ## External anchors
 
+- [P07 评审改进与验证记录](../validation/2026-12-12-p07-review-improvements.md)记录 H1–H5、M1–M8 的代码落点、合成验证及上线边界。
+
+- [Data Gateway 产品定位与演进路线](../architecture/2026-12-12-data-gateway-product-roadmap.md)记录 AKG 分工、S07 候选试点及准入条件。本文为产品建议，工作包状态以 WORKLIST 为准。
+
 - ../reviews/2026-10-27-tianjin-shanghai-gateway-acceptance.md：天津/上海与五省回归、SQLite时间索引优化、固定20261027-05。
 
 - ../reviews/2026-10-27-hubei-zhejiang-gateway-acceptance.md：湖北/浙江220kV独立省级模型、业务与渐进取数验收，固定20261027-04。
@@ -426,3 +430,5 @@
 - [切片视图 V2 本地集成验收](../integration/2026-12-04-slice-view-v2-acceptance.md)
 
 - [192.168.72.66 三区试用新实例部署与内网实测记录](../releases/2026-12-05-sanqu-trial-18007.md)：66 新实例（`18007`/`18793`）标准包发布、仅国调在线策略、国调实测回执及 63 仅内网总线后续待部署记录。
+
+- [网关设计与代码实现评审](../reviews/2026-12-12-gateway-review.md)与[离线复现脚本](../reviews/2026-12-12-probes.py)记录 a306bef 的关键风险、回归和同口径复算建议。
