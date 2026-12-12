@@ -21,13 +21,17 @@ class ObjectMetrics:
         if detail['object'] is None:
             raise SourceError('object_not_found', 'Metric discovery requires one verified business object')
         table = self.objects._table(object_ref['object_type'])
-        explicit_identities = {'storage_unit':('0160','ESUNIT'), 'line_end':('1210','ACLINEEND')}
+        explicit_identities = {'storage_unit':('0160','ESUNIT'), 'line_end':('1210','ACLINEEND'),
+                               'generator':('1101','GENERATOR')}
         if object_ref['object_type'] in explicit_identities:
             code, name = explicit_identities[object_ref['object_type']]
             definitions = self.metadata.query_records(self.schema+'.SG_META_OBJECT', filters={'CODE':code},limit=2)['rows']
             if len(definitions)!=1 or definitions[0].get('NAME_ENG')!=name or definitions[0].get('EFFECT_FLAG')!='Y':
                 raise SourceError('metric_object_binding_unverified','Source object type differs from the approved adapter')
             filters = {'OBJ_ID':code}
+            # Generator table names are also present on grid definitions.
+            if object_ref['object_type'] == 'generator':
+                filters['TABLE_NAME_ENG'] = table.rsplit('.', 1)[-1]
         else:
             filters = {'TABLE_NAME_ENG': table.rsplit('.', 1)[-1]}
         if measurement_id is not None:

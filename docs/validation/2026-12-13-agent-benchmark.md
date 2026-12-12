@@ -30,16 +30,26 @@
 
 这里查证的是当前清单内的设备。清单以外的数据缺失、历史归属、在运状态和量测覆盖仍未验证。厂站缺失、跨类型重号、重复行、区域外归属和执行计划证据缺失用合成反例验证。未在达梦复验。
 
+## 机组指标身份与映射
+
+[定义查证回执](agent-benchmark-20261213/capstone-generator-metrics.json)对应本机版本 `20261213-generator-identity`。副本中标注机组表的 433 条定义里，422 条的对象编码对应电网。此前网关和独立目录 MCP 只按表名查找，两端合成回归均复现了首条返回其他对象指标。修复后先核对有效对象字典，再将对象编码和表名同时用于分页前过滤。冲突行保持原样，不自动改归到其他对象。
+
+Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从直属和下级各抽一台，对照只读 SQL、网关数据库提供方和独立目录。两台各得到同样的 11 条定义，名称、单位、作废标记和编码相符。两端按冲突编码精确查询都返回空集合。另有 4 次数据库提供方指标调用，独立 MCP 的 6 次调用对应 36 条诊断事件，含两次服务说明查询。
+
+11 条定义均未作废，其中 5 条缺少确认单位。当前实例未配置机组时序映射，未执行机组时窗查询，不能报告零样本、零出力或覆盖率。没有借用电厂时序，也没有访问内网。未逐台核验全部 158 台机组的指标响应。
+
 ## 复验
 
 保持两个本机独立 MCP 上线，在仓库根目录执行以下命令。单对象、区域和设备场景可分别复验。
 
 ```sh
 export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
+.venv/bin/python -m scripts.check_capstone_services --generator-metrics
 .venv/bin/python -m scripts.check_capstone_services --equipment
 .venv/bin/python -m scripts.check_capstone_services --regions
 .venv/bin/python -m scripts.check_capstone_services
-.venv/bin/python -m pytest -q tests/test_capstone_equipment_evidence.py tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_agent_execution_audit.py
+.venv/bin/python -m pytest -q tests/test_capstone_generator_metrics.py tests/test_capstone_equipment_evidence.py tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_agent_execution_audit.py
+.venv/bin/python -m pytest -q tests/test_object_metrics.py tests/test_series_tools.py tests/test_synthetic_suite.py
 (cd services/epri-query-mcp && .venv/bin/python -m unittest discover -s tests)
 (cd services/epri-catalog-mcp && .venv/bin/python -m unittest discover -s tests)
 ```

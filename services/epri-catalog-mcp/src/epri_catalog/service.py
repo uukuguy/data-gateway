@@ -61,12 +61,18 @@ class CatalogService(BaseService):
         kind=object_ref['object_type']
         table=self.objects._table(kind).rsplit('.',1)[-1]
         filters={'TABLE_NAME_ENG':table}
-        if kind in {'storage_unit','line_end'}:
-            code,name={'storage_unit':('0160','ESUNIT'),'line_end':('1210','ACLINEEND')}[kind]
+        identities = {'storage_unit': ('0160', 'ESUNIT'), 'line_end': ('1210', 'ACLINEEND'),
+                      'generator': ('1101', 'GENERATOR')}
+        if kind in identities:
+            code, name = identities[kind]
             defs=self.backend.query_records(schema+'.SG_META_OBJECT',columns=['CODE','NAME_ENG','EFFECT_FLAG'],filters={'CODE':code},limit=2)['rows']
             if len(defs)!=1 or defs[0]['NAME_ENG']!=name or defs[0]['EFFECT_FLAG']!='Y':
                 raise SourceError('metric_object_binding_unverified','Object type binding differs from approved source mapping')
-            filters={'OBJ_ID':code}
+            # Generator table names are also present on grid definitions.
+            if kind == 'generator':
+                filters['OBJ_ID'] = code
+            else:
+                filters = {'OBJ_ID':code}
         if measurement_id is not None:filters['MEAS_ID']=measurement_id
         name=schema+'.SG_SYS_MEAS_B'
         allowed={'MEAS_ID','OBJ_ID','TABLE_NAME_ENG','NAME_CHN','DESCR','MEAS_TYPE'}

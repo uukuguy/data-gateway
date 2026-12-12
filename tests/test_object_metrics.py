@@ -28,6 +28,32 @@ class ObjectMetricTests(unittest.TestCase):
         self.service=ObjectMetrics(self.gateway,schema='main')
         self.ref={'source_instance':'fixture','object_type':'grid','object_id':'01'}
 
+    def test_generator_requires_active_identity_and_matching_table(self):
+        path = self.gateway.database.driver.data_path
+        with sqlite3.connect(path) as db:
+            db.executescript("""
+                CREATE TABLE SG_DEV_GENERATOR_B(ID TEXT PRIMARY KEY, NAME TEXT, ST_ID TEXT);
+                INSERT INTO SG_DEV_GENERATOR_B VALUES('g','generator',NULL);
+                CREATE TABLE SG_META_OBJECT(CODE TEXT, NAME_ENG TEXT, EFFECT_FLAG TEXT);
+                INSERT INTO SG_META_OBJECT VALUES('1101','GENERATOR','Y');
+                INSERT INTO SG_SYS_MEAS_B(OBJ_ID, MEAS_ID, TABLE_NAME_ENG, MEAS_TYPE) VALUES
+                    ('0101','foreign','SG_DEV_GENERATOR_B',2001),
+                    ('1101','wrong','SG_CON_PWRGRID_B',2001),
+                    ('1101','power','SG_DEV_GENERATOR_B',2001);
+            """)
+        ref = dict(self.ref, object_type='generator', object_id='g')
+        def lookup(**kwargs):
+            return self.service.list(ref, **kwargs)
+        page = lookup(limit=1)
+        self.assertEqual([m['measurement_id'] for m in page['metrics']], ['power'])
+        self.assertIsNone(page['next_offset'])
+        self.assertEqual(lookup(measurement_id='foreign')['metrics'], [])
+        with sqlite3.connect(path) as db:
+            db.execute("UPDATE SG_META_OBJECT SET EFFECT_FLAG='N'")
+        with self.assertRaises(SourceError) as exc:
+            self.service.list(ref)
+        self.assertEqual(exc.exception.reason, 'metric_object_binding_unverified')
+
     def test_units_routes_and_obsolete_definitions(self):
         metrics=self.service.list(self.ref)['metrics'];by={m['measurement_id']:m for m in metrics}
         self.assertEqual(by['P']['unit'],'MW');self.assertEqual(len(by['P']['query_options']),1)

@@ -145,7 +145,7 @@ async def business_check(call, source, grid, name):
     ]
 
 
-async def evaluate(*, regions=False, equipment=False):
+async def evaluate(*, regions=False, equipment=False, generator_metrics=False):
     from capstone_agent.gateway_diagnostics import attempt_diagnostics
     from scripts.check_capstone_regions import (
         ROOT,
@@ -230,16 +230,33 @@ async def evaluate(*, regions=False, equipment=False):
             provider + "__" + t for t in description["tools"]
         }
     extra = {}
-    if equipment:
+    if equipment or generator_metrics:
         from scripts.check_capstone_regions import verified_inventory
         from scripts.capstone_equipment_evidence import check_equipment
 
         receipt, grids, units = await verified_inventory()
         assert receipt["snapshot"] == original[2]
         with readonly("metadata.sqlite") as meta, readonly("data.sqlite") as db:
-            extra["equipment"] = await check_equipment(
-                call, source, grid, grids, units, meta, db
-            )
+            if generator_metrics:
+                from scripts.capstone_generator_metrics import check_definitions
+
+                async def gateway(**args):
+                    reply = await client.call(
+                        "data_gateway_list_object_metrics", args, catalog
+                    )
+                    packet = reply["structuredContent"]
+                    assert not reply.get("isError") and packet["status"] == "ok"
+                    assert packet["provenance"]["source_instance"] == source
+                    assert packet["provenance"]["database_driver"] == "sqlite"
+                    return packet["data"]
+
+                extra["generator_metrics"] = await check_definitions(
+                    call, gateway, source, grid, units, meta, db
+                )
+            else:
+                extra["equipment"] = await check_equipment(
+                    call, source, grid, grids, units, meta, db
+                )
         extra["inventory_calls"] = len(receipt["calls"])
     elif regions:
         from scripts.capstone_region_evidence import check_region
@@ -275,6 +292,11 @@ if __name__ == "__main__":
         raise SystemExit("Enable assertions for acceptance")
     parser = argparse.ArgumentParser()
     group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--generator-metrics",
+        action="store_true",
+        help="Check generator identity and metric bindings",
+    )
     group.add_argument(
         "--equipment",
         action="store_true",

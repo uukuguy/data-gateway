@@ -29,6 +29,33 @@ class CatalogTests(unittest.TestCase):
         self.assertNotIn('secret',str(detail))
         self.assertEqual(detail['data']['relations'][0]['status'],'resolved')
 
+    def test_generator_requires_active_identity_and_matching_table(self):
+        path = Path(self.tmp.name)/'data.sqlite'
+        with sqlite3.connect(path) as db:
+            db.executescript("""
+                CREATE TABLE SG_DEV_GENERATOR_B(ID TEXT PRIMARY KEY, NAME TEXT, ST_ID TEXT);
+                INSERT INTO SG_DEV_GENERATOR_B VALUES('g','generator',NULL);
+                CREATE TABLE SG_META_OBJECT(CODE TEXT, NAME_ENG TEXT, EFFECT_FLAG TEXT);
+                INSERT INTO SG_META_OBJECT VALUES('1101','GENERATOR','Y');
+                INSERT INTO SG_SYS_MEAS_B(OBJ_ID, MEAS_ID, TABLE_NAME_ENG, MEAS_TYPE) VALUES
+                    ('0101','foreign','SG_DEV_GENERATOR_B',2001),
+                    ('1101','wrong','SG_CON_PWRGRID_B',2001),
+                    ('1101','power','SG_DEV_GENERATOR_B',2001);
+            """)
+        ref = dict(self.ref, object_type='generator', object_id='g')
+        def lookup(**kwargs):
+            result = self.service.list_object_metrics(ref, **kwargs)
+            self.assertEqual(result['status'], 'ok', result)
+            return result['data']
+        page = lookup(limit=1)
+        self.assertEqual([m['measurement_id'] for m in page['metrics']], ['power'])
+        self.assertIsNone(page['next_offset'])
+        self.assertEqual(lookup(measurement_id='foreign')['metrics'], [])
+        with sqlite3.connect(path) as db:
+            db.execute("UPDATE SG_META_OBJECT SET EFFECT_FLAG='N'")
+        result = self.service.list_object_metrics(ref)
+        self.assertEqual(result['error']['reason'], 'metric_object_binding_unverified')
+
     def test_metrics(self):
         result=self.service.list_object_metrics(self.ref)
         self.assertEqual(result['status'],'ok',result)

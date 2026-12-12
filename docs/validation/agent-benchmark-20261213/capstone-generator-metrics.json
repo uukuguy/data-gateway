@@ -1,0 +1,25 @@
+{
+  "scope": "local_sqlite_copy",
+  "model_called": false,
+  "tools": {
+    "epri-catalog": 11,
+    "epri-query": 5
+  },
+  "execution": {
+    "matched_calls": 6,
+    "matched_events": 36,
+    "business_rejections": 0
+  },
+  "shared_transaction_verified": false,
+  "generator_metrics": {
+    "inventory_size": 158,
+    "generator_objects_sampled": 2,
+    "definitions_per_object": 11,
+    "excluded_foreign_codes": 422,
+    "missing_unit_count": 5,
+    "active_unmapped_count": 11,
+    "window_queried": false,
+    "coverage_verified": false
+  },
+  "inventory_calls": 14
+}
