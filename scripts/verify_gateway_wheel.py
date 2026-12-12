@@ -26,13 +26,34 @@ async def probe_monitor(root):
     from data_gateway.server import BearerMiddleware, create_server
     from data_gateway.task_ui import create_task_app
 
+    from data_gateway.toolset_management import ToolsetManagement
+    from data_gateway.toolset_runtime import PLATFORM_NAMES
+    from data_gateway.instance_identity import instance_identity
+    from epri_national_dispatch_bus.contracts import contract_directory
+
+    # Model the older development publication in isolated storage. No credentials
+    # or source URL are present, and all mutations below affect only this fixture.
     config = root / 'monitor-gateway.json'
-    config.write_text('{"toolset_sources":[]}')
+    provider = 'epri-national-dispatch-bus'
+    config.write_text(json.dumps({
+        'toolset_sources': sorted(str(p) for p in contract_directory().glob('*.json')),
+        'tool_connections': {provider: {'metadata_only': True, 'state_path': str(root/'national'),
+                                       'source_fingerprint': 'monitor-fixture'}},
+    }))
     log = root / 'calls.jsonl'
     with patch.dict(os.environ, {'DATA_GATEWAY_STATE_DIR': str(root),
                                 'DATA_GATEWAY_DIAGNOSTICS_PATH': str(log),
                                 'DATA_GATEWAY_WORKBENCH_TOKEN': 'fixture-workbench'}):
+        management = ToolsetManagement(InstanceContext.from_file(config), root)
+        for name in ('lookup_national_dictionary', 'sample_national_measurement_windows'):
+            management.set_activation(tool_name=name, enabled=False)
+        previous_policy = management.active.read_bytes()
+        instance_id = instance_identity()['instance_id']
+        expected = set(management.runtime.published)
+        assert len(expected) == 14 and all(
+            management.runtime.tools[name].provider_metadata['provider_id'] == provider for name in expected)
         server = create_server(InstanceContext.from_file(config))
+        assert {tool.name for tool in await server.list_tools()} == expected | set(PLATFORM_NAMES)
         app = BearerMiddleware(server.streamable_http_app(), 'fixture-reader', 'fixture-admin')
         ui = create_task_app(config, None, root / 'runs', root / 'presets')
         before = log.read_bytes()
@@ -40,6 +61,8 @@ async def probe_monitor(root):
             assert (await client.get('/admin/runtime', headers={'Authorization':'Bearer fixture-reader'})).status_code == 401
             packet = await client.get('/admin/runtime', headers={'Authorization':'Bearer fixture-admin'})
             assert packet.status_code == 200 and packet.json()['active'] == 0
+            assert packet.json()['instance_id'] == instance_id
+            assert packet.json()['running_jobs'] == 0 and packet.json()['unknown'] == []
         async with ui.router.lifespan_context(ui):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=ui), base_url='http://127.0.0.1') as client:
                 page = await client.get('/monitor')
@@ -55,6 +78,8 @@ async def probe_monitor(root):
                 assert packet.json()['coverage']['state'] == 'ok'
                 assert packet.json()['counts']['tools'] == packet.json()['counts']['sources'] == 0
         assert log.read_bytes() == before
+        assert management.active.read_bytes() == previous_policy
+        assert {tool.name for tool in await server.list_tools()} == expected | set(PLATFORM_NAMES)
         server.diagnostics.close()
 
 
