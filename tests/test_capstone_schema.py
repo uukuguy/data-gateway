@@ -195,8 +195,35 @@ def test_schema_refresh_over_capstone_http():
         assert (await probe(columns=["ID", "extra"]))[
             "stop_reason"
         ] == "table_not_found"
+
+        async def paired(term, **options):
+            return receipt(
+                *await discover(
+                    client,
+                    base,
+                    "synthetic",
+                    None,
+                    None,
+                    "sqlite",
+                    term,
+                    from_pair=True,
+                    **options,
+                )
+            )
+
+        paired_schema = await paired("PWRG")
+        assert paired_schema["stop_reason"] is None, paired_schema
+        binding = paired_schema["evidence_binding"]
+        assert binding["service_sha256"] == row["service_sha256"]
+        assert binding["source_sha256"] == row["source_sha256"]
+        assert binding["baseline_sha256"] == fingerprint(base)
+        assert binding["directory_service_sha256"] == fingerprint("fixture-catalog")
+        assert binding["source_revision_bound"] and "revision_sha256" in binding
+        assert "fixture" not in json.dumps(paired_schema)
         old = await probe("PWRG")
         assert old["columns"] == 1
+        assert old["table_sha256"] == paired_schema["table_sha256"]
+        assert old["evidence_binding"]["revision_sha256"] == binding["revision_sha256"]
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("ALTER TABLE SG_CON_PWRGRID_B ADD COLUMN extra TEXT")
         keyword_result = await probe(keywords=["pwr", "XTR"])
@@ -205,6 +232,7 @@ def test_schema_refresh_over_capstone_http():
         assert "extra" not in json.dumps(keyword_result)
         new = await probe(columns=["ID", "extra"])
         assert new["columns"] == 2 and new["schema_sha256"] != old["schema_sha256"]
+        assert new["evidence_binding"]["revision_sha256"] != binding["revision_sha256"]
 
         with closing(sqlite3.connect(path)) as db, db:
             db.executescript("""
@@ -266,6 +294,14 @@ def test_schema_refresh_over_capstone_http():
                 )
                 assert changed["stop_reason"] == "source_revision_invalid", changed
                 assert "request_sha256" not in changed
+            pair_plan = await paired(
+                "candidate", **requirements, preflight="avg", window=bounds
+            )
+            assert pair_plan["stop_reason"] is None, pair_plan
+            assert pair_plan["query_executed"] is False
+            assert pair_plan["evidence_binding"][
+                "directory_service_sha256"
+            ] == fingerprint("fixture-catalog")
             execute.assert_not_called()
         with closing(sqlite3.connect(path)) as db, db:
             db.executemany(
@@ -546,3 +582,173 @@ def test_window_requires_calendar_column(declared, calendar):
     assert (status == "ok") is calendar
     if declared in ("TIME", "TIME(6)"):
         assert match_fields(schema, {"time": "stamp"})[0] == "ok"
+
+
+@pytest.mark.parametrize(
+    "case,reason",
+    [
+        ("ambiguous", "no_unique_pair"),
+        ("separate", "source_selection_required"),
+        ("revoked", "access_view_mismatch"),
+        ("offline", "contracts_mismatch"),
+        ("unknown", "no_unique_pair"),
+    ],
+)
+def test_pair_discovery_stops_before_contacting_an_unresolved_source(case, reason):
+    catalog, baseline = fixture(extra=case == "ambiguous")
+    if case == "separate":
+        baseline["descriptions"][0]["source_sha256"] = fingerprint("another")
+    elif case == "revoked":
+        catalog["progressive"]["access_view_id"] = "revoked"
+    elif case == "offline":
+        catalog["tools"].pop("key-private-directory-1")
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value=catalog),
+        call=AsyncMock(),
+        exact_contracts=AsyncMock(),
+    )
+    status, schema = asyncio.run(
+        discover(
+            client,
+            baseline,
+            "synthetic",
+            fingerprint("absent") if case == "unknown" else None,
+            None,
+            "dameng",
+            "term",
+            from_pair=True,
+        )
+    )
+    assert (status, schema) == (reason, None)
+    client.call.assert_not_called()
+    client.exact_contracts.assert_not_called()
+
+
+@pytest.mark.parametrize("service,execute", [(None, True), ("override", False)])
+def test_pair_selection_cannot_be_used_to_execute_or_switch_services(service, execute):
+    with pytest.raises(ValueError, match="Pair discovery"):
+        asyncio.run(
+            discover(
+                None,
+                None,
+                "synthetic",
+                None,
+                service,
+                "sqlite",
+                "term",
+                from_pair=True,
+                verify_synthetic=execute,
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    "change,reason",
+    [
+        ("ok", None),
+        ("driver", "driver_mismatch"),
+        ("final_view", "access_view_mismatch"),
+    ],
+)
+def test_paired_dameng_metadata_never_claims_a_snapshot(change, reason):
+    catalog, baseline = fixture()
+    after = deepcopy(catalog)
+    if change == "final_view":
+        after["progressive"]["access_view_id"] = "changed"
+    contracts = {}
+    for key, tool in catalog["tools"].items():
+        fields = (
+            []
+            if key.endswith("-0")
+            else [
+                "query",
+                "limit",
+                "refresh",
+                "table",
+                "request",
+                "expected_query_ref",
+                "object_type",
+                "object_id",
+                "expected_source_sha256",
+                "expected_service_sha256",
+                "expected_data_environment",
+            ]
+        )
+        contracts[key] = dict(
+            annotations=tool["annotations"],
+            inputSchema=dict(type="object", properties=dict.fromkeys(fields, {})),
+        )
+
+    async def call(key, args, current):
+        provider = current["tools"][key]["progressive"]["provider_id"]
+        service = provider + "-service"
+        source = "private-source"
+        guards = dict(
+            expected_data_environment="synthetic",
+            expected_service_sha256=fingerprint(service),
+            expected_source_sha256=fingerprint(source),
+        )
+        origin = dict(
+            service_instance=service,
+            source_instance=source,
+            data_environment="synthetic",
+            driver="dameng",
+        )
+        if key.endswith("-0"):
+            assert not args
+            if change == "driver" and provider == "private-directory":
+                origin["driver"] = "sqlite"
+            data = dict(
+                **origin,
+                read_only_api=True,
+                environment_basis="service_configuration",
+                read_constraints=guards,
+                source_revision_mode="unavailable",
+            )
+        elif key == "key-private-search-1":
+            assert args == dict(query="demo", refresh=True, limit=2, **guards)
+            data = dict(
+                tables=[dict(table_ref="private.demo", readable=True)],
+                total=1,
+                next_offset=None,
+            )
+        else:
+            assert key == "key-private-search-2"
+            assert args == dict(table="private.demo", **guards)
+            data = dict(
+                table_ref="private.demo",
+                readable=True,
+                columns=[dict(name="id")],
+                primary_key=[],
+            )
+        return dict(structuredContent=dict(status="ok", provenance=origin, data=data))
+
+    client = SimpleNamespace(
+        prepare=AsyncMock(side_effect=[catalog, catalog, after]),
+        exact_contracts=AsyncMock(return_value=contracts),
+        call=AsyncMock(side_effect=call),
+    )
+    report = receipt(
+        *asyncio.run(
+            discover(
+                client,
+                baseline,
+                "synthetic",
+                None,
+                None,
+                "dameng",
+                "demo",
+                from_pair=True,
+            )
+        )
+    )
+    assert report["stop_reason"] == reason
+    assert "private" not in json.dumps(report)
+    assert client.call.await_count == (1 if change == "driver" else 4)
+    if reason:
+        assert "evidence_binding" not in report
+    else:
+        binding = report["evidence_binding"]
+        assert binding["driver"] == "dameng"
+        assert binding["source_revision_bound"] is False
+        assert "revision_sha256" not in binding

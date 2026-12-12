@@ -15,6 +15,7 @@ from scripts.capstone_aggregate_check import (
 from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
 from scripts.capstone_sqlite_evidence import EvidenceRevision
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
+from scripts.check_capstone_pair import resolve_pair
 from scripts.check_capstone_sources import (
     ENVIRONMENTS,
     catalog_mismatch,
@@ -76,8 +77,11 @@ async def discover(
     window=None,
     verify_synthetic=False,
     reference=None,
+    from_pair=False,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
+    if from_pair and (service_sha256 is not None or verify_synthetic):
+        raise ValueError("Pair discovery cannot override a service or execute queries")
     if reference is not None and not verify_synthetic:
         raise ValueError("A reference requires explicit synthetic verification")
     if verify_synthetic and (
@@ -155,16 +159,33 @@ async def discover(
             "Supply a driver and a table search or column names or keywords"
         )
     catalog = await client.prepare()
-    reason, target = select_target(
-        catalog, expected, baseline, source_sha256, service_sha256
-    )
-    if not target:
-        return reason, None
-    provider, service_digest, source_digest = target
     roles = QUERY_ROLES if verify_synthetic else QUERY_ROLES[: 3 if preflight else 2]
-    route = path_from_catalog(catalog, provider, roles)
-    if not route:
-        return "no_unique_metadata_path", None
+    if from_pair:
+        reason, pair = await resolve_pair(
+            client,
+            catalog,
+            baseline,
+            expected,
+            source_sha256,
+            expected_driver=driver,
+            require_source_revision=driver == "sqlite",
+        )
+        if not pair:
+            return reason, None
+        directory, query_service = pair
+        full_route, source, service, guards = query_service
+        source_digest, service_digest = fingerprint(source), fingerprint(service)
+        route = full_route[: len(roles) + 1]
+    else:
+        reason, target = select_target(
+            catalog, expected, baseline, source_sha256, service_sha256
+        )
+        if not target:
+            return reason, None
+        provider, service_digest, source_digest = target
+        route = path_from_catalog(catalog, provider, roles)
+        if not route:
+            return "no_unique_metadata_path", None
     fields = {"table"}
     if driver == "sqlite":
         fields.add("expected_source_revision")
@@ -182,27 +203,30 @@ async def discover(
     if not checked:
         return status, None
     description, search, describe = route[:3]
-    reply = await client.call(description, {}, catalog)
-    source, service, label = identity(reply)
-    if (fingerprint(source), fingerprint(service), label) != (
-        source_digest,
-        service_digest,
-        expected,
-    ):
-        return "target_identity_changed", None
-    if reason := policy_mismatch(baseline, provider, reply):
-        return reason, None
-    packet = reply["structuredContent"]
-    if packet["provenance"].get("driver") != driver:
-        return "driver_mismatch", None
-    guards = packet["data"].get("read_constraints")
-    if not guards:
-        return "read_constraints_unavailable", None
-    pin = None
-    if driver == "sqlite":
-        if packet["data"].get("source_revision_mode") != "sqlite-v1":
+    if not from_pair:
+        reply = await client.call(description, {}, catalog)
+        source, service, label = identity(reply)
+        if (fingerprint(source), fingerprint(service), label) != (
+            source_digest,
+            service_digest,
+            expected,
+        ):
+            return "target_identity_changed", None
+        if reason := policy_mismatch(baseline, provider, reply):
+            return reason, None
+        packet = reply["structuredContent"]
+        if packet["provenance"].get("driver") != driver:
+            return "driver_mismatch", None
+        guards = packet["data"].get("read_constraints")
+        if not guards:
+            return "read_constraints_unavailable", None
+        if (
+            driver == "sqlite"
+            and packet["data"].get("source_revision_mode") != "sqlite-v1"
+        ):
             return "source_revision_unavailable", None
-        pin = EvidenceRevision()
+
+    pin = EvidenceRevision() if driver == "sqlite" else None
 
     async def read(key, **args):
         if pin:
@@ -339,7 +363,21 @@ async def discover(
             if proof is None:
                 return status, None
             chosen["recomputation"] = proof
-    return "ok", chosen
+    binding = dict(
+        baseline_sha256=fingerprint(baseline),
+        source_sha256=source_digest,
+        service_sha256=service_digest,
+        data_environment=expected,
+        driver=driver,
+        source_revision_bound=pin is not None,
+    )
+    if pin:
+        binding["revision_sha256"] = fingerprint(
+            pin.guard()["expected_source_revision"]
+        )
+    if from_pair:
+        binding["directory_service_sha256"] = fingerprint(directory[2])
+    return "ok", dict(chosen, evidence_binding=binding)
 
 
 def aggregate_request(schema, op, window):
@@ -493,6 +531,8 @@ def receipt(status, schema, *, preflight=False, verify_synthetic=False):
             columns=len(schema["columns"]),
             primary_key_columns=len(schema["primary_key"]),
         )
+        if "evidence_binding" in schema:
+            report["evidence_binding"] = schema["evidence_binding"]
         if "prepared_plan" in schema:
             plan = schema["prepared_plan"]
             report.update(
@@ -529,8 +569,14 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--expect", choices=ENVIRONMENTS, required=True)
     parser.add_argument("--expect-driver", choices=("sqlite", "dameng"), required=True)
-    parser.add_argument("--source-sha256", required=True)
-    parser.add_argument("--service-sha256", required=True)
+    parser.add_argument("--source-sha256")
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--service-sha256")
+    selection.add_argument(
+        "--from-pair",
+        action="store_true",
+        help="Use the unique reviewed directory/query pair for metadata or preflight only",
+    )
     parser.add_argument("--query", default="")
     parser.add_argument(
         "--column",
@@ -569,6 +615,10 @@ if __name__ == "__main__":
         help="Private expected synthetic rows bound to the selected service, source version and request",
     )
     args = parser.parse_args()
+    if not args.from_pair and not args.source_sha256:
+        parser.error("--service-sha256 requires --source-sha256")
+    if args.from_pair and (args.verify_synthetic or args.reference is not None):
+        parser.error("--from-pair permits metadata and preflight only")
     try:
         reference = None
         if args.reference is not None:
@@ -593,6 +643,7 @@ if __name__ == "__main__":
                     window=args.window,
                     verify_synthetic=args.verify_synthetic,
                     reference=reference,
+                    from_pair=args.from_pair,
                 )
             ),
             preflight=args.preflight is not None,
