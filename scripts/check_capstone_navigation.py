@@ -17,7 +17,7 @@ from data_gateway.server import create_server
 from data_gateway.service import Gateway
 from data_gateway.toolset_import import discover, draft
 from scripts.check_capstone_months import serve
-from scripts.capstone_role_routes import query_route
+from scripts.capstone_role_routes import QUERY_ROLES, query_route
 from scripts.check_capstone_catalog import fingerprint
 from scripts.check_capstone_sources import (
     check_sources,
@@ -102,6 +102,55 @@ async def count_keys(
     return "ok", row["n"]
 
 
+async def verify_reference(url, token, provider, source_digest):
+    """Measure the standalone client against the same randomized HTTP fixture."""
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+    from scripts.progressive_mcp_client import ProgressiveClient
+
+    methods = []
+
+    class Session(ClientSession):
+        async def send_request(self, request, *args, **kwargs):
+            methods.append(request.root.method)
+            return await super().send_request(request, *args, **kwargs)
+
+    async with (
+        httpx.AsyncClient(
+            headers={"Authorization": "Bearer " + token}, trust_env=False
+        ) as http,
+        streamable_http_client(url, http_client=http) as (reader, writer, _),
+        Session(reader, writer) as session,
+    ):
+        client = ProgressiveClient(session, await session.initialize())
+        sources = await client.find_tools(
+            discovery_role="source-description/1", limit=1
+        )
+        assert len(sources) == 2
+        path = await client.read_path(provider, QUERY_ROLES)
+        assert len(client.cache) == len(path) == 5
+        assert methods.count("resources/read") == 2 + len(path) + 1
+        description = await client.call(path[0], {})
+        packet = description.structuredContent
+        source, _, label = identity(
+            dict(structuredContent=packet, isError=description.isError)
+        )
+        assert fingerprint(source) == source_digest and label == "synthetic"
+        result = await client.call(
+            path[1], dict(limit=2, **packet["data"]["read_constraints"])
+        )
+        assert not result.isError and result.structuredContent["status"] == "ok"
+        assert len(result.structuredContent["data"]["tables"]) == 1
+        assert methods.count("tools/call") == 2 and "tools/list" not in methods
+        assert methods.count("resources/read") == 8
+        return dict(
+            exact_contracts=len(client.cache),
+            resource_reads=methods.count("resources/read"),
+            tools_list=methods.count("tools/list"),
+            tool_calls=methods.count("tools/call"),
+        )
+
+
 async def run(root, patch):
     from capstone_agent import data_gateway_mcp as adapter
     from epri_query.server import create_app
@@ -132,10 +181,12 @@ async def run(root, patch):
         registrations = []
         targets = []
         published_names = set()
+        providers = []
         for index in range(2):
             name = f"native{index}"
             source_id = token_hex(8)
             provider_id = "p" + token_hex(5)
+            providers.append(provider_id)
             database = db
             if index:
                 database = root / "other.db"
@@ -275,8 +326,12 @@ async def run(root, patch):
                             source_sha256=targets[0][0],
                         ) == ("ok", total)
                         assert count == 3 and business_calls[8:] == business_calls[:4]
+            reference = await verify_reference(
+                endpoint + "/mcp", token, providers[0], targets[0][0]
+            )
     return dict(
         scope="synthetic_randomized_navigation",
+        reference_client=reference,
         model_called=False,
         renamed_tools=len(published_names),
         distinct_query_sources=baseline["distinct_source_ids"],

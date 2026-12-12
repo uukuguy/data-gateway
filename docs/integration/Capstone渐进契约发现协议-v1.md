@@ -102,6 +102,20 @@ check入口请求publication_revision，返回changed及当前版本。不返回
 
 参考用法：任务选中服务后，initialize → ProgressiveClient(session, initialized) → catalog按需展开 → load所选分段或call时补齐缺失精确Schema → call。load同版本已缓存分段不会发请求。Capstone可以移植该逻辑，不必安装网关作为客户端依赖；样例现已自包含协议编码/指纹逻辑，不导入data_gateway服务端包；使用公开mcp、pydantic、jsonschema、referencing依赖。独立导入与服务端编码一致性有回归检查。
 
+### 参考客户端按角色发现
+
+`find_tools` 至少需要一个筛选条件。它在同一授权视图和发布版本中读取全部匹配页，最多请求 128 页。遇到重复工具、分页不完整、版本切换或筛选条件不符时丢弃本次结果。握手未声明所需筛选字段时返回 `catalog_filter_unsupported`，不会自动请求整份目录。
+
+```python
+entries = await client.find_tools(discovery_role="source-description/1")
+path = await client.read_path(
+    selected_provider_id,
+    ["table-search/1", "table-description/1", "query-preflight/1", "query-execution/1"],
+)
+```
+
+`selected_provider_id` 由调用方按任务和已确认的目标选择，不能直接取匹配列表首项。`read_path` 返回来源说明入口和其后按顺序指定的业务工具。它逐级检查同一提供方的配套工具、只读注解和角色唯一性，按批量上限约束路径长度，批量获取所选工具的精确输入和已声明的输出契约。路径不唯一、关联字段截断或契约缺失时停止。两个方法只读取网关元数据。后续业务调用仍需核对来源、环境、服务身份和输入参数。
+
 ## 故障与验收边界
 
 目录、契约、版本检查只用本地已发布元数据；source_reachability初始unknown。源可达性、契约发布和业务目录缓存新鲜度互不替代。连接/发送/接收故障继续返回既有诊断，保留request_id，不使元数据失效，不自动切到测试源。
