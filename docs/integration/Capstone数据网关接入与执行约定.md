@@ -157,6 +157,16 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 3. `stored` 表示处理该月时已在缓存中或成功写入。月份的 `stored` 只有在本次涉及的各段都已保存时才为真。全空补取段不保存，下次仍需重查。缓存到期或容量淘汰可能影响后续复用。
 4. 每段按本次裁剪后的范围统计应有点数 `expected_points`、收到点数 `received_points`、有效点数 `valid_points`、无效点数 `invalid_points`、偏离采样网格的点数 `off_grid_points` 和未观测点数 `unobserved_points`。整小时未收到记录和收到 60 个空值都可能命中已有缓存，前者未观测 60 点，后者无效 60 点。业务完整性仍需核对 `calculation.coverage`、质量计数和 `gaps`。例如从 6 月 1 日零点向前扩三分钟，5 月末三分钟可能来自本次请求，6 月初五分钟可能复用早先请求。
 
+#### 读取量测质量口径
+
+在发现摘要的 `semantics.composition_constraints` 查看缺测口径，按当前修订读取用法分段的 `usage.sample_quality`。标准调用用 `describe_gateway_contract` 的 `section=usage`，渐进式读取用当前工具的 `usage` 分段。工具契约修订变化后重新获取语义，即使输入输出 Schema 未变也不能沿用旧说明。
+
+| 工具 | `missing_points` 的含义 | 另需核对 |
+|---|---|---|
+| `query_object_series`、`query_database_series` | 应有点数减有效点数，最低为零 | `invalid_points`、`unobserved_points`、`off_grid_points` |
+| `discover_metric_sources` | 每个来源网格上未观测的位置数 | `scan_complete`、`null_points` 和冲突计数 |
+| `align_object_metrics` | 各序列每桶未观测的位置数 | `source_status`、`invalid_points`、冲突计数和共同完整桶 |
+
 #### 按自然时段核对单指标统计
 
 使用 `query_object_series` 按小时、日或月统计时，先取 `data[0].result`。若整窗不可用，按其 `gaps` 和 `calculation` 报告原因，不补造统计桶。有结果时查看 `data.summary` 与 `data.points`。

@@ -131,8 +131,9 @@
     "empty_window_verified": true,
     "missing_partition_partial": true,
     "raw_and_statistics_gaps_verified": true,
+    "database_and_object_series_quality_verified": true,
     "generator_coverage_verified": false
   },
-  "plant_gateway_calls": 123,
+  "plant_gateway_calls": 131,
   "inventory_calls": 14
 }

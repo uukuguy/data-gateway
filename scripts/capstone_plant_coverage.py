@@ -782,15 +782,43 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
 
     ref = await metric(site)
 
-    async def unavailable(reason, **args):
-        await gateway("query_object_series", unavailable=reason, **args)
-        await gateway(
-            "query_object_series",
-            unavailable=reason,
-            statistics=["count"],
-            cache_mode="bypass",
-            **args,
-        )
+    async def unavailable(reason, *, metric_ref, **args):
+        # Both routes use the same source mapping. Compare their observable
+        # semantics against the known five-minute fixture, not just each other.
+        observed = 5 if reason == "no_valid_samples" else 0
+        routes = {
+            "query_object_series": dict(metric_ref=metric_ref),
+            "query_database_series": dict(
+                mapping=metric_ref["mapping_id"],
+                object_id=metric_ref["object_ref"]["object_id"],
+                measurement_id=metric_ref["measurement_id"],
+            ),
+        }
+        for tool, identity in routes.items():
+            for stats in ({}, dict(statistics=["count"], cache_mode="bypass")):
+                packet = await gateway(
+                    tool,
+                    unavailable=reason,
+                    return_packet=True,
+                    **identity,
+                    **args,
+                    **stats,
+                )
+                result = packet["data"][0]["result"] if stats else packet
+                origin = result["provenance"]
+                assert origin["database_mapping"] == metric_ref["mapping_id"]
+                assert (
+                    origin["source_object_id"] == metric_ref["object_ref"]["object_id"]
+                )
+                assert origin["source_measurement_id"] == metric_ref["measurement_id"]
+                assert origin["source_id"] == args.get("source_id")
+                quality = result["calculation"]
+                assert quality["expected_points"] == quality["missing_points"] == 5
+                assert (
+                    quality["invalid_points"] == quality["received_points"] == observed
+                )
+                assert quality["unobserved_points"] == 5 - observed
+                assert quality["valid_points"] == quality["off_grid_points"] == 0
 
     counts = []
     empty_origins = set()
@@ -899,5 +927,6 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         empty_window_verified=True,
         missing_partition_partial=True,
         raw_and_statistics_gaps_verified=True,
+        database_and_object_series_quality_verified=True,
         generator_coverage_verified=False,
     )

@@ -1,0 +1,65 @@
+import json
+from copy import deepcopy
+
+import pytest
+
+from data_gateway.progressive_discovery import Snapshot
+from data_gateway.registered_contracts import RegisteredContracts
+from data_gateway.service import Gateway
+from data_gateway.toolset_management import ToolsetManagement
+from scripts.check_metric_contracts import TOOLS, verify
+
+
+@pytest.fixture(scope="module")
+def contracts(tmp_path_factory):
+    root = tmp_path_factory.mktemp("quality")
+    config = root / "gateway.json"
+    (root / "data.sqlite").touch()
+    settings = {"driver": "sqlite", "schemas": ["main"], "source_id": "fixture"}
+    config.write_text(
+        json.dumps(
+            {
+                "data_backend": "database",
+                "limits": {"cache_path": None},
+                "database": dict(settings, data_path="data.sqlite"),
+                "database_series": [
+                    dict(
+                        id="power",
+                        table_pattern="main.H_{year}",
+                        value_columns=["V00"],
+                        sample_seconds=60,
+                        bucket_seconds=60,
+                    )
+                ],
+                "metadata_database": dict(settings, metadata_path="data.sqlite"),
+            }
+        )
+    )
+    manager = ToolsetManagement(Gateway.from_file(config), root / "state")
+    service = RegisteredContracts(manager.runtime, [])
+    snap = Snapshot(service, {"instance_id": "fixture"}, "test")
+    rows = {}
+    for entry in snap.entries.values():
+        name = entry["name"]
+        if name in TOOLS:
+            sections = snap.bodies[entry["tool_key"]]
+            for section in ("usage", "complete"):
+                classic = service.describe(
+                    tool_name=name, section=section, expected_revision=service.revision
+                )
+                assert classic["usage"] == sections[section]["usage"]
+            rows[name] = (entry, sections)
+    return rows
+
+
+def test_classic_and_progressive_sample_quality(contracts):
+    verify(contracts)
+
+
+@pytest.mark.parametrize("name", TOOLS)
+def test_usage_and_complete_cannot_agree_on_wrong_missing_semantics(contracts, name):
+    rows = deepcopy(contracts)
+    for section in ("usage", "complete"):
+        rows[name][1][section]["usage"]["sample_quality"]["missing_points"] = "unknown"
+    with pytest.raises(AssertionError):
+        verify(rows)

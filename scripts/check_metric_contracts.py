@@ -1,0 +1,156 @@
+"""Read only the four local measurement contracts. Never emit connection details."""
+
+import asyncio
+import json
+from pathlib import Path
+
+import httpx
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+from scripts.progressive_mcp_client import ProgressiveClient
+
+TOOLS = (
+    "query_object_series",
+    "query_database_series",
+    "discover_metric_sources",
+    "align_object_metrics",
+)
+ROOT = Path(__file__).resolve().parents[1]
+
+
+async def inspect_contracts(client):
+    entries = {}
+    describe = None
+    cursor = None
+    while True:
+        page = await client.catalog(
+            view="tools", limit=50, **({"cursor": cursor} if cursor else {})
+        )
+        for item in page["items"]:
+            if (
+                item["name"] == "describe_gateway_contract"
+                and item["provider_id"] is None
+            ):
+                describe = item
+            if item["provider_id"] == "grid-default" and item["name"] in TOOLS:
+                entries[item["name"]] = item
+        cursor = page["next_cursor"]
+        if not cursor:
+            break
+    assert set(entries) == set(TOOLS)
+    for entry in entries.values():
+        await client.load([(entry, ["usage", "complete"])])
+    rows = {
+        name: (
+            entry,
+            client.cache[
+                client.instance,
+                client.view,
+                entry["tool_key"],
+                entry["tool_contract_revision"],
+            ],
+        )
+        for name, entry in entries.items()
+    }
+
+    assert describe
+    revision = None
+    for name, (_, sections) in rows.items():
+        args = dict(tool_name=name, section="usage")
+        if revision is not None:
+            args["expected_revision"] = revision
+        reply = await client.call(describe, args)
+        assert not reply.isError and reply.structuredContent["status"] == "ok"
+        body = reply.structuredContent["data"]
+        revision = revision or body["contract_revision"]
+        assert revision and body["contract_revision"] == revision
+        for field in ("usage", "capability_summary", "name", "provider_id"):
+            assert body[field] == sections["usage"][field]
+    return rows
+
+
+async def read_local():
+    config = json.loads(
+        (ROOT / "runtime/connections/local-integration.json").read_text()
+    )
+    assert config["url"] == "http://127.0.0.1:18001/mcp"
+    async with httpx.AsyncClient(
+        headers=config["headers"], trust_env=False, timeout=45
+    ) as http:
+        async with streamable_http_client(config["url"], http_client=http) as (
+            reader,
+            writer,
+            _,
+        ):
+            async with ClientSession(reader, writer) as session:
+                return await inspect_contracts(
+                    ProgressiveClient(session, await session.initialize())
+                )
+
+
+def verify_sections(name, entry, sections):
+    full, short = sections["complete"], sections["usage"]
+    assert full["name"] == short["name"] == name
+    assert short["usage"] == full["usage"] and short["usage"]
+    assert short["capability_summary"] == full["capability_summary"]
+    assert not any(
+        k.startswith(("usage", "capability_summary")) for k in short["truncated_fields"]
+    )
+    summary = entry["capability"]
+    assert summary["semantics"]["purpose"] == full["description"]
+    constraints = summary["semantics"]["composition_constraints"]
+    assert constraints == full["capability_summary"]["composition_constraints"]
+    assert (
+        "missing_points" in constraints[0]
+        and "usage.sample_quality" in full["description"]
+    )
+    rules = short["usage"]["sample_quality"]
+    if name == "discover_metric_sources":
+        assert "expected_points - unique_observed_points" in rules["missing_points"]
+        assert (
+            "null_points" in rules["missing_points"]
+            and "scan_complete" in rules["result_path"]
+        )
+    elif name == "align_object_metrics":
+        assert (
+            "expected_points - valid_points - invalid_points - conflicting_points"
+            in rules["missing_points"]
+        )
+        assert "complete_bin_indices" in rules["complete"]
+    else:
+        assert "max(0, expected_points - valid_points)" in rules["missing_points"]
+        assert "received_points - valid_points" in rules["invalid_points"]
+        assert "received_points - off_grid_points" in rules["unobserved_points"]
+        assert "calculation.coverage" in rules["partial_bucket"]
+        assert "intervals_complete" in rules["cache"]
+        assert (
+            "no_records" in rules["statistics"]
+            and "no_valid_samples" in rules["statistics"]
+        )
+    return rules
+
+
+def verify(rows):
+    assert set(rows) == set(TOOLS)
+    rules = {n: verify_sections(n, *rows[n]) for n in TOOLS}
+    assert rules["query_object_series"] == rules["query_database_series"]
+
+
+async def main():
+    verify(await read_local())
+    return dict(
+        scope="local_mcp",
+        classic_and_progressive_usage_match=True,
+        tools=list(TOOLS),
+        usage_matches_complete=True,
+        summary_constraints_verified=True,
+        section_fingerprints_verified=True,
+        series_rules_match=True,
+    )
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Enable assertions for acceptance")
+    print(json.dumps(asyncio.run(main()), indent=2))

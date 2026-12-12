@@ -5,7 +5,7 @@
   "title": "库表量测",
   "description": "按已登记的库表量测映射读取采样或统计。",
   "provider": "电科院达梦数据库",
-  "version": "1.1",
+  "version": "1.2",
   "scope": "complete",
   "implementation": {
     "factory": "data_gateway.default_toolsets.operation.implementation:load"
@@ -571,7 +571,7 @@
     {
       "id": "query_database_series",
       "name": "query_database_series",
-      "description": "依据discover_data_inventory的明确表族/粒度映射查询准确源键，无需预绑定data_ref。同一实现供达梦和SQLite使用。原始秒/分钟采样保留source_value，统计复用通用统计/按月输入缓存；时间带时区且[start,end)。多数据源必须显式选择；不根据名字猜对象、单位或把缺测补零。statistics为空返回原始采样，不读写统计缓存；请求统计时数值计算为float64，原始精确字符串保留。多个数据源且未给 source_id 时返回 ambiguous_data_source，不替调用方选择；候选来自 list_object_metrics 之后的 discover_metric_sources 或 get_metric_availability。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
+      "description": "依据discover_data_inventory的明确表族/粒度映射查询准确源键，无需预绑定data_ref。同一实现供达梦和SQLite使用。原始秒/分钟采样保留source_value，统计复用通用统计/按月输入缓存；时间带时区且[start,end)。多数据源必须显式选择；不根据名字猜对象、单位或把缺测补零。statistics为空返回原始采样，不读写统计缓存；请求统计时数值计算为float64，原始精确字符串保留。多个数据源且未给 source_id 时返回 ambiguous_data_source，不替调用方选择；候选来自 list_object_metrics 之后的 discover_metric_sources 或 get_metric_availability。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 计有效点缺口，分桶与缺测见 usage.sample_quality。",
       "input_schema": {
         "properties": {
           "mapping": {
@@ -789,7 +789,7 @@
       },
       "contract": {
         "name": "query_database_series",
-        "description": "依据discover_data_inventory的明确表族/粒度映射查询准确源键，无需预绑定data_ref。同一实现供达梦和SQLite使用。原始秒/分钟采样保留source_value，统计复用通用统计/按月输入缓存；时间带时区且[start,end)。多数据源必须显式选择；不根据名字猜对象、单位或把缺测补零。statistics为空返回原始采样，不读写统计缓存；请求统计时数值计算为float64，原始精确字符串保留。多个数据源且未给 source_id 时返回 ambiguous_data_source，不替调用方选择；候选来自 list_object_metrics 之后的 discover_metric_sources 或 get_metric_availability。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。",
+        "description": "依据discover_data_inventory的明确表族/粒度映射查询准确源键，无需预绑定data_ref。同一实现供达梦和SQLite使用。原始秒/分钟采样保留source_value，统计复用通用统计/按月输入缓存；时间带时区且[start,end)。多数据源必须显式选择；不根据名字猜对象、单位或把缺测补零。statistics为空返回原始采样，不读写统计缓存；请求统计时数值计算为float64，原始精确字符串保留。多个数据源且未给 source_id 时返回 ambiguous_data_source，不替调用方选择；候选来自 list_object_metrics 之后的 discover_metric_sources 或 get_metric_availability。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 计有效点缺口，分桶与缺测见 usage.sample_quality。",
         "input_schema": {
           "properties": {
             "mapping": {
@@ -1293,7 +1293,23 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "usage": {
+          "sample_quality": {
+            "result_path": "原始查询查看 calculation。统计查询查看 data[0].result 及其 calculation，分桶时另查 data.points[].calculation 和 data.summary。",
+            "missing_points": "max(0, expected_points - valid_points)，表示有效点数缺口。空值也可能导致缺口，不能据此推断无记录。",
+            "invalid_points": "received_points - valid_points，已收到但无效的样本数。零值有效。",
+            "unobserved_points": "max(0, expected_points - (received_points - off_grid_points))，未观测的采样位置数。偏离网格的点不能补齐缺口。",
+            "partial_bucket": "hour/day/month 按北京时间自然边界分桶。partial_bucket 只表示 window_start/window_end 相对 start_time/end_time 被裁剪。样本完整性另看 calculation.coverage，按实际左闭右开窗口核验。",
+            "statistics": "count 只计有效点。空桶 count=0，mean/min/max 为空。按有效点数加权核对整窗均值，不把无效值补零。整窗不可用时查看 gaps，区分 missing_annual_partition、no_records、no_valid_samples。",
+            "cache": "cache_hit 只表示无需补取。先查 calculation.cache.intervals_complete，再按 intervals 的 start/end、source_query_id 与 acquired_at 核对取样。缓存段与统计桶可能有不同边界。"
+          }
+        },
+        "capability_summary": {
+          "composition_constraints": [
+            "missing_points 表示有效点数缺口。用 invalid_points 与 unobserved_points 区分无效与未观测。partial_bucket 表示边界裁剪，样本完整性看 coverage。"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

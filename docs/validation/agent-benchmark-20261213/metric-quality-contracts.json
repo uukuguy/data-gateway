@@ -1,0 +1,14 @@
+{
+  "scope": "local_mcp",
+  "classic_and_progressive_usage_match": true,
+  "tools": [
+    "query_object_series",
+    "query_database_series",
+    "discover_metric_sources",
+    "align_object_metrics"
+  ],
+  "usage_matches_complete": true,
+  "summary_constraints_verified": true,
+  "section_fingerprints_verified": true,
+  "series_rules_match": true
+}
