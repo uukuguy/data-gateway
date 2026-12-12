@@ -84,7 +84,18 @@ class SeriesStore:
     def _lock_path(self, ref):
         return self.root / ("plan-lock-" + fingerprint(ref))
 
-    def _quota(self, db, incoming):
+    @contextmanager
+    def _allocate(self, incoming, ref=None):
+        # Only expiry cleanup has run when admission fails. Commit it before
+        # reporting rejection, keeping successful checks and writes atomic.
+        with self.tx() as db:
+            reason = self._quota(db, incoming, ref)
+            if reason is None:
+                yield db
+                return
+        raise ValueError(reason)
+
+    def _quota(self, db, incoming, ref):
         now = self.clock()
         for (ref,) in db.execute("SELECT ref FROM jobs WHERE expires<=?", (now,)):
             self._lock_path(ref).unlink(missing_ok=True)
@@ -94,7 +105,18 @@ class SeriesStore:
                 (SELECT coalesce(sum(length(payload)),0) FROM shards) FROM jobs"""
         ).fetchone()[0]
         if size + incoming > self.max_bytes:
-            raise ValueError("analysis_storage_exhausted")
+            return "analysis_storage_exhausted"
+        if ref is None:
+            if db.execute("SELECT count(*) FROM jobs").fetchone()[0] >= self.max_jobs:
+                return "analysis_storage_exhausted"
+        else:
+            used = db.execute(
+                "SELECT coalesce(sum(length(payload)),0) FROM shards WHERE ref=?",
+                (ref,),
+            ).fetchone()[0]
+            if used + incoming > 16 << 20:
+                return "analysis_byte_budget"
+        return None
 
     def monitor_state(self):
         with closing(
@@ -123,10 +145,7 @@ class SeriesStore:
         ref = uuid4().hex
         expires = self.clock() + self.ttl
         payload = canonical(plan)
-        with self.tx() as db:
-            self._quota(db, len(payload))
-            if db.execute("SELECT count(*) FROM jobs").fetchone()[0] >= self.max_jobs:
-                raise ValueError("analysis_storage_exhausted")
+        with self._allocate(len(payload)) as db:
             db.execute(
                 "INSERT INTO jobs VALUES(?,?,?,?,?,?,?,NULL)",
                 (
@@ -178,14 +197,7 @@ class SeriesStore:
 
     def append(self, ref, seq, page, key, ttl, final):
         payload = canonical(page)
-        with self.tx() as db:
-            self._quota(db, len(payload))
-            used = db.execute(
-                "SELECT coalesce(sum(length(payload)),0) FROM shards WHERE ref=?",
-                (ref,),
-            ).fetchone()[0]
-            if used + len(payload) > 16 << 20:
-                raise ValueError("analysis_byte_budget")
+        with self._allocate(len(payload), ref) as db:
             changed = db.execute(
                 """UPDATE jobs SET state=?,updated=? WHERE ref=?
                                    AND state='running' AND expires>?""",

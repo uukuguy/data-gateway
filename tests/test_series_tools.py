@@ -898,3 +898,26 @@ def test_energy_counterparts_are_separate_bounded_and_authorized(fixture):
         assert not calls
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("operation", ["create", "append"])
+def test_quota_rejection_still_reclaims_expired_jobs(tmp_path, operation):
+    now = [0]
+    store = SeriesStore(tmp_path, ttl=10, max_bytes=1024, clock=lambda: now[0])
+    expired = store.create("A", {})
+    assert store.mark(expired, "running")
+    assert store.append(expired, 0, {"rows": [1]}, None, 0, True)
+    now[0] = 1
+    current = store.create("B", {})
+    assert store.mark(current, "running")
+    now[0] = 10
+    oversized = {"rows": "x" * 1024}
+    with pytest.raises(ValueError, match="analysis_storage_exhausted"):
+        if operation == "create":
+            store.create("C", oversized)
+        else:
+            store.append(current, 0, oversized, None, 0, True)
+    with store.tx() as db:
+        assert [r[0] for r in db.execute("SELECT ref FROM jobs")] == [current]
+        assert db.execute("SELECT count(*) FROM shards").fetchone()[0] == 0
+    assert store.load(current, "B")["state"] == "running"
