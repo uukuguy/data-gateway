@@ -75,12 +75,25 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 本次只统计首末记录之间的小时位置，未把首条之前或末条之后计入缺口。存在小时记录不证明桶内分钟值有效。合成测试覆盖重复行、缺少时间戳、端点未对齐、分区未连接和全空记录。
 
+## 隔离环境中的原生授权切换
+
+[脱敏回执](agent-benchmark-20261213/capstone-native-grants.json)使用两个临时回环 HTTP 服务、单行合成 SQLite 表和同一份临时客户端凭据。复用实际 Capstone 适配器和独立查询 MCP 实现。测试没有修改联调实例的授权、提供方或工具集状态。
+
+1. 只授权查询提供方，启用结构化查询工具集。主网关预检和执行成功，原生代理 GET 与 POST 均被拒绝。
+2. 同一凭据改为只允许原生服务。Capstone 识别旧目录失效。重新发现后主网关不再发布该提供方工具。另用标准 MCP 客户端带旧版本绑定和不带绑定分别提交原查询，前者返回授权视图变化，后者拒绝调用。两个请求都没有到达上游。
+3. 原生代理在单独获准期间执行一次合成查询。保持会话打开，移除原生服务授权后，新 GET 和 POST 均返回 403，上游请求计数不变。恢复主网关提供方授权，重新发现和预检后执行成功。
+4. 主网关执行工具共收到四次请求，核对 16 条诊断事件。两次拒绝各有开始和终态，没有工具执行或上游调用事件。两次成功各有完整的三层事件。诊断文件未包含测试凭据、查询引用或合成表名。原生代理成功执行的一次单独计数。
+
+本次只验证授权切换后的新请求，未测试撤销已经派发的查询。未使用模型或远端服务。
+
 ## 复验
 
 保持两个本机独立 MCP 上线，在仓库根目录执行以下命令。单对象、区域和设备场景可分别复验。
 
 ```sh
 export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
+PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants
+.venv/bin/python -m pytest -q tests/test_provider_access.py tests/test_progressive_discovery.py tests/test_mcp_service_integration.py tests/test_mcp_provider_registration.py tests/test_capstone_native_grants.py
 .venv/bin/python -m scripts.check_capstone_alignment
 .venv/bin/python -m scripts.check_capstone_services --plants
 .venv/bin/python -m scripts.check_capstone_services --generator-metrics

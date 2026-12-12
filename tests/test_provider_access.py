@@ -28,8 +28,10 @@ class ProviderAccessTests(unittest.TestCase):
                 self.assertIn('discover_measurement_services', names)
                 self.assertNotIn('query_source_records', names)
                 with patch.object(server.toolset_runtime, 'call', side_effect=AssertionError('must not dispatch')):
-                    with self.assertRaisesRegex(Exception, 'not authorized'):
-                        await server.call_tool('query_source_records', {'table': 'main.EXAMPLE'})
+                    for name in ('query_source_records', 'unknown_fixture_tool'):
+                        with self.assertRaisesRegex(ValueError, 'not authorized') as denied:
+                            await server.call_tool(name, {'table': 'main.EXAMPLE'})
+                        self.assertEqual(denied.exception.reason, 'tool_not_authorized')
                 result = await server.call_tool('discover_gateway', {})
                 self.assertEqual(result.structuredContent['status'], 'ok', result)
                 data = result.structuredContent['data']

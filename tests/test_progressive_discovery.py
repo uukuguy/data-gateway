@@ -107,6 +107,8 @@ class ProgressiveDispatchTests(unittest.IsolatedAsyncioTestCase):
         context=SimpleNamespace(request_context=SimpleNamespace(meta=SimpleNamespace(model_dump=lambda:{EXTENSION:meta})))
         response=await manager.call_tool(row['name'],{},context=context)
         self.assertTrue(response.isError);self.assertFalse(response.structuredContent['executed']);self.assertEqual(calls,[])
+        self.assertEqual(response.structuredContent['gaps'][0]['reason'], 'publication_changed')
+        self.assertFalse(response.structuredContent['gaps'][0]['scope']['executed'])
         meta['expected_publication_revision']=snap.revision
         self.assertEqual(await manager.call_tool(row['name'],{},context=context),{'ok':True});self.assertEqual(len(calls),1)
 

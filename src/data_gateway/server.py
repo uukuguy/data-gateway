@@ -24,6 +24,11 @@ from .registered_contracts import RegisteredContracts
 from .toolset_runtime import as_result
 
 
+class ToolNotAuthorized(ValueError):
+    """Same denial for hidden and unknown tools, with a stable diagnostic code."""
+    reason = 'tool_not_authorized'
+
+
 class RegisteredToolManager:
     def __init__(self, platform, runtime):
         self.platform, self.runtime = platform, runtime
@@ -87,7 +92,8 @@ class RegisteredToolManager:
                 self.dispatch_snapshot().validate_call(name, metadata[EXTENSION])
             except ProtocolError as exc:
                 from mcp.types import CallToolResult, TextContent
-                packet = {'status': 'error', 'executed': False, 'error': exc.packet()}
+                packet = {'status': 'error', 'executed': False, 'error': exc.packet(),
+                          'gaps': [gap(exc.code, str(exc), executed=False)]}
                 return CallToolResult(isError=True, structuredContent=packet,
                                       content=[TextContent(type='text', text=json.dumps(packet))])
         if self.platform.get_tool(name) is not None:
@@ -95,7 +101,7 @@ class RegisteredToolManager:
             return await dispatch(self.platform, bound_runtime, lambda: self.runtime, name, arguments, options)
         grant = current_grant.get()
         if grant is not None and (name not in bound_runtime.tools or not grant.allows(bound_runtime.tools[name])):
-            raise ValueError("Tool not authorized")
+            raise ToolNotAuthorized("Tool not authorized")
         receipt = getattr(bound_runtime, "read_admission", {}).get("tools", {}).get(name)
         if receipt and receipt["status"] == "held":
             # Old callers get a stop signal without disclosing dependency details.

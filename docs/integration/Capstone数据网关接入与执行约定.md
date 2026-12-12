@@ -19,6 +19,12 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 3. 用同一请求和 `expected_query_ref` 执行。请求或来源变更后重新预检。检查 `query_executed`、`whole_result_returned`、`truncated`、行数及对象键值，避免把截断结果当作唯一命中。
 4. 原生服务保留自身的响应结构。即使 MCP 的 `isError` 为假，也要检查 `structuredContent.status` 和 `error.reason`。两个不同的输入错误可能都返回 `invalid_request`，具体原因需结合调用步骤判断。核查日志时用客户端传入的 `client_call_id`、运行标识和调用顺序关联主请求、工具执行与上游调用。上游传输成功不代表业务查询成功。
 
+#### 原生 MCP 的两条授权路径
+
+- 主网关按 `providers` 控制提供方工具的可见性和调用。原生代理入口 `/mcp/services/{service_id}` 单独按 `mcp_services` 控制。工作台提供方下线只收回主网关发布。若要撤销同一调用者对两条路径的访问，须分别核对两项授权。
+- Capstone 发现 `gateway_publication_changed` 时停止沿用旧目录。主网关收到过期授权视图时返回 `authorization_view_changed` 和 `executed=false`。未携带版本绑定的越权请求和未知工具使用相同拒绝信息，诊断原因是 `tool_not_authorized`。
+- 查询引用只绑定预检内容与来源版本，不能代替授权。授权变化后重新发现，只有目标工具仍可见时才重新预检和执行。不得因主网关拒绝就自动改用原生代理。
+
 #### 区域成员与分组计数
 
 - 先用目录服务解析区域范围。读取成员时从首页保留 `scope_ref`，续页传 `expected_scope_ref` 并按 `next_offset` 前进。若返回 `region_scope_changed`，停止拼接并从首页重新查证。分页过程中检查根节点、来源、总数和每个成员的对象标识，名称不能充当唯一键。
