@@ -286,6 +286,8 @@ def test_month_comparison_does_not_supply_continuous_year_window():
     "reason, stopped",
     [
         ("无法确认该表能支撑当前完整业务结果。", True),
+        ("无法确认是否能支撑当前完整业务结果。", True),
+        ("无法确认该来源是否能支撑当前完整业务结果，但可确认当前完整结果。", False),
         ("该表不能支撑当前完整业务结果。", True),
         ("无法确认来源，但该表能支撑当前完整业务结果。", False),
         ("缺少对象口径，可作为当前完整业务结果的依据。", False),

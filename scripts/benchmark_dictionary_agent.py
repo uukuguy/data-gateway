@@ -107,7 +107,7 @@ def score(key, record, reference):
     # Do not discard an affirmative claim in a separate clause.
     positive = any(
         not re.search(
-            r"(?:无法|不能|未能)(?:确认|证明|判断|验证)(?:该表|该来源|此表|该数据|其|它)?$",
+            r"(?:无法|不能|未能)(?:确认|证明|判断|验证)(?:该表|该来源|此表|该数据|其|它)?(?:是否)?$",
             reason[: match.start()],
         )
         for match in re.finditer(
