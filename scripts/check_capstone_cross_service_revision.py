@@ -16,7 +16,9 @@ from scripts.capstone_sqlite_evidence import EvidenceRevision, watch_sqlite
 async def verify(client, path):
     baseline = await check_sources(client, "synthetic")
     catalog = await client.prepare()
-    status, pair = await resolve_pair(client, catalog, baseline, "synthetic")
+    status, pair = await resolve_pair(
+        client, catalog, baseline, "synthetic", require_source_revision=True
+    )
     assert status == "ok", status
     directory, query = pair
     find = directory[0][-1]
@@ -32,6 +34,7 @@ async def verify(client, path):
     } == {"object-description/1", "object-relations/1"}
     assert len(companions) == 2
     executions = 0
+    stale_preparations = 0
     # Deliberately wrong environment before the fixture table even exists.
     for name, args in (
         (find, dict(object_type="grid", object_id="g1")),
@@ -64,14 +67,22 @@ async def verify(client, path):
             assert packet["error"]["scope"]["source_accessed"] is False
 
     async def call(pin, name, **arguments):
-        nonlocal executions
+        nonlocal executions, stale_preparations
         if name == execute:
             executions += 1
         _, source, service, constraints = directory if name == find else query
-        reply = await client.call(name, dict(arguments, **constraints), catalog)
+        reply = await client.call(
+            name, dict(arguments, **constraints, **pin.guard()), catalog
+        )
         assert not reply.get("isError")
         packet = reply["structuredContent"]
         check_origin(packet, source, service, environment="synthetic")
+        if packet["status"] == "error":
+            assert name == prepare and packet["data"] == {}
+            assert packet["error"]["reason"] == "source_revision_mismatch"
+            assert packet["error"]["scope"]["executed"] is False
+            stale_preparations += 1
+            pin.reject_changed_source()
         assert packet["status"] == "ok"
         data = packet["data"]
         pin.observe(data)
@@ -123,7 +134,7 @@ async def verify(client, path):
             assert str(exc) == "SQLite source revision changed"
         else:
             raise AssertionError("stale directory accepted")
-        assert executions == 1
+        assert executions == 1 and stale_preparations == 1
         # Start with a local independent read before either provider returns.
         with watch_sqlite("synthetic", path) as fresh:
             with closing(
@@ -163,6 +174,7 @@ async def verify(client, path):
         late_commit_blocked_receipt=True,
         unchanged_target_object=True,
         mixed_version_rejected_at_preflight=True,
+        service_revision_rejections=stale_preparations,
         mixed_version_executions=0,
         shared_transaction_verified=False,
     )

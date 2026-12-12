@@ -9,7 +9,7 @@
       "name": "navigation",
       "catalog_cache_seconds": 0,
       "status": "passed",
-      "receipt_sha256": "ca1e3a912edfc3f626c73e2332026995b148f604d11cb7f869c926c6a964b548"
+      "receipt_sha256": "ed9469c5c68bab65ff8be1df9375a175aae47932426b5932b81af8228290e92d"
     },
     {
       "name": "native-grants",
@@ -63,13 +63,13 @@
       "name": "receipt-loss",
       "catalog_cache_seconds": 0,
       "status": "passed",
-      "receipt_sha256": "84f6841b199edc75b29cdbe4aa5c996fdc4fe368186240fc86c3cfa4dd972317"
+      "receipt_sha256": "83f3c86c9ee769b95568e304826977fffa3afb9e0825c80d01a7a69366a82aac"
     },
     {
       "name": "receipt-loss-cached",
       "catalog_cache_seconds": 120,
       "status": "passed",
-      "receipt_sha256": "84f6841b199edc75b29cdbe4aa5c996fdc4fe368186240fc86c3cfa4dd972317"
+      "receipt_sha256": "83f3c86c9ee769b95568e304826977fffa3afb9e0825c80d01a7a69366a82aac"
     },
     {
       "name": "query-evidence",
@@ -81,7 +81,7 @@
       "name": "cross-service-revision",
       "catalog_cache_seconds": 0,
       "status": "passed",
-      "receipt_sha256": "1121c108f13992caf7f5579a464c82dcef932160c85578b36aa9dea801a9f1f0"
+      "receipt_sha256": "baed3e5bb7c96f4e959f6be795debd9661ad3c0806dd3ab7e43d888ee9585034"
     },
     {
       "name": "observations",

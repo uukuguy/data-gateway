@@ -10,6 +10,7 @@
   "late_commit_blocked_receipt": true,
   "unchanged_target_object": true,
   "mixed_version_rejected_at_preflight": true,
+  "service_revision_rejections": 1,
   "mixed_version_executions": 0,
   "shared_transaction_verified": false
 }

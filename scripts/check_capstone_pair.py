@@ -17,7 +17,7 @@ from scripts.check_capstone_sources import (
     catalog_mismatch,
     description_keys,
     identity,
-    preflight_policy_changed,
+    policy_mismatch,
 )
 
 DIRECTORY_ROLES = ("object-types/1", "object-search/1")
@@ -57,13 +57,23 @@ def select_pair(catalog, baseline, expected, source_sha256=None):
     return "ok", pair
 
 
-async def resolve_pair(client, catalog, baseline, expected, source_sha256=None):
+async def resolve_pair(
+    client,
+    catalog,
+    baseline,
+    expected,
+    source_sha256=None,
+    *,
+    require_source_revision=False,
+):
     reason, pair = select_pair(catalog, baseline, expected, source_sha256)
     if not pair:
         return reason, None
     for (route, _, _), fields in zip(
         pair, (DIRECTORY_FIELDS, QUERY_FIELDS), strict=True
     ):
+        if require_source_revision:
+            fields = tuple(field | {"expected_source_revision"} for field in fields)
         status, checked = await validate_route(client, catalog, route, fields)
         if not checked:
             return status, None
@@ -77,8 +87,14 @@ async def resolve_pair(client, catalog, baseline, expected, source_sha256=None):
         ):
             return "target_identity_changed", None
         provider = catalog["tools"][route[0]]["progressive"]["provider_id"]
-        if preflight_policy_changed(baseline, provider, reply):
-            return "preflight_policy_changed", None
+        if mismatch := policy_mismatch(baseline, provider, reply):
+            return mismatch, None
+        if (
+            require_source_revision
+            and reply["structuredContent"]["data"].get("source_revision_mode")
+            != "sqlite-v1"
+        ):
+            return "source_revision_unavailable", None
         constraints = reply["structuredContent"]["data"].get("read_constraints")
         if not constraints:
             return "read_constraints_unavailable", None
@@ -88,14 +104,22 @@ async def resolve_pair(client, catalog, baseline, expected, source_sha256=None):
     return "ok", resolved
 
 
-async def check(client, baseline, expected, source_sha256=None):
+async def check(
+    client, baseline, expected, source_sha256=None, *, require_source_revision=False
+):
     catalog = await client.prepare()
     reason, pair = await resolve_pair(
-        client, catalog, baseline, expected, source_sha256
+        client,
+        catalog,
+        baseline,
+        expected,
+        source_sha256,
+        require_source_revision=require_source_revision,
     )
     return dict(
         scope="declared_service_pair_only",
         pair_found=bool(pair),
+        source_revision_required=require_source_revision,
         stop_reason=None if pair else reason,
         business_data_verified=False,
         independent_evidence_verified=False,
@@ -111,6 +135,11 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--expect", required=True, choices=ENVIRONMENTS)
     parser.add_argument("--source-sha256")
+    parser.add_argument(
+        "--require-source-revision",
+        action="store_true",
+        help="Require both services to declare compatible revision guards before reading records",
+    )
     args = parser.parse_args()
     try:
         result = asyncio.run(
@@ -119,6 +148,7 @@ if __name__ == "__main__":
                 json.loads(args.baseline.read_text(encoding="utf-8")),
                 args.expect,
                 args.source_sha256,
+                require_source_revision=args.require_source_revision,
             )
         )
     except Exception:

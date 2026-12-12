@@ -9,6 +9,8 @@ from pathlib import Path
 from data_gateway.capability_summary import SOURCE_DESCRIPTION
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 
+REVISION_MODES = ("sqlite-v1", "unavailable")
+
 ENVIRONMENTS = (
     "live_production",
     "historical_copy",
@@ -65,6 +67,12 @@ def identity(reply):
         raise ValueError("Unknown environment basis")
     if "require_query_ref" in data and type(data["require_query_ref"]) is not bool:
         raise ValueError("Invalid query preflight policy")
+    if "source_revision_mode" in data:
+        mode = data["source_revision_mode"]
+        if mode not in REVISION_MODES or (
+            mode == "sqlite-v1" and origin.get("driver") != "sqlite"
+        ):
+            raise ValueError("Invalid source revision mode")
     if "read_constraints" in data:
         expected = None
         if label != "unknown":
@@ -107,6 +115,11 @@ def baseline_sources(baseline, expected):
             raise ValueError("Invalid baseline environment")
         if "require_query_ref" in row and type(row["require_query_ref"]) is not bool:
             raise ValueError("Invalid baseline preflight policy")
+        if (
+            "source_revision_mode" in row
+            and row["source_revision_mode"] not in REVISION_MODES
+        ):
+            raise ValueError("Invalid baseline revision mode")
         provider = digest(row, "provider")
         if provider in sources:
             raise ValueError("Duplicate baseline provider")
@@ -114,17 +127,24 @@ def baseline_sources(baseline, expected):
     return sources
 
 
-def preflight_policy_changed(baseline, provider, reply):
-    """Older receipts do not pin this optional declaration."""
+def policy_mismatch(baseline, provider, reply):
+    """Older receipts do not pin declarations they never recorded."""
     key = fingerprint(provider)
     row = next(
         item for item in baseline["descriptions"] if item["provider_sha256"] == key
     )
-    return (
+    data = reply["structuredContent"]["data"]
+    if (
         "require_query_ref" in row
-        and reply["structuredContent"]["data"].get("require_query_ref")
-        is not row["require_query_ref"]
-    )
+        and data.get("require_query_ref") is not row["require_query_ref"]
+    ):
+        return "preflight_policy_changed"
+    if (
+        "source_revision_mode" in row
+        and data.get("source_revision_mode") != row["source_revision_mode"]
+    ):
+        return "source_revision_mode_changed"
+    return None
 
 
 def catalog_mismatch(report, baseline):
@@ -193,15 +213,15 @@ async def check_sources(client, expected, baseline=None):
     for provider, key in sorted(selected.items()):
         reply = await client.call(key, {}, catalog)
         source, service, label = identity(reply)
-        policy = reply["structuredContent"]["data"].get("require_query_ref")
+        data = reply["structuredContent"]["data"]
         if pinned is not None:
             expected_service, expected_source = pinned[fingerprint(provider)]
             if fingerprint(service) != expected_service:
                 return stop("service_instance_mismatch")
             if fingerprint(source) != expected_source:
                 return stop("source_instance_mismatch")
-            if preflight_policy_changed(baseline, provider, reply):
-                return stop("preflight_policy_changed")
+            if mismatch := policy_mismatch(baseline, provider, reply):
+                return stop(mismatch)
             if label != expected:
                 return stop(
                     "environment_unknown"
@@ -218,7 +238,11 @@ async def check_sources(client, expected, baseline=None):
                 service_sha256=fingerprint(service),
                 source_sha256=fingerprint(source),
                 data_environment=label,
-                **({"require_query_ref": policy} if policy is not None else {}),
+                **{
+                    key: data[key]
+                    for key in ("require_query_ref", "source_revision_mode")
+                    if key in data
+                },
             )
         )
     if selected and catalog_receipt(await client.prepare()) != report:

@@ -286,3 +286,31 @@ def test_invalid_preflight_policy_is_not_coerced():
     client.responses["renamed-1"]["data"]["require_query_ref"] = "false"
     with pytest.raises(ValueError, match="preflight policy"):
         accepted(client)
+
+
+@pytest.mark.parametrize("new", ["unavailable", None])
+def test_pinned_revision_mode_cannot_change_or_disappear(new):
+    client = Client()
+    packet = client.responses["renamed-1"]
+    packet["provenance"]["driver"] = "sqlite"
+    packet["data"]["source_revision_mode"] = "sqlite-v1"
+    baseline = accepted(client)
+    assert baseline["descriptions"][0]["source_revision_mode"] == "sqlite-v1"
+    if new is None:
+        del packet["data"]["source_revision_mode"]
+    else:
+        packet["data"]["source_revision_mode"] = new
+    client.calls.clear()
+    result = asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert result["stop_reason"] == "source_revision_mode_changed"
+    assert client.calls == ["renamed-1"]
+
+
+@pytest.mark.parametrize("mode", [False, "unknown", "sqlite-v1"])
+def test_reject_invalid_or_contradictory_driver_claims(mode):
+    client = Client()
+    packet = client.responses["renamed-1"]
+    packet["provenance"]["driver"] = "dameng"
+    packet["data"]["source_revision_mode"] = mode
+    with pytest.raises(ValueError, match="revision mode"):
+        asyncio.run(check_sources(client, "historical_copy"))

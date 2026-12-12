@@ -1,11 +1,12 @@
 {
   "scope": "synthetic_randomized_navigation",
   "reference_client": {
+    "stale_revision_stopped": true,
     "missing_query_ref_stopped": true,
     "exact_contracts": 5,
     "resource_reads": 8,
     "tools_list": 0,
-    "tool_calls": 3
+    "tool_calls": 4
   },
   "model_called": false,
   "renamed_tools": 10,

@@ -132,6 +132,7 @@ class BaseService:
         return {'service':self.service_name, 'version':'0.1.2', 'tools':list(self.tools),
             'source_instance':self.backend.source_id, 'service_instance':self.settings.instance_id,
             'data_environment':self.settings.data_environment,
+            'source_revision_mode': 'sqlite-v1' if self.backend.driver.name == 'sqlite' else 'unavailable',
             'read_constraints': constraints,
             'environment_basis':'not_declared' if self.settings.data_environment == 'unknown' else 'service_configuration',
             'coverage_verified':False, 'freshness_verified':False,

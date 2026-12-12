@@ -26,6 +26,8 @@ make run CONFIG=/etc/epri/catalog.json HOST=0.0.0.0
 
 ## SQLite 来源版本
 
+先从 `describe_service` 的 `data.source_revision_mode` 判断是否支持跨调用版本核验。`sqlite-v1` 表示文件版本摘要，`unavailable` 表示无法核验。若任务要求版本一致且声明缺失或无法核验，在读取记录前停止。
+
 同一来源的连续读取可在首次成功后，把 `data.source_revision` 作为后续请求的顶层 `expected_source_revision`。仅在工具契约声明时传入。版本变化返回 `source_revision_mismatch`，应放弃本轮结果并从首次读取重新开始。达梦暂不提供可比的数据版本，带约束时返回 `source_revision_unavailable`，不得自动去掉约束重试。文件版本不能保证事务快照，也不能替代身份校验或查询预检。
 
 读取 SQLite 的目录工具在成功响应的 `data.source_revision` 中给出 `sqlite-v1:` 前缀的摘要。服务说明、静态区域发现和解析不提供此字段。读取期间发现文件属性变化时会丢弃结果，返回 `source_changed` 或区域专用的 `region_source_changed`。

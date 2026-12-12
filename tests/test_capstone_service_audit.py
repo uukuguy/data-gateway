@@ -138,12 +138,16 @@ def test_revision_change_invalidates_the_entire_run_even_if_totals_match():
     pin = EvidenceRevision()
     first = dict(source_revision="sqlite-v1:" + "a" * 64, query_ref="detail")
     summary = dict(first, query_ref="summary", rows=[{"total": 23}])
+    assert pin.guard() == {}
     pin.observe(first)
+    assert pin.guard() == {"expected_source_revision": first["source_revision"]}
     pin.observe(summary)
     with pytest.raises(ValueError, match="revision changed"):
         pin.observe(dict(summary, source_revision="sqlite-v1:" + "b" * 64))
     with pytest.raises(ValueError, match="restart"):
         pin.observe(first)
+    with pytest.raises(ValueError, match="restart"):
+        pin.guard()
     EvidenceRevision().observe(first)
 
 

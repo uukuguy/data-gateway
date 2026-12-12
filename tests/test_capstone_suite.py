@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 
@@ -68,3 +69,15 @@ def test_missing_baseline_and_timeout_do_not_skip_other_cases(tmp_path, monkeypa
     assert report["failed"] == 18 and report["passed"] == 0
     assert report["cases"][0]["status"] == "timeout"
     assert report["cases"][-1]["status"] == "invalid_baseline"
+
+
+def test_published_suite_matches_each_sanitized_receipt():
+    summary = json.loads((suite.BASELINES / "capstone-suite.json").read_bytes())
+    cases = list(suite.scenarios())
+    assert summary["passed"] == len(cases) and summary["failed"] == 0
+    for case, entry in zip(cases, summary["cases"], strict=True):
+        assert entry["name"] == case.name and entry["status"] == "passed"
+        assert entry["catalog_cache_seconds"] == case.cache_seconds
+        receipt = suite.BASELINES / f"capstone-{case.receipt}.json"
+        digest = hashlib.sha256(suite.canonical(receipt.read_bytes())).hexdigest()
+        assert entry["receipt_sha256"] == digest, case.name

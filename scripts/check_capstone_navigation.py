@@ -23,7 +23,7 @@ from scripts.check_capstone_sources import (
     check_sources,
     description_keys,
     identity,
-    preflight_policy_changed,
+    policy_mismatch,
     select_target,
 )
 
@@ -51,11 +51,13 @@ async def count_keys(
         return "environment_mismatch", None
     if target and (fingerprint(service), fingerprint(source)) != target[1:]:
         return "target_identity_changed", None
-    if target and preflight_policy_changed(baseline, target[0], reply):
-        return "preflight_policy_changed", None
+    if target and (mismatch := policy_mismatch(baseline, target[0], reply)):
+        return mismatch, None
     constraints = reply["structuredContent"]["data"].get("read_constraints")
     if not constraints:
         return "read_constraints_unavailable", None
+    if reply["structuredContent"]["data"].get("source_revision_mode") != "sqlite-v1":
+        return "source_revision_unavailable", None
     revision = None
 
     class RevisionStop(Exception):

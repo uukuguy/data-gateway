@@ -98,3 +98,12 @@ class CatalogRevisionTests(unittest.TestCase):
             )
             identity.assert_not_called()
         self.assertEqual(packet["error"]["reason"], "source_revision_unavailable")
+
+    def test_revision_mode_is_discoverable_without_source_access(self):
+        driver = self.service.backend.driver
+        with patch.object(driver, "cache_identity", side_effect=AssertionError):
+            for name, expected in (("sqlite", "sqlite-v1"), ("dameng", "unavailable")):
+                with patch.object(driver, "name", name):
+                    data = self.service.describe_service()["data"]
+                    self.assertEqual(data["source_revision_mode"], expected)
+                    self.assertNotIn("source_revision", data)

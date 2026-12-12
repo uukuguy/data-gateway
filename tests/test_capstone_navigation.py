@@ -85,7 +85,10 @@ def test_each_business_step_reuses_only_verified_constraints(
         navigation, "query_route", AsyncMock(return_value=("ok", route))
     )
     origin = dict(
-        source_instance="来源", service_instance="服务", data_environment="synthetic"
+        source_instance="来源",
+        service_instance="服务",
+        data_environment="synthetic",
+        driver="sqlite",
     )
     constraints = dict(
         expected_data_environment="synthetic",
@@ -93,7 +96,10 @@ def test_each_business_step_reuses_only_verified_constraints(
         expected_service_sha256=fingerprint("服务"),
     )
     description = dict(
-        **origin, environment_basis="service_configuration", read_only_api=True
+        **origin,
+        environment_basis="service_configuration",
+        read_only_api=True,
+        source_revision_mode="sqlite-v1",
     )
     if available:
         description["read_constraints"] = constraints

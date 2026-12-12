@@ -103,7 +103,10 @@ def test_explicit_source_excludes_unrelated_routes_without_mixing_services():
     assert query[0][-1] == "key-private-search-4"
 
 
-@pytest.mark.parametrize("case", ["changed", "missing", "catalog", "ok"])
+@pytest.mark.parametrize(
+    "case",
+    ["changed", "missing", "catalog", "ok", "guarded", "unsupported", "undeclared"],
+)
 def test_check_only_contacts_description_entries(monkeypatch, case):
     catalog, baseline = fixture()
     after = deepcopy(catalog)
@@ -122,6 +125,10 @@ def test_check_only_contacts_description_entries(monkeypatch, case):
         data = dict(
             **origin, read_only_api=True, environment_basis="service_configuration"
         )
+        if case in ("guarded", "unsupported"):
+            enabled = case == "guarded" or key.startswith("key-private-directory")
+            origin["driver"] = "sqlite" if enabled else "dameng"
+            data["source_revision_mode"] = "sqlite-v1" if enabled else "unavailable"
         if case != "missing":
             data["read_constraints"] = dict(
                 expected_source_sha256=fingerprint(source),
@@ -138,7 +145,11 @@ def test_check_only_contacts_description_entries(monkeypatch, case):
         prepare=AsyncMock(side_effect=[catalog, after]),
         call=AsyncMock(side_effect=reply),
     )
-    result = asyncio.run(check(client, baseline, "synthetic"))
+    strict = case in ("guarded", "unsupported", "undeclared")
+    result = asyncio.run(
+        check(client, baseline, "synthetic", require_source_revision=strict)
+    )
+    assert result["source_revision_required"] == strict
     assert (
         result["stop_reason"]
         == dict(
@@ -146,8 +157,47 @@ def test_check_only_contacts_description_entries(monkeypatch, case):
             missing="read_constraints_unavailable",
             catalog="catalog_changed",
             ok=None,
+            guarded=None,
+            unsupported="source_revision_unavailable",
+            undeclared="source_revision_unavailable",
         )[case]
     )
-    assert client.call.await_count == (1 if case in ("changed", "missing") else 2)
-    assert result["pair_found"] == (case == "ok")
+    assert client.call.await_count == (
+        1 if case in ("changed", "missing", "undeclared") else 2
+    )
+    assert result["pair_found"] == (case in ("ok", "guarded"))
     assert "private" not in json.dumps(result)
+
+
+def test_strict_pair_requires_revision_argument_before_any_call():
+    catalog, baseline = fixture()
+    contracts = {}
+    for key, tool in catalog["tools"].items():
+        fields = (
+            {}
+            if key.endswith("-0")
+            else dict.fromkeys(
+                (
+                    "object_type",
+                    "object_id",
+                    "expected_data_environment",
+                    "expected_service_sha256",
+                    "expected_source_sha256",
+                ),
+                {},
+            )
+        )
+        contracts[key] = dict(
+            annotations=tool["annotations"],
+            inputSchema=dict(type="object", properties=fields),
+        )
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value=catalog),
+        exact_contracts=AsyncMock(return_value=contracts),
+        call=AsyncMock(),
+    )
+    report = asyncio.run(
+        check(client, baseline, "synthetic", require_source_revision=True)
+    )
+    assert report["stop_reason"] == "unsupported_contract"
+    client.call.assert_not_called()
