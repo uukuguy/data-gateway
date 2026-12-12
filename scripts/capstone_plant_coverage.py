@@ -6,6 +6,11 @@ from decimal import Decimal
 import re
 
 from scripts.capstone_bucket_evidence import ABSENT, MINUTE, STATISTICS, check_buckets
+from scripts.capstone_year_boundary import (
+    MINUTE_FIELDS,
+    check_raw_points,
+    verify_year_boundary,
+)
 from scripts.capstone_equipment_evidence import reference
 from scripts.capstone_region_evidence import execute
 
@@ -421,9 +426,6 @@ async def check_index(gateway, ref, empty_ref, expected, empty_expected):
     )
 
 
-MINUTE_FIELDS = tuple(f"V{i:02d}" for i in range(60))
-
-
 def minute_profiles(rows, year, *, expected_sources=2):
     """Count stored values separately from absent hours, without filling between sources."""
     profiles = {}
@@ -580,20 +582,6 @@ def check_hour(packet, start, key, values, *, statistics):
             )
     else:
         check_raw_points(data, start, key, values, "MW")
-
-
-def check_raw_points(data, start, key, values, unit):
-    assert data["unit"] == unit
-    observed = ((i, v) for i, v in enumerate(values) if v is not ABSENT)
-    for point, (i, value) in zip(data["points"], observed, strict=True):
-        assert point["source_id"] == key
-        assert datetime.fromisoformat(point["time"]) == start + timedelta(minutes=i)
-        assert point["valid"] is (value is not None)
-        if value is None:
-            assert point["source_value"] is point["value"] is None
-        else:
-            assert Decimal(point["source_value"]) == Decimal(str(value))
-            assert point["value"] == float(value)
 
 
 async def verify_hour_buckets(gateway, ref, key, start, samples, *, hit):
@@ -900,6 +888,9 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
     return dict(
         years=years,
         calendar_year_bounds_verified=True,
+        year_boundary=await verify_year_boundary(
+            gateway, ref, db, tables, source_keys, "MW", previous_hour_present=False
+        ),
         interior_empty_windows_verified=checked,
         minute_columns_checked_per_source=60,
         indexed_minute_batches=4,

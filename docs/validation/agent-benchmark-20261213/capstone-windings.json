@@ -81,9 +81,24 @@
     ],
     "same_outside_control_across_years": true,
     "outside_calendar_year_bounds_verified": true,
+    "outside_year_boundary": {
+      "sources": 1,
+      "received_minutes": 10,
+      "unobserved_minutes": 0,
+      "null_minutes": 0,
+      "clipped_cache_resolutions": [
+        "hour",
+        "day",
+        "month"
+      ],
+      "bypass_hour_verified": true,
+      "cache_origins_verified": true,
+      "clipped_cache_status": "hit",
+      "empty_minutes_refetched_per_query": 0
+    },
     "topology_verified": false,
     "continuous_coverage_verified": false
   },
-  "winding_gateway_calls": 23,
+  "winding_gateway_calls": 29,
   "inventory_calls": 14
 }

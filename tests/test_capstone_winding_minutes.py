@@ -3,7 +3,8 @@ from datetime import datetime, timedelta
 import pytest
 
 from scripts.capstone_bucket_evidence import ABSENT
-from scripts.capstone_plant_coverage import check_raw_points, minute_profiles
+from scripts.capstone_plant_coverage import minute_profiles
+from scripts.capstone_year_boundary import check_raw_points
 from scripts.capstone_winding_minutes import calendar_profile
 
 

@@ -84,6 +84,21 @@
         }
       ],
       "calendar_year_bounds_verified": true,
+      "year_boundary": {
+        "sources": 2,
+        "received_minutes": 10,
+        "unobserved_minutes": 10,
+        "null_minutes": 0,
+        "clipped_cache_resolutions": [
+          "hour",
+          "day",
+          "month"
+        ],
+        "bypass_hour_verified": true,
+        "cache_origins_verified": true,
+        "clipped_cache_status": "partial_hit",
+        "empty_minutes_refetched_per_query": 5
+      },
       "interior_empty_windows_verified": 8,
       "minute_columns_checked_per_source": 60,
       "indexed_minute_batches": 4,
@@ -150,8 +165,8 @@
   },
   "discovery_revision_checks": 24,
   "definition_pagination_verified": true,
-  "series_revision_checks": 91,
+  "series_revision_checks": 103,
   "coverage_revision_checks": 32,
-  "plant_gateway_calls": 151,
+  "plant_gateway_calls": 163,
   "inventory_calls": 14
 }

@@ -4,8 +4,6 @@ from datetime import datetime, timedelta, timezone
 
 from scripts.capstone_bucket_evidence import ABSENT
 from scripts.capstone_plant_coverage import (
-    MINUTE_FIELDS,
-    check_raw_points,
     compare_annual,
     compare_sources,
     minute_profiles,
@@ -13,6 +11,7 @@ from scripts.capstone_plant_coverage import (
     verify_hour_buckets,
     verify_minutes,
 )
+from scripts.capstone_year_boundary import MINUTE_FIELDS, check_raw_points
 
 HOUR = timedelta(hours=1)
 

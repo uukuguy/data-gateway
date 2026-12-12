@@ -8,7 +8,9 @@ MINUTE = timedelta(minutes=1)
 STATISTICS = ["count", "mean", "min", "max"]
 
 
-def check_buckets(packet, key, start, samples, resolution, edges, *, hit=True):
+def check_buckets(
+    packet, key, start, samples, resolution, edges, *, hit=True, refetched_until=None
+):
     """Compare explicit calendar edges and SQL sample positions with every slice."""
     (entry,) = packet["data"]
     result = entry["result"]
@@ -80,7 +82,12 @@ def check_buckets(packet, key, start, samples, resolution, edges, *, hit=True):
     assert cache["intervals_complete"] and cache["interval_count"] == len(
         cache["intervals"]
     )
-    if hit:
+    if refetched_until is not None:
+        assert not hit and start < refetched_until < end
+        assert not quality["cache_hit"] and cache["status"] == "partial_hit"
+        assert cache["fetched_intervals"] == 1
+        assert cache["intervals"][0]["end"] == refetched_until.isoformat()
+    elif hit:
         assert quality["cache_hit"] and cache["fetched_intervals"] == 0
     else:
         assert not quality["cache_hit"] and cache["status"] == "bypassed"
@@ -89,11 +96,14 @@ def check_buckets(packet, key, start, samples, resolution, edges, *, hit=True):
         assert part["start"] == cursor.isoformat()
         stop = datetime.fromisoformat(part["end"])
         check_slice(cursor, stop, part)
-        if hit:
+        if hit or (refetched_until is not None and cursor >= refetched_until):
             assert part["stored"] and part["reused"]
             assert part["source_query_id"] in result["provenance"]["source_query_ids"]
         else:
             assert not part["stored"] and not part["reused"]
+            if refetched_until is not None:
+                assert part["received_points"] == 0
+                assert part["source_query_id"] == result["provenance"]["request_id"]
         cursor = stop
     assert cursor == end
 

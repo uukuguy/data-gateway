@@ -7,6 +7,7 @@ from collections import Counter
 from scripts.capstone_equipment_evidence import SITES
 from scripts.capstone_region_evidence import execute
 from scripts.capstone_winding_minutes import verify_control
+from scripts.capstone_year_boundary import verify_year_boundary
 
 SCHEMA = "SG_DATACENTER."
 W = "SG_DEV_TRANSFMWD_B"
@@ -388,6 +389,15 @@ async def check_windings(call, gateway, source, root, grids, meta, db):
         annual=annual,
         same_outside_control_across_years=True,
         outside_calendar_year_bounds_verified=True,
+        outside_year_boundary=await verify_year_boundary(
+            gateway,
+            positive[code],
+            db,
+            [partitions[2024], partitions[2025]],
+            [source_id],
+            defs["winding"][code][1],
+            previous_hour_present=True,
+        ),
         topology_verified=False,
         continuous_coverage_verified=False,
     )
