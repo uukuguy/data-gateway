@@ -23,6 +23,18 @@ def business(payload):
 
 
 class DefaultToolsetExtensionTests(unittest.TestCase):
+    def test_structured_query_schema_matches_all_installed_copies(self):
+        expected = json.loads((DIRECTORY.parents[1] / 'contracts/structured-query.json').read_text())
+        self.assertIn('join_key_check', expected['properties'])
+        checked = []
+        for path in sorted(DIRECTORY.glob('*.json')):
+            schemas = json.loads(path.read_text()).get('schemas', {})
+            if 'structured-query' in schemas:
+                with self.subTest(toolset=path.name):
+                    self.assertEqual(schemas['structured-query'], expected)
+                checked.append(path.name)
+        self.assertIn('structured_query.json', checked)
+
     def test_every_installed_toolset_keeps_one_contract_across_three_bindings(self):
         paths = sorted(DIRECTORY.glob('*.json'))
         self.assertEqual(len(paths), 23)

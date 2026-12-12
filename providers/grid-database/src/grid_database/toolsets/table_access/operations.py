@@ -125,6 +125,7 @@ class Operations:
                         # Include fields used by the query, including filter and join keys.
                         request = kwargs['request']
                         refs = set(request.get('columns', [])) | set(request.get('group_by', []))
+                        refs.update(request.get('join_key_check') or [])
                         refs.update(x['field'] for x in request.get('filters', []))
                         refs.update(x['field'] for x in request.get('aggregates', []))
                         for join in request.get('joins', []):

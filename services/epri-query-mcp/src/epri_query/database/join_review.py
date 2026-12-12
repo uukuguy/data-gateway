@@ -1,6 +1,32 @@
 """Describe join risks without touching records or changing the requested query."""
 
 
+def composite_keys(tables, types):
+    """Only whole, ordered, visible keys can be proposed or accepted."""
+    return {
+        item["alias"]: [f"{item['alias']}.{name}" for name in item["primary_key"]]
+        for item in tables
+        if 2 <= len(item["primary_key"] or []) <= 40
+        and all(name in types[item["alias"]] for name in item["primary_key"])
+    }
+
+
+def composite_counts(fields, alias, quote):
+    """Group by physical columns, never concatenate components or return key values."""
+    names = ["joined_rows", alias + "_nonnull", alias + "_distinct"]
+    missing = " OR ".join(f"{field} IS NULL" for field in fields)
+    inner = f'COUNT(*) AS "n", CASE WHEN {missing} THEN 0 ELSE 1 END AS "present"'
+    outer = [
+        'COALESCE(SUM("n"),0)',
+        'COALESCE(SUM(CASE WHEN "present"=1 THEN "n" ELSE 0 END),0)',
+        'COALESCE(SUM("present"),0)',
+    ]
+    projection = ",".join(
+        f"{expr} AS {quote(name)}" for expr, name in zip(outer, names)
+    )
+    return names, inner, projection
+
+
 def join_review(request, tables, types):
     keys = {item["alias"]: item["primary_key"] for item in tables}
 
@@ -47,7 +73,17 @@ def join_review(request, tables, types):
             counts.append({"op": op, "field": fields[alias], "as": f"{alias}_{suffix}"})
 
     aggregates = request.get("aggregates", [])
+    composites = composite_keys(tables, types)
+    active = next(
+        (
+            alias
+            for alias, key in composites.items()
+            if request.get("join_key_check") == key
+        ),
+        None,
+    )
     checking = bool(fields) and not request.get("group_by") and aggregates == counts
+    covered = {active} if active else set(fields)
     return {
         "edges": edges,
         "cardinality_verified": False,
@@ -55,17 +91,29 @@ def join_review(request, tables, types):
             a["as"] for a in aggregates if a["op"] in ("count", "sum", "avg")
         ],
         "single_key_fields": fields,
-        "unchecked_aliases": [alias for alias in keys if alias not in fields],
-        "is_key_check": checking,
+        "composite_key_projections": {
+            alias: {
+                "columns": [],
+                "group_by": [],
+                "aggregates": [],
+                "limit": 1,
+                "join_key_check": key,
+            }
+            for alias, key in composites.items()
+            if not active and not checking
+        },
+        "composite_key_alias": active,
+        "unchecked_aliases": [alias for alias in keys if alias not in covered],
+        "is_key_check": checking or active is not None,
         "key_check_projection": (
             {"columns": [], "group_by": [], "aggregates": counts, "limit": 1}
-            if fields and not checking
+            if fields and not checking and not active
             else None
         ),
         "guidance": [
             "A primary key declaration alone does not establish join multiplicity. Inner joins and right-side filters can remove rows.",
-            "For an optional separate check replace only these projection fields, retain joins and filters, then preflight again. DISTINCT may scan the full input.",
-            "Compare nonnull and distinct key counts across the filtered join before grouping. Repetition does not identify the responsible edge or justify deduplication.",
+            "For an optional separate check replace only these projection fields, retain joins and filters, then preflight again. DISTINCT and GROUP BY may scan the full input.",
+            "Check one composite key at a time. Any missing component counts as a null key. Counts cover the filtered join before business grouping. Repetition does not identify the responsible edge or justify deduplication.",
         ],
     }
 
@@ -88,7 +136,8 @@ def observe_keys(review, rows, truncated):
 
     total = count("joined_rows")
     observations = {}
-    for alias in review["single_key_fields"]:
+    active = review.get("composite_key_alias")
+    for alias in ([active] if active else review["single_key_fields"]):
         present, distinct = count(f"{alias}_nonnull"), count(f"{alias}_distinct")
         if None in (total, present, distinct) or not 0 <= distinct <= present <= total:
             return

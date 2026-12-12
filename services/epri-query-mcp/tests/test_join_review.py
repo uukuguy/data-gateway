@@ -162,3 +162,80 @@ class JoinReviewTests(unittest.TestCase):
         _, counts = self.check_keys(self.request)
         for item in counts.values():
             self.assertEqual(item, dict(null_key_rows=0, repeated_nonnull_rows=0))
+
+    def test_composite_count_groups_tuples_before_limit_without_key_values(self):
+        with sqlite3.connect(self.service.backend.driver.data_path) as db:
+            db.executescript("""
+                DELETE FROM labels;
+                INSERT INTO labels VALUES ('a','bc'), ('ab','c'), ('a',NULL), ('a','de');
+            """)
+        request = dict(
+            table="main.labels",
+            joins=[
+                dict(
+                    table="main.labels",
+                    alias="other",
+                    left="t.seq",
+                    right="other.seq",
+                    kind="left",
+                )
+            ],
+        )
+        review = self.prepare(request)["join_review"]
+        projection = review["composite_key_projections"]["other"]
+        self.assertEqual(projection["join_key_check"], ["other.seq", "other.lang"])
+        probe = {**request, **projection}
+        plan = self.prepare(probe)
+        self.assertTrue(plan["join_review"]["is_key_check"])
+        self.assertEqual(plan["join_review"]["unchecked_aliases"], ["t"])
+        result = self.service.execute_data_query(probe, plan["query_ref"])["data"]
+        self.assertFalse(result["truncated"])
+        self.assertEqual(
+            result["rows"],
+            [{"joined_rows": 10, "other_nonnull": 7, "other_distinct": 3}],
+        )
+        self.assertEqual(
+            result["join_review"]["observed_key_counts"],
+            {"other": {"null_key_rows": 3, "repeated_nonnull_rows": 4}},
+        )
+        self.assertFalse(result["join_review"]["cardinality_verified"])
+        self.assertFalse(result["join_review"]["composite_key_projections"])
+        probe["filters"] = [dict(field="t.seq", op="eq", value="ab")]
+        self.assertFalse(
+            self.service.execute_data_query(probe, plan["query_ref"])["error"]["scope"][
+                "executed"
+            ]
+        )
+        plan = self.prepare(probe)
+        self.assertEqual(
+            self.service.execute_data_query(probe, plan["query_ref"])["data"]["rows"],
+            [{"joined_rows": 1, "other_nonnull": 1, "other_distinct": 1}],
+        )
+
+    def test_composite_check_rejects_mixed_keys_and_projection_conflicts(self):
+        request = dict(
+            table="main.labels",
+            joins=[
+                dict(
+                    table="main.labels",
+                    alias="d",
+                    left="t.seq",
+                    right="d.seq",
+                    kind="inner",
+                )
+            ],
+            join_key_check=["t.seq", "t.lang"],
+        )
+        for change in (
+            dict(joins=[]),
+            dict(columns=["t.seq"]),
+            dict(group_by=["d.seq"]),
+            dict(join_key_check=["t.lang", "t.seq"]),
+            dict(join_key_check=["t.seq", "d.lang"]),
+            dict(join_key_check=["t.seq", "t.seq"]),
+            dict(join_key_check=["t.seq"]),
+            dict(aggregates=[{"op": "count", "field": "*", "as": "n"}]),
+        ):
+            packet = self.service.prepare_data_query({**request, **change})
+            self.assertEqual(packet["status"], "error", change)
+            self.assertIs(packet["error"]["scope"]["executed"], False)

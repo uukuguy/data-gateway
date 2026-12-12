@@ -75,7 +75,7 @@
       "name": "query-evidence",
       "catalog_cache_seconds": 0,
       "status": "passed",
-      "receipt_sha256": "1c8f75151c3a0bccae1b9f002e2adfe2b61f75a879c090ba4a12d07d768b065e"
+      "receipt_sha256": "ef0b4b944f9adc77434f1b91268c4d96874fb58bee1ac79b7f2a5a3297cddfe5"
     },
     {
       "name": "cross-service-revision",

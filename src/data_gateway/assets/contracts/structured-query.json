@@ -152,11 +152,22 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 1000
+    },
+    "join_key_check": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 40,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Full ordered composite primary key for one alias in a joined query. Clear columns, group_by and aggregates."
     }
   },
   "required": [
     "table"
   ],
   "additionalProperties": false,
-  "description": "Structural grammar; preflight checks actual columns/types, relation multiplicity and effective configured row limits. Base alias t; aggregate columns must equal group_by."
+  "description": "Structural grammar; preflight checks actual columns/types, declared join keys and effective configured row limits. Base alias t; aggregate columns must equal group_by."
 }

@@ -192,3 +192,22 @@ class ExplorationTests(unittest.TestCase):
                          {'t': {'null_key_rows': 0, 'repeated_nonnull_rows': 1}})
         self.assertFalse(result['join_review']['cardinality_verified'])
         self.assertNotIn('join_review', self.e.prepare({'table': 'LINKS'}))
+
+    def test_composite_probe_returns_one_summary_including_empty_scope(self):
+        with sqlite3.connect(self.path) as db:
+            db.executescript("""
+                CREATE TABLE PAIRS(A TEXT, B INTEGER, PRIMARY KEY(A,B));
+                INSERT INTO PAIRS VALUES ('x',1),('x',2),('y',1);
+            """)
+        query = {'table':'PAIRS', 'joins': [
+            {'table':'PAIRS','alias':'peer','left':'t.A','right':'peer.A','kind':'inner'}]}
+        review = self.e.prepare(query)['join_review']
+        probe = {**query, **review['composite_key_projections']['t']}
+        result = self.e.query(probe, self.e.prepare(probe)['query_ref'])
+        self.assertEqual(result['rows'], [{'joined_rows':5, 't_nonnull':5, 't_distinct':3}])
+        self.assertEqual(result['join_review']['observed_key_counts']['t']['repeated_nonnull_rows'], 2)
+        probe['filters'] = [{'field':'t.A','op':'eq','value':'absent'}]
+        empty = self.e.query(probe, self.e.prepare(probe)['query_ref'])
+        self.assertEqual(empty['rows'], [{'joined_rows':0, 't_nonnull':0, 't_distinct':0}])
+        with self.assertRaises(ValueError):
+            self.e.prepare({**probe, 'join_key_check':['t.A','peer.B']})

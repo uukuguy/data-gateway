@@ -1,4 +1,5 @@
 {
+  "composite_key_check_verified": true,
   "join_key_check_verified": true,
   "inflated_sum_withheld": true,
   "scope": "isolated_synthetic_sqlite_wal",

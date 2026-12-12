@@ -177,7 +177,39 @@ async def verify(client, path):
         """).fetchone()
         assert (original, inflated) == (23, 46)
 
+        # Reuse the authorized table name with a new schema in this disposable DB.
+        # Distinct tuples ('a','bc') and ('ab','c') must never collapse to 'abc'.
+        writer.executescript("""
+            ALTER TABLE stations RENAME TO previous_schema;
+            CREATE TABLE stations(A TEXT, B TEXT, PRIMARY KEY(A,B));
+            INSERT INTO stations VALUES ('a','bc'),('ab','c'),('a','next'),('z',NULL);
+        """)
+        revision = EvidenceRevision()
+        request = dict(
+            table="main.stations",
+            joins=[
+                dict(
+                    table="main.stations",
+                    alias="peer",
+                    left="t.A",
+                    right="peer.A",
+                    kind="left",
+                )
+            ],
+        )
+        plan = await call(PREPARE, request, review=True)
+        review = plan["join_review"]
+        assert review["key_check_projection"] is None
+        probe = {**request, **review["composite_key_projections"]["t"]}
+        checked = await call(PREPARE, probe, review=True)
+        result = await call(EXECUTE, probe, checked["query_ref"], review=True)
+        assert result["rows"] == [dict(joined_rows=6, t_nonnull=5, t_distinct=3)]
+        assert result["join_review"]["observed_key_counts"] == {
+            "t": dict(null_key_rows=1, repeated_nonnull_rows=2)
+        }
+
     return dict(
+        composite_key_check_verified=True,
         join_key_check_verified=True,
         inflated_sum_withheld=True,
         scope="isolated_synthetic_sqlite_wal",

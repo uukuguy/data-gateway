@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 import time
-from .join_review import join_review, observe_keys
+from .join_review import composite_counts, composite_keys, join_review, observe_keys
 from .drivers import quote
 from ..errors import SourceError
 from ..errors import ArgumentRejection
@@ -41,7 +41,7 @@ class Exploration:
 
     def _compile(self, request, expected_revision=None):
         revision = self.backend.read_identity(expected_revision)
-        allowed = {'table', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
+        allowed = {'table', 'join_key_check', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
         if not isinstance(request, dict):
             raise ArgumentRejection('request must be an object. 本调用未执行。', path='/request', value=request)
         unknown = sorted(set(request) - allowed)
@@ -155,7 +155,15 @@ class Exploration:
                 raise ValueError('Unsupported filter operator')
         groups = request.get('group_by', [])
         aggregates = request.get('aggregates', [])
-        columns = request.get('columns', groups if aggregates else ['t.' + x for x in types['t']][:20])
+        check = request.get('join_key_check')
+        if check is not None:
+            alias = next((alias for alias, key in composite_keys(tables, types).items() if key == check), None)
+            if (not joins or alias is None or request.get('columns', []) != []
+                    or groups != [] or aggregates != []):
+                raise ArgumentRejection('Use one complete ordered composite primary key with joins and no other projection.',
+                    path='/request/join_key_check', correctable=False,
+                    legal_value_source='join_review.composite_key_projections', next_action='prepare_again')
+        columns = request.get('columns', groups if aggregates or check is not None else ['t.' + x for x in types['t']][:20])
         if not all(isinstance(x, list) for x in [groups, aggregates, columns]) or len(columns)+len(aggregates)>40:
             raise ValueError('Select at most 40 outputs')
         if groups and not aggregates or aggregates and columns != groups:
@@ -181,11 +189,18 @@ class Exploration:
                 expr = self.backend.driver.ordering(expr, dtype)
             expression = 'COUNT(DISTINCT '+expr+')' if a['op']=='count_distinct' else a['op'].upper()+'('+expr+')'
             projections.append(expression+' AS '+quote(name)); names.append(name)
+        if check is not None:
+            groups = check
+            fields = [field(ref, f'/request/join_key_check/{i}')[0] for i, ref in enumerate(check)]
+            names, inner, outer = composite_counts(fields, alias, quote)
+            projections = [inner]
         if not names or len(names) != len(set(names)):
             raise ValueError('Select nonempty unique output names')
         sql = 'SELECT '+','.join(projections)+' FROM '+source
         if conditions: sql += ' WHERE '+' AND '.join(conditions)
         if groups: sql += ' GROUP BY '+','.join(field(x, f'/request/group_by/{i}')[0] for i, x in enumerate(groups))
+        if check is not None:
+            sql = 'SELECT ' + outer + ' FROM (' + sql + ') "dg_key_groups"'
         # Ordering by all selected values is deterministic for distinct values, not a unique row identity.
         sql += ' ORDER BY '+','.join(str(i+1) for i in range(len(names)))
         identity = {'request':request, 'source':self.backend.source_id, 'revision':revision,
