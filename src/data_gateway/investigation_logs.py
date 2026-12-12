@@ -20,6 +20,8 @@ Level = Literal["info", "warning", "error"]
 Component = Literal["gateway", "database", "cache", "provider", "source", "execution"]
 
 _MESSAGES = {
+    "authorization_view_changed": "授权范围已变更，请重新发现当前可用工具",
+    "publication_changed": "发布版本已变更，请重新发现当前可用工具",
     "query_timeout": "查询超时",
     "source_timeout": "来源读取超时",
     "source_not_connected": "来源未连接",

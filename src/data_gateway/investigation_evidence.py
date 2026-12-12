@@ -25,6 +25,7 @@ _STAGES = {
 }
 _ERRORS = {
     "query_timeout": "timeout", "source_timeout": "timeout",
+    "authorization_view_changed": "access_denied",
     "authorization_denied": "access_denied", "invalid_arguments": "input_validation",
     "source_not_connected": "source_unavailable", "binding_unavailable": "source_unavailable",
 }

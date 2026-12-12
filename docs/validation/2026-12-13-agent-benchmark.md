@@ -139,6 +139,14 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 独立授权的原生代理另执行一次。上游目录缓存关闭与设置为 120 秒时，两组脱敏回执分别相同。[会话测试](../../tests/test_mcp_dispatch_access.py)还覆盖在目录读取过程中变更、重新连接前失效及同一会话不同请求间的校验隔离。校验以派发前观察到的状态为准，无法追溯在两次检查之间撤销后又原样恢复的授权。
 
+### 不同调查主体共用同一上游会话
+
+[合成回执](agent-benchmark-20261213/capstone-shared-session.json)使用两个独立凭据和不同的 `investigation_subject`。两者使用同一工作空间名、调查名、绑定幂等键及客户端调用编号。Capstone 适配器完成工具发现与查询预检，测试驱动通过 MCP HTTP 请求附加调查元数据，再通过调查接口查回。脱敏证据导出仅在临时服务进程中获准。未使用模型、实际业务数据或线上授权。
+
+首笔查询占用上游会话后，让两方各排队一笔不同的查询。确认同一会话缓冲区已有两笔请求后，仅移除甲的查询提供方权限。分别让甲排在第一和第二位，均只有乙的排队请求成功。恢复甲的授权后，两方各自查回对应的结果与阶段。甲的回执记录授权变更，日志只有主请求和工具执行阶段，脱敏证据标记为 `access_denied`。乙的日志另含上游阶段，无已确认异常。
+
+每轮共核验 19 次不可见请求。甲在撤权期间查自身回执、日志和证据共 3 次。恢复后两方互换绑定、互换请求编号各 6 次，另互换回执和日志分页游标共 4 次。全部返回 404。各自正常翻页的结果与原请求一致。重复原编号均未再次读取，两方沿用原编号改查另一笔请求时均收到 `call_conflict`，没有附带回执。甲重新预检并使用新编号后成功。每轮合成库共读取 3 次。关闭上游目录缓存和配置 120 秒缓存的脱敏回执相同。
+
 ## 查询引用失效和复算
 
 [隔离回执](agent-benchmark-20261213/capstone-query-evidence.json)通过真实 Capstone HTTP 适配器和独立结构化查询 MCP，核对包含零、非零和空值的三行合成数据。更新前后分别用相同请求和本轮查询引用读取两遍明细，逐项比对已知样本。用 Python 对明细复算行数、非空数与合计，与原生聚合逐项核对。
@@ -181,6 +189,8 @@ PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m sc
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --publication --inflight
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --queued
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --publication --queued
+PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_shared_session
+DATA_GATEWAY_UPSTREAM_CATALOG_CACHE_SECONDS=120 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_shared_session
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_query_evidence
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src:$PWD/services/epri-catalog-mcp/src" .venv/bin/python -m scripts.check_capstone_cross_service_revision
 node tests/browser/data_service_overview.cjs

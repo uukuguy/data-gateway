@@ -1,0 +1,36 @@
+[
+  {
+    "scope": "isolated_synthetic_sqlite",
+    "model_called": false,
+    "shared_lane_verified": true,
+    "queued_callers": 2,
+    "revoked_before_dispatch": 1,
+    "unaffected_queue_completed": true,
+    "receipts_verified": 2,
+    "authorization_anomaly_verified": true,
+    "revoked_queue_position": 1,
+    "hidden_control_reads": 19,
+    "receipt_and_log_pagination_verified": true,
+    "rejected_call_conflicts": 2,
+    "duplicate_executions": 0,
+    "restored_query_verified": true,
+    "total_executions": 3
+  },
+  {
+    "scope": "isolated_synthetic_sqlite",
+    "model_called": false,
+    "shared_lane_verified": true,
+    "queued_callers": 2,
+    "revoked_before_dispatch": 1,
+    "unaffected_queue_completed": true,
+    "receipts_verified": 2,
+    "authorization_anomaly_verified": true,
+    "revoked_queue_position": 2,
+    "hidden_control_reads": 19,
+    "receipt_and_log_pagination_verified": true,
+    "rejected_call_conflicts": 2,
+    "duplicate_executions": 0,
+    "restored_query_verified": true,
+    "total_executions": 3
+  }
+]

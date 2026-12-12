@@ -31,3 +31,18 @@ def test_truncation_suppresses_first_anomaly(tmp_path):
     projection = project_evidence(path, {"request_id": "request", "observed_status": "failed"})
     assert projection["evidence_status"] == "retained"
     assert projection["truncated"] and projection["first_confirmed_anomaly"] is None
+
+
+def test_changed_authorization_is_classified_without_leaking_access_details(tmp_path):
+    from data_gateway.investigation_logs import read_logs
+
+    path = tmp_path / "calls.jsonl"
+    event = dict(at="2026-11-26T00:00:01Z", request_id="request", event="finished",
+                 stage="tool.execute", status="failed", error_code="authorization_view_changed",
+                 message="private subject and grant")
+    path.write_text(json.dumps(event))
+    projection = project_evidence(path, {"request_id": "request", "observed_status": "error"})
+    assert projection["first_confirmed_anomaly"]["error_category"] == "access_denied"
+    logs = read_logs(path, "request", "binding")
+    assert "授权" in logs["records"][0]["message"]
+    assert "private subject" not in json.dumps([projection, logs])

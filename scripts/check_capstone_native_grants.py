@@ -28,11 +28,13 @@ PREPARE = PROVIDER + "__prepare_data_query"
 
 
 def authorize(root, token, providers, services):
+    write_grants(root, {token: dict(providers=providers, mcp_services=services)})
+
+
+def write_grants(root, grants):
     pending = root / "grants.tmp"
     pending.touch(mode=0o600)
-    pending.write_text(
-        json.dumps({token: dict(providers=providers, mcp_services=services)})
-    )
+    pending.write_text(json.dumps(grants))
     pending.replace(root / "access.json")
 
 
@@ -261,7 +263,7 @@ async def queued_query(endpoint, http, args):
             return await session.call_tool(EXECUTE, args)
 
 
-async def wait_for_queue(task):
+async def wait_for_queue(task, count=1):
     from data_gateway.mcp_session_pool import POOL
 
     async with asyncio.timeout(10):
@@ -274,9 +276,9 @@ async def wait_for_queue(task):
                     c for c in lane._pending if c.native_name == "execute_data_query"
                 ]
                 if (
-                    len(calls) == 2
+                    len(calls) == count + 1
                     and sum(c.sent for c in calls) == 1
-                    and lane._receive.statistics().current_buffer_used == 1
+                    and lane._receive.statistics().current_buffer_used == count
                 ):
                     return
             await asyncio.sleep(0.01)
@@ -486,6 +488,7 @@ async def run(
     inflight=False,
     queued=False,
     evidence_check=None,
+    shared_check=None,
     with_catalog=False,
 ):
     from capstone_agent import data_gateway_mcp as adapter
@@ -506,7 +509,7 @@ async def run(
                 "CREATE TABLE stations(ID TEXT PRIMARY KEY); INSERT INTO stations VALUES('s1');"
             )
         reads, traffic = [], []
-        gate = ReadGate() if inflight or queued else None
+        gate = ReadGate() if inflight or queued or shared_check else None
         original = Exploration.query
 
         def record(self, *args, **kwargs):
@@ -595,7 +598,12 @@ async def run(
                     "epri-catalog",
                     "directory_objects",
                 )
-            if evidence_check:
+            if shared_check:
+                patch.setenv(
+                    "DATA_GATEWAY_INVESTIGATION_EVIDENCE_EXPORT", "allow_sanitized"
+                )
+                report = await shared_check(root, token, client, path, gate, reads)
+            elif evidence_check:
                 report = await evidence_check(client, path)
             else:
                 report = await exercise(
