@@ -21,7 +21,7 @@ async def get_metric_availability(metric_ref: dict, start_year: int, end_year: i
 
 @tool_definition(annotations=ANNOTATIONS)
 async def get_metric_coverage_report(queries: list[dict], start_time: str | None=None, end_time: str | None=None, cache_mode: CacheMode='use') -> Result:
-    """批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。"""
+    """批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。cache_written 和 index_written 分别表示本次写入，不保证仍保留。较早观测不能覆盖已保存的较新观测，未写入仍可核对原回执。"""
     context = current_context()
     return await context.execute('get_metric_coverage_report', queries=queries, start_time=start_time, end_time=end_time, cache_mode=cache_mode)
 

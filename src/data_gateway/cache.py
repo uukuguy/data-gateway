@@ -151,25 +151,36 @@ class ResultCache:
         if cached:
             self.entries[key] = (cached[0], ttl, cached[2], cached[3])
 
-    def _store(self, key, value, ttl, entries, max_bytes):
+    def _store(self, key, value, ttl, entries, max_bytes, *, observed_at=None):
+        """A deferred observation ages from acquisition and cannot replace newer evidence."""
         with span('cache.encode'):
             payload = json.dumps(value, ensure_ascii=False, allow_nan=False)
         size = len(payload.encode('utf-8'))
         if entries <= 0 or (ttl is not None and ttl <= 0) or size > max_bytes:
             return False
         now = self.effective_now()
+        created = now if observed_at is None else observed_at
+        if observed_at is not None and ttl is not None and created + ttl <= now:
+            return False
         if self.path is not None:
             try:
                 with self._database() as db:
+                    if observed_at is not None:
+                        # _database holds BEGIN IMMEDIATE across comparison and replacement.
+                        row = db.execute('SELECT created FROM results WHERE key=?', (key,)).fetchone()
+                        if row and row[0] > created:
+                            return False
                     db.execute('DELETE FROM results WHERE key=?', (key,))
                     self._trim_database(db, now, entries - 1, max_bytes - size)
                     sequence = db.execute('SELECT COALESCE(MAX(accessed),0)+1 FROM results').fetchone()[0]
-                    db.execute('INSERT INTO results VALUES(?,?,?,?,?,?)', (key, now, ttl, sequence, size, payload))
+                    db.execute('INSERT INTO results VALUES(?,?,?,?,?,?)', (key, created, ttl, sequence, size, payload))
                 return True
             except (OSError, sqlite3.Error) as error:
                 self._fallback(error)
+        if observed_at is not None and key in self.entries and self.entries[key][0] > created:
+            return False
         self._remove(key)
-        self.entries[key] = (now, ttl, copy.deepcopy(value), size)
+        self.entries[key] = (created, ttl, copy.deepcopy(value), size)
         self.bytes += size
         while len(self.entries) > entries or self.bytes > max_bytes:
             self._remove(next(iter(self.entries)))

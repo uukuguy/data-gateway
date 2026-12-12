@@ -128,6 +128,7 @@ async def year_boundary(gateway, ref, db, table, site):
             assert item["metric_ref"] == ref and item["query_index"] == 0
             assert item["cache_hit"] is (mode == "use")
             assert item["index_written"] is (mode == "refresh")
+            assert item["cache_written"] is (mode == "refresh")
             result = item["result"]
             assert result["status"] == ("partial" if i else "ok")
             assert result["data"]["sources"] == []
@@ -158,6 +159,7 @@ async def daily(gateway, bounds, ref, expected):
         )
         (item,) = report["items"]
         assert item["metric_ref"] == ref and item["cache_hit"] is (mode == "use")
+        assert item["cache_written"] is (mode == "refresh")
         result = item["result"]
         assert result["status"] == ("partial" if incomplete else "ok")
         assert result["data"] == expected
@@ -244,7 +246,7 @@ async def verify_mixed_report(gateway, metric, bounds, good, empty, target, orig
         for i, (item, ref) in enumerate(zip(report["items"], refs, strict=True)):
             assert item["query_index"] == i and item["metric_ref"] == ref
             assert all(item[k] == v for k, v in bounds.items())
-            assert not item["index_written"]
+            assert not item["index_written"] and not item["cache_written"]
             child = item["result"]
             if i == failure["query_index"]:
                 assert item["observation_ref"] is None
@@ -342,6 +344,7 @@ async def check_index(gateway, ref, empty_ref, expected, empty_expected):
         filtered_pages=pages,
         windows_verified=len(expected) + len(empty_expected),
         observation_refs_verified=True,
+        publication_flags_verified=True,
         refresh_rejected_old_page=True,
         unrelated_metric_unchanged=True,
         stale_metric_rejected=True,

@@ -3035,7 +3035,7 @@
     {
       "id": "get_metric_coverage_report",
       "name": "get_metric_coverage_report",
-      "description": "批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。逐窗区分扫描与样本完整性，详见 usage.sample_quality。按 incomplete_windows 仅处理未完成扫描的指标时窗。按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。",
+      "description": "批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。逐窗区分扫描与样本完整性，详见 usage.sample_quality。按 incomplete_windows 仅处理未完成扫描的指标时窗。按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。cache_written 和 index_written 分别表示本次写入，不保证仍保留。较早观测不能覆盖已保存的较新观测，未写入仍可核对原回执。",
       "input_schema": {
         "properties": {
           "queries": {
@@ -3188,7 +3188,7 @@
       },
       "contract": {
         "name": "get_metric_coverage_report",
-        "description": "批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。逐窗区分扫描与样本完整性，详见 usage.sample_quality。按 incomplete_windows 仅处理未完成扫描的指标时窗。按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。",
+        "description": "批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。逐窗区分扫描与样本完整性，详见 usage.sample_quality。按 incomplete_windows 仅处理未完成扫描的指标时窗。按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。cache_written 和 index_written 分别表示本次写入，不保证仍保留。较早观测不能覆盖已保存的较新观测，未写入仍可核对原回执。",
         "input_schema": {
           "properties": {
             "queries": {
@@ -3639,14 +3639,16 @@
             },
             "source_revision": "用 data.source_revision 核对本次来源版本。发现 source_changed 时整批结果不可用，重新发现指标后从头查询。不能跨版本拼接，版本一致也不保证跨库事务一致。单项 metric_revision_changed 仅表示该引用过期，按 incomplete_windows 处理。"
           },
-          "observation_identity": "按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。"
+          "observation_identity": "按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。",
+          "publication": "cache_written 和 index_written 分别表示本次写入，不保证仍保留。较早观测不能覆盖已保存的较新观测，未写入仍可核对原回执。"
         },
         "capability_summary": {
           "composition_constraints": [
             "all_windows_queried 仅表示各窗扫描完成。逐窗看 assessment.sample_status，missing_points 仅计未观测位置。",
             "按 incomplete_windows[].query_index 定位原指标，仅处理对应时窗。遇到过期引用先重新发现，缺表时先核查分区。",
             "发现 source_changed 时整批结果不可用，重新发现指标后从头查询。",
-            "按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。"
+            "按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。",
+            "cache_written 和 index_written 分别表示本次写入，不保证仍保留。较早观测不能覆盖已保存的较新观测，未写入仍可核对原回执。"
           ]
         }
       },

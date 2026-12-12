@@ -468,3 +468,114 @@ def test_identical_payload_and_clock_do_not_alias_new_observation(source, monkey
     (legacy,) = index.list(ref["revision"], ref)["entries"]
     assert legacy["observation_ref"] is None
     assert legacy["result"] == response
+
+
+@pytest.mark.parametrize("delay", ["next_window", "cache_write", "index_write"])
+def test_late_publication_never_replaces_newer_observation(
+    source, tmp_path, monkeypatch, delay
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    gateway, ref, _, _ = source
+    peer = Gateway.from_file(tmp_path / "gateway.json")
+    entered, resume = Event(), Event()
+
+    def pause():
+        entered.set()
+        assert resume.wait(10)
+
+    if delay == "next_window":
+        read = gateway.discover_metric_sources
+
+        def delayed_read(**kwargs):
+            if kwargs["start_time"] == MID:
+                pause()
+            return read(**kwargs)
+
+        monkeypatch.setattr(gateway, "discover_metric_sources", delayed_read)
+    elif delay == "cache_write":
+        store = gateway.cache._store
+
+        def delayed_store(*args, **kwargs):
+            pause()
+            return store(*args, **kwargs)
+
+        monkeypatch.setattr(gateway.cache, "_store", delayed_store)
+    else:
+        put = CoverageIndex.put
+
+        def delayed_put(self, *args, **kwargs):
+            if not entered.is_set():
+                pause()
+            return put(self, *args, **kwargs)
+
+        monkeypatch.setattr(CoverageIndex, "put", delayed_put)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        slow = pool.submit(
+            report, gateway, ref, END if delay == "next_window" else MID, "refresh"
+        )
+        try:
+            assert entered.wait(10)
+            (newer,) = report(peer, ref, MID, "refresh")["data"]["items"]
+            pin = peer.list_metric_coverage_index(metric_ref=ref)["data"]["index_ref"]
+        finally:
+            resume.set()
+        items = slow.result(timeout=10)["data"]["items"]
+    late = items[0]
+    (cached,) = report(peer, ref, MID)["data"]["items"]
+    page = peer.list_metric_coverage_index(metric_ref=ref)["data"]
+    assert cached["cache_hit"] and cached["observation_ref"] == newer["observation_ref"]
+    assert (
+        page["entries"][0]["observation_ref"]
+        == newer["observation_ref"]
+        != late["observation_ref"]
+    )
+    assert not late["index_written"]
+    assert late["cache_written"] is (delay == "index_write")
+    if delay == "next_window":
+        assert items[1]["index_written"] and items[1]["cache_written"]
+        assert page["entries"][1]["observation_ref"] == items[1]["observation_ref"]
+    else:
+        assert page["index_ref"] == pin
+
+
+@pytest.mark.parametrize("mode", ["refresh", "use", "bypass"])
+def test_duplicate_window_publication_flags_and_retained_identity(source, mode):
+    gateway, ref, _, index = source
+    data = gateway.get_metric_coverage_report(
+        [{"metric_ref": ref}] * 2, START, MID, cache_mode=mode
+    )["data"]
+    a, b = data["items"]
+    assert a["cache_written"] is (mode != "bypass") and a["index_written"]
+    assert b["index_written"] is (mode != "use")
+    assert b["cache_written"] is (mode == "refresh")
+    assert b["cache_hit"] is (mode == "use")
+    assert (a["observation_ref"] == b["observation_ref"]) is (mode == "use")
+    (entry,) = index.list(ref["revision"], ref)["entries"]
+    assert entry["observation_ref"] == b["observation_ref"]
+    (cached,) = report(gateway, ref, MID)["data"]["items"]
+    assert cached["cache_hit"] is (mode != "bypass")
+    assert (cached["observation_ref"] == b["observation_ref"]) is (mode != "bypass")
+
+
+@pytest.mark.parametrize("persistent", [False, True])
+def test_delayed_observations_keep_original_age_and_cannot_displace_newer_cache(
+    tmp_path, monkeypatch, persistent
+):
+    from data_gateway.cache import ResultCache
+
+    cache = ResultCache(tmp_path / "clock.sqlite" if persistent else None)
+    now = 150
+    monkeypatch.setattr(cache, "effective_now", lambda: now)
+    with cache.lock:
+        assert cache._store("one", "latest", 300, 2, 1000, observed_at=120)
+        assert cache._store("two", "unchanged", 300, 2, 1000, observed_at=140)
+        assert not cache._store("one", "late", 300, 1, 1000, observed_at=110)
+        assert cache._read("one", 2, 1000) == ("latest", 30, 300)
+        assert cache._read("two", 2, 1000) == ("unchanged", 10, 300)
+        now = 420
+        assert cache._read("one", 2, 1000) is None
+        assert not cache._store("one", "expired", 300, 2, 1000, observed_at=120)
+        assert cache._read("two", 2, 1000) == ("unchanged", 280, 300)

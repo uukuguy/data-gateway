@@ -9,6 +9,7 @@ from pathlib import Path
 from secrets import token_hex
 import sqlite3
 from tempfile import TemporaryDirectory
+from threading import Event
 
 import pytest
 
@@ -91,7 +92,7 @@ def fixture(root):
     return Gateway.from_file(config)
 
 
-async def exercise(a, b):
+async def exercise(a, b, gateway):
     calls = []
     observations = set()
 
@@ -129,7 +130,7 @@ async def exercise(a, b):
     writer, peer = await bind(b)
     assert ref == peer
 
-    async def report(call, mode, end=MID):
+    async def report(call, mode, end=MID, *, delayed=False):
         data = await call(
             REPORT,
             queries=[dict(metric_ref=ref)],
@@ -149,7 +150,9 @@ async def exercise(a, b):
             assert (identity in observations) is (mode == "use")
             observations.add(identity)
             assert item["cache_hit"] is (mode == "use")
-            assert item["index_written"] is (mode != "use")
+            superseded = delayed and left == START
+            assert item["index_written"] is (mode != "use" and not superseded)
+            assert item["cache_written"] is (mode == "refresh" and not superseded)
         return data["items"]
 
     async def page(offset=0, pin=None):
@@ -196,9 +199,39 @@ async def exercise(a, b):
     assert final != fresh and matches(selected, latest) and not matches(newer, latest)
     _, last = await page(1, final)
     assert matches(unchanged, last)
+    # Stop the two-window request between scans without holding any cache lock.
+    entered, resume = Event(), Event()
+    discover = gateway.discover_metric_sources
+
+    def hold_second(**kwargs):
+        if kwargs["start_time"] == MID:
+            entered.set()
+            assert resume.wait(20)
+        return discover(**kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(gateway, "discover_metric_sources", hold_second)
+        slow = asyncio.create_task(report(reader, "refresh", END, delayed=True))
+        try:
+            assert await asyncio.to_thread(entered.wait, 10)
+            (fast,) = await report(writer, "refresh")
+            assert not slow.done()
+        finally:
+            resume.set()
+            delayed, second = await slow
+    (hit,) = await report(reader, "use")
+    pinned, current = await page()
+    assert (
+        matches(fast, current)
+        and matches(hit, current)
+        and not matches(delayed, current)
+    )
+    assert delayed["result"]["data"] == fast["result"]["data"]
+    _, remaining = await page(1, pinned)
+    assert matches(second, remaining)
     assert [original, unchanged] == snapshot
-    assert len(observations) == 5
-    assert calls.count(REPORT) == 6 and calls.count(INDEX) == 6
+    assert len(observations) == 8
+    assert calls.count(REPORT) == 9 and calls.count(INDEX) == 8
     return dict(
         scope="isolated_synthetic_http",
         model_called=False,
@@ -211,6 +244,9 @@ async def exercise(a, b):
         unchanged_window_preserved=True,
         explicit_refresh_reconciled=True,
         original_receipts_preserved=True,
+        publication_flags_verified=True,
+        delayed_overwrite_prevented=True,
+        unaffected_second_window_written=True,
     )
 
 
@@ -244,9 +280,8 @@ async def run(capstone_root):
         patch.delenv("DATA_GATEWAY_ACCESS_FILE", raising=False)
         patch.setenv("DATA_GATEWAY_STATE_DIR", str(root / "state"))
         token = token_hex(24)
-        app = BearerMiddleware(
-            create_server(fixture(root)).streamable_http_app(), token
-        )
+        gateway = fixture(root)
+        app = BearerMiddleware(create_server(gateway).streamable_http_app(), token)
         async with serve(root, app, data_gateway_mcp) as make:
 
             @asynccontextmanager
@@ -270,7 +305,7 @@ async def run(capstone_root):
                 opened("writer.json") as (b, sb),
             ):
                 assert sa is not sb
-                return await exercise(a, b)
+                return await exercise(a, b, gateway)
 
 
 if __name__ == "__main__":

@@ -187,6 +187,9 @@ def verify_sections(name, entry, sections):
         assert "data.source_revision" in rules["source_revision"]
         assert any("source_changed" in constraint for constraint in constraints)
         if daily:
+            publication = short["usage"]["publication"]
+            assert publication in constraints and publication in full["description"]
+            assert "cache_written" in publication and "index_written" in publication
             recovery = rules["incomplete_windows"]
             assert "query_index" in recovery["scope"]
             assert "list_object_metrics" in recovery["rediscover_metric"]
@@ -253,6 +256,7 @@ async def main():
         winding_station_rules_verified=True,
         calendar_year_bounds_verified=True,
         observation_identity_verified=True,
+        publication_rules_verified=True,
     )
 
 

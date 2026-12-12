@@ -85,19 +85,20 @@ class CoverageReport:
                         response=gateway.discover_metric_sources(metric_ref=q['metric_ref'],start_time=left,end_time=right)
                     except ValueError:
                         response=result('error',gaps=[gap('invalid_metric_reference','Rediscover the object metric reference')])
+                publish = not hit and response['status'] in {'ok','partial'}
+                if publish:
+                    observed = cache.effective_now()
+                    observation_ref = uuid4().hex
                 # A nested read may have detected a transient change even if
                 # the original binding has already been restored.
                 if any(g.get('reason') == 'source_changed' for g in response.get('gaps') or []):
                     raise SourceError('source_changed', 'Coverage read changed source. Rediscover metrics and restart the entire request.')
                 check_source_revision(gateway, revision)
-                if not hit and response['status'] in {'ok','partial'}:
-                    observation_ref = uuid4().hex
-                item = {'observation_ref':observation_ref, 'index_written':False,'query_index':index,'metric_ref':q['metric_ref'],
+                item = {'observation_ref':observation_ref, 'cache_written':False, 'index_written':False,'query_index':index,'metric_ref':q['metric_ref'],
                         'start_time':left,'end_time':right,'cache_hit':hit,'cache_age_seconds':age,
                         'assessment':assess_window(response),'result':response}
                 items.append(item)
-                if not hit and response['status'] in {'ok','partial'}:
-                    observed = cache.effective_now()
+                if publish:
                     saved = {'observation_ref': observation_ref, 'result': response}
                     pending.append((key, item, observed, saved))
                     if cache_mode == 'use':
@@ -106,9 +107,8 @@ class CoverageReport:
         for key, item, observed, saved in pending:
             if cache_mode != 'bypass':
                 with cache.lock:
-                    remaining = 300 - (cache.effective_now() - observed)
-                    if remaining > 0:
-                        cache._store(key, saved, remaining, 1000, 50_000_000)
+                    item['cache_written'] = cache._store(
+                        key, saved, 300, 1000, 50_000_000, observed_at=observed)
             if cache.path is not None:
                 try:
                     item['index_written'] = CoverageIndex(cache.path.with_name(cache.path.stem+'.coverage.sqlite')).put(

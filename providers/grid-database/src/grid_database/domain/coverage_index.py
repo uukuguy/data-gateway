@@ -72,14 +72,20 @@ class CoverageIndex:
         size=len(payload.encode())
         if size>2_000_000:return False
         key=fingerprint([revision,metric,start,end])
+        observed = time.time() if observed_at is None else observed_at
         with closing(self._connect()) as db, db:
+            # Multiple processes can finish their batches out of observation order.
+            db.execute('BEGIN IMMEDIATE')
+            current = db.execute('SELECT observed FROM coverage WHERE id=?', (key,)).fetchone()
+            if current and current[0] > observed:
+                return False
             db.execute('INSERT OR REPLACE INTO coverage VALUES (?,?,?,?,?,?,?,?)',
-                (key,revision,fingerprint(metric),start,end,time.time() if observed_at is None else observed_at,size,payload))
+                (key,revision,fingerprint(metric),start,end,observed,size,payload))
             while True:
                 count,total=db.execute('SELECT COUNT(*),COALESCE(SUM(size),0) FROM coverage').fetchone()
                 if count<=10000 and total<=50_000_000:break
                 db.execute('DELETE FROM coverage WHERE id=(SELECT id FROM coverage ORDER BY observed,id LIMIT 1)')
-        return True
+            return db.execute('SELECT 1 FROM coverage WHERE id=?', (key,)).fetchone() is not None
 
     def list(self,revision,metric=None,limit=20,offset=0,expected_index_ref=None):
         if type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or offset<0:

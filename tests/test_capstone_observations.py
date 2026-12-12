@@ -39,7 +39,8 @@ def test_unknown_identities_cannot_match(identity):
 def test_two_reader_sequence_against_isolated_mcp(tmp_path, monkeypatch):
     monkeypatch.delenv("DATA_GATEWAY_ACCESS_FILE", raising=False)
     monkeypatch.setenv("DATA_GATEWAY_STATE_DIR", str(tmp_path / "state"))
-    server = create_server(fixture(tmp_path))
+    gateway = fixture(tmp_path)
+    server = create_server(gateway)
 
     class Adapter:
         async def prepare(self):
@@ -51,8 +52,12 @@ def test_two_reader_sequence_against_isolated_mcp(tmp_path, monkeypatch):
                 isError=reply.isError, structuredContent=reply.structuredContent
             )
 
-    report = asyncio.run(exercise(Adapter(), Adapter()))
-    assert report["calls"] == 16 and report["distinct_observations"] == 5
+    report = asyncio.run(exercise(Adapter(), Adapter(), gateway))
+    assert report["calls"] == 21 and report["distinct_observations"] == 8
+    assert (
+        report["delayed_overwrite_prevented"]
+        and report["unaffected_second_window_written"]
+    )
     assert report["first_page_replacement_detected"]
     assert report["stale_continuation_rejected"]
     assert report["original_receipts_preserved"]
