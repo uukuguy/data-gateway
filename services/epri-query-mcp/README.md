@@ -19,6 +19,10 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 3. `prepare_data_query` 预检，保留 `query_ref`。
 4. `execute_data_query` 传同一个请求及 `expected_query_ref` 执行。
 
+`query_ref` 绑定请求与驱动可观测的来源标识。SQLite 对元数据文件、数据文件及各自非空 WAL 检查文件标识、大小和修改时间。若旧引用与当前预检不匹配，返回 `invalid_request`，`scope.executed=false`。若预检或读取期间检测到来源变化，返回 `source_changed` 并丢弃结果，`scope.executed` 分别为 false 或 true。应重新预检，重新取得本次比较所需的明细和汇总。
+
+引用无法查回历史快照。文件属性检查可能因 WAL 检查点而要求重新预检，也无法识别文件属性完全相同的变更。达梦来源标识只包含连接身份。两种来源均不保证跨请求事务一致性，`transaction_snapshot_verified` 保持 false。
+
 ```json
 {
   "request": {

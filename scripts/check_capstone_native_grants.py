@@ -342,7 +342,7 @@ async def exercise(
     )
 
 
-async def run(*, publication=False):
+async def run(*, publication=False, evidence_check=None):
     from capstone_agent import data_gateway_mcp as adapter
     from epri_query.server import create_app
     from epri_query.database.exploration import Exploration
@@ -413,16 +413,19 @@ async def run(*, publication=False):
                 url(root, "native.json"),
                 secret,
             )
-            report = await exercise(
-                root,
-                client,
-                token,
-                adapter,
-                traffic,
-                reads,
-                initial,
-                publication_manager=manager if publication else None,
-            )
+            if evidence_check:
+                report = await evidence_check(client, path)
+            else:
+                report = await exercise(
+                    root,
+                    client,
+                    token,
+                    adapter,
+                    traffic,
+                    reads,
+                    initial,
+                    publication_manager=manager if publication else None,
+                )
             log = (root / "calls.jsonl").read_text()
             assert all(value not in log for value in (token, manager, secret))
             return report

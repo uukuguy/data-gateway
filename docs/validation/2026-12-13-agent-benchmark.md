@@ -92,6 +92,12 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 独立授权的原生代理在这期间成功查询一次。重新上线后，开通选择和已发布工具集合与下线前相同，重新发现、预检和查询成功。只检查切换完成后的新请求。首页和接入服务管理页的取消、确认、恢复及失败反馈通过独立的浏览器模拟测试。
 
+## 查询引用失效和复算
+
+[隔离回执](agent-benchmark-20261213/capstone-query-evidence.json)通过真实 Capstone HTTP 适配器和独立结构化查询 MCP，核对包含零、非零和空值的三行合成数据。更新前后分别用相同请求和本轮查询引用读取两遍明细，逐项比对已知样本。用 Python 对明细复算行数、非空数与合计，与原生聚合逐项核对。
+
+保持 SQLite 写连接开启，只提交 WAL 更新，确认主文件大小与修改时间未变。旧明细和聚合引用均在执行数据查询前失效，重新预检获得两个新引用。服务单测另覆盖预检中变化、读取期间变化及元数据与数据分文件存储。这里验证的是可观察到的来源变化与同源复算，未验证跨请求事务快照、历史结果存储或外部业务真实性。
+
 ## 复验
 
 保持两个本机独立 MCP 上线，在仓库根目录执行以下命令。单对象、区域和设备场景可分别复验。
@@ -100,6 +106,7 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --publication
+PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_query_evidence
 node tests/browser/data_service_overview.cjs
 .venv/bin/python -m pytest -q tests/test_provider_access.py tests/test_progressive_discovery.py tests/test_mcp_service_integration.py tests/test_mcp_provider_registration.py tests/test_capstone_native_grants.py
 .venv/bin/python -m scripts.check_capstone_alignment

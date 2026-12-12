@@ -1,0 +1,9 @@
+{
+  "scope": "isolated_synthetic_sqlite_wal",
+  "model_called": false,
+  "matched_raw_replays": 2,
+  "matched_independent_aggregates": 2,
+  "stale_bindings_rejected_before_execution": 2,
+  "zero_and_null_distinguished": true,
+  "transaction_snapshot_verified": false
+}

@@ -10,6 +10,7 @@ import os
 import re
 from pathlib import Path
 import sqlite3
+import stat
 import sys
 import threading
 import time
@@ -119,9 +120,24 @@ class SQLiteDriver:
 
     def cache_identity(self):
         paths = {str(p): p for p in [self.metadata_path, self.data_path] if p is not None}
-        if any(not p.is_file() for p in paths.values()):
-            raise SourceError('source_not_connected', 'Configured SQLite file is not available')
-        return {name: [p.stat().st_ino, p.stat().st_size, p.stat().st_mtime_ns] for name, p in paths.items()}
+        identity = {}
+        for name, path in paths.items():
+            try:
+                main = path.stat()
+            except FileNotFoundError as exc:
+                raise SourceError('source_not_connected', 'Configured SQLite file is not available') from exc
+            if not stat.S_ISREG(main.st_mode):
+                raise SourceError('source_not_connected', 'Configured SQLite file is not available')
+            identity[name] = [main.st_ino, main.st_size, main.st_mtime_ns]
+            # Uncheckpointed commits may only touch the WAL. Ignore empty WALs
+            # and the shared-memory index, which can change on a read alone.
+            try:
+                wal = Path(name + '-wal').stat()
+            except FileNotFoundError:
+                continue
+            if wal.st_size:
+                identity[name + '-wal'] = [wal.st_ino, wal.st_size, wal.st_mtime_ns]
+        return identity
 
     def temporal_candidates(self, table, column, bounds):
         """Exact native time keys allow an indexed prefilter without changing time semantics."""

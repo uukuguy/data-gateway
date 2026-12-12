@@ -31,7 +31,12 @@ class Exploration:
         self.backend = backend
         self.aggregate_cache_path = aggregate_cache_path
 
+    def _check_revision(self, revision, *, executed):
+        if self.backend.driver.cache_identity() != revision:
+            raise SourceError('source_changed', 'Source changed; prepare again', executed=executed)
+
     def _compile(self, request):
+        revision = self.backend.driver.cache_identity()
         allowed = {'table', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
         if not isinstance(request, dict):
             raise ArgumentRejection('request must be an object. 本调用未执行。', path='/request', value=request)
@@ -157,7 +162,7 @@ class Exploration:
         if groups: sql += ' GROUP BY '+','.join(field(x)[0] for x in groups)
         # Ordering by all selected values is deterministic for distinct values, not a unique row identity.
         sql += ' ORDER BY '+','.join(str(i+1) for i in range(len(names)))
-        identity = {'request':request, 'source':self.backend.source_id, 'revision':self.backend.driver.cache_identity()}
+        identity = {'request':request, 'source':self.backend.source_id, 'revision':revision}
         ref = hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
         warnings = ['Output limit does not bound scanned rows; driver timeout remains active',
                     'No unit conversion or business aggregation validity is inferred',
@@ -189,7 +194,8 @@ class Exploration:
              'columns':[r.split('.')[1] for r in columns if r.startswith('t.')][:3] or list(types['t'])[:3],'sample_rows':3},
              'purpose':'A physical-prefix sample is available without sorting the whole table'}]
         plan['next_actions'] = [a for a in plan['next_actions'] if a['tool'] != 'profile_data_table']
-        return sql,parameters,plan
+        self._check_revision(revision, executed=False)
+        return sql,parameters,plan,revision
 
     def _equalities(self, request):
         found = {}
@@ -306,7 +312,7 @@ class Exploration:
         return plan
 
     def query(self, request, expected_query_ref=None):
-        sql, parameters, plan = self._compile(request)
+        sql, parameters, plan, revision = self._compile(request)
         if expected_query_ref is not None and expected_query_ref != plan['query_ref']:
             raise ValueError('Query or source changed; prepare again')
         cached = self._cached_aggregate(request, plan)
@@ -320,6 +326,7 @@ class Exploration:
             if exc.reason != 'query_timeout':
                 raise
             self._timeout(request, plan, sql)
+        self._check_revision(revision, executed=True)
         truncated = len(rows)>plan['limit']
         rows = rows[:plan['limit']]
         if len(json.dumps(rows, ensure_ascii=False, default=str).encode()) > 2_000_000:
