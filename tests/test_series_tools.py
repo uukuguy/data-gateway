@@ -59,6 +59,13 @@ def test_real_mcp_discovery_shards_replay_cache(fixture):
                 await mcp("run_series_plan", plan_ref=p["plan_ref"], max_shards=1)
             )["data"]
             assert first["task"]["state"] == "paused" and len(calls) == 1
+            assert first["remaining_shards"] == 2 and "尚未完成" in first["guidance"]
+            page = (await mcp("read_series_evidence", plan_ref=p["plan_ref"], shard=0))[
+                "data"
+            ]
+            assert page["evidence_scope"] == "retained_shard_only"
+            assert page["shard_count"] == 1 and page["planned_shards"] == 3
+            assert page["plan_state"] == "paused" and len(calls) == 1
             response = await mcp("run_series_plan", plan_ref=p["plan_ref"])
             assert response["status"] == "ok", response
             assert response["data"]["comparison"]["difference"] == "-2"
@@ -817,3 +824,21 @@ def test_preflight_with_known_gap_avoids_short_read_but_allows_observations(
         assert set(data["comparison_blockers"]) <= set(comparison["blockers"])
 
     asyncio.run(scenario())
+
+
+def test_misaligned_window_invites_correction_without_source_access(fixture):
+    build, calls, _, _ = fixture
+    server = build()
+    response = asyncio.run(
+        call(
+            server,
+            "discover_series_sources",
+            query="load",
+            start_time=START,
+            end_time="2026-07-01T00:59:59+08:00",
+        )
+    )
+    data = response["data"]
+    assert data["candidates"][0]["missing"] == ["window_or_budget"]
+    assert data["next_tool"] is None and "重新发现" in data["guidance"]
+    assert not calls

@@ -164,6 +164,11 @@ def _summary(job, *, recovery=None):
         )
     if task["recovery"] == "advance" and state != "running":
         data["next_action"] = _action(job["ref"], "advance")
+    if state == "paused" and not job["reason"] and plan["formula"] == FORMULA:
+        data["remaining_shards"] = len(plan["shards"]) - job["completed"]
+        data["guidance"] = (
+            "计划尚未完成，分片证据仅供查证，不能替代完整统计。先核对计划窗口和剩余预算，再按 next_action 继续。"
+        )
     if state == "succeeded":
         data["next_action"] = _action(job["ref"], "replay")
     return data
@@ -266,7 +271,14 @@ class Analysis:
 
         if not matches:
             data["guidance"] = (
-                "当前关键词未命中，不能推断无数据。请用短词或空查询重新发现，空格分隔的词须全部匹配。"
+                "当前关键词未命中，不能推断无数据或无权限。空格分隔的词须全部匹配。若要判断可见目录是否缺少目标，请用空查询查完目录并引用相应页。"
+            )
+        elif all("window_or_budget" in m["missing"] for m in matches):
+            data["next_tool"] = None
+            data["guidance"] = (
+                "当前时间参数或预算不符合声明，不能据此判定无数据。请按请求时区重新发现，"
+                "北京时间用 +08:00，整月从当月首日零点至下月首日零点，不用末日 23:59:59。"
+                "检查 valid_from、valid_to、采样间隔和分片预算，不得擅自缩小统计范围。"
             )
         elif all(m["missing"] for m in matches):
             data["next_tool"] = None
@@ -582,6 +594,9 @@ class Analysis:
             "input_sha256": fingerprint(rows),
             "next_offset": offset + limit if len(rows) > offset + limit else None,
             "shard_count": job["completed"],
+            "planned_shards": len(job["plan"]["shards"]),
+            "plan_state": job["state"],
+            "evidence_scope": "retained_shard_only",
             "expires_at": job["expires"],
             "evidence": page,
         }
@@ -750,7 +765,7 @@ def register_series_tools(
         limit: int = 20,
         expected_catalog_revision: str | None = None,
     ) -> Result:
-        """按对象原码、统一标识、别名或指标发现当前授权的时序定义、来源、口径冲突与有效期。空格分隔多个关键词时要求全部命中。无结果时缩短关键词或留空，不读源，声明不证明实际覆盖。翻页与预检传回 catalog_revision 作为 expected_catalog_revision，修订变化后从首页重新发现。"""
+        """按对象原码、统一标识、别名或指标发现当前授权的时序定义、来源、口径冲突与有效期。时间按请求时区左闭右开，北京时间用 +08:00，整月结束于下一月首日零点。空格分隔多个关键词时要求全部命中。无结果时缩短关键词或留空，不读源，声明不证明实际覆盖。翻页与预检传回 catalog_revision 作为 expected_catalog_revision，修订变化后从首页重新发现。"""
         try:
             return as_result(
                 result(
