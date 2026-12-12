@@ -13,6 +13,22 @@ class RegionMembers:
         self.backend, self.schema = backend, schema
         self.max_catalog_rows, self.timeout = max_catalog_rows, timeout
 
+    def _batches(self, table):
+        columns = ['ID', 'NAME', 'PARENT_ID']
+        if self.backend.driver.name == 'sqlite':
+            yield from self.backend.sqlite_ordered_batches(table, columns, self.max_catalog_rows)
+            return
+        offset = 0
+        while True:
+            page = self.backend.query_records(table, columns=columns,
+                                              limit=min(1000, self.backend.max_rows), offset=offset)
+            if not page['stable_ordering']:
+                raise SourceError('region_order_unverified', 'Region hierarchy requires a unique source ordering key')
+            yield page['rows']
+            offset = page['next_offset']
+            if offset is None:
+                return
+
     def query(self, scope, limit=50, offset=0, expected_scope_ref=None):
         if type(limit) is not int or not 1 <= limit <= 500 or type(offset) is not int or offset < 0:
             raise ValueError('limit must be 1..500; offset must be nonnegative')
@@ -32,15 +48,11 @@ class RegionMembers:
             self.backend._table(table)
         except ValueError as exc:
             raise SourceError('region_source_missing', 'Source grid hierarchy is not discovered') from exc
-        rows, children, source_offset = {}, defaultdict(list), 0
-        while True:
+        rows, children = {}, defaultdict(list)
+        for batch in self._batches(table):
             if time.monotonic() >= deadline:
                 raise SourceError('source_timeout', 'Region hierarchy query deadline exceeded')
-            page = self.backend.query_records(table, columns=['ID', 'NAME', 'PARENT_ID'],
-                                              limit=min(1000, self.backend.max_rows), offset=source_offset)
-            if not page['stable_ordering']:
-                raise SourceError('region_order_unverified', 'Region hierarchy requires a unique source ordering key')
-            for row in page['rows']:
+            for row in batch:
                 identifier = row['ID']
                 if not isinstance(identifier, str) or not identifier or identifier in rows:
                     raise SourceError('region_identity_ambiguous', 'Grid identifier is missing or duplicated')
@@ -48,9 +60,6 @@ class RegionMembers:
                 if len(rows) > self.max_catalog_rows:
                     raise SourceError('region_catalog_limit', 'Region directory exceeds query budget')
                 children[row['PARENT_ID']].append(identifier)
-            if page['next_offset'] is None:
-                break
-            source_offset = page['next_offset']
         if identity != self.backend.driver.cache_identity():
             raise SourceError('region_source_changed', 'Source changed while reading hierarchy; retry against one snapshot')
         if explicit:

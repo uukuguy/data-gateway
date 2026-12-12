@@ -1,5 +1,6 @@
 """Audit two local native MCP providers through Capstone. Emit counts, never rows."""
 
+import argparse
 import asyncio
 import json
 from pathlib import Path
@@ -112,7 +113,7 @@ async def business_check(call, source, grid, name):
     for provider in COUNTS:
         schema = await call(provider, "describe_data_table", table=table)
         assert schema["table_ref"] == table
-        assert {"ID", "NAME"} <= {c["name"] for c in schema["columns"]}
+        assert {"ID", "NAME", "PARENT_ID"} <= {c["name"] for c in schema["columns"]}
         if provider == CATALOG:
             assert schema["physical_schema_verified"] is True
     request = dict(
@@ -144,7 +145,7 @@ async def business_check(call, source, grid, name):
     ]
 
 
-async def evaluate():
+async def evaluate(*, regions=False):
     from capstone_agent.gateway_diagnostics import attempt_diagnostics
     from scripts.check_capstone_regions import (
         ROOT,
@@ -170,9 +171,10 @@ async def evaluate():
             "SELECT physical_name FROM _dg_tables WHERE source_schema='SG_DATACENTER' AND source_table='SG_CON_PWRGRID_B' AND storage='data'"
         ).fetchall()
         assert re.fullmatch("t_[0-9a-f]+", table)
-        ((grid,),) = db.execute(
-            f"SELECT ID FROM {table} WHERE NAME=?", (name,)
-        ).fetchall()
+        if not regions:
+            ((grid,),) = db.execute(
+                f"SELECT ID FROM {table} WHERE NAME=?", (name,)
+            ).fetchall()
     client = DataGatewayMcp(path, POLICY)
     catalog = await client.prepare()
     assert catalog["instance"]["instance_id"] == "3db5bb96-2c27-4d97-8584-346bc4a18656"
@@ -186,25 +188,27 @@ async def evaluate():
         reply = await client.call(
             key, args, catalog, diagnostics=dict(context, client_call_id=call_id)
         )
-        assert not reply.get("isError")
+        assert not reply.get("isError"), (tool, "MCP call failed", len(calls) + 1)
         packet = reply["structuredContent"]
         check_origin(packet, source, instances[provider])
         if reject:
-            # Both denials use the same code. Confirm which guard rejected the
-            # request without exporting arbitrary upstream error messages.
+            # Verify the guard without exporting upstream error messages.
             expected_message = {
                 (
                     CATALOG,
                     "get_business_object",
                 ): "Object reference belongs to another source instance",
+                (
+                    CATALOG,
+                    "get_region_members",
+                ): "Scope reference differs; restart paging against the current definition and source",
                 (QUERY, "execute_data_query"): "Query or source changed; prepare again",
             }[provider, native]
             assert packet["error"]["message"] == expected_message
             assert packet["status"] == "error" and not packet["data"]
-            assert (
-                packet["error"]["reason"] == reject
-                and packet["error"]["scope"]["executed"] is False
-            )
+            assert packet["error"]["reason"] == reject
+            if reject == "invalid_request":
+                assert packet["error"]["scope"]["executed"] is False
         else:
             assert packet["status"] == "ok" and packet["error"] is None
         calls.append((call_id, provider, native, reject))
@@ -225,7 +229,20 @@ async def evaluate():
         assert len(published) == count and set(published) == {
             provider + "__" + t for t in description["tools"]
         }
-    await business_check(call, source, grid, name)
+    extra = {}
+    if regions:
+        from scripts.capstone_region_evidence import check_region
+
+        with readonly("data.sqlite") as db:
+            extra["region"] = await check_region(call, source, TABLE, db, table)
+    else:
+        await business_check(call, source, grid, name)
+        extra.update(
+            object_identity_verified=True,
+            source_mismatch_rejected=True,
+            changed_request_rejected=True,
+            rows_verified=1,
+        )
     assert binding() == original and instances == local_services(
         STATE, COPY, source, load
     )
@@ -238,14 +255,19 @@ async def evaluate():
         tools=COUNTS,
         execution=audit,
         shared_transaction_verified=False,
-        object_identity_verified=True,
-        source_mismatch_rejected=True,
-        changed_request_rejected=True,
-        rows_verified=1,
+        **extra,
     )
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Enable assertions for acceptance")
-    print(json.dumps(asyncio.run(evaluate()), indent=2))
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--regions",
+        action="store_true",
+        help="Compare paged directory members and grouped structured queries",
+    )
+    print(
+        json.dumps(asyncio.run(evaluate(regions=parser.parse_args().regions)), indent=2)
+    )

@@ -42,6 +42,33 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(result['data']['next_offset'],1)
         self.assertEqual(self.service.get_region_members('north',expected_scope_ref='changed')['status'],'error')
 
+    def test_region_scan_uses_one_read_session_across_batches(self):
+        from unittest.mock import patch
+        backend = self.service.backend
+        backend.max_rows = 1
+        self.assertEqual(self.service.get_region_members('north')['status'], 'ok')
+        with patch.object(backend.driver,'session',wraps=backend.driver.session) as opened:
+            first = self.service.get_region_members('north',limit=1)
+            self.assertEqual(first['status'],'ok')
+            self.assertEqual(opened.call_count,1)
+        revision = first['data']['scope_ref']
+        second = self.service.get_region_members('north',limit=1,offset=1,expected_scope_ref=revision)
+        self.assertEqual(second['data']['members'][0]['object_ref']['object_id'],'g2')
+        self.assertNotIn('secret',str(second))
+
+    def test_region_scan_limits_and_source_change(self):
+        from unittest.mock import patch
+        backend = self.service.backend
+        self.service.regions.max_catalog_rows = 2
+        over = self.service.get_region_members('north')
+        self.assertEqual(over['error']['reason'],'region_catalog_limit')
+        self.service.regions.max_catalog_rows = 3
+        self.assertEqual(self.service.get_region_members('north')['status'],'ok')
+        with patch.object(backend,'describe_table',return_value={'primary_key':[],'columns':[]}):
+            self.assertEqual(self.service.get_region_members('north')['error']['reason'],'region_order_unverified')
+        with patch.object(backend.driver,'cache_identity',side_effect=['old']+['new']*30):
+            self.assertEqual(self.service.get_region_members('north')['error']['reason'],'region_source_changed')
+
     def test_source_mismatch_and_no_query_tool(self):
         self.assertEqual(self.service.get_business_object({**self.ref,'source_instance':'production'})['status'],'error')
         self.assertFalse(hasattr(self.service,'execute_data_query'))

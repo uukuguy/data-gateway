@@ -1,0 +1,36 @@
+{
+  "scope": "local_sqlite_copy",
+  "model_called": false,
+  "tools": {
+    "epri-catalog": 11,
+    "epri-query": 5
+  },
+  "execution": {
+    "matched_calls": 24,
+    "matched_events": 144,
+    "business_rejections": 1
+  },
+  "shared_transaction_verified": false,
+  "region": {
+    "directory_pages": 5,
+    "total_including_root": 482,
+    "levels": [
+      {
+        "members": 7,
+        "parent_groups": 1
+      },
+      {
+        "members": 75,
+        "parent_groups": 7
+      },
+      {
+        "members": 399,
+        "parent_groups": 38
+      }
+    ],
+    "truncated_groups_discarded": true,
+    "stale_scope_rejected": true,
+    "historical_membership_verified": false,
+    "measurement_coverage_verified": false
+  }
+}

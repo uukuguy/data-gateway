@@ -90,6 +90,36 @@ class DatabaseBackend:
         return {'schema': source.schema, 'table': source.name, 'table_ref': source.key,
                 'category': source.category, 'readable': source.available, **self._descriptions[source.key]}
 
+    def sqlite_ordered_batches(self, table, columns, max_rows):
+        """Read a bounded directory in one read-only statement and snapshot."""
+        from contextlib import closing
+        from ..execution_budget import checkpoint
+        from .drivers import scalar
+
+        if self.driver.name != 'sqlite' or max_rows < 1:
+            raise ValueError('Expected a bounded SQLite directory scan')
+        source = self.require_physical_table(table)
+        if not source.available:
+            raise SourceError('source_not_connected', 'Directory table is not connected')
+        definition = self.describe_table(source.key)
+        primary = definition['primary_key']
+        if not primary:
+            raise SourceError('region_order_unverified', 'Region hierarchy requires a unique source ordering key')
+        types = {c['name']: c['data_type'] for c in definition['columns']}
+        if not set(columns).union(primary) <= types.keys():
+            raise ValueError('Missing directory column or ordering key')
+        order = [self.driver.ordering(quote(c), types[c]) for c in primary]
+        sql = ('SELECT ' + ','.join(map(quote, columns)) + ' FROM ' + source.physical
+               + ' ORDER BY ' + ','.join(order) + ' LIMIT ?')
+        # One sentinel row distinguishes exact budget from overflow.
+        with self.driver.session() as session, closing(session.connection.execute(sql, (max_rows + 1,))) as cursor:
+            while True:
+                checkpoint()
+                batch = cursor.fetchmany(min(self.max_rows, 1000))
+                if not batch:
+                    break
+                yield [dict(zip(columns, map(scalar, row))) for row in batch]
+
     @staticmethod
     def _value(value):
         if value is None or type(value) in {str, int, bool} or type(value) is float and math.isfinite(value):

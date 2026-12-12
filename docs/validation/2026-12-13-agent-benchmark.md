@@ -1,0 +1,35 @@
+# 业务数据网关 · 独立 MCP 区域查证
+
+本机 Capstone HTTP 适配器以固定脚本经主网关分别调用电科院目录和结构化查询 MCP。两者使用同一份只读 SQLite 业务副本。独立 SQL 递归遍历用于核对算法，不能作为第二个业务来源，也没有验证跨服务共享事务、历史归属、运行状态或量测覆盖。未调用模型或内网。
+
+## 华北电网目录与分组
+
+[脱敏回执](agent-benchmark-20261213/capstone-service-regions.json)记录 24 次调用和 144 条成对事件。目录 5 页共 482 个成员，含 1 个根节点。每页核对来源、根节点、范围引用、成员总数、续页位置和对象标识。过期引用单独验证，返回 `region_scope_changed`，未沿用该次请求的成员。
+
+| 相对根节点的层级 | 下级成员数 | 有下级的父节点数 | 结构化查询自连接次数 |
+| --- | ---: | ---: | ---: |
+| 第一层 | 7 | 1 | 0 |
+| 第二层 | 75 | 7 | 1 |
+| 第三层 | 399 | 38 | 2 |
+
+目录和 SQLite 递归结果逐项核对全部成员。查询服务按层核对 481 个下级成员的标识、名称和父级。每层另按父级聚合，46 个分组的记录数与去重标识数均与预期一致。故意只取第二层的两组时，结果报告截断。脚本丢弃该批结果，使用新上限重新预检并查证全部七组。没有按名称去重，也没有用部分结果外推总数。
+
+## 目录扫描
+
+修复前，一次区域请求在目录服务耗时 32.1 秒，超过网关 30 秒限制。本机目录服务的 SQLite 层级读取已改为每次请求一次只读扫描，按主键排序并分批取行。保持源版本复核和目录总量限制，额外读取一行用于识别超限。达梦路径未改。续页时重新读取当前层级，并用首页引用检查变更。
+
+修复后五页的目录服务端单次耗时为 0.36 至 6.48 秒。仅描述本次运行，主机负载和冷启动状态不同，未做吞吐或长期性能验收。
+
+单对象流程复验的脱敏结果与[前一日回执](agent-benchmark-20261212/capstone-services.json)一致，10 次调用对应 60 条事件，包含两次预期业务拒绝。
+
+## 复验
+
+保持两个本机独立 MCP 上线，在仓库根目录执行以下命令。单对象与区域场景可分别复验。
+
+```sh
+export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
+.venv/bin/python -m scripts.check_capstone_services --regions
+.venv/bin/python -m scripts.check_capstone_services
+.venv/bin/python -m pytest -q tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_agent_execution_audit.py
+(cd services/epri-catalog-mcp && .venv/bin/python -m unittest discover -s tests)
+```
