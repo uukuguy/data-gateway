@@ -41,6 +41,7 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
    `metadata_terms` 接收 1 至 5 个关键词，每词最多 64 字符。去除首尾空白后按不区分大小写的字面子串匹配，所有词必须命中同一张授权表。SQLite 查表名和字段名。达梦还查 `ALL_TAB_COMMENTS` 与 `ALL_COL_COMMENTS`，依赖对应目录权限。每词返回一处依据，不返回注释原文。字段命中附带字段名。候选仅用于继续查证，`business_semantics_verified` 固定为假。可同时用 `query` 和 `required_columns` 限定范围，减少读取元数据的开销。
    没有表名时可传 `required_columns`，指定 1 至 8 个不重复的字段名，每个最多 128 字符，区分大小写。服务在授权范围内先筛选同时包含所有字段的表，再分页。可叠加 `query` 表名片段以减少元数据访问。SQLite 快照使用声明字段，仍须核对 `readable`。达梦按模式分批查列目录。搜索不读业务行，返回条数限制不限制元数据检索量。
 3. `prepare_data_query` 预检，保留 `query_ref`。
+   对时间列使用 `range` 时，TIME 需要日内时刻（如 `08:30:00`），DATE、DATETIME 和 TIMESTAMP 需要带日期的 ISO 边界。支持 TIME、DATETIME、TIMESTAMP 带 0 至 9 位精度声明。类型与边界不匹配时，预检指出出错的边界位置，不自动补日期。SQLite 按时间比较这些声明的字段，升级前涉及带精度时间筛选的查询需要重新预检。
 4. `execute_data_query` 传同一个请求及 `expected_query_ref` 执行。
 
 `query_ref` 绑定请求、服务实例、数据环境与驱动可观测的来源标识。升级到此版本后，旧引用需要重新预检。SQLite 对元数据文件、数据文件及各自非空 WAL 检查文件标识、大小和修改时间。若旧引用与当前预检不匹配，返回 `invalid_request`，`error.scope` 中的 `path` 为 `/expected_query_ref`、`executed` 为 `false`、`next_action` 为 `prepare_again`。此时应检查原请求及来源约束，重新预检并使用新引用。不要移除引用后重试。预检可能读取元数据，未执行仅指本次业务查询。若预检或读取期间检测到来源变化，返回 `source_changed` 并丢弃结果，`scope.executed` 分别为 false 或 true。应重新预检，重新取得本次比较所需的明细和汇总。

@@ -283,3 +283,34 @@ def test_reference_never_enables_execution():
             )
         )
     client.prepare.assert_not_called()
+
+
+def test_nanosecond_window_excludes_end_without_rounding_away_start():
+    req = request("sum")
+    start = "2024-01-01T00:00:00.123456781"
+    end = "2024-01-01T00:00:00.123456782"
+    req["filters"][0]["value"] = [start, end]
+    summary = dict(records=1, observed=1, metric=1)
+    row = {"t.ts": start, "t.v": 1}
+    assert reconcile(req, [row], summary)[0] == "ok"
+    row["t.ts"] = end
+    assert reconcile(req, [row], summary)[0] == "detail_outside_window"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "12:00",
+        "2024-02-30",
+        "2024-01-01T12:00:00Z",
+        "2024-01-01T12:00:00.1234567891",
+        "2024-01-01.1",
+        "2024-01-01T12:00.01",
+        None,
+    ],
+)
+def test_invalid_source_local_time_is_not_truncated(value):
+    from scripts.capstone_aggregate_check import local_time_key
+
+    with pytest.raises(ValueError):
+        local_time_key(value)

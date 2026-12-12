@@ -18,6 +18,26 @@ class QueryTests(unittest.TestCase):
         from epri_query.service import QueryService
         self.service=QueryService({'driver':'sqlite','data_path':str(self.path),'source_id':'synthetic','schemas':['main'],'allowed_tables':['main.stations','main.readings']})
 
+    def test_calendar_and_clock_range_bounds(self):
+        with sqlite3.connect(self.path) as db:
+            db.execute('CREATE TABLE moments (stamp TIMESTAMP(9), clock TIME(6))')
+            db.execute("INSERT INTO moments VALUES ('2024-01-01 00:00:00.000000001', '00:00:00')")
+        from epri_query.service import QueryService
+        exploration = QueryService(dict(driver='sqlite', data_path=str(self.path), source_id='synthetic',
+                                        schemas=['main'], allowed_tables=['main.moments'])).exploration
+        dates = ['2024-01-01T00:00:00.000000001', '2024-01-01T00:00:00.000000002']
+        hours = ['00:00:00', '01:00:00']
+        for field, valid, invalid in [('t.stamp', dates, hours), ('t.clock', hours, dates)]:
+            predicate = dict(field=field, op='range', value=valid)
+            request = dict(table='main.moments', columns=[field], filters=[predicate])
+            ref = exploration.prepare(request)['query_ref']
+            self.assertEqual(len(exploration.query(request, expected_query_ref=ref)['rows']), 1)
+            predicate['value'] = [valid[0], invalid[1]]
+            with self.assertRaises(ValueError) as caught:
+                exploration.prepare(request)
+            self.assertEqual(caught.exception.scope['path'], '/request/filters/0/value/1')
+            self.assertFalse(caught.exception.scope['executed'])
+
     def test_aggregate_requires_complete_numeric_declaration(self):
         with sqlite3.connect(self.path) as db:
             db.execute('CREATE TABLE type_check (A POINT, B INTERVAL, C DECIMAL(12,2), D DOUBLE PRECISION)')

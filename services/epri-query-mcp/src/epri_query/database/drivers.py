@@ -16,6 +16,8 @@ import sys
 import threading
 import time
 
+from .declared_types import temporal_kind
+
 from ..errors import SourceError
 
 
@@ -57,7 +59,7 @@ def _compare_time(a, b):
 
 
 def _temporal(data_type):
-    return data_type.upper() in {'DATE', 'TIMESTAMP', 'DATETIME', 'TIME'}
+    return temporal_kind(data_type) is not None
 
 
 def _declared_column(row):

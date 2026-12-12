@@ -15,6 +15,8 @@ import sys
 import threading
 import time
 
+from .declared_types import temporal_kind
+
 from data_gateway.source_errors import SourceError
 from data_gateway.diagnostics import traced_read
 
@@ -41,7 +43,7 @@ def _compare_time(a, b):
 
 
 def _temporal(data_type):
-    return data_type.upper() in {'DATE', 'TIMESTAMP', 'DATETIME', 'TIME'}
+    return temporal_kind(data_type) is not None
 
 
 def _declared_column(row):

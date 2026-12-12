@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 import time
-from .declared_types import numeric_type
+from .declared_types import numeric_type, temporal_kind, valid_temporal_bound
 from .join_review import composite_counts, composite_keys, join_review, observe_keys
 from .drivers import quote
 from ..errors import SourceError
@@ -122,6 +122,7 @@ class Exploration:
                     legal_value_source=f'/request/joins/{join_index}/alias', next_action='review_aliases')
             source += ' ' + join['kind'].upper() + ' JOIN ' + target + ' ON ' + left + '=' + right
         parameters, conditions = [], []
+        precision_time_filter = False
         filters = request.get('filters', [])
         if not isinstance(filters, list) or len(filters) > 30:
             raise ValueError('At most 30 filters')
@@ -131,6 +132,9 @@ class Exploration:
                 raise ValueError('Filter requires field, op, value')
             col, dtype = field(f['field'], f'/request/filters/{filter_index}/field')
             op, value = f['op'], f['value']
+            temporal = temporal_kind(dtype)
+            if temporal and dtype.upper() not in {'DATE', 'TIMESTAMP', 'DATETIME', 'TIME'}:
+                precision_time_filter = True
             if op == 'in':
                 if not isinstance(value, list) or not value or None in value:
                     raise ValueError('in requires a nonempty list of non-null values')
@@ -144,6 +148,12 @@ class Exploration:
             elif op == 'range':
                 if not isinstance(value, list) or len(value) != 2 or None in value:
                     raise ValueError('range requires inclusive start and exclusive end')
+                if temporal:
+                    for bound, v in enumerate(value):
+                        if not valid_temporal_bound(temporal, v):
+                            raise ArgumentRejection(
+                                'TIME requires clock bounds. DATE, DATETIME and TIMESTAMP require calendar bounds.',
+                                path=f'/request/filters/{filter_index}/value/{bound}', correctable=False)
                 for symbol, v in zip(['>=', '<'], value):
                     conditions.append(self.backend.driver.comparison(col, symbol, dtype))
                     parameters.append(self.backend._value(v))
@@ -213,6 +223,8 @@ class Exploration:
                     'service_instance':self.service_instance, 'data_environment':self.data_environment}
         if schema_bindings:
             identity['schema_bindings'] = schema_bindings
+        if precision_time_filter and self.backend.driver.name == 'sqlite':
+            identity['temporal_comparison'] = 'DG_TIME/1'
         ref = hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
         warnings = ['Output limit does not bound scanned rows; driver timeout remains active',
                     'No unit conversion or business aggregation validity is inferred',

@@ -4,11 +4,14 @@ import argparse
 import asyncio
 import json
 import re
-from datetime import datetime
 from pathlib import Path
 
-from grid_database.database.declared_types import numeric_type
-from scripts.capstone_aggregate_check import reference_rows, verify_aggregate
+from grid_database.database.declared_types import numeric_type, temporal_kind
+from scripts.capstone_aggregate_check import (
+    local_time_key,
+    reference_rows,
+    verify_aggregate,
+)
 from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
 from scripts.capstone_sqlite_evidence import EvidenceRevision
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
@@ -93,8 +96,8 @@ async def discover(
     if window is not None:
         if preflight is None or not isinstance(window, list) or len(window) != 2:
             raise ValueError("A window requires an aggregate preflight and two bounds")
-        start, end = map(datetime.fromisoformat, window)
-        if start.tzinfo or end.tzinfo or start >= end:
+        start, end = map(local_time_key, window)
+        if start >= end:
             raise ValueError("Expected increasing source-local bounds without offsets")
     requirements = {
         kind: fragment.strip().casefold()
@@ -264,7 +267,9 @@ async def discover(
             return status, None
         seen.add(schema["table_ref"].casefold())
         if requirements:
-            status, bindings = match_fields(schema, requirements)
+            status, bindings = match_fields(
+                schema, requirements, calendar_window=window is not None
+            )
             if status == "no_matching_fields":
                 continue
             if status != "ok":
@@ -389,7 +394,7 @@ def check_plan(schema, request, plan):
     return None
 
 
-def match_fields(schema, requirements):
+def match_fields(schema, requirements, *, calendar_window=False):
     """Use explicit column-name fragments and declared types, never sample values."""
     bindings = {}
     for kind, fragment in requirements.items():
@@ -400,11 +405,14 @@ def match_fields(schema, requirements):
             dtype = column.get("data_type")
             if not isinstance(dtype, str) or not dtype.strip():
                 return "field_type_unavailable", None
-            if (
-                numeric_type(dtype)
-                if kind == "numeric"
-                else dtype.strip().upper() in {"DATE", "TIME", "DATETIME", "TIMESTAMP"}
-            ):
+            if kind == "numeric":
+                accepted = numeric_type(dtype)
+            else:
+                temporal = temporal_kind(dtype)
+                accepted = (
+                    temporal == "calendar" if calendar_window else temporal is not None
+                )
+            if accepted:
                 matches.append(column["name"])
         if not matches:
             return "no_matching_fields", None

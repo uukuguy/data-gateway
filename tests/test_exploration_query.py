@@ -8,6 +8,24 @@ class ExplorationTests(unittest.TestCase):
         test_database_backend.DatabaseBackendTests.setUp(self); self.e=Exploration(self.backend)
         with sqlite3.connect(self.path) as c:
             c.executescript("CREATE TABLE LINKS (ID TEXT, KIND TEXT); INSERT INTO LINKS VALUES ('001','a'),('001','b'),('002','a');")
+    def test_calendar_and_clock_range_bounds(self):
+        with sqlite3.connect(self.path) as db:
+            db.execute('CREATE TABLE moments (stamp TIMESTAMP(9), clock TIME(6))')
+            db.execute("INSERT INTO moments VALUES ('2024-01-01 00:00:00.000000001', '00:00:00')")
+        exploration = self.e
+        dates = ['2024-01-01T00:00:00.000000001', '2024-01-01T00:00:00.000000002']
+        hours = ['00:00:00', '01:00:00']
+        for field, valid, invalid in [('t.stamp', dates, hours), ('t.clock', hours, dates)]:
+            predicate = dict(field=field, op='range', value=valid)
+            request = dict(table='main.moments', columns=[field], filters=[predicate])
+            ref = exploration.prepare(request)['query_ref']
+            self.assertEqual(len(exploration.query(request, expected_query_ref=ref)['rows']), 1)
+            predicate['value'] = [valid[0], invalid[1]]
+            with self.assertRaises(ValueError) as caught:
+                exploration.prepare(request)
+            self.assertEqual(caught.exception.scope['path'], '/request/filters/0/value/1')
+            self.assertFalse(caught.exception.scope['executed'])
+
     def test_aggregate_requires_complete_numeric_declaration(self):
         with sqlite3.connect(self.path) as db:
             db.execute('CREATE TABLE type_check (A POINT, B INTERVAL, C DECIMAL(12,2), D DOUBLE PRECISION)')

@@ -4,8 +4,21 @@ from collections import Counter
 from datetime import datetime
 from fractions import Fraction
 import math
+import re
 
 DETAIL_LIMIT = 1000
+_LOCAL_TIME = re.compile(
+    r"([0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?)"
+    r"(?:\.([0-9]{1,9}))?"
+)
+
+
+def local_time_key(value):
+    """Compare ISO source-local bounds without rounding away fractional seconds."""
+    match = _LOCAL_TIME.fullmatch(value) if isinstance(value, str) else None
+    if not match or (match[2] and len(match[1]) != 19):
+        raise ValueError("Expected a local ISO date or timestamp without an offset")
+    return datetime.fromisoformat(match[1]), int((match[2] or "").ljust(9, "0"))
 
 
 def detail_request(request):
@@ -75,14 +88,14 @@ def reference_rows(reference, source_digest, service_digest, request, plan):
     rows = reference["rows"]
     if not isinstance(rows, list) or len(rows) > DETAIL_LIMIT:
         return "invalid_reference", None
-    start, end = map(datetime.fromisoformat, expected["window"])
+    start, end = map(local_time_key, expected["window"])
     counts = Counter()
     try:
         for pair in rows:
             if not isinstance(pair, list) or len(pair) != 2:
                 return "invalid_reference", None
             stamp, value = pair
-            if not start <= datetime.fromisoformat(stamp) < end:
+            if not start <= local_time_key(stamp) < end:
                 return "invalid_reference", None
             counts[stamp, None if value is None else number(value)] += 1
     except (ValueError, TypeError, OverflowError):
@@ -107,7 +120,7 @@ def reconcile(request, rows, summary):
     field = request["aggregates"][0]["field"]
     op = request["aggregates"][0]["op"]
     (predicate,) = request["filters"]
-    start, end = map(datetime.fromisoformat, predicate["value"])
+    start, end = map(local_time_key, predicate["value"])
     if (
         type(summary.get("records")) is not int
         or type(summary.get("observed")) is not int
@@ -118,7 +131,7 @@ def reconcile(request, rows, summary):
     values = []
     try:
         for row in rows:
-            stamp = datetime.fromisoformat(row[predicate["field"]])
+            stamp = local_time_key(row[predicate["field"]])
             if not start <= stamp < end:
                 return "detail_outside_window", None
             if row[field] is not None:

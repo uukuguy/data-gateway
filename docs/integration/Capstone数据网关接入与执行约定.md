@@ -119,7 +119,7 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 每个词都要在同一张表的元数据中按字面命中，不会自动翻译、扩展同义词或搜索业务记录。达梦检索表名、列名和两者的注释，SQLite 仅检索表名和列名。搜索结果的 `metadata_matches` 按从零开始的词序号给出一处匹配依据。命令行回执仅保留匹配来源类型。注释命中是服务声明的线索，客户端只能复核表名和列名，无法独立核实注释。即使只返回一张表，也需单独确认业务口径。没有命中不能推断现场没有该业务。
 
-当任务明确要求数值字段或时间字段时，可在上述搜索条件上追加 `--numeric-field "$VALUE_FRAGMENT"` 或 `--time-field "$TIME_FRAGMENT"`，也可同时使用。两者按字段名片段匹配，忽略大小写。这个模式最多比较 5 张候选表的结构，全部候选须在同一页返回。每种要求须在同一张表内唯一匹配，数值类型与求和、平均预检共用识别规则，时间类型限 DATE、TIME、DATETIME、TIMESTAMP。不会把文本列自动转换为时间或数值。
+当任务明确要求数值字段或时间字段时，可在上述搜索条件上追加 `--numeric-field "$VALUE_FRAGMENT"` 或 `--time-field "$TIME_FRAGMENT"`，也可同时使用。两者按字段名片段匹配，忽略大小写。这个模式最多比较 5 张候选表的结构，全部候选须在同一页返回。每种要求须在同一张表内唯一匹配，数值类型与求和、平均预检共用识别规则，时间类型限 DATE、TIME、DATETIME、TIMESTAMP，后三者可带 0 至 9 位精度声明。不会把文本列自动转换为时间或数值。
 
 若返回 `candidate_set_incomplete`，需缩小目录搜索范围。若返回 `field_not_unique`，需给出更具体的字段片段。若返回 `table_not_unique`，需补充可区分表的条件。成功回执记录比较表数及匹配的字段类型，不输出字段原名。唯一结构匹配仍须核实单位、时间口径和统计粒度。
 
@@ -131,7 +131,7 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 .venv/bin/python -m scripts.check_capstone_schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --source-sha256 "$SOURCE" --service-sha256 "$SERVICE" --term "$SUBJECT" --numeric-field "$VALUE_FRAGMENT" --time-field "$TIME_FRAGMENT" --window "$START" "$END" --preflight avg
 ```
 
-可选聚合为 `sum`、`avg`、`min`、`max`。时间字段和窗口必须成对提供，边界使用来源本地时间的 ISO 格式，不带时区偏移，含起点、不含终点。两者都省略时预检全表聚合。输出限制为一行，不能限制实际执行时的扫描量。
+可选聚合为 `sum`、`avg`、`min`、`max`。时间字段和窗口必须成对提供。指定窗口时只选含日期的列，排除仅表示日内时刻的 TIME。边界使用来源本地日期（YYYY-MM-DD）或带日期的时间戳，含起点、不含终点。客户端接受空格或 T 分隔的时分、可选秒及最多 9 位小数秒，拒绝时区偏移和超过 9 位的小数秒。实际数据库能否保留该精度需现场核对。两者都省略时预检全表聚合。输出限制为一行，不能限制实际执行时的扫描量。
 
 预检前后均复核授权目录。客户端核对请求、表结构、输出和未执行标记，缺少指纹或内容不一致即丢弃计划。成功回执标记 `authorized_aggregate_preflight_only`，只追加请求指纹、扫描风险和未执行状态，不导出可复用的查询引用。旧服务缺少指纹时需先更新服务。聚合口径、数据覆盖和执行成本仍需独立验证。
 

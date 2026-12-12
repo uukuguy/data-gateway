@@ -368,6 +368,23 @@ def test_schema_refresh_over_capstone_http():
             assert "records" not in stale and "request_sha256" not in stale
             assert dispatched == ["detail", "summary"]
 
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executescript("""
+                CREATE TABLE window_clock(measure REAL, stamp TIME(6));
+                CREATE TABLE window_calendar(measure REAL, stamp TIMESTAMP(9));
+                INSERT INTO window_calendar VALUES (1,'2024-01-01 00:00:00.123456781'),
+                                                   (9,'2024-01-01 00:00:00.123456782');
+            """)
+        precise = await probe(
+            "window_",
+            **requirements,
+            preflight="sum",
+            verify_synthetic=True,
+            window=["2024-01-01T00:00:00.123456781", "2024-01-01T00:00:00.123456782"],
+        )
+        assert precise["stop_reason"] is None, precise
+        assert precise["records"] == 1
+        assert precise["table_sha256"] == fingerprint("main.window_calendar")
         assert (await probe("candidate", numeric_field="meas"))[
             "stop_reason"
         ] == "table_not_unique"
@@ -390,7 +407,11 @@ def test_schema_refresh_over_capstone_http():
         run(
             evidence_check=verify,
             with_catalog=True,
-            extra_query_tables=("main.candidate_*",),
+            extra_query_tables=(
+                "main.candidate_*",
+                "main.window_clock",
+                "main.window_calendar",
+            ),
         )
     )
 
@@ -501,3 +522,27 @@ def test_invalid_preflight_never_contacts_gateway(opts):
                 None, None, "synthetic", "source", "service", "sqlite", "x", **opts
             )
         )
+
+
+@pytest.mark.parametrize(
+    "declared,calendar",
+    [
+        ("TIMESTAMP(6)", True),
+        ("datetime ( 9 )", True),
+        ("DATE", True),
+        ("TIME", False),
+        ("TIME(6)", False),
+        ("TIMESTAMP WITH TIME ZONE", False),
+        ("TIMESTAMP(10)", False),
+        ("UPDATE_TIME", False),
+        ("TEXT", False),
+    ],
+)
+def test_window_requires_calendar_column(declared, calendar):
+    from scripts.check_capstone_schema import match_fields
+
+    schema = {"columns": [dict(name="stamp", data_type=declared)]}
+    status, _ = match_fields(schema, {"time": "stamp"}, calendar_window=True)
+    assert (status == "ok") is calendar
+    if declared in ("TIME", "TIME(6)"):
+        assert match_fields(schema, {"time": "stamp"})[0] == "ok"
