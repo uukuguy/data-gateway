@@ -22,6 +22,9 @@ Component = Literal["gateway", "database", "cache", "provider", "source", "execu
 _MESSAGES = {
     "authorization_view_changed": "授权范围已变更，请重新发现当前可用工具",
     "publication_changed": "发布版本已变更，请重新发现当前可用工具",
+    "mcp_execution_unknown": "已进入上游调用，执行结果未知，请查证原请求，避免重复执行",
+    "mcp_session_lost_before_dispatch": "上游会话在工具派发前中断",
+    "mcp_connect_failed": "重连后仍无法完成上游连接或发现，工具未派发",
     "query_timeout": "查询超时",
     "source_timeout": "来源读取超时",
     "source_not_connected": "来源未连接",

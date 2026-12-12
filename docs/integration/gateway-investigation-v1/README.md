@@ -33,6 +33,19 @@ Capstone 后端校验当前工作空间、Thread 和调查归属，再提交账�
 4. 异常断连后调用 `POST /investigations/v1/read`，按原 `client_call_id` 查询。已取得网关 `request_id` 时也可按它查询，每次只传一个定位字段。需要枚举时用 `POST /investigations/v1/list`，每页最多 50 条，沿用同绑定返回的 `next_cursor`。列表只给回执摘要，单条查询可补阶段。
 5. 调用 `POST /investigations/v1/close` 停止新派发。已登记调用继续结算。有效且仍获授权的关闭绑定可读。关闭和浏览器层的取消是独立操作。
 
+## 原生 MCP 查询响应丢失
+
+先按原调用编号读取回执，检查 `state`、`observed_status` 和 `error_code`。单独看到工具阶段失败，不能判定上游是否执行。下表适用于通过主网关直接调用已登记的原生 MCP 工具。组合工具还需分别检查已派发的子调用。
+
+| 观察结果 | 含义与处理 |
+|---|---|
+| `unknown` 且无原因码 | 可能仍在排队或执行，也可能终态未写入。保留原编号继续查证。 |
+| `observed` 且状态为 `ok` | 网关已观测成功。即使客户端未收到响应，回执也只提供执行信息，无法恢复业务正文。 |
+| `unknown` 且原因为 `mcp_execution_unknown` | 已进入上游调用，网关无法确认结果。即使记录了耗时，`observed_status` 仍为空。按上游凭据查证，避免重放。 |
+| `observed` 且状态为 `failed`，原因为 `mcp_session_lost_before_dispatch` 或 `mcp_connect_failed` | 本次原生工具未派发。待连接恢复，重新发现并预检后，使用新编号发起请求。 |
+
+同一绑定内的重复提交只返回原登记回执。绑定关闭后不再接收新的业务调用，原有授权和有效期内仍可查回。
+
 ## 状态和保留
 
 | 情况 | 回执 |

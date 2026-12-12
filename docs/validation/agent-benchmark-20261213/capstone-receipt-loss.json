@@ -1,0 +1,14 @@
+{
+  "scope": "isolated_synthetic_sqlite",
+  "model_called": false,
+  "queued_duplicate_blocked": true,
+  "client_loss_status": "ok",
+  "upstream_loss_state": "unknown",
+  "upstream_loss_reason": "mcp_execution_unknown",
+  "pre_dispatch_reason": "mcp_connect_failed",
+  "discovery_attempts": 2,
+  "fresh_request_verified": true,
+  "closed_binding_read_verified": true,
+  "duplicate_executions": 0,
+  "total_executions": 4
+}

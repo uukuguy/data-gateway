@@ -148,6 +148,33 @@ async def check_pages(
     )
 
 
+async def prepare(client, view, key):
+    request = dict(
+        table="main.stations",
+        columns=["t.ID"],
+        filters=[dict(field="t.ID", op="eq", value=key)],
+        limit=1,
+    )
+    (name,) = (k for k, t in view["tools"].items() if t["name"] == PREPARE)
+    reply = await client.call(name, dict(request=request), view)
+    data = reply["structuredContent"]["data"]
+    assert data["execution_allowed"] and not data["query_executed"]
+    return dict(request=request, expected_query_ref=data["query_ref"])
+
+
+def connection(root, key, **options):
+    return httpx.AsyncClient(
+        base_url=url(root, "reader.json").removesuffix("/mcp"),
+        **options,
+        trust_env=False,
+        timeout=30,
+        headers={
+            "Authorization": "Bearer " + key,
+            "Accept": "application/json, text/event-stream",
+        },
+    )
+
+
 async def exercise(root, token, client, path, gate, reads, *, revoked_first):
     peer = token_hex(24)
 
@@ -168,33 +195,9 @@ async def exercise(root, token, client, path, gate, reads, *, revoked_first):
         db.execute("INSERT INTO stations VALUES ('s2'),('s3')")
     view = await client.prepare()
 
-    async def plan(key):
-        request = dict(
-            table="main.stations",
-            columns=["t.ID"],
-            filters=[dict(field="t.ID", op="eq", value=key)],
-            limit=1,
-        )
-        (name,) = (k for k, t in view["tools"].items() if t["name"] == PREPARE)
-        reply = await client.call(name, dict(request=request), view)
-        data = reply["structuredContent"]["data"]
-        assert data["execution_allowed"] and not data["query_executed"]
-        return dict(request=request, expected_query_ref=data["query_ref"])
+    first, left, right = [await prepare(client, view, "s" + str(i)) for i in (1, 2, 3)]
 
-    first, left, right = [await plan("s" + str(i)) for i in (1, 2, 3)]
-
-    def connection(key):
-        return httpx.AsyncClient(
-            base_url=url(root, "reader.json").removesuffix("/mcp"),
-            trust_env=False,
-            timeout=30,
-            headers={
-                "Authorization": "Bearer " + key,
-                "Accept": "application/json, text/event-stream",
-            },
-        )
-
-    async with connection(token) as a, connection(peer) as b:
+    async with connection(root, token) as a, connection(root, peer) as b:
         alpha, beta = await bind(a), await bind(b)
         assert alpha != beta
         qa, qb = (dict(**scope, client_call_id=CALL) for scope in (alpha, beta))
@@ -261,7 +264,7 @@ async def exercise(root, token, client, path, gate, reads, *, revoked_first):
             assert conflict["error"]["code"] == "call_conflict"
             assert "receipt" not in conflict
         assert len(reads) == 2
-        fresh = await execute(a, alpha, await plan("s2"), "restored")
+        fresh = await execute(a, alpha, await prepare(client, view, "s2"), "restored")
         assert (
             fresh["structuredContent"]["data"]["rows"] == [{"t.ID": "s2"}]
             and len(reads) == 3

@@ -7,6 +7,7 @@ from pathlib import Path
 import time
 from mcp.server.fastmcp import FastMCP
 from .diagnostics import Diagnostics, business_error_code
+from .mcp_session_pool import ReconnectFailed, SessionLost
 
 
 class DiagnosticFastMCP(FastMCP):
@@ -75,6 +76,13 @@ class DiagnosticFastMCP(FastMCP):
             dispatch = dispatch_expected.set(tool if binding is not None else None)
             try:
                 response = await super().call_tool(name, arguments)
+            except (SessionLost, ReconnectFailed) as exc:
+                if binding is not None:
+                    # A transport failure is observable even when the native outcome isn't.
+                    status = None if exc.reason == "mcp_execution_unknown" else "failed"
+                    elapsed = round((time.monotonic() - started) * 1000, 3)
+                    await self._finish_receipt(binding, client, trace, status, elapsed, exc.reason)
+                raise
             finally:
                 dispatch_expected.reset(dispatch)
             structured = response if isinstance(response, dict) else getattr(response, 'structuredContent', None)
@@ -96,11 +104,14 @@ class DiagnosticFastMCP(FastMCP):
             elapsed = round((time.monotonic()-started)*1000, 3)
             self.diagnostics.finish(trace, status, elapsed, error_code=error_code)
             if binding is not None:
-                try:
-                    await asyncio.to_thread(self.investigation_store.finish, binding.binding_handle,
-                                            client, trace["request_id"], status, elapsed, error_code)
-                except (OSError, sqlite3.Error):
-                    # The write-ahead claim still prevents replay. A reader sees an unknown outcome.
-                    import logging
-                    logging.getLogger(__name__).error("Investigation receipt completion write failed")
+                await self._finish_receipt(binding, client, trace, status, elapsed, error_code)
             return response
+
+    async def _finish_receipt(self, binding, client, trace, status, elapsed, error_code):
+        try:
+            await asyncio.to_thread(self.investigation_store.finish, binding.binding_handle,
+                                    client, trace["request_id"], status, elapsed, error_code)
+        except (OSError, sqlite3.Error):
+            # The write-ahead claim still prevents replay. A reader sees an unknown outcome.
+            import logging
+            logging.getLogger(__name__).error("Investigation receipt completion write failed")

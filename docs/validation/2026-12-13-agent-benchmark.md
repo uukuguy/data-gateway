@@ -147,6 +147,16 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 每轮共核验 19 次不可见请求。甲在撤权期间查自身回执、日志和证据共 3 次。恢复后两方互换绑定、互换请求编号各 6 次，另互换回执和日志分页游标共 4 次。全部返回 404。各自正常翻页的结果与原请求一致。重复原编号均未再次读取，两方沿用原编号改查另一笔请求时均收到 `call_conflict`，没有附带回执。甲重新预检并使用新编号后成功。每轮合成库共读取 3 次。关闭上游目录缓存和配置 120 秒缓存的脱敏回执相同。
 
+### 原生查询排队、丢响应与终态查回
+
+[合成回执](agent-benchmark-20261213/capstone-receipt-loss.json)使用独立查询 MCP、主网关和临时 SQLite。Capstone 适配器发现并预检，测试驱动携带调查绑定发起 HTTP 请求。测试在收到完整结果后注入读取异常，模拟两处丢响应。未断开真实联调连接。
+
+1. 首笔请求占用会话时，第二笔已登记且仍在排队。此时按编号查回为 `unknown`，没有错误码。重复提交只返回原登记记录。放行后客户端丢弃成功响应，再查原编号得到同一请求的 `observed/ok`，无业务正文。
+2. 上游 SDK 收到成功结果后，在交给网关前丢弃结果。修复前回执没有原因码，与排队状态无法区分。修复后回执保留 `unknown` 和 `mcp_execution_unknown`，脱敏证据仍为未知。上游实际只读取一次。
+3. 下一笔请求在发现阶段连续失败两次，含一次重连。回执为 `observed/failed` 和 `mcp_connect_failed`，未取数。服务恢复后新编号执行成功。逐笔查回与列表相符，关闭绑定仍可查旧回执，新调用被拒绝。
+
+目录缓存关闭与配置 120 秒的结果一致。每轮实际读取四次，重复提交未增加读取。[台账测试](../../tests/test_investigation_transport.py)另覆盖派发前会话退出、终态写入失败和重新打开台账，确认写入失败时保留未知且原登记仍阻止重放。
+
 ## 查询引用失效和复算
 
 [隔离回执](agent-benchmark-20261213/capstone-query-evidence.json)通过真实 Capstone HTTP 适配器和独立结构化查询 MCP，核对包含零、非零和空值的三行合成数据。更新前后分别用相同请求和本轮查询引用读取两遍明细，逐项比对已知样本。用 Python 对明细复算行数、非空数与合计，与原生聚合逐项核对。
@@ -191,6 +201,8 @@ PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m sc
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --publication --queued
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_shared_session
 DATA_GATEWAY_UPSTREAM_CATALOG_CACHE_SECONDS=120 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_shared_session
+PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_receipt_loss
+DATA_GATEWAY_UPSTREAM_CATALOG_CACHE_SECONDS=120 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_receipt_loss
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_query_evidence
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src:$PWD/services/epri-catalog-mcp/src" .venv/bin/python -m scripts.check_capstone_cross_service_revision
 node tests/browser/data_service_overview.cjs
