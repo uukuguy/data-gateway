@@ -2,6 +2,7 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from collections import OrderedDict
+from contextlib import contextmanager
 import hashlib
 from .model_engines import BASELINE, engine_version as version
 from importlib.metadata import PackageNotFoundError
@@ -44,6 +45,19 @@ def _manifest(path, ref):
         raise InvalidArtifact() from exc
 
 
+def _file_version(stat):
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def _last_use(archive):
+    # Older releases touched the ZIP. Keep that history without changing its version.
+    stamp = archive.stat().st_mtime_ns
+    try:
+        return max(stamp, archive.with_suffix('.artifact.json').stat().st_mtime_ns)
+    except FileNotFoundError:
+        return stamp
+
+
 class NetworkModels:
     def __init__(self, backend, root, rules_path, schema='SG_DATACENTER', max_bytes=2_000_000_000,
                  ttl_seconds=604800, max_rows=500000, timeout=600,
@@ -58,6 +72,7 @@ class NetworkModels:
         self.pending=set()
         self.view_lock=threading.RLock()
         self.view_models=OrderedDict()
+        self._verified_archives = OrderedDict()
         from .model_source_cache import SourceCaptures
         from .model_inspection import ModelInspections
         self.source_captures = SourceCaptures(self)
@@ -372,8 +387,9 @@ class NetworkModels:
             if size>self.max_bytes:raise ValueError('Artifact exceeds configured cache capacity')
             with archive.open('rb') as file: digest=hashlib.file_digest(file,'sha256').hexdigest()
             with self.lock:
-                self._prune(size)
-                target=self.root/(ref+'.zip');archive.replace(target)
+                target = self.root / (ref + '.zip')
+                self._prune(size, replacing=target)
+                archive.replace(target)
                 manifest={**summary,'artifact_ref':ref,'sha256':digest,'bytes':size,'expires_at':time.time()+self.ttl_seconds,'source_cache':source_cache,
                           'transport':{'tool':'read_network_model_artifact','encoding':'base64','max_chunk_bytes':196608},
                           'package_format':'zip','files':[summary['model_file'],'quality.json','source-model.json','element-map.json','calculation-structure.json']+(['demo-assumptions.json'] if summary['quality'].get('demo_only') else ['scenario-inputs.json'] if 'scenario' in model else [])}
@@ -389,8 +405,10 @@ class NetworkModels:
             shutil.rmtree(work,ignore_errors=True)
             with self.lock:self.pending.discard(ref)
 
-    def _prune(self,incoming):
-        files=sorted(self.root.glob('*.zip'),key=lambda p:p.stat().st_mtime)
+    def _prune(self, incoming, *, replacing=None):
+        # A rebuild atomically replaces this path. Charging both packages
+        # against the final budget would evict unrelated historical results.
+        files = sorted((p for p in self.root.glob('*.zip') if p != replacing), key=_last_use)
         total=sum(p.stat().st_size for p in files)
         for p in files:
             meta=self.root/(p.stem+'.artifact.json')
@@ -430,23 +448,46 @@ class NetworkModels:
             raise ValueError('Model artifact expired; rebuild the model')
         if archive.stat().st_size != data['bytes']:
             raise InvalidArtifact()
-        os.utime(archive, None)
+        os.utime(meta, None)
         return data, archive
 
+    @contextmanager
+    def _verified_package(self, artifact_ref):
+        # The caller holds self.lock. Hash and read the same open file, including
+        # on a resumed transfer whose first requested offset is nonzero.
+        manifest, archive = self._package(artifact_ref)
+        with archive.open('rb') as file:
+            before = os.fstat(file.fileno())
+            if before.st_size != manifest['bytes']:
+                raise InvalidArtifact()
+            version = _file_version(before)
+            key = (version, manifest['sha256'])
+            if self._verified_archives.get(archive) != key:
+                if hashlib.file_digest(file, 'sha256').hexdigest() != manifest['sha256']:
+                    raise InvalidArtifact()
+            yield manifest, file
+            if (_file_version(os.fstat(file.fileno())) != version
+                    or _file_version(archive.stat()) != version):
+                raise InvalidArtifact()
+            if manifest['expires_at'] <= time.time():
+                raise ValueError('Model artifact expired; rebuild the model')
+            self._verified_archives[archive] = key
+            self._verified_archives.move_to_end(archive)
+            if len(self._verified_archives) > 128:
+                self._verified_archives.popitem(last=False)
+
     def artifact(self, artifact_ref):
-        with self.lock:
-            return self._package(artifact_ref)[0]
+        with self.lock, self._verified_package(artifact_ref) as (manifest, _):
+            return manifest
 
     def read(self,artifact_ref,offset=0,length=196608):
         if type(offset) is not int or offset<0 or type(length) is not int or not 1<=length<=196608:
             raise ValueError('offset must be nonnegative; length must be 1..196608')
-        with self.lock:
-            manifest, archive = self._package(artifact_ref)
+        with self.lock, self._verified_package(artifact_ref) as (manifest, file):
             if offset > manifest['bytes']:
                 raise ValueError('Offset exceeds artifact length')
-            with archive.open('rb') as file:
-                file.seek(offset)
-                chunk = file.read(length)
+            file.seek(offset)
+            chunk = file.read(length)
             if len(chunk) != min(length, manifest['bytes'] - offset):
                 raise InvalidArtifact()
             return {'artifact_ref':artifact_ref,'offset':offset,'bytes':len(chunk),'total_bytes':manifest['bytes'],

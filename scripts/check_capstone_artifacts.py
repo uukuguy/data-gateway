@@ -8,6 +8,7 @@ from datetime import datetime, timezone, timedelta
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 from secrets import token_hex
 import sqlite3
@@ -146,7 +147,7 @@ async def download(client, catalog, meta, buffer):
     return finish(buffer, meta), chunks
 
 
-async def stage(client, catalog, meta, workspace, revoke=None):
+async def stage(client, catalog, meta, workspace, revoke=None, *, corrupt=False):
     from capstone_agent.gateway_model_artifact import (
         GatewayModelArtifactBroker,
         ModelArtifactError,
@@ -163,6 +164,11 @@ async def stage(client, catalog, meta, workspace, revoke=None):
         assert not reply.get("isError")
         if name == READ:
             received.append(args["offset"])
+            if corrupt and len(received) == 2:
+                data = reply["structuredContent"]["data"]
+                raw = bytearray(base64.b64decode(data["base64"], validate=True))
+                raw[0] ^= 1
+                data["base64"] = base64.b64encode(raw).decode()
             if revoke and len(received) == 1:
                 revoke()
         return reply["structuredContent"]
@@ -172,10 +178,11 @@ async def stage(client, catalog, meta, workspace, revoke=None):
     transfer = broker.stage(
         meta["artifact_ref"], workspace, "test-task", "test-attempt", expires_at=expiry
     )
-    if revoke:
-        with pytest.raises(ModelArtifactError, match="model_artifact_transfer_failed"):
+    if revoke or corrupt:
+        code = "model_artifact_transfer_failed" if revoke else "model_artifact_invalid"
+        with pytest.raises(ModelArtifactError, match=code):
             await transfer
-        assert received == [0]
+        assert received == ([0] if revoke else list(range(0, meta["bytes"], SIZE)))
         assert not any(p.is_file() for p in (workspace / "inputs").rglob("*"))
         return
     result = await transfer
@@ -290,26 +297,42 @@ async def exercise(root, adapter, gateway, patch):
         assert old_input["input_ref"] != new_input["input_ref"]
         assert old_input["receipt_ref"] != new_input["receipt_ref"]
         (archive,) = root.rglob(new["artifact_ref"] + ".zip")
-        with archive.open("r+b") as f:
-            f.truncate(SIZE)
-        for name, extra in [(META, {}), (READ, dict(offset=SIZE, length=SIZE))]:
-            reply = await reader.call(
-                tool_key(restored, name),
-                dict(artifact_ref=new["artifact_ref"], **extra),
-                restored,
+        await stage(reader, restored, new, root / "changed-transfer", corrupt=True)
+        for fault in ("truncated", "same_size"):
+            if fault == "truncated":
+                with archive.open("r+b") as f:
+                    f.truncate(SIZE)
+            else:
+                saved = archive.stat()
+                with archive.open("r+b") as f:
+                    first_byte = f.read(1)
+                    f.seek(0)
+                    f.write(bytes([first_byte[0] ^ 1]))
+                os.utime(archive, ns=(saved.st_atime_ns, saved.st_mtime_ns))
+                assert archive.stat().st_size == saved.st_size
+            for name, extra in [(READ, dict(offset=SIZE, length=SIZE)), (META, {})]:
+                reply = await reader.call(
+                    tool_key(restored, name),
+                    dict(artifact_ref=new["artifact_ref"], **extra),
+                    restored,
+                )
+                packet = reply["structuredContent"]
+                assert packet["status"] == "error" and not packet.get("data")
+                assert packet["gaps"][0]["reason"] == "model_artifact_invalid"
+            rebuilt_job, rebuilt = await build(reader, restored)
+            assert (
+                rebuilt_job["job_ref"] == newjob["job_ref"]
+                and not rebuilt_job["cache_hit"]
             )
-            packet = reply["structuredContent"]
-            assert packet["status"] == "error" and not packet.get("data")
-            assert packet["gaps"][0]["reason"] == "model_artifact_invalid"
-        rebuilt_job, rebuilt = await build(reader, restored)
-        assert (
-            rebuilt_job["job_ref"] == newjob["job_ref"] and not rebuilt_job["cache_hit"]
-        )
-        assert (
-            rebuilt["baseline"]["model_revision"] == new["baseline"]["model_revision"]
-        )
-        replacement, _ = await download(reader, restored, rebuilt, bytearray())
-        verify_source(replacement, rebuilt, "19")
+            assert rebuilt["artifact_ref"] == new["artifact_ref"]
+            assert (
+                rebuilt["baseline"]["model_revision"]
+                == new["baseline"]["model_revision"]
+            )
+            replacement, _ = await download(reader, restored, rebuilt, bytearray())
+            verify_source(replacement, rebuilt, "19")
+        cached, confirmed = await build(reader, restored)
+        assert cached["cache_hit"] and confirmed == rebuilt
         return dict(
             scope="synthetic_topology",
             language_model_called=False,
@@ -318,7 +341,10 @@ async def exercise(root, adapter, gateway, patch):
             old_job_resolved_after_reconnect=True,
             source_revision_changed=True,
             historical_bytes_resumed=True,
-            archive_hashes_verified=3,
+            archive_hashes_verified=4,
+            same_length_corruption_rejected=True,
+            rebuilt_cache_hit_verified=True,
+            changed_transfer_published=False,
             truncated_archive_rejected=True,
             rebuilt_from_zero=True,
             same_reference_after_rebuild=rebuilt["artifact_ref"] == new["artifact_ref"],

@@ -118,3 +118,93 @@ def test_eof_is_only_empty_chunk(bundle):
     service, meta, _, _ = bundle
     chunk = service.read(meta["artifact_ref"], meta["bytes"])
     assert chunk["bytes"] == 0 and chunk["next_offset"] is None
+
+
+@pytest.mark.parametrize("fault", ["overwrite", "replace", "digest"])
+def test_same_size_change_cannot_reuse_verified_hash(bundle, fault):
+    import os
+
+    service, meta, path, archive = bundle
+    ref = meta["artifact_ref"]
+    assert service.read(ref, 0, 4)["next_offset"] == 4
+    saved = archive.stat()
+    if fault == "digest":
+        path.write_text(json.dumps(dict(meta, sha256="0" * 64)))
+    else:
+        target = archive if fault == "overwrite" else archive.with_suffix(".tmp")
+        target.write_bytes(b"Xbcdefgh")
+        os.utime(target, ns=(saved.st_atime_ns, saved.st_mtime_ns))
+        if fault == "replace":
+            target.replace(archive)
+    for operation in (lambda: service.read(ref, 4, 4), lambda: service.artifact(ref)):
+        with pytest.raises(SourceError) as caught:
+            operation()
+        assert caught.value.reason == "model_artifact_invalid"
+
+
+def test_hash_once_for_unchanged_manifest_and_chunks(bundle, monkeypatch):
+    service, meta, _, archive = bundle
+    ref = meta["artifact_ref"]
+    calls = []
+    original = hashlib.file_digest
+
+    def counted(file, algorithm):
+        calls.append(algorithm)
+        return original(file, algorithm)
+
+    monkeypatch.setattr(hashlib, "file_digest", counted)
+    assert service.artifact(ref) == meta
+    for i in range(8):
+        service.read(ref, i, 1)
+    assert calls == ["sha256"]
+    replacement = archive.with_suffix(".tmp")
+    replacement.write_bytes(archive.read_bytes())
+    replacement.replace(archive)
+    assert service.artifact(ref) == meta
+    assert calls == ["sha256", "sha256"]
+
+
+def test_file_replaced_during_verification_is_not_served(bundle, monkeypatch):
+    service, meta, _, archive = bundle
+    original = hashlib.file_digest
+
+    def swap(file, algorithm):
+        result = original(file, algorithm)
+        replacement = archive.with_suffix(".tmp")
+        replacement.write_bytes(b"Xbcdefgh")
+        replacement.replace(archive)
+        return result
+
+    monkeypatch.setattr(hashlib, "file_digest", swap)
+    with pytest.raises(SourceError, match="inconsistent"):
+        service.read(meta["artifact_ref"])
+
+
+def test_replacement_does_not_evict_unrelated_history(bundle):
+    service, meta, _, archive = bundle
+    other_ref = "b" * 64
+    other = service.root / (other_ref + ".zip")
+    other.write_bytes(archive.read_bytes())
+    other.with_suffix(".artifact.json").write_text(
+        json.dumps(dict(meta, artifact_ref=other_ref))
+    )
+    service.max_bytes = meta["bytes"] * 2
+    service.artifact(meta["artifact_ref"])
+    service._prune(meta["bytes"], replacing=archive)
+    assert service.artifact(other_ref)["artifact_ref"] == other_ref
+    assert archive.exists()
+
+
+def test_expiry_during_digest_prevents_publication(bundle, monkeypatch):
+    service, meta, _, _ = bundle
+    original = hashlib.file_digest
+
+    def slow_digest(file, algorithm):
+        result = original(file, algorithm)
+        monkeypatch.setattr(time, "time", lambda: meta["expires_at"])
+        return result
+
+    monkeypatch.setattr(hashlib, "file_digest", slow_digest)
+    with pytest.raises(ValueError, match="expired"):
+        service.read(meta["artifact_ref"])
+    assert not service._verified_archives
