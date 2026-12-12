@@ -78,6 +78,17 @@ class BusinessObjectsTests(unittest.TestCase):
         self.assertFalse(types['generator']['queryable'])
         self.assertFalse(data['requested_window_verified'])
 
+    def test_discovery_checks_relation_columns_without_resolving_records(self):
+        from unittest.mock import patch
+        with patch.object(self.backend, 'query_records', side_effect=AssertionError('unexpected read')):
+            types = {t['object_type']: t for t in self.service.discover()['object_types']}
+        self.assertTrue(types['plant']['queryable'])
+        self.assertEqual(types['plant']['direct_relations'][0]['schema_status'], 'relation_field_missing')
+        self.assertEqual(types['line']['direct_relations'][0]['schema_status'], 'schema_ready')
+        self.assertEqual(types['generator']['direct_relations'][0]['schema_status'], 'source_unavailable')
+        self.assertIsNone(types['generator']['direct_relations'][0]['source_field_present'])
+        self.assertFalse(any(r['relationship_verified'] for t in types.values() for r in t['direct_relations']))
+
     def test_invalid_kind_and_unbounded_name_input_rejected(self):
         with self.assertRaises(ValueError): self.service.find('arbitrary_table')
         with self.assertRaises(ValueError): self.service.find('line', limit=100000)

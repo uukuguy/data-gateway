@@ -79,6 +79,9 @@ def test_field_cli_over_isolated_http(tmp_path):
     async def check(root, token, client, path, gate, reads):
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("CREATE TABLE test_window(amount REAL, stamp TIMESTAMP(6))")
+            db.execute(
+                "CREATE TABLE SG_CON_PWRGRID_B(ID TEXT, NAME TEXT, PARENT_ID TEXT)"
+            )
         assert not (await cli("doctor"))["gateway_contacted"]
         conn = ("--connection", client.connection_path, "--expect", "synthetic")
         baseline = tmp_path / "baseline.json"
@@ -100,6 +103,21 @@ def test_field_cli_over_isolated_http(tmp_path):
         assert result["evidence_binding"]["source_revision_bound"]
         assert "test_window" not in json.dumps(result)
         await cli("schema", *args, "--verify-synthetic", code=2)
+        mapped = await cli(
+            "schema",
+            *common,
+            "--from-pair",
+            "--object-type",
+            "grid",
+            "--relation",
+            "parent_grid",
+        )
+        assert mapped["stop_reason"] is None, mapped
+        binding = mapped["evidence_binding"]
+        assert binding["relationship_verified"] is False
+        assert binding["source_revision_bound"] and "relation_sha256" in binding
+        assert "PARENT_ID" not in json.dumps(mapped)
+        assert "SG_CON_PWRGRID_B" not in json.dumps(mapped)
         assert not reads
 
     asyncio.run(

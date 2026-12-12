@@ -752,3 +752,58 @@ def test_paired_dameng_metadata_never_claims_a_snapshot(change, reason):
         assert binding["driver"] == "dameng"
         assert binding["source_revision_bound"] is False
         assert "revision_sha256" not in binding
+
+
+@pytest.mark.parametrize(
+    "case,reason",
+    [
+        ("ok", "ok"),
+        ("partial", "relation_schema_unavailable"),
+        ("bad_target", "relation_schema_unavailable"),
+        ("missing", "relation_schema_unavailable"),
+        ("duplicate", "no_unique_relation"),
+        ("no_fields", "invalid_object_mapping"),
+        ("offline", "object_type_unavailable"),
+        ("duplicate_type", "no_unique_object_type"),
+    ],
+)
+def test_object_mapping_requires_consistent_directory_evidence(case, reason):
+    from scripts.check_capstone_schema import object_mapping
+
+    edge = dict(
+        relation="edge",
+        source_field="FK",
+        source_field_present=True,
+        target_object_types=["target"],
+        unavailable_target_types=[],
+        schema_status="schema_ready",
+    )
+    item = dict(
+        object_type="source",
+        identity_fields=["key", "label"],
+        queryable=True,
+        exploration=dict(table="dynamic.DATA"),
+        direct_relations=[edge],
+    )
+    target = dict(object_type="target", queryable=True)
+    types = [item, target]
+    if case == "partial":
+        edge["schema_status"] = "targets_incomplete"
+    elif case == "bad_target":
+        target["queryable"] = False
+    elif case == "missing":
+        edge["source_field_present"] = False
+    elif case == "duplicate":
+        item["direct_relations"].append(edge)
+    elif case == "no_fields":
+        del item["identity_fields"]
+    elif case == "offline":
+        item["queryable"] = False
+    elif case == "duplicate_type":
+        types.append(item)
+    status, mapping = object_mapping(dict(object_types=types), "source", "edge")
+    assert status == reason
+    if case == "ok":
+        assert mapping == ("dynamic.DATA", ["key", "label", "FK"])
+    else:
+        assert mapping is None

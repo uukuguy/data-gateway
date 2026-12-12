@@ -12,6 +12,20 @@
 
 服务在访问数据源前核对传入的各项约束。收到 `source_instance_mismatch` 或 `service_instance_mismatch` 时停止并核对原基准，勿去掉约束重试。未传的字段不参与核对。身份取自服务配置，若更换了实际数据库却复用相同标识，身份检查无法识别。仍须核对数据版本和覆盖范围。
 
+## 发现对象和关系的结构缺口
+
+`discover_business_objects` 只读取授权元数据。`queryable` 表示对象身份字段 `identity_fields` 可读。每条 `direct_relations` 独立给出 `source_field_present`、`unavailable_target_types` 及 `schema_status`。
+
+| 状态 | 含义 |
+| --- | --- |
+| `source_unavailable` | 源对象不可查，查看对象的 `reason`。未能检查字段时 `source_field_present` 为 null。 |
+| `relation_field_missing` | 身份可查，当前结构缺少该关联字段。 |
+| `targets_unavailable` | 所有候选目标类型均不可查。 |
+| `targets_incomplete` | 只有部分目标类型可查，无法排除其他目标。 |
+| `schema_ready` | 关联字段和所有候选目标的身份结构可用。 |
+
+关系声明保留原有类型和字段标识。结构发现始终返回 `relationship_verified=false`。核对具体关系需按授权查回对象和目标证据。
+
 ## 安装与启动
 
 ```sh

@@ -55,6 +55,67 @@ def verified_matches(table, schema, terms, driver):
     return True
 
 
+def object_mapping(data, object_type, relation):
+    """Require an exact published directory mapping, never a guessed physical name."""
+    types = data.get("object_types")
+    if not isinstance(types, list) or not all(isinstance(item, dict) for item in types):
+        return "invalid_object_mapping", None
+    matches = [item for item in types if item.get("object_type") == object_type]
+    if len(matches) != 1:
+        return "no_unique_object_type", None
+    item = matches[0]
+    if item.get("queryable") is not True:
+        return "object_type_unavailable", None
+    exploration = item.get("exploration")
+    table = exploration.get("table") if isinstance(exploration, dict) else None
+    fields = item.get("identity_fields")
+    if (
+        not isinstance(table, str)
+        or not table.strip()
+        or "." not in table
+        or not isinstance(fields, list)
+        or not 1 <= len(fields) <= 8
+        or not all(isinstance(f, str) and f.strip() for f in fields)
+        or len(fields) != len(set(fields))
+    ):
+        return "invalid_object_mapping", None
+    if relation is not None:
+        edges = item.get("direct_relations")
+        if not isinstance(edges, list) or not all(
+            isinstance(edge, dict) for edge in edges
+        ):
+            return "invalid_object_mapping", None
+        selected = [edge for edge in edges if edge.get("relation") == relation]
+        if len(selected) != 1:
+            return "no_unique_relation", None
+        edge = selected[0]
+        field = edge.get("source_field")
+        targets = edge.get("target_object_types")
+        if (
+            not isinstance(targets, list)
+            or not targets
+            or not all(isinstance(t, str) and t.strip() for t in targets)
+            or len(set(targets)) != len(targets)
+            or any(
+                [
+                    t.get("queryable") is True
+                    for t in types
+                    if t.get("object_type") == target
+                ]
+                != [True]
+                for target in targets
+            )
+            or edge.get("schema_status") != "schema_ready"
+            or edge.get("source_field_present") is not True
+            or edge.get("unavailable_target_types") != []
+            or not isinstance(field, str)
+            or not field.strip()
+        ):
+            return "relation_schema_unavailable", None
+        fields = [*fields, field]
+    return "ok", (table, fields)
+
+
 async def discover(
     client,
     baseline,
@@ -73,8 +134,26 @@ async def discover(
     verify_synthetic=False,
     reference=None,
     from_pair=False,
+    object_type=None,
+    relation=None,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
+    if relation is not None and object_type is None:
+        raise ValueError("A relation requires an object type")
+    if object_type is not None and (
+        not from_pair
+        or query
+        or metadata_terms
+        or required_columns
+        or any(
+            not isinstance(x, str) or not x.strip() or len(x) > 128
+            for x in (object_type, relation)
+            if x is not None
+        )
+    ):
+        raise ValueError(
+            "Object mapping requires a pair and replaces table search criteria"
+        )
     if from_pair and (service_sha256 is not None or verify_synthetic):
         raise ValueError("Pair discovery cannot override a service or execute queries")
     if reference is not None and not verify_synthetic:
@@ -117,7 +196,12 @@ async def discover(
     if (
         driver not in ("sqlite", "dameng")
         or not isinstance(query, str)
-        or (not query.strip() and not required_columns and not metadata_terms)
+        or (
+            not query.strip()
+            and not required_columns
+            and not metadata_terms
+            and object_type is None
+        )
         or (
             metadata_terms is not None
             and (
@@ -190,6 +274,8 @@ async def discover(
     if required_columns:
         search_args["required_columns"] = required_columns
     arguments = [set(search_args), fields]
+    if object_type is not None and driver == "sqlite":
+        arguments[0].add("expected_source_revision")
     if preflight:
         arguments.append({"request"} | (fields - {"table"}))
     if verify_synthetic:
@@ -223,17 +309,21 @@ async def discover(
 
     pin = EvidenceRevision() if driver == "sqlite" else None
 
-    async def read(key, **args):
+    async def read(key, *, directory_read=False, **args):
+        if directory_read:
+            _, origin_source, origin_service, constraints = directory
+        else:
+            origin_source, origin_service, constraints = source, service, guards
         if pin:
             args.update(pin.guard())
-        response = await client.call(key, dict(args, **guards), catalog)
+        response = await client.call(key, dict(args, **constraints), catalog)
         packet = response["structuredContent"]
         origin = packet["provenance"]
         if any(
             origin.get(k) != v
             for k, v in dict(
-                source_instance=source,
-                service_instance=service,
+                source_instance=origin_source,
+                service_instance=origin_service,
                 data_environment=expected,
                 driver=driver,
             ).items()
@@ -259,6 +349,15 @@ async def discover(
                 return "source_revision_invalid", None
         return "ok", data
 
+    if object_type is not None:
+        status, data = await read(directory[0][1], directory_read=True)
+        if data is None:
+            return status, None
+        status, mapping = object_mapping(data, object_type, relation)
+        if mapping is None:
+            return status, None
+        query, required_columns = mapping
+        search_args["query"] = query
     status, page = await read(search, **search_args)
     if page is None:
         return status, None
@@ -273,6 +372,10 @@ async def discover(
         or len(tables) > (5 if requirements else 1)
     ):
         return "candidate_set_incomplete" if requirements else "table_not_unique", None
+    if object_type is not None and (
+        len(tables) != 1 or tables[0].get("table_ref") != query
+    ):
+        return "object_table_mismatch", None
     candidates = []
     seen = set()
     for table in tables:
@@ -377,6 +480,12 @@ async def discover(
         )
     if from_pair:
         binding["directory_service_sha256"] = fingerprint(directory[2])
+    if object_type is not None:
+        binding["object_type_sha256"] = fingerprint(object_type)
+        binding["mapping_fields_sha256"] = fingerprint(required_columns)
+        if relation is not None:
+            binding["relation_sha256"] = fingerprint(relation)
+            binding["relationship_verified"] = False
     return "ok", dict(chosen, evidence_binding=binding)
 
 
@@ -520,6 +629,12 @@ def receipt(status, schema, *, preflight=False, verify_synthetic=False):
         "table_not_unique": "Specify a narrower table reference or an additional field requirement.",
         "field_not_unique": "Use a more specific numeric or time column name fragment.",
         "field_type_unavailable": "Obtain the declared field type before choosing a table.",
+        "no_unique_object_type": "Select an exact object type from the current directory.",
+        "object_type_unavailable": "Review the authorized directory mapping and connection.",
+        "invalid_object_mapping": "Check the directory identity and schema declarations.",
+        "no_unique_relation": "Select an exact direct relation declared for this object type.",
+        "relation_schema_unavailable": "Check the source field and all declared target types before following the relation.",
+        "object_table_mismatch": "Recheck the mapped table in both authorized catalogs.",
         "no_matching_fields": "Check field spelling and declared types. Do not assume text is numeric or temporal.",
     }
     if status in guidance:
@@ -585,6 +700,13 @@ def main(*, allow_synthetic=True):
         help="Use the unique reviewed directory/query pair for metadata or preflight only",
     )
     parser.add_argument("--query", default="")
+    parser.add_argument(
+        "--object-type", help="Use the paired directory's exact object type mapping"
+    )
+    parser.add_argument(
+        "--relation",
+        help="Require a declared relation with all target schemas available",
+    )
     parser.add_argument(
         "--column",
         action="append",
@@ -653,6 +775,8 @@ def main(*, allow_synthetic=True):
                     verify_synthetic=args.verify_synthetic,
                     reference=reference,
                     from_pair=args.from_pair,
+                    object_type=args.object_type,
+                    relation=args.relation,
                 )
             ),
             preflight=args.preflight is not None,

@@ -125,6 +125,18 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 此模式允许下文的字段检索、关键词搜索和聚合预检，不调用业务查询执行，也不能与 `--service-sha256`、`--verify-synthetic` 或 `--reference` 合用。成功的结构和预检回执在 `evidence_binding` 中保留来源回执内容指纹、来源和查询服务指纹、环境及驱动。配对模式另含目录服务指纹。SQLite 的 `revision_sha256` 绑定查询服务本次目录与结构读取的版本，不证明目录服务读取过同版业务记录。达梦的 `source_revision_bound` 为 `false`。失败时丢弃部分证据，不输出绑定结果。
 
+#### 按对象类型核对关系字段
+
+从当前目录服务的 `object-types/1` 响应选择 `object_type`，可选同一类型的 `direct_relations[].relation`。使用现场返回的精确标识，不推断物理表名。下例在已核准的双服务回执上检查一条关系。
+
+```sh
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --object-type "$OBJECT_TYPE" --relation "$RELATION"
+```
+
+只核对身份字段时省略 `--relation`。对象映射替代 `--query`、`--column` 和 `--term`。工具从目录服务读取映射，向同来源的查询服务搜索完整表名并检查 `identity_fields` 和指定关系的 `source_field`。表名不一致或搜索结果不唯一时停止。SQLite 将目录映射返回的版本约束带到查询服务，达梦仅复核双方声明与当前可见结构。
+
+`schema_ready` 表示目录中的源字段和所有候选目标类型结构齐备。现场工具还复核查询服务的源表字段。成功回执只保留对象类型、字段及可选关系的指纹。工具未查具体记录，不能证明目标唯一、关系成立、历史归属或电气连通。旧版目录缺少结构声明时请先更新目录服务。
+
 #### 只查现场表结构
 
 从本次来源回执中选取经核准的查询服务，分别将该行的 `source_sha256` 和 `service_sha256` 设为 `SOURCE` 和 `SERVICE`。用现场任务提供的表名片段或完整限定名设置 `TERM`，不沿用本地对象清单。

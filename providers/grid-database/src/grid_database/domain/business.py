@@ -1,4 +1,6 @@
 """Source-evidenced business identities and direct relationships shared by database drivers."""
+from dataclasses import dataclass
+
 from data_gateway.source_errors import SourceError
 
 # Explicit source mappings, never inferred from names or identifier prefixes.
@@ -28,6 +30,13 @@ SERVICES = [('objects', '电网对象与关系'), ('network_model', '区域电�
             ('forecasts', '预测与计划'), ('events', '运行事件与状态')]
 
 
+@dataclass(frozen=True)
+class _Mapping:
+    table: str
+    reason: str | None
+    columns: set[str] | None = None
+
+
 class BusinessObjects:
     def __init__(self, backend, schema='SG_DATACENTER'):
         self.backend, self.schema = backend, schema
@@ -40,21 +49,54 @@ class BusinessObjects:
     def _table(self, kind):
         return self.schema + '.' + self._definition(kind)[1]
 
-    def _availability(self, kind):
-        table = next((t for t in self.backend._catalog() if t.key.casefold() == self._table(kind).casefold()), None)
-        if table is None:
-            return False, 'source_table_not_discovered'
+    def _mapping(self, kind, catalog):
+        key = self._table(kind).casefold()
+        matches = [table for table in catalog if table.key.casefold() == key]
+        if not matches:
+            return _Mapping(self._table(kind), 'source_table_not_discovered')
+        if len(matches) != 1:
+            return _Mapping(self._table(kind), 'source_table_ambiguous')
+        table = matches[0]
         if not table.available:
-            return False, 'source_not_connected'
+            return _Mapping(table.key, 'source_not_connected')
         columns = {c['name'] for c in self.backend.describe_table(table.key)['columns']}
         if not {'ID', 'NAME'}.issubset(columns):
-            return False, 'object_schema_not_supported'
-        return True, None
+            return _Mapping(table.key, 'object_schema_not_supported', columns)
+        return _Mapping(table.key, None, columns)
+
+    def _availability(self, kind):
+        reason = self._mapping(kind, self.backend._catalog()).reason
+        return reason is None, reason
+
+    @staticmethod
+    def _relation_schema(kind, relation, mappings):
+        name, field, targets = relation
+        columns = mappings[kind].columns
+        present = field in columns if columns is not None else None
+        unavailable = [{'object_type': target, 'reason': mappings[target].reason}
+                       for target in targets if mappings[target].reason is not None]
+        if mappings[kind].reason:
+            status = 'source_unavailable'
+        elif not present:
+            status = 'relation_field_missing'
+        elif len(unavailable) == len(targets):
+            status = 'targets_unavailable'
+        elif unavailable:
+            status = 'targets_incomplete'
+        else:
+            status = 'schema_ready'
+        return {'relation': name, 'source_field': field, 'target_object_types': list(targets),
+                'schema_status': status, 'source_field_present': present,
+                'unavailable_target_types': unavailable, 'relationship_verified': False}
 
     def discover(self):
+        # Check each mapping once. A readable identity need not have usable links.
+        catalog = self.backend._catalog()
+        mappings = {kind: self._mapping(kind, catalog) for kind in OBJECTS}
         types = []
         for kind, (label, _, relations) in OBJECTS.items():
-            available, reason = self._availability(kind)
+            reason = mappings[kind].reason
+            available = reason is None
             relationship_edges = []
             if kind == 'substation':
                 relationship_edges = [
@@ -64,10 +106,10 @@ class BusinessObjects:
                      'target_field': 'CODE', 'semantics': 'administrative_region'},
                 ]
             types.append({'relationship_edges': relationship_edges, 'object_type': kind, 'label': label, 'queryable': available,
-                          'reason': reason, 'direct_relation_types': [r[0] for r in relations],
-                          'direct_relations': [{'relation':r[0], 'source_field':r[1], 'target_object_types':list(r[2])} for r in relations],
+                          'identity_fields': ['ID', 'NAME'], 'reason': reason, 'direct_relation_types': [r[0] for r in relations],
+                          'direct_relations': [self._relation_schema(kind, r, mappings) for r in relations],
                           'find_tool': 'find_business_objects', 'detail_tool': 'get_business_object',
-                          'exploration': {'tool':'describe_data_table','table':self._table(kind)}})
+                          'exploration': {'tool':'describe_data_table','table':mappings[kind].table}})
         return {'services': [{'id': key, 'name': label,
                              'implementation': 'partial' if key in {'objects', 'operation', 'network_model', 'resources', 'corridors', 'weather', 'events', 'forecasts'} else 'planned',
                              'scope': ('Exact identity/name lookup, explicit relations, province/subgrid references and regional equipment inventories' if key == 'objects' else
