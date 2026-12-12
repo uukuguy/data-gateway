@@ -67,7 +67,7 @@ receipt_dir=$(mktemp -d)
 
 ### 业务读取前的环境核对
 
-两个独立服务共 14 个业务工具支持顶层 `expected_data_environment`。两个无参来源说明入口保留。隔离[跨服务回执](agent-benchmark-20261213/capstone-cross-service-revision.json)覆盖目录、预检和执行三次生产环境要求被合成来源拒绝，随后指定合成环境完成双服务核对。本机对两个服务的 `search_data_catalog` 均传 `live_production`，两次都返回 `data_environment_mismatch`，`executed` 和 `source_accessed` 均为假。指定 `historical_copy` 后原有单对象回执一致。仅在调用方传入要求时生效。
+两个独立服务共 14 个业务工具支持顶层 `expected_data_environment`、`expected_source_sha256` 和 `expected_service_sha256`。合成场景分别在目录查找、查询预检和执行中替换来源或服务指纹，六次均在源访问前停止。两个无参来源说明入口保留。隔离[跨服务回执](agent-benchmark-20261213/capstone-cross-service-revision.json)覆盖目录、预检和执行三次生产环境要求被合成来源拒绝，随后指定合成环境完成双服务核对。本机对两个服务的 `search_data_catalog` 均传 `live_production`，两次都返回 `data_environment_mismatch`，`executed` 和 `source_accessed` 均为假。指定 `historical_copy` 后原有单对象回执一致。仅在调用方传入要求时生效。
 
 ### 不依赖固定名称的查询路径验证
 

@@ -1,6 +1,7 @@
 """Result, request budget and metadata lifecycle shared only inside this service."""
 from datetime import datetime, timezone
 from functools import wraps
+from hashlib import sha256
 import json
 import logging
 import threading
@@ -14,6 +15,14 @@ from .execution_budget import request_budget, checkpoint
 
 ExpectedEnvironment = Annotated[KnownEnvironment | None, Field(
     description='Require this declared source environment before reading. A mismatch or undeclared environment stops the call. Omit for unconstrained reads.'
+)]
+
+
+ExpectedSource = Annotated[str | None, Field(
+    description='Require source_sha256 from the reviewed source receipt before access. SHA-256 of the ASCII-escaped JSON string for source_instance, lowercase hex.'
+)]
+ExpectedService = Annotated[str | None, Field(
+    description='Require service_sha256 from the reviewed source receipt before access. SHA-256 of the ASCII-escaped JSON string for service_instance, lowercase hex.'
 )]
 
 
@@ -47,6 +56,11 @@ def operation(function):
                 reason = 'data_environment_unknown' if actual == 'unknown' else 'data_environment_mismatch'
                 raise SourceError(reason, 'Required data environment unavailable; rediscover a matching source',
                                   executed=False, source_accessed=False, actual=actual)
+            for field, value in (('source', self.backend.source_id), ('service', self.settings.instance_id)):
+                required = kwargs.pop('expected_' + field + '_sha256', None)
+                if required is not None and required != sha256(json.dumps(value).encode()).hexdigest():
+                    raise SourceError(field + '_instance_mismatch', 'Required identity changed. Review the source before retrying.',
+                                      executed=False, source_accessed=False)
             acquired = self.lock.acquire(timeout=self.settings.request_timeout_seconds)
             if not acquired:
                 raise SourceError('service_busy', 'Request queue budget exhausted; retry later', executed=False)

@@ -1,4 +1,4 @@
-from .common import BaseService, ExpectedEnvironment, Result, operation
+from .common import BaseService, ExpectedEnvironment, ExpectedService, ExpectedSource, Result, operation
 from .business import BusinessObjects
 from .semantic_catalog import SemanticCatalog
 from .region_members import RegionMembers
@@ -20,42 +20,50 @@ class CatalogService(BaseService):
         self.semantic=SemanticCatalog(self.backend,published_tools=self.tools)
 
     @operation
-    def discover_business_objects(self, *, expected_data_environment: ExpectedEnvironment=None) -> Result:
+    def discover_business_objects(self, *, expected_data_environment: ExpectedEnvironment=None,
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """Discover mapped object types and available directory tables. Not measurement or model readiness."""
         return self.objects.discover()
 
     @operation
-    def find_business_objects(self, object_type: str, name: str | None=None, object_id: str | None=None, query: str='', limit: int=20, offset: int=0, *, expected_data_environment: ExpectedEnvironment=None) -> Result:
+    def find_business_objects(self, object_type: str, name: str | None=None, object_id: str | None=None, query: str='', limit: int=20, offset: int=0, *, expected_data_environment: ExpectedEnvironment=None,
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """Find objects by exact name/ID or literal keyword candidates. Page with next_offset. Never auto-select an ambiguous name."""
         return self.objects.find(object_type,name,object_id,limit,offset,query)
 
     @operation
-    def get_business_object(self, object_ref: dict, *, expected_data_environment: ExpectedEnvironment=None) -> Result:
+    def get_business_object(self, object_ref: dict, *, expected_data_environment: ExpectedEnvironment=None,
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """Read directory-only fields and declared direct relations for {source_instance,object_type,object_id}. No arbitrary row or measurement access."""
         return self.objects.get(object_ref)
 
     @operation
-    def find_related_objects(self, object_ref: dict, source_type: str, relation: str, limit: int=20, offset: int=0, *, expected_data_environment: ExpectedEnvironment=None) -> Result:
+    def find_related_objects(self, object_ref: dict, source_type: str, relation: str, limit: int=20, offset: int=0, *, expected_data_environment: ExpectedEnvironment=None,
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """Find objects pointing to object_ref using a declared relation from discover_business_objects. Source links are not verified electrical topology."""
         return self.objects.reverse(object_ref,source_type,relation,limit,offset)
 
     @operation
-    def discover_region_scopes(self, *, expected_data_environment: ExpectedEnvironment=None) -> Result:
+    def discover_region_scopes(self, *, expected_data_environment: ExpectedEnvironment=None,
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """List declared region scopes/aliases and statistical-basis caveats. No implicit nationwide alias."""
         return discover_region_scopes()
 
     @operation
-    def resolve_region_scope(self, scope: str, *, expected_data_environment: ExpectedEnvironment=None) -> Result:
+    def resolve_region_scope(self, scope: str, *, expected_data_environment: ExpectedEnvironment=None,
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """Resolve an explicit approved scope name or ID; does not verify source membership or current coverage."""
         return resolve_region_scope(scope)
 
     @operation
-    def get_region_members(self, scope: str | dict, limit: int=50, offset: int=0, expected_scope_ref: str | None=None, *, expected_data_environment: ExpectedEnvironment=None) -> Result:
+    def get_region_members(self, scope: str | dict, limit: int=50, offset: int=0, expected_scope_ref: str | None=None, *, expected_data_environment: ExpectedEnvironment=None,
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """Read current grid hierarchy members of a declared region or grid object_ref. <=500 rows/page. Pass expected_scope_ref from page one to reject changed membership, service instance or data environment. Restart from page one on change. No historical/electrical/measurement completeness claim."""
         return self.regions.query(scope,limit,offset,expected_scope_ref)
 
     @operation
-    def list_object_metrics(self, object_ref: dict, measurement_id: str | None=None, query: str='', limit: int=50, offset: int=0, *, expected_data_environment: ExpectedEnvironment=None) -> Result:
+    def list_object_metrics(self, object_ref: dict, measurement_id: str | None=None, query: str='', limit: int=50, offset: int=0, *, expected_data_environment: ExpectedEnvironment=None,
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """List source metric definitions and units for an exact object. Source codes are retained; existence does not imply bus window availability, scale or additivity."""
         detail=self.objects.get(object_ref)
         if detail['object'] is None:raise SourceError('object_not_found','Object must resolve before metric discovery')
@@ -97,12 +105,14 @@ class CatalogService(BaseService):
             'stable_ordering':page['stable_ordering'],'limitations':['Definitions are not proof of bus coverage; verify the source method and identity mapping','No implicit scaling, conversion or additivity']}
 
     @operation
-    def search_data_catalog(self, query: str='', limit: int=20, offset: int=0, readable_only: bool=False, refresh: bool=False, *, expected_data_environment: ExpectedEnvironment=None) -> Result:
+    def search_data_catalog(self, query: str='', limit: int=20, offset: int=0, readable_only: bool=False, refresh: bool=False, *, expected_data_environment: ExpectedEnvironment=None,
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """Search authorized physical/declared tables and business field metadata. This service exposes structures, not table records. Query permission is separately configured in query MCP."""
         if refresh:self.backend._catalog(refresh=True)
         return self.semantic.search(query,limit,offset,readable_only)
 
     @operation
-    def describe_data_table(self, table: str, *, expected_data_environment: ExpectedEnvironment=None) -> Result:
+    def describe_data_table(self, table: str, *, expected_data_environment: ExpectedEnvironment=None,
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """Describe authorized columns, indexes and declared business links. Metadata is not evidence of measurement availability or permission in another service."""
         return self.semantic.describe(table)

@@ -35,6 +35,32 @@ class QueryTests(unittest.TestCase):
             opened.assert_not_called()
             observed.assert_not_called()
 
+    def test_identity_guard_precedes_driver_and_metadata_access(self):
+        from unittest.mock import patch
+        from hashlib import sha256
+        service = type(self.service)({**self.service.settings.model_dump(), 'data_environment':'synthetic'})
+        description = service.describe_service()['data']
+        guards = {'expected_data_environment': 'synthetic'}
+        for field in ('source', 'service'):
+            value = description[field + '_instance']
+            guards['expected_' + field + '_sha256'] = sha256(json.dumps(value).encode()).hexdigest()
+        driver = service.backend.driver
+        with patch.object(driver, 'session') as opened, patch.object(driver, 'cache_identity') as observed:
+            for name in service.tools:
+                if name == 'describe_service':
+                    continue
+                for field in ('source', 'service'):
+                    with self.subTest(tool=name, field=field):
+                        args = {**guards, 'expected_' + field + '_sha256': '0' * 64}
+                        result = getattr(service, name)(**args)
+                        self.assertEqual(result['data'], {})
+                        self.assertEqual(result['error']['reason'], field + '_instance_mismatch')
+                        self.assertIs(result['error']['scope']['executed'], False)
+                        self.assertIs(result['error']['scope']['source_accessed'], False)
+            opened.assert_not_called()
+            observed.assert_not_called()
+        self.assertEqual(service.search_data_catalog(**guards)['status'], 'ok')
+
     def test_environment_guard_matching_and_mismatched_copy(self):
         service = type(self.service)({**self.service.settings.model_dump(), 'data_environment':'historical_copy'})
         result = service.search_data_catalog(expected_data_environment='live_production')

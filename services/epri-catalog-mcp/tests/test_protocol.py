@@ -32,6 +32,9 @@ class ProtocolTests(unittest.TestCase):
                     companions = tool.meta.get('data-gateway/companion-tools', [])
                     self.assertTrue(set(companions) <= published - {tool.name})
                     props = tool.inputSchema['properties']
+                    for field in ('expected_source_sha256', 'expected_service_sha256'):
+                        self.assertEqual(field in props, tool.name != 'describe_service')
+                        self.assertNotIn(field, tool.inputSchema.get('required', []))
                     if tool.name == 'describe_service':
                         self.assertNotIn('expected_data_environment', props)
                     else:

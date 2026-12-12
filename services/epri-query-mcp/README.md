@@ -6,6 +6,10 @@
 
 有明确环境要求时，在每次业务调用的顶层传 `expected_data_environment`，包括预检、执行及续页。先检查当前工具的输入契约，缺少该字段时不要假设服务支持执行前校验。两个独立 MCP 在访问数据源前按本服务配置精确匹配。未声明返回 `data_environment_unknown`，不匹配返回 `data_environment_mismatch`，两者均不返回业务数据。此时重新发现可用来源，不得去掉约束重试。省略或传 `null` 保留原有调用方式。`describe_service` 无需参数。该校验只核对配置声明，不证明数据时效和实际覆盖。
 
+若需固定来源，在每次业务请求顶层同时传入 `expected_source_sha256`、`expected_service_sha256` 和环境要求。使用已核对的对应提供方回执中的 `source_sha256` 与 `service_sha256`。两者分别对 `source_instance` 和 `service_instance` 按 Python 的 `hashlib.sha256(json.dumps(value, ensure_ascii=True).encode("utf-8")).hexdigest()` 计算，字符串引号参与计算。跨服务时分别核对服务身份，即便来源相同也不要沿用另一个服务的指纹。
+
+服务在访问数据源前核对传入的各项约束。收到 `source_instance_mismatch` 或 `service_instance_mismatch` 时停止并核对原基准，勿去掉约束重试。未传的字段不参与核对。身份取自服务配置，若更换了实际数据库却复用相同标识，身份检查无法识别。仍须核对数据版本和覆盖范围。
+
 ## 安装与启动
 
 ```sh

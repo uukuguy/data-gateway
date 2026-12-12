@@ -35,7 +35,7 @@ from data_gateway.toolset_runtime import record_business_status
                 },
                 code,
             )
-            for code in ("data_environment_unknown", "data_environment_mismatch")
+            for code in ("data_environment_unknown", "data_environment_mismatch", "source_instance_mismatch", "service_instance_mismatch")
         ],
         ({"status": "error", "error": {"reason": "data_environment_other"}}, None),
         ({"status": "error", "error": {"reason": "secret"}}, None),

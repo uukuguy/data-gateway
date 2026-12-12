@@ -5,6 +5,7 @@ from contextlib import closing
 import json
 import sqlite3
 
+from scripts.check_capstone_catalog import fingerprint
 from scripts.check_capstone_native_grants import EXECUTE, PREPARE, run
 from scripts.check_capstone_services import check_origin
 from scripts.capstone_sqlite_evidence import EvidenceRevision, watch_sqlite
@@ -44,12 +45,35 @@ async def verify(client, path):
         assert packet["error"]["scope"]["source_accessed"] is False
         assert packet["provenance"]["data_environment"] == "synthetic"
 
+        for field in ("service", "source"):
+            guard = {"expected_" + field + "_sha256": fingerprint("replacement")}
+            reply = await client.call(
+                keys[name],
+                dict(args, expected_data_environment="synthetic", **guard),
+                catalog,
+            )
+            packet = reply["structuredContent"]
+            assert not reply.get("isError") and packet["status"] == "error"
+            assert packet["data"] == {}
+            assert packet["error"]["reason"] == field + "_instance_mismatch"
+            assert packet["error"]["scope"]["executed"] is False
+            assert packet["error"]["scope"]["source_accessed"] is False
+
     async def call(pin, name, **arguments):
         nonlocal executions
         if name == EXECUTE:
             executions += 1
         reply = await client.call(
-            keys[name], dict(arguments, expected_data_environment="synthetic"), catalog
+            keys[name],
+            dict(
+                arguments,
+                expected_data_environment="synthetic",
+                expected_source_sha256=fingerprint("synthetic"),
+                expected_service_sha256=fingerprint(
+                    "fixture-catalog" if name == FIND else "fixture-query"
+                ),
+            ),
+            catalog,
         )
         assert not reply.get("isError")
         packet = reply["structuredContent"]
@@ -142,6 +166,7 @@ async def verify(client, path):
         scope="isolated_synthetic_sqlite_wal",
         model_called=False,
         environment_rejections_before_access=3,
+        identity_rejections_before_access=6,
         distinct_service_instances=2,
         matching_directory_queries=executions,
         independent_read_verified=True,

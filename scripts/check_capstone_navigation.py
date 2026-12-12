@@ -16,6 +16,7 @@ from data_gateway.server import create_server
 from data_gateway.service import Gateway
 from data_gateway.toolset_import import discover, draft
 from scripts.check_capstone_months import serve
+from scripts.check_capstone_catalog import fingerprint
 from scripts.check_capstone_sources import description_keys, identity
 
 
@@ -80,7 +81,16 @@ async def query_route(client, catalog):
         ):
             return "unsafe_tool", None
         props = set(tool["inputSchema"]["properties"])
-        if props != (fields | {"expected_data_environment"} if fields else set()):
+        if props != (
+            fields
+            | {
+                "expected_data_environment",
+                "expected_source_sha256",
+                "expected_service_sha256",
+            }
+            if fields
+            else set()
+        ):
             return "unsupported_contract", None
     return "ok", route
 
@@ -99,7 +109,14 @@ async def count_keys(client, expected):
     async def call(key, **args):
         nonlocal revision
         result = await client.call(
-            key, dict(args, expected_data_environment=expected), catalog
+            key,
+            dict(
+                args,
+                expected_data_environment=expected,
+                expected_source_sha256=fingerprint(source),
+                expected_service_sha256=fingerprint(service),
+            ),
+            catalog,
         )
         packet = result["structuredContent"]
         assert not result.get("isError") and packet["status"] == "ok"
