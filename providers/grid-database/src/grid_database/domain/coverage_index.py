@@ -11,9 +11,17 @@ def fingerprint(value):
 
 
 def source_revision(gateway):
-    return fingerprint({'source':gateway.database.source_id,'data':gateway.database.driver.cache_identity(),
-        'metadata':gateway.metadata_database.driver.cache_identity() if gateway.metadata_database else None,
-        'mappings':[m.model_dump(mode='json') for m in gateway.catalog.settings.database_series]})
+    """Scope metric references, daily reports and indexed evidence to the same inputs."""
+    def identity(backend):
+        if backend is None:
+            return None
+        return {'source': backend.source_id, 'snapshot': backend.snapshot_id,
+                'driver': backend.driver.cache_identity(), 'binding': backend.binding,
+                'origin': backend.origin}
+
+    return fingerprint({'data': identity(gateway.database),
+                        'metadata': identity(gateway.metadata_database),
+                        'mappings': [m.model_dump(mode='json') for m in gateway.catalog.settings.database_series]})
 
 
 class CoverageIndex:

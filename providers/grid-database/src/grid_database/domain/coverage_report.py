@@ -6,6 +6,7 @@ import time
 import sqlite3
 from zoneinfo import ZoneInfo
 from data_gateway.contracts import validate_window, result, gap
+from grid_database.domain.coverage_index import CoverageIndex, source_revision
 
 
 class CoverageReport:
@@ -28,12 +29,10 @@ class CoverageReport:
         if len(windows)*len(queries)>64:
             raise ValueError('At most 64 metric-day windows; split the request')
         gateway=self.gateway;cache=gateway.cache;items=[];deadline=time.monotonic()+60
-        revision={'data':gateway.database.driver.cache_identity(),
-                  'metadata':gateway.metadata_database.driver.cache_identity() if gateway.metadata_database else None,
-                  'source':gateway.database.source_id}
+        revision = source_revision(gateway)
         for index,q in enumerate(queries):
             for left,right in windows:
-                identity={'format':'daily-coverage-v1',**revision,**q,'start':left,'end':right}
+                identity={'format':'daily-coverage-v2','revision':revision,**q,'start':left,'end':right}
                 key=hashlib.sha256(json.dumps(identity,sort_keys=True,default=str).encode()).hexdigest()
                 hit=False;age=None;cached=None
                 if cache_mode=='use':
@@ -51,10 +50,9 @@ class CoverageReport:
                         with cache.lock:cache._store(key,response,300,1000,50_000_000)
                 indexed=False
                 if cache.path is not None and response['status'] in {'ok','partial'} and not hit:
-                    from grid_database.domain.coverage_index import CoverageIndex, source_revision
                     try:
                         indexed=CoverageIndex(cache.path.with_name(cache.path.stem+'.coverage.sqlite')).put(
-                            source_revision(gateway),q['metric_ref'],left,right,response)
+                            revision,q['metric_ref'],left,right,response)
                     except (OSError, sqlite3.Error):
                         indexed=False
                 items.append({'index_written':indexed,'query_index':index,'metric_ref':q['metric_ref'],'start_time':left,'end_time':right,

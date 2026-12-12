@@ -10,7 +10,8 @@ class CoverageReportTests(unittest.TestCase):
             self.calls+=1
             if kwargs['metric_ref']=={'bad':True}:raise ValueError('bad reference')
             return {'status':'ok','data':{'sources':[],'scan_complete':True},'gaps':[],'provenance':{}}
-        self.g=SimpleNamespace(database=SimpleNamespace(source_id='test',driver=SimpleNamespace(cache_identity=lambda:'v1')),
+        self.g=SimpleNamespace(catalog=SimpleNamespace(settings=SimpleNamespace(database_series=[])),
+            database=SimpleNamespace(source_id='test', snapshot_id='first', binding='sqlite', origin='source', driver=SimpleNamespace(cache_identity=lambda:'v1')),
             metadata_database=None,cache=ResultCache(),discover_metric_sources=sources)
     def test_daily_persistent_reuse_and_per_item_error(self):
         service=CoverageReport(self.g)
@@ -21,3 +22,12 @@ class CoverageReportTests(unittest.TestCase):
         self.assertTrue(all(x['cache_hit'] for x in b['items']));self.assertEqual(self.calls,4)
     def test_budget_rejects_large_report(self):
         with self.assertRaises(ValueError):CoverageReport(self.g).query([{'metric_ref':{}}]*10,'2025-01-01T00:00:00+08:00','2025-02-01T00:00:00+08:00')
+
+    def test_changed_snapshot_cannot_serve_old_daily_report(self):
+        service = CoverageReport(self.g)
+        args = ([{'metric_ref': {'id': 1}}], '2025-01-01T00:00:00+08:00', '2025-01-02T00:00:00+08:00')
+        service.query(*args)
+        self.assertTrue(service.query(*args)['items'][0]['cache_hit'])
+        self.g.database.snapshot_id = 'next'
+        self.assertFalse(service.query(*args)['items'][0]['cache_hit'])
+        self.assertEqual(self.calls, 2)

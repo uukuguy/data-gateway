@@ -72,3 +72,34 @@ class ProviderSeriesTests(unittest.TestCase):
         self.assertEqual(response['status'],'partial')
         self.assertEqual(calls[0]['object_id'],'SYN000')
         self.assertEqual(response['provenance']['provider']['provider_id'],'fake-team')
+
+    def test_statistics_reuse_is_scoped_to_snapshot_and_separate_from_raw(self):
+        def query(**options):
+            return self.gateway.query_database_series(**self.args, **options)
+
+        def statistics(names):
+            return query(statistics=names)['data'][0]['result']
+
+        backend = self.gateway.database
+        backend.snapshot_id = 'version-one'
+        raw = query()
+        first = statistics(['count'])
+        self.assertFalse(first['calculation']['cache_hit'])
+        self.assertEqual(raw['data']['data_ref'], first['provenance']['data_ref'])
+        with patch('data_gateway.database.series.read_series', side_effect=AssertionError('unexpected sample read')):
+            second = statistics(['mean', 'max'])
+        self.assertEqual(second['data']['mean'], 147.5)
+        self.assertEqual(second['provenance']['source_query_ids'], [first['provenance']['request_id']])
+        from data_gateway.database.series import read_series
+        with patch('data_gateway.database.series.read_series', wraps=read_series) as read:
+            self.assertEqual(query()['data'], raw['data'])
+            self.assertTrue(read.called)
+            read.reset_mock()
+            bypass = query(statistics=['count'], cache_mode='bypass')['data'][0]['result']
+            self.assertTrue(read.called)
+            self.assertFalse(bypass['calculation']['cache_hit'])
+        backend.snapshot_id = 'version-two'
+        changed = statistics(['count'])
+        self.assertFalse(changed['calculation']['cache_hit'])
+        self.assertNotEqual(changed['provenance']['data_ref'], raw['data']['data_ref'])
+        self.assertEqual(changed['provenance']['data_revision'], 'version-two')

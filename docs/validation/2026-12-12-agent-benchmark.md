@@ -275,3 +275,23 @@ PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m sc
 ```sh
 PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_metrics --audit
 ```
+
+### 数据库快照换版与同版统计复用
+
+使用相同 SQLite 文件、连接和映射，只改变配置的快照版本。修复前，第二版统计沿用了第一版的月缓存，旧指标引用仍能进入查询。现将数据与元数据快照纳入数据库序列标识及月缓存键，指标定义、每日覆盖报告、覆盖索引共用来源版本判断。合成回归分别替换数据和元数据快照，旧引用均在取数前返回 `metric_revision_changed`。升级前的引用需要重新发现。
+
+本机联调 `20261212-metric-snapshot` 使用 Capstone 772e0c65 适配器连续执行两轮固定脚本。每轮 11 次业务请求，均与网关日志逐项匹配。两条来源分别直读 5 个原始点，计算完整窗口统计，再对中间 3 个点求计数和均值。直接读取 SQLite 副本独立核算。
+
+| 检查项 | [首轮](agent-benchmark-20261212/capstone-reuse-cold.json) | [次轮](agent-benchmark-20261212/capstone-reuse-warm.json) |
+| --- | --- | --- |
+| 完整窗口统计命中 | 0/2 | 2/2 |
+| 子窗口统计命中 | 2/2 | 2/2 |
+| 子窗口补取区间 | 0 | 0 |
+| 每次完整窗口统计记录的读取步骤 | 8 | 7 |
+| 每次原始查询记录的读取步骤 | 8 | 8 |
+
+子窗口统计的采样请求标识均能追溯到同来源完整窗口的统计输入。命中后仍有字典等读取，读取步骤数仅描述该次运行。单元测试拦截底层 `read_series`，确认命中时不再读样本，原始和绕过缓存的请求仍直读。未调用模型或内网。复验无需清空缓存，已有有效样本时首轮也可能命中。
+
+```sh
+PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_metrics --reuse
+```

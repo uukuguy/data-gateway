@@ -85,7 +85,8 @@ def verify_statistics(result, values):
         )
 
 
-async def evaluate(*, audit=False):
+async def evaluate(*, audit=False, reuse=False):
+    audit = audit or reuse
     path = ROOT / "runtime/connections/local-integration.json"
     assert load(path)["url"] == "http://127.0.0.1:18001/mcp"
     original = binding()
@@ -160,6 +161,7 @@ async def evaluate(*, audit=False):
     assert {s["source_id"] for s in discovered["sources"]} == set(readings)
     await call("query_object_series", reject="ambiguous_data_source", **args)
     refs = set()
+    reuse_checks = []
     for source in discovered["sources"]:
         coverage = source["coverage"]
         assert coverage["complete"] and not coverage["cross_source_filling_performed"]
@@ -174,7 +176,7 @@ async def evaluate(*, audit=False):
             "query_object_series",
             source_id=key,
             statistics=["min", "max", "mean", "count"],
-            cache_mode="bypass",
+            cache_mode="use" if reuse else "bypass",
             **args,
         )
         (item,) = aggregate["data"]
@@ -190,6 +192,52 @@ async def evaluate(*, audit=False):
             )
             assert p["metadata_semantics_verified"] is True
         assert result["provenance"]["data_ref"] == raw["data"]["data_ref"]
+        if reuse:
+            # Ask for a different statistic set over an interior interval.
+            subset = await call(
+                "query_object_series",
+                source_id=key,
+                metric_ref=metric_ref,
+                start_time=(START + timedelta(minutes=1)).isoformat(),
+                end_time=(START + timedelta(minutes=4)).isoformat(),
+                statistics=["count", "mean"],
+                cache_mode="use",
+            )
+            (entry,) = subset["data"]
+            reused = entry["result"]
+            assert reused["status"] == "ok"
+            assert reused["data"]["count"] == 3
+            assert math.isclose(
+                reused["data"]["mean"], float(sum(values[1:4]) / 3), rel_tol=1e-12
+            )
+            calculation = reused["calculation"]
+            assert calculation["coverage"] == "complete"
+            assert (
+                calculation["cache_hit"]
+                and calculation["cache"]["fetched_intervals"] == 0
+            )
+            evidence = reused["provenance"]
+            original_stats = result["provenance"]
+            assert evidence["data_ref"] == raw["data"]["data_ref"]
+            assert evidence["source_id"] == key and evidence["served_from_cache"]
+            assert evidence["request_id"] != original_stats["request_id"]
+            origins = set(original_stats.get("source_query_ids", [])) | {
+                original_stats["request_id"]
+            }
+            assert (
+                evidence["source_query_ids"]
+                and set(evidence["source_query_ids"]) <= origins
+            )
+            assert raw["provenance"]["request_id"] not in evidence["source_query_ids"]
+            reuse_checks.append(
+                dict(
+                    first_window_hit=result["calculation"]["cache_hit"],
+                    subset_hit=True,
+                    subset_points=3,
+                    subset_fetched_intervals=0,
+                    original_statistics_request_verified=True,
+                )
+            )
     assert len(refs) == 2 and binding() == original
     report = dict(
         scope="local_sqlite_copy",
@@ -205,6 +253,8 @@ async def evaluate(*, audit=False):
         energy_conversion_performed=False,
         calls=calls,
     )
+    if reuse:
+        report["statistics_reuse"] = reuse_checks
     if audit:
         report["execution"] = execution.verify_file(
             ROOT / "runtime/integration/service/diagnostics/calls.jsonl"
@@ -222,9 +272,13 @@ if __name__ == "__main__":
         raise SystemExit("Enable assertions for acceptance")
     parser = argparse.ArgumentParser()
     parser.add_argument("--audit", action="store_true")
+    parser.add_argument(
+        "--reuse", action="store_true", help="Audit monthly statistics reuse"
+    )
+    options = parser.parse_args()
     print(
         json.dumps(
-            asyncio.run(evaluate(audit=parser.parse_args().audit)),
+            asyncio.run(evaluate(audit=options.audit, reuse=options.reuse)),
             ensure_ascii=False,
             indent=2,
         )

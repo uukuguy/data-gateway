@@ -115,3 +115,19 @@ class ObjectMetricTests(unittest.TestCase):
             c.execute("UPDATE SG_META_OBJECT SET NAME_ENG='OTHER'")
         from data_gateway.measurement import SourceError
         with self.assertRaises(SourceError):self.service.list({'source_instance':'fixture','object_type':'storage_unit','object_id':'e'})
+
+    def test_snapshot_change_invalidates_reference_and_coverage(self):
+        from copy import copy
+        from data_gateway.coverage_index import source_revision
+
+        self.gateway.database = copy(self.gateway.metadata_database)
+        for backend in (self.gateway.database, self.gateway.metadata_database):
+            with self.subTest(data=backend is self.gateway.database):
+                ref = self.service.list(self.ref, measurement_id='P')['metrics'][0]['query_options'][0]['metric_ref']
+                before = source_revision(self.gateway)
+                backend.snapshot_id = 'next'
+                with self.assertRaises(SourceError) as failure:
+                    self.service.query(ref, 'x', 'y')
+                self.assertEqual(failure.exception.reason, 'metric_revision_changed')
+                self.assertNotEqual(before, source_revision(self.gateway))
+        self.assertEqual(self.calls, [])

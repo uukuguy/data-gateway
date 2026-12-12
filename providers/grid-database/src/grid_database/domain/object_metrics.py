@@ -1,8 +1,7 @@
 """Business object → source metric definition → explicit shared series adapter."""
-import hashlib
-import json
 import re
 from grid_database.domain.business import BusinessObjects
+from grid_database.domain.coverage_index import source_revision
 from data_gateway.source_errors import SourceError
 
 
@@ -13,10 +12,7 @@ class ObjectMetrics:
         self.objects = BusinessObjects(self.metadata, schema) if self.metadata else None
 
     def _revision(self):
-        value = {'metadata_source': self.metadata.source_id, 'metadata': self.metadata.driver.cache_identity(),
-                 'data_source': self.gateway.database.source_id if self.gateway.database else None,
-                 'mappings': [m.model_dump(mode='json') for m in self.gateway.catalog.settings.database_series]}
-        return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+        return source_revision(self.gateway)
 
     def list(self, object_ref, limit=50, offset=0, measurement_id=None, query=''):
         if self.metadata is None:

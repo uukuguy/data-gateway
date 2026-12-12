@@ -50,6 +50,8 @@ def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end
                 'object': object_id, 'measurement': measurement_id, 'source_id': source_id,
                 'metadata_source': metadata.source_id if metadata else None,
                 'metadata_identity': metadata.driver.cache_identity() if metadata else None,
+                'data_snapshot': database.snapshot_id,
+                'metadata_snapshot': metadata.snapshot_id if metadata else None,
                 'driver_identity': database.driver.cache_identity(),
                 'binding': provenance['binding'], 'origin': provenance['origin']}
     ref = 'database.' + hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:24]
