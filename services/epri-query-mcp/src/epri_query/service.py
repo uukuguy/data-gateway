@@ -1,5 +1,6 @@
 from .common import BaseService, ExpectedEnvironment, ExpectedService, ExpectedSource, Result, operation
 from .database.exploration import Exploration
+from .errors import SourceError
 from .query_types import QueryRequest, query_dict
 
 class QueryService(BaseService):
@@ -33,4 +34,8 @@ class QueryService(BaseService):
     def execute_data_query(self, request: QueryRequest, expected_query_ref: str | None=None, *, expected_data_environment: ExpectedEnvironment=None,
             expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
         """Execute the same request as prepare_data_query; Pass expected_query_ref from preflight to reject a change in request, source, service instance or environment. Prepare again on change. Read-only, bound values, <=1000 rows/2 MB. truncated/whole_result_returned describe result completeness, not business completeness. No raw SQL or automatic cache. Timeout is terminal for this attempt: narrow indexed predicates/time window instead of retrying unchanged."""
+        if self.settings.require_query_ref and not (isinstance(expected_query_ref, str) and expected_query_ref.strip()):
+            raise SourceError('query_ref_required', 'Prepare this request and supply its query_ref.',
+                              path='/expected_query_ref', executed=False, source_accessed=False,
+                              next_action='prepare_again')
         return self.exploration.query(query_dict(request),expected_query_ref)

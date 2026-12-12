@@ -46,6 +46,33 @@ class RevisionTests(unittest.TestCase):
         self.assertEqual(before.st_mtime_ns, self.path.stat().st_mtime_ns)
         self.assertEqual(before.st_size, self.path.stat().st_size)
 
+    def test_optional_preflight_policy_is_discoverable_and_enforced_before_compilation(self):
+        config = self.service.settings.model_dump()
+        strict = QueryService({**config, "require_query_ref": True})
+        self.assertTrue(strict.describe_service()["data"]["require_query_ref"])
+        self.assertFalse(self.service.describe_service()["data"]["require_query_ref"])
+        self.assertEqual(self.service.execute_data_query(self.request)["status"], "ok")
+        with patch.object(strict.exploration, "query") as query, patch.object(
+            strict.backend.driver, "cache_identity"
+        ) as identity:
+            for kwargs in ({}, {"expected_query_ref": None}, {"expected_query_ref": "  "}):
+                result = strict.execute_data_query(self.request, **kwargs)
+                self.assertEqual(result["status"], "error")
+                self.assertEqual(result["data"], {})
+                self.assertEqual(result["error"]["reason"], "query_ref_required")
+                scope = result["error"]["scope"]
+                self.assertIs(scope["executed"], False)
+                self.assertIs(scope["source_accessed"], False)
+                self.assertEqual(scope["next_action"], "prepare_again")
+            query.assert_not_called()
+            identity.assert_not_called()
+        plan = strict.prepare_data_query(self.request)["data"]
+        self.assertEqual(strict.execute_data_query(self.request, plan["query_ref"])["status"], "ok")
+        self.update()
+        stale = strict.execute_data_query(self.request, plan["query_ref"])
+        self.assertEqual(stale["error"]["reason"], "invalid_request")
+        self.assertFalse(stale["error"]["scope"]["executed"])
+
     def test_wal_commit_invalidates_old_binding_before_read(self):
         self.update()
         result = self.service.execute_data_query(self.request, self.ref)

@@ -24,6 +24,10 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 
 ## 查询流程
 
+服务配置 `require_query_ref` 只接受布尔值，默认 `false`，可从 `describe_service` 查看当前值。启用后，`execute_data_query` 缺少 `expected_query_ref`、传入空值或空白字符串时返回 `query_ref_required`，在编译查询和访问数据源前停止。调用方应先预检，再传入同一请求及返回的引用。非空引用仍须匹配当前计划。关闭该配置时允许直接执行，传入的引用仍会校验。
+
+此设置用于防止调用方漏传引用。引用按请求和来源计算，不能证明调用方实际看过预检结果，不能替代授权、人工审批、预算检查或事务快照。
+
 1. `describe_service` 查看当前限制。
 2. `search_data_catalog` 发现获授权物理表，`describe_data_table` 取得准确字段和索引。
 3. `prepare_data_query` 预检，保留 `query_ref`。

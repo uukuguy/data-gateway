@@ -23,6 +23,7 @@ from scripts.check_capstone_sources import (
     check_sources,
     description_keys,
     identity,
+    preflight_policy_changed,
     select_target,
 )
 
@@ -50,6 +51,8 @@ async def count_keys(
         return "environment_mismatch", None
     if target and (fingerprint(service), fingerprint(source)) != target[1:]:
         return "target_identity_changed", None
+    if target and preflight_policy_changed(baseline, target[0], reply):
+        return "preflight_policy_changed", None
     constraints = reply["structuredContent"]["data"].get("read_constraints")
     if not constraints:
         return "read_constraints_unavailable", None
@@ -141,9 +144,27 @@ async def verify_reference(url, token, provider, source_digest):
         )
         assert not result.isError and result.structuredContent["status"] == "ok"
         assert len(result.structuredContent["data"]["tables"]) == 1
-        assert methods.count("tools/call") == 2 and "tools/list" not in methods
+        assert packet["data"]["require_query_ref"] is True
+        table = result.structuredContent["data"]["tables"][0]["table_ref"]
+        missing = await client.call(
+            path[-1],
+            dict(
+                request=dict(
+                    table=table, aggregates=[{"op": "count", "field": "*", "as": "n"}]
+                ),
+                **packet["data"]["read_constraints"],
+            ),
+        )
+        assert not missing.isError
+        rejected = missing.structuredContent
+        assert rejected["status"] == "error" and rejected["data"] == {}
+        assert rejected["error"]["reason"] == "query_ref_required"
+        assert rejected["error"]["scope"]["executed"] is False
+        assert rejected["error"]["scope"]["source_accessed"] is False
+        assert methods.count("tools/call") == 3 and "tools/list" not in methods
         assert methods.count("resources/read") == 8
         return dict(
+            missing_query_ref_stopped=True,
             exact_contracts=len(client.cache),
             resource_reads=methods.count("resources/read"),
             tools_list=methods.count("tools/list"),
@@ -200,6 +221,7 @@ async def run(root, patch):
                     source_id=source_id,
                     instance_id=token_hex(8),
                     data_environment="synthetic",
+                    require_query_ref=True,
                     schemas=["main"],
                     allowed_tables=["main." + table],
                 ),
@@ -329,6 +351,7 @@ async def run(root, patch):
             reference = await verify_reference(
                 endpoint + "/mcp", token, providers[0], targets[0][0]
             )
+            assert count == 3
     return dict(
         scope="synthetic_randomized_navigation",
         reference_client=reference,

@@ -124,7 +124,7 @@ class BaseService:
         return {'service':self.service_name, 'version':'0.1.2', 'tools':list(self.tools),
             'source_instance':self.backend.source_id, 'service_instance':self.settings.instance_id,
             'data_environment':self.settings.data_environment,
-            'read_constraints': constraints,
+            'read_constraints': constraints, 'require_query_ref': self.settings.require_query_ref,
             'environment_basis':'not_declared' if self.settings.data_environment == 'unknown' else 'service_configuration',
             'coverage_verified':False, 'freshness_verified':False,
             'read_only_api':True, 'raw_sql':False, 'max_rows':1000, 'max_response_bytes':2000000,

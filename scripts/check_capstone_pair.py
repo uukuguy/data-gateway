@@ -17,6 +17,7 @@ from scripts.check_capstone_sources import (
     catalog_mismatch,
     description_keys,
     identity,
+    preflight_policy_changed,
 )
 
 DIRECTORY_ROLES = ("object-types/1", "object-search/1")
@@ -75,6 +76,9 @@ async def resolve_pair(client, catalog, baseline, expected, source_sha256=None):
             service_digest,
         ):
             return "target_identity_changed", None
+        provider = catalog["tools"][route[0]]["progressive"]["provider_id"]
+        if preflight_policy_changed(baseline, provider, reply):
+            return "preflight_policy_changed", None
         constraints = reply["structuredContent"]["data"].get("read_constraints")
         if not constraints:
             return "read_constraints_unavailable", None

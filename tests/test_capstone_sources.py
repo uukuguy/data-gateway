@@ -262,3 +262,27 @@ def test_reviewed_target_requires_unique_match_and_unchanged_authorization():
         "access_view_mismatch",
         None,
     )
+
+
+@pytest.mark.parametrize("new", [False, None])
+def test_reviewed_preflight_policy_cannot_disappear_or_change(new):
+    client = Client()
+    data = client.responses["renamed-1"]["data"]
+    data["require_query_ref"] = True
+    baseline = accepted(client)
+    assert baseline["descriptions"][0]["require_query_ref"] is True
+    client.calls.clear()
+    if new is None:
+        del data["require_query_ref"]
+    else:
+        data["require_query_ref"] = new
+    result = asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert result["stop_reason"] == "preflight_policy_changed"
+    assert client.calls == ["renamed-1"]
+
+
+def test_invalid_preflight_policy_is_not_coerced():
+    client = Client()
+    client.responses["renamed-1"]["data"]["require_query_ref"] = "false"
+    with pytest.raises(ValueError, match="preflight policy"):
+        accepted(client)

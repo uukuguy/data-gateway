@@ -63,6 +63,8 @@ def identity(reply):
     basis = "not_declared" if label == "unknown" else "service_configuration"
     if data.get("environment_basis") != basis:
         raise ValueError("Unknown environment basis")
+    if "require_query_ref" in data and type(data["require_query_ref"]) is not bool:
+        raise ValueError("Invalid query preflight policy")
     if "read_constraints" in data:
         expected = None
         if label != "unknown":
@@ -103,11 +105,26 @@ def baseline_sources(baseline, expected):
     for row in baseline["descriptions"]:
         if not isinstance(row, dict) or row.get("data_environment") != expected:
             raise ValueError("Invalid baseline environment")
+        if "require_query_ref" in row and type(row["require_query_ref"]) is not bool:
+            raise ValueError("Invalid baseline preflight policy")
         provider = digest(row, "provider")
         if provider in sources:
             raise ValueError("Duplicate baseline provider")
         sources[provider] = (digest(row, "service"), digest(row, "source"))
     return sources
+
+
+def preflight_policy_changed(baseline, provider, reply):
+    """Older receipts do not pin this optional declaration."""
+    key = fingerprint(provider)
+    row = next(
+        item for item in baseline["descriptions"] if item["provider_sha256"] == key
+    )
+    return (
+        "require_query_ref" in row
+        and reply["structuredContent"]["data"].get("require_query_ref")
+        is not row["require_query_ref"]
+    )
 
 
 def catalog_mismatch(report, baseline):
@@ -174,13 +191,17 @@ async def check_sources(client, expected, baseline=None):
     sources = {}
     observations = []
     for provider, key in sorted(selected.items()):
-        source, service, label = identity(await client.call(key, {}, catalog))
+        reply = await client.call(key, {}, catalog)
+        source, service, label = identity(reply)
+        policy = reply["structuredContent"]["data"].get("require_query_ref")
         if pinned is not None:
             expected_service, expected_source = pinned[fingerprint(provider)]
             if fingerprint(service) != expected_service:
                 return stop("service_instance_mismatch")
             if fingerprint(source) != expected_source:
                 return stop("source_instance_mismatch")
+            if preflight_policy_changed(baseline, provider, reply):
+                return stop("preflight_policy_changed")
             if label != expected:
                 return stop(
                     "environment_unknown"
@@ -197,6 +218,7 @@ async def check_sources(client, expected, baseline=None):
                 service_sha256=fingerprint(service),
                 source_sha256=fingerprint(source),
                 data_environment=label,
+                **({"require_query_ref": policy} if policy is not None else {}),
             )
         )
     if selected and catalog_receipt(await client.prepare()) != report:

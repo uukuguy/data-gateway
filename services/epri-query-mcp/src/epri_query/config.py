@@ -15,6 +15,7 @@ class Settings(BaseModel):
     source_id: str = Field(min_length=1, max_length=128)
     instance_id: str = 'development'
     data_environment: DataEnvironment = 'unknown'
+    require_query_ref: bool = Field(default=False, strict=True)
     schemas: list[str] = Field(min_length=1)
     allowed_tables: list[str] = Field(min_length=1)
     catalog_schema: str = 'SG_DATACENTER'
