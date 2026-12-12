@@ -80,6 +80,7 @@
       }
     ],
     "same_outside_control_across_years": true,
+    "outside_calendar_year_bounds_verified": true,
     "topology_verified": false,
     "continuous_coverage_verified": false
   },

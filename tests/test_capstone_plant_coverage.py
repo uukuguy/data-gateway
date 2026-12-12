@@ -199,6 +199,7 @@ def test_annual_bounds_use_all_actual_times_and_keep_sources_separate():
     rows = [(key, stamp) for key in ("A", "B") for stamp in reversed(stamps)]
     timeline = annual_timeline(rows)
     year = dict(
+        year=2025,
         status="records_found",
         sources=[
             dict(
@@ -208,6 +209,12 @@ def test_annual_bounds_use_all_actual_times_and_keep_sources_separate():
                 last_record_time=stamps[2],
                 record_span_slots=6,
                 minimum_missing_record_slots=3,
+                calendar_year_bounds=dict(
+                    record_slots=8760,
+                    leading_missing_slots=0,
+                    trailing_missing_slots=8754,
+                    minimum_missing_slots=8757,
+                ),
             )
             for key in ("B", "A")
         ],
@@ -218,6 +225,12 @@ def test_annual_bounds_use_all_actual_times_and_keep_sources_separate():
     )
     with pytest.raises(AssertionError):
         annual_timeline(rows + rows[:1])
+    bounds = year["sources"][0]["calendar_year_bounds"]
+    for field in bounds:
+        bounds[field] += 1
+        with pytest.raises(AssertionError):
+            compare_annual(year, timeline)
+        bounds[field] -= 1
     year["sources"][0]["minimum_missing_record_slots"] = 0
     with pytest.raises(AssertionError):
         compare_annual(year, timeline)

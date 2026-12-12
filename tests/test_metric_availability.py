@@ -59,7 +59,12 @@ class AvailabilityTests(unittest.TestCase):
         self.assertEqual(data['record_interval_seconds'],3600)
         a,b,c = data['years'][0]['sources']
         self.assertEqual((a['record_span_slots'],a['minimum_missing_record_slots']),(3,1))
+        self.assertEqual(a['calendar_year_bounds'], {
+            'record_slots': 8760, 'leading_missing_slots': 0,
+            'trailing_missing_slots': 8757, 'minimum_missing_slots': 8758,
+        })
         for source in (b,c):
+            self.assertIsNone(source['calendar_year_bounds'])
             self.assertIsNone(source['record_span_slots'])
             self.assertIsNone(source['minimum_missing_record_slots'])
 
@@ -101,4 +106,32 @@ class AvailabilityTests(unittest.TestCase):
         source, = data['years'][0]['sources']
         self.assertEqual(source['minimum_missing_record_slots'],0)
         self.assertFalse(data['continuous_coverage_verified'])
+        self.assertFalse(data['non_null_samples_verified'])
+
+    def test_calendar_bounds_use_local_year_and_preserve_duplicate_lower_bound(self):
+        with sqlite3.connect(self.b.driver.data_path) as db:
+            db.execute('CREATE TABLE H_2024 AS SELECT * FROM H_2025 WHERE 0')
+            db.executemany("INSERT INTO H_2024 VALUES ('s','P',?,?,NULL)", [
+                ('A','2023-12-31T16:01:00Z'), ('A','2023-12-31T16:01:00Z'),
+                ('A','2023-12-31T16:03:00Z'), ('B','2025-01-01T00:00:00+08:00')])
+        data = metric_availability(self.b,self.m,'s','P',2024,2024)
+        a,b = data['years'][0]['sources']
+        self.assertEqual(a['minimum_missing_record_slots'],0)
+        self.assertEqual(a['calendar_year_bounds'], {
+            'record_slots': 527040, 'leading_missing_slots': 1,
+            'trailing_missing_slots': 527036, 'minimum_missing_slots': 527037,
+        })
+        self.assertIsNone(b['calendar_year_bounds'])
+        self.assertEqual(b['record_span_slots'],1)
+
+    def test_last_slot_of_year_is_included_and_no_slots_are_invented(self):
+        with sqlite3.connect(self.b.driver.data_path) as db:
+            db.execute("INSERT INTO H_2025 VALUES ('s','P','A','2025-12-31 23:59:00',NULL)")
+        data = metric_availability(self.b,self.m,'s','P',2025,2025)
+        source, = data['years'][0]['sources']
+        self.assertEqual(source['calendar_year_bounds'], {
+            'record_slots': 525600, 'leading_missing_slots': 525599,
+            'trailing_missing_slots': 0, 'minimum_missing_slots': 525599,
+        })
+        self.assertEqual(source['minimum_missing_record_slots'],0)
         self.assertFalse(data['non_null_samples_verified'])

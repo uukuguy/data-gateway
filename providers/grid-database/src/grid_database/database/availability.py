@@ -32,6 +32,25 @@ def _span_slots(first, last, step, zone):
     return None if remainder else slots + 1
 
 
+def _calendar_year_bounds(item, year, step, zone):
+    """Extend the inclusive extent to the half-open local partition year."""
+    if item['record_span_slots'] is None:
+        return None
+    start = datetime(year, 1, 1)
+    stop = datetime(year + 1, 1, 1)
+    before = _span_slots(start, item['first_record_time'], step, zone)
+    after = _span_slots(item['last_record_time'], stop, step, zone)
+    if before is None or after is None or after < 2:
+        return None
+    leading, trailing = before - 1, after - 2
+    return {
+        'record_slots': leading + item['record_span_slots'] + trailing,
+        'leading_missing_slots': leading,
+        'trailing_missing_slots': trailing,
+        'minimum_missing_slots': leading + item['minimum_missing_record_slots'] + trailing,
+    }
+
+
 def metric_availability(backend, mapping, object_id, measurement_id, start_year, end_year, source_id=None):
     if type(start_year) is not int or type(end_year) is not int or not 1900<=start_year<=end_year<=9998 or end_year-start_year>=10:
         raise ValueError('Specify 1..10 years in the range 1900..9998')
@@ -90,6 +109,7 @@ def metric_availability(backend, mapping, object_id, measurement_id, start_year,
             item['record_span_slots'] = slots
             # Duplicate, null or off-grid rows cannot prove a slot is covered.
             item['minimum_missing_record_slots'] = None if slots is None else max(0, slots - item['record_count'])
+            item['calendar_year_bounds'] = _calendar_year_bounds(item, year, step, zone)
         years.append({'year':year,'status':'records_found' if sources else 'no_matching_records',
             'source_table':table.key,'sources':sources})
     if identity!=backend.driver.cache_identity():
@@ -103,6 +123,6 @@ def metric_availability(backend, mapping, object_id, measurement_id, start_year,
         'next_tool':'discover_metric_sources',
         'limitations':['This method filters by object and measurement. An annual index that starts with the time column cannot serve that predicate, so the year table may be scanned.',
                       'First/last refer to stored records, not first/last valid samples; wide values may all be null',
-                      'Slot bounds apply only between aligned first and last record times. Zero minimum missing slots does not prove continuity or valid samples.',
+                      'minimum_missing_record_slots covers the record span only. calendar_year_bounds includes both edges of the local partition year and is null for unknown, unaligned or out-of-year endpoints. Zero minimum missing slots does not prove continuity or valid samples.',
                       'Partition year is a storage label; actual record times are returned without relabeling',
                       'A query on a live database is not a historical snapshot or publication-time guarantee']}

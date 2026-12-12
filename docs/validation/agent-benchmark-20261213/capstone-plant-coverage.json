@@ -83,6 +83,7 @@
           }
         }
       ],
+      "calendar_year_bounds_verified": true,
       "interior_empty_windows_verified": 8,
       "minute_columns_checked_per_source": 60,
       "indexed_minute_batches": 4,

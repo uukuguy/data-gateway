@@ -526,6 +526,15 @@ def compare_annual(year, timeline):
         missing = sum((b - a) // timedelta(hours=1) for a, b in gaps)
         assert source["record_span_slots"] == len(stamps) + missing
         assert source["minimum_missing_record_slots"] == missing
+        hour = timedelta(hours=1)
+        start = datetime(year["year"], 1, 1)
+        stop = datetime(year["year"] + 1, 1, 1)
+        assert source["calendar_year_bounds"] == dict(
+            record_slots=(stop - start) // hour,
+            leading_missing_slots=(stamps[0] - start) // hour,
+            trailing_missing_slots=(stop - stamps[-1]) // hour - 1,
+            minimum_missing_slots=(stop - start) // hour - len(stamps),
+        )
         summaries.append(
             dict(records=len(stamps), missing_hour_slots=missing, gap_windows=len(gaps))
         )
@@ -890,6 +899,7 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
     )
     return dict(
         years=years,
+        calendar_year_bounds_verified=True,
         interior_empty_windows_verified=checked,
         minute_columns_checked_per_source=60,
         indexed_minute_batches=4,

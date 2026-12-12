@@ -141,6 +141,20 @@ def verify_sections(name, entry, sections):
         assert "data.source_revision" in rule and "metric_ref.revision" in rule
         assert "list_object_metrics" in rule
         if name == "get_metric_availability":
+            bounds = short["usage"]["calendar_year_bounds"]
+            assert bounds in constraints and bounds in full["description"]
+            assert all(
+                field in bounds
+                for field in (
+                    "calendar_year_bounds",
+                    "leading_missing_slots",
+                    "trailing_missing_slots",
+                    "minimum_missing_slots",
+                    "minimum_missing_record_slots",
+                    "record_slots",
+                    "null",
+                )
+            )
             return
     assert (
         "missing_points" in constraints[0]
@@ -234,6 +248,7 @@ async def main():
         series_alignment_revision_rules_verified=True,
         discovery_revision_rules_verified=True,
         winding_station_rules_verified=True,
+        calendar_year_bounds_verified=True,
     )
 
 

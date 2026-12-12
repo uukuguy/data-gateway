@@ -2429,7 +2429,7 @@
     {
       "id": "get_metric_availability",
       "name": "get_metric_availability",
-      "description": "按指标引用查1..10个年度中该对象/指标各来源的实际记录数与首末记录时间。缺年表或未连接时返回partial和scan_complete=false。可读年表无匹配记录时返回no_matching_records。record_span_slots统计首末记录之间含端点的位置数，minimum_missing_record_slots为最少缺失位置数，零不证明连续覆盖。宽表按桶计数，具体样本用discover_metric_sources核对。最多100来源/年，查询总限60秒。内部按对象和测点过滤；年表索引若以时间列开头，本次调用会扫描年表，调用方不能改写这条内部查询。核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。",
+      "description": "按指标查1..10年各来源记录数与首末时间。缺表或未连接返回partial、scan_complete=false，无匹配行返回no_matching_records。record_span_slots含首末端点。minimum_missing_record_slots 仅计首末之间。calendar_year_bounds 按本地年列出 record_slots 全年位置数、leading_missing_slots 年初缺口、trailing_missing_slots 年末缺口、minimum_missing_slots 全年缺口下界。端点未知、未对齐或越年时为 null。零下界不证明连续或有效。宽表按桶计，样本用discover_metric_sources核对。每年最多100来源，共60秒。按对象和测点过滤，时间列前导索引可能导致年表扫描。核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。",
       "input_schema": {
         "properties": {
           "metric_ref": {
@@ -2567,7 +2567,7 @@
       },
       "contract": {
         "name": "get_metric_availability",
-        "description": "按指标引用查1..10个年度中该对象/指标各来源的实际记录数与首末记录时间。缺年表或未连接时返回partial和scan_complete=false。可读年表无匹配记录时返回no_matching_records。record_span_slots统计首末记录之间含端点的位置数，minimum_missing_record_slots为最少缺失位置数，零不证明连续覆盖。宽表按桶计数，具体样本用discover_metric_sources核对。最多100来源/年，查询总限60秒。内部按对象和测点过滤；年表索引若以时间列开头，本次调用会扫描年表，调用方不能改写这条内部查询。核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。",
+        "description": "按指标查1..10年各来源记录数与首末时间。缺表或未连接返回partial、scan_complete=false，无匹配行返回no_matching_records。record_span_slots含首末端点。minimum_missing_record_slots 仅计首末之间。calendar_year_bounds 按本地年列出 record_slots 全年位置数、leading_missing_slots 年初缺口、trailing_missing_slots 年末缺口、minimum_missing_slots 全年缺口下界。端点未知、未对齐或越年时为 null。零下界不证明连续或有效。宽表按桶计，样本用discover_metric_sources核对。每年最多100来源，共60秒。按对象和测点过滤，时间列前导索引可能导致年表扫描。核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。",
         "input_schema": {
           "properties": {
             "metric_ref": {
@@ -3011,11 +3011,13 @@
         },
         "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
         "usage": {
-          "discovery_revision": "核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。"
+          "discovery_revision": "核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。",
+          "calendar_year_bounds": "minimum_missing_record_slots 仅计首末之间。calendar_year_bounds 按本地年列出 record_slots 全年位置数、leading_missing_slots 年初缺口、trailing_missing_slots 年末缺口、minimum_missing_slots 全年缺口下界。端点未知、未对齐或越年时为 null。零下界不证明连续或有效。"
         },
         "capability_summary": {
           "composition_constraints": [
-            "核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。"
+            "核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。",
+            "minimum_missing_record_slots 仅计首末之间。calendar_year_bounds 按本地年列出 record_slots 全年位置数、leading_missing_slots 年初缺口、trailing_missing_slots 年末缺口、minimum_missing_slots 全年缺口下界。端点未知、未对齐或越年时为 null。零下界不证明连续或有效。"
           ]
         }
       },

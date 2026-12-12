@@ -387,6 +387,7 @@ async def check_windings(call, gateway, source, root, grids, meta, db):
         local_annual_rows_verified_by_index=True,
         annual=annual,
         same_outside_control_across_years=True,
+        outside_calendar_year_bounds_verified=True,
         topology_verified=False,
         continuous_coverage_verified=False,
     )
