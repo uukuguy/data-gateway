@@ -233,7 +233,7 @@ test-fast: test-packages
 		tests/test_national*.py tests/test_semantic_slice_v2.py tests/test_slice_*.py \
 		tests/test_dictionary_batch_regression.py tests/test_progressive_discovery.py \
 		tests/test_investigation*.py tests/test_instance_identity.py tests/test_table_digest.py \
-		tests/test_debug_source_sync.py tests/test_platform_execution.py tests/test_controlled_read.py tests/test_series_analysis.py tests/test_series_tools.py tests/test_series_business.py tests/test_series_concurrency.py tests/test_monitor.py tests/test_publication_transaction.py tests/test_reconciliation_scope.py
+		tests/test_debug_source_sync.py tests/test_platform_execution.py tests/test_controlled_read.py tests/test_series_analysis.py tests/test_series_tools.py tests/test_series_business.py tests/test_series_concurrency.py tests/test_agent_benchmark.py tests/test_monitor.py tests/test_publication_transaction.py tests/test_reconciliation_scope.py
 
 test-all: test-packages test-wheel
 	$(UV) sync --locked --inexact --project engines/pypsa --python "$(CURDIR)/.venv/bin/python"
@@ -259,3 +259,16 @@ check-p07-integration:
 	$(MAKE) test-akg
 	$(MAKE) evaluate-capstone
 	$(MAKE) offline-check
+
+
+# Model-in-the-loop checks are explicit. The fast suite verifies scoring without inference.
+AGENT_RUN := $(or $(AGENT_RUN),runtime/validation/agent-$(shell date +%Y%m%d-%H%M%S))
+AGENT_SEED ?= 8
+.PHONY: agent-series-eval agent-dictionary-eval
+agent-series-eval:
+	$(INSTANCE_PYTHON) -m scripts.benchmark_series_agent --output "$(AGENT_RUN)/series" --seed $(AGENT_SEED)
+	$(INSTANCE_PYTHON) -m scripts.agent_benchmark_report "$(AGENT_RUN)/series" --series-seed $(AGENT_SEED) --output "$(AGENT_RUN)/series-summary.json" --require-pass
+
+agent-dictionary-eval:
+	$(INSTANCE_PYTHON) -m scripts.benchmark_dictionary_agent --output "$(AGENT_RUN)/dictionary"
+	$(INSTANCE_PYTHON) -m scripts.agent_benchmark_report "$(AGENT_RUN)/dictionary" --output "$(AGENT_RUN)/dictionary-summary.json" --require-pass

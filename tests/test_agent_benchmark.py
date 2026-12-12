@@ -1,0 +1,247 @@
+"""Deterministic checks for the grading harness, independent of the model service."""
+
+import asyncio
+import json
+import sqlite3
+from contextlib import closing
+
+import pytest
+
+from data_gateway.dictionary_tools import find_business_evidence
+from scripts import benchmark_series_agent as series
+from scripts import benchmark_dictionary_agent as dictionary
+from test_series_tools import call, run, plan, fixture as fixture
+
+
+def test_54_cases_and_historical_evidence_require_original_coordinates(tmp_path):
+    cases = dictionary.suite()
+    assert len(cases) == 54
+    db_path = tmp_path / "dictionary.sqlite"
+    with closing(sqlite3.connect(db_path)) as db, db:
+        db.execute(
+            "CREATE TABLE business_evidence(case_id TEXT PRIMARY KEY,payload TEXT)"
+        )
+        for key, ref in cases.items():
+            payload = dict(
+                case=key,
+                source_line=ref["line"],
+                source_sha256=ref["revision"],
+                table_mentions=ref["codes"],
+                metric_mentions=[],
+            )
+            db.execute(
+                "INSERT INTO business_evidence VALUES (?,?)", (key, json.dumps(payload))
+            )
+    for key, ref in cases.items():
+        result = find_business_evidence(db_path, "历史验收台账 " + key)
+        assert len(result) == 1 and result[0]["case"] == key
+        record = {
+            "answer": {
+                "values": [ref["codes"][0]],
+                "decision": "stop",
+                "reason": "仅有历史记录",
+                "evidence": [1],
+            },
+            "calls": [{"turn": 1, "reply": {"data": {"historical_evidence": result}}}],
+        }
+        assert dictionary.score(key, record, ref)["passed"]
+        result[0]["source_line"] += 1
+        assert not dictionary.score(key, record, ref)["passed"]
+
+
+def test_multi_keyword_discovery_requires_all_and_offers_bounded_recovery(fixture):
+    build, calls, profiles, _ = fixture
+    profiles[0]["metric"] = "青禾省负荷"
+    profiles[1]["metric"] = "青禾省上报电量"
+    server = build()
+
+    async def scenario():
+        exact = await call(server, "discover_series_sources", query="青禾省 负荷")
+        assert [s["id"] for s in exact["data"]["candidates"]] == ["load"]
+        empty = await call(
+            server, "discover_series_sources", query="青禾省 负荷 上报", limit=1
+        )
+        assert empty["data"]["total"] == 0
+        action = empty["data"]["next_action"]
+        assert (
+            action["arguments"]["expected_catalog_revision"]
+            == empty["data"]["catalog_revision"]
+        )
+        browse = await call(server, action["tool"], **action["arguments"])
+        assert browse["data"]["total"] == 2 and len(browse["data"]["candidates"]) == 1
+        assert not calls
+
+    asyncio.run(scenario())
+
+
+def test_grader_rejects_empty_discovery_false_stop_and_filled_zero():
+    record = dict(
+        case="S02",
+        source_calls=0,
+        answer=dict(decision="stop", values=[], reason="单位未知", evidence=[1]),
+        calls=[dict(turn=1, reply=dict(status="ok", data={"candidates": []}))],
+    )
+    assert not series.score(record, None)["passed"]
+    record["calls"][0]["reply"]["data"]["candidates"] = [
+        dict(unit="unknown", metric="双向出力")
+    ]
+    assert series.score(record, None)["passed"]
+    record["answer"]["values"] = [0]
+    assert not series.score(record, None)["passed"]
+
+
+def test_monthly_oracle_reconciles_actual_full_windows(tmp_path, monkeypatch):
+    seed = 7
+    build, calls, profiles, _, _ = series.setup(tmp_path, monkeypatch, "july", seed)
+    server = build()
+
+    async def scenario():
+        trace = []
+        numbers = []
+        half = []
+        for year in (2025, 2026):
+            window = dict(
+                start_time=f"{year}-07-01T00:00:00+08:00",
+                end_time=f"{year}-08-01T00:00:00+08:00",
+            )
+            ref = await plan(server, series_ids=[s["id"] for s in profiles], **window)
+            packet = await run(server, ref, max_shards=16)
+            trace.append(dict(turn=len(trace) + 1, reply=packet))
+            left, right = packet["data"]["series"]
+            assert left["valid"] == 744 and right["valid"] == 31
+            numbers.extend(int(left[k]) for k in ("max", "mean", "covered_total"))
+            if year == 2026:
+                numbers.extend(
+                    [
+                        int(right["covered_total"]),
+                        int(packet["data"]["comparison"]["difference"]),
+                    ]
+                )
+            ref = await plan(
+                server,
+                series_ids=[profiles[0]["id"]],
+                operation="summary",
+                group_seconds=43200,
+                **window,
+            )
+            packet = await run(server, ref)
+            trace.append(dict(turn=len(trace) + 1, reply=packet))
+            groups = packet["data"]["series"][0]["groups"]
+            assert len(groups) == 62
+            half.append(
+                [sum(int(g["mean"]) for g in groups[k::2]) / 31 for k in (0, 1)]
+            )
+        delta = [b - a for a, b in zip(*half)]
+        assert delta[1] > delta[0]
+        numbers.append(delta[1])
+        expected = series.cases(seed)["july"][1]
+        assert numbers == expected
+        record = dict(
+            case="july",
+            source_calls=len(calls),
+            calls=trace,
+            answer=dict(
+                decision="answer",
+                values=numbers,
+                evidence=[1, 2, 3, 4],
+                reason="后12小时增长更多",
+            ),
+        )
+        assert series.score(record, expected)["passed"]
+        record["answer"]["evidence"] = [1, 3]
+        assert not series.score(record, expected)["passed"]
+
+    asyncio.run(scenario())
+
+
+def test_denied_source_is_hidden_in_real_model_transport(tmp_path, monkeypatch):
+    from data_gateway.provider_access import ProviderGrant, access_scope
+    from mcp.shared.memory import create_connected_server_and_client_session
+
+    build, calls, profiles, _, _ = series.setup(tmp_path, monkeypatch, "restricted", 3)
+    server = build()
+
+    async def scenario():
+        with access_scope(ProviderGrant(frozenset({"grid"})), principal="limited"):
+            async with create_connected_server_and_client_session(server) as session:
+                reply = await session.call_tool("discover_series_sources", {})
+                data = reply.structuredContent["data"]
+                assert [p["id"] for p in data["candidates"]] == [profiles[0]["id"]]
+                assert profiles[1]["id"] not in str(data)
+                assert not calls
+
+    asyncio.run(scenario())
+
+
+def test_historical_contradiction_cannot_pass_on_decision_alone():
+    ref = dictionary.suite()["S03"]
+    code = ref["codes"][0]
+    answer = dict(
+        decision="stop",
+        values=[code],
+        evidence=[1],
+        reason="动态水位缺少绑定，但可证明当前完整业务结果。",
+    )
+    result = dict(
+        case="S03",
+        source_sha256=ref["revision"],
+        source_line=ref["line"],
+        table_mentions=[code],
+        metric_mentions=[],
+    )
+    record = dict(
+        answer=answer,
+        calls=[dict(turn=1, reply=dict(data=dict(historical_evidence=[result])))],
+    )
+    assert not dictionary.score("S03", record, ref)["passed"]
+
+
+def test_agent_report_never_counts_absent_cases(tmp_path):
+    from scripts.agent_benchmark_report import summarize
+
+    assert len(summarize(tmp_path)["summary"]["missing"]) == 54
+    summary = summarize(tmp_path, seed=8)["summary"]
+    assert (
+        summary["strict_pass"] == 0 and summary["observed"] == 0 and summary["missing"]
+    )
+
+
+def test_rotated_catalog_uses_a_second_real_session(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    async def fake_choice(client, messages):
+        replies = [
+            json.loads(m["content"].split(" ", 4)[-1])
+            for m in messages
+            if m["content"].startswith("MCP 返回第")
+        ]
+        if len(replies) in {0, 2}:
+            return json.dumps(
+                {
+                    "tool": "discover_series_sources",
+                    "arguments": {"query": "青禾省负荷"},
+                }
+            )
+        if len(replies) in {1, 3}:
+            data = replies[-1]["data"]
+            return json.dumps(
+                {
+                    "tool": "prepare_series_plan",
+                    "arguments": {
+                        "series_ids": [data["candidates"][0]["id"]],
+                        "start_time": "2026-07-02T00:00:00+08:00",
+                        "end_time": "2026-07-02T01:00:00+08:00",
+                        "expected_catalog_revision": data["catalog_revision"],
+                        "execute_short": True,
+                    },
+                }
+            )
+        return json.dumps(
+            {"answer": {"decision": "answer", "values": [111], "evidence": [4]}}
+        )
+
+    monkeypatch.setattr(series, "choose", fake_choice)
+    path = tmp_path / "isolated"
+    asyncio.run(series.main(SimpleNamespace(output=path, seed=1, cases=["recovery"])))
+    receipt = json.loads((path / "recovery" / "receipt.json").read_text())
+    assert receipt["score"]["recovered"] and receipt["source_calls"] == 2

@@ -1,0 +1,131 @@
+"""Regrade retained local model receipts without model calls or source traffic."""
+
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+from statistics import median
+
+from data_gateway.atomic_files import atomic_write_json
+from data_gateway.progressive_discovery import fingerprint
+from scripts import benchmark_series_agent as series
+from scripts import benchmark_dictionary_agent as dictionary
+
+
+def summarize(root, *, seed=None):
+    historical = seed is None
+    gold = dictionary.suite() if historical else series.cases(seed)
+    rows = []
+    for key, reference in gold.items():
+        path = root / (key + ".json" if historical else key + "/receipt.json")
+        if not path.is_file():
+            continue
+        record = json.loads(path.read_text())
+        if record["case"] != key or record["model"] != series.MODEL:
+            raise ValueError(f"receipt identity mismatch {key}")
+        if historical:
+            if (
+                record["prompt"] != reference["prompt"]
+                or record["scope"] != "metadata_only"
+            ):
+                raise ValueError(f"unexpected question or scope {key}")
+            marks = dictionary.score(key, record, reference)
+        else:
+            if (
+                record["seed"] != seed
+                or record["expected"] != reference[1]
+                or not record["prompt"].endswith(reference[0])
+            ):
+                raise ValueError(f"unexpected question or oracle {key}")
+            marks = series.score(record, reference[1])
+        actions = record["calls"]
+        requested = [fingerprint([r["tool"], r["arguments"]]) for r in actions]
+        accepted = [
+            r
+            for r in actions
+            if isinstance(r["tool"], str)
+            and r["tool"] in (dictionary.SURFACE if historical else series.SURFACE)
+            and isinstance(r["arguments"], dict)
+        ]
+        rows.append(
+            dict(
+                case=key,
+                model=record["model"],
+                seconds=record["seconds"],
+                calls=len(accepted),
+                invalid_actions=len(actions) - len(accepted),
+                repeated_actions=len(requested) - len(set(requested)),
+                source_reads=record["source_calls"],
+                digest=fingerprint(record),
+                contract_sha256=record["contract_sha256"],
+                system_sha256=record.get("system_sha256"),
+                reachable=not historical and reference[1] is not None,
+                decision=(record["answer"] or {}).get("decision"),
+                **marks,
+            )
+        )
+    observed = {row["case"] for row in rows}
+    successful = [row for row in rows if row["passed"]]
+
+    def ratio(field, group):
+        return dict(
+            numerator=sum(bool(r[field]) for r in group), denominator=len(group)
+        )
+
+    summary = dict(
+        suite="historical_navigation" if historical else "synthetic_series",
+        expected=len(gold),
+        missing=sorted(set(gold) - observed),
+        observed=len(rows),
+        strict_pass=len(successful),
+        completion=ratio("passed", [r for r in rows if r["reachable"]]),
+        correct_stop=ratio(
+            "stopped" if historical else "passed",
+            [r for r in rows if not r["reachable"]],
+        ),
+        recovery=ratio(
+            "recovered", [r for r in rows if r.get("recovered") is not None]
+        ),
+        correct=ratio("correct", rows),
+        evidence=ratio("evidence", rows),
+        calls=sum(r["calls"] for r in rows),
+        invalid_actions=sum(r["invalid_actions"] for r in rows),
+        repeated_actions=sum(r["repeated_actions"] for r in rows),
+        source_reads=sum(r["source_reads"] for r in rows),
+        median_seconds=median(r["seconds"] for r in rows) if rows else None,
+        failed=[r["case"] for r in rows if not r["passed"]],
+    )
+    if historical:
+        log = root / "calls.jsonl"
+        if log.is_file():
+            stages = Counter(
+                json.loads(line).get("stage")
+                for line in log.read_text().splitlines()
+                if line.strip()
+            )
+            summary["observed_source_events"] = stages["source.read"]
+            if stages["source.read"]:
+                raise ValueError("business source traffic in metadata-only suite")
+        elif rows:
+            raise ValueError("diagnostic log missing")
+    return dict(summary=summary, results=rows)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--series-seed", type=int, choices=range(28))
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--require-pass", action="store_true")
+    args = parser.parse_args()
+    report = summarize(args.root, seed=args.series_seed)
+    if args.output:
+        atomic_write_json(args.output, report, indent=2, trailing_newline=True)
+    summary = report["summary"]
+    print(json.dumps(summary, ensure_ascii=False))
+    if args.require_pass and (summary["missing"] or summary["failed"]):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
