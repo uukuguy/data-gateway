@@ -10,6 +10,10 @@ from .diagnostics import span
 from .statistics import bucket_start, bucket_end, normalize_points
 
 
+# Fragmented windows must not produce unbounded per-interval MCP payloads.
+MAX_INTERVAL_DETAILS = 64
+
+
 class MonthlySamples:
     def __init__(self, cache, limits, identity, start, end, mode, request_id, fetch, timeout):
         self.cache, self.limits, self.fetch = cache, limits, fetch
@@ -17,7 +21,9 @@ class MonthlySamples:
         self.request_id = request_id
         self.deadline = time.monotonic() + timeout
         self.months = []
-        self.source_ids = []
+        self._acquisitions = {}
+        self.intervals = []
+        self.interval_count = 0
         self.oldest = None
         self.hit = False
         self.reused = 0
@@ -33,6 +39,29 @@ class MonthlySamples:
                                             'month': cursor.isoformat()}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
             self.windows.append((key, cursor, max(start, cursor), min(end, stop)))
             cursor = stop
+
+    @property
+    def source_ids(self):
+        # Both statistics adapters pair the first ID with the oldest acquisition.
+        return sorted(self._acquisitions, key=self._acquisitions.get)
+
+    def _record_inputs(self, start, end, used, reused_count, stored_indices):
+        ordered = sorted(enumerate(used), key=lambda item: parse_time(item[1]['start']))
+        for index, segment in ordered:
+            acquired = segment['acquired']
+            request = segment['request_id']
+            self.oldest = acquired if self.oldest is None else min(self.oldest, acquired)
+            self._acquisitions[request] = min(acquired, self._acquisitions.get(request, acquired))
+            self.interval_count += 1
+            if len(self.intervals) < MAX_INTERVAL_DETAILS:
+                self.intervals.append({
+                    'start': max(start, parse_time(segment['start'])).isoformat(),
+                    'end': min(end, parse_time(segment['end'])).isoformat(),
+                    'source_query_id': request,
+                    'acquired_at': datetime.fromtimestamp(acquired, CHINA).isoformat(),
+                    'reused': index < reused_count,
+                    'stored': index in stored_indices,
+                })
 
     def batches(self):
         enabled = self.mode != 'bypass' and self.limits.cache_entries > 0 and self.limits.cache_ttl_seconds != 0
@@ -72,6 +101,8 @@ class MonthlySamples:
                 self.reused += int(reused)
                 self.fetched += len(missing)
                 used = list(relevant)
+                stored_indices = set(range(len(relevant)))
+                cacheable = set()
                 for left, right in missing:
                     rows = []
                     for batch in self.fetch(left, right, max(0, self.deadline - time.monotonic())):
@@ -81,28 +112,25 @@ class MonthlySamples:
                     used.append(segment)
                     # Do not retain an entirely unavailable interval.
                     if any(p['valid'] for p in rows):
+                        cacheable.add(len(used) - 1)
                         segments.append(segment)
                 with span('cache.write'):
-                    retained = False
-                    if enabled and segments:
+                    # An empty fetch must neither rewrite unrelated entries nor
+                    # inherit their retention flag. A rejected write leaves the old entry intact.
+                    if enabled and cacheable:
                         remaining = None if ttl is None else max(0, ttl - (self.cache.effective_now() - min(s['acquired'] for s in segments)))
-                        if not missing and cached:
-                            retained = True
-                            if cached[2] is not None and ttl is not None and cached[2] > ttl:
-                                with self.cache.guard():
-                                    self.cache._set_ttl(key, ttl)
-                        else:
-                            with self.cache.guard():
-                                retained = self.cache._store(key, {'segments': segments}, remaining,
-                                                            self.limits.cache_entries, self.limits.cache_max_bytes)
+                        with self.cache.guard():
+                            if self.cache._store(key, {'segments': segments}, remaining,
+                                                 self.limits.cache_entries, self.limits.cache_max_bytes):
+                                stored_indices.update(cacheable)
+                    elif cached and cached[2] is not None and ttl is not None and cached[2] > ttl:
+                        with self.cache.guard():
+                            self.cache._set_ttl(key, ttl)
+                retained = len(stored_indices) == len(used)
                 self.persisted &= retained
                 with span('statistics.normalize'):
                     rows = normalize_points([p for s in used for p in s['points']], start, end)
-                for segment in used:
-                    acquired = segment['acquired']
-                    self.oldest = acquired if self.oldest is None else min(self.oldest, acquired)
-                    if segment['request_id'] not in self.source_ids:
-                        self.source_ids.append(segment['request_id'])
+                self._record_inputs(start, end, used, len(relevant), stored_indices)
                 self.months.append({'month': month.strftime('%Y-%m'), 'window_start': start.isoformat(),
                                     'window_end': end.isoformat(), 'reused': reused,
                                     'fetched_intervals': len(missing), 'stored': retained})
@@ -120,5 +148,7 @@ class MonthlySamples:
                 'reuse_policy': 'Reuse retained overlapping raw samples; fetch only uncovered intervals. Capacity eviction or expiry can remove prior windows.',
                 'hit_semantics': 'hit requires no fetched intervals; partial_hit reports reused months with additional fetching. Summary resolution does not reduce source scan.',
                 'fetched_intervals': self.fetched, 'months': self.months,
+                'interval_count': self.interval_count, 'intervals': self.intervals,
+                'intervals_complete': len(self.intervals) == self.interval_count,
                 'age_seconds': max(0, round(self.cache.effective_now() - acquired, 6)), 'ttl_seconds': ttl,
                 'expires_at': datetime.fromtimestamp(acquired + ttl, timezone(timedelta(hours=8))).isoformat() if ttl else None}

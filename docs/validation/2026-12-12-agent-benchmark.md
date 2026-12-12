@@ -295,3 +295,19 @@ PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m sc
 ```sh
 PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_metrics --reuse
 ```
+
+### 统计扩窗、缺测与分段证据
+
+用内存和 SQLite 缓存分别复现两个缺陷。先读 6 月初再向前扩到 5 月末时，原先按月份顺序返回的首个请求标识与最早取样时间不匹配。同月已有缓存时，完全没有有效样本的补取区间还可能被标记为已保存。
+
+修复后，来源摘要按获取时间排序，明细按查询窗口内的时间顺序返回，最多展示 64 段。新取区间没有有效样本时不保存，后续仍要补取。已保存区间内的部分缺测仍按样本质量报告。详见[跨月或扩窗时核对取样请求](../integration/Capstone数据网关接入与执行约定.md#跨月或扩窗时核对取样请求)。
+
+- 内存和 SQLite 各验证跨月扩窗、子窗裁剪、全空补取重试、无关缓存、绕过与刷新、明细截断。
+- 独立合成 MCP 验收通过 62 项检查。刷新后的请求补取两段，跨进程重启后五段全部复用，逐段核对原取样请求标识、获取时间和区间边界一致。
+- 本机 `20261212-interval-evidence` 通过 Capstone 实际 HTTP 适配器（文件 SHA-256 前缀 `c1616879a4b3`）固定调用 SQLite 业务副本，未调用模型或内网。两轮各 13 次业务调用全部匹配网关请求和执行事件。
+- 北京时间 2025 年 6 月 1 日 00:00 至 00:05 的两个来源分别向前扩展到 5 月 31 日 23:57。[首轮](agent-benchmark-20261212/capstone-interval-extend.json)各补取 5 月末一个区间，6 月初五分钟沿用原统计请求。[次轮](agent-benchmark-20261212/capstone-interval-repeat.json)两段均命中，无新增取样区间。两个来源分别用 SQLite 宽表的八点核对数量、均值、最小值、最大值及极值时间，并核对摘要中的最早获取时间与对应请求。
+- 复验时如两段均已有缓存，首次扩窗也会完全命中。无需清除联调缓存。
+
+```sh
+PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_metrics --extend
+```

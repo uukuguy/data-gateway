@@ -21,8 +21,8 @@ START = datetime.fromisoformat("2025-06-01T00:00:00+08:00")
 MEASUREMENT = "11012001"
 
 
-def reference(measurement=MEASUREMENT):
-    """Read five minute slots directly, independently of the gateway decoder."""
+def reference(measurement=MEASUREMENT, *, previous_month=False):
+    """Read the five-minute window or the preceding three minutes directly."""
     with readonly("metadata.sqlite") as meta, readonly("data.sqlite") as data:
 
         def table(name, storage):
@@ -49,10 +49,12 @@ def reference(measurement=MEASUREMENT):
             f"SELECT DIMENSION FROM {units} WHERE CODE=?", (kind,)
         ).fetchall()
         assert unit == "MW"
+        columns = "V57,V58,V59" if previous_month else "V00,V01,V02,V03,V04"
+        hour = START - timedelta(hours=1) if previous_month else START
         rows = data.execute(
-            f"SELECT DATASOURCE_ID,V00,V01,V02,V03,V04 FROM {hourly} "
+            f"SELECT DATASOURCE_ID,{columns} FROM {hourly} "
             "WHERE ID=? AND MEAS_TYPE=? AND CREATE_TIME=?",
-            (grid, measurement, START.strftime("%Y-%m-%d %H:00:00.000000")),
+            (grid, measurement, hour.strftime("%Y-%m-%d %H:00:00.000000")),
         ).fetchall()
         assert len(rows) == len({row[0] for row in rows}) == 2
         assert all(all(value is not None for value in row) for row in rows)
@@ -72,7 +74,7 @@ def verify_samples(points, source, values):
         assert float(expected) == point["value"]
 
 
-def verify_statistics(result, values):
+def verify_statistics(result, values, start=START):
     assert result["status"] == "ok" and result["calculation"]["coverage"] == "complete"
     stats = result["data"]
     assert stats["count"] == len(values)
@@ -80,17 +82,70 @@ def verify_statistics(result, values):
     for name, operation in (("min", min), ("max", max)):
         expected = operation(values)
         assert stats[name]["value"] == float(expected)
-        assert datetime.fromisoformat(stats[name]["time"]) == START + timedelta(
+        assert datetime.fromisoformat(stats[name]["time"]) == start + timedelta(
             minutes=values.index(expected)
         )
 
 
-async def evaluate(*, audit=False, reuse=False):
+async def verify_extension(call, args, key, values, seed):
+    start = START - timedelta(minutes=3)
+    window = dict(args, start_time=start.isoformat())
+    packet = await call(
+        "query_object_series",
+        **window,
+        source_id=key,
+        statistics=["min", "max", "mean", "count"],
+        cache_mode="use",
+    )
+    (entry,) = packet["data"]
+    result = entry["result"]
+    verify_statistics(result, values, start)
+    cache = result["calculation"]["cache"]
+    evidence = result["provenance"]
+    assert (
+        evidence["source_id"] == key
+        and evidence["data_ref"] == seed["provenance"]["data_ref"]
+    )
+    assert cache["intervals_complete"] and cache["interval_count"] == 2
+    before, after = cache["intervals"]
+    assert before["start"] == start.isoformat()
+    assert before["end"] == after["start"] == START.isoformat()
+    assert after["end"] == args["end_time"]
+    assert before["stored"] and after["stored"] and after["reused"]
+    assert after == {**seed["calculation"]["cache"]["intervals"][0], "reused": True}
+    assert cache["status"] == ("hit" if before["reused"] else "partial_hit")
+    assert cache["fetched_intervals"] == int(not before["reused"])
+    if not before["reused"]:
+        assert before["source_query_id"] == evidence["request_id"]
+    assert {part["source_query_id"] for part in cache["intervals"]} == set(
+        evidence["source_query_ids"]
+    )
+    oldest = min(
+        cache["intervals"], key=lambda item: datetime.fromisoformat(item["acquired_at"])
+    )
+    assert evidence["source_query_id"] == oldest["source_query_id"]
+    assert evidence["source_queried_at"] == oldest["acquired_at"]
+    return dict(
+        status=cache["status"],
+        fetched_intervals=cache["fetched_intervals"],
+        previous_month_points=3,
+        current_month_points=5,
+        interval_origins_verified=True,
+        oldest_request_time_verified=True,
+    )
+
+
+async def evaluate(*, audit=False, reuse=False, extend=False):
+    reuse = reuse or extend
     audit = audit or reuse
     path = ROOT / "runtime/connections/local-integration.json"
     assert load(path)["url"] == "http://127.0.0.1:18001/mcp"
     original = binding()
     grid, unit, readings = reference()
+    if extend:
+        previous_grid, previous_unit, previous = reference(previous_month=True)
+        assert (previous_grid, previous_unit) == (grid, unit)
+        assert previous.keys() == readings.keys()
     client = DataGatewayMcp(path, POLICY)
     catalog = await client.prepare()
     assert "progressive" in catalog
@@ -238,6 +293,10 @@ async def evaluate(*, audit=False, reuse=False):
                     original_statistics_request_verified=True,
                 )
             )
+        if extend:
+            reuse_checks[-1]["extension"] = await verify_extension(
+                call, args, key, previous[key] + values, result
+            )
     assert len(refs) == 2 and binding() == original
     report = dict(
         scope="local_sqlite_copy",
@@ -275,10 +334,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "--reuse", action="store_true", help="Audit monthly statistics reuse"
     )
+    parser.add_argument(
+        "--extend", action="store_true", help="Audit cross-month input intervals"
+    )
     options = parser.parse_args()
     print(
         json.dumps(
-            asyncio.run(evaluate(audit=options.audit, reuse=options.reuse)),
+            asyncio.run(
+                evaluate(
+                    audit=options.audit, reuse=options.reuse, extend=options.extend
+                )
+            ),
             ensure_ascii=False,
             indent=2,
         )

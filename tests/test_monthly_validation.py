@@ -26,4 +26,17 @@ class MonthlyValidationTests(unittest.TestCase):
             self.assertTrue(calls['threshold']['result']['calculation']['cache']['hit'])
             self.assertTrue(calls['restart']['result']['calculation']['cache']['hit'])
             self.assertFalse(calls['post_refresh']['result']['calculation']['cache']['hit'])
+            overlap = calls['overlap']['result']
+            intervals = overlap['calculation']['cache']['intervals']
+            self.assertEqual([i['reused'] for i in intervals], [True, False])
+            self.assertEqual([i['source_query_id'] for i in intervals], [
+                calls[name]['result']['provenance']['request_id'] for name in ('cold', 'overlap')
+            ])
+            self.assertEqual(intervals[0]['end'], intervals[1]['start'])
+            summer = calls['summer']['result']['calculation']['cache']
+            restarted = calls['restart']['result']['calculation']['cache']
+            self.assertTrue(restarted['intervals_complete'])
+            self.assertEqual(restarted['intervals'], [
+                dict(i, reused=True) for i in summer['intervals']
+            ])
             self.assertTrue((Path(directory) / 'report.md').exists())
