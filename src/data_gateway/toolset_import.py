@@ -395,6 +395,11 @@ def draft(tools, *, connection_id, selections, toolset_id, title, description, p
                     'role': SOURCE_DESCRIPTION, 'arguments': {},
                     'purpose': 'Read service and source identity, declared environment and limits. Verify freshness and coverage separately.'
                 }}}
+        companions = meta.get('data-gateway/companion-tools') if isinstance(meta, dict) else None
+        if (isinstance(companions, list) and 0 < len(companions) <= 16
+                and all(isinstance(n, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', n) for n in companions)):
+            summary = members[-1].setdefault('contract', {}).setdefault('capability_summary', {})
+            summary['companion_tools'] = list(dict.fromkeys(companions))
     return {'contract_version': 1, 'id': toolset_id, 'title': title, 'description': description,
             'provider': provider, 'version': version, 'extend': extend, 'tools': members}
 

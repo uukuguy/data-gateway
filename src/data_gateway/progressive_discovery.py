@@ -96,7 +96,7 @@ class Snapshot:
                 binding = {'kind': 'platform'}
             else:
                 tool = service.runtime.tools[name]
-                summary = capability_for(tool)
+                summary = capability_for(tool, runtime=service.runtime)
                 identity_fields = {k: summary[k] for k in ['name', 'id', 'provider_id', 'registration_id', 'toolset_id']}
                 annotations = getattr(tool, 'annotations', None)
                 from .controlled_read import binding_contract

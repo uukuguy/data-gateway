@@ -23,8 +23,45 @@ def bounded(value,path,truncated,depth=0):
         return {str(k)[:128]:bounded(v,f'{path}/{k}',truncated,depth+1) for k,v in list(value.items())[:10]}
     return None
 
-def capability_for(tool,contract_revision=None):
-    declared=(tool.contract or {}).get('capability_summary')
+def published_summary(tool, runtime):
+    """Resolve structured suggestions against this caller's published tools."""
+    summary = (tool.contract or {}).get('capability_summary')
+    if not isinstance(summary, dict) or 'companion_tools' not in summary:
+        return summary
+    declared = summary['companion_tools']
+    if not isinstance(declared, list):
+        return {**summary, 'companion_tools': None}
+    provider = (tool.provider_metadata or {}).get('provider_id')
+    execution = tool.definition.execution
+    by_alias = {}
+    for name in runtime.published:
+        candidate = runtime.tools[name]
+        if not provider or (candidate.provider_metadata or {}).get('provider_id') != provider:
+            continue
+        definition = candidate.definition
+        if execution.kind == 'mcp':
+            if definition.execution.kind != 'mcp':
+                continue
+            connection, _, native = definition.execution.target.partition('/')
+            if connection != execution.target.partition('/')[0]:
+                continue
+            aliases = (native,)
+        else:
+            aliases = (name, definition.tool_id)
+        for alias in aliases:
+            by_alias.setdefault(alias, set()).add(name)
+    resolved = []
+    for alias in declared:
+        matches = by_alias.get(alias) if isinstance(alias, str) else None
+        if matches and len(matches) == 1:
+            name = next(iter(matches))
+            if name != tool.definition.name and name not in resolved:
+                resolved.append(name)
+    return {**summary, 'companion_tools': resolved}
+
+
+def capability_for(tool,contract_revision=None, *, runtime=None):
+    declared=published_summary(tool, runtime) if runtime is not None else (tool.contract or {}).get('capability_summary')
     declared=declared if isinstance(declared,dict) else {}
     truncated=[];semantics={k:bounded(declared.get(k),k,truncated) for k in FIELDS}
     if semantics['purpose'] is None:semantics['purpose']=tool.definition.description[:512]
@@ -67,6 +104,8 @@ def contract_section(service,tool_name,section,expected_revision):
         truncated=[]
         for key in ['usage','capability_summary','input_bindings','composition']:
             value=deepcopy(contract.get(key))
+            if key == 'capability_summary' and tool_name not in service.platform:
+                value = published_summary(tool, service.runtime)
             if key=='input_bindings' and isinstance(value,dict):
                 for binding in value.values():
                     if not isinstance(binding,dict):continue

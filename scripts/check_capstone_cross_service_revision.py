@@ -15,6 +15,17 @@ FIND = "epri-catalog__find_business_objects"
 async def verify(client, path):
     catalog = await client.prepare()
     keys = {tool["name"]: key for key, tool in catalog["tools"].items()}
+
+    def companions(name):
+        tool = catalog["tools"][keys[name]]
+        return tool["progressive"]["capability"]["semantics"]["companion_tools"]
+
+    assert companions(PREPARE) == [EXECUTE]
+    assert set(companions(FIND)) == {
+        "epri-catalog__get_business_object",
+        "epri-catalog__find_related_objects",
+    }
+    assert "epri-catalog__list_object_metrics" not in keys
     executions = 0
     # Deliberately wrong environment before the fixture table even exists.
     for name, args in (

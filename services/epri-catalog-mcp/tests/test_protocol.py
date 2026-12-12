@@ -27,7 +27,10 @@ class ProtocolTests(unittest.TestCase):
                 self.assertTrue(all(t['level'] in {'business', 'provider_global', 'provider_fallback'} for group in descriptor['toolsets'] for t in group['tools']))
                 self.assertEqual(len(definitions),11)
                 self.assertNotIn('execute_data_query',{t.name for t in definitions})
+                published = {t.name for t in definitions}
                 for tool in definitions:
+                    companions = tool.meta.get('data-gateway/companion-tools', [])
+                    self.assertTrue(set(companions) <= published - {tool.name})
                     props = tool.inputSchema['properties']
                     if tool.name == 'describe_service':
                         self.assertNotIn('expected_data_environment', props)

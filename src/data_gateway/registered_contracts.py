@@ -158,6 +158,9 @@ class RegisteredContracts:
                 raise ValueError('Unknown or disabled tool')
             tool = self.runtime.tools[tool_name]
             contract = deepcopy(tool.contract)
+            if 'capability_summary' in contract:
+                from .capability_summary import published_summary
+                contract['capability_summary'] = deepcopy(published_summary(tool, self.runtime))
             for name in contract.get('concepts', []):
                 if name in self.platform_concepts:
                     contract.setdefault('semantic_contracts', {})[name] = deepcopy(self.runtime.concepts[name])
@@ -304,13 +307,13 @@ class RegisteredContracts:
                 'tool_levels': levels,
                 'tools': [{'name': name, 'purpose': self.describe(tool_name=name).get('description', ''),
                            'selection': self.tool_selection(name),
-                           **({'capability':capability_for(self.runtime.tools[name],self.revision),
+                           **({'capability':capability_for(self.runtime.tools[name],self.revision,runtime=self.runtime),
                                'usage_contract':{'tool':'describe_gateway_contract','arguments':{'tool_name':name,'section':'usage','expected_revision':self.revision}}} if name in self.runtime.tools else {}),
                            'contract': {'tool': 'describe_gateway_contract', 'arguments': {'tool_name': name}}} for name in names],
                 'concepts': [{'id': key} for key in sorted(self.runtime.concepts)],
                 'schemas': [{'id': key, 'contract': {'tool': 'describe_gateway_contract', 'arguments': {'schema_ref': key}}} for key in sorted(self.runtime.schemas)],
                 'resource': 'gateway://guide'}
-        discovered['exploration_entrypoints']=[{'tool':item['name'],'provider_id':item['capability'].get('provider_id'),**item['capability']['semantics']['exploration'],'input_contract':{'tool':'describe_gateway_contract','arguments':{'tool_name':item['name'],'section':'input_schema','expected_revision':self.revision}}} for item in discovered['tools'] if isinstance(item.get('capability',{}).get('semantics',{}).get('exploration'),dict)]
+        discovered['exploration_entrypoints']=[{**item['capability']['semantics']['exploration'],'tool':item['name'],'provider_id':item['capability'].get('provider_id'),'input_contract':{'tool':'describe_gateway_contract','arguments':{'tool_name':item['name'],'section':'input_schema','expected_revision':self.revision}}} for item in discovered['tools'] if isinstance(item.get('capability',{}).get('semantics',{}).get('exploration'),dict)]
         if getattr(self.runtime, 'access_providers', None) is not None:
             discovered['access'] = {'providers': sorted(self.runtime.access_providers),
                                     'scope': 'provider', 'management': False}

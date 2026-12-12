@@ -63,11 +63,15 @@ class RegisteredToolManager:
     def list_tools(self):
         _, _, view_terms = self.view_publication()
         tools = self.platform_publications(view_terms)
-        for name in sorted(visible_runtime(self.runtime).published):
-            registered = self.runtime.tools[name]
+        visible = visible_runtime(self.runtime)
+        for name in sorted(visible.published):
+            registered = visible.tools[name]
             tool = registered.definition
             from .capability_summary import DISCOVERY_ENTRY, DISCOVERY_ROLE, SOURCE_DESCRIPTION, capability_for, discovery_entry
-            metadata = {'data-gateway/toolset': tool.toolset_id, 'data-gateway/capability': capability_for(registered)}
+            metadata = {'data-gateway/toolset': tool.toolset_id, 'data-gateway/capability': capability_for(registered, runtime=visible)}
+            companions = metadata['data-gateway/capability']['semantics'].get('companion_tools')
+            if companions:
+                metadata['data-gateway/companion-tools'] = companions
             if discovery_entry((registered.metadata or {}).get('discovery_entry'), registered.annotations):
                 metadata[DISCOVERY_ENTRY] = True
                 exploration = metadata['data-gateway/capability']['semantics'].get('exploration')

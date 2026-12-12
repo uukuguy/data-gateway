@@ -28,7 +28,10 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(len(definitions),5)
                 request_schema=next(t.inputSchema for t in definitions if t.name=='prepare_data_query')
                 self.assertTrue(request_schema.get('$defs'), 'Query schema must describe nested fields, not an opaque object')
+                published = {t.name for t in definitions}
                 for tool in definitions:
+                    companions = tool.meta.get('data-gateway/companion-tools', [])
+                    self.assertTrue(set(companions) <= published - {tool.name})
                     props = tool.inputSchema['properties']
                     if tool.name == 'describe_service':
                         self.assertNotIn('expected_data_environment', props)
