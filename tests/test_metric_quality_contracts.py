@@ -88,3 +88,13 @@ def test_daily_recovery_requires_explicit_rediscovery(contracts):
         usage["sample_quality"]["incomplete_windows"]["rediscover_metric"] = "repeat"
     with pytest.raises(AssertionError):
         verify(rows)
+
+
+def test_series_cannot_recommend_only_rechecking_rounded_extrema(contracts):
+    rows = deepcopy(contracts)
+    for name in ("query_object_series", "query_database_series"):
+        for section in ("usage", "complete"):
+            rules = rows[name][1][section]["usage"]["sample_quality"]
+            rules["decimal_verification"] = "仅复核已返回时刻的 source_value"
+    with pytest.raises(AssertionError):
+        verify(rows)

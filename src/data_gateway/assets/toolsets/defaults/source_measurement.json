@@ -571,7 +571,7 @@
     {
       "id": "query_database_series",
       "name": "query_database_series",
-      "description": "依据discover_data_inventory的明确表族/粒度映射查询准确源键，无需预绑定data_ref。同一实现供达梦和SQLite使用。原始秒/分钟采样保留source_value，统计复用通用统计/按月输入缓存；时间带时区且[start,end)。多数据源必须显式选择；不根据名字猜对象、单位或把缺测补零。statistics为空返回原始采样，不读写统计缓存；请求统计时数值计算为float64，原始精确字符串保留。多个数据源且未给 source_id 时返回 ambiguous_data_source，不替调用方选择；候选来自 list_object_metrics 之后的 discover_metric_sources 或 get_metric_availability。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 计有效点缺口，分桶与缺测见 usage.sample_quality。",
+      "description": "按 discover_data_inventory 映射和准确源键查达梦或 SQLite，无需 data_ref。不猜对象或单位，不补零。statistics 为空返回原始秒/分钟采样，不读写缓存。统计可复用月缓存。多来源未选 source_id 返回 ambiguous_data_source。用 list_object_metrics 后的 discover_metric_sources 或 get_metric_availability 选择。带时区的 [start,end) 默认从最早记录至调用时，不缩窗，仍受预算限制。实际范围见 provenance.effective_time_bounds。missing_points 计有效点缺口，分桶与缺测见 usage.sample_quality。min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。",
       "input_schema": {
         "properties": {
           "mapping": {
@@ -789,7 +789,7 @@
       },
       "contract": {
         "name": "query_database_series",
-        "description": "依据discover_data_inventory的明确表族/粒度映射查询准确源键，无需预绑定data_ref。同一实现供达梦和SQLite使用。原始秒/分钟采样保留source_value，统计复用通用统计/按月输入缓存；时间带时区且[start,end)。多数据源必须显式选择；不根据名字猜对象、单位或把缺测补零。statistics为空返回原始采样，不读写统计缓存；请求统计时数值计算为float64，原始精确字符串保留。多个数据源且未给 source_id 时返回 ambiguous_data_source，不替调用方选择；候选来自 list_object_metrics 之后的 discover_metric_sources 或 get_metric_availability。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 计有效点缺口，分桶与缺测见 usage.sample_quality。",
+        "description": "按 discover_data_inventory 映射和准确源键查达梦或 SQLite，无需 data_ref。不猜对象或单位，不补零。statistics 为空返回原始秒/分钟采样，不读写缓存。统计可复用月缓存。多来源未选 source_id 返回 ambiguous_data_source。用 list_object_metrics 后的 discover_metric_sources 或 get_metric_availability 选择。带时区的 [start,end) 默认从最早记录至调用时，不缩窗，仍受预算限制。实际范围见 provenance.effective_time_bounds。missing_points 计有效点缺口，分桶与缺测见 usage.sample_quality。min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。",
         "input_schema": {
           "properties": {
             "mapping": {
@@ -1303,13 +1303,16 @@
             "partial_bucket": "hour/day/month 按北京时间自然边界分桶。partial_bucket 只表示 window_start/window_end 相对 start_time/end_time 被裁剪。样本完整性另看 calculation.coverage，按实际左闭右开窗口核验。",
             "statistics": "count 只计有效点。空桶 count=0，mean/min/max 为空。按有效点数加权核对整窗均值，不把无效值补零。整窗不可用时查看 gaps，区分 missing_annual_partition、no_records、no_valid_samples。",
             "cache": "cache_hit 只表示无需补取。先查 calculation.cache.intervals_complete，再按 intervals 的 start/end、source_query_id 与 acquired_at 核对取样。缓存段与统计桶可能有不同边界。",
-            "source_revision": "核对 provenance.source_revision，统计还需检查 data[0].result.provenance.source_revision。月缓存命中仍需核对来源版本。若返回 source_changed，整窗作废，重新发现并核实对象、指标、来源和单位后重查。不同版本不可拼接，版本相同也不保证跨库事务一致。"
+            "source_revision": "核对 provenance.source_revision，统计还需检查 data[0].result.provenance.source_revision。月缓存命中仍需核对来源版本。若返回 source_changed，整窗作废，重新发现并核实对象、指标、来源和单位后重查。不同版本不可拼接，版本相同也不保证跨库事务一致。",
+            "numeric_comparison": "min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。",
+            "decimal_verification": "不同十进制读数舍入后可能相同，峰谷时刻与超限结论都可能改变。省略 statistics，按同一 source_id 分段读取整窗 data.points，跳过无效点，用十进制解析 source_value 和原始阈值，按北京时间复算。仅回查返回的极值时刻不足以排除舍入并列。"
           }
         },
         "capability_summary": {
           "composition_constraints": [
             "missing_points 表示有效点数缺口。用 invalid_points 与 unobserved_points 区分无效与未观测。partial_bucket 表示边界裁剪，样本完整性看 coverage。",
-            "若返回 source_changed，丢弃本次结果，重新发现后重查整个窗口。"
+            "若返回 source_changed，丢弃本次结果，重新发现后重查整个窗口。",
+            "min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。"
           ]
         }
       },

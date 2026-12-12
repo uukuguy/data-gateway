@@ -165,6 +165,31 @@ def verify_sections(name, entry, sections):
         assert "source_changed" in rules["source_revision"]
         assert "provenance.source_revision" in rules["source_revision"]
         assert any("source_changed" in constraint for constraint in constraints)
+    if name in ("query_object_series", "query_database_series"):
+        comparison = rules["numeric_comparison"]
+        assert comparison in constraints and comparison in full["description"]
+        assert all(
+            phrase in comparison
+            for phrase in (
+                "min/max",
+                "float64",
+                "并列取最早时刻",
+                "above_count/above_days",
+                "严格大于 threshold",
+                "source_value",
+            )
+        )
+        assert all(
+            phrase in rules["decimal_verification"]
+            for phrase in (
+                "舍入",
+                "省略 statistics",
+                "source_id",
+                "整窗",
+                "十进制",
+                "source_value",
+            )
+        )
     if name in ("get_metric_coverage_report", "list_metric_coverage_index"):
         identity = short["usage"]["observation_identity"]
         assert identity in constraints and identity in full["description"]
@@ -266,6 +291,7 @@ async def main():
         summary_constraints_verified=True,
         section_fingerprints_verified=True,
         series_rules_match=True,
+        series_numeric_comparison_verified=True,
         report_and_index_rules_match=True,
         report_recovery_actions_verified=True,
         source_change_restart_verified=True,

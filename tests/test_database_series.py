@@ -22,6 +22,49 @@ class DatabaseSeriesTests(unittest.TestCase):
         self.backend=DatabaseBackend(SQLiteDriver(self.path),schemas=['main'])
         self.mapping=DatabaseSeriesMapping(id='power',table_pattern='main.H_{year}',value_columns=['V00','V01','V02'],sample_seconds=60,bucket_seconds=180)
 
+    def test_float64_extrema_and_threshold_preserve_raw_decimal_evidence(self):
+        from decimal import Decimal
+        from unittest.mock import patch
+        from grid_database.domain.object_metrics import ObjectMetrics
+
+        readings = ('1', '1.00000000000000001', '0.99999999999999999')
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE H_2025 SET V00=?, V01=?, V02=?", readings)
+        config = self.root / 'g.json'
+        config.write_text(json.dumps(dict(
+            data_backend='database', database=dict(driver='sqlite', data_path=self.path.name,
+                                                   schemas=['main'], source_id='fixture'),
+            database_series=[self.mapping.model_dump()], limits=dict(cache_path='stats.sqlite'))))
+        gateway = Gateway.from_file(config)
+        ref = dict(mapping_id='power', object_ref=dict(object_id='001', object_type='grid'), measurement_id='P')
+        start, end = '2025-01-01T00:00:00+08:00', '2025-01-01T00:03:00+08:00'
+        exact = list(map(Decimal, readings))
+        self.assertEqual((exact.index(max(exact)), exact.index(min(exact))), (1, 2))
+        self.assertEqual(sum(v > 1 for v in exact), 1)
+        with patch.object(ObjectMetrics, '_validate_ref', return_value=self.mapping):
+            for tool, args in [(gateway.query_database_series, ('power', '001', 'P')),
+                               (gateway.query_object_series, (ref,))]:
+                raw = tool(*args, start, end, source_id='A')['data']['points']
+                self.assertEqual(tuple(p['source_value'] for p in raw), readings)
+                self.assertEqual([p['value'] for p in raw], [1.0] * 3)
+                for mode, resolution in [('bypass', 'period'), ('refresh', 'hour'), ('use', 'day')]:
+                    with self.subTest(tool=tool.__name__, mode=mode):
+                        packet = tool(*args, start, end, source_id='A', cache_mode=mode,
+                                      statistics=['min', 'max', 'above_count', 'above_days', 'count'],
+                                      threshold=1.0, resolution=resolution)
+                        result = packet['data'][0]['result']
+                        expected = dict(min=dict(value=1.0, time=start), max=dict(value=1.0, time=start),
+                                        above_count=0, above_days=0, count=3)
+                        data = result['data']
+                        if resolution == 'period':
+                            self.assertEqual(data, expected)
+                        else:
+                            self.assertEqual(data['summary'], expected)
+                            self.assertEqual(data['points'][0]['statistics'], expected)
+                        self.assertEqual(result['calculation']['cache_hit'], mode == 'use')
+                        self.assertEqual(result['calculation']['extrema_ties'], 'earliest occurrence')
+                        self.assertIn('float64', result['provenance']['numeric_representation'])
+
     def test_cached_calendar_buckets_reconcile_cross_year_null_zero_and_absence(self):
         from copy import deepcopy
         from datetime import datetime, timedelta
