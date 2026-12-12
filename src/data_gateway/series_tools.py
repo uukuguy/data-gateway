@@ -123,6 +123,7 @@ def _failure(error):
     message = {
         "analysis_storage_unavailable": "存储暂不可用，请恢复后先检查原计划状态，勿自动重取。",
         "analysis_checksum_failed": "计划或证据完整性检查失败。保留原引用并核查存储，勿自动重取。",
+        "analysis_source_unavailable": "来源不在当前授权目录，请重新发现并核实对象与权限，不要猜测标识。",
         "analysis_catalog_changed": "目录修订已变化。请从首页重新发现，勿合并跨版本候选。",
         "analysis_binding_changed": "定义、契约或来源绑定已变化。请重新发现和预检，勿续用旧分片。",
     }.get(code, "核对授权目录、对象、时间、采样边界和预算。引用失效时请重新准备。")
@@ -210,6 +211,7 @@ class Analysis:
         if expected_revision is not None and expected_revision != revision:
             raise ValueError("analysis_catalog_changed")
         matches = []
+        words = query.casefold().split()
         for key, s in sorted(visible.items()):
             text = [
                 key,
@@ -220,7 +222,7 @@ class Analysis:
                 s.scope,
                 *s.aliases,
             ]
-            if not any(query.strip().casefold() in t.casefold() for t in text):
+            if not all(any(word in t.casefold() for t in text) for word in words):
                 continue
             problems = s.semantic_gaps(operation)
             if start:
@@ -259,15 +261,25 @@ class Analysis:
             "next_tool": "prepare_series_plan" if matches else None,
         }
 
-        if data["next_offset"] is not None:
+        if not matches:
+            data["guidance"] = (
+                "当前关键词未命中，不能推断无数据。请用短词或空查询重新发现，空格分隔的词须全部匹配。"
+            )
+        elif conflicts:
+            data["guidance"] = (
+                "候选存在口径差异，先核对冲突字段。不得自行选择同名对象或计算不可比差额。"
+            )
+        if data["next_offset"] is not None or (words and not matches and visible):
+            # A bounded explicit catalog browse can recover an over-constrained search.
+            # Keep it separate from matches and never select a source automatically.
             data["next_action"] = {
                 "tool": "discover_series_sources",
                 "arguments": {
-                    "query": query,
+                    "query": query if matches else "",
                     "operation": operation,
                     "start_time": start,
                     "end_time": end,
-                    "offset": data["next_offset"],
+                    "offset": data["next_offset"] or 0,
                     "limit": limit,
                     "expected_catalog_revision": revision,
                 },
@@ -687,7 +699,7 @@ class Analysis:
                 else [
                     gap(
                         "analysis_unverified",
-                        "仅展示可核对的样本和已覆盖贡献，禁止推断完整差额。",
+                        "只报告已核实的观测范围与缺口。禁止将缺失值填零、将部分贡献作为完整总量或自行计算已阻止的差额。",
                     )
                 ]
             ),
@@ -710,7 +722,7 @@ def register_series_tools(
         limit: int = 20,
         expected_catalog_revision: str | None = None,
     ) -> Result:
-        """按对象原码、统一标识、别名或指标发现当前授权的时序定义、来源、口径冲突与有效期。不读源，声明不证明实际覆盖。翻页与预检传回 catalog_revision 作为 expected_catalog_revision，修订变化后从首页重新发现。"""
+        """按对象原码、统一标识、别名或指标发现当前授权的时序定义、来源、口径冲突与有效期。空格分隔多个关键词时要求全部命中。无结果时缩短关键词或留空，不读源，声明不证明实际覆盖。翻页与预检传回 catalog_revision 作为 expected_catalog_revision，修订变化后从首页重新发现。"""
         try:
             return as_result(
                 result(

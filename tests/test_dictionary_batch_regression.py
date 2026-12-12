@@ -104,6 +104,8 @@ def test_joint_receipt_preserves_binding_pages_and_evidence(tmp_path):
         section = packet['data']['sections']['metric_bindings']
         receipt = section['receipts'][0]['data']
         assert receipt['revision'] == 'v1' and receipt['historical_evidence'] == [{'metric_mentions': ['00002026']}]
+        assert receipt['evidence_scope']['live_data_verified'] is False
+        assert receipt['evidence_scope']['current_window_complete'] is None
         assert receipt['declarations']['scope_unavailable'] and receipt['structured_tables'] == []
         assert len(section['rows']) == 1 and section['query_hits'][0]['next_offset'] == 1
         page = await mcp.call_tool('search_gateway_metric_bindings', {

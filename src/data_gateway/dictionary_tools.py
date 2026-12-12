@@ -288,6 +288,9 @@ def annual_field_navigation(query, kind, scope, has_rows, visible_tools):
 
 def find_business_evidence(path, query, metric_codes=(), expected_revision=None):
     query = query.strip()
+    ticket = re.fullmatch(r"(?:历史验收台账|验收用例|业务用例)\s*([SQ]\d{2})", query, re.IGNORECASE)
+    if ticket:
+        query = ticket[1]
     codes = sorted({query, *metric_codes})
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as database:
         database.execute("BEGIN")
@@ -469,12 +472,12 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
         return platform_response(data)
 
     @mcp.tool(annotations=annotations, meta={"data-gateway/capability": {"semantics": {
-        "search_aliases": ["指标字典", "业务指标", "指标原码", "历史宽表", "接入电网口径风电", "新能源受阻电力"],
+        "search_aliases": ["历史验收台账", "验收用例", "指标字典", "业务指标", "指标原码", "历史宽表", "接入电网口径风电", "新能源受阻电力"],
         "companion_tools": ["resolve_gateway_metric_query"],
     }}})
     async def search_gateway_metric_bindings(query: str, offset: int = 0, limit: int = 20,
                                              expected_revision: str | None = None) -> Result:
-        """检索已登记的指标取数路径和口径歧义。路径与目录声明按相同 offset 各取至多 limit 行，按顶层 next_offset 续查。历史样本仅验证所述范围，当前窗口需实际查询。"""
+        """按历史验收台账编号检索来源表和指标编码，query 传单个用例编号（S01–S10 或 Q01–Q44），historical_evidence 保留历史取数依据。也可按指标词检索已登记的取数路径和口径歧义。路径与目录声明按相同 offset 各取至多 limit 行，按顶层 next_offset 续查。历史样本仅验证所述范围，当前窗口需实际查询。"""
         if not query.strip() or len(query) > 128 or not 1 <= limit <= 100 or not 0 <= offset <= 100000:
             return as_result(result("error", gaps=[gap("dictionary_invalid_query", "关键词或分页超出限制。")]))
         runtime = get_visible_runtime()
@@ -521,7 +524,13 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
         # A shared offset advances both the curated bindings and the declarations.
         # Either stream may outlast the other, including when the catalog is unavailable.
         next_offset = offset + limit if len(rows) > offset + limit else declarations.get("next_offset")
-        return platform_response({"rows": rows[offset:offset + limit], "historical_evidence": evidence,
+        return platform_response({"rows": rows[offset:offset + limit],
+                                  "evidence_scope": {
+                                      "live_data_verified": False,
+                                      "current_window_complete": None,
+                                      "guidance": "当前只检索目录和历史记录。历史核准仅适用于当时样本，不能据此确认当前完整结果。当前对象、窗口、权限及覆盖须另行核实。",
+                                  },
+                                  "historical_evidence": evidence,
                                   "structured_tables": tables,
                                   "declarations": declarations,
                                   "revision": declarations.get("revision"),
