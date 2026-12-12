@@ -15,5 +15,6 @@
   "series_rules_match": true,
   "report_and_index_rules_match": true,
   "report_recovery_actions_verified": true,
-  "source_change_restart_verified": true
+  "source_change_restart_verified": true,
+  "series_alignment_revision_rules_verified": true
 }

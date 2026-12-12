@@ -5,7 +5,7 @@
   "title": "运行量测",
   "description": "发现量测指标、来源和覆盖，并按对象引用查询库表曲线。",
   "provider": "电科院达梦数据库",
-  "version": "1.5",
+  "version": "1.6",
   "scope": "complete",
   "implementation": {
     "factory": "data_gateway.default_toolsets.operation.implementation:load"
@@ -4190,12 +4190,14 @@
           "sample_quality": {
             "result_path": "data.series[].bins[]。结合每条序列的 source_status 和 gaps 判断缺口，先排除源查询失败。",
             "missing_points": "expected_points - valid_points - invalid_points - conflicting_points，只计未观测的采样位置。空值与冲突单列，重复记录不能补齐缺口。",
-            "complete": "部分桶可能仍有均值。跨序列比较先看 complete 和 data.common_coverage.complete_bin_indices（从 0 开始），共同完整不保证单位或业务口径相容。"
+            "complete": "部分桶可能仍有均值。跨序列比较先看 complete 和 data.common_coverage.complete_bin_indices（从 0 开始），共同完整不保证单位或业务口径相容。",
+            "source_revision": "核对 data.source_revision 与 data.series[].provenance.source_revision 及各 metric_ref.revision。若返回 source_changed，整窗作废，重新发现并核实对象、指标、来源和单位后重查。不同版本不可拼接，版本相同也不保证跨库事务一致。"
           }
         },
         "capability_summary": {
           "composition_constraints": [
-            "missing_points 只计未观测位置，空值另计 invalid_points。比较时核对 common_coverage.complete_bin_indices。"
+            "missing_points 只计未观测位置，空值另计 invalid_points。比较时核对 common_coverage.complete_bin_indices。",
+            "若返回 source_changed，丢弃本次结果，重新发现后重查整个窗口。"
           ]
         }
       },
@@ -4942,12 +4944,14 @@
             "unobserved_points": "max(0, expected_points - (received_points - off_grid_points))，未观测的采样位置数。偏离网格的点不能补齐缺口。",
             "partial_bucket": "hour/day/month 按北京时间自然边界分桶。partial_bucket 只表示 window_start/window_end 相对 start_time/end_time 被裁剪。样本完整性另看 calculation.coverage，按实际左闭右开窗口核验。",
             "statistics": "count 只计有效点。空桶 count=0，mean/min/max 为空。按有效点数加权核对整窗均值，不把无效值补零。整窗不可用时查看 gaps，区分 missing_annual_partition、no_records、no_valid_samples。",
-            "cache": "cache_hit 只表示无需补取。先查 calculation.cache.intervals_complete，再按 intervals 的 start/end、source_query_id 与 acquired_at 核对取样。缓存段与统计桶可能有不同边界。"
+            "cache": "cache_hit 只表示无需补取。先查 calculation.cache.intervals_complete，再按 intervals 的 start/end、source_query_id 与 acquired_at 核对取样。缓存段与统计桶可能有不同边界。",
+            "source_revision": "核对 provenance.source_revision，统计还需检查 data[0].result.provenance.source_revision。月缓存命中仍需核对来源版本。若返回 source_changed，整窗作废，重新发现并核实对象、指标、来源和单位后重查。不同版本不可拼接，版本相同也不保证跨库事务一致。"
           }
         },
         "capability_summary": {
           "composition_constraints": [
-            "missing_points 表示有效点数缺口。用 invalid_points 与 unobserved_points 区分无效与未观测。partial_bucket 表示边界裁剪，样本完整性看 coverage。"
+            "missing_points 表示有效点数缺口。用 invalid_points 与 unobserved_points 区分无效与未观测。partial_bucket 表示边界裁剪，样本完整性看 coverage。",
+            "若返回 source_changed，丢弃本次结果，重新发现后重查整个窗口。"
           ]
         }
       },

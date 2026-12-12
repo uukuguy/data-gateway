@@ -30,7 +30,10 @@ class Operations:
         with captured_backends(self) as held:
             failure=call_binding_failure(held)
             if failure is not None:return failure
-            return MetricAlignment(self).query(queries, start_time, end_time, bin_seconds)
+            try:
+                return MetricAlignment(self).query(queries, start_time, end_time, bin_seconds)
+            except SourceError as error:
+                return self._failure(error, None)
 
 
     def get_metric_coverage_report(self, queries, start_time, end_time, cache_mode='use'):

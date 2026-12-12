@@ -8,7 +8,12 @@ import json
 import math
 import re
 
-from scripts.capstone_bucket_evidence import MINUTE, STATISTICS, check_buckets
+from scripts.capstone_bucket_evidence import (
+    MINUTE,
+    STATISTICS,
+    check_buckets,
+    check_series_revision,
+)
 from scripts.check_capstone_regions import (
     ROOT,
     POLICY,
@@ -205,6 +210,8 @@ async def evaluate(*, audit=False, reuse=False, extend=False):
                 tool,
                 packet["status"],
             )
+            if tool == "query_object_series":
+                check_series_revision(tool, args, packet)
             provenance = packet["provenance"]
             assert (
                 provenance["database_driver"] == "sqlite"
@@ -343,6 +350,7 @@ async def evaluate(*, audit=False, reuse=False, extend=False):
         unit=unit,
         timestamps_and_values_match=True,
         separate_source_references=True,
+        series_revisions_verified=True,
         statistics_checked=["count", "mean", "min", "max", "extrema_times"],
         energy_conversion_performed=False,
         calls=calls,

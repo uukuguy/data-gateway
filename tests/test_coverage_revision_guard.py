@@ -10,9 +10,9 @@ from data_gateway.service import Gateway
 from grid_database.domain.coverage_index import CoverageIndex, source_revision
 from grid_database.domain.object_metrics import ObjectMetrics
 
-START = "2025-01-01T23:00:00+08:00"
-MID = "2025-01-02T00:00:00+08:00"
-END = "2025-01-02T01:00:00+08:00"
+START = "2025-01-31T23:00:00+08:00"
+MID = "2025-02-01T00:00:00+08:00"
+END = "2025-02-01T01:00:00+08:00"
 
 
 @pytest.fixture
@@ -24,8 +24,8 @@ def source(tmp_path, monkeypatch):
             PRAGMA wal_autocheckpoint=0;
             CREATE TABLE H_2025(ID TEXT,MEAS_TYPE TEXT,DATASOURCE_ID TEXT,CREATE_TIME TIMESTAMP,V00 REAL,
                 PRIMARY KEY(ID,MEAS_TYPE,DATASOURCE_ID,CREATE_TIME));
-            INSERT INTO H_2025 VALUES ('site','P','a','2025-01-01 23:00:00',1);
-            INSERT INTO H_2025 VALUES ('site','P','a','2025-01-02 00:00:00',2);
+            INSERT INTO H_2025 VALUES ('site','P','a','2025-01-31 23:00:00',1);
+            INSERT INTO H_2025 VALUES ('site','P','a','2025-02-01 00:00:00',2);
             PRAGMA wal_checkpoint(TRUNCATE);
         """)
         config = tmp_path / "gateway.json"
@@ -74,7 +74,7 @@ def source(tmp_path, monkeypatch):
         def commit():
             before = path.stat()
             db.execute(
-                "UPDATE H_2025 SET V00=NULL WHERE CREATE_TIME='2025-01-02 00:00:00'"
+                "UPDATE H_2025 SET V00=NULL WHERE CREATE_TIME='2025-02-01 00:00:00'"
             )
             assert path.stat().st_mtime_ns == before.st_mtime_ns
             assert (tmp_path / "source.sqlite-wal").stat().st_size > 0
@@ -245,3 +245,116 @@ def test_attached_file_identity_tracks_nonempty_wal_only(tmp_path, changed):
         after = driver.cache_identity()
         assert after.pop(str(paths[changed]) + "-wal")[1] > 0
         assert after == before
+
+
+def series(gateway, ref, *, direct=False, end=END, mode=None):
+    args = dict(start_time=START, end_time=end, source_id="a")
+    if mode:
+        args.update(statistics=["count", "mean"], cache_mode=mode)
+    if direct:
+        return gateway.query_database_series("power", "site", "P", **args)
+    return gateway.query_object_series(ref, **args)
+
+
+@pytest.mark.parametrize("direct", [True, False])
+@pytest.mark.parametrize("mode", [None, "use", "refresh", "bypass"])
+def test_series_change_during_read_rejects_raw_and_statistics(
+    source, monkeypatch, mode, direct
+):
+    from grid_database.database import series as reader
+
+    gateway, ref, commit, _ = source
+    if mode == "use":
+        series(gateway, ref, end=MID, mode="use", direct=direct)
+    before = reader.read_series
+    reads = []
+
+    def read(*args, **kwargs):
+        rows = before(*args, **kwargs)
+        reads.append(args[4].isoformat())
+        if args[5].isoformat() == END:
+            commit()
+        return rows
+
+    with monkeypatch.context() as patch:
+        patch.setattr(reader, "read_series", read)
+        rejected(series(gateway, ref, mode=mode, direct=direct))
+    if mode == "use":
+        assert reads == [MID]
+    if mode in ("use", "refresh"):
+        with closing(sqlite3.connect(gateway.cache.path)) as db:
+            # Only the fully verified first month may remain under the old key.
+            assert db.execute("SELECT count(*) FROM results").fetchone()[0] == 1
+    fresh = dict(ref, revision=source_revision(gateway))
+    recovered = series(gateway, fresh, mode="use", direct=direct)
+    assert recovered["provenance"]["source_revision"] == fresh["revision"]
+    inner = recovered["data"][0]["result"]
+    assert inner["provenance"]["source_revision"] == fresh["revision"]
+    assert not inner["calculation"]["cache_hit"]
+    assert inner["data"] == {"mean": 1.0, "count": 1}
+
+
+def test_monthly_cache_only_change_rejects_entire_result(source, monkeypatch):
+    gateway, ref, commit, _ = source
+    series(gateway, ref, mode="use")
+    original = gateway.cache._read
+    hits = []
+
+    def cached(*args, **kwargs):
+        entry = original(*args, **kwargs)
+        assert entry
+        hits.append(True)
+        if len(hits) == 2:
+            commit()
+        return entry
+
+    monkeypatch.setattr(gateway.cache, "_read", cached)
+    rejected(series(gateway, ref, mode="use"))
+    assert len(hits) == 2
+
+
+@pytest.mark.parametrize("when", [1, 2])
+def test_alignment_invalidates_all_bins_when_sources_change(source, monkeypatch, when):
+    gateway, ref, commit, _ = source
+    queries = [dict(metric_ref=ref, source_id=k) for k in ("a", "b")]
+    original = ObjectMetrics.query
+    reads = []
+
+    def query(self, *args, **kwargs):
+        result = original(self, *args, **kwargs)
+        reads.append(True)
+        if len(reads) == when:
+            commit()
+        return result
+
+    monkeypatch.setattr(ObjectMetrics, "query", query)
+    rejected(gateway.align_object_metrics(queries, START, END, 3600))
+    assert len(reads) == when
+
+
+def test_stable_revision_is_shared_by_cached_stats_and_aligned_sources(source):
+    from copy import deepcopy
+    from scripts.capstone_bucket_evidence import check_series_revision
+
+    gateway, ref, _, _ = source
+    queries = [dict(metric_ref=ref, source_id=k) for k in ("a", "b")]
+    args = dict(metric_ref=ref, statistics=["count", "mean"])
+    series(gateway, ref, mode="use")
+    cached = series(gateway, ref, mode="use")
+    assert cached["data"][0]["result"]["calculation"]["cache_hit"]
+    aligned = gateway.align_object_metrics(queries, START, END, 3600)
+    assert check_series_revision("query_object_series", args, cached) == ref["revision"]
+    assert (
+        check_series_revision("align_object_metrics", {"queries": queries}, aligned)
+        == ref["revision"]
+    )
+
+    broken = deepcopy(cached)
+    broken["data"][0]["result"]["provenance"]["source_revision"] = "stale"
+    with pytest.raises(AssertionError):
+        check_series_revision("query_object_series", args, broken)
+    for i in range(2):
+        broken = deepcopy(aligned)
+        broken["data"]["series"][i]["provenance"]["source_revision"] = "stale"
+        with pytest.raises(AssertionError):
+            check_series_revision("align_object_metrics", {"queries": queries}, broken)

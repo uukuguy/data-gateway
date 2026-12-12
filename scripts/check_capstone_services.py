@@ -260,10 +260,12 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
         with readonly("metadata.sqlite") as meta, readonly("data.sqlite") as db:
             if plants:
                 from scripts.capstone_plant_coverage import check_plants
+                from scripts.capstone_bucket_evidence import check_series_revision
 
                 gateway_calls = []
                 coverage_revisions = set()
                 revision_checks = []
+                series_checks = []
 
                 async def plant_gateway(
                     tool,
@@ -336,6 +338,16 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                                     not item["cache_hit"] and not item["index_written"]
                                 )
                         revision_checks.append(tool)
+                    if tool in {
+                        "query_object_series",
+                        "query_database_series",
+                        "align_object_metrics",
+                    }:
+                        coverage_revisions.add(
+                            check_series_revision(tool, args, packet)
+                        )
+                        assert len(coverage_revisions) == 1
+                        series_checks.append(tool)
                     origins = (
                         [s["provenance"] for s in packet["data"]["series"]]
                         if tool == "align_object_metrics"
@@ -355,6 +367,12 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                     "get_metric_coverage_report",
                     "list_metric_coverage_index",
                 }
+                assert set(series_checks) == {
+                    "query_object_series",
+                    "query_database_series",
+                    "align_object_metrics",
+                }
+                extra["series_revision_checks"] = len(series_checks)
                 extra["coverage_revision_checks"] = len(revision_checks)
                 extra["plant_gateway_calls"] = len(gateway_calls)
             elif generator_metrics:

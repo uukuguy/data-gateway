@@ -3,6 +3,7 @@ from collections import defaultdict
 from datetime import timedelta
 import math
 from data_gateway.contracts import validate_window, result, gap
+from data_gateway.source_errors import SourceError
 from grid_database.domain.weather_services import instant
 from grid_database.domain.object_metrics import ObjectMetrics
 
@@ -51,6 +52,12 @@ class MetricAlignment:
         if not isinstance(queries,list) or not 1<=len(queries)<=5 or end-start>timedelta(days=1):
             raise ValueError('Select 1..5 explicitly sourced metrics and at most 24 hours')
         metrics=ObjectMetrics(self.gateway);items=[];partial=False
+        revision = metrics._revision()
+
+        def check_revision():
+            if metrics._revision() != revision:
+                raise SourceError('source_changed', 'Source changed during alignment. Rediscover all metrics and restart.')
+
         for q in queries:
             if (not isinstance(q, dict) or set(q) != {'metric_ref', 'source_id'}
                     or not isinstance(q['source_id'], str) or not q['source_id'].strip()):
@@ -60,6 +67,9 @@ class MetricAlignment:
         for q in queries:
             mapping=metrics._validate_ref(q['metric_ref'])
             response=metrics.query(q['metric_ref'],start_time,end_time,q['source_id'], retain_invalid_points=True)
+            check_revision()
+            if any(g['reason'] == 'source_changed' for g in response.get('gaps', [])):
+                raise SourceError('source_changed', 'Source changed during alignment. Rediscover all metrics and restart.')
             rows=align_points((response.get('data') or {}).get('points',[]),start_time,end_time,bin_seconds,mapping.sample_seconds)
             partial |= response['status']!='ok' or any(not r['complete'] for r in rows)
             items.append({**q,'sample_seconds':mapping.sample_seconds,'bins':rows,'unit':(response.get('data') or {}).get('unit'),
@@ -69,7 +79,8 @@ class MetricAlignment:
         # certify compatible units, aggregation rules or operational semantics.
         total = len(items[0]['bins'])
         common = [i for i in range(total) if all(item['bins'][i]['complete'] for item in items)]
-        return result('partial' if partial else 'ok',{'series':items,'bin_seconds':bin_seconds,
+        check_revision()
+        return result('partial' if partial else 'ok',{'series':items,'bin_seconds':bin_seconds,'source_revision':revision,
             'common_coverage': {'total_bins': total, 'complete_bin_indices': common,
                                 'basis': 'all_native_samples_present_zero_based_bins_only'},
             'cross_source_filling_performed':False,'interpolation_performed':False,

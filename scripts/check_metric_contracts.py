@@ -108,6 +108,10 @@ def verify_sections(name, entry, sections):
         and "usage.sample_quality" in full["description"]
     )
     rules = short["usage"]["sample_quality"]
+    if name in ("query_object_series", "query_database_series", "align_object_metrics"):
+        assert "source_changed" in rules["source_revision"]
+        assert "provenance.source_revision" in rules["source_revision"]
+        assert any("source_changed" in constraint for constraint in constraints)
     if name in ("get_metric_coverage_report", "list_metric_coverage_index"):
         daily = name == "get_metric_coverage_report"
         path = "data.items[]" if daily else "data.entries[]"
@@ -188,6 +192,7 @@ async def main():
         report_and_index_rules_match=True,
         report_recovery_actions_verified=True,
         source_change_restart_verified=True,
+        series_alignment_revision_rules_verified=True,
     )
 
 

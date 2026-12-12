@@ -220,3 +220,11 @@ node tests/browser/data_service_overview.cjs
 上述验证只针对隔离 SQLite 文件和可检测的来源标识变化。未改写联调业务副本，未验证达梦数据库的行级变更检测，不保证跨库事务一致性。
 
 本机 `20261213-coverage-revision` 的 [电厂复核](agent-benchmark-20261213/capstone-plant-coverage.json) 在 147 次主网关调用中核对了 32 份日报及索引回执，均指向同一来源版本。成功项均匹配该版本，故意提交的过期引用仍逐项拒绝，未复用缓存或写入索引。[电网跨月复核](agent-benchmark-20261213/capstone-grid-intervals.json) 的 19 次调用也通过。业务副本在本轮联调期间保持稳定，变更反例仅在临时数据库执行。
+
+## 跨月时序与对齐的版本核对
+
+[隔离反例](../../tests/test_coverage_revision_guard.py)在北京时间 1 月末和 2 月初各放一个采样点。另一个 SQLite 连接在取样完成、缓存命中或对齐读取过程中提交修改，将第二个点置空。修复前 11 个反例中有 10 个仍返回部分结果，另一个将来源变动暴露为未处理的引用异常。修复后，对象时序与库表时序在原始读取、缓存补取、刷新和绕过缓存时均拒绝版本变化，缓存全部命中时也要复查。首月已经核验的缓存可以保留在旧版本下，受变更影响的第二个月不得写入旧键。按新版本重查，仅首月一个有效点参与统计。
+
+两项对齐分别在第一项和第二项读取后触发变更，均返回 `source_changed`，不输出分桶或共同覆盖。稳定环境下另对统计子结果及两个对齐来源逐一注入错误版本，校验脚本均拒绝。该测试只对临时副本写入数据，未对本地业务副本执行变更。
+
+本机发行版 `20261213-series-revision-2` 使用只读业务副本。[电厂验证](agent-benchmark-20261213/capstone-plant-coverage.json)的 147 次网关调用中，91 次时序与对齐检查、32 次日报与索引检查的来源版本一致。[契约检查](agent-benchmark-20261213/metric-quality-contracts.json)通过。电网两个来源在[首次读取](agent-benchmark-20261213/capstone-grid-intervals-cold.json)时均未命中，子窗直接复用，扩窗各补取一个区间。[再次读取](agent-benchmark-20261213/capstone-grid-intervals.json)时首窗、子窗、扩窗均命中，无需补取。两轮各核对 19 次调用。运行中修改来源的场景仅在隔离测试中验证。

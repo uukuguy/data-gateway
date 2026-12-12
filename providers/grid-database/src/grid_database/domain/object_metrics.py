@@ -1,7 +1,7 @@
 """Business object → source metric definition → explicit shared series adapter."""
 import re
 from grid_database.domain.business import BusinessObjects
-from grid_database.domain.coverage_index import source_revision
+from grid_database.domain.coverage_index import check_source_revision, source_revision
 from data_gateway.source_errors import SourceError
 
 
@@ -144,13 +144,16 @@ class ObjectMetrics:
 
     def query(self, metric_ref, start_time, end_time, source_id=None, statistics=None,
               resolution='period', threshold=None, cache_mode='use', *, retain_invalid_points=False):
+        revision = self._revision()
         self._validate_ref(metric_ref)
+        check_source_revision(self.gateway, revision)
         response = self.gateway.query_database_series(mapping=metric_ref['mapping_id'],
             object_id=metric_ref['object_ref']['object_id'], measurement_id=metric_ref['measurement_id'],
             start_time=start_time, end_time=end_time, source_id=source_id, statistics=statistics,
             resolution=resolution, threshold=threshold, cache_mode=cache_mode,
             **({'retain_invalid_points': True} if retain_invalid_points else {}))
 
+        check_source_revision(self.gateway, revision)
         if metric_ref['object_ref']['object_type']=='storage_unit' and response['status'] in {'ok','partial'}:
             response['status']='partial'
             response.setdefault('gaps',[]).append({'reason':'storage_measurement_scale_unverified',

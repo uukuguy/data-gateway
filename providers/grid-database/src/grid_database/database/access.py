@@ -7,6 +7,7 @@ from data_gateway.diagnostics import span
 
 from data_gateway.contracts import ArgumentRejection, StatisticsQuery, gap, result, subquery_gaps, validate_window, parse_time
 from data_gateway.source_errors import SourceError
+from grid_database.domain.coverage_index import check_source_revision, source_revision
 from data_gateway.statistics import Accumulator, bucket_end, bucket_start, expected_points, normalize_points
 
 
@@ -47,6 +48,18 @@ def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end
     mapping = next((m for m in gateway.catalog.settings.database_series if m.id == mapping_id), None)
     if mapping is None:
         raise ValueError('Choose a discovered database series mapping')
+    try:
+        revision = source_revision(gateway)
+        response = _query_series(gateway, database, mapping, object_id, measurement_id, start_time, end_time,
+                                 source_id, statistics, resolution, threshold, cache_mode, retain_invalid_points, revision)
+        check_source_revision(gateway, revision)
+        return response
+    except SourceError as error:
+        return _failure(error, None)
+
+
+def _query_series(gateway, database, mapping, object_id, measurement_id, start_time, end_time,
+                  source_id, statistics, resolution, threshold, cache_mode, retain_invalid_points, revision):
     metadata = database if gateway.catalog.settings.metadata_database is None else gateway.metadata_database
     object_row, measure_row, unit, metadata_verified = _dictionary(gateway, mapping, object_id, measurement_id, metadata)
     provenance = database.provenance()
@@ -58,15 +71,16 @@ def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end
                 'metadata_snapshot': metadata.snapshot_id if metadata else None,
                 'driver_identity': database.driver.cache_identity(),
                 'binding': provenance['binding'], 'origin': provenance['origin']}
+    check_source_revision(gateway, revision)
     ref = 'database.' + hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:24]
-    labels = {'object_name': (object_row or {}).get('NAME') or (object_row or {}).get('NAME_CHN') or f'Source object {object_id}',
+    labels = {'source_revision': revision, 'object_name': (object_row or {}).get('NAME') or (object_row or {}).get('NAME_CHN') or f'Source object {object_id}',
               'indicator': (measure_row or {}).get('NAME_CHN') or f'Source measurement {measurement_id}',
               'unit': unit, 'origin': provenance['origin'],
               'metadata_source': metadata.source_id if metadata else None,
               'data_revision': database.snapshot_id}
     if statistics is None:
         response = _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified, database,
-                                retain_invalid_points=retain_invalid_points)
+                                retain_invalid_points=retain_invalid_points, revision=revision)
         targets = [response]
     else:
         response = _read_statistics(gateway, mapping, object_id, measurement_id, source_id, ref, identity,
@@ -78,7 +92,7 @@ def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end
                  'single_observed' if observed is not None else 'unspecified')
     for target in targets:
         target['provenance'].update(database.provenance())
-        target['provenance'].update(database_mapping=mapping.id, source_object_id=object_id,
+        target['provenance'].update(source_revision=revision, database_mapping=mapping.id, source_object_id=object_id,
                                     source_measurement_id=measurement_id, unit=unit,
                                     source_id=source_id if source_id is not None else observed,
                                     source_selection=selection,
@@ -111,7 +125,7 @@ def _dictionary(gateway, mapping, object_id, measurement_id, metadata=None):
     return None, None, None, False
 
 
-def _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, timeout, database=None):
+def _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, timeout, database=None, *, revision):
     from grid_database.database.series import read_series
     backend = gateway.database if database is None else database
     deadline = time.monotonic() + timeout
@@ -123,6 +137,10 @@ def _chunks(gateway, mapping, object_id, measurement_id, source_id, start, end, 
         stop = min(end, cursor + timedelta(days=gateway.limits.chunk_days))
         batch = read_series(backend, mapping, object_id, measurement_id, cursor, stop, source_id,
                             max_points=gateway.limits.max_scan_points, timeout=remaining)
+        # Validate each fetch before its samples can be retained under a
+        # monthly key. Earlier verified months remain scoped to their version.
+        if revision is not None:
+            check_source_revision(gateway, revision)
         yield normalize_points(batch, cursor, stop)
         cursor = stop
 
@@ -195,7 +213,7 @@ def _finish(gateway, mapping, ref, start, end, accumulator, data, operation, lab
 
 
 def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified, database=None,
-                 *, retain_invalid_points=False):
+                 *, retain_invalid_points=False, revision=None):
     start, end = validate_window(start_time, end_time)
     budget = _budget(gateway, mapping, ref, start, end)
     if budget:
@@ -203,7 +221,7 @@ def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, st
     accumulator, output = _DatabaseAccumulator(), []
     try:
         batches = _chunks(gateway, mapping, object_id, measurement_id, source_id,
-                          start, end, gateway.limits.max_query_seconds, database)
+                          start, end, gateway.limits.max_query_seconds, database, revision=revision)
         for batch in _single_source(batches, source_id, labels):
             for point in batch:
                 accumulator.add(point, _step_minutes(mapping))
@@ -248,6 +266,8 @@ def _read_statistics(gateway, mapping, object_id, measurement_id, source_id, ref
         raise
     except (SourceError, OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         response = _failure(error, ref)
+    if any(g['reason'] == 'source_changed' for g in response['gaps']):
+        return response
     status = response['status']
     return result(status, [{'query': query.model_dump(mode='json'), 'result': response}],
                   subquery_gaps(response, ref, 0),
@@ -263,10 +283,10 @@ def _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, r
     if backend.driver.name == 'dameng' and not backend.snapshot_id:
         mode = 'bypass'
     initial = result('ok')
-    # Previous monthly entries discarded duplicate counts during normalization.
-    cache_identity = {**identity, 'database_sample_format': 2}
+    # Older segments were not revision-checked after each source fetch.
+    cache_identity = {**identity, 'database_sample_format': 3, 'source_revision': labels['source_revision']}
     monthly = MonthlySamples(gateway.cache, gateway.limits, cache_identity, start, end, mode, initial['provenance']['request_id'],
-                             lambda left, right, remaining: _chunks(gateway, mapping, object_id, measurement_id, source_id, left, right, remaining, database),
+                             lambda left, right, remaining: _chunks(gateway, mapping, object_id, measurement_id, source_id, left, right, remaining, database, revision=labels['source_revision']),
                              gateway.limits.max_query_seconds, step_minutes=_step_minutes(mapping))
     accumulator, buckets = _DatabaseAccumulator(query.threshold), {}
     step = _step_minutes(mapping)

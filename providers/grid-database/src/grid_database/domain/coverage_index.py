@@ -30,7 +30,7 @@ def source_revision(gateway):
 def check_source_revision(gateway, expected):
     if source_revision(gateway) != expected:
         raise SourceError('source_changed',
-                          'Coverage source changed. Rediscover metrics and restart the entire request.')
+                          'Source changed. Rediscover metrics and restart the entire request.')
 
 
 def assess_window(response):

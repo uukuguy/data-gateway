@@ -56,7 +56,9 @@ def check_buckets(packet, key, start, samples, resolution, edges, *, hit=True):
             assert datetime.fromisoformat(stats[label]["time"]) == stamp
 
     check_slice(start, end, quality, data["summary"])
-    assert result["status"] == ("ok" if quality["coverage"] == "complete" else "partial")
+    assert result["status"] == (
+        "ok" if quality["coverage"] == "complete" else "partial"
+    )
     assert edges[0] <= start < end <= edges[-1]
     for point, a, b in zip(data["points"], edges[:-1], edges[1:], strict=True):
         left, right = max(start, a), min(end, b)
@@ -94,3 +96,25 @@ def check_buckets(packet, key, start, samples, resolution, edges, *, hit=True):
             assert not part["stored"] and not part["reused"]
         cursor = stop
     assert cursor == end
+
+
+def check_series_revision(tool, args, packet):
+    """Compare the parent, each returned source and all supplied metric references."""
+    if tool == "align_object_metrics":
+        data = packet["data"]
+        revision = data["source_revision"]
+        for query, item in zip(args["queries"], data["series"], strict=True):
+            assert item["metric_ref"] == query["metric_ref"]
+            assert item["source_id"] == query["source_id"]
+            assert query["metric_ref"]["revision"] == revision
+            assert item["provenance"]["source_revision"] == revision
+    else:
+        assert tool in ("query_object_series", "query_database_series")
+        revision = packet["provenance"]["source_revision"]
+        if tool == "query_object_series":
+            assert revision == args["metric_ref"]["revision"]
+        if args.get("statistics"):
+            (entry,) = packet["data"]
+            assert entry["result"]["provenance"]["source_revision"] == revision
+    assert isinstance(revision, str) and revision
+    return revision
