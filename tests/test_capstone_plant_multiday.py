@@ -130,7 +130,8 @@ def test_daily_report_must_match_exact_calendar_and_sql(fault):
         check_report(report, {}, edges, samples, hit=False)
 
 
-def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
+@pytest.mark.parametrize("lookback", [False, True])
+def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch, lookback):
     import asyncio
     from contextlib import closing
     import json
@@ -180,11 +181,19 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
         )
         db.execute("CREATE VIEW t_abc AS SELECT * FROM H_2024")
         for key in ("a", "b"):
-            for stamp, values in [
+            records = [
                 ("2024-02-29 23:00:00", [0] * 60),
                 ("2024-03-02 00:00:00", [12] * 60),
                 ("2024-03-02 01:00:00", [None if key == "b" else 12] * 60),
-            ]:
+            ]
+            if lookback:
+                records = [
+                    ("2024-02-28 23:00:00", [9] * 15 + [0] * 45),
+                    ("2024-02-29 00:00:00", [0 if key == "a" else 1] * 60),
+                    ("2024-03-02 00:00:00", [0 if key == "a" else 2] * 60),
+                    ("2024-03-02 01:00:00", [12 if key == "a" else 0] * 60),
+                ]
+            for stamp, values in records:
                 db.execute(
                     f"INSERT INTO H_2024 VALUES ({','.join('?' * 64)})",
                     ("site", "P", key, stamp, *values),
@@ -245,8 +254,26 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
                 query, ref, db, "t_abc", timeline, saved, call, "main.H_2024"
             )
         )
-        assert calls == ["prepare_data_query", "execute_data_query"] * 7
         a, b = window["sources"]
+        if lookback:
+            assert calls == ["prepare_data_query", "execute_data_query"] * 9
+            assert "minimum_lookback" not in b
+            assert a["extrema"]["min_occurrences"] == 120
+            result = a["minimum_lookback"]
+            assert result["in_window_minutes"] == 60
+            assert result["preceding_equal_minutes"] == 45
+            assert result["observed_run_minutes"] == 105
+            assert result["preceding_boundary"] == "different"
+            assert result["prior_day"] == dict(
+                valid_valid=60, equal_valid_minutes=60, missing_row_missing_row=1380
+            )
+            assert result["interruption"] == dict(
+                missing_row_missing_row=2820, equal_valid_minutes=0
+            )
+            for period in ("preceding_hour", "following_hour"):
+                assert result[period] == dict(valid_valid=60, equal_valid_minutes=0)
+            return
+        assert calls == ["prepare_data_query", "execute_data_query"] * 7
         durations = a["extrema"]["consecutive"]
         assert durations["min"]["longest_minutes"] == 60
         assert durations["max"]["longest_minutes"] == 120

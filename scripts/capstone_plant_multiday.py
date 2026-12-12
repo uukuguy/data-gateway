@@ -16,6 +16,7 @@ from scripts.capstone_plant_thresholds import (
     verify_upper_boundary,
 )
 from scripts.capstone_plant_segments import verify_segments
+from scripts.capstone_plant_lookback import verify_lookback
 from scripts.capstone_plant_daily import DAY, ZONE, sql_means
 
 SIZE = 1440
@@ -87,6 +88,29 @@ def check_report(report, ref, edges, samples, *, hit):
     return saved
 
 
+def window_samples(db, table, ref, keys, start, days):
+    assert re.fullmatch(r"t_[a-f0-9]+", table)
+    assert (start + (days - 1) * DAY).year == start.year
+    rows = db.execute(
+        f"SELECT CREATE_TIME,DATASOURCE_ID,{','.join(MINUTE_FIELDS)} FROM {table} WHERE ID=? AND MEAS_TYPE=? AND CREATE_TIME>=? AND CREATE_TIME<?",
+        (
+            ref["object_ref"]["object_id"],
+            ref["measurement_id"],
+            str(start.replace(tzinfo=None)),
+            str((start + days * DAY).replace(tzinfo=None)),
+        ),
+    )
+    samples = {key: [ABSENT] * (SIZE * days) for key in keys}
+    for stamp, key, *values in rows:
+        pos, remainder = divmod(
+            datetime.fromisoformat(stamp) - start.replace(tzinfo=None), MINUTE
+        )
+        assert not remainder and 0 <= pos < days * SIZE and pos % 60 == 0
+        assert len(values) == 60 and samples[key][pos] is ABSENT
+        samples[key][pos : pos + 60] = values
+    return samples
+
+
 async def verify_multiday(
     gateway, ref, db, table, timeline, indexed, call, source_table
 ):
@@ -97,23 +121,7 @@ async def verify_multiday(
     for kind, start in gap_windows(timeline[keys[0]][0]):
         edges = [start + i * DAY for i in range(4)]
         bounds = dict(start_time=start.isoformat(), end_time=edges[-1].isoformat())
-        rows = db.execute(
-            f"SELECT CREATE_TIME,DATASOURCE_ID,{','.join(MINUTE_FIELDS)} FROM {table} WHERE ID=? AND MEAS_TYPE=? AND CREATE_TIME>=? AND CREATE_TIME<?",
-            (
-                ref["object_ref"]["object_id"],
-                ref["measurement_id"],
-                str(start.replace(tzinfo=None)),
-                str(edges[-1].replace(tzinfo=None)),
-            ),
-        )
-        samples = {key: [ABSENT] * (SIZE * 3) for key in keys}
-        for stamp, key, *values in rows:
-            pos, remainder = divmod(
-                datetime.fromisoformat(stamp) - start.replace(tzinfo=None), MINUTE
-            )
-            assert not remainder and 0 <= pos < 3 * SIZE and pos % 60 == 0
-            assert len(values) == 60 and samples[key][pos] is ABSENT
-            samples[key][pos : pos + 60] = values
+        samples = window_samples(db, table, ref, keys, start, 3)
         expected_positions = len(samples[keys[0]]) - samples[keys[0]].count(ABSENT)
         sql = sql_means(
             db, table, ref, keys, start, expected_positions=expected_positions, days=3
@@ -134,6 +142,7 @@ async def verify_multiday(
             else:
                 assert all(indexed[k] == v for k, v in saved.items())
         summaries = []
+        previous = None
         for key, expected in zip(keys, sql, strict=True):
             median, maximum = observed_boundaries(streams[key])
             packet = await gateway(
@@ -199,6 +208,21 @@ async def verify_multiday(
             result["split_day"] = await verify_segments(
                 gateway, ref, key, streams[key], edges, median, packet["data"][0]
             )
+            spans = result["extrema"]["consecutive"]["min"]["stretches"]
+            if (
+                spans[0]["before"] == "window_edge"
+                and spans[0]["after"] == "missing_row"
+                and len(spans) > 1
+            ):
+                if previous is None:
+                    assert (start - DAY).year == start.year
+                    before = window_samples(db, table, ref, keys, start - DAY, 1)
+                    previous = await native_minutes(
+                        call, source_table, ref, start - DAY, before
+                    )
+                result["minimum_lookback"] = await verify_lookback(
+                    gateway, ref, start, streams, previous, key, data["unit"]
+                )
             summaries.append(result)
         for summary, column in zip(summaries, columns, strict=True):
             assert summary["valid_minutes"] == column["valid_minutes"]

@@ -29,7 +29,8 @@ def merge_fields(rows, start, fields, streams):
 
 
 async def native_minutes(call, table, ref, start, samples):
-    size = 3 * 1440
+    (size,) = {len(v) for v in samples.values()}
+    assert size in (1440, 3 * 1440) and len(samples) == 2
     streams = {k: [ABSENT] * size for k in samples}
     expected = {
         (key, i)
