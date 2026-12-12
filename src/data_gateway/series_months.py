@@ -129,3 +129,45 @@ def calculate_months(plan, definitions, pages):
         "baseline": previous,
         "daily_period_change": change,
     }
+
+
+def monthly_summary(data):
+    """Expose complete quantities separately from point counts and partial contributions."""
+
+    def row(month):
+        power = month["series"][0]
+        complete = power["quality"]["status"] == "verified"
+        return dict(
+            month=month["window"][0][:7],
+            power_unit=power["unit"],
+            peak=power["max"] if complete else None,
+            mean=power["mean"] if complete else None,
+            converted_energy_MWh=power["covered_total"] if complete else None,
+        )
+
+    target = row(data)
+    if len(data["series"]) == 2:
+        reported = data["series"][1]
+        target["reported_energy_MWh"] = (
+            reported["covered_total"]
+            if reported["quality"]["status"] == "verified"
+            else None
+        )
+        target["converted_minus_reported_MWh"] = data["comparison"]["difference"]
+    profile = data["daily_period_change"]
+    changes = [
+        dict(
+            from_hour=r["start_hour"],
+            to_hour=r["end_hour"],
+            mean_increase=r["difference"],
+        )
+        for band in [profile, *profile.get("additional_periods", [])]
+        for r in band["periods"]
+    ]
+    return dict(
+        baseline=row(data["baseline"]),
+        target=target,
+        power_change_unit=profile["unit"],
+        target_minus_baseline_by_time=changes,
+        timezone=profile["timezone"],
+    )

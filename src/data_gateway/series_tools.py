@@ -33,7 +33,12 @@ from .series_analysis import (
     comparison_blockers,
     plan_windows,
 )
-from .series_months import MONTH_FORMULA, calculate_months, month_window
+from .series_months import (
+    MONTH_FORMULA,
+    calculate_months,
+    month_window,
+    monthly_summary,
+)
 from .series_store import SeriesStore
 from .slice_bindings import source_revision_reader
 from .source_errors import SourceError
@@ -796,6 +801,7 @@ class Analysis:
         definitions = [self.index[key] for key in plan["ids"]]
         if "baseline_window" in plan:
             data = await asyncio.to_thread(calculate_months, plan, definitions, pages)
+            info = {"monthly_summary": monthly_summary(data), **info}
         else:
             groups = [[p for p in pages if p["id"] == key] for key in plan["ids"]]
             data = await asyncio.to_thread(

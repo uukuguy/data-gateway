@@ -44,6 +44,13 @@ def test_month_plan_single_budget_retained_result(tmp_path, monkeypatch):
             == packet["provenance"]["analysis"]["result_sha256"]
         )
         assert len(calls) == 15
+        summary = packet["data"]["monthly_summary"]
+        assert summary["baseline"]["month"] == "2025-07"
+        assert summary["baseline"]["converted_energy_MWh"] == str(117 * 744)
+        assert "reported_energy_MWh" not in summary["baseline"]
+        assert summary["target"]["reported_energy_MWh"] == str(137 * 744 + 31)
+        assert summary["target"]["converted_minus_reported_MWh"] == "-31"
+        assert summary["target_minus_baseline_by_time"][1]["mean_increase"] == "30"
         expected = series.cases(17)["july"][1]
         record = dict(
             case="july",
@@ -104,6 +111,8 @@ def test_missing_baseline_blocks_period_change_but_preserves_target(
         assert result["status"] == "partial"
         data = result["data"]
         assert data["baseline"]["series"][0]["valid"] == 743
+        assert data["monthly_summary"]["baseline"]["converted_energy_MWh"] is None
+        assert not data["monthly_summary"]["target_minus_baseline_by_time"]
         assert not data["daily_period_change"]["periods"]
         assert not data["daily_period_change"]["largest_increase"]
         assert data["comparison"]["difference"] == "-31"
