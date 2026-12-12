@@ -266,11 +266,14 @@ async def _evaluate(
         assert receipt["snapshot"] == original[2]
         with readonly("metadata.sqlite") as meta, readonly("data.sqlite") as db:
             if windings:
+                from scripts.capstone_bucket_evidence import check_series_revision
                 from scripts.capstone_winding_evidence import check_windings
 
                 gateway_calls = []
 
-                async def winding_gateway(tool, *, partial=None, **args):
+                async def winding_gateway(
+                    tool, *, partial=None, return_packet=False, **args
+                ):
                     evidence.check()
                     reply = await client.call("data_gateway_" + tool, args, catalog)
                     evidence.check()
@@ -283,7 +286,9 @@ async def _evaluate(
                     assert packet["provenance"]["source_instance"] == source
                     assert packet["provenance"]["database_driver"] == "sqlite"
                     gateway_calls.append(tool)
-                    return packet["data"]
+                    if tool == "query_object_series":
+                        check_series_revision(tool, args, packet)
+                    return packet if return_packet else packet["data"]
 
                 extra["windings"] = await check_windings(
                     call, winding_gateway, source, grid, grids, meta, db

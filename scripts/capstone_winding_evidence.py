@@ -6,6 +6,7 @@ from collections import Counter
 
 from scripts.capstone_equipment_evidence import SITES
 from scripts.capstone_region_evidence import execute
+from scripts.capstone_winding_minutes import verify_control
 
 SCHEMA = "SG_DATACENTER."
 W = "SG_DEV_TRANSFMWD_B"
@@ -279,6 +280,7 @@ async def check_windings(call, gateway, source, root, grids, meta, db):
     negative = await metrics("winding", sample)
     assert negative
     annual = []
+    controls = set()
     for year, table in partitions.items():
         key, code = db.execute(
             f"SELECT ID,MEAS_TYPE FROM {table} ORDER BY ID,MEAS_TYPE LIMIT 1"
@@ -337,12 +339,26 @@ async def check_windings(call, gateway, source, root, grids, meta, db):
                 and {r["source_id"]: r["record_count"] for r in entry["sources"]}
                 == expected
             )
+        quality, source_id = await verify_control(
+            call,
+            gateway,
+            db,
+            table,
+            key,
+            code,
+            defs["winding"][code][1],
+            positive[code],
+            entry,
+        )
+        controls.add((key, code, source_id))
+        assert len(controls) == 1
         annual.append(
             dict(
                 year=year,
                 local_ids_checked=len(windings),
                 local_ids_with_records=len(hits[year]),
                 outside_sample_records=sum(expected.values()),
+                outside_sample_quality=quality,
             )
         )
     return dict(
@@ -370,6 +386,7 @@ async def check_windings(call, gateway, source, root, grids, meta, db):
         winding_units_unconfirmed=sum(not row[1] for row in defs["winding"].values()),
         local_annual_rows_verified_by_index=True,
         annual=annual,
+        same_outside_control_across_years=True,
         topology_verified=False,
         continuous_coverage_verified=False,
     )

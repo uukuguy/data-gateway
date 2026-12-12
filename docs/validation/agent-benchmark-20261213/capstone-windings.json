@@ -6,8 +6,8 @@
     "epri-query": 5
   },
   "execution": {
-    "matched_calls": 32,
-    "matched_events": 192,
+    "matched_calls": 40,
+    "matched_events": 240,
     "business_rejections": 0
   },
   "shared_transaction_verified": false,
@@ -36,18 +36,53 @@
         "year": 2024,
         "local_ids_checked": 6111,
         "local_ids_with_records": 0,
-        "outside_sample_records": 8782
+        "outside_sample_records": 8782,
+        "outside_sample_quality": {
+          "calendar_hours": 8784,
+          "leading_absent_hours": 0,
+          "internal_absent_hours": 2,
+          "trailing_absent_hours": 0,
+          "internal_gaps": 2,
+          "absent_minutes": 120,
+          "non_null_minutes": 526920,
+          "null_minutes": 0,
+          "all_null_hours": 0,
+          "partial_hours": 0,
+          "fully_populated_hours": 8782,
+          "checked_windows": 2,
+          "checked_raw_minutes": 240,
+          "checked_absent_minutes": 120,
+          "checked_hour_buckets": 6
+        }
       },
       {
         "year": 2025,
         "local_ids_checked": 6111,
         "local_ids_with_records": 0,
-        "outside_sample_records": 3624
+        "outside_sample_records": 3624,
+        "outside_sample_quality": {
+          "calendar_hours": 8760,
+          "leading_absent_hours": 0,
+          "internal_absent_hours": 0,
+          "trailing_absent_hours": 5136,
+          "internal_gaps": 0,
+          "absent_minutes": 308160,
+          "non_null_minutes": 217440,
+          "null_minutes": 0,
+          "all_null_hours": 0,
+          "partial_hours": 0,
+          "fully_populated_hours": 3624,
+          "checked_windows": 1,
+          "checked_raw_minutes": 60,
+          "checked_absent_minutes": 60,
+          "checked_hour_buckets": 2
+        }
       }
     ],
+    "same_outside_control_across_years": true,
     "topology_verified": false,
     "continuous_coverage_verified": false
   },
-  "winding_gateway_calls": 14,
+  "winding_gateway_calls": 23,
   "inventory_calls": 14
 }

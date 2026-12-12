@@ -424,7 +424,7 @@ async def check_index(gateway, ref, empty_ref, expected, empty_expected):
 MINUTE_FIELDS = tuple(f"V{i:02d}" for i in range(60))
 
 
-def minute_profiles(rows, year):
+def minute_profiles(rows, year, *, expected_sources=2):
     """Count stored values separately from absent hours, without filling between sources."""
     profiles = {}
     hours = []
@@ -445,7 +445,7 @@ def minute_profiles(rows, year):
                 profile["counts"][index] += 1
                 present += 1
         profile["full" if present == 60 else "partial" if present else "empty"] += 1
-    return annual_timeline(hours), profiles
+    return annual_timeline(hours, expected_sources=expected_sources), profiles
 
 
 def compare_minute_batch(rows, profiles, fields):
@@ -461,7 +461,7 @@ def compare_minute_batch(rows, profiles, fields):
         raise ValueError("native and local annual minute counts differ")
 
 
-async def verify_minutes(call, table, site, profiles):
+async def verify_minutes(call, table, site, profiles, *, measurement_id=MEASURE):
     # The native contract caps a request at 40 outputs. Keep a row count in
     # each batch so absence cannot be confused with an all-null projection.
     for start in (0, 30):
@@ -471,7 +471,7 @@ async def verify_minutes(call, table, site, profiles):
             group_by=["t.DATASOURCE_ID"],
             filters=[
                 dict(field="t.ID", op="eq", value=site),
-                dict(field="t.MEAS_TYPE", op="eq", value=MEASURE),
+                dict(field="t.MEAS_TYPE", op="eq", value=measurement_id),
             ],
             aggregates=[{"op": "count", "field": "*", "as": "records"}]
             + [{"op": "count", "field": "t." + field, "as": field} for field in fields],
@@ -493,7 +493,7 @@ def minute_summary(profile):
     )
 
 
-def annual_timeline(rows):
+def annual_timeline(rows, *, expected_sources=2):
     # Check actual timestamp positions, independently of the gateway's count lower bound.
     by_source = {}
     for key, timestamp in rows:
@@ -502,7 +502,7 @@ def annual_timeline(rows):
             stamp.minute or stamp.second or stamp.microsecond
         )
         by_source.setdefault(key, []).append(stamp)
-    assert len(by_source) == 2
+    assert len(by_source) == expected_sources
     result = {}
     for key, stamps in by_source.items():
         assert len(set(stamps)) == len(stamps)
@@ -570,16 +570,21 @@ def check_hour(packet, start, key, values, *, statistics):
                 minutes=pos
             )
     else:
-        assert data["unit"] == "MW"
-        for i, (point, value) in enumerate(zip(data["points"], values, strict=True)):
-            assert point["source_id"] == key
-            assert datetime.fromisoformat(point["time"]) == start + timedelta(minutes=i)
-            assert point["valid"] is (value is not None)
-            if value is None:
-                assert point["source_value"] is point["value"] is None
-            else:
-                assert Decimal(point["source_value"]) == Decimal(str(value))
-                assert point["value"] == float(value)
+        check_raw_points(data, start, key, values, "MW")
+
+
+def check_raw_points(data, start, key, values, unit):
+    assert data["unit"] == unit
+    observed = ((i, v) for i, v in enumerate(values) if v is not ABSENT)
+    for point, (i, value) in zip(data["points"], observed, strict=True):
+        assert point["source_id"] == key
+        assert datetime.fromisoformat(point["time"]) == start + timedelta(minutes=i)
+        assert point["valid"] is (value is not None)
+        if value is None:
+            assert point["source_value"] is point["value"] is None
+        else:
+            assert Decimal(point["source_value"]) == Decimal(str(value))
+            assert point["value"] == float(value)
 
 
 async def verify_hour_buckets(gateway, ref, key, start, samples, *, hit):
