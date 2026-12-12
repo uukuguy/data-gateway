@@ -2,6 +2,7 @@
   "scope": "local_mcp",
   "classic_and_progressive_usage_match": true,
   "tools": [
+    "get_business_object",
     "list_object_metrics",
     "get_metric_availability",
     "query_object_series",
@@ -19,5 +20,6 @@
   "report_recovery_actions_verified": true,
   "source_change_restart_verified": true,
   "series_alignment_revision_rules_verified": true,
-  "discovery_revision_rules_verified": true
+  "discovery_revision_rules_verified": true,
+  "winding_station_rules_verified": true
 }

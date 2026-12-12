@@ -156,6 +156,53 @@ class BusinessObjects:
                 'relations': relations, 'gaps': gaps, 'electrical_topology_verified': False,
                 'scope': 'Direct source relationships; no recursive region or as-of reconstruction'}
 
+    def detail(self, object_ref):
+        """Only explicit detail requests follow the extra winding → transformer hop."""
+        if not isinstance(object_ref, dict) or object_ref.get('object_type') != 'winding':
+            return self.get(object_ref)
+        revision = self.backend.driver.cache_identity()
+        data = self.get(object_ref)
+        if data['object'] is None:
+            return data
+
+        def resolved(edge):
+            if edge and edge['status'] == 'resolved':
+                return edge['targets'][0]['object_ref']
+            return None
+
+        direct = {edge['relation']: edge for edge in data['relations']}
+        winding_station = resolved(direct.get('station'))
+        transformer = resolved(direct.get('transformer'))
+        parent_edge = None
+        parent_status = 'transformer_unresolved'
+        if transformer:
+            parent = self.get(transformer)
+            parent_edge = next((e for e in parent['relations'] if e['relation'] == 'station'), None)
+            parent_status = parent_edge['status'] if parent_edge else parent['gaps'][0]['reason']
+        if self.backend.driver.cache_identity() != revision:
+            raise SourceError('source_changed', '核对厂站期间来源发生变化，请重新读取绕组详情。')
+
+        parent_station = resolved(parent_edge)
+        if not winding_station or not parent_station:
+            status = 'unverified'
+            data['gaps'].append({'reason': 'winding_station_unverified',
+                                 'message': '无法唯一核对绕组与主变的厂站，请查证两条关系后再判断归属。'})
+        elif winding_station != parent_station:
+            status = 'conflict'
+            data['gaps'].append({'reason': 'winding_station_conflict',
+                                 'message': '绕组与主变的厂站不同。请分别核对两条路径，单列待核项，避免重复汇总。'})
+        else:
+            status = 'consistent'
+        data['station_check'] = {
+            'status': status, 'auto_selected': False,
+            'winding_station_ref': winding_station, 'transformer_ref': transformer,
+            'transformer_station_ref': parent_station,
+            'transformer_station_status': parent_status,
+            'transformer_station_evidence': parent_edge['source_evidence'] if parent_edge else None,
+        }
+        data['scope'] = 'Direct relationships and winding/transformer station comparison only; no topology or historical inference'
+        return data
+
     def reverse(self, object_ref, source_type, relation, limit=20, offset=0):
         target = self.get(object_ref)
         if target['object'] is None:

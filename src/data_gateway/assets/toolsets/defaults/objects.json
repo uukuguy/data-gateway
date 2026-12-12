@@ -5,7 +5,7 @@
   "title": "业务对象",
   "description": "按类别检索业务对象，读取对象资料和已登记的直接关系。",
   "provider": "电科院达梦数据库",
-  "version": "1.1",
+  "version": "1.2",
   "scope": "complete",
   "implementation": {
     "factory": "data_gateway.default_toolsets.objects.implementation:load"
@@ -1712,7 +1712,7 @@
     {
       "id": "get_business_object",
       "name": "get_business_object",
-      "description": "使用发现结果的完整object_ref(source_instance/object_type/object_id)读取对象资料和有源字段证据的直接关系。关系含resolved/ambiguous/unresolved/incomplete；歧义不合并。不是指定时点电气拓扑或完整递归区域范围。",
+      "description": "使用发现结果的完整object_ref(source_instance/object_type/object_id)读取对象资料和有源字段证据的直接关系。关系含resolved/ambiguous/unresolved/incomplete；歧义不合并。不是指定时点电气拓扑或完整递归区域范围。绕组详情须核对 data.station_check。consistent 只表示两条厂站引用一致。conflict 和 unverified 均返回 partial，保留直接关系，分级汇总时单列待核项，不自动选边或重复计数。",
       "input_schema": {
         "properties": {
           "object_ref": {
@@ -1830,7 +1830,7 @@
       },
       "contract": {
         "name": "get_business_object",
-        "description": "使用发现结果的完整object_ref(source_instance/object_type/object_id)读取对象资料和有源字段证据的直接关系。关系含resolved/ambiguous/unresolved/incomplete；歧义不合并。不是指定时点电气拓扑或完整递归区域范围。",
+        "description": "使用发现结果的完整object_ref(source_instance/object_type/object_id)读取对象资料和有源字段证据的直接关系。关系含resolved/ambiguous/unresolved/incomplete；歧义不合并。不是指定时点电气拓扑或完整递归区域范围。绕组详情须核对 data.station_check。consistent 只表示两条厂站引用一致。conflict 和 unverified 均返回 partial，保留直接关系，分级汇总时单列待核项，不自动选边或重复计数。",
         "input_schema": {
           "properties": {
             "object_ref": {
@@ -2244,7 +2244,19 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "usage": {
+          "station_check": {
+            "status": "绕组详情须核对 data.station_check。consistent 只表示两条厂站引用一致。conflict 和 unverified 均返回 partial，保留直接关系，分级汇总时单列待核项，不自动选边或重复计数。",
+            "paths": "从 relations 核对绕组的 station 和 transformer，再核对 station_check.transformer_station_ref、transformer_station_status 和 transformer_station_evidence。比较完整 object_ref，不能按厂站名称合并。",
+            "recovery": "winding_station_conflict 时分别核对两座厂站的电网关系。winding_station_unverified 时核实缺失或歧义的关系。source_changed 时重新读取整个详情。"
+          }
+        },
+        "capability_summary": {
+          "composition_constraints": [
+            "绕组详情须核对 data.station_check。consistent 只表示两条厂站引用一致。conflict 和 unverified 均返回 partial，保留直接关系，分级汇总时单列待核项，不自动选边或重复计数。"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

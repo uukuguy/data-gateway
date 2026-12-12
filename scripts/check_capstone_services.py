@@ -270,12 +270,16 @@ async def _evaluate(
 
                 gateway_calls = []
 
-                async def winding_gateway(tool, **args):
+                async def winding_gateway(tool, *, partial=None, **args):
                     evidence.check()
                     reply = await client.call("data_gateway_" + tool, args, catalog)
                     evidence.check()
                     packet = reply["structuredContent"]
-                    assert not reply.get("isError") and packet["status"] == "ok"
+                    assert not reply.get("isError")
+                    assert packet["status"] == ("partial" if partial else "ok")
+                    assert [g["reason"] for g in packet.get("gaps") or []] == (
+                        [partial] if partial else []
+                    )
                     assert packet["provenance"]["source_instance"] == source
                     assert packet["provenance"]["database_driver"] == "sqlite"
                     gateway_calls.append(tool)

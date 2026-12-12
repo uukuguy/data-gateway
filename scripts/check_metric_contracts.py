@@ -11,6 +11,7 @@ from mcp.client.streamable_http import streamable_http_client
 from scripts.progressive_mcp_client import ProgressiveClient
 
 TOOLS = (
+    "get_business_object",
     "list_object_metrics",
     "get_metric_availability",
     "query_object_series",
@@ -105,6 +106,23 @@ def verify_sections(name, entry, sections):
     assert summary["semantics"]["purpose"] == full["description"]
     constraints = summary["semantics"]["composition_constraints"]
     assert constraints == full["capability_summary"]["composition_constraints"]
+    if name == "get_business_object":
+        rule = short["usage"]["station_check"]
+        assert rule["status"] in constraints and rule["status"] in full["description"]
+        assert all(
+            word in rule["status"]
+            for word in ("consistent", "conflict", "unverified", "partial")
+        )
+        assert "transformer_station_evidence" in rule["paths"]
+        assert all(
+            word in rule["recovery"]
+            for word in (
+                "winding_station_conflict",
+                "winding_station_unverified",
+                "source_changed",
+            )
+        )
+        return
     if name in {
         "list_object_metrics",
         "get_metric_availability",
@@ -215,6 +233,7 @@ async def main():
         source_change_restart_verified=True,
         series_alignment_revision_rules_verified=True,
         discovery_revision_rules_verified=True,
+        winding_station_rules_verified=True,
     )
 
 

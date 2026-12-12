@@ -124,8 +124,9 @@ def compare_paths(rows, expected):
         raise ValueError("winding and transformer paths differ from source")
 
 
-def check_edges(detail, ref, targets):
-    assert detail["object"]["object_ref"] == ref and not detail["gaps"]
+def check_edges(detail, ref, targets, *, gap=None):
+    assert detail["object"]["object_ref"] == ref
+    assert [g["reason"] for g in detail["gaps"]] == ([gap] if gap else [])
     assert detail["electrical_topology_verified"] is False
     assert len(detail["relations"]) == len(targets)
     assert {r["relation"] for r in detail["relations"]} == targets.keys()
@@ -231,10 +232,24 @@ async def check_windings(call, gateway, source, root, grids, meta, db):
 
     checked = set()
     for key, (site, parent, other) in samples.items():
-        await edges(
-            ref("winding", key),
+        obj = ref("winding", key)
+        targets = dict(
             transformer=("TRANSFM_ID", ref("transformer", parent)),
             station=("ST_ID", ref(owners[site][0], site)),
+        )
+        await edges(obj, **targets)
+        reason = "winding_station_conflict" if site != other else None
+        detail = await gateway("get_business_object", object_ref=obj, partial=reason)
+        check_edges(detail, obj, targets, gap=reason)
+        check = detail["station_check"]
+        assert check["status"] == ("conflict" if reason else "consistent")
+        assert check["auto_selected"] is False
+        assert check["winding_station_ref"] == targets["station"][1]
+        assert check["transformer_ref"] == targets["transformer"][1]
+        assert check["transformer_station_status"] == "resolved"
+        assert check["transformer_station_ref"] == ref(owners[other][0], other)
+        assert check["transformer_station_evidence"] == dict(
+            table=SCHEMA + X, field="ST_ID", value=other
         )
         await edges(
             ref("transformer", parent), station=("ST_ID", ref(owners[other][0], other))
@@ -347,6 +362,8 @@ async def check_windings(call, gateway, source, root, grids, meta, db):
             for s, _, t in conflicts.values()
         ),
         paths_verified=len(samples),
+        gateway_conflicts_verified=len(conflicts),
+        gateway_consistent_verified=len(samples) - len(conflicts),
         transformer_definitions=len(defs["transformer"]),
         winding_definitions=len(defs["winding"]),
         mapped_winding_definitions=len(negative),

@@ -35,7 +35,7 @@ async def find_related_objects(object_ref: dict, source_type: str, relation: str
 
 @tool_definition(annotations=ANNOTATIONS)
 async def get_business_object(object_ref: dict[str, str]) -> Result:
-    """使用发现结果的完整object_ref(source_instance/object_type/object_id)读取对象资料和有源字段证据的直接关系。关系含resolved/ambiguous/unresolved/incomplete；歧义不合并。不是指定时点电气拓扑或完整递归区域范围。"""
+    """使用发现结果的完整object_ref(source_instance/object_type/object_id)读取对象资料和有源字段证据的直接关系。关系含resolved/ambiguous/unresolved/incomplete；歧义不合并。不是指定时点电气拓扑或完整递归区域范围。绕组详情须核对 data.station_check。consistent 只表示两条厂站引用一致。conflict 和 unverified 均返回 partial，保留直接关系，分级汇总时单列待核项，不自动选边或重复计数。"""
     context = current_context()
     return await context.execute('get_business_object', object_ref=object_ref)
 

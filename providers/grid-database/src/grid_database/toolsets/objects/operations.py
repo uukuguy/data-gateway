@@ -101,7 +101,8 @@ class Operations:
         from grid_database.domain.business import BusinessObjects
         from grid_database.database.source_access import DatabaseSourceAccess
         service = BusinessObjects(backend)
-        response = DatabaseSourceAccess(backend).response('business_' + operation, getattr(service, operation), **kwargs)
+        handler = service.detail if operation == 'get' else getattr(service, operation)
+        response = DatabaseSourceAccess(backend).response('business_' + operation, handler, **kwargs)
         if response['status'] == 'ok' and isinstance(response['data'], dict) and response['data'].get('gaps'):
             response['gaps'] = [gap(g['reason'], g['message']) for g in response['data']['gaps']]
             response['status'] = 'partial' if response['data'].get('object') else 'unavailable'

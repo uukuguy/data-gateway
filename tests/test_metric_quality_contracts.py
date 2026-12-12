@@ -61,7 +61,9 @@ def test_usage_and_complete_cannot_agree_on_wrong_missing_semantics(contracts, n
     rows = deepcopy(contracts)
     for section in ("usage", "complete"):
         usage = rows[name][1][section]["usage"]
-        if "sample_quality" in usage:
+        if name == "get_business_object":
+            usage["station_check"]["recovery"] = "unknown"
+        elif "sample_quality" in usage:
             usage["sample_quality"]["missing_points"] = "unknown"
         else:
             usage["discovery_revision"] = "unknown"

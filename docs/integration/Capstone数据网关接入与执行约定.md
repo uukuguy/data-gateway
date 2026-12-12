@@ -69,6 +69,16 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 #### 变压器绕组的两条厂站路径
 
+主网关的 `get_business_object` 对已解析的绕组返回 `data.station_check`。使用 `winding_station_ref` 和 `transformer_station_ref` 比较完整厂站引用。主变引用见 `transformer_ref`，主变侧证据见 `transformer_station_status` 和 `transformer_station_evidence`。直接关系仍在 `data.relations`，并未自动选定归属。
+
+| 核对状态 | 处理 |
+|---|---|
+| `consistent` | 两条引用一致。该结果不能证明电气拓扑或历史归属。 |
+| `conflict` | `partial`，缺口为 `winding_station_conflict`。用两条引用分别读取厂站及其电网关系。 |
+| `unverified` | `partial`，缺口包含 `winding_station_unverified`。先检查直接关系的缺口和主变侧解析状态，无法唯一解析时保留待核。 |
+
+执行中若检测到 `source_changed`，重新读取绕组详情。独立目录服务的契约只承诺直接关系，需分步核对。
+
 从绕组读取直接关系 `station` 和 `transformer`，再从主变读取 `station`。结构化查询保留绕组的 `ST_ID`，按 `TRANSFM_ID` 左连接主变的 `ID`，另取主变的 `ST_ID`。两侧分别在电厂与变电站中核对唯一身份，再沿各自的电网字段判定范围。两个直接关系分别解析成功，仍可能指向不同厂站。
 
 - 厂站或电网不一致时，保留两条路径和差异数。分级汇总时单列待核项，避免按两条路径重复计数，也不要自动指定其中一条为权威归属。

@@ -24,6 +24,8 @@
     "grid_conflicts": 4,
     "root_to_descendant_conflicts": 4,
     "paths_verified": 6,
+    "gateway_conflicts_verified": 4,
+    "gateway_consistent_verified": 2,
     "transformer_definitions": 17,
     "winding_definitions": 3,
     "mapped_winding_definitions": 3,
@@ -46,6 +48,6 @@
     "topology_verified": false,
     "continuous_coverage_verified": false
   },
-  "winding_gateway_calls": 8,
+  "winding_gateway_calls": 14,
   "inventory_calls": 14
 }
