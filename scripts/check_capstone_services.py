@@ -183,7 +183,6 @@ async def evaluate(
         readonly,
     )
     from scripts.agent_execution_audit import run_events
-    import re
 
     path = ROOT / "runtime/connections/local-integration.json"
     assert load(path)["url"] == "http://127.0.0.1:18001/mcp"
@@ -205,7 +204,7 @@ async def evaluate(
     assert catalog["instance"]["instance_id"] == "3db5bb96-2c27-4d97-8584-346bc4a18656"
     context = attempt_diagnostics(uuid4().hex)
     calls = []
-    query_revision = EvidenceRevision()
+    evidence_revision = EvidenceRevision()
 
     async def call(provider, native, reject=None, **args):
         tool = provider + "__" + native
@@ -237,11 +236,12 @@ async def evaluate(
                 assert packet["error"]["scope"]["executed"] is False
         else:
             assert packet["status"] == "ok" and packet["error"] is None
-            if provider == QUERY and native in {
-                "prepare_data_query",
-                "execute_data_query",
+            if native not in {
+                "describe_service",
+                "discover_region_scopes",
+                "resolve_region_scope",
             }:
-                query_revision.observe(packet["data"])
+                evidence_revision.observe(packet["data"])
         calls.append((call_id, provider, native, reject))
         return packet["data"]
 

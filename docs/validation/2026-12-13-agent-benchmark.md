@@ -102,7 +102,11 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 同一隔离回执还包含两次汇总中断。通过模拟服务锁获取失败触发真实错误处理，核验 `service_busy` 与 `executed=false`，并确认每次只尝试一次。明细保存在本轮驱动内存中。第一次来源不变，重新预检并仅补取汇总。第二次交换两行的数值，保持行数、非空数与合计不变。新预检的 `source_revision` 与旧明细不同，驱动在补查执行前停止，重新取得整组明细和汇总。共完成三轮明细重放和四次独立复算。未验证跨进程恢复或模型自主重试。
 
-本地 Capstone 验证驱动对一次任务内的所有成功结构化查询预检与执行核对该标记。基础查询与设备分批回执保持一致。该标记不覆盖目录 MCP 或其他网关工具。
+### 独立目录与查询服务之间的版本变化
+
+[隔离回执](agent-benchmark-20261213/capstone-cross-service-revision.json)使用同一网关中的两个独立 HTTP MCP 实例和真实 Capstone 适配器。目录查到目标对象后，查询端预检并执行成功。随后只更新另一个对象的 WAL，主文件修改时间与目标对象全部字段保持不变。驱动在查询预检时识别到版本变化，未发起跨版本执行。重新发现对象后再次预检并执行成功。
+
+本地验证驱动按任务核对两个服务所有依赖 SQLite 文件的成功响应。服务说明和静态区域定义不参与，其他网关工具仍使用各自的引用。未验证跨主机副本、达梦或共享事务。
 
 ## 原生服务重启与连接恢复
 
@@ -121,6 +125,7 @@ export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --publication
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_query_evidence
+PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src:$PWD/services/epri-catalog-mcp/src" .venv/bin/python -m scripts.check_capstone_cross_service_revision
 node tests/browser/data_service_overview.cjs
 .venv/bin/python -m pytest -q tests/test_mcp_session_restart.py tests/test_mcp_session_cleanup.py tests/test_execution_reliability.py tests/test_publication_and_upstream_session.py
 .venv/bin/python -m pytest -q tests/test_provider_access.py tests/test_progressive_discovery.py tests/test_mcp_service_integration.py tests/test_mcp_provider_registration.py tests/test_capstone_native_grants.py

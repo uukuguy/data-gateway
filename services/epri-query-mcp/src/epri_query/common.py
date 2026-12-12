@@ -44,7 +44,15 @@ def operation(function):
                     self.backend._tables = None
                     self.backend._descriptions.clear()
                     self.metadata_read_at = time.monotonic()
+                driver = self.backend.driver
+                track = driver.name == 'sqlite' and function.__name__ in {'search_data_catalog', 'describe_data_table'}
+                if track:
+                    identity = driver.cache_identity()
                 data = function(self, *args, **kwargs)
+                if track:
+                    if driver.cache_identity() != identity:
+                        raise SourceError('source_changed', 'Source changed during directory read; restart evidence collection')
+                    data = {**data, 'source_revision': driver.source_revision(self.backend.source_id, identity)}
                 checkpoint()
                 if len(json.dumps(data, ensure_ascii=False, default=str).encode()) > 2_000_000:
                     raise SourceError('source_response_limit','Response exceeds 2 MB; reduce page size or projection')

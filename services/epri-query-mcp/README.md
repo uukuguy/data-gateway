@@ -21,7 +21,7 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 
 `query_ref` 绑定请求与驱动可观测的来源标识。SQLite 对元数据文件、数据文件及各自非空 WAL 检查文件标识、大小和修改时间。若旧引用与当前预检不匹配，返回 `invalid_request`，`scope.executed=false`。若预检或读取期间检测到来源变化，返回 `source_changed` 并丢弃结果，`scope.executed` 分别为 false 或 true。应重新预检，重新取得本次比较所需的明细和汇总。
 
-SQLite 的成功预检和执行在 `data.source_revision` 返回同一来源版本标记（`sqlite-v1:` 加 64 位十六进制摘要）。同一服务实例、来源下可跨请求比较该字段。明细与汇总有各自的 `query_ref`，仍须分别绑定。仅在确认 `service_busy` 且 `error.scope.executed=false` 后，才可在服务恢复时重新预检并显式补取缺失的查询。若新预检与保留明细的版本不同，应重新获取整组数据。达梦不提供此版本标记。
+SQLite 的表搜索、表描述、预检和执行成功时，在 `data.source_revision` 返回同一来源版本标记（`sqlite-v1:` 加 64 位十六进制摘要）。核对各自服务实例后，可对同机、相同来源标识和同一组实际 SQLite 文件跨请求比较该字段，包括独立目录 MCP 的读取结果。明细与汇总有各自的 `query_ref`，仍须分别绑定。仅在确认 `service_busy` 且 `error.scope.executed=false` 后，才可在服务恢复时重新预检并显式补取缺失的查询。若新预检与保留明细的版本不同，应重新获取整组数据。达梦不提供此版本标记。
 
 引用无法查回历史快照。文件属性检查可能因 WAL 检查点而要求重新预检，也无法识别文件属性完全相同的变更。达梦来源标识只包含连接身份。两种来源均不保证跨请求事务一致性，`transaction_snapshot_verified` 保持 false。
 

@@ -175,9 +175,7 @@ class Exploration:
         if self.backend.driver.name == 'sqlite':
             # Request-independent comparison only. A connection identity on
             # other drivers cannot establish a revision of their data.
-            source = {'source': self.backend.source_id, 'revision': revision}
-            plan['source_revision'] = 'sqlite-v1:' + hashlib.sha256(
-                json.dumps(source, sort_keys=True).encode()).hexdigest()
+            plan['source_revision'] = self.backend.driver.source_revision(self.backend.source_id, revision)
             warnings.append('Compare source_revision across SQLite queries; restart the evidence set on change. File identity is not a transaction snapshot.')
         explain=getattr(self.backend.driver,'query_plan',None)
         if explain:

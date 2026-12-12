@@ -1,0 +1,10 @@
+{
+  "scope": "isolated_synthetic_sqlite_wal",
+  "model_called": false,
+  "distinct_service_instances": 2,
+  "matching_directory_queries": 2,
+  "unchanged_target_object": true,
+  "mixed_version_rejected_at_preflight": true,
+  "mixed_version_executions": 0,
+  "shared_transaction_verified": false
+}

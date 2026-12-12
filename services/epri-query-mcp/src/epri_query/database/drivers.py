@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from decimal import Decimal
+import hashlib
 import json
 import os
 import re
@@ -138,6 +139,12 @@ class SQLiteDriver:
             if wal.st_size:
                 identity[name + '-wal'] = [wal.st_ino, wal.st_size, wal.st_mtime_ns]
         return identity
+
+    @staticmethod
+    def source_revision(source_id, identity):
+        # Keep sqlite-v1 identical in both independently packaged MCP services.
+        payload = json.dumps({'source': source_id, 'revision': identity}, sort_keys=True)
+        return 'sqlite-v1:' + hashlib.sha256(payload.encode()).hexdigest()
 
     def temporal_candidates(self, table, column, bounds):
         """Exact native time keys allow an indexed prefilter without changing time semantics."""

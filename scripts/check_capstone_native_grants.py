@@ -2,7 +2,7 @@
 
 import argparse
 import asyncio
-from contextlib import closing
+from contextlib import AsyncExitStack, closing
 import json
 from pathlib import Path
 from secrets import token_hex
@@ -39,7 +39,7 @@ def url(root, filename):
     return json.loads((root / filename).read_text())["url"]
 
 
-async def register(base, manager, upstream, secret):
+async def register_group(base, manager, upstream, secret, service, provider, group):
     async with httpx.AsyncClient(
         base_url=base,
         headers={"Authorization": "Bearer " + manager},
@@ -56,17 +56,17 @@ async def register(base, manager, upstream, secret):
         await post(
             "/admin/mcp-services",
             action="register",
-            service_id=SERVICE,
-            name="Synthetic",
+            service_id=service,
+            name=service,
             url=upstream,
             authorization="Bearer " + secret,
         )
         plan = await post(
             "/admin/toolsets",
             action="preview_mcp_provider",
-            service_id=SERVICE,
-            provider_id=PROVIDER,
-            provider_name="Synthetic query",
+            service_id=service,
+            provider_id=provider,
+            provider_name=provider,
         )
         assert not plan["preview"]["removed"] and not plan["refresh"]["pending"]
         await post(
@@ -80,21 +80,28 @@ async def register(base, manager, upstream, secret):
         await post(
             "/admin/toolsets",
             action="set_activation",
-            provider_id=PROVIDER,
+            provider_id=provider,
             enabled=True,
         )
         state = await post(
             "/admin/toolsets",
             action="set_activation",
-            toolset_id=PROVIDER + "__structured_query",
+            toolset_id=provider + "__" + group,
             enabled=True,
         )
-        assert EXECUTE in state["published_tools"], [
-            (s["id"], s.get("provider_enabled"), s.get("enabled"))
-            for s in state["toolsets"]
-        ]
+        return state
 
-        return provider_state(state, True)
+
+async def register(base, manager, upstream, secret):
+    state = await register_group(
+        base, manager, upstream, secret, SERVICE, PROVIDER, "structured_query"
+    )
+    assert EXECUTE in state["published_tools"], [
+        (s["id"], s.get("provider_enabled"), s.get("enabled"))
+        for s in state["toolsets"]
+    ]
+
+    return provider_state(state, True)
 
 
 def provider_state(state, online):
@@ -342,7 +349,7 @@ async def exercise(
     )
 
 
-async def run(*, publication=False, evidence_check=None):
+async def run(*, publication=False, evidence_check=None, with_catalog=False):
     from capstone_agent import data_gateway_mcp as adapter
     from epri_query.server import create_app
     from epri_query.database.exploration import Exploration
@@ -353,7 +360,8 @@ async def run(*, publication=False, evidence_check=None):
         patch.setenv("DATA_GATEWAY_STATE_DIR", str(root / "state"))
         patch.setenv("DATA_GATEWAY_ACCESS_FILE", str(root / "access.json"))
         patch.setenv("DATA_GATEWAY_DIAGNOSTICS_PATH", str(root / "calls.jsonl"))
-        authorize(root, token, [PROVIDER], [SERVICE] if publication else [])
+        providers = [PROVIDER, "epri-catalog"] if with_catalog else [PROVIDER]
+        authorize(root, token, providers, [SERVICE] if publication else [])
         path = root / "fixture.sqlite"
         with closing(sqlite3.connect(path)) as db, db:
             db.executescript(
@@ -373,7 +381,10 @@ async def run(*, publication=False, evidence_check=None):
                 data_path=str(path),
                 source_id="synthetic",
                 schemas=["main"],
-                allowed_tables=["main.stations"],
+                allowed_tables=["main.SG_CON_PWRGRID_B"]
+                if with_catalog
+                else ["main.stations"],
+                instance_id="fixture-query",
             ),
             secret,
         )
@@ -402,6 +413,7 @@ async def run(*, publication=False, evidence_check=None):
         server = create_server(Gateway.from_file(config))
         app = BearerMiddleware(server.streamable_http_app(), token_hex(24), manager)
         async with (
+            AsyncExitStack() as stack,
             serve(root, observed, adapter) as native_connect,
             serve(root, app, adapter) as connect,
         ):
@@ -413,6 +425,35 @@ async def run(*, publication=False, evidence_check=None):
                 url(root, "native.json"),
                 secret,
             )
+            if with_catalog:
+                from epri_catalog.server import create_app as catalog_app
+
+                catalog_secret = token_hex(24)
+                directory, _ = catalog_app(
+                    dict(
+                        driver="sqlite",
+                        data_path=str(path),
+                        source_id="synthetic",
+                        instance_id="fixture-catalog",
+                        schemas=["main"],
+                        catalog_schema="main",
+                        allowed_tables=["main.SG_CON_PWRGRID_B"],
+                    ),
+                    catalog_secret,
+                )
+                catalog_connect = await stack.enter_async_context(
+                    serve(root, directory, adapter)
+                )
+                catalog_connect("catalog.json", catalog_secret)
+                await register_group(
+                    url(root, "reader.json").removesuffix("/mcp"),
+                    manager,
+                    url(root, "catalog.json"),
+                    catalog_secret,
+                    "synthetic-catalog",
+                    "epri-catalog",
+                    "directory_objects",
+                )
             if evidence_check:
                 report = await evidence_check(client, path)
             else:
@@ -428,6 +469,8 @@ async def run(*, publication=False, evidence_check=None):
                 )
             log = (root / "calls.jsonl").read_text()
             assert all(value not in log for value in (token, manager, secret))
+            if with_catalog:
+                assert catalog_secret not in log
             return report
 
 

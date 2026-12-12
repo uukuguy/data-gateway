@@ -35,7 +35,7 @@ def operation(function):
         acquired = self.lock.acquire(timeout=self.settings.request_timeout_seconds)
         try:
             if not acquired:
-                raise SourceError('service_busy', 'Request queue budget exhausted; retry later')
+                raise SourceError('service_busy', 'Request queue budget exhausted; retry later', executed=False)
             remaining = self.settings.request_timeout_seconds - (time.monotonic()-started)
             if remaining <= 0:
                 raise SourceError('query_timeout', 'Request budget exhausted before source access', executed=False)
@@ -44,7 +44,16 @@ def operation(function):
                     self.backend._tables = None
                     self.backend._descriptions.clear()
                     self.metadata_read_at = time.monotonic()
+                driver = self.backend.driver
+                track = driver.name == 'sqlite' and function.__name__ not in {'describe_service', 'discover_region_scopes', 'resolve_region_scope'}
+                if track:
+                    identity = driver.cache_identity()
                 data = function(self, *args, **kwargs)
+                if track:
+                    if driver.cache_identity() != identity:
+                        reason = 'region_source_changed' if function.__name__ == 'get_region_members' else 'source_changed'
+                        raise SourceError(reason, 'Source changed during directory read; restart evidence collection')
+                    data = {**data, 'source_revision': driver.source_revision(self.backend.source_id, identity)}
                 checkpoint()
                 if len(json.dumps(data, ensure_ascii=False, default=str).encode()) > 2_000_000:
                     raise SourceError('source_response_limit','Response exceeds 2 MB; reduce page size or projection')

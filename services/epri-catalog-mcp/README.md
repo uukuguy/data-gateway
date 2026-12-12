@@ -14,6 +14,12 @@ make run CONFIG=/etc/epri/catalog.json HOST=0.0.0.0
 
 `source_id` 是数据来源环境，`instance_id` 是服务实例身份，分别设置。`allowed_tables` 是明确模式名加表名/通配符；无白名单不能启动。目录对表结构的可见性不授予另一个查询服务访问权限。`allowed_hosts` 列出实际 HTTP Host，认证不能代替 Host 校验。
 
+## SQLite 来源版本
+
+读取 SQLite 的目录工具在成功响应的 `data.source_revision` 中给出 `sqlite-v1:` 前缀的摘要。服务说明、静态区域发现和解析不提供此字段。读取期间发现文件属性变化时会丢弃结果，返回 `source_changed` 或区域专用的 `region_source_changed`。
+
+仅对同机、同一来源标识和同一组实际 SQLite 文件，可与独立结构化查询服务的相同字段比较。摘要考虑元数据文件、数据文件及非空 WAL 的文件标识、大小与修改时间。变化时重新取整组证据。检查点可能导致重新取数，文件属性相同的内容变化也可能无法识别。该标记不能证明事务一致性，也不替代区域分页的 `expected_scope_ref`。达梦不提供此文件版本。
+
 ## 能力与边界
 
 11个工具：服务说明、对象类型发现、对象搜索/详情/反向关系、区域发现/解析/成员、对象指标、表目录搜索/描述。通过 `tools/list` 获取实时输入和输出 Schema；`data-gateway://toolsets` 提供5类工具划分。
