@@ -40,12 +40,127 @@ def classify(a, b):
     return "different_same_sign"
 
 
+RUN_TYPES = ("first_zero_only", "second_zero_only", "opposite_sign")
+
+
+class Runs:
+    """Track one category by calendar minute, even across hourly row boundaries."""
+
+    def __init__(self):
+        self.last = None
+        self.length = 0
+        self.count = 0
+        self.singletons = 0
+        self.longest = 0
+        self.ties = 0
+        self.start = None
+        self.minutes = 0
+
+    def add(self, position):
+        assert self.last is None or position > self.last
+        self.minutes += 1
+        if self.last is None or position != self.last + 1:
+            self.count += 1
+            self.singletons += 1
+            self.length = 1
+        else:
+            self.length += 1
+            if self.length == 2:
+                self.singletons -= 1
+        self.last = position
+        if self.length > self.longest:
+            self.start = position - self.length + 1
+            self.longest = self.length
+            self.ties = 1
+        elif self.length == self.longest:
+            self.ties += 1
+
+    def summary(self):
+        return dict(
+            runs=self.count,
+            single_minute_runs=self.singletons,
+            longest_minutes=self.longest,
+            longest_ties=self.ties,
+        )
+
+
+def read_window(db, table, site, code, key, start, size):
+    """Read the one or two wide records touched by a bounded minute slice."""
+    assert 0 < size <= 60
+    left = start.replace(tzinfo=None)
+    base = left.replace(minute=0)
+    stop = left + size * MINUTE
+    rows = db.execute(
+        f"SELECT CREATE_TIME,{','.join(MINUTE_FIELDS)} FROM {table} WHERE ID=? AND MEAS_TYPE=? AND DATASOURCE_ID=? AND CREATE_TIME>=? AND CREATE_TIME<? ORDER BY CREATE_TIME LIMIT 3",
+        (site, code, key, str(base), str(stop)),
+    )
+    points = []
+    for i, (stamp, *values) in enumerate(rows):
+        expected = base + i * timedelta(hours=1)
+        assert datetime.fromisoformat(stamp) == expected and expected < stop
+        points.extend(values)
+    result = points[left.minute : left.minute + size]
+    assert len(result) == size and None not in result
+    return result
+
+
+async def verify_run(gateway, ref, keys, year, category, run, read):
+    """Reclassify the first longest run and its in-year neighbors from raw decimals."""
+    origin = datetime(year, 1, 1, tzinfo=timezone(timedelta(hours=8)))
+    year_size = (origin.replace(year=year + 1) - origin) // MINUTE
+    stop = run.start + run.longest
+    left, right = max(0, run.start - 1), min(year_size, stop + 1)
+    # These particular controls include two fully observed flanking minutes.
+    # Fail on changed coverage instead of treating an unseen point as a zero.
+    assert 0 <= left < right <= year_size and right - left <= 1440
+    for begin in range(left, right, 60):
+        end = min(right, begin + 60)
+        start_time = origin + begin * MINUTE
+        samples = []
+        for key in keys:
+            packet = await gateway(
+                "query_object_series",
+                metric_ref=ref,
+                source_id=key,
+                start_time=start_time.isoformat(),
+                end_time=(origin + end * MINUTE).isoformat(),
+                return_packet=True,
+            )
+            assert packet["provenance"]["source_id"] == key
+            quality = packet["calculation"]
+            assert (
+                quality["expected_points"]
+                == quality["received_points"]
+                == quality["valid_points"]
+                == end - begin
+            )
+            assert quality["off_grid_points"] == quality["duplicate_records"] == 0
+            values = [point["source_value"] for point in packet["data"]["points"]]
+            assert len(values) == end - begin
+            check_raw_points(
+                packet["data"],
+                start_time,
+                key,
+                read(key, start_time, end - begin),
+                "MW",
+            )
+            samples.append(values)
+        for pos, (a, b) in enumerate(zip(*samples, strict=True), begin):
+            assert (classify(a, b) == category) == (run.start <= pos < stop)
+    return dict(
+        verified_run_minutes=run.longest,
+        verified_neighbor_minutes=right - left - run.longest,
+    )
+
+
 def compare_year(rows, year, keys):
     """Rows are ordered by local hour. Count each calendar position exactly once."""
     first, second = keys
     assert first != second
     counts = Counter()
     examples = {}
+    runs = {kind: Runs() for kind in RUN_TYPES}
+    origin = datetime(year, 1, 1)
     previous = None
     for stamp, group in groupby(rows, key=lambda row: datetime.fromisoformat(row[1])):
         assert (
@@ -62,11 +177,14 @@ def compare_year(rows, year, keys):
         if len(values) == 1:
             counts["one_row_missing"] += 60
             continue
+        offset = (stamp - origin) // MINUTE
         for i, (a, b) in enumerate(zip(values[first], values[second], strict=True)):
             category = classify(a, b)
             if a is not None and b is not None and category not in examples:
                 examples[category] = (stamp, i, (a, b))
             counts[category] += 1
+            if category in runs:
+                runs[category].add(offset + i)
     total = (datetime(year + 1, 1, 1) - datetime(year, 1, 1)) // MINUTE
     counts["both_rows_missing"] = total - sum(counts.values())
     assert counts["both_rows_missing"] >= 0
@@ -79,21 +197,25 @@ def compare_year(rows, year, keys):
             "different_same_sign",
         )
     }
-    return dict(
-        calendar_minutes=total,
-        both_rows_missing=counts["both_rows_missing"],
-        one_row_missing=counts["one_row_missing"],
-        both_null=counts["both_null"],
-        first_null=counts["first_null"],
-        second_null=counts["second_null"],
-        both_non_null=counts["equal_zero"]
-        + counts["equal_nonzero"]
-        + sum(different.values()),
-        equal_zero=counts["equal_zero"],
-        equal_nonzero=counts["equal_nonzero"],
-        different=sum(different.values()),
-        difference_counts=different,
-    ), examples
+    return (
+        dict(
+            calendar_minutes=total,
+            both_rows_missing=counts["both_rows_missing"],
+            one_row_missing=counts["one_row_missing"],
+            both_null=counts["both_null"],
+            first_null=counts["first_null"],
+            second_null=counts["second_null"],
+            both_non_null=counts["equal_zero"]
+            + counts["equal_nonzero"]
+            + sum(different.values()),
+            equal_zero=counts["equal_zero"],
+            equal_nonzero=counts["equal_nonzero"],
+            different=sum(different.values()),
+            difference_counts=different,
+        ),
+        examples,
+        runs,
+    )
 
 
 async def verify_pairs(call, gateway, db, table, entry, ref, keys, summaries):
@@ -103,7 +225,7 @@ async def verify_pairs(call, gateway, db, table, entry, ref, keys, summaries):
         f"SELECT DATASOURCE_ID,CREATE_TIME,{','.join(MINUTE_FIELDS)} FROM {table} WHERE ID=? AND MEAS_TYPE=? ORDER BY CREATE_TIME,DATASOURCE_ID",
         (site, code),
     )
-    report, examples = compare_year(rows, entry["year"], keys)
+    report, examples, runs = compare_year(rows, entry["year"], keys)
     # The two verified annual timelines in this fixture have the same stored hours.
     assert report["one_row_missing"] == 0
     for i, summary in enumerate(summaries):
@@ -157,4 +279,20 @@ async def verify_pairs(call, gateway, db, table, entry, ref, keys, summaries):
             )
             == 1
         )
-    return dict(**report, verified_example_categories=sorted(examples))
+
+    def read(key, start, size):
+        return read_window(db, table, site, code, key, start, size)
+
+    durations = {}
+    for kind, run in runs.items():
+        assert run.minutes == report["difference_counts"][kind]
+        durations[kind] = run.summary()
+        if run.count:
+            durations[kind].update(
+                await verify_run(gateway, ref, keys, entry["year"], kind, run, read)
+            )
+    return dict(
+        **report,
+        verified_example_categories=sorted(examples),
+        difference_runs=durations,
+    )

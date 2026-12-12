@@ -133,3 +133,18 @@ def test_revision_change_invalidates_the_entire_run_even_if_totals_match():
     with pytest.raises(ValueError, match="restart"):
         pin.observe(first)
     EvidenceRevision().observe(first)
+
+
+def test_plant_index_guard_excludes_overlapping_refreshes_and_releases_on_error(
+    tmp_path,
+):
+    from scripts.check_capstone_services import plant_index_guard
+
+    with pytest.raises(ValueError, match="aborted"):
+        with plant_index_guard(tmp_path):
+            with pytest.raises(RuntimeError, match="already running"):
+                with plant_index_guard(tmp_path):
+                    pytest.fail("second refresh entered the same workspace")
+            raise ValueError("aborted")
+    with plant_index_guard(tmp_path):
+        pass

@@ -71,7 +71,33 @@
               "first_zero_only",
               "opposite_sign",
               "second_zero_only"
-            ]
+            ],
+            "difference_runs": {
+              "first_zero_only": {
+                "runs": 231,
+                "single_minute_runs": 229,
+                "longest_minutes": 4,
+                "longest_ties": 1,
+                "verified_run_minutes": 4,
+                "verified_neighbor_minutes": 2
+              },
+              "second_zero_only": {
+                "runs": 650,
+                "single_minute_runs": 252,
+                "longest_minutes": 603,
+                "longest_ties": 1,
+                "verified_run_minutes": 603,
+                "verified_neighbor_minutes": 2
+              },
+              "opposite_sign": {
+                "runs": 118,
+                "single_minute_runs": 113,
+                "longest_minutes": 5,
+                "longest_ties": 1,
+                "verified_run_minutes": 5,
+                "verified_neighbor_minutes": 2
+              }
+            }
           }
         },
         {
@@ -131,7 +157,33 @@
               "first_zero_only",
               "opposite_sign",
               "second_zero_only"
-            ]
+            ],
+            "difference_runs": {
+              "first_zero_only": {
+                "runs": 189,
+                "single_minute_runs": 189,
+                "longest_minutes": 1,
+                "longest_ties": 189,
+                "verified_run_minutes": 1,
+                "verified_neighbor_minutes": 2
+              },
+              "second_zero_only": {
+                "runs": 163,
+                "single_minute_runs": 163,
+                "longest_minutes": 1,
+                "longest_ties": 163,
+                "verified_run_minutes": 1,
+                "verified_neighbor_minutes": 2
+              },
+              "opposite_sign": {
+                "runs": 21,
+                "single_minute_runs": 21,
+                "longest_minutes": 1,
+                "longest_ties": 21,
+                "verified_run_minutes": 1,
+                "verified_neighbor_minutes": 2
+              }
+            }
           }
         }
       ],
@@ -225,8 +277,8 @@
   },
   "discovery_revision_checks": 27,
   "definition_pagination_verified": true,
-  "series_revision_checks": 142,
+  "series_revision_checks": 174,
   "coverage_revision_checks": 32,
-  "plant_gateway_calls": 205,
+  "plant_gateway_calls": 237,
   "inventory_calls": 14
 }

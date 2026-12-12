@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import contextmanager, nullcontext
 import json
 import re
 from pathlib import Path
@@ -148,6 +149,21 @@ async def business_check(call, source, grid, name):
     ]
 
 
+@contextmanager
+def plant_index_guard(directory):
+    """Only one local plant acceptance run may refresh these shared observations."""
+    import fcntl
+
+    with (directory / ".capstone-plant-index.lock").open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError(
+                "Plant coverage audit already running. Retry after it finishes."
+            ) from None
+        yield
+
+
 async def evaluate(
     *,
     regions=False,
@@ -156,10 +172,11 @@ async def evaluate(
     plants=False,
     windings=False,
 ):
-    from scripts.check_capstone_regions import COPY, binding
+    from scripts.check_capstone_regions import COPY, STATE, binding
 
     original = binding()
-    with watch_copy(original[1], COPY) as evidence:
+    guard = plant_index_guard(STATE.parent) if plants else nullcontext()
+    with guard, watch_copy(original[1], COPY) as evidence:
         return await _evaluate(
             original, evidence, regions, equipment, generator_metrics, plants, windings
         )
