@@ -433,6 +433,90 @@ def check_hour(packet, start, key, values, *, statistics):
                 assert point["value"] == float(value)
 
 
+async def verify_cached_window(gateway, ref, key, start, values, *, missing_hour=False):
+    """Use a known hour and optionally the following absent record as an oracle."""
+    minute = timedelta(minutes=1)
+    assert len(values) == 60 and any(v is not None for v in values)
+    end = 120 if missing_hour else 60
+    windows = [(0, end)]
+    if missing_hour:
+        windows.extend([(55, 65), (60, 120)])
+    else:
+        pos = values.index(None)
+        windows.append((pos, pos + 1))
+
+    def check_counts(item, left, right):
+        observed = values[left:right]
+        valid = [float(v) for v in observed if v is not None]
+        assert item["expected_points"] == right - left
+        assert item["received_points"] == len(observed)
+        assert item["valid_points"] == len(valid)
+        assert item["invalid_points"] == len(observed) - len(valid)
+        assert item["unobserved_points"] == right - left - len(observed)
+        assert item["off_grid_points"] == 0
+        return valid
+
+    origins = []
+    for index, (left, right) in enumerate(windows):
+        observed = values[left:right]
+        reason = None
+        if not any(v is not None for v in observed):
+            reason = "no_valid_samples" if observed else "no_records"
+        packet = await gateway(
+            "query_object_series",
+            metric_ref=ref,
+            source_id=key,
+            start_time=(start + left * minute).isoformat(),
+            end_time=(start + right * minute).isoformat(),
+            statistics=["count", "mean"],
+            cache_mode="use",
+            partial=None if reason else "query_partial",
+            unavailable=reason,
+            return_packet=True,
+        )
+        (entry,) = packet["data"]
+        result = entry["result"]
+        assert result["provenance"]["source_id"] == key
+        quality = result["calculation"]
+        valid = check_counts(quality, left, right)
+        if valid:
+            assert result["data"]["count"] == len(valid)
+            assert isclose(
+                result["data"]["mean"],
+                fsum(valid) / len(valid),
+                rel_tol=1e-12,
+                abs_tol=1e-12,
+            )
+        cache = quality["cache"]
+        assert (
+            cache["intervals_complete"]
+            and len(cache["intervals"]) == cache["interval_count"]
+        )
+        cursor = left
+        for part in cache["intervals"]:
+            assert datetime.fromisoformat(part["start"]) == start + cursor * minute
+            stop, remainder = divmod(
+                datetime.fromisoformat(part["end"]) - start, minute
+            )
+            assert not remainder and cursor < stop <= right and part["stored"]
+            check_counts(part, cursor, stop)
+            if index:
+                assert part["reused"] and any(
+                    a <= cursor < stop <= b
+                    and request == part["source_query_id"]
+                    and acquired == part["acquired_at"]
+                    for a, b, request, acquired in origins
+                )
+            else:
+                origins.append(
+                    (cursor, stop, part["source_query_id"], part["acquired_at"])
+                )
+            cursor = stop
+        assert cursor == right
+        if index:
+            assert quality["cache_hit"] and cache["fetched_intervals"] == 0
+
+
 async def verify_exception_hours(gateway, ref, db, table, site, profiles):
     # Select every affected timestamp; then read both sources, including the
     # unaffected peer, for the independent minute-by-minute intersection.
@@ -444,6 +528,7 @@ async def verify_exception_hours(gateway, ref, db, table, site, profiles):
     ).fetchall()
     checked = {key: 0 for key in profiles}
     common = 0
+    checked_null = False
     for (stamp,) in stamps:
         rows = db.execute(
             f"SELECT DATASOURCE_ID,{columns} FROM {table} WHERE ID=? AND MEAS_TYPE=? AND CREATE_TIME=?",
@@ -465,6 +550,9 @@ async def verify_exception_hours(gateway, ref, db, table, site, profiles):
                 continue
             checked[key] += 1
             empty = all(v is None for v in values)
+            if not empty and not checked_null:
+                await verify_cached_window(gateway, ref, key, start, values)
+                checked_null = True
             reasons.append("no_valid_samples" if empty else "insufficient_coverage")
             for stats in (False, True):
                 args = (
@@ -496,6 +584,7 @@ async def verify_exception_hours(gateway, ref, db, table, site, profiles):
         )
     assert checked == {key: p["empty"] + p["partial"] for key, p in profiles.items()}
     return dict(
+        cached_null_minute_verified=checked_null,
         distinct_hours=len(stamps),
         source_hours_checked=sum(checked.values()),
         common_minutes=common,
@@ -563,6 +652,20 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
         compare_annual(filtered["years"][0], {selected: timeline[selected]})
         (_, a), (_, b) = timeline.values()
         assert a == b and a
+        prior = next(left - timedelta(hours=1) for left, _ in a if left.hour)
+        values = db.execute(
+            f"SELECT {','.join(MINUTE_FIELDS)} FROM {table} WHERE ID=? AND MEAS_TYPE=? AND DATASOURCE_ID=? AND CREATE_TIME=?",
+            (site, MEASURE, selected, prior.isoformat(sep=" ")),
+        ).fetchone()
+        await verify_cached_window(
+            gateway,
+            ref,
+            selected,
+            prior.replace(tzinfo=timezone(timedelta(hours=8))),
+            values,
+            missing_hour=True,
+        )
+        exceptions["cached_gap_boundary_verified"] = True
         for left, right in a:
             args = dict(
                 start_time=left.isoformat() + "+08:00",

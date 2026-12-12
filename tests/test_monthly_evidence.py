@@ -109,3 +109,63 @@ def test_fragmented_input_marks_truncation_without_losing_counts(sample, monkeyp
     assert not meta["intervals_complete"]
     assert len(meta["intervals"]) == 2
     assert meta["fetched_intervals"] == 2
+
+
+@pytest.mark.parametrize("persistent", [False, True])
+def test_interval_quality_counts_clipped_nulls_absences_and_off_grid(
+    tmp_path, persistent
+):
+    cache = ResultCache(tmp_path / "samples.db" if persistent else None)
+    limits = SimpleNamespace(
+        cache_entries=10, cache_ttl_seconds=600, cache_max_bytes=1000000
+    )
+    fetches = []
+
+    def fetch(start, end, timeout):
+        fetches.append((start, end))
+        yield [
+            dict(time=stamp(i).isoformat(), valid=value is not None, value=value)
+            for i, value in [(-3, 3), (-2, None), (-1.5, 2), (0, 0), (1, None), (3, 3)]
+            if start <= stamp(i) < end
+        ]
+
+    def run(left, right, name):
+        query = MonthlySamples(
+            cache,
+            limits,
+            {"series": "fixture"},
+            stamp(left),
+            stamp(right),
+            "use",
+            name,
+            fetch,
+            10,
+            step_minutes=1,
+        )
+        list(query.batches())
+        return query.metadata()
+
+    run(0, 4, "seed")
+    extended = run(-3, 3, "extend")
+    assert extended["status"] == "partial_hit"
+    assert [row["source_query_id"] for row in extended["intervals"]] == [
+        "extend",
+        "seed",
+    ]
+    fields = (
+        "expected_points",
+        "received_points",
+        "valid_points",
+        "invalid_points",
+        "off_grid_points",
+        "unobserved_points",
+    )
+
+    def counts(meta):
+        return [tuple(row[k] for k in fields) for row in meta["intervals"]]
+
+    assert counts(extended) == [(3, 3, 2, 1, 1, 1), (3, 2, 1, 1, 0, 1)]
+    clipped = run(-1, 2, "clipped")
+    assert clipped["hit"] and all(row["reused"] for row in clipped["intervals"])
+    assert counts(clipped) == [(1, 0, 0, 0, 0, 1), (2, 2, 1, 1, 0, 0)]
+    assert fetches == [(stamp(0), stamp(4)), (stamp(-3), stamp(0))]

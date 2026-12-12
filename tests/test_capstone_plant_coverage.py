@@ -320,6 +320,7 @@ def test_hourly_receipt_uses_real_gateway_counts_and_null_positions(
         MEASURE,
         minute_profiles,
         verify_exception_hours,
+        verify_cached_window,
     )
 
     path = tmp_path / "sample.db"
@@ -384,5 +385,21 @@ def test_hourly_receipt_uses_real_gateway_counts_and_null_positions(
             verify_exception_hours(call, ref, db, "H_2025", "site", profiles)
         )
         assert result == dict(
-            distinct_hours=2, source_hours_checked=3, common_minutes=58
+            distinct_hours=2,
+            source_hours_checked=3,
+            common_minutes=58,
+            cached_null_minute_verified=True,
+        )
+
+        from datetime import datetime
+
+        asyncio.run(
+            verify_cached_window(
+                call,
+                ref,
+                "b",
+                datetime.fromisoformat("2025-01-01T01:00:00+08:00"),
+                rows[-1][2:],
+                missing_hour=True,
+            )
         )

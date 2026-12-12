@@ -39,9 +39,11 @@
             }
           ],
           "exception_windows": {
+            "cached_null_minute_verified": true,
             "distinct_hours": 7,
             "source_hours_checked": 7,
-            "common_minutes": 284
+            "common_minutes": 284,
+            "cached_gap_boundary_verified": true
           }
         },
         {
@@ -69,9 +71,11 @@
             }
           ],
           "exception_windows": {
+            "cached_null_minute_verified": true,
             "distinct_hours": 6,
             "source_hours_checked": 6,
-            "common_minutes": 278
+            "common_minutes": 278,
+            "cached_gap_boundary_verified": true
           }
         }
       ],
@@ -125,6 +129,6 @@
     "raw_and_statistics_gaps_verified": true,
     "generator_coverage_verified": false
   },
-  "plant_gateway_calls": 96,
+  "plant_gateway_calls": 106,
   "inventory_calls": 14
 }

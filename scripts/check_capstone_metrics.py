@@ -87,6 +87,13 @@ def verify_statistics(result, values, start=START):
         )
 
 
+def check_complete_interval(interval, minutes):
+    for field in ("expected_points", "received_points", "valid_points"):
+        assert interval[field] == minutes
+    for field in ("invalid_points", "unobserved_points", "off_grid_points"):
+        assert interval[field] == 0
+
+
 async def verify_extension(call, args, key, values, seed):
     start = START - timedelta(minutes=3)
     window = dict(args, start_time=start.isoformat())
@@ -108,6 +115,8 @@ async def verify_extension(call, args, key, values, seed):
     )
     assert cache["intervals_complete"] and cache["interval_count"] == 2
     before, after = cache["intervals"]
+    check_complete_interval(before, 3)
+    check_complete_interval(after, 5)
     assert before["start"] == start.isoformat()
     assert before["end"] == after["start"] == START.isoformat()
     assert after["end"] == args["end_time"]
@@ -266,6 +275,8 @@ async def evaluate(*, audit=False, reuse=False, extend=False):
                 reused["data"]["mean"], float(sum(values[1:4]) / 3), rel_tol=1e-12
             )
             calculation = reused["calculation"]
+            (interval,) = calculation["cache"]["intervals"]
+            check_complete_interval(interval, 3)
             assert calculation["coverage"] == "complete"
             assert (
                 calculation["cache_hit"]

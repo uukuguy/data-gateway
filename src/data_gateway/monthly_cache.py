@@ -7,7 +7,7 @@ import time
 from .contracts import CHINA, parse_time
 from .measurement import SourceError
 from .diagnostics import span
-from .statistics import bucket_start, bucket_end, normalize_points
+from .statistics import bucket_start, bucket_end, expected_points, normalize_points
 
 
 # Fragmented windows must not produce unbounded per-interval MCP payloads.
@@ -15,10 +15,11 @@ MAX_INTERVAL_DETAILS = 64
 
 
 class MonthlySamples:
-    def __init__(self, cache, limits, identity, start, end, mode, request_id, fetch, timeout):
+    def __init__(self, cache, limits, identity, start, end, mode, request_id, fetch, timeout, *, step_minutes=None):
         self.cache, self.limits, self.fetch = cache, limits, fetch
         self.start, self.end, self.mode = start, end, mode
         self.request_id = request_id
+        self.step_minutes = step_minutes
         self.deadline = time.monotonic() + timeout
         self.months = []
         self._acquisitions = {}
@@ -45,7 +46,10 @@ class MonthlySamples:
         # Both statistics adapters pair the first ID with the oldest acquisition.
         return sorted(self._acquisitions, key=self._acquisitions.get)
 
-    def _record_inputs(self, start, end, used, reused_count, stored_indices):
+    def _record_inputs(self, start, end, used, reused_count, stored_indices, rows):
+        # Segments partition the requested month. Walk normalized observations
+        # once, counting only timestamps inside each clipped half-open interval.
+        cursor = 0
         ordered = sorted(enumerate(used), key=lambda item: parse_time(item[1]['start']))
         for index, segment in ordered:
             acquired = segment['acquired']
@@ -54,9 +58,27 @@ class MonthlySamples:
             self._acquisitions[request] = min(acquired, self._acquisitions.get(request, acquired))
             self.interval_count += 1
             if len(self.intervals) < MAX_INTERVAL_DETAILS:
+                left = max(start, parse_time(segment['start']))
+                right = min(end, parse_time(segment['end']))
+                counts = {}
+                if self.step_minutes is not None:
+                    expected = expected_points(left, right, self.step_minutes)
+                    first = cursor
+                    valid = off_grid = 0
+                    while cursor < len(rows):
+                        point = rows[cursor]
+                        stamp = parse_time(point['time'])
+                        if stamp >= right:
+                            break
+                        valid += int(point['valid'])
+                        off_grid += int((stamp.timestamp() + 8 * 3600) % (self.step_minutes * 60) != 0)
+                        cursor += 1
+                    received = cursor - first
+                    counts = dict(expected_points=expected, received_points=received, valid_points=valid,
+                                  invalid_points=received - valid, off_grid_points=off_grid,
+                                  unobserved_points=max(0, expected - (received - off_grid)))
                 self.intervals.append({
-                    'start': max(start, parse_time(segment['start'])).isoformat(),
-                    'end': min(end, parse_time(segment['end'])).isoformat(),
+                    'start': left.isoformat(), 'end': right.isoformat(), **counts,
                     'source_query_id': request,
                     'acquired_at': datetime.fromtimestamp(acquired, CHINA).isoformat(),
                     'reused': index < reused_count,
@@ -130,7 +152,7 @@ class MonthlySamples:
                 self.persisted &= retained
                 with span('statistics.normalize'):
                     rows = normalize_points([p for s in used for p in s['points']], start, end)
-                self._record_inputs(start, end, used, len(relevant), stored_indices)
+                self._record_inputs(start, end, used, len(relevant), stored_indices, rows)
                 self.months.append({'month': month.strftime('%Y-%m'), 'window_start': start.isoformat(),
                                     'window_end': end.isoformat(), 'reused': reused,
                                     'fetched_intervals': len(missing), 'stored': retained})

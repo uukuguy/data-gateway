@@ -270,7 +270,8 @@ class Operations:
             mode = 'bypass' if self.limits.cache_ttl_seconds == 0 or self.limits.cache_entries == 0 else cache_mode
             monthly = MonthlySamples(self.cache, self.limits, identity, start, end, mode,
                                      initial['provenance']['request_id'],
-                                     lambda left, right, remaining: self._chunks(dataset, left, right, remaining), timeout)
+                                     lambda left, right, remaining: self._chunks(dataset, left, right, remaining), timeout,
+                                     step_minutes=self._step_minutes(dataset))
 
             def compute():
                 accumulator, buckets = Accumulator(query.threshold), {}

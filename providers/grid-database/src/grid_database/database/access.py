@@ -267,7 +267,7 @@ def _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, r
     cache_identity = {**identity, 'database_sample_format': 2}
     monthly = MonthlySamples(gateway.cache, gateway.limits, cache_identity, start, end, mode, initial['provenance']['request_id'],
                              lambda left, right, remaining: _chunks(gateway, mapping, object_id, measurement_id, source_id, left, right, remaining, database),
-                             gateway.limits.max_query_seconds)
+                             gateway.limits.max_query_seconds, step_minutes=_step_minutes(mapping))
     accumulator, buckets = _DatabaseAccumulator(query.threshold), {}
     step = _step_minutes(mapping)
     for batch in _single_source(monthly.batches(), source_id, labels):

@@ -155,7 +155,7 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 1. 先检查 `calculation.cache.intervals_complete`。为控制回执大小，`intervals` 按时间最多返回前 64 段，`interval_count` 是总段数。明细不全时应缩短查询窗口再查证。新查询有独立的请求标识，不能将其当作旧请求的完整明细。
 2. 每段的 `start` 和 `end` 是与本次请求相交的左闭右开区间。`source_query_id` 和 `acquired_at` 对应该段的取样请求及获取时间。`reused` 区分已有样本与本次补取。多个时间段可能来自同一次取样请求。复用时，外层来源摘要 `provenance.source_query_id` 与 `source_queried_at` 指向最早获取的输入，时间顺序以段明细为准。
 3. `stored` 表示处理该月时已在缓存中或成功写入。月份的 `stored` 只有在本次涉及的各段都已保存时才为真。全空补取段不保存，下次仍需重查。缓存到期或容量淘汰可能影响后续复用。
-4. 区间明细描述取样范围。区间内仍可能有空值、缺点或重复，业务完整性需核对 `calculation.coverage`、质量计数和 `gaps`。例如从 6 月 1 日零点向前扩三分钟，5 月末三分钟可能来自本次请求，6 月初五分钟可能复用早先请求。
+4. 每段按本次裁剪后的范围统计应有点数 `expected_points`、收到点数 `received_points`、有效点数 `valid_points`、无效点数 `invalid_points`、偏离采样网格的点数 `off_grid_points` 和未观测点数 `unobserved_points`。整小时未收到记录和收到 60 个空值都可能命中已有缓存，前者未观测 60 点，后者无效 60 点。业务完整性仍需核对 `calculation.coverage`、质量计数和 `gaps`。例如从 6 月 1 日零点向前扩三分钟，5 月末三分钟可能来自本次请求，6 月初五分钟可能复用早先请求。
 
 ### 多指标对齐与共同覆盖
 
