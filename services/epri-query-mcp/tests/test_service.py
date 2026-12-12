@@ -37,6 +37,24 @@ class QueryTests(unittest.TestCase):
             for response in (result, service.search_data_catalog(), service.describe_data_table('main.forbidden')):
                 self.assertEqual(response['provenance']['data_environment'], label)
 
+    def test_preflight_bound_to_environment_and_service(self):
+        from epri_query.service import QueryService
+        request = {'table': 'main.stations', 'columns': ['t.ID']}
+        config = self.service.settings.model_dump()
+        plan = self.service.prepare_data_query(request)['data']
+        ref = plan['query_ref']
+        self.assertEqual(QueryService(config).execute_data_query(request, ref)['status'], 'ok')
+        for change in ({'data_environment': 'live_production'}, {'instance_id': 'other'}):
+            other = QueryService({**config, **change})
+            rejected = other.execute_data_query(request, ref)
+            self.assertEqual(rejected['status'], 'error')
+            self.assertIs(rejected['error']['scope']['executed'], False)
+            self.assertEqual(rejected['data'], {})
+            current = other.prepare_data_query(request)['data']
+            self.assertEqual(plan['source_revision'], current['source_revision'])
+            self.assertNotEqual(ref, current['query_ref'])
+            self.assertEqual(other.execute_data_query(request, current['query_ref'])['status'], 'ok')
+
     def test_authorization(self):
         tables=self.service.search_data_catalog()['data']['tables']
         self.assertEqual({t['table_ref'] for t in tables},{'main.stations','main.readings'})

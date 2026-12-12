@@ -8,7 +8,8 @@ class QueryService(BaseService):
 
     def __init__(self, config):
         super().__init__(config)
-        self.exploration=Exploration(self.backend)
+        self.exploration = Exploration(self.backend, service_instance=self.settings.instance_id,
+                                       data_environment=self.settings.data_environment)
 
     @operation
     def search_data_catalog(self, query: str='', limit: int=50, offset: int=0, refresh: bool=False) -> Result:
@@ -27,5 +28,5 @@ class QueryService(BaseService):
 
     @operation
     def execute_data_query(self, request: QueryRequest, expected_query_ref: str | None=None) -> Result:
-        """Execute the same request as prepare_data_query; optional query_ref rejects changed request/source. Read-only, bound values, <=1000 rows/2 MB. truncated/whole_result_returned describe result completeness, not business completeness. No raw SQL or automatic cache. Timeout is terminal for this attempt: narrow indexed predicates/time window instead of retrying unchanged."""
+        """Execute the same request as prepare_data_query; Pass expected_query_ref from preflight to reject a change in request, source, service instance or environment. Prepare again on change. Read-only, bound values, <=1000 rows/2 MB. truncated/whole_result_returned describe result completeness, not business completeness. No raw SQL or automatic cache. Timeout is terminal for this attempt: narrow indexed predicates/time window instead of retrying unchanged."""
         return self.exploration.query(query_dict(request),expected_query_ref)

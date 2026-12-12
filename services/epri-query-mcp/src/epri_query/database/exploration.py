@@ -27,7 +27,10 @@ def _next_day_bound(value):
 
 
 class Exploration:
-    def __init__(self, backend, aggregate_cache_path=None):
+    def __init__(self, backend, aggregate_cache_path=None, *, service_instance=None,
+                 data_environment='unknown'):
+        self.service_instance = service_instance
+        self.data_environment = data_environment
         self.backend = backend
         self.aggregate_cache_path = aggregate_cache_path
 
@@ -162,7 +165,8 @@ class Exploration:
         if groups: sql += ' GROUP BY '+','.join(field(x)[0] for x in groups)
         # Ordering by all selected values is deterministic for distinct values, not a unique row identity.
         sql += ' ORDER BY '+','.join(str(i+1) for i in range(len(names)))
-        identity = {'request':request, 'source':self.backend.source_id, 'revision':revision}
+        identity = {'request':request, 'source':self.backend.source_id, 'revision':revision,
+                    'service_instance':self.service_instance, 'data_environment':self.data_environment}
         ref = hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
         warnings = ['Output limit does not bound scanned rows; driver timeout remains active',
                     'No unit conversion or business aggregation validity is inferred',

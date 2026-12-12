@@ -81,6 +81,23 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(result['data']['metrics'][0]['unit'],'MW')
         self.assertFalse(result['data']['metrics'][0]['window_data_verified'])
 
+    def test_continuation_bound_to_environment_and_service(self):
+        from epri_catalog.service import CatalogService
+        config = self.service.settings.model_dump()
+        first = self.service.get_region_members('north', limit=1)['data']
+        continuation = dict(limit=1, offset=1, expected_scope_ref=first['scope_ref'])
+        self.assertEqual(CatalogService(config).get_region_members('north', **continuation)['status'], 'ok')
+        for change in ({'data_environment': 'live_production'}, {'instance_id': 'other'}):
+            other = CatalogService({**config, **change})
+            rejected = other.get_region_members('north', **continuation)
+            self.assertEqual(rejected['status'], 'error')
+            self.assertEqual(rejected['error']['reason'], 'region_scope_changed')
+            self.assertEqual(rejected['data'], {})
+            current = other.get_region_members('north', limit=1)['data']
+            self.assertNotEqual(first['scope_ref'], current['scope_ref'])
+            self.assertEqual(first['source_revision'], current['source_revision'])
+            self.assertEqual(other.get_region_members('north', offset=1, expected_scope_ref=current['scope_ref'])['status'], 'ok')
+
     def test_regions(self):
         result=self.service.get_region_members('north',limit=1)
         self.assertEqual(result['status'],'ok',result)

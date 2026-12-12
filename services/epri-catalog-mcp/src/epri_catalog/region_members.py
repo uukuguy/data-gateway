@@ -9,7 +9,10 @@ from .regions import resolve_region_scope
 
 
 class RegionMembers:
-    def __init__(self, backend, schema='SG_DATACENTER', max_catalog_rows=50000, timeout=120):
+    def __init__(self, backend, schema='SG_DATACENTER', max_catalog_rows=50000, timeout=120, *,
+                 service_instance=None, data_environment='unknown'):
+        self.service_instance = service_instance
+        self.data_environment = data_environment
         self.backend, self.schema = backend, schema
         self.max_catalog_rows, self.timeout = max_catalog_rows, timeout
 
@@ -108,6 +111,7 @@ class RegionMembers:
         members = [rows[i] for i in sorted(selected)]
         provenance = self.backend.provenance()
         fingerprint = {'source_instance': self.backend.source_id, 'source_snapshot': provenance['metadata_snapshot'],
+                       'service_instance': self.service_instance, 'data_environment': self.data_environment,
                        'definition_version': definition['definition_version'], 'scope_id': definition['scope_id'],
                        'members': members}
         scope_ref = 'region-scope:' + hashlib.sha256(json.dumps(fingerprint, sort_keys=True, ensure_ascii=False).encode()).hexdigest()

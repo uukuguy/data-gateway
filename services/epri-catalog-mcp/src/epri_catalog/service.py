@@ -14,7 +14,9 @@ class CatalogService(BaseService):
     def __init__(self,config):
         super().__init__(config)
         self.objects=BusinessObjects(self.backend,self.settings.catalog_schema)
-        self.regions=RegionMembers(self.backend,self.settings.catalog_schema)
+        self.regions = RegionMembers(self.backend, self.settings.catalog_schema,
+                                     service_instance=self.settings.instance_id,
+                                     data_environment=self.settings.data_environment)
         self.semantic=SemanticCatalog(self.backend,published_tools=self.tools)
 
     @operation
@@ -49,7 +51,7 @@ class CatalogService(BaseService):
 
     @operation
     def get_region_members(self, scope: str | dict, limit: int=50, offset: int=0, expected_scope_ref: str | None=None) -> Result:
-        """Read current grid hierarchy members of a declared region or grid object_ref. <=500 rows/page. Pass expected_scope_ref from page one to reject changed membership. No historical/electrical/measurement completeness claim."""
+        """Read current grid hierarchy members of a declared region or grid object_ref. <=500 rows/page. Pass expected_scope_ref from page one to reject changed membership, service instance or data environment. Restart from page one on change. No historical/electrical/measurement completeness claim."""
         return self.regions.query(scope,limit,offset,expected_scope_ref)
 
     @operation
