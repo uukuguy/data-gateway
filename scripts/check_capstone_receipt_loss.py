@@ -149,6 +149,47 @@ async def exercise(root, token, client, path, gate, reads):
         fresh = await execute(http, scope, await prepare(client, view, "s1"), "fresh")
         assert fresh["structuredContent"]["data"]["rows"] == [{"t.ID": "s1"}]
         assert len(reads) == 4
+
+        # Lose a terminal business rejection, not a transport failure at the source.
+        async def discard_rejection(response):
+            await response.aread()
+            packet = response.json()["result"]["structuredContent"]
+            assert packet["status"] == "error" and packet["data"] == {}
+            assert packet["error"]["reason"] == "data_environment_mismatch"
+            assert packet["error"]["scope"]["source_accessed"] is False
+            raise httpx.ReadError("synthetic rejection loss", request=response.request)
+
+        guarded = dict(args, expected_data_environment="live_production")
+        async with connection(
+            root, token, event_hooks={"response": [discard_rejection]}
+        ) as interrupted:
+            with pytest.raises(httpx.ReadError, match="synthetic rejection loss"):
+                await execute(interrupted, scope, guarded, "environment")
+        rejected = await read("environment")
+        assert (
+            rejected["state"] == "observed" and rejected["observed_status"] == "error"
+        )
+        assert rejected["error_code"] == "data_environment_mismatch", rejected[
+            "error_code"
+        ]
+        await duplicate(http, scope, guarded, "environment", rejected)
+        query = dict(**scope, client_call_id="environment")
+        logs = await control(http, "logs", query)
+        evidence = await control(http, "evidence", query)
+        assert (
+            evidence["first_confirmed_anomaly"]["error_category"]
+            == "source_unavailable"
+        )
+        assert any("数据环境不匹配" in row["message"] for row in logs["records"])
+        assert len(reads) == 4
+        for value in (
+            "live_production",
+            "main.stations",
+            args["expected_query_ref"],
+            "Required data environment",
+        ):
+            assert value not in json.dumps([rejected, logs, evidence])
+
         page = await control(http, "list", scope)
         assert [r["client_call_id"] for r in page["receipts"]] == [
             "leader",
@@ -156,6 +197,7 @@ async def exercise(root, token, client, path, gate, reads):
             "upstream",
             "discovery",
             "fresh",
+            "environment",
         ]
         for summary in page["receipts"]:
             full = await read(summary["client_call_id"])
@@ -179,6 +221,7 @@ async def exercise(root, token, client, path, gate, reads):
             model_called=False,
             queued_duplicate_blocked=True,
             client_loss_status=recovered["observed_status"],
+            environment_rejection_recovered=True,
             upstream_loss_state=unknown["state"],
             upstream_loss_reason=unknown["error_code"],
             pre_dispatch_reason=failed["error_code"],

@@ -66,6 +66,7 @@ def identifier(value):
 # Native error objects are provider-controlled. Do not log arbitrary strings,
 # messages or scopes even when they happen to look like identifiers.
 _NATIVE_REASONS = frozenset({
+    'data_environment_mismatch', 'data_environment_unknown',
     'invalid_request', 'service_busy', 'source_error', 'source_response_limit',
     'source_changed', 'source_not_connected', 'query_timeout', 'source_timeout',
     'database_read_error', 'request_cancelled', 'snapshot_incomplete', 'snapshot_mismatch',

@@ -20,6 +20,8 @@ Level = Literal["info", "warning", "error"]
 Component = Literal["gateway", "database", "cache", "provider", "source", "execution"]
 
 _MESSAGES = {
+    "data_environment_mismatch": "提供方报告数据环境不匹配，请重新发现符合要求的来源，保留原环境约束",
+    "data_environment_unknown": "提供方未声明数据环境，请核对来源配置，保留原环境约束",
     "authorization_view_changed": "授权范围已变更，请重新发现当前可用工具",
     "publication_changed": "发布版本已变更，请重新发现当前可用工具",
     "mcp_execution_unknown": "已进入上游调用，执行结果未知，请查证原请求，避免重复执行",

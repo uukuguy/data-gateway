@@ -46,3 +46,23 @@ def test_changed_authorization_is_classified_without_leaking_access_details(tmp_
     logs = read_logs(path, "request", "binding")
     assert "授权" in logs["records"][0]["message"]
     assert "private subject" not in json.dumps([projection, logs])
+
+
+def test_required_environment_unavailable_is_sanitized(tmp_path):
+    from data_gateway.investigation_logs import read_logs
+
+    path = tmp_path / "calls.jsonl"
+    for code, wording in [
+        ("data_environment_mismatch", "数据环境不匹配"),
+        ("data_environment_unknown", "未声明数据环境"),
+    ]:
+        event = dict(at="2026-12-13T01:00:00Z", request_id="request", event="finished",
+                     stage="tool.execute", status="error", error_code=code,
+                     message="private", scope={"actual": "private"})
+        path.write_text(json.dumps(event))
+        evidence = project_evidence(path, {"request_id": "request", "observed_status": "error"})
+        logs = read_logs(path, "request", "binding")
+        assert evidence["first_confirmed_anomaly"]["error_category"] == "source_unavailable"
+        assert wording in logs["records"][0]["message"]
+        assert "private" not in json.dumps([evidence, logs])
+        assert code not in json.dumps(evidence)

@@ -24,6 +24,7 @@ _STAGES = {
     "platform.lookup": ("gateway", "read"),
 }
 _ERRORS = {
+    "data_environment_mismatch": "source_unavailable", "data_environment_unknown": "source_unavailable",
     "query_timeout": "timeout", "source_timeout": "timeout",
     "authorization_view_changed": "access_denied",
     "authorization_denied": "access_denied", "invalid_arguments": "input_validation",

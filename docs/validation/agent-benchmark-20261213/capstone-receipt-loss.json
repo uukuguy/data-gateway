@@ -3,6 +3,7 @@
   "model_called": false,
   "queued_duplicate_blocked": true,
   "client_loss_status": "ok",
+  "environment_rejection_recovered": true,
   "upstream_loss_state": "unknown",
   "upstream_loss_reason": "mcp_execution_unknown",
   "pre_dispatch_reason": "mcp_connect_failed",

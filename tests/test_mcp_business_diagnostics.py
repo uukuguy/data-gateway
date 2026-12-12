@@ -27,6 +27,17 @@ from data_gateway.toolset_runtime import record_business_status
             {"status": "error", "error": {"reason": "snapshot_mismatch"}},
             "snapshot_mismatch",
         ),
+        *[
+            (
+                {
+                    "status": "error",
+                    "error": {"reason": code, "scope": {"actual": "secret"}},
+                },
+                code,
+            )
+            for code in ("data_environment_unknown", "data_environment_mismatch")
+        ],
+        ({"status": "error", "error": {"reason": "data_environment_other"}}, None),
         ({"status": "error", "error": {"reason": "secret"}}, None),
         ({"status": "error", "error": {"reason": ["secret"]}}, None),
         ({"status": "ok", "error": {"reason": "invalid_request"}}, None),
