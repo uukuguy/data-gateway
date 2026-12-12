@@ -76,7 +76,7 @@
    toggle.title=toggle.textContent+' '+name;
    if(offline&&groups.every(g=>g.configuration_status==='not_configured')){toggle.disabled=true;toggle.title='连接或必要能力未配置，暂不能上线';}
    toggle.onclick=()=>{
-    if(online&&!confirm('确认下线“'+name+'”（'+id+'）？主网关将收回该提供方的全部工具。'))return;
+    if(online&&!confirm('确认下线“'+name+'”（'+id+'）？主网关将收回该提供方的全部工具。已单独授权的原生 MCP 代理仍可访问。'))return;
     updatePublication({action:'set_activation',provider_id:id,enabled:!online},name);
    };
    action.append(toggle);

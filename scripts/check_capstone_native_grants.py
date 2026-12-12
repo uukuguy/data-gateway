@@ -1,5 +1,6 @@
 """Loopback-only grant transitions using a synthetic SQLite table and native query MCP."""
 
+import argparse
 import asyncio
 from contextlib import closing
 import json
@@ -93,15 +94,53 @@ async def register(base, manager, upstream, secret):
             for s in state["toolsets"]
         ]
 
+        return provider_state(state, True)
 
-def verify_denials(events):
+
+def provider_state(state, online):
+    groups = [
+        g
+        for g in state["toolsets"]
+        if g.get("metadata", {}).get("provider_id") == PROVIDER
+    ]
+    assert groups and all(g["provider_enabled"] is online for g in groups)
+    selected = {g["id"]: g["enabled"] for g in groups}
+    assert selected[PROVIDER + "__structured_query"] is True
+    published = {
+        name for name in state["published_tools"] if name.startswith(PROVIDER + "__")
+    }
+    assert published == {name for g in groups for name in g["published_tools"]}
+    if online:
+        assert {EXECUTE, PREPARE} <= published
+    else:
+        assert not published
+    return selected, published
+
+
+async def switch_provider(http, endpoint, manager, enabled):
+    response = await http.post(
+        endpoint.removesuffix("/mcp") + "/admin/toolsets",
+        headers={"Authorization": "Bearer " + manager},
+        json=dict(action="set_activation", provider_id=PROVIDER, enabled=enabled),
+    )
+    assert response.status_code == 200
+    return provider_state(response.json(), enabled)
+
+
+def verify_denials(events, *, publication=False):
+    changed = "publication_changed" if publication else "authorization_view_changed"
     selected = [e for e in events if e.get("tool") == EXECUTE]
     starts = [e for e in selected if e["event"] == "started" and not e.get("stage")]
     assert len(starts) == 4 and len({e["request_id"] for e in starts}) == 4
     assert len(selected) == 16
     for entry, reason in zip(
         starts,
-        [None, "authorization_view_changed", "tool_not_authorized", None],
+        [
+            None,
+            changed,
+            "tool_not_available" if publication else "tool_not_authorized",
+            None,
+        ],
         strict=True,
     ):
         span = [e for e in selected if e["request_id"] == entry["request_id"]]
@@ -113,7 +152,7 @@ def verify_denials(events):
             assert (
                 span[-1]["status"] in {"error", "failed"}
                 and span[-1].get("error_code") == reason
-            )
+            ), (reason, span[-1].get("status"), span[-1].get("error_code"))
         else:
             assert [e.get("stage") for e in span] == [
                 None,
@@ -137,7 +176,10 @@ def verify_denials(events):
     )
 
 
-async def exercise(root, client, token, adapter, traffic, reads):
+async def exercise(
+    root, client, token, adapter, traffic, reads, initial, *, publication_manager=None
+):
+    publication = publication_manager is not None
     endpoint = url(root, "reader.json")
     request = dict(
         table="main.stations",
@@ -183,8 +225,15 @@ async def exercise(root, client, token, adapter, traffic, reads):
             )
             assert response.status_code == 403 and len(traffic) == before
 
-        await deny_proxy()
-        authorize(root, token, [], [SERVICE])
+        if publication:
+            selected, _ = await switch_provider(
+                http, endpoint, publication_manager, False
+            )
+            assert selected == initial[0]
+            before = len(traffic)
+        else:
+            await deny_proxy()
+            authorize(root, token, [], [SERVICE])
         try:
             await invoke(EXECUTE, catalog, **args)
         except adapter.GatewayError as exc:
@@ -228,9 +277,10 @@ async def exercise(root, client, token, adapter, traffic, reads):
                     types.CallToolResult,
                 )
                 assert bound.isError and bound.structuredContent["executed"] is False
-                assert (
-                    bound.structuredContent["error"]["code"]
-                    == "authorization_view_changed"
+                assert bound.structuredContent["error"]["code"] == (
+                    "publication_changed"
+                    if publication
+                    else "authorization_view_changed"
                 )
                 result = await session.call_tool(EXECUTE, args)
                 assert result.isError
@@ -251,10 +301,17 @@ async def exercise(root, client, token, adapter, traffic, reads):
                     and native.structuredContent["data"]["rows"] == first["rows"]
                 )
                 assert len(traffic) > before and len(reads) == 2
-                authorize(root, token, ["unrelated"], [])
-                await deny_proxy()
+                if not publication:
+                    authorize(root, token, ["unrelated"], [])
+                    await deny_proxy()
         assert len(reads) == 2
-        authorize(root, token, [PROVIDER], [])
+        if publication:
+            assert (
+                await switch_provider(http, endpoint, publication_manager, True)
+                == initial
+            )
+        else:
+            authorize(root, token, [PROVIDER], [])
         restored = await client.prepare()
         fresh = await invoke(PREPARE, restored, request=request)
         after = await invoke(
@@ -266,19 +323,26 @@ async def exercise(root, client, token, adapter, traffic, reads):
     events = [json.loads(line) for line in log.splitlines()]
     return dict(
         scope="isolated_synthetic_sqlite",
-        diagnostics=verify_denials(events),
+        diagnostics=verify_denials(events, publication=publication),
         model_called=False,
         stale_catalog_rejected=True,
         denied_main_route_dispatches=0,
-        service_only_discovery=True,
+        **(
+            dict(
+                provider_offline_verified=True,
+                toolset_selection_preserved=True,
+                independent_proxy_while_offline=True,
+            )
+            if publication
+            else dict(service_only_discovery=True, proxy_revocation_verified=True)
+        ),
         explicitly_granted_proxy_executions=1,
-        proxy_revocation_verified=True,
         restored_query_verified=True,
         total_executions=len(reads),
     )
 
 
-async def run():
+async def run(*, publication=False):
     from capstone_agent import data_gateway_mcp as adapter
     from epri_query.server import create_app
     from epri_query.database.exploration import Exploration
@@ -289,7 +353,7 @@ async def run():
         patch.setenv("DATA_GATEWAY_STATE_DIR", str(root / "state"))
         patch.setenv("DATA_GATEWAY_ACCESS_FILE", str(root / "access.json"))
         patch.setenv("DATA_GATEWAY_DIAGNOSTICS_PATH", str(root / "calls.jsonl"))
-        authorize(root, token, [PROVIDER], [])
+        authorize(root, token, [PROVIDER], [SERVICE] if publication else [])
         path = root / "fixture.sqlite"
         with closing(sqlite3.connect(path)) as db, db:
             db.executescript(
@@ -343,13 +407,22 @@ async def run():
         ):
             native_connect("native.json", secret)
             client = connect("reader.json", token)
-            await register(
+            initial = await register(
                 url(root, "reader.json").removesuffix("/mcp"),
                 manager,
                 url(root, "native.json"),
                 secret,
             )
-            report = await exercise(root, client, token, adapter, traffic, reads)
+            report = await exercise(
+                root,
+                client,
+                token,
+                adapter,
+                traffic,
+                reads,
+                initial,
+                publication_manager=manager if publication else None,
+            )
             log = (root / "calls.jsonl").read_text()
             assert all(value not in log for value in (token, manager, secret))
             return report
@@ -358,4 +431,14 @@ async def run():
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Enable assertions for acceptance")
-    print(json.dumps(asyncio.run(run()), indent=2))
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--publication",
+        action="store_true",
+        help="Toggle workbench publication with fixed grants",
+    )
+    print(
+        json.dumps(
+            asyncio.run(run(publication=parser.parse_args().publication)), indent=2
+        )
+    )

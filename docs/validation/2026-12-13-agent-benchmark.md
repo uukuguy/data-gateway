@@ -86,6 +86,12 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 本次只验证授权切换后的新请求，未测试撤销已经派发的查询。未使用模型或远端服务。
 
+## 工作台下线与恢复
+
+[隔离回执](agent-benchmark-20261213/capstone-provider-publication.json)固定提供方和原生服务两项授权，通过工作台使用的管理接口切换查询提供方。下线期间，所有工具集的开通选择保持不变，管理接口与 Capstone 重新发现结果均不再列出该提供方的已发布工具。Capstone 拒绝旧目录。标准 MCP 客户端重放旧绑定收到 `publication_changed` 和 `executed=false`，不带绑定时诊断为 `tool_not_available`。两次均无上游 HTTP 请求。
+
+独立授权的原生代理在这期间成功查询一次。重新上线后，开通选择和已发布工具集合与下线前相同，重新发现、预检和查询成功。只检查切换完成后的新请求。首页和接入服务管理页的取消、确认、恢复及失败反馈通过独立的浏览器模拟测试。
+
 ## 复验
 
 保持两个本机独立 MCP 上线，在仓库根目录执行以下命令。单对象、区域和设备场景可分别复验。
@@ -93,6 +99,8 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 ```sh
 export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants
+PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --publication
+node tests/browser/data_service_overview.cjs
 .venv/bin/python -m pytest -q tests/test_provider_access.py tests/test_progressive_discovery.py tests/test_mcp_service_integration.py tests/test_mcp_provider_registration.py tests/test_capstone_native_grants.py
 .venv/bin/python -m scripts.check_capstone_alignment
 .venv/bin/python -m scripts.check_capstone_services --plants

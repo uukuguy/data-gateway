@@ -11,6 +11,7 @@ from pathlib import Path
 import anyio
 from jsonschema import Draft202012Validator
 from referencing import Registry
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
 from .toolset_registry import ToolDefinition, ToolsetDefinition, ToolsetRegistry, ExecutionBinding
@@ -24,6 +25,11 @@ CONFIGURED_EXTENSION_TOOLS = frozenset({
     'find_operation_data', 'get_operation_series', 'get_operation_statistics',
     'query_operation_records', 'get_network_snapshot', 'search_operation_documents',
     'list_source_tables', 'query_source_metadata'})
+
+
+class ToolNotAvailable(ToolError):
+    # Keep unknown names and unpublished tools indistinguishable.
+    reason = 'tool_not_available'
 
 
 @dataclass
@@ -558,16 +564,14 @@ class ToolsetRuntime:
     async def call(self, name, arguments, *, include_unpublished=False):
         from .contracts import unique_near_name
         if name not in self.tools or (name not in self.published and not include_unpublished):
-            from mcp.server.fastmcp.exceptions import ToolError
             suggestion = unique_near_name(name, sorted(self.published if not include_unpublished else self.tools))
             message = 'Unknown tool: ' + str(name) + '。本调用未执行。合法工具名来自 discover_gateway 的 tools[].name。'
             if suggestion:
                 message += f' 未改写请求。唯一接近的已发布工具是 {suggestion}。'
             else:
                 message += ' 没有唯一的工具名改法。'
-            raise ToolError(message)
+            raise ToolNotAvailable(message)
         tool = self.tools[name]
-        from mcp.server.fastmcp.exceptions import ToolError
         from jsonschema.exceptions import ValidationError
         from .diagnostics import span
         rejected = unknown_argument_message(arguments, tool.definition.input_schema)

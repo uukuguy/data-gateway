@@ -225,7 +225,7 @@ async function loadServiceOverview(){
       toggle.disabled=true;toggle.title='连接或必要能力未配置，暂不能上线';
      }
      toggle.onclick=()=>{
-      if(online&&!confirm('确认下线“'+title.textContent+'”（'+id+'）？主网关将收回该提供方的全部工具。'))return;
+      if(online&&!confirm('确认下线“'+title.textContent+'”（'+id+'）？主网关将收回该提供方的全部工具。已单独授权的原生 MCP 代理仍可访问。'))return;
       setProvider(id,!online);
      };
      item.append(toggle);

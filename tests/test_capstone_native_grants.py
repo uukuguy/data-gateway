@@ -2,7 +2,13 @@
 
 import pytest
 
-from scripts.check_capstone_native_grants import EXECUTE, verify_denials
+from scripts.check_capstone_native_grants import (
+    EXECUTE,
+    PREPARE,
+    PROVIDER,
+    provider_state,
+    verify_denials,
+)
 
 
 def events():
@@ -58,5 +64,52 @@ def test_only_expected_denials_and_complete_execution_paths_are_accepted():
 def test_denial_must_not_be_a_dispatch_or_an_unrelated_failure(index, change):
     rows = events()
     rows[index].update(change)
+    with pytest.raises(AssertionError):
+        verify_denials(rows)
+
+
+def snapshot(online):
+    tools = [EXECUTE, PREPARE] if online else []
+    group = dict(
+        id=PROVIDER + "__structured_query",
+        enabled=True,
+        metadata=dict(provider_id=PROVIDER),
+        provider_enabled=online,
+        published_tools=tools.copy(),
+    )
+    return dict(toolsets=[group], published_tools=tools + ["other__read"])
+
+
+def test_only_provider_publication_changes():
+    selected, tools = provider_state(snapshot(True), True)
+    assert tools == {EXECUTE, PREPARE}
+    assert provider_state(snapshot(False), False) == (selected, set())
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        dict(enabled=False),
+        dict(provider_enabled=True),
+        dict(published_tools=[EXECUTE]),
+        dict(metadata=dict(provider_id="other")),
+    ],
+)
+def test_offline_requires_preserved_selection_and_no_publication(change):
+    state = snapshot(False)
+    state["toolsets"][0].update(change)
+    with pytest.raises(AssertionError):
+        provider_state(state, False)
+
+
+def test_offline_and_revoked_have_distinct_diagnostics():
+    rows = events()
+    with pytest.raises(AssertionError):
+        verify_denials(rows, publication=True)
+    rows[7]["error_code"] = "publication_changed"
+    with pytest.raises(AssertionError):
+        verify_denials(rows, publication=True)
+    rows[9]["error_code"] = "tool_not_available"
+    assert verify_denials(rows, publication=True)["denials_without_dispatch"] == 2
     with pytest.raises(AssertionError):
         verify_denials(rows)

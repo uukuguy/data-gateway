@@ -230,6 +230,7 @@ class ToolCallRejectionTests(unittest.TestCase):
 
         unknown, folded, parameter, several, tools = asyncio.run(exercise())
         self.assertEqual(called, [])
+        self.assertEqual(unknown.exception.reason, 'tool_not_available')
         self.assertIn('Unknown tool: query_source_record', str(unknown.exception))
         self.assertIn('query_source_records', str(unknown.exception))
         self.assertIn('未改写请求', str(unknown.exception))

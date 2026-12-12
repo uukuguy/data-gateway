@@ -9,8 +9,8 @@
   "stale_catalog_rejected": true,
   "denied_main_route_dispatches": 0,
   "service_only_discovery": true,
-  "explicitly_granted_proxy_executions": 1,
   "proxy_revocation_verified": true,
+  "explicitly_granted_proxy_executions": 1,
   "restored_query_verified": true,
   "total_executions": 3
 }
