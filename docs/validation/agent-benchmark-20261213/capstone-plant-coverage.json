@@ -6,8 +6,8 @@
     "epri-query": 5
   },
   "execution": {
-    "matched_calls": 16,
-    "matched_events": 96,
+    "matched_calls": 18,
+    "matched_events": 108,
     "business_rejections": 0
   },
   "shared_transaction_verified": false,
@@ -103,6 +103,14 @@
       0,
       5
     ],
+    "mixed_report_recovery": {
+      "mixed_queries": 3,
+      "failed_query_index": 1,
+      "failed_attempts_uncached": 2,
+      "recovered_windows": 1,
+      "recovery_status": "no_records",
+      "successful_indexes_unchanged": true
+    },
     "daily_cache_hits_verified": 7,
     "boundary_sample_statuses": [
       "no_records",
@@ -139,6 +147,6 @@
     "database_and_object_series_quality_verified": true,
     "generator_coverage_verified": false
   },
-  "plant_gateway_calls": 135,
+  "plant_gateway_calls": 147,
   "inventory_calls": 14
 }

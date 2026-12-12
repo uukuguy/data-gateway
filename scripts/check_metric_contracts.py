@@ -123,6 +123,19 @@ def verify_sections(name, entry, sections):
             "all_windows_queried" if daily else "live_data_revalidated=false"
         ) in rules["freshness"]
         assert "assessment.sample_status" in constraints[0]
+        if daily:
+            recovery = rules["incomplete_windows"]
+            assert "query_index" in recovery["scope"]
+            assert "list_object_metrics" in recovery["rediscover_metric"]
+            assert set(recovery) == {
+                "scope",
+                "rediscover_metric",
+                "split_window",
+                "retry_window",
+                "check_partition",
+                "inspect_gaps",
+            }
+            assert "incomplete_windows" in constraints[1]
     elif name == "discover_metric_sources":
         assert "expected_points - unique_observed_points" in rules["missing_points"]
         assert (
@@ -170,6 +183,7 @@ async def main():
         section_fingerprints_verified=True,
         series_rules_match=True,
         report_and_index_rules_match=True,
+        report_recovery_actions_verified=True,
     )
 
 

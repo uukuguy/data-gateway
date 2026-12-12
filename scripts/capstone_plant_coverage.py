@@ -190,6 +190,15 @@ async def year_boundary(gateway, ref, db, table, site):
             partial="coverage_items_incomplete",
         )
         assert report["all_windows_queried"] is False
+        assert report["incomplete_windows"] == [
+            dict(
+                query_index=0,
+                reason="missing_annual_partition",
+                action="check_partition",
+                start_time=boundary.isoformat(),
+                end_time=edges[-1].isoformat(),
+            )
+        ]
         for i, (item, left, right) in enumerate(
             zip(report["items"], edges[:-1], edges[1:], strict=True)
         ):
@@ -277,6 +286,80 @@ async def indexed_windows(gateway, ref, expected):
         assert entries[key]["result"] == result
         check_assessment(entries[key], result["data"])
     return pages, token
+
+
+async def verify_mixed_report(gateway, metric, bounds, good, empty, target, originals):
+    """Replay one failed window only, keeping both successful observations pinned."""
+    report_tool = "get_metric_coverage_report"
+    index_tool = "list_metric_coverage_index"
+    stale = dict(target, revision="expired-fixture")
+    refs = [good, stale, empty]
+    baseline = await gateway(index_tool, limit=1)
+    pins = []
+    for ref in (good, empty):
+        page = await gateway(index_tool, metric_ref=ref, limit=1)
+        pins.append(page["index_ref"])
+
+    for _ in range(2):
+        report = await gateway(
+            report_tool,
+            queries=[dict(metric_ref=r) for r in refs],
+            cache_mode="use",
+            partial="coverage_items_incomplete",
+            **bounds,
+        )
+        assert report["all_windows_queried"] is False
+        (failure,) = report["incomplete_windows"]
+        assert failure == dict(
+            query_index=1,
+            reason="metric_revision_changed",
+            action="rediscover_metric",
+            **bounds,
+        )
+        for i, (item, ref) in enumerate(zip(report["items"], refs, strict=True)):
+            assert item["query_index"] == i and item["metric_ref"] == ref
+            assert all(item[k] == v for k, v in bounds.items())
+            assert not item["index_written"]
+            child = item["result"]
+            if i == failure["query_index"]:
+                assert not item["cache_hit"] and child["status"] == "error"
+                assert child["gaps"][0]["reason"] == failure["reason"]
+                assert item["assessment"]["sample_status"] == "unverified"
+            else:
+                assert item["cache_hit"] and child == originals[i]
+                check_assessment(item, child["data"])
+    await gateway(index_tool, limit=1, expected_index_ref=baseline["index_ref"])
+
+    original = refs[failure["query_index"]]
+    fresh = await metric(original["object_ref"]["object_id"])
+    assert fresh == target
+    retry = {k: failure[k] for k in ("start_time", "end_time")}
+    report = await gateway(
+        report_tool, queries=[dict(metric_ref=fresh)], cache_mode="refresh", **retry
+    )
+    assert report["all_windows_queried"] and report["incomplete_windows"] == []
+    (fixed,) = report["items"]
+    assert fixed["metric_ref"] == fresh and fixed["query_index"] == 0
+    assert fixed["index_written"] and not fixed["cache_hit"]
+    assert all(fixed[k] == v for k, v in retry.items())
+    assert compare_sources(fixed["result"]["data"], {}) == []
+    check_assessment(fixed, fixed["result"]["data"])
+    for ref, pin in zip((good, empty), pins, strict=True):
+        page = await gateway(
+            index_tool, metric_ref=ref, limit=1, expected_index_ref=pin
+        )
+        assert page["index_ref"] == pin
+    await indexed_windows(
+        gateway, fresh, {(retry["start_time"], retry["end_time"]): fixed["result"]}
+    )
+    return dict(
+        mixed_queries=3,
+        failed_query_index=1,
+        failed_attempts_uncached=2,
+        recovered_windows=1,
+        recovery_status=fixed["assessment"]["sample_status"],
+        successful_indexes_unchanged=True,
+    )
 
 
 async def check_index(gateway, ref, empty_ref, expected, empty_expected):
@@ -928,12 +1011,24 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
                 )
                 assert Decimal(point["source_value"]) == Decimal(str(value))
     assert counts == [[0, 5], [0, 5], [5, 5]] and len(empty_origins) == 2
-    empty_ref = await metric(min(sites - {site}))
+    empty_site, recovery_site = sorted(sites - {site})[:2]
+    empty_ref = await metric(empty_site)
     empty = await gateway(
         "discover_metric_sources", metric_ref=empty_ref, **window(start)
     )
     assert compare_sources(empty, {}) == []
     empty_expected = await daily(gateway, window(start), empty_ref, empty)
+    bounds = window(start)
+    pair = (bounds["start_time"], bounds["end_time"])
+    recovery = await verify_mixed_report(
+        gateway,
+        metric,
+        bounds,
+        ref,
+        empty_ref,
+        await metric(recovery_site),
+        {0: indexed[pair], 2: empty_expected[pair]},
+    )
     key = min(readings)
     assert (
         await align(
@@ -982,6 +1077,7 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
             gateway, ref, empty_ref, indexed, empty_expected
         ),
         complete_joint_bins_per_window=complete_bins,
+        mixed_report_recovery=recovery,
         daily_cache_hits_verified=7,
         boundary_sample_statuses=["no_records", "unverified"],
         daily_and_historical_assessments_verified=True,

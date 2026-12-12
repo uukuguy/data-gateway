@@ -9,6 +9,32 @@ from data_gateway.contracts import validate_window, result, gap
 from grid_database.domain.coverage_index import CoverageIndex, assess_window, source_revision
 
 
+def incomplete_windows(items):
+    """Point to the original input and exact clipped day, never replay a stale reference."""
+    actions = {
+        'metric_revision_changed': 'rediscover_metric',
+        'invalid_metric_reference': 'rediscover_metric',
+        'source_response_limit': 'split_window',
+        'source_timeout': 'split_window',
+        'report_budget_exhausted': 'retry_window',
+        'missing_annual_partition': 'check_partition',
+    }
+    windows = []
+    for item in items:
+        if item['assessment']['scan_complete']:
+            continue
+        response = item['result']
+        gaps = response.get('gaps') or []
+        if (response.get('data') or {}).get('missing_tables'):
+            reason = 'missing_annual_partition'
+        else:
+            reason = gaps[0]['reason'] if gaps else 'scan_incomplete'
+        windows.append({'query_index': item['query_index'], 'start_time': item['start_time'],
+                        'end_time': item['end_time'], 'reason': reason,
+                        'action': actions.get(reason, 'inspect_gaps')})
+    return windows
+
+
 class CoverageReport:
     def __init__(self, gateway):
         self.gateway = gateway
@@ -57,8 +83,9 @@ class CoverageReport:
                         indexed=False
                 items.append({'index_written':indexed,'query_index':index,'metric_ref':q['metric_ref'],'start_time':left,'end_time':right,
                               'cache_hit':hit,'cache_age_seconds':age,'assessment':assess_window(response),'result':response})
+        incomplete = incomplete_windows(items)
         return {'items':items,'cache_storage':cache.storage,'cache_ttl_seconds':300,
-                'all_windows_queried':all(x['assessment']['scan_complete'] for x in items),
+                'all_windows_queried':not incomplete, 'incomplete_windows':incomplete,
                 'whole_database_indexed':False,'sources_merged':False,
                 'limitations':['Daily boundaries use Asia/Shanghai; edge days may be partial windows',
                                'Only requested metrics/windows are indexed; absent sources are not filled',

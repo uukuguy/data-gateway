@@ -111,6 +111,20 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 `reported_sources` 和 `complete_sources` 分别统计该窗返回的来源和其中证实完整的来源。旧回执缺少来源列表时，两项均为空。历史索引仅解释原观测，`live_data_revalidated=false`。需要重新读取时用日报 `cache_mode=refresh`。跨年窗口若前一天没有记录、后一天缺年表，只能对前一天报告无记录。
 
+#### 只处理日报中未完成扫描的窗口
+
+`get_metric_coverage_report` 返回 `partial` 时，保存已完成的子结果，读取 `data.incomplete_windows`。每项的 `query_index` 从 0 开始，定位原请求的 `queries`。用序号及该项的 `start_time`、`end_time` 一起匹配 `data.items[]`，从 `result.gaps` 查看完整原因。单独提交一个窗口时，新请求的序号从 0 重新计算。跨请求关联须保留原序号和时间边界。
+
+| `action` | 处理方式 |
+|---|---|
+| `rediscover_metric` | 过期或无效引用需重新调用 `list_object_metrics`。核实对象、定义、单位和采样间隔后，用新引用查询该窗。若快照已更换，先检查旧结果是否仍适用于任务，不能跨版本直接拼接。 |
+| `split_window` | 来源超时或样本数超限。缩短该窗，保持相邻左闭右开区间无重叠。 |
+| `retry_window` | 报告预算耗尽。将该指标时窗单独提交。 |
+| `check_partition` | 先核对缺年表清单。恢复后按窗刷新。 |
+| `inspect_gaps` | 先查该项错误与来源状态，再决定如何恢复。 |
+
+已完成扫描的 `no_records` 和 `incomplete` 不进入清单。清单为空只说明各窗均完成扫描。若整个请求在参数校验阶段被拒绝，先根据外层错误修正请求。
+
 #### 持久化覆盖索引续页
 
 1. 调用 `list_metric_coverage_index`，可用当前 `metric_ref` 筛选。首页保存 `index_ref`、`source_revision` 和 `total_entries`。同一指标和时窗再次刷新时，索引替换原观察记录。

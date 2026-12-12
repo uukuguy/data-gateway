@@ -73,3 +73,12 @@ def test_usage_cannot_replace_unknown_coverage_with_no_records(contracts):
             rules["sample_status"].pop("unverified")
     with pytest.raises(AssertionError):
         verify(rows)
+
+
+def test_daily_recovery_requires_explicit_rediscovery(contracts):
+    rows = deepcopy(contracts)
+    for section in ("usage", "complete"):
+        usage = rows["get_metric_coverage_report"][1][section]["usage"]
+        usage["sample_quality"]["incomplete_windows"]["rediscover_metric"] = "repeat"
+    with pytest.raises(AssertionError):
+        verify(rows)

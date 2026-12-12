@@ -5,7 +5,7 @@
   "title": "运行量测",
   "description": "发现量测指标、来源和覆盖，并按对象引用查询库表曲线。",
   "provider": "电科院达梦数据库",
-  "version": "1.3",
+  "version": "1.4",
   "scope": "complete",
   "implementation": {
     "factory": "data_gateway.default_toolsets.operation.implementation:load"
@@ -2987,7 +2987,7 @@
     {
       "id": "get_metric_coverage_report",
       "name": "get_metric_coverage_report",
-      "description": "批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。逐窗区分扫描与样本完整性，详见 usage.sample_quality。",
+      "description": "批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。逐窗区分扫描与样本完整性，详见 usage.sample_quality。按 incomplete_windows 仅处理未完成扫描的指标时窗。",
       "input_schema": {
         "properties": {
           "queries": {
@@ -3140,7 +3140,7 @@
       },
       "contract": {
         "name": "get_metric_coverage_report",
-        "description": "批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。逐窗区分扫描与样本完整性，详见 usage.sample_quality。",
+        "description": "批量逐日覆盖报告，queries每项{metric_ref:已发现引用}。最多10指标/31日/64指标日，按上海时区切日，逐来源保留缺测/重复/冲突；单项失败仍返回其它结果。按快照和请求指纹缓存300秒，storage说明是否持久化。仅索引请求过的窗口，不宣称全库覆盖。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。逐窗区分扫描与样本完整性，详见 usage.sample_quality。按 incomplete_windows 仅处理未完成扫描的指标时窗。",
         "input_schema": {
           "properties": {
             "queries": {
@@ -3580,12 +3580,21 @@
             },
             "source_counts": "reported_sources 是本窗报告的来源数，complete_sources 是其中 coverage.complete 为真的可核实来源数。缺少来源列表时两者为空。按来源核验，不合并补点。",
             "missing_points": "result.data.sources[].coverage 中为 expected_points - unique_observed_points。空值另计 null_points，冲突另计 conflicting_points。",
-            "freshness": "all_windows_queried 仅汇总扫描完成状态，缓存命中仍可为真。cache_hit=true 时沿用原观测，index_written=false 不代表没有历史记录。用 refresh 重新查询。"
+            "freshness": "all_windows_queried 仅汇总扫描完成状态，缓存命中仍可为真。cache_hit=true 时沿用原观测，index_written=false 不代表没有历史记录。用 refresh 重新查询。",
+            "incomplete_windows": {
+              "scope": "data.incomplete_windows 只列未完成扫描的指标时窗。query_index 从 0 开始，对应原 queries，时间为裁剪后的 [start_time,end_time)。reason 是主要原因，核对同一序号和时窗的 result.gaps。已完成扫描的无记录或样本不完整窗口无需自动重试。",
+              "rediscover_metric": "指标版本过期或引用无效。用原对象重新调用 list_object_metrics，核对定义、单位和采样后，以新的完整 metric_ref 只查询本窗。不同版本的结果不能直接拼接。",
+              "split_window": "超时或超过样本上限。缩短该窗，保留来源和左闭右开边界。",
+              "retry_window": "本批次预算已耗尽。单独提交此指标和时窗。",
+              "check_partition": "先核对缺失年表。恢复后刷新该窗，不将缺表当作无记录。",
+              "inspect_gaps": "核对该项 result.gaps 与来源状态后再决定，不盲目重试。"
+            }
           }
         },
         "capability_summary": {
           "composition_constraints": [
-            "all_windows_queried 仅表示各窗扫描完成。逐窗看 assessment.sample_status，missing_points 仅计未观测位置。"
+            "all_windows_queried 仅表示各窗扫描完成。逐窗看 assessment.sample_status，missing_points 仅计未观测位置。",
+            "按 incomplete_windows[].query_index 定位原指标，仅处理对应时窗。遇到过期引用先重新发现，缺表时先核查分区。"
           ]
         }
       },
