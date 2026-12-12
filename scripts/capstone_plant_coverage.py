@@ -7,6 +7,7 @@ import re
 
 from scripts.capstone_source_pairs import verify_pairs
 from scripts.capstone_plant_daily import verify_daily_means
+from scripts.capstone_plant_multiday import verify_multiday
 from scripts.capstone_alignment_evidence import align, compare_sources
 from scripts.capstone_bucket_evidence import ABSENT, MINUTE, STATISTICS, check_buckets
 from scripts.capstone_year_boundary import (
@@ -718,7 +719,7 @@ async def verify_exception_hours(gateway, ref, db, table, site, profiles):
     )
 
 
-async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
+async def verify_years(call, gateway, ref, empty_ref, db, tables, site, indexed):
     tool = "get_metric_availability"
     data = await gateway(
         tool,
@@ -769,6 +770,7 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
                 year=year["year"],
                 sources=summaries,
                 exception_windows=exceptions,
+                multiday=await verify_multiday(gateway, ref, db, table, timeline, indexed),
                 daily_means=await verify_daily_means(gateway, ref, db, table, source_keys),
                 source_pairs=await verify_pairs(
                     call, gateway, db, table, year, ref, source_keys, summaries
@@ -1040,16 +1042,18 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         await align(gateway, absent, [(ref, key)], [None], ["missing_annual_partition"])
         == 0
     )
+    # Three-day controls add their own observations to the index verification.
+    annual = await verify_years(
+        call, gateway, ref, empty_ref, db, [prior, physical], site, indexed
+    )
     return dict(
-        annual=await verify_years(
-            call, gateway, ref, empty_ref, db, [prior, physical], site
-        ),
+        annual=annual,
         coverage_index=await check_index(
             gateway, ref, empty_ref, indexed, empty_expected
         ),
         complete_joint_bins_per_window=complete_bins,
         mixed_report_recovery=recovery,
-        daily_cache_hits_verified=7,
+        daily_cache_hits_verified=len(indexed) + len(empty_expected),
         boundary_sample_statuses=["no_records", "unverified"],
         daily_and_historical_assessments_verified=True,
         plants=len(sites),

@@ -90,7 +90,7 @@ def mean(values):
     return sum(values, Decimal(0)) / len(values)
 
 
-def sql_means(db, table, ref, keys, start, *, expected_positions=1440):
+def sql_means(db, table, ref, keys, start, *, expected_positions=1440, days=1):
     """Unpivot by physical column, pairing only equal timestamps and minute offsets."""
     assert re.fullmatch(r"t_[a-f0-9]+", table)
     assert len(keys) == 2 and keys[0] != keys[1]
@@ -121,7 +121,7 @@ def sql_means(db, table, ref, keys, start, *, expected_positions=1440):
             ref["object_ref"]["object_id"],
             ref["measurement_id"],
             str(left),
-            str(left + DAY),
+            str(left + days * DAY),
             *keys,
         ),
     ).fetchone()

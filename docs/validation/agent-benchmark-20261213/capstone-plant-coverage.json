@@ -47,6 +47,60 @@
             "cached_gap_boundary_verified": true,
             "cached_hour_buckets_full_and_clipped": true
           },
+          "multiday": [
+            {
+              "empty_day_location": "interior",
+              "sources": [
+                {
+                  "daily_valid_minutes": [
+                    1440,
+                    0,
+                    720
+                  ],
+                  "valid_minutes": 2160,
+                  "equal_day_mean_differs": true,
+                  "weighted_mean_matches_sql": true
+                },
+                {
+                  "daily_valid_minutes": [
+                    1440,
+                    0,
+                    720
+                  ],
+                  "valid_minutes": 2160,
+                  "equal_day_mean_differs": true,
+                  "weighted_mean_matches_sql": true
+                }
+              ],
+              "direct_summary_verified": true
+            },
+            {
+              "empty_day_location": "interior",
+              "sources": [
+                {
+                  "daily_valid_minutes": [
+                    960,
+                    0,
+                    1380
+                  ],
+                  "valid_minutes": 2340,
+                  "equal_day_mean_differs": true,
+                  "weighted_mean_matches_sql": true
+                },
+                {
+                  "daily_valid_minutes": [
+                    960,
+                    0,
+                    1380
+                  ],
+                  "valid_minutes": 2340,
+                  "equal_day_mean_differs": true,
+                  "weighted_mean_matches_sql": true
+                }
+              ],
+              "direct_summary_verified": true
+            }
+          ],
           "daily_means": {
             "complete": [
               {
@@ -248,6 +302,34 @@
             "cached_gap_boundary_verified": true,
             "cached_hour_buckets_full_and_clipped": true
           },
+          "multiday": [
+            {
+              "empty_day_location": "tail",
+              "sources": [
+                {
+                  "daily_valid_minutes": [
+                    1440,
+                    60,
+                    0
+                  ],
+                  "valid_minutes": 1500,
+                  "equal_day_mean_differs": true,
+                  "weighted_mean_matches_sql": true
+                },
+                {
+                  "daily_valid_minutes": [
+                    1440,
+                    60,
+                    0
+                  ],
+                  "valid_minutes": 1500,
+                  "equal_day_mean_differs": true,
+                  "weighted_mean_matches_sql": true
+                }
+              ],
+              "direct_summary_verified": true
+            }
+          ],
           "daily_means": {
             "complete": [
               {
@@ -421,8 +503,8 @@
       "missing_partition_partial": true
     },
     "coverage_index": {
-      "filtered_pages": 3,
-      "windows_verified": 7,
+      "filtered_pages": 8,
+      "windows_verified": 16,
       "observation_refs_verified": true,
       "publication_flags_verified": true,
       "refresh_rejected_old_page": true,
@@ -443,7 +525,7 @@
       "recovery_status": "no_records",
       "successful_indexes_unchanged": true
     },
-    "daily_cache_hits_verified": 7,
+    "daily_cache_hits_verified": 16,
     "boundary_sample_statuses": [
       "no_records",
       "unverified"
@@ -481,8 +563,8 @@
   },
   "discovery_revision_checks": 29,
   "definition_pagination_verified": true,
-  "series_revision_checks": 312,
-  "coverage_revision_checks": 32,
-  "plant_gateway_calls": 377,
+  "series_revision_checks": 324,
+  "coverage_revision_checks": 48,
+  "plant_gateway_calls": 405,
   "inventory_calls": 14
 }
