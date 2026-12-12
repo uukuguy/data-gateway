@@ -35,7 +35,8 @@ async def verify(client, path):
             assert packet["status"] == "error" and packet["data"] == {}
             error = packet["error"]
             assert error["reason"] == "invalid_request"
-            assert error["message"] == "Query or source changed; prepare again"
+            assert error["scope"]["next_action"] == "prepare_again"
+            assert error["scope"]["path"] == "/expected_query_ref"
             assert error["scope"]["executed"] is False
             return
         assert packet["status"] == "ok"

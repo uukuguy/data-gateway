@@ -240,18 +240,22 @@ async def _evaluate(
         check_origin(packet, source, instances[provider], environment="historical_copy")
         if reject:
             # Verify the guard without exporting upstream error messages.
-            expected_message = {
-                (
-                    CATALOG,
-                    "get_business_object",
-                ): "Object reference belongs to another source instance",
-                (
-                    CATALOG,
-                    "get_region_members",
-                ): "Scope reference differs; restart paging against the current definition and source",
-                (QUERY, "execute_data_query"): "Query or source changed; prepare again",
-            }[provider, native]
-            assert packet["error"]["message"] == expected_message
+            if (provider, native) == (QUERY, "execute_data_query"):
+                scope = packet["error"]["scope"]
+                assert scope["path"] == "/expected_query_ref"
+                assert scope["next_action"] == "prepare_again"
+            else:
+                expected_message = {
+                    (
+                        CATALOG,
+                        "get_business_object",
+                    ): "Object reference belongs to another source instance",
+                    (
+                        CATALOG,
+                        "get_region_members",
+                    ): "Scope reference differs; restart paging against the current definition and source",
+                }[provider, native]
+                assert packet["error"]["message"] == expected_message
             assert packet["status"] == "error" and not packet["data"]
             assert packet["error"]["reason"] == reject
             if reject == "invalid_request":

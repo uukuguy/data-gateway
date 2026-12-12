@@ -53,6 +53,8 @@ def test_required_environment_unavailable_is_sanitized(tmp_path):
 
     path = tmp_path / "calls.jsonl"
     for code, wording in [
+        ("source_changed", "来源版本已变化"),
+        ("region_source_changed", "区域目录来源已变化"),
         ("source_instance_mismatch", "数据来源实例不匹配"),
         ("service_instance_mismatch", "服务实例不匹配"),
         ("data_environment_mismatch", "数据环境不匹配"),

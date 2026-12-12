@@ -52,6 +52,10 @@ class RevisionTests(unittest.TestCase):
         self.assertEqual(result["status"], "error")
         self.assertIs(result["error"]["scope"]["executed"], False)
         self.assertEqual(result["data"], {})
+        self.assertEqual(result["error"]["reason"], "invalid_request")
+        self.assertEqual(result["error"]["scope"], {
+            "path": "/expected_query_ref", "executed": False, "next_action": "prepare_again"
+        })
         new = self.prepare()
         self.assertNotEqual(self.ref, new)
         rows = self.service.execute_data_query(self.request, new)["data"]["rows"]

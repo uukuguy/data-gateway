@@ -29,7 +29,7 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 3. `prepare_data_query` 预检，保留 `query_ref`。
 4. `execute_data_query` 传同一个请求及 `expected_query_ref` 执行。
 
-`query_ref` 绑定请求、服务实例、数据环境与驱动可观测的来源标识。升级到此版本后，旧引用需要重新预检。SQLite 对元数据文件、数据文件及各自非空 WAL 检查文件标识、大小和修改时间。若旧引用与当前预检不匹配，返回 `invalid_request`，`scope.executed=false`。若预检或读取期间检测到来源变化，返回 `source_changed` 并丢弃结果，`scope.executed` 分别为 false 或 true。应重新预检，重新取得本次比较所需的明细和汇总。
+`query_ref` 绑定请求、服务实例、数据环境与驱动可观测的来源标识。升级到此版本后，旧引用需要重新预检。SQLite 对元数据文件、数据文件及各自非空 WAL 检查文件标识、大小和修改时间。若旧引用与当前预检不匹配，返回 `invalid_request`，`error.scope` 中的 `path` 为 `/expected_query_ref`、`executed` 为 `false`、`next_action` 为 `prepare_again`。此时应检查原请求及来源约束，重新预检并使用新引用。不要移除引用后重试。预检可能读取元数据，未执行仅指本次业务查询。若预检或读取期间检测到来源变化，返回 `source_changed` 并丢弃结果，`scope.executed` 分别为 false 或 true。应重新预检，重新取得本次比较所需的明细和汇总。
 
 SQLite 的表搜索、表描述、预检和执行成功时，在 `data.source_revision` 返回同一来源版本标记（`sqlite-v1:` 加 64 位十六进制摘要）。核对各自服务实例后，可对同机、相同来源标识和同一组实际 SQLite 文件跨请求比较该字段，包括独立目录 MCP 的读取结果。明细与汇总有各自的 `query_ref`，仍须分别绑定。仅在确认 `service_busy` 且 `error.scope.executed=false` 后，才可在服务恢复时重新预检并显式补取缺失的查询。若新预检与保留明细的版本不同，应重新获取整组数据。达梦不提供此版本标记。
 

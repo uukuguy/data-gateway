@@ -11,5 +11,6 @@
   "fresh_request_verified": true,
   "closed_binding_read_verified": true,
   "duplicate_executions": 0,
-  "total_executions": 4
+  "stale_preflight_rejection_recovered": true,
+  "query_method_calls": 5
 }

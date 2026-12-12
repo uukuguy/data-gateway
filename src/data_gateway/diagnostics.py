@@ -85,6 +85,12 @@ def business_error_code(packet):
     error = packet.get('error')
     if packet.get('status') == 'error' and isinstance(error, dict):
         reason = identifier(error.get('reason'))
+        scope = error.get('scope')
+        if (reason == 'invalid_request' and isinstance(scope, dict)
+                and scope.get('path') == '/expected_query_ref'
+                and scope.get('executed') is False
+                and scope.get('next_action') == 'prepare_again'):
+            return 'query_ref_mismatch'
         if reason in _NATIVE_REASONS:
             return reason
     return None

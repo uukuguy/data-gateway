@@ -38,6 +38,20 @@ from data_gateway.toolset_runtime import record_business_status
             for code in ("data_environment_unknown", "data_environment_mismatch", "source_instance_mismatch", "service_instance_mismatch")
         ],
         ({"status": "error", "error": {"reason": "data_environment_other"}}, None),
+        *[
+            (
+                {"status": "error", "error": {"reason": "invalid_request",
+                 "message": "secret", "scope": {"path": "/expected_query_ref",
+                 "next_action": "prepare_again", "executed": False, **change}}},
+                code,
+            )
+            for change, code in [
+                ({}, "query_ref_mismatch"),
+                ({"path": "/request"}, "invalid_request"),
+                ({"executed": True}, "invalid_request"),
+                ({"next_action": "secret"}, "invalid_request"),
+            ]
+        ],
         ({"status": "error", "error": {"reason": "secret"}}, None),
         ({"status": "error", "error": {"reason": ["secret"]}}, None),
         ({"status": "ok", "error": {"reason": "invalid_request"}}, None),

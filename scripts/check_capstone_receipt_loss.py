@@ -190,6 +190,41 @@ async def exercise(root, token, client, path, gate, reads):
         ):
             assert value not in json.dumps([rejected, logs, evidence])
 
+        # Preserve the action even when the caller never receives the stale-plan response.
+        stale = dict(args, expected_query_ref="unrelated-plan")
+
+        async def discard_stale(response):
+            await response.aread()
+            packet = response.json()["result"]["structuredContent"]
+            assert packet["status"] == "error" and packet["data"] == {}
+            error = packet["error"]
+            assert error["reason"] == "invalid_request"
+            assert error["scope"]["executed"] is False
+            assert error["scope"]["next_action"] == "prepare_again"
+            raise httpx.ReadError("synthetic stale plan loss", request=response.request)
+
+        async with connection(
+            root, token, event_hooks={"response": [discard_stale]}
+        ) as interrupted:
+            with pytest.raises(httpx.ReadError, match="synthetic stale plan loss"):
+                await execute(interrupted, scope, stale, "stale")
+        rejected = await read("stale")
+        assert rejected["error_code"] == "query_ref_mismatch"
+        assert (
+            rejected["state"] == "observed" and rejected["observed_status"] == "error"
+        )
+        await duplicate(http, scope, stale, "stale", rejected)
+        assert len(reads) == 5
+        query = dict(**scope, client_call_id="stale")
+        logs = await control(http, "logs", query)
+        evidence = await control(http, "evidence", query)
+        assert (
+            evidence["first_confirmed_anomaly"]["error_category"] == "input_validation"
+        )
+        assert any("重新预检" in row["message"] for row in logs["records"])
+        for value in ("unrelated-plan", "main.stations", "Query or source changed"):
+            assert value not in json.dumps([rejected, logs, evidence])
+
         page = await control(http, "list", scope)
         assert [r["client_call_id"] for r in page["receipts"]] == [
             "leader",
@@ -198,6 +233,7 @@ async def exercise(root, token, client, path, gate, reads):
             "discovery",
             "fresh",
             "environment",
+            "stale",
         ]
         for summary in page["receipts"]:
             full = await read(summary["client_call_id"])
@@ -214,7 +250,7 @@ async def exercise(root, token, client, path, gate, reads):
         closed = await execute(http, scope, args, "after-close")
         assert (
             closed["structuredContent"]["error"]["code"] == "binding_closed"
-            and len(reads) == 4
+            and len(reads) == 5
         )
         return dict(
             scope="isolated_synthetic_sqlite",
@@ -229,7 +265,8 @@ async def exercise(root, token, client, path, gate, reads):
             fresh_request_verified=True,
             closed_binding_read_verified=True,
             duplicate_executions=0,
-            total_executions=len(reads),
+            stale_preflight_rejection_recovered=True,
+            query_method_calls=len(reads),
         )
 
 

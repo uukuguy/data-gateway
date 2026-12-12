@@ -323,7 +323,8 @@ class Exploration:
     def query(self, request, expected_query_ref=None):
         sql, parameters, plan, revision = self._compile(request)
         if expected_query_ref is not None and expected_query_ref != plan['query_ref']:
-            raise ValueError('Query or source changed; prepare again')
+            raise ArgumentRejection('Query or source changed; prepare again',
+                                    path='/expected_query_ref', next_action='prepare_again')
         cached = self._cached_aggregate(request, plan)
         if cached is not None:
             return cached
