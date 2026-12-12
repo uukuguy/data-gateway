@@ -15,6 +15,8 @@
 
 ## External anchors
 
+- [本机联调验收](../releases/2026-12-12-local-integration-p07.md)记录 `4368e1b` 的部署、运行对照及回退边界。
+
 - [P07 评审改进与验证记录](../validation/2026-12-12-p07-review-improvements.md)记录 H1–H5、M1–M8 的代码落点、合成验证及上线边界。
 
 - [Data Gateway 产品定位与演进路线](../architecture/2026-12-12-data-gateway-product-roadmap.md)记录 AKG 分工、S07 候选试点及准入条件。本文为产品建议，工作包状态以 WORKLIST 为准。

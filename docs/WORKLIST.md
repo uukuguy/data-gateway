@@ -584,4 +584,4 @@ R3续进：国调exports.MeasurementExports复用analysis_store与file_artifacts
 
 - [设计与代码评审](reviews/2026-12-12-gateway-review.md)基于 `a306bef`。[实施与验证](validation/2026-12-12-p07-review-improvements.md)覆盖失败与空结果区分、按词分页、选源、任务中断、用途证据、视图复验、预算、发布恢复、存储、驱动隔离和回归门禁。
 - [产品定位与演进路线](architecture/2026-12-12-data-gateway-product-roadmap.md)建议 AKG 以独立项目维护业务知识及适配器。网关提供受控执行和证据交付。S07 直调仍需取得应用样本、权限等价性及逐项对拍证据。
-- 本轮为源码和离线验收，未发布到现有实例。P07 保持 active，内网服务总线现场补齐与 63 新实例继续暂缓。
+- 已完成源码和离线验收，`4368e1b` 已通过[本机联调验收](releases/2026-12-12-local-integration-p07.md)。P07 保持 active，内网服务总线现场补齐与 63 新实例继续暂缓。
