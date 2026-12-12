@@ -785,7 +785,12 @@ def test_object_mapping_requires_consistent_directory_evidence(case, reason):
         exploration=dict(table="dynamic.DATA"),
         direct_relations=[edge],
     )
-    target = dict(object_type="target", queryable=True)
+    target = dict(
+        object_type="target",
+        queryable=True,
+        identity_fields=["code"],
+        exploration=dict(table="dynamic.OTHER"),
+    )
     types = [item, target]
     if case == "partial":
         edge["schema_status"] = "targets_incomplete"
@@ -804,6 +809,64 @@ def test_object_mapping_requires_consistent_directory_evidence(case, reason):
     status, mapping = object_mapping(dict(object_types=types), "source", "edge")
     assert status == reason
     if case == "ok":
-        assert mapping == ("dynamic.DATA", ["key", "label", "FK"])
+        assert mapping == (
+            "dynamic.DATA",
+            ["key", "label", "FK"],
+            {"target": ("dynamic.OTHER", ["code"])},
+        )
     else:
         assert mapping is None
+
+
+@pytest.mark.parametrize(
+    "case, reason",
+    [
+        ("ok", "ok"),
+        ("invalid_identity", "target_identity_changed"),
+        ("hidden", "relation_target_unavailable"),
+        ("stale", "source_revision_invalid"),
+        ("missing", "relation_target_fields_missing"),
+        ("substitute", "relation_target_unavailable"),
+    ],
+)
+def test_verify_all_relation_targets_before_accepting_evidence(case, reason):
+    from scripts.check_capstone_schema import check_relation_targets
+
+    source = dict(table_ref="dynamic.S", columns=[dict(name="id")], primary_key=["id"])
+    targets = {
+        "self": ("dynamic.S", ["id"]),
+        "one": ("dynamic.T", ["key"]),
+        "two": ("dynamic.T", ["label"]),
+    }
+
+    async def read(tool, table):
+        assert tool == "describe" and table == "dynamic.T"
+        if case in ("invalid_identity", "stale"):
+            return reason, None
+        return "ok", dict(
+            table_ref="dynamic.X" if case == "substitute" else table,
+            readable=case != "hidden",
+            columns=[
+                dict(name="key"),
+                dict(name="other" if case == "missing" else "label"),
+            ],
+            primary_key=["key"],
+        )
+
+    fetch = AsyncMock(side_effect=read)
+    status, digest = asyncio.run(
+        check_relation_targets(fetch, "describe", source, targets)
+    )
+    assert status == reason
+    fetch.assert_awaited_once_with("describe", table="dynamic.T")
+    if reason == "ok":
+        assert len(digest) == 64
+        reversed_targets = dict(reversed(list(targets.items())))
+        assert (
+            asyncio.run(
+                check_relation_targets(read, "describe", source, reversed_targets)
+            )[1]
+            == digest
+        )
+    else:
+        assert digest is None

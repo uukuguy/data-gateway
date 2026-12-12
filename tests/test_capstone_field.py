@@ -71,7 +71,7 @@ def test_field_cli_over_isolated_http(tmp_path):
         )
         stdout, stderr = await proc.communicate()
         assert proc.returncode == code, stderr.decode()[-400:]
-        if code:
+        if code and not stdout:
             assert b"unrecognized arguments" in stderr
             return
         return json.loads(stdout)
@@ -82,6 +82,11 @@ def test_field_cli_over_isolated_http(tmp_path):
             db.execute(
                 "CREATE TABLE SG_CON_PWRGRID_B(ID TEXT, NAME TEXT, PARENT_ID TEXT)"
             )
+            db.executescript("""
+                CREATE TABLE SG_DEV_ACLINE_B(ID TEXT, NAME TEXT, START_ST_ID TEXT);
+                CREATE TABLE SG_CON_PLANT_B(ID TEXT, NAME TEXT);
+                CREATE TABLE SG_CON_SUBSTATION_B(ID TEXT, NAME TEXT, PG_ID TEXT);
+            """)
         assert not (await cli("doctor"))["gateway_contacted"]
         conn = ("--connection", client.connection_path, "--expect", "synthetic")
         baseline = tmp_path / "baseline.json"
@@ -118,12 +123,51 @@ def test_field_cli_over_isolated_http(tmp_path):
         assert binding["source_revision_bound"] and "relation_sha256" in binding
         assert "PARENT_ID" not in json.dumps(mapped)
         assert "SG_CON_PWRGRID_B" not in json.dumps(mapped)
+        assert binding["target_types_checked"] == 1
+        assert len(binding["target_schemas_sha256"]) == 64
+        # Both targets are mapped in the directory. Only one is authorized for query.
+        refused = await cli(
+            "schema",
+            *common,
+            "--from-pair",
+            "--object-type",
+            "line",
+            "--relation",
+            "start_station",
+            code=2,
+        )
+        assert refused["stop_reason"] == "relation_target_unavailable", refused
+        assert "evidence_binding" not in refused
+        assert "SG_CON_PLANT_B" not in json.dumps(refused)
+        station = await cli(
+            "schema",
+            *common,
+            "--from-pair",
+            "--object-type",
+            "substation",
+            "--relation",
+            "grid",
+        )
+        assert station["stop_reason"] is None, station
+        assert (
+            station["evidence_binding"]["target_schemas_sha256"]
+            == binding["target_schemas_sha256"]
+        )
         assert not reads
 
     asyncio.run(
         run(
             shared_check=check,
             with_catalog=True,
-            extra_query_tables=("main.test_window",),
+            extra_query_tables=(
+                "main.test_window",
+                "main.SG_DEV_ACLINE_B",
+                "main.SG_CON_SUBSTATION_B",
+            ),
+            extra_catalog_tables=(
+                "main.SG_DEV_ACLINE_B",
+                "main.SG_CON_SUBSTATION_B",
+                "main.SG_CON_PLANT_B",
+            ),
         )
     )

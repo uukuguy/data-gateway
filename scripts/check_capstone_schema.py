@@ -79,6 +79,7 @@ def object_mapping(data, object_type, relation):
         or len(fields) != len(set(fields))
     ):
         return "invalid_object_mapping", None
+    target_mappings = {}
     if relation is not None:
         edges = item.get("direct_relations")
         if not isinstance(edges, list) or not all(
@@ -93,18 +94,9 @@ def object_mapping(data, object_type, relation):
         targets = edge.get("target_object_types")
         if (
             not isinstance(targets, list)
-            or not targets
+            or not 1 <= len(targets) <= 5
             or not all(isinstance(t, str) and t.strip() for t in targets)
             or len(set(targets)) != len(targets)
-            or any(
-                [
-                    t.get("queryable") is True
-                    for t in types
-                    if t.get("object_type") == target
-                ]
-                != [True]
-                for target in targets
-            )
             or edge.get("schema_status") != "schema_ready"
             or edge.get("source_field_present") is not True
             or edge.get("unavailable_target_types") != []
@@ -113,7 +105,32 @@ def object_mapping(data, object_type, relation):
         ):
             return "relation_schema_unavailable", None
         fields = [*fields, field]
-    return "ok", (table, fields)
+        for target in targets:
+            status, target_mapping = object_mapping(data, target, None)
+            if status != "ok":
+                return "relation_schema_unavailable", None
+            target_table, identity_fields, _ = target_mapping
+            target_mappings[target] = (target_table, identity_fields)
+    return "ok", (table, fields, target_mappings)
+
+
+async def check_relation_targets(read, describe, source_schema, targets):
+    """Check every declared target within the same authorization and revision."""
+    schemas = {source_schema["table_ref"]: source_schema}
+    checked = {}
+    for kind, (table, fields) in targets.items():
+        if table not in schemas:
+            status, schema = await read_definition(read, describe, table)
+            if schema is None:
+                if status in ("metadata_read_failed", "table_mismatch"):
+                    return "relation_target_unavailable", None
+                return status, None
+            schemas[table] = schema
+        schema = schemas[table]
+        if not set(fields).issubset(column["name"] for column in schema["columns"]):
+            return "relation_target_fields_missing", None
+        checked[kind] = [table, fields, schema["columns"], schema["primary_key"]]
+    return "ok", fingerprint(checked)
 
 
 async def discover(
@@ -356,7 +373,7 @@ async def discover(
         status, mapping = object_mapping(data, object_type, relation)
         if mapping is None:
             return status, None
-        query, required_columns = mapping
+        query, required_columns, target_mappings = mapping
         search_args["query"] = query
     status, page = await read(search, **search_args)
     if page is None:
@@ -403,6 +420,12 @@ async def discover(
                 business_semantics_verified=False,
             )
         candidates.append(schema)
+    if relation is not None and len(candidates) == 1:
+        status, target_digest = await check_relation_targets(
+            read, describe, candidates[0], target_mappings
+        )
+        if status != "ok":
+            return status, None
     if reason := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
         return reason, None
     if not candidates:
@@ -485,6 +508,8 @@ async def discover(
         binding["mapping_fields_sha256"] = fingerprint(required_columns)
         if relation is not None:
             binding["relation_sha256"] = fingerprint(relation)
+            binding["target_types_checked"] = len(target_mappings)
+            binding["target_schemas_sha256"] = target_digest
             binding["relationship_verified"] = False
     return "ok", dict(chosen, evidence_binding=binding)
 
@@ -569,18 +594,8 @@ def match_fields(schema, requirements, *, calendar_window=False):
     return "ok", bindings
 
 
-async def read_schema(
-    read, describe, table, query, required_columns, metadata_terms, driver
-):
-    ref = table.get("table_ref")
-    if (
-        not isinstance(ref, str)
-        or not ref.strip()
-        or query.casefold() not in ref.casefold()
-    ):
-        return "table_mismatch", None
-    if table.get("readable") is not True:
-        return "table_unreadable", None
+async def read_definition(read, describe, ref):
+    """Describe only the exact table declared by the authorized service."""
     status, schema = await read(describe, table=ref)
     if schema is None:
         return status, None
@@ -597,6 +612,25 @@ async def read_schema(
         or not set(keys).issubset(names)
     ):
         return "invalid_schema", None
+    return "ok", schema
+
+
+async def read_schema(
+    read, describe, table, query, required_columns, metadata_terms, driver
+):
+    ref = table.get("table_ref")
+    if (
+        not isinstance(ref, str)
+        or not ref.strip()
+        or query.casefold() not in ref.casefold()
+    ):
+        return "table_mismatch", None
+    if table.get("readable") is not True:
+        return "table_unreadable", None
+    status, schema = await read_definition(read, describe, ref)
+    if schema is None:
+        return status, None
+    names = [field["name"] for field in schema["columns"]]
     if required_columns and not set(required_columns).issubset(names):
         return "required_columns_missing", None
     if metadata_terms:
@@ -634,6 +668,8 @@ def receipt(status, schema, *, preflight=False, verify_synthetic=False):
         "invalid_object_mapping": "Check the directory identity and schema declarations.",
         "no_unique_relation": "Select an exact direct relation declared for this object type.",
         "relation_schema_unavailable": "Check the source field and all declared target types before following the relation.",
+        "relation_target_unavailable": "Check target table visibility in the query service.",
+        "relation_target_fields_missing": "Check target identity columns against the approved directory mapping.",
         "object_table_mismatch": "Recheck the mapped table in both authorized catalogs.",
         "no_matching_fields": "Check field spelling and declared types. Do not assume text is numeric or temporal.",
     }

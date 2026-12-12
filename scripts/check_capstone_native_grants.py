@@ -491,6 +491,7 @@ async def run(
     shared_check=None,
     with_catalog=False,
     extra_query_tables=(),
+    extra_catalog_tables=(),
 ):
     from capstone_agent import data_gateway_mcp as adapter
     from epri_query.server import create_app
@@ -584,7 +585,7 @@ async def run(
                         data_environment="synthetic",
                         schemas=["main"],
                         catalog_schema="main",
-                        allowed_tables=["main.SG_CON_PWRGRID_B"],
+                        allowed_tables=["main.SG_CON_PWRGRID_B", *extra_catalog_tables],
                     ),
                     catalog_secret,
                 )
