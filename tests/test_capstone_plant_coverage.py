@@ -303,3 +303,86 @@ def test_native_minute_batches_cover_all_positions_once_and_require_index(monkey
     monkeypatch.setattr(module, "execute", execute)
     asyncio.run(module.verify_minutes(None, module.TABLE + "2025", "site", profiles))
     assert checked == [f"V{i:02d}" for i in range(60)]
+
+
+def test_hourly_receipt_uses_real_gateway_counts_and_null_positions(
+    tmp_path, monkeypatch
+):
+    import asyncio
+    import json
+    import sqlite3
+    from contextlib import closing
+    from data_gateway.service import Gateway
+    from grid_database.domain.object_metrics import ObjectMetrics
+    from grid_database.database import access
+    from scripts.capstone_plant_coverage import (
+        MINUTE_FIELDS,
+        MEASURE,
+        minute_profiles,
+        verify_exception_hours,
+    )
+
+    path = tmp_path / "sample.db"
+    config = tmp_path / "gateway.json"
+    config.write_text(
+        json.dumps(
+            dict(
+                data_backend="database",
+                database=dict(
+                    driver="sqlite",
+                    data_path=path.name,
+                    schemas=["main"],
+                    source_id="test",
+                ),
+                database_series=[
+                    dict(
+                        id="power",
+                        table_pattern="main.H_{year}",
+                        value_columns=MINUTE_FIELDS,
+                        sample_seconds=60,
+                        bucket_seconds=3600,
+                    )
+                ],
+                limits=dict(cache_path=None),
+            )
+        )
+    )
+    gateway = Gateway.from_file(config)
+    mapping = gateway.catalog.settings.database_series[0]
+    monkeypatch.setattr(ObjectMetrics, "_validate_ref", lambda self, ref: mapping)
+    monkeypatch.setattr(access, "_dictionary", lambda *args: ({}, {}, "MW", True))
+    ref = dict(
+        mapping_id="power",
+        object_ref=dict(object_id="site", object_type="plant"),
+        measurement_id=MEASURE,
+    )
+
+    async def call(
+        tool, *, partial=None, unavailable=None, return_packet=False, **args
+    ):
+        packet = getattr(gateway, tool)(**args)
+        assert packet["status"] == ("unavailable" if unavailable else "partial")
+        assert packet["gaps"][0]["reason"] == (unavailable or partial)
+        return packet if return_packet else packet["data"]
+
+    with closing(sqlite3.connect(path, isolation_level=None)) as db:
+        db.execute(
+            f"CREATE TABLE H_2025(ID TEXT, MEAS_TYPE TEXT,DATASOURCE_ID TEXT,CREATE_TIME TIMESTAMP,{','.join(MINUTE_FIELDS)},PRIMARY KEY(ID,MEAS_TYPE,DATASOURCE_ID,CREATE_TIME))"
+        )
+        rows = [
+            ("a", "2025-01-01 00:00:00", *([None] * 60)),
+            ("b", "2025-01-01 00:00:00", *([1] * 60)),
+            ("a", "2025-01-01 01:00:00", 0, None, *([2] * 58)),
+            ("b", "2025-01-01 01:00:00", None, 0, *([3] * 58)),
+        ]
+        db.executemany(
+            "INSERT INTO H_2025 VALUES(" + ",".join("?" * 64) + ")",
+            [("site", MEASURE, *row) for row in rows],
+        )
+        _, profiles = minute_profiles(rows, 2025)
+        result = asyncio.run(
+            verify_exception_hours(call, ref, db, "H_2025", "site", profiles)
+        )
+        assert result == dict(
+            distinct_hours=2, source_hours_checked=3, common_minutes=58
+        )

@@ -23,6 +23,10 @@ class _DatabaseAccumulator(Accumulator):
 
     def quality(self, start, end, step):
         quality = super().quality(start, end, step)
+        # Normalized points are unique per time. Keep the legacy valid-point
+        # deficit while separating observed nulls from absent grid positions.
+        quality['invalid_points'] = self.received - self.count
+        quality['unobserved_points'] = max(0, quality['expected_points'] - (self.received - self.off_grid))
         quality['duplicate_records'] = self.duplicates
         if self.duplicates:
             quality['coverage'] = 'partial'

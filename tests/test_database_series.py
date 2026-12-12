@@ -50,8 +50,43 @@ class DatabaseSeriesTests(unittest.TestCase):
                     self.assertIsNone(inner['data'])
                     self.assertEqual(inner['calculation']['received_points'],received)
                     self.assertEqual(inner['calculation']['valid_points'],0)
+                    self.assertEqual(inner['calculation']['invalid_points'],received)
+                    self.assertEqual(inner['calculation']['unobserved_points'],inner['calculation']['expected_points']-received)
                     if mode == 'use':
                         self.assertEqual(inner['calculation']['cache_hit'], reason!='missing_annual_partition')
+
+    def test_off_grid_observations_do_not_cover_absent_positions(self):
+        from grid_database.database.access import _DatabaseAccumulator
+        from data_gateway.contracts import parse_time
+        acc = _DatabaseAccumulator()
+        for stamp, value in (('00:00:00', 0), ('00:00:30', 2), ('00:01:00', None)):
+            acc.add(dict(time=f'2025-01-01T{stamp}+08:00', value=value, valid=value is not None), 1)
+        quality = acc.quality(parse_time('2025-01-01T00:00:00+08:00'),
+                              parse_time('2025-01-01T00:03:00+08:00'), 1)
+        self.assertEqual(quality['off_grid_points'], 1)
+        self.assertEqual(quality['invalid_points'], 1)
+        self.assertEqual(quality['unobserved_points'], 1)
+        self.assertEqual(quality['coverage'], 'partial')
+
+    def test_partial_series_separates_observed_null_from_absent_time(self):
+        cfg = {'data_backend':'database', 'database':{'driver':'sqlite','data_path':'data.sqlite',
+               'schemas':['main'],'source_id':'fixture'}, 'database_series':[self.mapping.model_dump()],
+               'limits':{'cache_path':'stats.sqlite'}}
+        path = self.root/'g.json'
+        path.write_text(json.dumps(cfg))
+        gateway = Gateway.from_file(path)
+        for mode in ('raw','refresh','use'):
+            args = {} if mode=='raw' else dict(statistics=['count','mean'],cache_mode=mode)
+            packet = gateway.query_database_series('power','001','P','2025-01-01T00:00:00+08:00',
+                                                   '2025-01-01T00:06:00+08:00',source_id='A',**args)
+            result = packet if mode=='raw' else packet['data'][0]['result']
+            self.assertEqual(result['status'],'partial')
+            quality = result['calculation']
+            self.assertEqual([quality[k] for k in ('expected_points','received_points','valid_points',
+                'invalid_points','unobserved_points','missing_points')],[6,3,2,1,3,4])
+            if mode != 'raw':
+                self.assertEqual(result['data'],{'count':2,'mean':4})
+                self.assertEqual(quality['cache_hit'],mode=='use')
 
     def test_valid_year_end_sample_survives_missing_next_partition(self):
         with sqlite3.connect(self.path) as db:

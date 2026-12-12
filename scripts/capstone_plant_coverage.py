@@ -1,6 +1,7 @@
 """Read-only plant-level evidence for the local business copy. No generator inference."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from math import fsum, isclose
 from decimal import Decimal
 import re
 
@@ -85,10 +86,10 @@ def compare_sources(data, readings):
     return sorted(counts)
 
 
-def check_bins(data, queries, samples, reasons):
+def check_bins(data, queries, samples, reasons, *, size=5, start=None):
     assert data["bin_seconds"] == 60 and not data["cross_source_filling_performed"]
     assert not data["interpolation_performed"]
-    common = set(range(5))
+    common = set(range(size))
     for item, query, values, reason in zip(
         data["series"], queries, samples, reasons, strict=True
     ):
@@ -96,15 +97,23 @@ def check_bins(data, queries, samples, reasons):
             item["metric_ref"] == query["metric_ref"]
             and item["source_id"] == query["source_id"]
         )
-        assert item["sample_seconds"] == 60 and len(item["bins"]) == 5
+        assert item["sample_seconds"] == 60 and len(item["bins"]) == size
         if reason:
             assert (
-                item["source_status"] == "unavailable"
+                item["source_status"]
+                == ("partial" if reason == "insufficient_coverage" else "unavailable")
                 and item["gaps"][0]["reason"] == reason
             )
         else:
             assert item["source_status"] == "ok" and not item["gaps"]
         for index, row in enumerate(item["bins"]):
+            if start is not None:
+                assert datetime.fromisoformat(row["start_time"]) == start + timedelta(
+                    minutes=index
+                )
+                assert datetime.fromisoformat(row["end_time"]) == start + timedelta(
+                    minutes=index + 1
+                )
             missing = values is None
             invalid = not missing and values[index] is None
             valid = not missing and not invalid
@@ -119,9 +128,9 @@ def check_bins(data, queries, samples, reasons):
             expected = float(values[index]) if valid else None
             assert row["mean"] == row["min"] == row["max"] == expected
     coverage = data["common_coverage"]
-    assert coverage["total_bins"] == 5 and coverage["complete_bin_indices"] == sorted(
-        common
-    )
+    assert coverage["total_bins"] == size and coverage[
+        "complete_bin_indices"
+    ] == sorted(common)
     return len(common)
 
 
@@ -134,7 +143,9 @@ async def align(gateway, bounds, refs, samples, reasons):
         partial="alignment_incomplete" if any(reasons) else None,
         **bounds,
     )
-    return check_bins(data, queries, samples, reasons)
+    start = datetime.fromisoformat(bounds["start_time"])
+    size = (datetime.fromisoformat(bounds["end_time"]) - start) // timedelta(minutes=1)
+    return check_bins(data, queries, samples, reasons, size=size, start=start)
 
 
 async def daily(gateway, bounds, ref, expected):
@@ -372,6 +383,125 @@ def compare_annual(year, timeline):
     return summaries
 
 
+def check_hour(packet, start, key, values, *, statistics):
+    if statistics:
+        assert len(packet["data"]) == 1
+        packet = packet["data"][0]["result"]
+    quality = packet["calculation"]
+    valid = [float(value) for value in values if value is not None]
+    assert len(values) == quality["expected_points"] == quality["received_points"] == 60
+    assert (
+        quality["unobserved_points"]
+        == quality["off_grid_points"]
+        == quality["duplicate_records"]
+        == 0
+    )
+    assert quality["valid_points"] == len(valid)
+    assert quality["invalid_points"] == quality["missing_points"] == 60 - len(valid)
+    assert packet["provenance"]["source_id"] == key
+    if not valid:
+        assert packet["status"] == "unavailable" and not packet["data"]
+        assert packet["gaps"][0]["reason"] == "no_valid_samples"
+        return
+    assert packet["status"] == "partial" and quality["coverage"] == "partial"
+    assert packet["gaps"][0]["reason"] == "insufficient_coverage"
+    data = packet["data"]
+    if statistics:
+        assert data["count"] == len(valid)
+        assert isclose(
+            data["mean"], fsum(valid) / len(valid), rel_tol=1e-12, abs_tol=1e-12
+        )
+        for label, func in (("min", min), ("max", max)):
+            target = func(valid)
+            pos = next(
+                i for i, v in enumerate(values) if v is not None and float(v) == target
+            )
+            assert data[label]["value"] == target
+            assert datetime.fromisoformat(data[label]["time"]) == start + timedelta(
+                minutes=pos
+            )
+    else:
+        assert data["unit"] == "MW"
+        for i, (point, value) in enumerate(zip(data["points"], values, strict=True)):
+            assert point["source_id"] == key
+            assert datetime.fromisoformat(point["time"]) == start + timedelta(minutes=i)
+            assert point["valid"] is (value is not None)
+            if value is None:
+                assert point["source_value"] is point["value"] is None
+            else:
+                assert Decimal(point["source_value"]) == Decimal(str(value))
+                assert point["value"] == float(value)
+
+
+async def verify_exception_hours(gateway, ref, db, table, site, profiles):
+    # Select every affected timestamp; then read both sources, including the
+    # unaffected peer, for the independent minute-by-minute intersection.
+    columns = ",".join(MINUTE_FIELDS)
+    nulls = " OR ".join(f"{field} IS NULL" for field in MINUTE_FIELDS)
+    stamps = db.execute(
+        f"SELECT DISTINCT CREATE_TIME FROM {table} WHERE ID=? AND MEAS_TYPE=? AND ({nulls}) ORDER BY CREATE_TIME",
+        (site, MEASURE),
+    ).fetchall()
+    checked = {key: 0 for key in profiles}
+    common = 0
+    for (stamp,) in stamps:
+        rows = db.execute(
+            f"SELECT DATASOURCE_ID,{columns} FROM {table} WHERE ID=? AND MEAS_TYPE=? AND CREATE_TIME=?",
+            (site, MEASURE, stamp),
+        ).fetchall()
+        readings = {key: values for key, *values in rows}
+        assert len(readings) == len(rows) and readings.keys() == profiles.keys()
+        start = datetime.fromisoformat(stamp).replace(
+            tzinfo=timezone(timedelta(hours=8))
+        )
+        bounds = dict(
+            start_time=start.isoformat(),
+            end_time=(start + timedelta(hours=1)).isoformat(),
+        )
+        reasons = []
+        for key, values in readings.items():
+            if None not in values:
+                reasons.append(None)
+                continue
+            checked[key] += 1
+            empty = all(v is None for v in values)
+            reasons.append("no_valid_samples" if empty else "insufficient_coverage")
+            for stats in (False, True):
+                args = (
+                    dict(
+                        statistics=["count", "min", "max", "mean"], cache_mode="bypass"
+                    )
+                    if stats
+                    else {}
+                )
+                packet = await gateway(
+                    "query_object_series",
+                    metric_ref=ref,
+                    source_id=key,
+                    unavailable="no_valid_samples" if empty else None,
+                    partial=None
+                    if empty
+                    else ("query_partial" if stats else "insufficient_coverage"),
+                    return_packet=True,
+                    **bounds,
+                    **args,
+                )
+                check_hour(packet, start, key, values, statistics=stats)
+        common += await align(
+            gateway,
+            bounds,
+            [(ref, key) for key in readings],
+            list(readings.values()),
+            reasons,
+        )
+    assert checked == {key: p["empty"] + p["partial"] for key, p in profiles.items()}
+    return dict(
+        distinct_hours=len(stamps),
+        source_hours_checked=sum(checked.values()),
+        common_minutes=common,
+    )
+
+
 async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
     tool = "get_metric_availability"
     data = await gateway(
@@ -415,7 +545,12 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
         summaries = compare_annual(year, timeline)
         for summary, key in zip(summaries, timeline, strict=True):
             summary.update(minute_summary(profiles[key]))
-        years.append(dict(year=year["year"], sources=summaries))
+        exceptions = await verify_exception_hours(
+            gateway, ref, db, table, site, profiles
+        )
+        years.append(
+            dict(year=year["year"], sources=summaries, exception_windows=exceptions)
+        )
         selected = min(timeline)
         filtered = await gateway(
             tool,

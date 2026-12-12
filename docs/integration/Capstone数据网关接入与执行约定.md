@@ -92,6 +92,8 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 没有有效值时查询返回 `unavailable`。跨年仍有有效点时保留这些点并返回 `partial`。统计外层可能只提示 `query_partial`，具体缺表范围见对应子结果的 `gaps`。有效零值参与计数。
 
+数据库原始序列读取 `calculation`，统计请求读取对应子结果的 `calculation`。其中 `invalid_points` 为收到但无效的点数，`unobserved_points` 为预期采样网格上未收到点的位置数。旧字段 `missing_points` 保留预期点数减有效点数的口径，最小为零。偏离网格的点单列于 `off_grid_points`，不能填补网格上的缺口。对齐桶的同名字段口径见下节。
+
 #### 多来源对齐和日报复查
 
 - 对齐时按每个请求的指标引用和来源标识检查 `series`。即使一条序列没有有效值，也要保留该序列。对齐桶中的 `invalid_points` 记录已观测但无效的点，`missing_points` 记录没有观测点的位置。缺表或读取失败时，还需按该序列的 `gaps` 判断原因。

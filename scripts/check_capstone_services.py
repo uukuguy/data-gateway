@@ -264,7 +264,12 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                 gateway_calls = []
 
                 async def plant_gateway(
-                    tool, partial=None, unavailable=None, reject=None, **args
+                    tool,
+                    partial=None,
+                    unavailable=None,
+                    reject=None,
+                    return_packet=False,
+                    **args,
                 ):
                     evidence.check()
                     reply = await client.call("data_gateway_" + tool, args, catalog)
@@ -297,7 +302,9 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                         quality = inner["calculation"]
                         assert quality["valid_points"] == 0
                         assert quality["received_points"] == (
-                            5 if unavailable == "no_valid_samples" else 0
+                            quality["expected_points"]
+                            if unavailable == "no_valid_samples"
+                            else 0
                         )
                     else:
                         assert not reply.get("isError")
@@ -311,7 +318,7 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                         assert origin["source_instance"] == source
                         assert origin["database_driver"] == "sqlite"
                     gateway_calls.append(tool)
-                    return packet["data"]
+                    return packet if return_packet else packet["data"]
 
                 extra["plant_coverage"] = await check_plants(
                     call, plant_gateway, source, grids, units, meta, db
