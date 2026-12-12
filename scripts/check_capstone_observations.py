@@ -92,6 +92,20 @@ def fixture(root):
     return Gateway.from_file(config)
 
 
+async def discover_metric(call):
+    found = await call("find_business_objects", object_type="grid", name="测试电网")
+    (obj,) = found["objects"]
+    data = await call(
+        "list_object_metrics",
+        object_ref=obj["object_ref"],
+        measurement_id="P",
+    )
+    (metric,) = data["metrics"]
+    (choice,) = metric["query_options"]
+    assert metric["unit"] == "MW"
+    return choice["metric_ref"]
+
+
 async def exercise(a, b, gateway):
     calls = []
     observations = set()
@@ -117,17 +131,7 @@ async def exercise(a, b, gateway):
             )
             return packet["data"]
 
-        found = await call("find_business_objects", object_type="grid", name="测试电网")
-        (obj,) = found["objects"]
-        data = await call(
-            "list_object_metrics",
-            object_ref=obj["object_ref"],
-            measurement_id="P",
-        )
-        (metric,) = data["metrics"]
-        (choice,) = metric["query_options"]
-        assert metric["unit"] == "MW"
-        return call, choice["metric_ref"]
+        return call, await discover_metric(call)
 
     reader, ref = await bind(a)
     writer, peer = await bind(b)
