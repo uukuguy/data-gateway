@@ -139,7 +139,17 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
     from data_gateway.service import Gateway
     from grid_database.domain.coverage_index import source_revision
     from grid_database.domain.object_metrics import ObjectMetrics
+    from pathlib import Path
+    from functools import partial
+    from scripts.capstone_plant_columns import verify_columns
     from scripts.capstone_plant_coverage import annual_timeline, indexed_windows
+
+    monkeypatch.syspath_prepend(
+        str(Path(__file__).resolve().parents[1] / "services/epri-query-mcp/src")
+    )
+    from epri_query.database.backend import DatabaseBackend
+    from epri_query.database.drivers import SQLiteDriver
+    from epri_query.database.exploration import Exploration
     from scripts.capstone_plant_multiday import verify_multiday
     from scripts.capstone_year_boundary import MINUTE_FIELDS
 
@@ -167,7 +177,7 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
     )
     with closing(sqlite3.connect(path)) as db:
         db.execute(
-            f"CREATE TABLE H_2024(ID TEXT,MEAS_TYPE TEXT,DATASOURCE_ID TEXT,CREATE_TIME TIMESTAMP,{','.join(MINUTE_FIELDS)}, PRIMARY KEY(ID,MEAS_TYPE,DATASOURCE_ID,CREATE_TIME))"
+            f"CREATE TABLE H_2024(ID TEXT,MEAS_TYPE TEXT,DATASOURCE_ID TEXT,CREATE_TIME TIMESTAMP,{','.join(f + ' DECIMAL' for f in MINUTE_FIELDS)}, PRIMARY KEY(ID,MEAS_TYPE,DATASOURCE_ID,CREATE_TIME))"
         )
         db.execute("CREATE VIEW t_abc AS SELECT * FROM H_2024")
         for key in ("a", "b"):
@@ -205,11 +215,29 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
             assert packet["status"] == ("partial" if partial else "ok"), packet["gaps"]
             return packet if return_packet else packet["data"]
 
+        explorer = Exploration(
+            DatabaseBackend(
+                SQLiteDriver(path), schemas=["main"], allowed_tables=["main.H_2024"]
+            )
+        )
+        calls = []
+
+        async def call(provider, tool, **args):
+            assert provider == "epri-query"
+            calls.append(tool)
+            if tool == "prepare_data_query":
+                return explorer.prepare(**args)
+            assert tool == "execute_data_query"
+            return explorer.query(**args)
+
+        native = partial(verify_columns, call, "main.H_2024", ref)
         saved = {}
         (window,) = asyncio.run(
-            verify_multiday(query, ref, db, "t_abc", timeline, saved)
+            verify_multiday(query, ref, db, "t_abc", timeline, saved, native)
         )
+        assert calls == ["prepare_data_query", "execute_data_query"] * 5
         a, b = window["sources"]
+        assert [x["native_columns"]["valid_minutes"] for x in (a, b)] == [180, 120]
         assert a["daily_valid_minutes"] == [60, 0, 120] and a["equal_day_mean_differs"]
         assert (
             b["daily_valid_minutes"] == [60, 0, 60] and not b["equal_day_mean_differs"]

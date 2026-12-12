@@ -78,7 +78,7 @@ def check_report(report, ref, edges, samples, *, hit):
     return saved
 
 
-async def verify_multiday(gateway, ref, db, table, timeline, indexed):
+async def verify_multiday(gateway, ref, db, table, timeline, indexed, native):
     assert re.fullmatch(r"t_[a-f0-9]+", table)
     keys = tuple(timeline)
     assert timeline[keys[0]][0] == timeline[keys[1]][0]
@@ -107,6 +107,7 @@ async def verify_multiday(gateway, ref, db, table, timeline, indexed):
         sql = sql_means(
             db, table, ref, keys, start, expected_positions=expected_positions, days=3
         )
+        columns = await native(start, samples, sql)
         for mode in ("refresh", "use"):
             report = await gateway(
                 "get_metric_coverage_report",
@@ -167,6 +168,9 @@ async def verify_multiday(gateway, ref, db, table, timeline, indexed):
             )
             assert result["daily_valid_minutes"][1 if kind == "interior" else 2] == 0
             summaries.append(result)
+        for summary, column in zip(summaries, columns, strict=True):
+            assert summary["valid_minutes"] == column["valid_minutes"]
+            summary["native_columns"] = column
         results.append(
             dict(
                 empty_day_location=kind, sources=summaries, direct_summary_verified=True

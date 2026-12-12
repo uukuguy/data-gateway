@@ -2,10 +2,12 @@
 
 from datetime import datetime, timedelta, timezone
 from math import fsum, isclose
+from functools import partial
 from decimal import Decimal
 import re
 
 from scripts.capstone_source_pairs import verify_pairs
+from scripts.capstone_plant_columns import verify_columns
 from scripts.capstone_plant_daily import verify_daily_means
 from scripts.capstone_plant_multiday import verify_multiday
 from scripts.capstone_alignment_evidence import align, compare_sources
@@ -765,13 +767,14 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site, indexed)
         exceptions = await verify_exception_hours(
             gateway, ref, db, table, site, profiles
         )
+        native = partial(verify_columns, call, year["source_table"], ref)
         years.append(
             dict(
                 year=year["year"],
                 sources=summaries,
                 exception_windows=exceptions,
-                multiday=await verify_multiday(gateway, ref, db, table, timeline, indexed),
-                daily_means=await verify_daily_means(gateway, ref, db, table, source_keys),
+                multiday=await verify_multiday(gateway, ref, db, table, timeline, indexed, native),
+                daily_means=await verify_daily_means(gateway, ref, db, table, source_keys, native),
                 source_pairs=await verify_pairs(
                     call, gateway, db, table, year, ref, source_keys, summaries
                 ),

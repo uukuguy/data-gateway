@@ -236,7 +236,7 @@ async def read_day(gateway, ref, key, start, samples):
     return raw, stats["hour"], stats["day"][0]
 
 
-async def verify_daily_means(gateway, ref, db, table, keys):
+async def verify_daily_means(gateway, ref, db, table, keys, native):
     assert re.fullmatch(r"t_[a-f0-9]+", table)
     rows = db.execute(
         f"SELECT CREATE_TIME,DATASOURCE_ID,{','.join(MINUTE_FIELDS)} FROM {table} WHERE ID=? AND MEAS_TYPE=? ORDER BY CREATE_TIME,DATASOURCE_ID",
@@ -260,6 +260,11 @@ async def verify_daily_means(gateway, ref, db, table, keys):
             for (x, y), expected in zip(((a, b), (b, a)), sql, strict=True)
         ]
         assert summaries[0]["paired_minutes"] == summaries[1]["paired_minutes"]
+        if kind == "partial":
+            columns = await native(start, samples, sql)
+            for summary, column in zip(summaries, columns, strict=True):
+                assert summary["valid_minutes"] == column["valid_minutes"]
+                summary["native_columns"] = column
         if kind in ("missing_hours", "null_hour"):
             aligned = 0
             for i in range(0, 1440, 240):

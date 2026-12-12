@@ -6,8 +6,8 @@
     "epri-query": 5
   },
   "execution": {
-    "matched_calls": 42,
-    "matched_events": 252,
+    "matched_calls": 92,
+    "matched_events": 552,
     "business_rejections": 0
   },
   "shared_transaction_verified": false,
@@ -59,7 +59,14 @@
                   ],
                   "valid_minutes": 2160,
                   "equal_day_mean_differs": true,
-                  "weighted_mean_matches_sql": true
+                  "weighted_mean_matches_sql": true,
+                  "native_columns": {
+                    "valid_minutes": 2160,
+                    "populated_columns": 60,
+                    "column_counts_equal": true,
+                    "equal_column_mean_differs": false,
+                    "sum_and_weighted_mean_verified": true
+                  }
                 },
                 {
                   "daily_valid_minutes": [
@@ -69,7 +76,14 @@
                   ],
                   "valid_minutes": 2160,
                   "equal_day_mean_differs": true,
-                  "weighted_mean_matches_sql": true
+                  "weighted_mean_matches_sql": true,
+                  "native_columns": {
+                    "valid_minutes": 2160,
+                    "populated_columns": 60,
+                    "column_counts_equal": true,
+                    "equal_column_mean_differs": false,
+                    "sum_and_weighted_mean_verified": true
+                  }
                 }
               ],
               "direct_summary_verified": true
@@ -85,7 +99,14 @@
                   ],
                   "valid_minutes": 2340,
                   "equal_day_mean_differs": true,
-                  "weighted_mean_matches_sql": true
+                  "weighted_mean_matches_sql": true,
+                  "native_columns": {
+                    "valid_minutes": 2340,
+                    "populated_columns": 60,
+                    "column_counts_equal": true,
+                    "equal_column_mean_differs": false,
+                    "sum_and_weighted_mean_verified": true
+                  }
                 },
                 {
                   "daily_valid_minutes": [
@@ -95,7 +116,14 @@
                   ],
                   "valid_minutes": 2340,
                   "equal_day_mean_differs": true,
-                  "weighted_mean_matches_sql": true
+                  "weighted_mean_matches_sql": true,
+                  "native_columns": {
+                    "valid_minutes": 2340,
+                    "populated_columns": 60,
+                    "column_counts_equal": true,
+                    "equal_column_mean_differs": false,
+                    "sum_and_weighted_mean_verified": true
+                  }
                 }
               ],
               "direct_summary_verified": true
@@ -167,7 +195,14 @@
                 "sql_daily_and_paired_means_verified": true,
                 "weighted_hourly_matches_daily": true,
                 "equal_hourly_differs": true,
-                "paired_mean_differs": false
+                "paired_mean_differs": false,
+                "native_columns": {
+                  "valid_minutes": 1380,
+                  "populated_columns": 60,
+                  "column_counts_equal": true,
+                  "equal_column_mean_differs": false,
+                  "sum_and_weighted_mean_verified": true
+                }
               },
               {
                 "valid_minutes": 1440,
@@ -179,7 +214,14 @@
                 "sql_daily_and_paired_means_verified": true,
                 "weighted_hourly_matches_daily": true,
                 "equal_hourly_differs": false,
-                "paired_mean_differs": false
+                "paired_mean_differs": false,
+                "native_columns": {
+                  "valid_minutes": 1440,
+                  "populated_columns": 60,
+                  "column_counts_equal": true,
+                  "equal_column_mean_differs": false,
+                  "sum_and_weighted_mean_verified": true
+                }
               }
             ],
             "missing_hours": [
@@ -314,7 +356,14 @@
                   ],
                   "valid_minutes": 1500,
                   "equal_day_mean_differs": true,
-                  "weighted_mean_matches_sql": true
+                  "weighted_mean_matches_sql": true,
+                  "native_columns": {
+                    "valid_minutes": 1500,
+                    "populated_columns": 60,
+                    "column_counts_equal": true,
+                    "equal_column_mean_differs": false,
+                    "sum_and_weighted_mean_verified": true
+                  }
                 },
                 {
                   "daily_valid_minutes": [
@@ -324,7 +373,14 @@
                   ],
                   "valid_minutes": 1500,
                   "equal_day_mean_differs": true,
-                  "weighted_mean_matches_sql": true
+                  "weighted_mean_matches_sql": true,
+                  "native_columns": {
+                    "valid_minutes": 1500,
+                    "populated_columns": 60,
+                    "column_counts_equal": true,
+                    "equal_column_mean_differs": false,
+                    "sum_and_weighted_mean_verified": true
+                  }
                 }
               ],
               "direct_summary_verified": true
@@ -396,7 +452,14 @@
                 "sql_daily_and_paired_means_verified": true,
                 "weighted_hourly_matches_daily": true,
                 "equal_hourly_differs": true,
-                "paired_mean_differs": false
+                "paired_mean_differs": false,
+                "native_columns": {
+                  "valid_minutes": 1383,
+                  "populated_columns": 60,
+                  "column_counts_equal": false,
+                  "equal_column_mean_differs": true,
+                  "sum_and_weighted_mean_verified": true
+                }
               },
               {
                 "valid_minutes": 1440,
@@ -408,7 +471,14 @@
                 "sql_daily_and_paired_means_verified": true,
                 "weighted_hourly_matches_daily": true,
                 "equal_hourly_differs": false,
-                "paired_mean_differs": true
+                "paired_mean_differs": true,
+                "native_columns": {
+                  "valid_minutes": 1440,
+                  "populated_columns": 60,
+                  "column_counts_equal": true,
+                  "equal_column_mean_differs": false,
+                  "sum_and_weighted_mean_verified": true
+                }
               }
             ],
             "empty_day": {
