@@ -1,9 +1,11 @@
 """Verify first extrema and tie counts on observed minutes, independently per source."""
 
 from datetime import datetime
+from itertools import groupby
 
 from scripts.capstone_bucket_evidence import ABSENT, MINUTE
 from scripts.capstone_plant_columns import window_filters
+from scripts.capstone_plant_daily import read_minutes
 from scripts.capstone_region_evidence import execute
 from scripts.capstone_source_pairs import Runs, number
 from scripts.capstone_year_boundary import MINUTE_FIELDS, check_raw_points
@@ -78,38 +80,63 @@ def extreme_run(values, op):
     return run
 
 
-async def verify_longest(gateway, ref, key, start, values, unit, run):
-    """Read the first longest stretch plus both in-window neighbors."""
-    first = max(0, run.start - 1)
-    stop = run.start + run.longest
-    end = min(len(values), stop + 1)
-    # Balance requests so a final missing neighbor never gets queried alone.
-    parts = (end - first + 239) // 240
-    edges = [first + (end - first) * i // parts for i in range(parts + 1)]
-    for a, b in zip(edges, edges[1:]):
-        window = values[a:b]
-        left = start + a * MINUTE
-        missing, invalid = window.count(ABSENT), window.count(None)
-        packet = await gateway(
-            "query_object_series",
-            metric_ref=ref,
-            source_id=key,
-            start_time=left.isoformat(),
-            end_time=(start + b * MINUTE).isoformat(),
-            partial="insufficient_coverage" if missing or invalid else None,
-            return_packet=True,
+def describe_stretches(values, target):
+    """Classify adjacent minutes and every position separating equal extrema."""
+
+    def kind(i):
+        if i < 0 or i >= len(values):
+            return "window_edge"
+        value = values[i]
+        if value is ABSENT:
+            return "missing_row"
+        if value is None:
+            return "null"
+        assert value != target
+        return "different"
+
+    stretches, interruptions = [], []
+    previous_end = None
+    for hit, positions in groupby(
+        range(len(values)), key=lambda i: values[i] == target
+    ):
+        if not hit:
+            continue
+        span = list(positions)
+        first, end = span[0], span[-1] + 1
+        if previous_end is not None:
+            counts = dict(different=0, null=0, missing_row=0)
+            for i in range(previous_end, first):
+                counts[kind(i)] += 1
+            interruptions.append(counts)
+        stretches.append(
+            dict(minutes=len(span), before=kind(first - 1), after=kind(end))
         )
-        assert packet["provenance"]["source_id"] == key
-        quality = packet["calculation"]
-        assert quality["unobserved_points"] == missing
-        assert quality["invalid_points"] == invalid
-        assert quality["valid_points"] == len(window) - missing - invalid
-        assert quality["duplicate_records"] == quality["off_grid_points"] == 0
-        check_raw_points(packet["data"], left, key, window, unit)
+        previous_end = end
+    assert stretches
+    return dict(stretches=stretches, interruptions=interruptions)
+
+
+async def verify_stretches(gateway, ref, key, start, values, unit, run):
+    """Verify all ties, intervening minutes and in-window neighbors."""
+    target = values[run.start]
+    first = max(0, values.index(target) - 1)
+    end = min(len(values), run.last + 2)
+    raw = await read_minutes(
+        gateway, ref, key, start + first * MINUTE, values[first:end], unit
+    )
+    exact = [v if v is ABSENT or v is None else number(v) for v in raw]
+    detail = describe_stretches(exact, target)
+    assert detail == describe_stretches(values, target)
+    lengths = [item["minutes"] for item in detail["stretches"]]
+    assert len(lengths) == run.count and sum(lengths) == run.minutes
+    assert max(lengths) == run.longest and lengths.count(run.longest) == run.ties
+    stop = run.start + run.longest
     return dict(
         **run.summary(),
-        neighbors_checked=end - first - run.longest,
+        neighbors_checked=int(run.start > 0) + int(stop < len(values)),
         touches_window_edge=run.start == 0 or stop == len(values),
+        verified_window_minutes=len(raw),
+        **detail,
     )
 
 
@@ -132,7 +159,7 @@ async def verify_extrema(gateway, ref, key, start, values, summary, unit):
     for name, op in (("min", min), ("max", max)):
         run = extreme_run(values, op)
         assert run.minutes == counts[name + "_occurrences"]
-        durations[name] = await verify_longest(
+        durations[name] = await verify_stretches(
             gateway, ref, key, start, values, unit, run
         )
     return dict(

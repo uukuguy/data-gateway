@@ -182,11 +182,29 @@ def reason(window):
     return "insufficient_coverage" if missing or nulls else None
 
 
-async def read_day(gateway, ref, key, start, samples):
+def minute_slices(samples):
+    assert samples
+    # Balance the slices so a missing last neighbor is not queried alone.
+    parts = (len(samples) + 239) // 240
+    edges = [len(samples) * i // parts for i in range(parts + 1)]
+    for i, end in zip(edges, edges[1:]):
+        window = samples[i:end]
+        if reason(window) == "no_valid_samples" and ABSENT in window:
+            # Unavailable replies have counts but no timestamps. Verify each
+            # contiguous kind separately so counts can locate every minute.
+            for _, positions in groupby(
+                range(i, end), key=lambda n: samples[n] is ABSENT
+            ):
+                indices = list(positions)
+                yield indices[0], samples[indices[0] : indices[-1] + 1]
+        else:
+            yield i, window
+
+
+async def read_minutes(gateway, ref, key, start, samples, unit):
     args = dict(metric_ref=ref, source_id=key, return_packet=True)
     raw = []
-    for i in range(0, 1440, 240):
-        window = samples[i : i + 240]
+    for i, window in minute_slices(samples):
         left = start + i * MINUTE
         gap = reason(window)
         unavailable = gap if gap in ("no_records", "no_valid_samples") else None
@@ -209,13 +227,20 @@ async def read_day(gateway, ref, key, start, samples):
         assert q["off_grid_points"] == q["duplicate_records"] == 0
         if unavailable:
             assert not packet["data"]
-            raw.extend(window)
+            raw.extend([ABSENT if unavailable == "no_records" else None] * len(window))
         else:
-            check_raw_points(packet["data"], left, key, window, "MW")
+            check_raw_points(packet["data"], left, key, window, unit)
             points = iter(packet["data"]["points"])
             raw.extend(
                 ABSENT if v is ABSENT else next(points)["source_value"] for v in window
             )
+    return raw
+
+
+async def read_day(gateway, ref, key, start, samples):
+    assert len(samples) == 1440
+    args = dict(metric_ref=ref, source_id=key, return_packet=True)
+    raw = await read_minutes(gateway, ref, key, start, samples, "MW")
     stats = {}
     for resolution, step in (("hour", HOUR), ("day", DAY)):
         packet = await gateway(

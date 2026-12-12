@@ -119,6 +119,9 @@ def test_longest_run_keeps_missing_neighbor_in_mixed_request(length):
         return dict(
             provenance=dict(source_id="a"),
             calculation=dict(
+                expected_points=b - a,
+                received_points=len(points),
+                missing_points=missing,
                 unobserved_points=missing,
                 invalid_points=0,
                 valid_points=len(points),
@@ -129,7 +132,7 @@ def test_longest_run_keeps_missing_neighbor_in_mixed_request(length):
         )
 
     report = asyncio.run(
-        extrema.verify_longest(
+        extrema.verify_stretches(
             query, {}, "a", BOUNDARY, values, "MW", extrema.extreme_run(values, min)
         )
     )
@@ -164,3 +167,53 @@ def test_extreme_run_summary_matches_independent_clock_grouping():
                 longest_minutes=longest,
                 longest_ties=sizes.count(longest),
             )
+
+
+def test_tied_extrema_distinguish_boundaries_and_mixed_interruptions():
+    values = [0, 0, None, ABSENT, 1, 0, ABSENT, 0, 0]
+    detail = extrema.describe_stretches(values, 0)
+    assert detail["stretches"] == [
+        dict(minutes=2, before="window_edge", after="null"),
+        dict(minutes=1, before="different", after="missing_row"),
+        dict(minutes=2, before="missing_row", after="window_edge"),
+    ]
+    assert detail["interruptions"] == [
+        dict(different=1, null=1, missing_row=1),
+        dict(different=0, null=0, missing_row=1),
+    ]
+
+
+def test_equal_float_values_are_distinct_at_decimal_boundary():
+    low, high = Decimal(2**53), Decimal(2**53 + 1)
+    detail = extrema.describe_stretches([low, high, low], low)
+    assert detail["interruptions"] == [dict(different=1, null=0, missing_row=0)]
+    assert detail["stretches"][1]["before"] == "different"
+
+
+@pytest.mark.parametrize("fault", [None, "shorter_run", "gap_kind", "last_neighbor"])
+def test_all_stretches_check_more_than_the_longest(monkeypatch, fault):
+    values = [9, 8, 0, ABSENT, 0, 0, None, 7]
+
+    async def read(gateway, ref, key, start, samples, unit):
+        assert start == BOUNDARY + MINUTE and samples == values[1:-1]
+        raw = list(samples)
+        if fault == "shorter_run":
+            raw[1] = 1
+        elif fault == "gap_kind":
+            raw[2] = None
+        elif fault == "last_neighbor":
+            raw[-1] = 3
+        return raw
+
+    monkeypatch.setattr(extrema, "read_minutes", read)
+    job = extrema.verify_stretches(
+        None, {}, "a", BOUNDARY, values, "MW", extrema.extreme_run(values, min)
+    )
+    if fault:
+        with pytest.raises(AssertionError):
+            asyncio.run(job)
+    else:
+        result = asyncio.run(job)
+        assert result["verified_window_minutes"] == 6
+        assert result["interruptions"] == [dict(null=0, different=0, missing_row=1)]
+        assert [s["minutes"] for s in result["stretches"]] == [1, 2]

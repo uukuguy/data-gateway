@@ -229,3 +229,47 @@ def test_sql_one_hour_of_zeros_differs_from_a_wholly_absent_day():
             sql_means(db, "t_abc", REF, KEYS, first + 24 * HOUR, expected_positions=0)
             == ((0, None, 0, None),) * 2
         )
+
+
+@pytest.mark.parametrize("wrong_counts", [False, True])
+def test_all_missing_mixed_slice_requires_separate_position_checks(wrong_counts):
+    from scripts.capstone_plant_daily import read_minutes
+
+    start = datetime(2024, 2, 1, tzinfo=ZONE)
+    values = [None] * 60 + [ABSENT] * 120 + [None] * 60
+    seen = []
+
+    async def gateway(tool, start_time, end_time, unavailable, **kwargs):
+        a = datetime.fromisoformat(start_time)
+        b = datetime.fromisoformat(end_time)
+        size = int((b - a).total_seconds() / 60)
+        seen.append((a.hour, size, unavailable))
+        missing = size if unavailable == "no_records" else 0
+        if wrong_counts:
+            missing = size - missing
+        return dict(
+            provenance=dict(source_id="a"),
+            calculation=dict(
+                expected_points=size,
+                received_points=size - missing,
+                invalid_points=size - missing,
+                missing_points=size,
+                unobserved_points=missing,
+                valid_points=0,
+                off_grid_points=0,
+                duplicate_records=0,
+            ),
+            data=None,
+        )
+
+    job = read_minutes(gateway, REF, "a", start, values, "MW")
+    if wrong_counts:
+        with pytest.raises(AssertionError):
+            asyncio.run(job)
+    else:
+        assert asyncio.run(job) == values
+        assert seen == [
+            (0, 60, "no_valid_samples"),
+            (1, 120, "no_records"),
+            (3, 60, "no_valid_samples"),
+        ]

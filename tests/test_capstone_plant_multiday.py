@@ -148,6 +148,7 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
     from epri_query.database.backend import DatabaseBackend
     from epri_query.database.drivers import SQLiteDriver
     from epri_query.database.exploration import Exploration
+    from scripts.capstone_plant_daily import read_minutes
     from scripts.capstone_plant_multiday import verify_multiday
     from scripts.capstone_year_boundary import MINUTE_FIELDS
 
@@ -212,9 +213,15 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
             db.execute("SELECT DATASOURCE_ID,CREATE_TIME FROM H_2024")
         )
 
-        async def query(tool, *, return_packet=False, partial=None, **args):
+        async def query(
+            tool, *, return_packet=False, partial=None, unavailable=None, **args
+        ):
             packet = getattr(gateway, tool)(**args)
-            assert packet["status"] == ("partial" if partial else "ok"), packet["gaps"]
+            assert packet["status"] == (
+                "unavailable" if unavailable else "partial" if partial else "ok"
+            ), packet["gaps"]
+            if unavailable:
+                assert packet["gaps"][0]["reason"] == unavailable
             return packet if return_packet else packet["data"]
 
         explorer = Exploration(
@@ -253,6 +260,18 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
             first_timestamps_verified=True,
         )
         assert b["extrema"]["max_occurrences"] == 60
+        assert b["extrema"]["consecutive"]["max"]["stretches"] == [
+            dict(minutes=60, before="missing_row", after="null")
+        ]
+        empty = [None] * 60 + [ABSENT] * 120
+        assert (
+            asyncio.run(
+                read_minutes(
+                    query, ref, "b", datetime(2024, 3, 2, 1, tzinfo=ZONE), empty, "MW"
+                )
+            )
+            == empty
+        )
         assert a["split_day"] is None
         assert b["split_day"] == dict(
             segments=2,
