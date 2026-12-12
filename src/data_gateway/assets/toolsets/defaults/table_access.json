@@ -985,6 +985,7 @@
         "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
       },
       "metadata": {
+        "discovery_entry": true,
         "source_ids": [
           "instance.primary"
         ]

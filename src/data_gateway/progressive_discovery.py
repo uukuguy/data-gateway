@@ -77,6 +77,7 @@ class Snapshot:
         self.access_view_id = access_view_id
         self.entries = {}
         self.bodies = {}
+        self.discovery_entries = set()
         for name in sorted(service.runtime.published | service.platform.keys()):
             full = deepcopy(service.describe(tool_name=name))
             full.pop('contract_revision', None)
@@ -101,6 +102,10 @@ class Snapshot:
                 from .controlled_read import binding_contract
                 binding = {**vars(tool.definition.execution), **binding_contract(tool)}
             effects = annotations.model_dump(mode='json', exclude_none=True) if hasattr(annotations, 'model_dump') else deepcopy(annotations)
+            if (not platform and (tool.metadata or {}).get('discovery_entry') is True
+                    and effects and effects.get('readOnlyHint') is True
+                    and effects.get('destructiveHint') is False):
+                self.discovery_entries.add(name)
             key = fingerprint(identity_fields)
             bodies = {'usage': usage, 'input_schema': full['input_schema'], 'output_schema': full.get('output_schema'), 'complete': full}
             hashes = {section: fingerprint(body) for section, body in bodies.items()}
@@ -116,7 +121,7 @@ class Snapshot:
         self.views_revision = views_revision
         self.verified_view_summary = deepcopy(verified_view_summary or {"total_verified": 0})
         self.view_search_aliases = list(view_search_aliases or [])
-        self.revision = fingerprint({'providers': self.providers, 'gateway_rules': self.gateway_rules, 'instance': self.identity, 'access_view_id': access_view_id, 'entries': self.entries})
+        self.revision = fingerprint({'entry_tools': self.entry_tools(self.entries.values()), 'providers': self.providers, 'gateway_rules': self.gateway_rules, 'instance': self.identity, 'access_view_id': access_view_id, 'entries': self.entries})
 
     def envelope(self, **fields):
         return {'protocol_version': '1', 'status': 'ok', 'publication_revision': self.revision,
@@ -139,19 +144,32 @@ class Snapshot:
         if method != 'check' and revision is not None and revision != self.revision:
             raise ProtocolError('publication_changed', 'Refresh the current authorized catalog')
 
+    def entry_tools(self, entries):
+        # Keep every page stable. Give each provider a turn before its second hint.
+        preferred = ('list_slice_views', 'search_gateway_dictionary', 'discover_national_bus',
+                     'search_national_directory', 'query_national_model_records')
+        available = {entry['name']: entry['provider_id'] for entry in entries}
+        by_provider = {}
+        for name in dict.fromkeys((*preferred, *sorted(self.discovery_entries))):
+            if name in available:
+                by_provider.setdefault(available[name], []).append(name)
+        result = []
+        for index in range(16):
+            for names in by_provider.values():
+                if index < len(names):
+                    result.append(names[index])
+                    if len(result) == 16:
+                        return result
+        return result
+
     def catalog(self, request):
         self.validate('catalog', request)
         view, group = request.get('view', 'toolsets'), request.get('toolset_id')
         entries = list(self.entries.values())
         catalog_metadata = {}
         if view == 'tools':
-            published_names = {entry['name'] for entry in entries}
-            preferred_tools = (
-                'list_slice_views', 'search_gateway_dictionary',
-                'discover_national_bus', 'search_national_directory', 'query_national_model_records',
-            )
-            catalog_metadata['entry_tools'] = [name for name in preferred_tools if name in published_names]
             items = [entry for entry in entries if group is None or entry['toolset_id'] == group]
+            catalog_metadata['entry_tools'] = self.entry_tools(items)
         else:
             groups = {}
             for entry in entries:

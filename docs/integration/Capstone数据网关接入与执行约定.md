@@ -8,6 +8,10 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 分别读取：部署用途、实例默认环境、每个provider源的origin和data_environment、实际时间覆盖。production表示真实业务来源，不等于实时生产；historical_copy表示历史副本。本机联调总线目前为历史副本，但通用指导不能把所有实例写成历史副本。数据库local-business-copy/snapshot_id不代表bus。合成、历史、实时不互相补齐或静默回退。
 
+轻量目录的 `view=tools` 返回 `entry_tools`。提供方可在注册工具的 `metadata` 中设置 `discovery_entry: true`，同时显式声明 `annotations.readOnlyHint: true` 和 `annotations.destructiveHint: false`。网关保留原有内置入口，按提供方轮流推荐当前授权、已发布且符合工具集筛选的工具。相同筛选下各页的入口一致，最多 16 个。当前 Capstone 最多预取 6 个入口的精确契约。未进入推荐列表的工具仍可通过授权目录发现。推荐不触发业务读取。
+
+切换实例或权限变化后，重新读取目录和契约。优先查清当前提供方的对象类型、来源、标识作用域和查询条件，再据任务核实映射、单位及覆盖。不可把上一个实例的对象标识、历史缺口或无映射结论当作新实例的先验条件。
+
 目录定义、已配置路由、已发布工具、源连通、窗口有记录、口径已确认是不同事实。live_data_verified=false若来自发现，仅表示本次发现没有验证取数。不能据两条专用路由限定整个报告年份，也不能由表年份推断真实覆盖。
 
 ### 独立目录和结构化查询 MCP 的交叉核对

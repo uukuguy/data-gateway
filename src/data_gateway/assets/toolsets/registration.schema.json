@@ -195,6 +195,7 @@
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
+                  "discovery_entry": {"type": "boolean"},
                   "source_ids": {
                     "type": "array",
                     "items": {
