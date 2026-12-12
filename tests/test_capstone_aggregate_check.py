@@ -189,3 +189,97 @@ def test_no_partial_proof_or_retry(fault, reason, calls):
     assert executions == ["raw", "agg"][:calls]
     report = receipt(*outcome, verify_synthetic=True)
     assert not report["same_source_recomputed"] and "query_executed" not in report
+
+
+def reference():
+    return dict(
+        source_sha256="source",
+        service_sha256="service",
+        source_revision="revision",
+        table="private.table",
+        numeric_field="v",
+        time_field="ts",
+        op="sum",
+        window=["2024-01-01", "2024-02-01"],
+        rows=[["2024-01-01", 1], ["2024-01-01", 1], ["2024-01-01", None]],
+    )
+
+
+def bind(ref):
+    from scripts.capstone_aggregate_check import reference_rows
+
+    return reference_rows(
+        ref, "source", "service", request("sum"), dict(source_revision="revision")
+    )
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "source_sha256",
+        "service_sha256",
+        "source_revision",
+        "table",
+        "numeric_field",
+        "time_field",
+        "op",
+        "window",
+    ],
+)
+def test_reference_cannot_be_reused_across_scopes(field):
+    assert bind(dict(reference(), **{field: "other"})) == (
+        "reference_scope_mismatch",
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [["2024-02-01", 0]],
+        [["2024-01-01", True]],
+        [["bad", 1]],
+        [["2024-01-01", float("inf")]],
+        [[None, 0]],
+        [["2024-01-01", 1]] * 1001,
+        [],
+    ],
+)
+def test_reference_format_and_empty_set(rows):
+    status, counts = bind(dict(reference(), rows=rows))
+    if not rows:
+        assert status == "ok" and counts == {}
+    else:
+        assert status == "invalid_reference" and counts is None
+
+
+def test_reference_preserves_duplicates_nulls_and_timestamps_without_ordering():
+    from scripts.capstone_aggregate_check import detail_request, matches_reference
+
+    raw = detail_request(request("sum"))
+    status, counts = bind(reference())
+    assert status == "ok"
+    assert matches_reference(raw, details([None, 1.0, 1]), counts)
+    assert not matches_reference(raw, details([None, 1]), counts)
+    assert not matches_reference(raw, details([0, 1, 1]), counts)
+    changed = details([None, 1, 1])
+    changed[-1]["t.ts"] = "2024-01-02"
+    assert not matches_reference(raw, changed, counts)
+
+
+def test_reference_never_enables_execution():
+    client = AsyncMock()
+    with pytest.raises(ValueError, match="explicit synthetic"):
+        asyncio.run(
+            discover(
+                client,
+                None,
+                "synthetic",
+                "s",
+                "p",
+                "sqlite",
+                "x",
+                reference=reference(),
+            )
+        )
+    client.prepare.assert_not_called()

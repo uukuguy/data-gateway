@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from grid_database.database.declared_types import numeric_type
-from scripts.capstone_aggregate_check import verify_aggregate
+from scripts.capstone_aggregate_check import reference_rows, verify_aggregate
 from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
 from scripts.capstone_sqlite_evidence import EvidenceRevision
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
@@ -72,8 +72,11 @@ async def discover(
     preflight=None,
     window=None,
     verify_synthetic=False,
+    reference=None,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
+    if reference is not None and not verify_synthetic:
+        raise ValueError("A reference requires explicit synthetic verification")
     if verify_synthetic and (
         expected != "synthetic" or driver != "sqlite" or not preflight or window is None
     ):
@@ -310,6 +313,13 @@ async def discover(
                     catalog_receipt(await client.prepare()), baseline
                 )
 
+            expected_rows = None
+            if reference is not None:
+                status, expected_rows = reference_rows(
+                    reference, source_digest, service_digest, request, plan
+                )
+                if expected_rows is None:
+                    return status, None
             status, proof = await verify_aggregate(
                 read,
                 route[3],
@@ -319,6 +329,7 @@ async def discover(
                 plan,
                 check_plan,
                 current_view,
+                expected_rows=expected_rows,
             )
             if proof is None:
                 return status, None
@@ -544,8 +555,18 @@ if __name__ == "__main__":
         action="store_true",
         help="Execute and recompute a time-bounded synthetic SQLite aggregate only",
     )
+    parser.add_argument(
+        "--reference",
+        type=Path,
+        help="Private expected synthetic rows bound to the selected service, source version and request",
+    )
     args = parser.parse_args()
     try:
+        reference = None
+        if args.reference is not None:
+            reference = json.loads(args.reference.read_text(encoding="utf-8"))
+            if not isinstance(reference, dict):
+                raise ValueError("Invalid reference")
         result = receipt(
             *asyncio.run(
                 discover(
@@ -563,6 +584,7 @@ if __name__ == "__main__":
                     preflight=args.preflight,
                     window=args.window,
                     verify_synthetic=args.verify_synthetic,
+                    reference=reference,
                 )
             ),
             preflight=args.preflight is not None,

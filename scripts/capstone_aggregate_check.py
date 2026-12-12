@@ -1,5 +1,7 @@
 """Recompute a bounded synthetic aggregate from the same source's complete detail."""
 
+from collections import Counter
+from datetime import datetime
 from fractions import Fraction
 import math
 
@@ -52,9 +54,56 @@ def number(value):
     raise ValueError("Expected a finite JSON number")
 
 
-def reconcile(request, rows, summary):
-    from datetime import datetime
+def reference_rows(reference, source_digest, service_digest, request, plan):
+    """Bind a private expected multiset to the selected task before execution."""
+    aggregate = request["aggregates"][0]
+    predicate = request["filters"][0]
+    expected = dict(
+        source_sha256=source_digest,
+        service_sha256=service_digest,
+        source_revision=plan["source_revision"],
+        table=request["table"],
+        numeric_field=aggregate["field"].removeprefix("t."),
+        time_field=predicate["field"].removeprefix("t."),
+        op=aggregate["op"],
+        window=predicate["value"],
+    )
+    if not isinstance(reference, dict) or set(reference) != set(expected) | {"rows"}:
+        return "invalid_reference", None
+    if any(reference[key] != value for key, value in expected.items()):
+        return "reference_scope_mismatch", None
+    rows = reference["rows"]
+    if not isinstance(rows, list) or len(rows) > DETAIL_LIMIT:
+        return "invalid_reference", None
+    start, end = map(datetime.fromisoformat, expected["window"])
+    counts = Counter()
+    try:
+        for pair in rows:
+            if not isinstance(pair, list) or len(pair) != 2:
+                return "invalid_reference", None
+            stamp, value = pair
+            if not start <= datetime.fromisoformat(stamp) < end:
+                return "invalid_reference", None
+            counts[stamp, None if value is None else number(value)] += 1
+    except (ValueError, TypeError, OverflowError):
+        return "invalid_reference", None
+    return "ok", counts
 
+
+def matches_reference(detail, rows, expected):
+    field, stamp = detail["columns"]
+    try:
+        return (
+            Counter(
+                (r[stamp], None if r[field] is None else number(r[field])) for r in rows
+            )
+            == expected
+        )
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return False
+
+
+def reconcile(request, rows, summary):
     field = request["aggregates"][0]["field"]
     op = request["aggregates"][0]["op"]
     (predicate,) = request["filters"]
@@ -103,7 +152,16 @@ def reconcile(request, rows, summary):
 
 
 async def verify_aggregate(
-    read, prepare, execute, schema, request, plan, check_plan, current_view
+    read,
+    prepare,
+    execute,
+    schema,
+    request,
+    plan,
+    check_plan,
+    current_view,
+    *,
+    expected_rows=None,
 ):
     detail = detail_request(request)
     status, raw_plan = await read(prepare, request=detail)
@@ -135,6 +193,8 @@ async def verify_aggregate(
     status, rows = await run(detail, raw_plan)
     if rows is None:
         return status, None
+    if expected_rows is not None and not matches_reference(detail, rows, expected_rows):
+        return "reference_rows_mismatch", None
     status, totals = await run(request, plan)
     if totals is None:
         return status, None
@@ -142,4 +202,7 @@ async def verify_aggregate(
         return "incomplete_execution_evidence", None
     if reason := await current_view():
         return reason, None
-    return reconcile(request, rows, totals[0])
+    status, proof = reconcile(request, rows, totals[0])
+    if proof is not None:
+        proof["reference_rows_matched"] = expected_rows is not None
+    return status, proof

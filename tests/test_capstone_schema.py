@@ -277,13 +277,29 @@ def test_schema_refresh_over_capstone_http():
                     (99, "2024-02-01"),
                 ],
             )
+        from scripts.capstone_sqlite_evidence import watch_sqlite
+
+        with watch_sqlite("synthetic", path) as local:
+            reference = dict(
+                source_sha256=row["source_sha256"],
+                service_sha256=row["service_sha256"],
+                source_revision=local.guard()["expected_source_revision"],
+                table="main.candidate_c",
+                time_field="stamp",
+                numeric_field="measure",
+                op="avg",
+                window=bounds,
+                rows=[["2024-01-20", None], ["2024-01-15", 2], ["2024-01-01", -2]],
+            )
         verified = await probe(
             "candidate",
             **requirements,
             preflight="avg",
             window=bounds,
             verify_synthetic=True,
+            reference=reference,
         )
+        assert verified["reference_rows_matched"], verified
         assert verified["stop_reason"] is None, verified
         assert verified["same_source_recomputed"] and verified["query_executed"]
         assert verified["records"] == 3 and verified["observed"] == 2
@@ -296,6 +312,41 @@ def test_schema_refresh_over_capstone_http():
         )
 
         query = Exploration.query
+        actual = []
+
+        def omit_null(instance, request, *args, **kwargs):
+            actual.append("detail" if "columns" in request else "summary")
+            result = query(instance, request, *args, **kwargs)
+            if "columns" in request:
+                result["rows"] = [
+                    r for r in result["rows"] if r["t.measure"] is not None
+                ]
+                result["returned_rows"] = len(result["rows"])
+            else:
+                result["rows"][0]["records"] = 2
+            return result
+
+        with patch.object(Exploration, "query", omit_null):
+            options = dict(
+                **requirements, preflight="avg", window=bounds, verify_synthetic=True
+            )
+            unchecked = await probe("candidate", **options)
+            assert (
+                unchecked["same_source_recomputed"]
+                and not unchecked["reference_rows_matched"]
+            )
+            assert actual == ["detail", "summary"]
+            actual.clear()
+            rejected = await probe("candidate", **options, reference=reference)
+            assert rejected["stop_reason"] == "reference_rows_mismatch", rejected
+            assert "records" not in rejected and actual == ["detail"]
+            actual.clear()
+            stale_ref = await probe(
+                "candidate", **options, reference=dict(reference, source_revision="old")
+            )
+            assert stale_ref["stop_reason"] == "reference_scope_mismatch"
+            assert not actual
+
         dispatched = []
 
         def change_after_detail(instance, request, *args, **kwargs):
