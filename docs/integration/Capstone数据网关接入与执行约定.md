@@ -41,6 +41,12 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 - 来源发现若有 `missing_annual_partition`，保留可用分区的证据并列明 `missing_tables`。此时 `scan_complete=false`，日报 `all_windows_queried=false`。历史索引中的 `legacy_scan_flag_corrected` 表示按原记录的缺表清单修正旧标记，未重新查询源库。
 - 扫描完整与样本完整分别判断。按来源分别报告期望点数、有效点、空值和缺点。即便另一个来源覆盖完整，也不能替代当前来源的空值。
 
+#### 年度记录与实际样本覆盖
+
+1. 调用 `get_metric_availability` 时按年份、来源分别读取 `record_count` 和首末记录时间。遇到 `partition_missing` 或 `partition_not_connected`，工具返回 `partial`，保留已读取年份。只有已连接并完成查询的年份才可能返回 `no_matching_records`。
+2. `record_interval_seconds` 是存储记录间隔。宽表按桶计，长表按原生采样间隔计。`record_span_slots` 为首末记录之间含两端的预期位置数，不含首条之前和末条之后。端点无法解析、未对齐或不确定时，位置数和缺口下限都返回空值。
+3. `minimum_missing_record_slots` 取位置数减记录数与零的较大值。它只给出缺失位置的下限。重复记录可能掩盖缺点，整桶为空也计作一条记录。下限为零时仍需按目标时窗调用 `discover_metric_sources`，核对缺点、空值和来源。禁止按首末跨度计算有效分钟覆盖率。
+
 #### 原始序列和统计的空窗处理
 
 | 缺口原因 | 证据和处理 |

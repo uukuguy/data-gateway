@@ -15,7 +15,7 @@ async def discover_metric_sources(metric_ref: dict, start_time: str | None=None,
 
 @tool_definition(annotations=ANNOTATIONS)
 async def get_metric_availability(metric_ref: dict, start_year: int, end_year: int, source_id: str | None=None) -> Result:
-    """按指标引用查1..10个年度中该对象/指标各来源的实际记录数与首末记录时间。区分缺年表、未连接、无匹配记录。宽表首末是桶时间，不是有效采样覆盖；下一步discover_metric_sources核对具体窗口，禁止把时间跨度当连续有数。最多100来源/年，查询总限60秒。内部按对象和测点过滤；年表索引若以时间列开头，本次调用会扫描年表，调用方不能改写这条内部查询。"""
+    """按指标引用查1..10个年度中该对象/指标各来源的实际记录数与首末记录时间。缺年表或未连接时返回partial和scan_complete=false。可读年表无匹配记录时返回no_matching_records。record_span_slots统计首末记录之间含端点的位置数，minimum_missing_record_slots为最少缺失位置数，零不证明连续覆盖。宽表按桶计数，具体样本用discover_metric_sources核对。最多100来源/年，查询总限60秒。内部按对象和测点过滤；年表索引若以时间列开头，本次调用会扫描年表，调用方不能改写这条内部查询。"""
     context = current_context()
     return await context.execute('get_metric_availability', metric_ref=metric_ref, start_year=start_year, end_year=end_year, source_id=source_id)
 

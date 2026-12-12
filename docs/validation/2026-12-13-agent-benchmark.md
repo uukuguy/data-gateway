@@ -44,7 +44,7 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 按北京时间分别从 2025 年 4 月 16 日 09 时、5 月 2 日 02 时和 6 月 1 日零时起取五分钟。两个来源在前两个时窗轮流出现 5 个空值，另一来源各有 5 个有效点。第三个时窗各有 5 个有效点。按来源逐点核对共 20 个有效值和时间戳，未跨来源填充。另抽一座无行电厂核对完整扫描的空窗。
 
-缺少 2026 年表的反例触发 `missing_annual_partition`，来源发现与日报均为 `partial`。此前分区缺失时 `scan_complete` 和 `all_windows_queried` 均可误报为真。新版本隔离旧日报缓存，历史索引在读取时标注修正，保留原始记录。独立 MCP 的 8 次调用核对 48 条事件，另计 14 次清单相关调用及 45 次电厂网关调用。
+缺少 2026 年表的反例触发 `missing_annual_partition`，来源发现与日报均为 `partial`。此前分区缺失时 `scan_complete` 和 `all_windows_queried` 均可误报为真。新版本隔离旧日报缓存，历史索引在读取时标注修正，保留原始记录。独立 MCP 的 8 次调用核对 48 条事件，另计 14 次清单相关调用及 57 次电厂网关调用。
 
 本机版本 `20261213-series-gaps` 在两个全空来源窗口、一个无行电厂窗口和一个缺分区窗口分别调用原始序列与统计。四组均返回 `unavailable`，原因依次为两次 `no_valid_samples`、一次 `no_records` 和一次 `missing_annual_partition`。全空窗各收到 5 个点，无行及缺表窗收到 0 个点，均未产生统计数值。合成回归另验证缓存命中、刷新以及跨年缺表时保留上一年有效零值。
 
@@ -62,6 +62,19 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 合成测试另在 SQLite WAL 模式下于读取索引引用与读取页面之间插入记录。该次查询仍返回同一读事务的内容，下次续页拒绝旧引用。未传 `expected_index_ref` 的旧客户端仍可能受偏移量移动影响。
 
+## 年度可用性与实际空档
+
+本机版本 `20261213-annual-availability` 对同一座电厂的两个来源分别核对首末记录、小时桶数和时间戳。下表为每个来源的结果。两个来源的缺口位置相同，不能把它们相加当作不同的空档。
+
+| 年表 | 实际记录 | 首末记录间的小时位置 | 缺失小时位置 | 连续空档段数 |
+| --- | ---: | ---: | ---: | ---: |
+| 2024 | 8,623 | 8,761 | 138 | 5 |
+| 2025 | 4,252 | 4,321 | 69 | 3 |
+
+年度查询给出缺失位置的下限。独立 SQL 读取全部相关记录的时间戳，检查整点对齐和唯一性，再按相邻时间戳计算空档。两个来源在此副本上均达到该下限。Capstone 对全部 8 段空档调用来源发现，均完整扫描且没有样本。另按单一来源复查年度结果，核对缺失 2026 分区返回部分完成，另一座无行电厂在两个可读年份均无匹配记录。
+
+本次只统计首末记录之间的小时位置，未把首条之前或末条之后计入缺口。存在小时记录不证明桶内分钟值有效。合成测试覆盖重复行、缺少时间戳、端点未对齐、分区未连接和全空记录。
+
 ## 复验
 
 保持两个本机独立 MCP 上线，在仓库根目录执行以下命令。单对象、区域和设备场景可分别复验。
@@ -75,7 +88,7 @@ export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
 .venv/bin/python -m scripts.check_capstone_services --regions
 .venv/bin/python -m scripts.check_capstone_services
 .venv/bin/python -m pytest -q tests/test_capstone_plant_coverage.py tests/test_capstone_generator_metrics.py tests/test_capstone_equipment_evidence.py tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_agent_execution_audit.py
-.venv/bin/python -m pytest -q tests/test_metric_alignment.py tests/test_database_series.py tests/test_coverage_report.py tests/test_coverage_index.py tests/test_object_metrics.py tests/test_series_tools.py tests/test_synthetic_suite.py
+.venv/bin/python -m pytest -q tests/test_metric_availability.py tests/test_metric_alignment.py tests/test_database_series.py tests/test_coverage_report.py tests/test_coverage_index.py tests/test_object_metrics.py tests/test_series_tools.py tests/test_synthetic_suite.py
 (cd services/epri-query-mcp && .venv/bin/python -m unittest discover -s tests)
 (cd services/epri-catalog-mcp && .venv/bin/python -m unittest discover -s tests)
 ```

@@ -13,10 +13,14 @@ class DatabaseSourceAccess:
             data = function(**kwargs)
             provenance.update(self.backend.provenance())
             gaps = []
-            if operation == 'metric_sources' and data.get('missing_tables'):
+            if operation in {'metric_sources', 'metric_availability'} and data.get('missing_tables'):
                 gaps.append(gap('missing_annual_partition',
                                 'Annual partitions are missing. Sources cover only available partitions.',
                                 missing_tables=data['missing_tables']))
+            if operation == 'metric_availability' and data.get('disconnected_tables'):
+                gaps.append(gap('annual_partition_not_connected',
+                                'Annual partitions are listed but not connected.',
+                                disconnected_tables=data['disconnected_tables']))
             return result('partial' if gaps else 'ok', data, provenance=provenance, gaps=gaps,
                           calculation={'operation': operation, 'measurement_availability_verified': False})
         except ValueError:

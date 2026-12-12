@@ -163,3 +163,38 @@ def test_index_receipt_cannot_mix_observations(defect):
 
     with pytest.raises(AssertionError):
         asyncio.run(indexed_windows(gateway, ref, expected))
+
+
+def test_annual_bounds_use_all_actual_times_and_keep_sources_separate():
+    from scripts.capstone_plant_coverage import annual_timeline, compare_annual
+
+    stamps = ["2025-01-01 00:00:00", "2025-01-01 02:00:00", "2025-01-01 05:00:00"]
+    rows = [(key, stamp) for key in ("A", "B") for stamp in reversed(stamps)]
+    timeline = annual_timeline(rows)
+    year = dict(
+        status="records_found",
+        sources=[
+            dict(
+                source_id=key,
+                record_count=3,
+                first_record_time=stamps[0],
+                last_record_time=stamps[2],
+                record_span_slots=6,
+                minimum_missing_record_slots=3,
+            )
+            for key in ("B", "A")
+        ],
+    )
+    assert (
+        compare_annual(year, timeline)
+        == [dict(records=3, missing_hour_slots=3, gap_windows=2)] * 2
+    )
+    with pytest.raises(AssertionError):
+        annual_timeline(rows + rows[:1])
+    year["sources"][0]["minimum_missing_record_slots"] = 0
+    with pytest.raises(AssertionError):
+        compare_annual(year, timeline)
+    with pytest.raises(AssertionError):
+        compare_annual(
+            dict(status="records_found", sources=year["sources"][1:]), timeline
+        )

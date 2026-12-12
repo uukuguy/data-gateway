@@ -261,12 +261,124 @@ async def check_index(gateway, ref, empty_ref, expected, empty_expected):
     )
 
 
+def annual_timeline(rows):
+    # Check actual timestamp positions, independently of the gateway's count lower bound.
+    by_source = {}
+    for key, timestamp in rows:
+        stamp = datetime.fromisoformat(timestamp)
+        assert stamp.tzinfo is None and not (
+            stamp.minute or stamp.second or stamp.microsecond
+        )
+        by_source.setdefault(key, []).append(stamp)
+    assert len(by_source) == 2
+    result = {}
+    for key, stamps in by_source.items():
+        assert len(set(stamps)) == len(stamps)
+        stamps.sort()
+        hour = timedelta(hours=1)
+        gaps = [(a + hour, b) for a, b in zip(stamps, stamps[1:]) if b - a > hour]
+        result[key] = (stamps, gaps)
+    return result
+
+
+def compare_annual(year, timeline):
+    sources = {s["source_id"]: s for s in year["sources"]}
+    assert year["status"] == "records_found" and len(sources) == len(year["sources"])
+    assert sources.keys() == timeline.keys()
+    summaries = []
+    for key, (stamps, gaps) in timeline.items():
+        source = sources[key]
+        assert source["record_count"] == len(stamps)
+        assert datetime.fromisoformat(source["first_record_time"]) == stamps[0]
+        assert datetime.fromisoformat(source["last_record_time"]) == stamps[-1]
+        missing = sum((b - a) // timedelta(hours=1) for a, b in gaps)
+        assert source["record_span_slots"] == len(stamps) + missing
+        assert source["minimum_missing_record_slots"] == missing
+        summaries.append(
+            dict(records=len(stamps), missing_hour_slots=missing, gap_windows=len(gaps))
+        )
+    return summaries
+
+
+async def verify_years(gateway, ref, empty_ref, db, tables, site):
+    tool = "get_metric_availability"
+    data = await gateway(
+        tool,
+        metric_ref=ref,
+        start_year=2024,
+        end_year=2026,
+        partial="missing_annual_partition",
+    )
+    assert data["scan_complete"] is False and data["missing_tables"] == [TABLE + "2026"]
+    assert not data["disconnected_tables"]
+    assert (
+        data["continuous_coverage_verified"]
+        is data["non_null_samples_verified"]
+        is False
+    )
+    assert data["record_interval_seconds"] == data["bucket_seconds"] == 3600
+    assert data["native_sample_seconds"] == 60 and data["timezone"] == "Asia/Shanghai"
+    assert [row["year"] for row in data["years"]] == [2024, 2025, 2026]
+    assert (
+        data["years"][-1]["status"] == "partition_missing"
+        and not data["years"][-1]["sources"]
+    )
+    years = []
+    checked = 0
+    for year, table in zip(data["years"][:2], tables, strict=True):
+        assert year["source_table"] == TABLE + str(year["year"])
+        timeline = annual_timeline(
+            db.execute(
+                f"SELECT DATASOURCE_ID,CREATE_TIME FROM {table} WHERE ID=? AND MEAS_TYPE=?",
+                (site, MEASURE),
+            )
+        )
+        years.append(dict(year=year["year"], sources=compare_annual(year, timeline)))
+        selected = min(timeline)
+        filtered = await gateway(
+            tool,
+            metric_ref=ref,
+            source_id=selected,
+            start_year=year["year"],
+            end_year=year["year"],
+        )
+        assert filtered["scan_complete"] is True and len(filtered["years"]) == 1
+        compare_annual(filtered["years"][0], {selected: timeline[selected]})
+        (_, a), (_, b) = timeline.values()
+        assert a == b and a
+        for left, right in a:
+            args = dict(
+                start_time=left.isoformat() + "+08:00",
+                end_time=right.isoformat() + "+08:00",
+            )
+            observed = await gateway("discover_metric_sources", metric_ref=ref, **args)
+            assert compare_sources(observed, {}) == []
+            assert (
+                observed["window_start"] == args["start_time"]
+                and observed["window_end"] == args["end_time"]
+            )
+            checked += 1
+    empty = await gateway(tool, metric_ref=empty_ref, start_year=2024, end_year=2025)
+    assert empty["scan_complete"] is True and len(empty["years"]) == 2
+    assert all(
+        y["status"] == "no_matching_records" and not y["sources"]
+        for y in empty["years"]
+    )
+    return dict(
+        years=years,
+        interior_empty_windows_verified=checked,
+        continuous_coverage_verified=False,
+        source_filter_verified=True,
+        missing_partition_partial=True,
+    )
+
+
 async def check_plants(call, gateway, source, grids, units, meta, db):
     owners = reference(meta, db, units)
     assert all(kind == "plant" and grid in grids for kind, _, grid in owners.values())
     sites = {site for _, site, _ in owners.values()}
     assert len(sites) == 51
-    first, _ = await inventory(call, sites, meta, db, 2024)
+    first, prior = await inventory(call, sites, meta, db, 2024)
     site, physical = await inventory(call, sites, meta, db, 2025)
     assert site == first
 
@@ -391,6 +503,7 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         == 0
     )
     return dict(
+        annual=await verify_years(gateway, ref, empty_ref, db, [prior, physical], site),
         coverage_index=await check_index(
             gateway, ref, empty_ref, indexed, empty_expected
         ),

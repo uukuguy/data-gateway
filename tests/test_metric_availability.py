@@ -32,3 +32,73 @@ class AvailabilityTests(unittest.TestCase):
         data=metric_availability(self.b,self.m,'x','P',2025,2025,source_id='B')
         self.assertEqual(len(data['years'][0]['sources']),1)
         with self.assertRaises(ValueError):metric_availability(self.b,self.m,'x','P',2000,2025)
+
+    def test_record_span_is_a_lower_bound_not_continuity(self):
+        with sqlite3.connect(self.b.driver.data_path) as db:
+            db.executemany("INSERT INTO H_2025 VALUES ('s','P','A',?,NULL)", [
+                ('2025-01-01 00:00:00',), ('2025-01-01 00:00:00',),
+                ('2025-01-01 00:03:00',)])
+        data = metric_availability(self.b,self.m,'s','P',2025,2025)
+        self.assertTrue(data['scan_complete'])
+        source, = data['years'][0]['sources']
+        self.assertEqual(source['record_span_slots'],4)
+        self.assertEqual(source['minimum_missing_record_slots'],1)
+        self.assertEqual(data['record_interval_seconds'],60)
+        self.assertFalse(data['continuous_coverage_verified'])
+        self.assertFalse(data['non_null_samples_verified'])
+
+    def test_wide_buckets_use_record_interval_and_unaligned_endpoints_are_unknown(self):
+        mapping = DatabaseSeriesMapping(id='wide',table_pattern='main.H_{year}',
+            value_columns=['V','V2'],sample_seconds=1800,bucket_seconds=3600)
+        with sqlite3.connect(self.b.driver.data_path) as db:
+            db.execute('ALTER TABLE H_2025 ADD COLUMN V2 TEXT')
+            db.executemany("INSERT INTO H_2025 VALUES ('s','P',?,?,NULL,NULL)", [
+                ('A','2025-01-01 00:00:00'),('A','2025-01-01 02:00:00'),
+                ('B','2025-01-01 00:01:00'),('C',None)])
+        data = metric_availability(self.b,mapping,'s','P',2025,2025)
+        self.assertEqual(data['record_interval_seconds'],3600)
+        a,b,c = data['years'][0]['sources']
+        self.assertEqual((a['record_span_slots'],a['minimum_missing_record_slots']),(3,1))
+        for source in (b,c):
+            self.assertIsNone(source['record_span_slots'])
+            self.assertIsNone(source['minimum_missing_record_slots'])
+
+    def test_missing_partition_is_partial_and_empty_connected_year_is_complete(self):
+        from grid_database.database.source_access import DatabaseSourceAccess
+        def read(year):
+            return DatabaseSourceAccess(self.b).response('metric_availability',metric_availability,
+                backend=self.b,mapping=self.m,object_id='empty',measurement_id='P',start_year=year,end_year=2025)
+        partial = read(2024)
+        self.assertEqual(partial['status'],'partial')
+        self.assertEqual(partial['gaps'][0]['reason'],'missing_annual_partition')
+        self.assertEqual(partial['gaps'][0]['scope']['missing_tables'],['main.H_2024'])
+        self.assertFalse(partial['data']['scan_complete'])
+        empty = read(2025)
+        self.assertTrue(empty['data']['scan_complete'])
+        self.assertEqual(empty['status'],'ok')
+        self.assertEqual(empty['data']['years'][0]['status'],'no_matching_records')
+
+    def test_disconnected_and_missing_years_are_separate_gaps(self):
+        from unittest.mock import patch
+        from grid_database.database.drivers import Table
+        from grid_database.database.source_access import DatabaseSourceAccess
+        tables = [Table('main','H_2025','H_2025',available=False)]
+        with patch.object(self.b,'_catalog',return_value=tables):
+            result = DatabaseSourceAccess(self.b).response('metric_availability',metric_availability,
+                backend=self.b,mapping=self.m,object_id='x',measurement_id='P',start_year=2024,end_year=2025)
+        self.assertEqual(result['status'],'partial')
+        self.assertEqual([g['reason'] for g in result['gaps']],
+                         ['missing_annual_partition','annual_partition_not_connected'])
+        self.assertEqual(result['data']['disconnected_tables'],['main.H_2025'])
+        self.assertFalse(result['data']['scan_complete'])
+
+    def test_aligned_equal_counts_do_not_certify_continuity(self):
+        with sqlite3.connect(self.b.driver.data_path) as db:
+            db.executemany("INSERT INTO H_2025 VALUES ('s','P','A',?,NULL)", [
+                ('2025-01-01 00:00:00',), ('2025-01-01 00:00:00',),
+                ('2025-01-01 00:02:00',)])
+        data = metric_availability(self.b,self.m,'s','P',2025,2025)
+        source, = data['years'][0]['sources']
+        self.assertEqual(source['minimum_missing_record_slots'],0)
+        self.assertFalse(data['continuous_coverage_verified'])
+        self.assertFalse(data['non_null_samples_verified'])
