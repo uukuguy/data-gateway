@@ -57,6 +57,13 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 - `common_coverage.complete_bin_indices` 是所有请求序列均完整的时间桶序号，从 0 开始。同一时刻某个来源缺点或无效时，其他来源的有效值只能用于各自的独立结果。
 - 日报的 `all_windows_queried` 表示请求时窗是否都完成扫描。判断样本覆盖仍要看每个来源的 `coverage`。命中缓存时沿用原始查证结果及其来源时间，不能当成重新读取。
 
+#### 持久化覆盖索引续页
+
+1. 调用 `list_metric_coverage_index`，可用当前 `metric_ref` 筛选。首页保存 `index_ref`、`source_revision` 和 `total_entries`。同一指标和时窗再次刷新时，索引替换原观察记录。
+2. 保持筛选，将上一页的 `next_offset` 与首页的 `index_ref` 分别传入 `offset` 和 `expected_index_ref`。允许调整页大小。未传引用时仍可按偏移量查询，但并发更新可能导致重复或漏读。
+3. 遇到 `coverage_index_changed` 时丢弃已拼接的页，从首页重新读取。遇到 `metric_revision_changed` 时先重新发现指标。按指标筛选时，其他指标的刷新只有在造成当前记录被淘汰等实际影响时，才会使当前引用过期。
+4. 读取结果是历史观察。检查 `observed_at_epoch` 和原始子结果的 `provenance`、`gaps`。没有索引条目无法证明源库没有数据。需要重新查证时对目标时窗调用 `get_metric_coverage_report` 并指定 `cache_mode=refresh`，随后重新读取首页。
+
 ## 2. 发现、契约与缓存
 
 任务选中此服务后再initialize。支持渐进发现v1时，使用握手声明的轻量分页目录定位工具，按需取得精确input_schema/output_schema和usage；不拼接工具公开名称。已有同版本缓存则复用，避免SDK隐式tools/list；参考客户端用公开send_request并保留Schema校验。

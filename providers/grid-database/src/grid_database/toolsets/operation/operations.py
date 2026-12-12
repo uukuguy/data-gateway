@@ -5,7 +5,7 @@ from data_gateway.source_errors import SourceError
 
 
 class Operations:
-    def list_metric_coverage_index(self, metric_ref=None, limit=20, offset=0):
+    def list_metric_coverage_index(self, metric_ref=None, limit=20, offset=0, expected_index_ref=None):
         from data_gateway.instance_data_sources import call_binding_failure, captured_backends
         with captured_backends(self) as held:
             failure=call_binding_failure(held)
@@ -16,7 +16,8 @@ class Operations:
             from grid_database.database.source_access import DatabaseSourceAccess
             index = CoverageIndex(self.cache.path.with_name(self.cache.path.stem+'.coverage.sqlite'))
             return DatabaseSourceAccess(held.database).response('coverage_index',index.list,
-                revision=source_revision(self),metric=metric_ref,limit=limit,offset=offset)
+                revision=source_revision(self),metric=metric_ref,limit=limit,offset=offset,
+                expected_index_ref=expected_index_ref)
 
 
     def align_object_metrics(self, queries, start_time, end_time, bin_seconds):

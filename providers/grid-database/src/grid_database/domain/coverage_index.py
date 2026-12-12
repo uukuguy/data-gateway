@@ -6,6 +6,7 @@ import sqlite3
 import time
 
 from data_gateway.contracts import gap
+from data_gateway.source_errors import SourceError
 
 
 def fingerprint(value):
@@ -50,15 +51,36 @@ class CoverageIndex:
                 db.execute('DELETE FROM coverage WHERE id=(SELECT id FROM coverage ORDER BY observed,id LIMIT 1)')
         return True
 
-    def list(self,revision,metric=None,limit=20,offset=0):
+    def list(self,revision,metric=None,limit=20,offset=0,expected_index_ref=None):
         if type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or offset<0:
             raise ValueError('Use limit 1..100 and nonnegative offset')
-        where='revision=?';params=[revision]
-        if metric is not None:where+=' AND metric=?';params.append(fingerprint(metric))
-        with closing(self._connect()) as db:
-            rows=db.execute('SELECT observed,payload FROM coverage WHERE '+where+' ORDER BY start,metric,id LIMIT ? OFFSET ?',params+[limit+1,offset]).fetchall()
+        where = 'revision=?'
+        params = [revision]
+        if metric is not None:
+            where += ' AND metric=?'
+            params.append(fingerprint(metric))
+        order = ' ORDER BY start,metric,id'
+        with closing(self._connect()) as db, db:
+            # SQLite does not start a read transaction for SELECT by default.
+            # Pin the selection and the page to one snapshot. INSERT OR REPLACE
+            # assigns a new rowid even when the observation clock is unchanged.
+            db.execute('BEGIN')
+            selection = db.execute(
+                'SELECT id,rowid,observed,size FROM coverage WHERE ' + where + order, params
+            ).fetchall()
+            index_ref = fingerprint([revision, metric, selection])
+            if expected_index_ref is not None and expected_index_ref != index_ref:
+                raise SourceError('coverage_index_changed',
+                                  'Coverage observations or filters changed. Restart at offset 0.')
+            if isinstance(metric, dict) and metric.get('revision', revision) != revision:
+                raise SourceError('metric_revision_changed',
+                                  'Rediscover the metric before reading coverage evidence.')
+            rows = db.execute(
+                'SELECT observed,payload FROM coverage WHERE ' + where + order + ' LIMIT ? OFFSET ?',
+                [*params, limit, offset]).fetchall()
+        total = len(selection)
         entries = []
-        for observed, payload in rows[:limit]:
+        for observed, payload in rows:
             entry = {'observed_at_epoch': observed, **json.loads(payload)}
             # Preserve the stored observation, correcting only its legacy interpretation on read.
             response = entry['result']
@@ -71,9 +93,9 @@ class CoverageIndex:
                     'missing_annual_partition', 'Stored observation omitted annual partitions.',
                     missing_tables=data['missing_tables']))
             entries.append(entry)
-        return {'entries':entries,
-                'next_offset':offset+limit if len(rows)>limit else None,'source_revision':revision,
+        return {'entries':entries, 'index_ref':index_ref, 'total_entries':total,
+                'next_offset':offset+limit if offset+limit<total else None,'source_revision':revision,
                 'whole_database_indexed':False,'live_data_revalidated':False,
                 'limitations':['Persisted observations, not a current live-source check; refresh coverage to verify again',
                                'Only requested windows are indexed; capacity 10000 observations / 50 MB, oldest evidence evicted',
-                               'Concurrent index updates can change offset pagination']}
+                               'Pass index_ref as expected_index_ref on subsequent pages to detect changed observations']}

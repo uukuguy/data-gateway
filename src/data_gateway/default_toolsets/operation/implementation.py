@@ -26,10 +26,10 @@ async def get_metric_coverage_report(queries: list[dict], start_time: str | None
     return await context.execute('get_metric_coverage_report', queries=queries, start_time=start_time, end_time=end_time, cache_mode=cache_mode)
 
 @tool_definition(annotations=ANNOTATIONS)
-async def list_metric_coverage_index(metric_ref: dict | None=None, limit: int=20, offset: int=0) -> Result:
-    """检索已持久化的逐日覆盖证据，可按metric_ref筛选。仅返回当前源快照/映射版本，保留观测时间；不是实时复验或全库覆盖。最多10000窗口/50MB，旧记录可能淘汰；并发写入时offset分页可能变化。用get_metric_coverage_report的refresh更新。"""
+async def list_metric_coverage_index(metric_ref: dict | None=None, limit: int=20, offset: int=0, expected_index_ref: str | None=None) -> Result:
+    """按metric_ref检索当前来源版本的历史覆盖证据，也可省略筛选。首页保留index_ref，续页保持筛选并传expected_index_ref和next_offset。coverage_index_changed时从首页重读，metric_revision_changed时重新发现指标。最多保留10000个窗口或50MB。观测时间不代表实时复验，使用get_metric_coverage_report的refresh更新。"""
     context = current_context()
-    return await context.execute('list_metric_coverage_index', metric_ref=metric_ref, limit=limit, offset=offset)
+    return await context.execute('list_metric_coverage_index', metric_ref=metric_ref, limit=limit, offset=offset, expected_index_ref=expected_index_ref)
 
 @tool_definition(annotations=ANNOTATIONS)
 async def list_object_metrics(object_ref: dict[str, str], limit: int=50, offset: int=0, measurement_id: str | None=None, query: str='') -> Result:

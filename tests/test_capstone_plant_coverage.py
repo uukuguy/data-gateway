@@ -109,3 +109,57 @@ def test_alignment_receipt_checks_missing_and_null_positions_and_joint_bins():
     item["bins"][0].update(invalid_points=0, missing_points=1)
     with pytest.raises(AssertionError):
         check_bins(*args)
+
+
+@pytest.mark.parametrize(
+    "defect", ["stale", "duplicate", "foreign", "live", "changed_result", "skipped"]
+)
+def test_index_receipt_cannot_mix_observations(defect):
+    import asyncio
+    from scripts.capstone_plant_coverage import indexed_windows
+
+    ref = {"revision": "source"}
+    expected = {(i, i + 1): {"data": {"count": i}} for i in range(3)}
+
+    async def gateway(tool, **args):
+        assert tool == "list_metric_coverage_index"
+        offset = args["offset"]
+        if offset:
+            assert args["expected_index_ref"] == "first"
+        page = dict(
+            index_ref="first",
+            total_entries=3,
+            source_revision="source",
+            live_data_revalidated=False,
+            whole_database_indexed=False,
+            next_offset=2 if offset == 0 else None,
+            entries=[],
+        )
+        for i in range(offset, min(3, offset + 2)):
+            page["entries"].append(
+                dict(
+                    metric_ref=ref,
+                    start_time=i,
+                    end_time=i + 1,
+                    observed_at_epoch=1,
+                    result=expected[i, i + 1],
+                )
+            )
+        if offset:
+            entry = page["entries"][0]
+            if defect == "stale":
+                page["index_ref"] = "second"
+            if defect == "duplicate":
+                entry.update(start_time=0, end_time=1)
+            if defect == "foreign":
+                entry["metric_ref"] = {"revision": "other"}
+            if defect == "live":
+                page["live_data_revalidated"] = True
+            if defect == "changed_result":
+                entry["result"] = {}
+            if defect == "skipped":
+                page["entries"] = []
+        return page
+
+    with pytest.raises(AssertionError):
+        asyncio.run(indexed_windows(gateway, ref, expected))

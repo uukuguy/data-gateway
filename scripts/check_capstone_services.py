@@ -244,9 +244,17 @@ async def evaluate(
 
                 gateway_calls = []
 
-                async def plant_gateway(tool, partial=None, unavailable=None, **args):
+                async def plant_gateway(
+                    tool, partial=None, unavailable=None, reject=None, **args
+                ):
                     reply = await client.call("data_gateway_" + tool, args, catalog)
                     packet = reply["structuredContent"]
+                    if reject:
+                        assert packet["status"] == "error" and not packet["data"]
+                        assert packet["gaps"][0]["reason"] == reject
+                        assert packet["provenance"]["source_instance"] == source
+                        gateway_calls.append(tool)
+                        return None
                     expected = (
                         "unavailable" if unavailable else "partial" if partial else "ok"
                     )

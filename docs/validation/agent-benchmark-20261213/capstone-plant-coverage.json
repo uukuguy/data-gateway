@@ -12,6 +12,14 @@
   },
   "shared_transaction_verified": false,
   "plant_coverage": {
+    "coverage_index": {
+      "filtered_pages": 2,
+      "windows_verified": 5,
+      "refresh_rejected_old_page": true,
+      "unrelated_metric_unchanged": true,
+      "stale_metric_rejected": true,
+      "historical_only": true
+    },
     "complete_joint_bins_per_window": [
       0,
       0,
@@ -47,6 +55,6 @@
     "raw_and_statistics_gaps_verified": true,
     "generator_coverage_verified": false
   },
-  "plant_gateway_calls": 35,
+  "plant_gateway_calls": 45,
   "inventory_calls": 14
 }

@@ -163,6 +163,103 @@ async def daily(gateway, bounds, ref, expected):
         else:
             assert result == original and not item["index_written"]
 
+    return {(item["start_time"], item["end_time"]): original}
+
+
+async def indexed_windows(gateway, ref, expected):
+    tool = "list_metric_coverage_index"
+    entries = {}
+    token = None
+    total = None
+    pages = 0
+    while True:
+        args = dict(metric_ref=ref, limit=2, offset=len(entries))
+        if token:
+            args["expected_index_ref"] = token
+        page = await gateway(tool, **args)
+        if token is None:
+            token = page["index_ref"]
+            total = page["total_entries"]
+            assert token and total >= len(expected)
+        assert page["index_ref"] == token and page["total_entries"] == total
+        assert page["source_revision"] == ref["revision"]
+        assert (
+            page["live_data_revalidated"] is False
+            and page["whole_database_indexed"] is False
+        )
+        assert len(page["entries"]) == min(2, total - len(entries))
+        for item in page["entries"]:
+            key = (item["start_time"], item["end_time"])
+            assert item["metric_ref"] == ref and key not in entries
+            assert item["observed_at_epoch"] > 0
+            entries[key] = item["result"]
+        pages += 1
+        assert page["next_offset"] == (len(entries) if len(entries) < total else None)
+        if page["next_offset"] is None:
+            break
+    for key, result in expected.items():
+        assert entries[key] == result
+    return pages, token
+
+
+async def check_index(gateway, ref, empty_ref, expected, empty_expected):
+    tool = "list_metric_coverage_index"
+    pages, token = await indexed_windows(gateway, ref, expected)
+    assert pages >= 2
+    _, empty_token = await indexed_windows(gateway, empty_ref, empty_expected)
+    assert token != empty_token
+    await gateway(
+        tool,
+        metric_ref=empty_ref,
+        offset=2,
+        expected_index_ref=token,
+        reject="coverage_index_changed",
+    )
+    await gateway(
+        tool,
+        metric_ref=dict(ref, revision="expired-fixture"),
+        reject="metric_revision_changed",
+    )
+    # Refresh a single existing observation, preserving the number of records.
+    bounds = window(datetime.fromisoformat(WINDOWS[0]))
+    key = (bounds["start_time"], bounds["end_time"])
+    report = await gateway(
+        "get_metric_coverage_report",
+        queries=[dict(metric_ref=ref)],
+        cache_mode="refresh",
+        **bounds,
+    )
+    (item,) = report["items"]
+    assert item["index_written"] and not item["cache_hit"]
+    assert item["result"]["data"] == expected[key]["data"]
+    assert (
+        item["result"]["provenance"]["request_id"]
+        != expected[key]["provenance"]["request_id"]
+    )
+    await gateway(
+        tool,
+        metric_ref=ref,
+        offset=2,
+        expected_index_ref=token,
+        reject="coverage_index_changed",
+    )
+    unaffected = await gateway(
+        tool, metric_ref=empty_ref, expected_index_ref=empty_token
+    )
+    assert unaffected["index_ref"] == empty_token
+    again, current = await indexed_windows(
+        gateway, ref, {**expected, key: item["result"]}
+    )
+    assert again == pages and current != token
+    return dict(
+        filtered_pages=pages,
+        windows_verified=len(expected) + len(empty_expected),
+        refresh_rejected_old_page=True,
+        unrelated_metric_unchanged=True,
+        stale_metric_rejected=True,
+        historical_only=True,
+    )
+
 
 async def check_plants(call, gateway, source, grids, units, meta, db):
     owners = reference(meta, db, units)
@@ -209,6 +306,7 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
     counts = []
     empty_origins = set()
     complete_bins = []
+    indexed = {}
     for stamp in WINDOWS:
         start = datetime.fromisoformat(stamp)
         rows = db.execute(
@@ -221,7 +319,7 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         args = dict(metric_ref=ref, **window(start))
         data = await gateway("discover_metric_sources", **args)
         counts.append(compare_sources(data, readings))
-        await daily(gateway, window(start), ref, data)
+        indexed.update(await daily(gateway, window(start), ref, data))
         complete_bins.append(
             await align(
                 gateway,
@@ -253,7 +351,7 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         "discover_metric_sources", metric_ref=empty_ref, **window(start)
     )
     assert compare_sources(empty, {}) == []
-    await daily(gateway, window(start), empty_ref, empty)
+    empty_expected = await daily(gateway, window(start), empty_ref, empty)
     key = min(readings)
     assert (
         await align(
@@ -287,12 +385,15 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
     assert report["all_windows_queried"] is False
     (entry,) = report["items"]
     assert entry["result"]["status"] == "partial" and entry["result"]["data"] == missing
-    await daily(gateway, absent, ref, missing)
+    indexed.update(await daily(gateway, absent, ref, missing))
     assert (
         await align(gateway, absent, [(ref, key)], [None], ["missing_annual_partition"])
         == 0
     )
     return dict(
+        coverage_index=await check_index(
+            gateway, ref, empty_ref, indexed, empty_expected
+        ),
         complete_joint_bins_per_window=complete_bins,
         daily_cache_hits_verified=5,
         plants=len(sites),
