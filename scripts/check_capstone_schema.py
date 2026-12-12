@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from grid_database.database.declared_types import numeric_type, temporal_kind
-from scripts.capstone_metadata import EvidenceRevision, local_time_key
+from scripts.capstone_metadata import EvidenceRevision, local_time_key, object_mapping
 from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 from scripts.check_capstone_pair import resolve_pair
@@ -53,65 +53,6 @@ def verified_matches(table, schema, terms, driver):
         if kind.endswith("_comment") and driver != "dameng":
             return False
     return True
-
-
-def object_mapping(data, object_type, relation):
-    """Require an exact published directory mapping, never a guessed physical name."""
-    types = data.get("object_types")
-    if not isinstance(types, list) or not all(isinstance(item, dict) for item in types):
-        return "invalid_object_mapping", None
-    matches = [item for item in types if item.get("object_type") == object_type]
-    if len(matches) != 1:
-        return "no_unique_object_type", None
-    item = matches[0]
-    if item.get("queryable") is not True:
-        return "object_type_unavailable", None
-    exploration = item.get("exploration")
-    table = exploration.get("table") if isinstance(exploration, dict) else None
-    fields = item.get("identity_fields")
-    if (
-        not isinstance(table, str)
-        or not table.strip()
-        or "." not in table
-        or not isinstance(fields, list)
-        or not 1 <= len(fields) <= 8
-        or not all(isinstance(f, str) and f.strip() for f in fields)
-        or len(fields) != len(set(fields))
-    ):
-        return "invalid_object_mapping", None
-    target_mappings = {}
-    if relation is not None:
-        edges = item.get("direct_relations")
-        if not isinstance(edges, list) or not all(
-            isinstance(edge, dict) for edge in edges
-        ):
-            return "invalid_object_mapping", None
-        selected = [edge for edge in edges if edge.get("relation") == relation]
-        if len(selected) != 1:
-            return "no_unique_relation", None
-        edge = selected[0]
-        field = edge.get("source_field")
-        targets = edge.get("target_object_types")
-        if (
-            not isinstance(targets, list)
-            or not 1 <= len(targets) <= 5
-            or not all(isinstance(t, str) and t.strip() for t in targets)
-            or len(set(targets)) != len(targets)
-            or edge.get("schema_status") != "schema_ready"
-            or edge.get("source_field_present") is not True
-            or edge.get("unavailable_target_types") != []
-            or not isinstance(field, str)
-            or not field.strip()
-        ):
-            return "relation_schema_unavailable", None
-        fields = [*fields, field]
-        for target in targets:
-            status, target_mapping = object_mapping(data, target, None)
-            if status != "ok":
-                return "relation_schema_unavailable", None
-            target_table, identity_fields, _ = target_mapping
-            target_mappings[target] = (target_table, identity_fields)
-    return "ok", (table, fields, target_mappings)
 
 
 async def check_relation_targets(read, describe, source_schema, targets):

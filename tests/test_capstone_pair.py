@@ -254,3 +254,103 @@ def test_driver_declarations_on_both_routes(
     assert result["pair_found"] == (reason is None)
     assert not result["production_verified"]
     assert client.call.await_count == calls
+
+
+@pytest.mark.parametrize(
+    "case,reason",
+    [
+        ("ok", "ok"),
+        ("dameng", "ok"),
+        ("changed", "target_identity_changed"),
+        ("stale", "source_revision_invalid"),
+        ("revoked", "access_view_mismatch"),
+        ("wrong_driver", "target_identity_changed"),
+        ("refused", "directory_metadata_failed"),
+        ("duplicate", "invalid_object_mapping"),
+        ("invalid_label", "invalid_object_mapping"),
+        ("wrong_edge", "invalid_object_mapping"),
+        ("hidden", "ok"),
+    ],
+)
+def test_directory_options_do_not_leak_partial_or_physical_metadata(case, reason):
+    from scripts.check_capstone_pair import directory_options
+
+    catalog, baseline = fixture()
+    refreshed = deepcopy(catalog)
+    if case == "revoked":
+        refreshed["progressive"]["access_view_id"] = "new"
+    driver = "dameng" if case == "dameng" else "sqlite"
+    guards = dict(
+        expected_data_environment="synthetic",
+        expected_source_sha256=fingerprint("private-source"),
+        expected_service_sha256=fingerprint("private-directory-service"),
+    )
+    pair = [
+        (
+            ["describe", "types", "find"],
+            "private-source",
+            "private-directory-service",
+            guards,
+        ),
+        ([], "private-source", "private-query-service", {}),
+    ]
+    item = dict(
+        object_type="type_a",
+        label="可用类别",
+        queryable=case != "hidden",
+        identity_fields=["private_key"],
+        exploration=dict(table="private.TABLE"),
+        direct_relations=[],
+        extra="private",
+    )
+    if case == "invalid_label":
+        item["label"] = "private\nname"
+    if case == "wrong_edge":
+        item["direct_relations"] = [
+            dict(
+                relation="edge",
+                schema_status="schema_ready",
+                target_object_types=["missing"],
+                source_field_present=True,
+                source_field="private_id",
+                unavailable_target_types=[],
+            )
+        ]
+    data = dict(
+        object_types=[item, item] if case == "duplicate" else [item],
+        records=["private"],
+    )
+    if case not in ("dameng", "stale"):
+        data["source_revision"] = "sqlite-v1:" + "a" * 64
+    origin = dict(
+        source_instance="private-source",
+        service_instance=(
+            "changed" if case == "changed" else "private-directory-service"
+        ),
+        data_environment="synthetic",
+        driver="dameng" if case == "wrong_driver" else driver,
+    )
+    reply = dict(
+        structuredContent=dict(
+            status="error" if case == "refused" else "ok", provenance=origin, data=data
+        )
+    )
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value=refreshed), call=AsyncMock(return_value=reply)
+    )
+    status, result = asyncio.run(
+        directory_options(client, catalog, pair, baseline, "synthetic", driver)
+    )
+    assert status == reason
+    client.call.assert_awaited_once_with("types", guards, catalog)
+    assert "private" not in json.dumps(result)
+    if reason != "ok":
+        assert result is None
+    else:
+        assert len(result["object_types"]) == (0 if case == "hidden" else 1)
+        assert result["evidence_binding"]["source_revision_bound"] == (
+            driver == "sqlite"
+        )
+        assert (
+            not result["relationship_verified"] and not result["query_schema_checked"]
+        )

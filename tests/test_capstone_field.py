@@ -93,6 +93,24 @@ def test_field_cli_over_isolated_http(tmp_path):
         baseline.write_text(json.dumps(await cli("sources", *conn)))
         common = (*conn, "--baseline", baseline, "--expect-driver", "sqlite")
         assert (await cli("pair", *common, "--require-source-revision"))["pair_found"]
+        directory = await cli("pair", *common, "--list-objects")
+        choices = {item["object_type"]: item for item in directory["object_types"]}
+        assert directory["scope"] == "authorized_directory_metadata_only"
+        assert (
+            not directory["query_schema_checked"]
+            and not directory["relationship_verified"]
+        )
+        assert set(choices) == {"grid", "plant", "line", "substation"}
+        assert choices["line"]["relations"] == {
+            "start_station": "schema_ready",
+            "end_station": "relation_field_missing",
+        }
+        assert "SG_CON_" not in json.dumps(directory)
+        assert "START_ST_ID" not in json.dumps(directory)
+        grid = next(
+            item for item in directory["object_types"] if item["label"] == "电网"
+        )
+        (edge,) = [k for k, v in grid["relations"].items() if v == "schema_ready"]
         args = (
             *common,
             "--from-pair",
@@ -113,13 +131,17 @@ def test_field_cli_over_isolated_http(tmp_path):
             *common,
             "--from-pair",
             "--object-type",
-            "grid",
+            grid["object_type"],
             "--relation",
-            "parent_grid",
+            edge,
         )
         assert mapped["stop_reason"] is None, mapped
         binding = mapped["evidence_binding"]
         assert binding["relationship_verified"] is False
+        assert all(
+            binding[key] == value
+            for key, value in directory["evidence_binding"].items()
+        )
         assert binding["source_revision_bound"] and "relation_sha256" in binding
         assert "PARENT_ID" not in json.dumps(mapped)
         assert "SG_CON_PWRGRID_B" not in json.dumps(mapped)

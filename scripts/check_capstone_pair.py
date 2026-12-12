@@ -3,8 +3,10 @@
 import argparse
 import asyncio
 import json
+import re
 from pathlib import Path
 
+from scripts.capstone_metadata import EvidenceRevision, object_mapping
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 from scripts.capstone_role_routes import (
     QUERY_FIELDS,
@@ -112,6 +114,111 @@ async def resolve_pair(
     return "ok", resolved
 
 
+def object_options(data):
+    """Project selectable directory identifiers, never physical names or records."""
+    types = data.get("object_types")
+    if not isinstance(types, list):
+        return None
+    options = []
+    seen = set()
+    for item in types:
+        if not isinstance(item, dict) or type(item.get("queryable")) is not bool:
+            return None
+        kind = item.get("object_type")
+        if (
+            not isinstance(kind, str)
+            or not re.fullmatch(r"\w[\w.-]{0,127}", kind)
+            or kind in seen
+        ):
+            return None
+        seen.add(kind)
+        if not item["queryable"]:
+            continue
+        label = item.get("label")
+        if (
+            not isinstance(label, str)
+            or not label.strip()
+            or not label.isprintable()
+            or len(label) > 128
+        ):
+            return None
+        if object_mapping(data, kind, None)[0] != "ok":
+            return None
+        edges = item.get("direct_relations")
+        if not isinstance(edges, list):
+            return None
+        relations = {}
+        for edge in edges:
+            if not isinstance(edge, dict):
+                return None
+            name = edge.get("relation")
+            status = edge.get("schema_status")
+            if (
+                not isinstance(name, str)
+                or not re.fullmatch(r"\w[\w.-]{0,127}", name)
+                or name in relations
+                or status
+                not in (
+                    "schema_ready",
+                    "relation_field_missing",
+                    "targets_incomplete",
+                    "targets_unavailable",
+                )
+            ):
+                return None
+            if status == "schema_ready" and object_mapping(data, kind, name)[0] != "ok":
+                return None
+            relations[name] = status
+        options.append(dict(object_type=kind, label=label, relations=relations))
+    return options
+
+
+async def directory_options(client, catalog, pair, baseline, expected, driver):
+    route, source, service, guards = pair[0]
+    reply = await client.call(route[1], dict(guards), catalog)
+    packet = reply["structuredContent"]
+    if reply.get("isError") or packet.get("status") != "ok":
+        return "directory_metadata_failed", None
+    origin = packet["provenance"]
+    if any(
+        origin.get(key) != value
+        for key, value in dict(
+            source_instance=source,
+            service_instance=service,
+            data_environment=expected,
+            driver=driver,
+        ).items()
+    ):
+        return "target_identity_changed", None
+    data = packet["data"]
+    binding = dict(
+        baseline_sha256=fingerprint(baseline),
+        source_sha256=fingerprint(source),
+        directory_service_sha256=fingerprint(service),
+        service_sha256=fingerprint(pair[1][2]),
+        data_environment=expected,
+        driver=driver,
+        source_revision_bound=driver == "sqlite",
+    )
+    if driver == "sqlite":
+        try:
+            EvidenceRevision().observe(data)
+        except ValueError:
+            return "source_revision_invalid", None
+        binding["revision_sha256"] = fingerprint(data["source_revision"])
+    options = object_options(data)
+    if options is None:
+        return "invalid_object_mapping", None
+    if mismatch := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
+        return mismatch, None
+    return "ok", dict(
+        object_types=options,
+        evidence_binding=binding,
+        query_schema_checked=False,
+        relationship_verified=False,
+    )
+
+
 async def check(
     client,
     baseline,
@@ -120,7 +227,12 @@ async def check(
     *,
     require_source_revision=False,
     expected_driver=None,
+    list_objects=False,
 ):
+    if list_objects:
+        if expected_driver not in ("sqlite", "dameng"):
+            raise ValueError("Listing objects requires an explicit driver")
+        require_source_revision = require_source_revision or expected_driver == "sqlite"
     catalog = await client.prepare()
     reason, pair = await resolve_pair(
         client,
@@ -131,7 +243,7 @@ async def check(
         require_source_revision=require_source_revision,
         expected_driver=expected_driver,
     )
-    return dict(
+    report = dict(
         scope="declared_service_pair_only",
         pair_found=bool(pair),
         source_revision_required=require_source_revision,
@@ -141,6 +253,16 @@ async def check(
         independent_evidence_verified=False,
         production_verified=False,
     )
+
+    if list_objects and pair:
+        status, options = await directory_options(
+            client, catalog, pair, baseline, expected, expected_driver
+        )
+        if options is None:
+            report["stop_reason"] = status
+        else:
+            report.update(scope="authorized_directory_metadata_only", **options)
+    return report
 
 
 if __name__ == "__main__":
@@ -157,7 +279,14 @@ if __name__ == "__main__":
         action="store_true",
         help="Require both services to declare compatible revision guards before reading records",
     )
+    parser.add_argument(
+        "--list-objects",
+        action="store_true",
+        help="List directory type identifiers, labels and relation schema status without reading records",
+    )
     args = parser.parse_args()
+    if args.list_objects and not args.expect_driver:
+        parser.error("--list-objects requires --expect-driver")
     try:
         result = asyncio.run(
             check(
@@ -167,12 +296,13 @@ if __name__ == "__main__":
                 args.source_sha256,
                 require_source_revision=args.require_source_revision,
                 expected_driver=args.expect_driver,
+                list_objects=args.list_objects,
             )
         )
     except Exception:
         raise SystemExit(
             "Pair check failed. Discard partial evidence and rediscover."
         ) from None
-    print(json.dumps(result, indent=2))
-    if not result["pair_found"]:
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    if result["stop_reason"]:
         raise SystemExit(2)

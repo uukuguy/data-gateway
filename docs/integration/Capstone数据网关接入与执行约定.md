@@ -127,7 +127,15 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 #### 按对象类型核对关系字段
 
-从当前目录服务的 `object-types/1` 响应选择 `object_type`，可选同一类型的 `direct_relations[].relation`。使用现场返回的精确标识，不推断物理表名。下例在已核准的双服务回执上检查一条关系。
+未知对象类型和关系名时，先从已核准的双服务回执列出当前可选项。此步骤需要明确指定驱动。SQLite 会同时要求两端声明支持来源版本核验。
+
+```sh
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz pair --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --list-objects
+```
+
+普通 `pair` 只读服务说明。加上 `--list-objects` 后，工具还会调用目录服务的 `object-types/1` 并复核授权视图。先检查退出码和 `stop_reason`，配对成功后目录读取仍可能失败。成功时 `object_types` 仅列出目录可查的类型标识、显示名称和关系状态，不含表名、字段名或对象记录。空列表不代表现场没有业务对象。
+
+根据任务核对 `label`，用同一项的 `object_type` 设置 `OBJECT_TYPE`，按需从 `relations` 选择状态为 `schema_ready` 的关系名设置 `RELATION`。目录声明尚未核对查询侧授权，`query_schema_checked` 和 `relationship_verified` 均为 `false`。下例通过查询服务继续核对结构。对照两次回执中的 `evidence_binding`，若来源、服务或可比版本指纹变化，丢弃旧清单并重新发现。
 
 ```sh
 "$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --object-type "$OBJECT_TYPE" --relation "$RELATION"
