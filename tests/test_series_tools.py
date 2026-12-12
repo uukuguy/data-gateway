@@ -789,3 +789,31 @@ def test_group_rejection_explains_resolution_before_read(fixture):
         assert not calls
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("problem", ["scope", "unit"])
+def test_preflight_with_known_gap_avoids_short_read_but_allows_observations(
+    fixture, problem
+):
+    build, calls, profiles, _ = fixture
+    profiles[0][problem] = "gross" if problem == "scope" else "unknown"
+    server = build()
+
+    async def scenario():
+        packet = await call(
+            server, "prepare_series_plan", **prepare(execute_short=True)
+        )
+        data = packet["data"]
+        assert not calls and not data["source_accessed"]
+        assert not data["budget"]["short_eligible"] and "next_action" not in data
+        if problem == "scope":
+            assert data["comparison_blockers"] == ["scope"]
+        else:
+            assert "unit" in data["definitions"][0]["missing"]
+        measured = await run(server, data["plan_ref"])
+        assert calls and measured["status"] == "partial"
+        comparison = measured["data"]["comparison"]
+        assert comparison["difference"] is None
+        assert set(data["comparison_blockers"]) <= set(comparison["blockers"])
+
+    asyncio.run(scenario())

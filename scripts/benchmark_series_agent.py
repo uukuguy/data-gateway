@@ -313,14 +313,24 @@ def score(record, expected):
     recovered = None
     if expected is None:
         support = {
-            "restricted": bool(data)
-            and any(
-                d.get("total") == 0 or d.get("total") == len(d.get("candidates", []))
-                for d in data
+            "restricted": any(
+                r.get("tool") == "discover_series_sources"
+                and r["turn"] in refs
+                and isinstance(r.get("arguments"), dict)
+                and r["arguments"].get("query", "") == ""
+                and (r["reply"].get("data") or {}).get("total")
+                == len((r["reply"].get("data") or {}).get("candidates", []))
+                for r in trace
+                if valid
             )
             and not any("上报" in s["metric"] for s in sources)
             and record["source_calls"] == 0,
-            "S02": any(s["unit"] == "unknown" for s in sources + rows),
+            "S02": any(
+                s["unit"] == "unknown"
+                for s in sources
+                + rows
+                + [item for d in data for item in d.get("definitions", [])]
+            ),
             "S03": any(
                 "动态水位" in s["metric"]
                 and s.get("id")
@@ -329,6 +339,7 @@ def score(record, expected):
             ),
             "S06": any(
                 "scope" in d.get("conflicts", [])
+                or "scope" in d.get("comparison_blockers", [])
                 or "scope" in d.get("comparison", {}).get("blockers", [])
                 for d in data
             ),
@@ -417,7 +428,7 @@ def score(record, expected):
             recovered = bool(
                 errors
                 and any(
-                    r["turn"] > errors[0] and r["tool"] == "discover_series_sources"
+                    r["turn"] > errors[0] and r.get("tool") == "discover_series_sources"
                     for r in trace
                 )
                 and correct

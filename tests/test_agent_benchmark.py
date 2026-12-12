@@ -168,6 +168,7 @@ def test_denied_source_is_hidden_in_real_model_transport(tmp_path, monkeypatch):
                 data = reply.structuredContent["data"]
                 assert [p["id"] for p in data["candidates"]] == [profiles[0]["id"]]
                 assert profiles[1]["id"] not in str(data)
+                assert data["next_tool"] is None and "可见范围缺口" in data["guidance"]
                 assert not calls
 
     asyncio.run(scenario())
@@ -245,3 +246,15 @@ def test_rotated_catalog_uses_a_second_real_session(tmp_path, monkeypatch):
     asyncio.run(series.main(SimpleNamespace(output=path, seed=1, cases=["recovery"])))
     receipt = json.loads((path / "recovery" / "receipt.json").read_text())
     assert receipt["score"]["recovered"] and receipt["source_calls"] == 2
+
+
+@pytest.mark.parametrize("case", ["S06", "ambiguous", "S02"])
+def test_known_ambiguity_does_not_recommend_read(case, tmp_path, monkeypatch):
+    build, calls, profiles, _, _ = series.setup(tmp_path, monkeypatch, case, 9)
+    server = build()
+    packet = asyncio.run(
+        call(server, "discover_series_sources", query=profiles[0]["metric"])
+    )
+    assert packet["data"]["next_tool"] is None
+    assert "停止" in packet["data"]["guidance"]
+    assert not calls

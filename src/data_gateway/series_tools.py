@@ -29,6 +29,7 @@ from .series_analysis import (
     Series,
     cacheable_samples,
     calculate,
+    comparison_blockers,
     plan_windows,
 )
 from .series_store import SeriesStore
@@ -267,10 +268,26 @@ class Analysis:
             data["guidance"] = (
                 "当前关键词未命中，不能推断无数据。请用短词或空查询重新发现，空格分隔的词须全部匹配。"
             )
+        elif all(m["missing"] for m in matches):
+            data["next_tool"] = None
+            data["guidance"] = (
+                "当前候选均有声明或窗口缺口，先核实 missing。若缺口阻止所求结果，请停止，不要为确认已知缺口而取数。"
+            )
+        elif "scope" in conflicts and len({m["metric"] for m in matches}) == 1:
+            data["next_tool"] = None
+            data["guidance"] = (
+                "同名指标的统计口径不同。若需要唯一结果或同口径差额，请停止并说明须澄清的口径，无需取数。"
+            )
         elif conflicts:
             data["guidance"] = (
                 "候选存在口径差异，先核对冲突字段。不得自行选择同名对象或计算不可比差额。"
             )
+        if not words and matches:
+            data["guidance"] = data.get("guidance", "") + (
+                "空查询仅列出可见目录，不代表匹配请求。请先核对指标、对象与口径。"
+                "若已看完目录仍无目标，请停止并说明可见范围缺口，禁止读取其他指标代替。"
+            )
+            data["next_tool"] = None
         if data["next_offset"] is not None or (words and not matches and visible):
             # A bounded explicit catalog browse can recover an over-constrained search.
             # Keep it separate from matches and never select a source automatically.
@@ -359,16 +376,25 @@ class Analysis:
             "cache_mode": mode,
             "formula": FORMULA,
         }
+        blockers = comparison_blockers([self.index[key] for key in ids], operation)
+        blocked = bool(blockers or any(d["missing"] for d in definitions))
         owner = _owner(self.instance)
         ref = self.store.create(owner, plan)
+        info = _summary(self.store.load(ref, owner))
+        if blocked:
+            info.pop("next_action", None)
+            info["comparison_blockers"] = blockers
+            info["guidance"] = (
+                "声明缺项或口径冲突，不能确认完整结果或差额。请停止并说明缺口。仅在确需分别查看原始观测时显式推进计划。"
+            )
         return {
-            **_summary(self.store.load(ref, owner)),
+            **info,
             "definitions": definitions,
             "budget": {
                 "expected_points": expected,
                 "planned_reads": len(shards),
                 "max_retained_bytes": 16 << 20,
-                "short_eligible": len(shards) <= 8 and expected <= 4096,
+                "short_eligible": not blocked and len(shards) <= 8 and expected <= 4096,
                 "max_shards_per_advance": 32,
                 "max_seconds_per_advance": self.runtime().max_seconds,
             },
@@ -756,7 +782,7 @@ def register_series_tools(
         expected_catalog_revision: str | None = None,
         execute_short: bool = False,
     ) -> Result:
-        """从 discover_series_sources 选一或两个不同定义。时间带时区且左闭右开。summary 比较均值，peak 比较峰值并返回首次峰值时间，energy 仅按已核准区间均值或区间电量折算 MWh。不同时间窗分别建计划。group_seconds 从窗口起点连续分组，必须对齐全部来源的采样间隔，省略时按整个窗口统计。每条时序同时返回 min、max、mean 和分组。默认只预检。显式 execute_short 仅在不超过 8 片、4096 点时直接执行，否则返回计划。新窗口或重取请重新准备。"""
+        """从 discover_series_sources 选一或两个不同定义。时间带时区且左闭右开。summary 比较均值，peak 比较峰值并返回首次峰值时间，energy 仅按已核准区间均值或区间电量折算 MWh。不同时间窗分别建计划。group_seconds 从窗口起点连续分组，必须对齐全部来源的采样间隔，省略时按整个窗口统计。每条时序同时返回 min、max、mean 和分组。默认只预检。显式 execute_short 仅在声明齐全、可比且不超过 8 片、4096 点时直接执行，否则返回计划。新窗口或重取请重新准备。"""
         try:
             if (
                 expected_catalog_revision is not None

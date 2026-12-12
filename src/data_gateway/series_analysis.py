@@ -300,6 +300,28 @@ def _delta(a, b):
     }
 
 
+def comparison_blockers(series, operation):
+    """Static comparison rules shared by preflight and calculation."""
+    if len(series) != 2:
+        return []
+    a, b = series
+    keys = ["canonical_id", "scope", "direction"]
+    if operation in {"summary", "peak"}:
+        keys.extend(["unit", "sampling", "seconds", "metric"])
+    conflicts = [key for key in keys if getattr(a, key) != getattr(b, key)]
+    if (a.provider, a.tool, a.arguments, a.filters, a.value_field) == (
+        b.provider,
+        b.tool,
+        b.arguments,
+        b.filters,
+        b.value_field,
+    ):
+        conflicts.append("same_input")
+    if (a.quantity or a.metric) != (b.quantity or b.metric):
+        conflicts.append("quantity")
+    return conflicts
+
+
 def calculate(series, start, end, operation, group_seconds, inputs, *, formula=FORMULA):
     if formula not in REPLAY_FORMULAS:
         raise ValueError("analysis_formula_unsupported")
@@ -327,21 +349,7 @@ def calculate(series, start, end, operation, group_seconds, inputs, *, formula=F
             "total_unit": "MWh" if operation == "energy" else None,
         }
         if len(rows) == 2:
-            a, b = series
-            keys = ["canonical_id", "scope", "direction"]
-            if operation in {"summary", "peak"}:
-                keys.extend(["unit", "sampling", "seconds", "metric"])
-            conflicts = [key for key in keys if getattr(a, key) != getattr(b, key)]
-            if (a.provider, a.tool, a.arguments, a.filters, a.value_field) == (
-                b.provider,
-                b.tool,
-                b.arguments,
-                b.filters,
-                b.value_field,
-            ):
-                conflicts.append("same_input")
-            if (a.quantity or a.metric) != (b.quantity or b.metric):
-                conflicts.append("quantity")
+            conflicts = comparison_blockers(series, operation)
             if any(r["quality"]["status"] != "verified" for r in rows):
                 conflicts.append("unverified_input")
             field = {"summary": "mean", "peak": "max", "energy": "covered_total"}[
