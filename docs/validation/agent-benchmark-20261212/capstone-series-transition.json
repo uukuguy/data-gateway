@@ -1,0 +1,195 @@
+{
+  "scope": "synthetic_loopback",
+  "model_called": false,
+  "case": "transition",
+  "steps": [
+    {
+      "phase": "initial",
+      "tool": "discover_series_sources",
+      "action": null,
+      "outcome": "ok",
+      "reads": 0
+    },
+    {
+      "phase": "initial",
+      "tool": "prepare_monthly_comparison",
+      "action": null,
+      "outcome": "ok",
+      "reads": 0
+    },
+    {
+      "phase": "initial",
+      "tool": "run_series_plan",
+      "action": null,
+      "outcome": "ok",
+      "reads": 1
+    },
+    {
+      "phase": "initial",
+      "tool": "read_series_evidence",
+      "action": null,
+      "outcome": "ok",
+      "reads": 1
+    },
+    {
+      "phase": "revised",
+      "tool": "discover_series_sources",
+      "action": null,
+      "outcome": "analysis_catalog_changed",
+      "reads": 1
+    },
+    {
+      "phase": "revised",
+      "tool": "prepare_monthly_comparison",
+      "action": null,
+      "outcome": "analysis_catalog_changed",
+      "reads": 1
+    },
+    {
+      "phase": "revised",
+      "tool": "run_series_plan",
+      "action": "status",
+      "outcome": "analysis_binding_changed",
+      "reads": 1
+    },
+    {
+      "phase": "revised",
+      "tool": "run_series_plan",
+      "action": "advance",
+      "outcome": "analysis_binding_changed",
+      "reads": 1
+    },
+    {
+      "phase": "revised",
+      "tool": "run_series_plan",
+      "action": "retry",
+      "outcome": "analysis_binding_changed",
+      "reads": 1
+    },
+    {
+      "phase": "revised",
+      "tool": "run_series_plan",
+      "action": "replay",
+      "outcome": "analysis_binding_changed",
+      "reads": 1
+    },
+    {
+      "phase": "revised",
+      "tool": "read_series_evidence",
+      "action": null,
+      "outcome": "analysis_binding_changed",
+      "reads": 1
+    },
+    {
+      "phase": "revised",
+      "tool": "discover_series_sources",
+      "action": null,
+      "outcome": "ok",
+      "reads": 1
+    },
+    {
+      "phase": "revised",
+      "tool": "prepare_monthly_comparison",
+      "action": null,
+      "outcome": "ok",
+      "reads": 1
+    },
+    {
+      "phase": "revised",
+      "tool": "run_series_plan",
+      "action": null,
+      "outcome": "ok",
+      "reads": 16
+    },
+    {
+      "phase": "revised",
+      "tool": "read_series_evidence",
+      "action": null,
+      "outcome": "ok",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "read_series_evidence",
+      "action": null,
+      "outcome": "gateway_publication_changed",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "run_series_plan",
+      "action": "status",
+      "outcome": "analysis_reference_unavailable",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "run_series_plan",
+      "action": "advance",
+      "outcome": "analysis_reference_unavailable",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "run_series_plan",
+      "action": "retry",
+      "outcome": "analysis_reference_unavailable",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "run_series_plan",
+      "action": "replay",
+      "outcome": "analysis_reference_unavailable",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "read_series_evidence",
+      "action": null,
+      "outcome": "analysis_reference_unavailable",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "prepare_monthly_comparison",
+      "action": null,
+      "outcome": "analysis_catalog_changed",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "discover_series_sources",
+      "action": null,
+      "outcome": "ok",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "prepare_monthly_comparison",
+      "action": null,
+      "outcome": "analysis_source_unavailable",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "prepare_monthly_comparison",
+      "action": null,
+      "outcome": "ok",
+      "reads": 16
+    },
+    {
+      "phase": "restricted",
+      "tool": "run_series_plan",
+      "action": null,
+      "outcome": "ok",
+      "reads": 26
+    }
+  ],
+  "source_reads": 26,
+  "old_first_MW": 107,
+  "revised_first_MW": 108,
+  "revised_difference_MWh": "713",
+  "restricted_power_reads": 10,
+  "adapter_sha256": "c1616879a4b31594ffe9e4dd82f388b6aceecbe3acd7b45f01e5c16fa64145bd"
+}

@@ -199,3 +199,17 @@ for scenario in missing missing-report interrupted; do
   .venv/bin/python -m scripts.check_capstone_months --case "$scenario" || break
 done
 ```
+
+### Capstone 目录换版和同凭据缩权
+
+运行 `.venv/bin/python -m scripts.check_capstone_months --case transition`。本次使用 Capstone `991be1d5` 的真实 HTTP 适配器。网关重启前后共用网关状态目录和同一读取凭据。[逐步回执](agent-benchmark-20261212/capstone-series-transition.json)记录阶段、动作、返回原因和累计源读取次数。来源为合成数据，驱动为固定脚本，未调用模型或现场服务。
+
+| 阶段 | 验证与结果 | 累计源读取 |
+|---|---|---|
+| 初始 | 双月计划只读第一片，首点为 107 MW | 1 |
+| 保留标识，修改功率定义版本及数值后重启 | 旧修订翻页和预检返回 `analysis_catalog_changed`。旧计划的状态、推进、重试、复算、证据均返回 `analysis_binding_changed` | 1 |
+| 重新发现并预检 | 新计划重读第一片，首点为 108 MW，输入摘要变化。15 片互不重复，目标月折算减上报为 713 MWh | 16 |
+| 运行中收窄同一凭据的权限 | Capstone 用旧目录查证时返回 `gateway_publication_changed`。刷新后旧计划和证据返回 `analysis_reference_unavailable`。授权目录仅见功率，携带原上报标识的新预检被拒绝 | 16 |
+| 显式选择仅功率的独立任务 | 单独预检并读取 10 个不同的功率分片，目标月折算 102672 MWh，不包含上报量。该结果不能回答原对账问题 | 26 |
+
+另用 `test_same_reader_loses_paused_plan_when_provider_scope_changes` 验证暂停中的计划。缩权后的读取者不能取消原计划，也不能复用原权限的缓存。恢复授权后原计划仍保留 14 个未读分片。

@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
 from hashlib import sha256
@@ -350,30 +351,9 @@ async def verify(client, limited, reads, case="complete"):
     )
 
 
-async def run(capstone_root, case="complete"):
-    source = (capstone_root / "packages/capstone-agent/src").resolve()
-    sys.path.insert(0, str(source))
-    from capstone_agent import data_gateway_mcp
-
-    adapter = Path(data_gateway_mcp.__file__).resolve()
-    assert adapter.is_relative_to(source)
-    with (
-        TemporaryDirectory() as folder,
-        pytest.MonkeyPatch.context() as patch,
-        socket.socket() as sock,
-    ):
-        root = Path(folder)
-        patch.delenv("DATA_GATEWAY_ACCESS_FILE", raising=False)
-        build, reads, _, _, _ = setup(root, patch, "july", 17)
-        if case != "complete":
-            inject_fault(patch, case)
-        token = token_hex(24)
-        limited_token = token_hex(24)
-        app = BearerMiddleware(
-            build().streamable_http_app(),
-            token,
-            grants={limited_token: {"providers": ["grid"]}},
-        )
+@asynccontextmanager
+async def serve(root, app, data_gateway_mcp):
+    with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         sock.listen()
 
@@ -402,17 +382,48 @@ async def run(capstone_root, case="complete"):
                         await task
                         raise RuntimeError("Gateway failed to start")
                     await asyncio.sleep(0.01)
-            report = await verify(
-                client("connection.json", token),
-                client("limited.json", limited_token),
-                reads,
-                case,
-            )
-            report["adapter_sha256"] = sha256(adapter.read_bytes()).hexdigest()
-            return report
+            yield client
         finally:
             server.should_exit = True
             await task
+
+
+async def run(capstone_root, case="complete"):
+    source = (capstone_root / "packages/capstone-agent/src").resolve()
+    sys.path.insert(0, str(source))
+    from capstone_agent import data_gateway_mcp
+
+    adapter = Path(data_gateway_mcp.__file__).resolve()
+    assert adapter.is_relative_to(source)
+    with TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
+        root = Path(folder)
+        patch.delenv("DATA_GATEWAY_ACCESS_FILE", raising=False)
+        build, reads, profiles, _, _ = setup(root, patch, "july", 17)
+        if case == "transition":
+            from scripts.capstone_series_transition import verify_transition
+
+            report = await verify_transition(
+                root, patch, build, reads, profiles, data_gateway_mcp, serve
+            )
+        else:
+            if case != "complete":
+                inject_fault(patch, case)
+            token = token_hex(24)
+            limited_token = token_hex(24)
+            app = BearerMiddleware(
+                build().streamable_http_app(),
+                token,
+                grants={limited_token: {"providers": ["grid"]}},
+            )
+            async with serve(root, app, data_gateway_mcp) as client:
+                report = await verify(
+                    client("connection.json", token),
+                    client("limited.json", limited_token),
+                    reads,
+                    case,
+                )
+        report["adapter_sha256"] = sha256(adapter.read_bytes()).hexdigest()
+        return report
 
 
 if __name__ == "__main__":
@@ -420,7 +431,7 @@ if __name__ == "__main__":
     parser.add_argument("--capstone-root", type=Path, default=Path("../capstone"))
     parser.add_argument(
         "--case",
-        choices=["complete", "missing", "missing-report", "interrupted"],
+        choices=["complete", "missing", "missing-report", "interrupted", "transition"],
         default="complete",
     )
     args = parser.parse_args()

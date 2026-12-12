@@ -267,3 +267,41 @@ def test_capstone_retained_evidence_audit(tmp_path, monkeypatch):
         assert len(reads) == 15
 
     asyncio.run(scenario())
+
+
+def test_same_reader_loses_paused_plan_when_provider_scope_changes(tmp_path, monkeypatch):
+    from data_gateway.provider_access import ProviderGrant, access_scope
+
+    build, reads, _, args = make_months(tmp_path, monkeypatch)
+    server = build()
+    full = ProviderGrant(frozenset({"grid", "audit"}))
+    restricted = ProviderGrant(frozenset({"grid"}))
+
+    async def scenario():
+        with access_scope(full, principal="reader"):
+            plan = await call(server, "prepare_monthly_comparison", **args)
+            ref = plan["data"]["plan_ref"]
+            part = await run(server, ref, max_shards=1)
+            assert part["data"]["remaining_shards"] == 14
+            assert len(reads) == 1
+        with access_scope(restricted, principal="reader"):
+            for action in ("status", "advance", "background", "retry", "replay", "cancel"):
+                denied = await run(server, ref, action)
+                assert denied["status"] == "error"
+                assert denied["gaps"][0]["reason"] == "analysis_reference_unavailable"
+            evidence = await call(server, "read_series_evidence", plan_ref=ref, shard=0)
+            assert evidence["gaps"][0]["reason"] == "analysis_reference_unavailable"
+            assert len(reads) == 1
+            # An approved power-only plan must not reuse the broader grant's cached input.
+            narrow = await call(
+                server, "prepare_monthly_comparison", **{**args, "reported_series_id": None}
+            )
+            await run(server, narrow["data"]["plan_ref"], max_shards=1)
+            assert len(reads) == 2 and reads[0] == reads[1]
+        with access_scope(full, principal="reader"):
+            original = await run(server, ref, "status")
+            assert original["data"]["task"]["state"] == "paused"
+            assert original["data"]["remaining_shards"] == 14
+            assert len(reads) == 2
+
+    asyncio.run(scenario())
