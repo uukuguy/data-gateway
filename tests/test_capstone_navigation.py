@@ -65,8 +65,18 @@ def test_incomplete_or_ambiguous_route_stops_before_contract_calls(case):
     client.exact_contracts.assert_not_called()
 
 
-@pytest.mark.parametrize("available", [True, False])
-def test_each_business_step_reuses_only_verified_constraints(monkeypatch, available):
+@pytest.mark.parametrize(
+    "available, failure",
+    [
+        (True, None),
+        (False, None),
+        (True, "source_revision_mismatch"),
+        (True, "source_revision_unavailable"),
+    ],
+)
+def test_each_business_step_reuses_only_verified_constraints(
+    monkeypatch, available, failure
+):
     from scripts import check_capstone_navigation as navigation
     from scripts.check_capstone_catalog import fingerprint
 
@@ -115,15 +125,44 @@ def test_each_business_step_reuses_only_verified_constraints(monkeypatch, availa
             ]
         ),
     )
+    if failure:
+        client.call.side_effect = [
+            dict(
+                structuredContent=dict(status="ok", provenance=origin, data=description)
+            ),
+            dict(
+                structuredContent=dict(
+                    status="ok",
+                    provenance=origin,
+                    data=dict(rows[1], source_revision="first"),
+                )
+            ),
+            dict(
+                structuredContent=dict(
+                    status="error",
+                    provenance=origin,
+                    data={},
+                    error=dict(reason=failure),
+                )
+            ),
+        ]
     result = asyncio.run(navigation.count_keys(client, "synthetic"))
     calls = client.call.await_args_list
     assert calls[0].args[1] == {}
+    if failure:
+        assert result == (failure, None)
+        assert len(calls) == 3
+        assert calls[-1].args[1]["expected_source_revision"] == "first"
+        return
     if not available:
         assert result == ("read_constraints_unavailable", None)
         assert len(calls) == 1
         return
     assert result == ("ok", 3)
     assert [call.args[0] for call in calls] == route
+    assert "expected_source_revision" not in calls[1].args[1]
+    for call in calls[2:]:
+        assert call.args[1]["expected_source_revision"] == "same"
     for call in calls[1:]:
         assert constraints.items() <= call.args[1].items()
 
@@ -163,6 +202,7 @@ def test_chain_length_cannot_substitute_for_declared_role(role):
         ("optional", "ok"),
         ("required", "unsupported_contract"),
         ("entry_arg", "unsupported_contract"),
+        ("no_revision", "unsupported_contract"),
         ("unsafe", "unsafe_tool"),
     ],
 )
@@ -180,6 +220,7 @@ def test_roles_do_not_replace_contract_and_effect_checks(change, expected):
                     "expected_data_environment",
                     "expected_source_sha256",
                     "expected_service_sha256",
+                    "expected_source_revision",
                 ]
             )
         contracts[key] = dict(
@@ -190,6 +231,10 @@ def test_roles_do_not_replace_contract_and_effect_checks(change, expected):
     schema["properties"]["additional_option"] = {}
     if change == "required":
         schema["required"] = ["additional_option"]
+    if change == "no_revision":
+        del contracts["key-source-2"]["inputSchema"]["properties"][
+            "expected_source_revision"
+        ]
     if change == "entry_arg":
         contracts["key-source-0"]["inputSchema"]["properties"]["limit"] = {}
     if change == "unsafe":

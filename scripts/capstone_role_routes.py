@@ -2,7 +2,6 @@
 
 from scripts.check_capstone_sources import description_keys
 
-
 QUERY_ROLES = (
     "table-search/1",
     "table-description/1",
@@ -62,7 +61,11 @@ async def query_route(client, catalog, provider_id=None):
     route = path_from_catalog(catalog, provider_id)
     if not route:
         return "no_unique_authorized_path", None
-    return await validate_route(client, catalog, route, QUERY_FIELDS)
+    guarded = (
+        QUERY_FIELDS[0],
+        *(fields | {"expected_source_revision"} for fields in QUERY_FIELDS[1:]),
+    )
+    return await validate_route(client, catalog, route, guarded)
 
 
 QUERY_FIELDS = ({"limit"}, {"table"}, {"request"}, {"request", "expected_query_ref"})

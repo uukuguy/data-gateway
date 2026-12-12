@@ -73,3 +73,28 @@ class CatalogRevisionTests(unittest.TestCase):
             ):
                 self.assertEqual(packet["status"], "ok")
                 self.assertNotIn("source_revision", packet["data"])
+
+    def test_next_page_requires_same_revision_before_search(self):
+        first = self.service.search_data_catalog(limit=1)["data"]
+        guard = dict(expected_source_revision=first["source_revision"])
+        current = self.service.search_data_catalog(limit=1, offset=1, **guard)
+        self.assertEqual(current["status"], "ok", current)
+        self.update()
+        with patch.object(self.service.semantic, "search") as search:
+            stale = self.service.search_data_catalog(limit=1, offset=1, **guard)
+            search.assert_not_called()
+        self.assertEqual(stale["data"], {})
+        self.assertEqual(stale["error"]["reason"], "source_revision_mismatch")
+        self.assertEqual(stale["error"]["scope"]["next_action"], "restart_evidence")
+
+    def test_unsupported_revision_cannot_silently_downgrade(self):
+        driver = self.service.backend.driver
+        with (
+            patch.object(driver, "name", "dameng"),
+            patch.object(driver, "cache_identity") as identity,
+        ):
+            packet = self.service.search_data_catalog(
+                expected_source_revision="previous"
+            )
+            identity.assert_not_called()
+        self.assertEqual(packet["error"]["reason"], "source_revision_unavailable")

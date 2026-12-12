@@ -26,6 +26,8 @@ make run CONFIG=/etc/epri/catalog.json HOST=0.0.0.0
 
 ## SQLite 来源版本
 
+同一来源的连续读取可在首次成功后，把 `data.source_revision` 作为后续请求的顶层 `expected_source_revision`。仅在工具契约声明时传入。版本变化返回 `source_revision_mismatch`，应放弃本轮结果并从首次读取重新开始。达梦暂不提供可比的数据版本，带约束时返回 `source_revision_unavailable`，不得自动去掉约束重试。文件版本不能保证事务快照，也不能替代身份校验或查询预检。
+
 读取 SQLite 的目录工具在成功响应的 `data.source_revision` 中给出 `sqlite-v1:` 前缀的摘要。服务说明、静态区域发现和解析不提供此字段。读取期间发现文件属性变化时会丢弃结果，返回 `source_changed` 或区域专用的 `region_source_changed`。
 
 仅对同机、同一来源标识和同一组实际 SQLite 文件，可与独立结构化查询服务的相同字段比较。摘要考虑元数据文件、数据文件及非空 WAL 的文件标识、大小与修改时间。变化时重新取整组证据。检查点可能导致重新取数，文件属性相同的内容变化也可能无法识别。该标记不能证明事务一致性，也不替代区域分页的 `expected_scope_ref`。达梦不提供此文件版本。

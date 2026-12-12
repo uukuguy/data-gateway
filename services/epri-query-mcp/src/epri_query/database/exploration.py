@@ -38,8 +38,8 @@ class Exploration:
         if self.backend.driver.cache_identity() != revision:
             raise SourceError('source_changed', 'Source changed; prepare again', executed=executed)
 
-    def _compile(self, request):
-        revision = self.backend.driver.cache_identity()
+    def _compile(self, request, expected_revision=None):
+        revision = self.backend.read_identity(expected_revision)
         allowed = {'table', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
         if not isinstance(request, dict):
             raise ArgumentRejection('request must be an object. 本调用未执行。', path='/request', value=request)
@@ -311,8 +311,8 @@ class Exploration:
     def _cached_aggregate(self, request, plan):
         return None
 
-    def prepare(self, request):
-        plan = self._compile(request)[2]
+    def prepare(self, request, expected_revision=None):
+        plan = self._compile(request, expected_revision)[2]
         cached = self._cached_aggregate(request, plan)
         if cached is not None:
             info = cached['aggregate_cache']
@@ -320,8 +320,8 @@ class Exploration:
             plan['query_executed'] = False
         return plan
 
-    def query(self, request, expected_query_ref=None):
-        sql, parameters, plan, revision = self._compile(request)
+    def query(self, request, expected_query_ref=None, expected_revision=None):
+        sql, parameters, plan, revision = self._compile(request, expected_revision)
         if expected_query_ref is not None and expected_query_ref != plan['query_ref']:
             raise ArgumentRejection('Query or source changed; prepare again',
                                     path='/expected_query_ref', next_action='prepare_again')

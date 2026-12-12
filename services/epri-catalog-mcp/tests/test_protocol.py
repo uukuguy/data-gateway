@@ -37,6 +37,9 @@ class ProtocolTests(unittest.TestCase):
                     else:
                         self.assertRegex(role, r'^[a-z-]+/1$')
                     props = tool.inputSchema['properties']
+                    reads_source = tool.name not in {'describe_service', 'discover_region_scopes', 'resolve_region_scope'}
+                    self.assertEqual('expected_source_revision' in props, reads_source)
+                    self.assertNotIn('expected_source_revision', tool.inputSchema.get('required', []))
                     for field in ('expected_source_sha256', 'expected_service_sha256'):
                         self.assertEqual(field in props, tool.name != 'describe_service')
                         self.assertNotIn(field, tool.inputSchema.get('required', []))

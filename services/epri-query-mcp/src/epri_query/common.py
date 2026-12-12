@@ -18,6 +18,10 @@ ExpectedEnvironment = Annotated[KnownEnvironment | None, Field(
 )]
 
 
+ExpectedRevision = Annotated[str | None, Field(
+    description='Copy data.source_revision from the first read of the same source to guard later calls. '
+                'Restart evidence collection on mismatch. An unverifiable revision stops the call.'
+)]
 ExpectedSource = Annotated[str | None, Field(
     description='Require source_sha256 from the reviewed source receipt before access. SHA-256 of the ASCII-escaped JSON string for source_instance, lowercase hex.'
 )]
@@ -77,9 +81,12 @@ def operation(function):
                     self.backend._descriptions.clear()
                     self.metadata_read_at = time.monotonic()
                 driver = self.backend.driver
-                track = driver.name == 'sqlite' and function.__name__ in {'search_data_catalog', 'describe_data_table'}
-                if track:
-                    identity = driver.cache_identity()
+                directory_read = function.__name__ in {'search_data_catalog', 'describe_data_table'}
+                track = directory_read and driver.name == 'sqlite'
+                if directory_read:
+                    expected_revision = kwargs.pop('expected_source_revision', None)
+                    if track or expected_revision is not None:
+                        identity = self.backend.read_identity(expected_revision)
                 data = function(self, *args, **kwargs)
                 if track:
                     if driver.cache_identity() != identity:

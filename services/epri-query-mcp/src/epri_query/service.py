@@ -1,4 +1,4 @@
-from .common import BaseService, ExpectedEnvironment, ExpectedService, ExpectedSource, Result, operation
+from .common import BaseService, ExpectedEnvironment, ExpectedRevision, ExpectedService, ExpectedSource, Result, operation
 from .database.exploration import Exploration
 from .errors import SourceError
 from .query_types import QueryRequest, query_dict
@@ -14,28 +14,32 @@ class QueryService(BaseService):
 
     @operation
     def search_data_catalog(self, query: str='', limit: int=50, offset: int=0, refresh: bool=False, *, expected_data_environment: ExpectedEnvironment=None,
-            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
+            expected_source_revision: ExpectedRevision=None) -> Result:
         """List authorized physical tables; estimated counts are not current exact counts. Use full table_ref."""
         return self.backend.list_tables(query=query,limit=limit,offset=offset,refresh=refresh)
 
     @operation
     def describe_data_table(self, table: str, *, expected_data_environment: ExpectedEnvironment=None,
-            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
+            expected_source_revision: ExpectedRevision=None) -> Result:
         """Describe an authorized table's columns, primary key and connected indexes before composing a query."""
         return self.backend.describe_table(table)
 
     @operation
     def prepare_data_query(self, request: QueryRequest, *, expected_data_environment: ExpectedEnvironment=None,
-            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
+            expected_source_revision: ExpectedRevision=None) -> Result:
         """Preflight without executing the data query. request={table,columns:['t.ID'],filters:[{field:'t.ID',op:'eq',value:'id'}],joins:[{table,alias:'r',left:'t.ID',right:'r.ID',kind:'inner'|'left'}],group_by:[],aggregates:[{op:'count'|'count_distinct'|'sum'|'avg'|'min'|'max',field:'t.ID' or count '*',as:'n'}],limit:100}. Base alias t; <=2 joins/30 filters/40 outputs/1000 rows. Filters eq/ne/gt/gte/lt/lte/range (inclusive start, exclusive end) and in (nonempty list of non-null scalars, <=100 total across in filters). Aggregate columns must equal group_by. No SQL/order_by. Output limits do not bound scans. Joins may multiply rows; units and additivity need verification."""
-        return self.exploration.prepare(query_dict(request))
+        return self.exploration.prepare(query_dict(request), expected_source_revision)
 
     @operation
     def execute_data_query(self, request: QueryRequest, expected_query_ref: str | None=None, *, expected_data_environment: ExpectedEnvironment=None,
-            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None) -> Result:
+            expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
+            expected_source_revision: ExpectedRevision=None) -> Result:
         """Execute the same request as prepare_data_query; Pass expected_query_ref from preflight to reject a change in request, source, service instance or environment. Prepare again on change. Read-only, bound values, <=1000 rows/2 MB. truncated/whole_result_returned describe result completeness, not business completeness. No raw SQL or automatic cache. Timeout is terminal for this attempt: narrow indexed predicates/time window instead of retrying unchanged."""
         if self.settings.require_query_ref and not (isinstance(expected_query_ref, str) and expected_query_ref.strip()):
             raise SourceError('query_ref_required', 'Prepare this request and supply its query_ref.',
                               path='/expected_query_ref', executed=False, source_accessed=False,
                               next_action='prepare_again')
-        return self.exploration.query(query_dict(request),expected_query_ref)
+        return self.exploration.query(query_dict(request), expected_query_ref, expected_source_revision)

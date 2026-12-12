@@ -46,16 +46,23 @@ class RevisionTests(unittest.TestCase):
         self.assertEqual(before.st_mtime_ns, self.path.stat().st_mtime_ns)
         self.assertEqual(before.st_size, self.path.stat().st_size)
 
-    def test_optional_preflight_policy_is_discoverable_and_enforced_before_compilation(self):
+    def test_optional_preflight_policy_is_discoverable_and_enforced_before_compilation(
+        self,
+    ):
         config = self.service.settings.model_dump()
         strict = QueryService({**config, "require_query_ref": True})
         self.assertTrue(strict.describe_service()["data"]["require_query_ref"])
         self.assertFalse(self.service.describe_service()["data"]["require_query_ref"])
         self.assertEqual(self.service.execute_data_query(self.request)["status"], "ok")
-        with patch.object(strict.exploration, "query") as query, patch.object(
-            strict.backend.driver, "cache_identity"
-        ) as identity:
-            for kwargs in ({}, {"expected_query_ref": None}, {"expected_query_ref": "  "}):
+        with (
+            patch.object(strict.exploration, "query") as query,
+            patch.object(strict.backend.driver, "cache_identity") as identity,
+        ):
+            for kwargs in (
+                {},
+                {"expected_query_ref": None},
+                {"expected_query_ref": "  "},
+            ):
                 result = strict.execute_data_query(self.request, **kwargs)
                 self.assertEqual(result["status"], "error")
                 self.assertEqual(result["data"], {})
@@ -67,7 +74,9 @@ class RevisionTests(unittest.TestCase):
             query.assert_not_called()
             identity.assert_not_called()
         plan = strict.prepare_data_query(self.request)["data"]
-        self.assertEqual(strict.execute_data_query(self.request, plan["query_ref"])["status"], "ok")
+        self.assertEqual(
+            strict.execute_data_query(self.request, plan["query_ref"])["status"], "ok"
+        )
         self.update()
         stale = strict.execute_data_query(self.request, plan["query_ref"])
         self.assertEqual(stale["error"]["reason"], "invalid_request")
@@ -80,9 +89,14 @@ class RevisionTests(unittest.TestCase):
         self.assertIs(result["error"]["scope"]["executed"], False)
         self.assertEqual(result["data"], {})
         self.assertEqual(result["error"]["reason"], "invalid_request")
-        self.assertEqual(result["error"]["scope"], {
-            "path": "/expected_query_ref", "executed": False, "next_action": "prepare_again"
-        })
+        self.assertEqual(
+            result["error"]["scope"],
+            {
+                "path": "/expected_query_ref",
+                "executed": False,
+                "next_action": "prepare_again",
+            },
+        )
         new = self.prepare()
         self.assertNotEqual(self.ref, new)
         rows = self.service.execute_data_query(self.request, new)["data"]["rows"]
@@ -165,3 +179,35 @@ class RevisionTests(unittest.TestCase):
             data = self.service.prepare_data_query(self.request)["data"]
         self.assertIn("query_ref", data)
         self.assertNotIn("source_revision", data)
+
+    def test_catalog_revision_binds_preflight_and_execution(self):
+        revision = self.service.search_data_catalog()["data"]["source_revision"]
+        guard = dict(expected_source_revision=revision)
+        plan = self.service.prepare_data_query(self.request, **guard)["data"]
+        result = self.service.execute_data_query(
+            self.request, plan["query_ref"], **guard
+        )
+        self.assertEqual(result["data"]["source_revision"], revision)
+        self.update()
+        with patch.object(self.service.backend.driver, "session") as session:
+            for packet in (
+                self.service.prepare_data_query(self.request, **guard),
+                self.service.execute_data_query(self.request, **guard),
+                self.service.describe_data_table("main.readings", **guard),
+            ):
+                self.assertEqual(packet["data"], {})
+                self.assertEqual(packet["error"]["reason"], "source_revision_mismatch")
+                self.assertIs(packet["error"]["scope"]["executed"], False)
+            session.assert_not_called()
+
+    def test_unverifiable_revision_stops_before_query_compilation(self):
+        driver = self.service.backend.driver
+        with (
+            patch.object(driver, "name", "dameng"),
+            patch.object(driver, "cache_identity") as identity,
+        ):
+            packet = self.service.prepare_data_query(
+                self.request, expected_source_revision="previous"
+            )
+            identity.assert_not_called()
+        self.assertEqual(packet["error"]["reason"], "source_revision_unavailable")

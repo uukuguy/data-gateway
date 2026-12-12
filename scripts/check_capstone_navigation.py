@@ -58,54 +58,79 @@ async def count_keys(
         return "read_constraints_unavailable", None
     revision = None
 
+    class RevisionStop(Exception):
+        """The current evidence set cannot be used to finish this count."""
+
     async def call(key, **args):
         nonlocal revision
+        if revision is not None:
+            args["expected_source_revision"] = revision
         result = await client.call(key, dict(args, **constraints), catalog)
         packet = result["structuredContent"]
-        assert not result.get("isError") and packet["status"] == "ok"
+        assert not result.get("isError")
         origin = packet["provenance"]
         assert (
             origin["source_instance"],
             origin["service_instance"],
             origin["data_environment"],
         ) == (source, service, environment)
+        if packet["status"] == "error":
+            reason = packet["error"]["reason"]
+            if reason in {
+                "source_revision_mismatch",
+                "source_revision_unavailable",
+                "source_changed",
+            }:
+                raise RevisionStop(reason)
+        assert packet["status"] == "ok"
         data = packet["data"]
-        revision = revision or data["source_revision"]
-        assert revision and revision == data["source_revision"]
+        current = data.get("source_revision")
+        if not isinstance(current, str) or not current:
+            raise RevisionStop("source_revision_unavailable")
+        if revision is not None and current != revision:
+            raise RevisionStop("source_revision_mismatch")
+        revision = current
         return data
 
-    page = await call(search, limit=2)
-    if page["next_offset"] is not None or len(page["tables"]) != 1:
-        return "table_not_unique", None
-    table = page["tables"][0]
-    assert table["readable"]
-    schema = await call(describe, table=table["table_ref"])
-    assert schema["table_ref"] == table["table_ref"] and schema["readable"]
-    if len(schema["primary_key"]) != 1:
-        return "no_single_key", None
-    request = dict(
-        table=schema["table_ref"],
-        aggregates=[
-            {
-                "op": "count_distinct",
-                "field": "t." + schema["primary_key"][0],
-                "as": "n",
-            }
-        ],
-        limit=1,
-    )
-    plan = await call(prepare, request=request)
-    assert (
-        plan["execution_allowed"] and not plan["query_executed"] and plan["query_ref"]
-    )
-    result = await call(execute, request=request, expected_query_ref=plan["query_ref"])
-    assert result["query_ref"] == plan["query_ref"] and result["query_executed"]
-    assert result["whole_result_returned"] and not result["truncated"]
-    (row,) = result["rows"]
-    return "ok", row["n"]
+    try:
+        page = await call(search, limit=2)
+        if page["next_offset"] is not None or len(page["tables"]) != 1:
+            return "table_not_unique", None
+        table = page["tables"][0]
+        assert table["readable"]
+        schema = await call(describe, table=table["table_ref"])
+        assert schema["table_ref"] == table["table_ref"] and schema["readable"]
+        if len(schema["primary_key"]) != 1:
+            return "no_single_key", None
+        request = dict(
+            table=schema["table_ref"],
+            aggregates=[
+                {
+                    "op": "count_distinct",
+                    "field": "t." + schema["primary_key"][0],
+                    "as": "n",
+                }
+            ],
+            limit=1,
+        )
+        plan = await call(prepare, request=request)
+        assert (
+            plan["execution_allowed"]
+            and not plan["query_executed"]
+            and plan["query_ref"]
+        )
+        result = await call(
+            execute, request=request, expected_query_ref=plan["query_ref"]
+        )
+        assert result["query_ref"] == plan["query_ref"] and result["query_executed"]
+        assert result["whole_result_returned"] and not result["truncated"]
+        (row,) = result["rows"]
+        return "ok", row["n"]
+    except RevisionStop as stop:
+        return str(stop), None
 
 
-async def verify_reference(url, token, provider, source_digest):
+async def verify_reference(url, token, provider, source_digest, change_source):
     """Measure the standalone client against the same randomized HTTP fixture."""
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
@@ -146,6 +171,23 @@ async def verify_reference(url, token, provider, source_digest):
         assert len(result.structuredContent["data"]["tables"]) == 1
         assert packet["data"]["require_query_ref"] is True
         table = result.structuredContent["data"]["tables"][0]["table_ref"]
+        change_source()
+        stale = await client.call(
+            path[2],
+            dict(
+                table=table,
+                expected_source_revision=result.structuredContent["data"][
+                    "source_revision"
+                ],
+                **packet["data"]["read_constraints"],
+            ),
+        )
+        assert not stale.isError
+        refused = stale.structuredContent
+        assert refused["status"] == "error" and refused["data"] == {}
+        assert refused["error"]["reason"] == "source_revision_mismatch"
+        assert refused["error"]["scope"]["next_action"] == "restart_evidence"
+        assert refused["error"]["scope"]["executed"] is False
         missing = await client.call(
             path[-1],
             dict(
@@ -161,9 +203,10 @@ async def verify_reference(url, token, provider, source_digest):
         assert rejected["error"]["reason"] == "query_ref_required"
         assert rejected["error"]["scope"]["executed"] is False
         assert rejected["error"]["scope"]["source_accessed"] is False
-        assert methods.count("tools/call") == 3 and "tools/list" not in methods
+        assert methods.count("tools/call") == 4 and "tools/list" not in methods
         assert methods.count("resources/read") == 8
         return dict(
+            stale_revision_stopped=True,
             missing_query_ref_stopped=True,
             exact_contracts=len(client.cache),
             resource_reads=methods.count("resources/read"),
@@ -348,8 +391,13 @@ async def run(root, patch):
                             source_sha256=targets[0][0],
                         ) == ("ok", total)
                         assert count == 3 and business_calls[8:] == business_calls[:4]
+
+            def change_source():
+                with closing(sqlite3.connect(db)) as writer, writer:
+                    writer.execute(f"INSERT INTO {table} VALUES (?)", (total,))
+
             reference = await verify_reference(
-                endpoint + "/mcp", token, providers[0], targets[0][0]
+                endpoint + "/mcp", token, providers[0], targets[0][0], change_source
             )
             assert count == 3
     return dict(

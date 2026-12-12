@@ -15,6 +15,17 @@ class DatabaseBackend:
         self._descriptions = {}
         self._catalog_identity = None
 
+    def read_identity(self, expected_revision=None):
+        if expected_revision is not None and self.driver.name != 'sqlite':
+            raise SourceError('source_revision_unavailable', 'Driver cannot verify the requested data revision.',
+                              path='/expected_source_revision', executed=False, source_accessed=False,
+                              next_action='review_source')
+        identity = self.driver.cache_identity()
+        if expected_revision is not None and expected_revision != self.driver.source_revision(self.source_id, identity):
+            raise SourceError('source_revision_mismatch', 'Source revision changed. Restart evidence collection.',
+                              path='/expected_source_revision', executed=False, next_action='restart_evidence')
+        return identity
+
     def provenance(self):
         return {'data_backend': 'database', 'database_driver': self.driver.name,
                 'source_instance': self.source_id, 'metadata_snapshot': self.snapshot_id or getattr(self.driver, '_loaded_snapshot_id', None),
