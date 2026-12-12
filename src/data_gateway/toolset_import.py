@@ -370,6 +370,22 @@ async def installation_contract(connection, *, connection_id):
                                     connection=connection, environment_id=connection.get('environment_id'))
 
 
+def _search_hints(meta):
+    """Import bounded discovery text only. Roles, effects and callable links have separate checks."""
+    capability = meta.get('data-gateway/capability') if isinstance(meta, dict) else None
+    semantics = capability.get('semantics') if isinstance(capability, dict) else None
+    if not isinstance(semantics, dict):
+        return {}
+    hints = {}
+    for field, size in (('search_aliases', 48), ('applicable_questions', 128)):
+        items = semantics.get(field)
+        if (isinstance(items, list) and 1 <= len(items) <= 6
+                and all(isinstance(v, str) and 0 < len(v) <= size and v.strip() and v.isprintable()
+                        for v in items)):
+            hints[field] = list(dict.fromkeys(v.strip() for v in items))
+    return hints
+
+
 def draft(tools, *, connection_id, selections, toolset_id, title, description, provider, version,
           environment_id, extend=False):
     """Selections map native names to public names. No guessing of toolset semantics."""
@@ -395,6 +411,10 @@ def draft(tools, *, connection_id, selections, toolset_id, title, description, p
                     'role': SOURCE_DESCRIPTION, 'arguments': {},
                     'purpose': 'Read service and source identity, declared environment and limits. Verify freshness and coverage separately.'
                 }}}
+        hints = _search_hints(meta)
+        if hints:
+            summary = members[-1].setdefault('contract', {}).setdefault('capability_summary', {})
+            summary.update(hints)
         role = operation_role(meta.get(OPERATION_ROLE)) if isinstance(meta, dict) else None
         if role:
             summary = members[-1].setdefault('contract', {}).setdefault('capability_summary', {})

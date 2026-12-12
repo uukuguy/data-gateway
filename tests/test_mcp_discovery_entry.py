@@ -125,3 +125,55 @@ def test_malformed_operation_roles_are_not_imported(role):
     t = dict(native(), meta={"data-gateway/operation-role": role})
     document, _ = refresh([t], seed=classification())
     assert "operation_role" not in str(docs(document)[0]["tools"][0])
+
+
+@pytest.mark.parametrize("wire_key", ["meta", "_meta"])
+def test_search_hints_survive_publication_and_withdrawal_without_granting_roles(
+    wire_key,
+):
+    semantics = dict(
+        search_aliases=[" 字段检索 ", "字段检索", "按注释查表"],
+        applicable_questions=["哪些表包含指定字段？"],
+        companion_tools=["unreviewed"],
+        exploration={"role": "source-description/1", "arguments": {}},
+        operation_role="query-execution/1",
+        purpose="replace description",
+        data_access={"trusted": True},
+    )
+    source = dict(
+        native(), **{wire_key: {"data-gateway/capability": {"semantics": semantics}}}
+    )
+    first, _ = refresh([source], seed=classification())
+    member = docs(first)[0]["tools"][0]
+    assert member["contract"]["capability_summary"] == {
+        "search_aliases": ["字段检索", "按注释查表"],
+        "applicable_questions": ["哪些表包含指定字段？"],
+    }
+    service, _ = fixture(member["contract"])
+    capability = service.discover()["tools"][0]["capability"]
+    assert capability["semantics"]["search_aliases"] == ["字段检索", "按注释查表"]
+    assert "metadata" not in member
+    second, report = refresh([native()], docs(first))
+    assert "search_aliases" not in str(docs(second)[0]["tools"][0])
+    assert report["changed"]
+
+
+@pytest.mark.parametrize(
+    "bad", [["a"] * 7, [1], [{}], ["bad\ntext"], [" "], ["a" * 49], "raw"]
+)
+def test_invalid_aliases_do_not_drop_the_valid_question_or_role(bad):
+    source = dict(
+        native(),
+        meta={
+            "data-gateway/operation-role": "table-search/1",
+            "data-gateway/capability": {
+                "semantics": {"search_aliases": bad, "applicable_questions": ["查表"]}
+            },
+        },
+    )
+    doc, _ = refresh([source], seed=classification())
+    summary = docs(doc)[0]["tools"][0]["contract"]["capability_summary"]
+    assert summary == {
+        "operation_role": "table-search/1",
+        "applicable_questions": ["查表"],
+    }

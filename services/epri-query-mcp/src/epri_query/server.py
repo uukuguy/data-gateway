@@ -28,6 +28,13 @@ COMPANIONS = {
     'describe_data_table': ['prepare_data_query'],
     'prepare_data_query': ['execute_data_query'],
 }
+SEARCH_HINTS = {
+    'describe_service': (['结构化查询服务', '查询来源', '数据环境'], '核对查询服务的来源身份、环境和读取限制'),
+    'search_data_catalog': (['按字段找表', '注释找表', '检索表名', '字段组合', '业务关键词'], '不知道表名，如何按字段和注释找表'),
+    'describe_data_table': (['列类型', '表结构', '主键', '索引'], '查看列类型与主键，确认查询字段'),
+    'prepare_data_query': (['查询预检', '扫描风险', '关联重复', '查询计划'], '估算聚合查询的扫描风险，检查关联是否放大行数'),
+    'execute_data_query': (['执行查询', '受控取数', '结构化查询', '预检引用'], '按预检引用执行查询，核对返回行数和截断状态'),
+}
 EFFECTS = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
 def create_app(config, token, host='127.0.0.1', port=8000):
@@ -47,7 +54,9 @@ def create_app(config, token, host='127.0.0.1', port=8000):
         return invoke
     for name in service.tools:
         group = next(group for group,names in GROUPS.items() if name in names)
-        meta = {'data-gateway/toolset': group}
+        aliases, question = SEARCH_HINTS[name]
+        meta = {'data-gateway/toolset': group, 'data-gateway/capability': {'semantics': {
+            'search_aliases': aliases, 'applicable_questions': [question]}}}
         if name in OPERATION_ROLES:
             meta['data-gateway/operation-role'] = OPERATION_ROLES[name]
         if name in COMPANIONS:

@@ -2,6 +2,16 @@
 
 本机 Capstone HTTP 适配器以固定脚本经主网关分别调用电科院目录和结构化查询 MCP。两者使用同一份只读 SQLite 业务副本。独立 SQL 递归遍历用于核对算法，不能作为第二个业务来源，也没有验证跨服务共享事务、历史归属、运行状态或量测覆盖。未调用模型或内网。
 
+## 中文工具搜索
+
+本机 Capstone `b318786b` 使用真实 HTTP 适配器获取 91 个授权工具，再调用其 `agent_tool_search` 实现。9 个固定的中文改述问题以提供方和操作角色共同确定目标，避免把同名工具计为命中。刷新两个独立 MCP 前，目标进入前三的有 0 项。刷新后 8 项排第一，按对象查指标单位排第三。仅在内存中移除这两个提供方新增的搜索别名和适用问题，前三命中恢复为 0 项。逐一从搜索器可用清单移除目标后，对应搜索结果不再包含它。此处没有修改网关授权。
+
+```sh
+PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_tool_search --connection runtime/connections/local-integration.json
+```
+
+该检查只读授权目录，不取业务记录。结果仅表示这组问题的候选排名，不能证明模型会选中并正确使用工具。第一页面未出现的目标排名记为 `null`。同一组问题用于开发和回归，未做盲测。
+
 ## 智能体目录和工作台的可见范围
 
 运行 `.venv/bin/python -m pytest -q tests/test_agent_catalog_projection.py` 可独立检查目录与契约。测试构造一个同时含已发布、已停用和未配置工具的工具集，检查智能体只能在成员列表和注册列表中看到已发布部分，工作台清单仍保持完整。服务自述、发现入口和公开 schema 继续可读。刷新记录、内部服务编号、上下线时间和适配审核材料留在管理端。

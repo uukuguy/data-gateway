@@ -36,6 +36,19 @@ COMPANIONS = {
     'resolve_region_scope': ['get_region_members'],
     'search_data_catalog': ['describe_data_table'],
 }
+SEARCH_HINTS = {
+    'describe_service': (['目录来源', '目录服务', '数据环境'], '核对对象目录的来源身份、环境和读取限制'),
+    'discover_business_objects': (['对象类型', '对象目录', '可用对象类别'], '有哪些可查询的业务对象类型'),
+    'find_business_objects': (['查找业务对象', '按名称查找', '按编号检索'], '如何按名称或编号查找业务对象'),
+    'get_business_object': (['对象详情', '对象属性', '对象引用'], '查看指定业务对象的详细属性'),
+    'find_related_objects': (['对象关联关系', '关联对象', '关系检索'], '查看对象关联关系，查找关联的业务对象'),
+    'discover_region_scopes': (['区域范围', '区域分类', '可用区域'], '有哪些可用的区域范围'),
+    'resolve_region_scope': (['解析区域名称', '区域标识', '范围解析'], '把区域名称解析为可用的区域范围'),
+    'get_region_members': (['查询区域成员', '区域成员清单', '电网层级'], '查询区域成员，按当前电网层级列出成员'),
+    'list_object_metrics': (['指标定义', '指标单位', '对象指标', '量测编码'], '按对象查指标定义和单位，保留来源编码'),
+    'search_data_catalog': (['目录表名', '可读表', '数据目录'], '按表名检索目录服务的可读表'),
+    'describe_data_table': (['目录字段', '目录表结构'], '查看目录服务中指定表的字段定义'),
+}
 EFFECTS = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
 def create_app(config, token, host='127.0.0.1', port=8000):
@@ -55,7 +68,9 @@ def create_app(config, token, host='127.0.0.1', port=8000):
         return invoke
     for name in service.tools:
         group = next(group for group,names in GROUPS.items() if name in names)
-        meta = {'data-gateway/toolset': group}
+        aliases, question = SEARCH_HINTS[name]
+        meta = {'data-gateway/toolset': group, 'data-gateway/capability': {'semantics': {
+            'search_aliases': aliases, 'applicable_questions': [question]}}}
         if name in OPERATION_ROLES:
             meta['data-gateway/operation-role'] = OPERATION_ROLES[name]
         if name in COMPANIONS:

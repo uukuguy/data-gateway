@@ -19,6 +19,11 @@ class ProtocolTests(unittest.TestCase):
             app,server=create_app(config,'a'*32)
             async def check():
                 definitions=await server.list_tools()
+                for tool in definitions:
+                    hints = tool.meta['data-gateway/capability']['semantics']
+                    self.assertTrue(hints['search_aliases'])
+                    self.assertTrue(hints['applicable_questions'])
+                    self.assertLessEqual(len(hints['search_aliases']), 6)
                 self.assertEqual([t.name for t in definitions if t.meta.get('data-gateway/discovery-entry') is True], ['describe_service'])
                 self.assertEqual([t.name for t in definitions if t.meta.get('data-gateway/discovery-role') == 'source-description/1'], ['describe_service'])
                 resource = await server.read_resource('data-gateway://toolsets')
