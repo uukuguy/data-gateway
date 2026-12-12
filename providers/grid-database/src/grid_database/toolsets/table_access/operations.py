@@ -143,8 +143,9 @@ class Operations:
                         description = semantic.describe(kwargs[side+'_table'])
                         description['columns'] = [c for c in description['columns'] if c['name'].casefold() == kwargs[side+'_field'].casefold()]
                         data['semantic_context'].append({'side':side, **description})
-                if data.get('truncated') or data.get('metadata_search_complete') is False:
+                if (data.get('truncated') or data.get('metadata_search_complete') is False
+                        or data.get('metadata_complete') is False):
                     response['status'] = 'partial'
-                    response['gaps'] = [gap('bounded_exploration', 'Result or metadata search is incomplete; inspect returned scope')]
+                    response['gaps'] = [gap('bounded_exploration', 'Result or metadata is incomplete. Inspect returned scope and metadata_gaps')]
             return response
 

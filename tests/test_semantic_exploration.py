@@ -77,3 +77,18 @@ class SemanticCatalogTests(unittest.TestCase):
         description=self.s.describe(entry['table_ref'])
         self.assertEqual(description['columns'][0]['name'],'X')
         self.assertEqual(description['semantic_status'],'unresolved')
+
+    def test_incomplete_catalog_does_not_imply_unique_or_missing_definitions(self):
+        with sqlite3.connect(self.b.driver.data_path) as db:
+            db.execute("INSERT INTO SG_META_TABLE VALUES ('GRID','Other','0101','Y',NULL)")
+            db.execute("INSERT INTO SG_META_OBJECT VALUES ('0101','Other','Y')")
+        self.b.max_rows = 1
+        page = self.s.search('GRID', limit=1)
+        self.assertFalse(page['metadata_search_complete'])
+        self.assertFalse(page['total_is_exact'])
+        self.assertEqual(page['tables'][0]['semantic_status'], 'unresolved')
+        description = self.s.describe('GRID')
+        self.assertFalse(description['metadata_complete'])
+        self.assertEqual(description['metadata_gaps'], {
+            'main.SG_META_TABLE': 'unstable_ordering', 'main.SG_META_OBJECT': 'unstable_ordering'})
+        self.assertEqual(next(c for c in description['columns'] if c['name'] == 'STATE')['semantic_status'], 'declared')

@@ -34,6 +34,8 @@ make run CONFIG=/etc/epri/catalog.json HOST=0.0.0.0
 
 11个工具：服务说明、对象类型发现、对象搜索/详情/反向关系、区域发现/解析/成员、对象指标、表目录搜索/描述。通过 `tools/list` 获取实时输入和输出 Schema；`data-gateway://toolsets` 提供5类工具划分。
 
+目录搜索先看 `metadata_search_complete`，详情先看 `metadata_complete`。当值为 false 时，`metadata_gaps` 按元数据表列出原因，包括无稳定分页顺序、达到扫描上限、不可读或无可见列。此时即使 `next_offset` 为空，也只能说明已返回所有已发现的匹配项。可用已知的完整表名调用 `describe_data_table` 缩小范围。根据 `total_is_exact` 和 `matched_column_count_is_exact` 判断计数是否精确。表或字段的 `definitions_complete=false` 时，单条有效声明不足以确定唯一含义。
+
 结果信封为 `status/data/error/provenance`。`status=error` 时读取 `error.reason/message/scope`，不能把错误当空目录。`provenance.read_at` 是读取时间，不是源修改时间或事务快照时间。
 
 对象详情只读取身份、名称和明确目录关系字段。关键词搜索只查公开投影字段。指标保留源 ID、定义、单位和废弃标志，不提供事实量测、不推断缩放或可加性。对象/指标存在不代表总线在指定窗口有数。

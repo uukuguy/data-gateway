@@ -25,34 +25,43 @@ class SemanticCatalog:
         self.published_tools=None if published_tools is None else set(published_tools)
 
     def _metadata(self, schema, name, filters=None, query=''):
+        """Return observed declarations and a reason when the scan is incomplete."""
         catalog = self.backend._catalog()
         target = next((t for t in catalog if t.schema == schema and t.name == name and t.available), None)
         if target is None:
             # No visible metadata table means there are no declarations, not a truncated search.
             # A listed but unreadable table stays incomplete.
             present = any(t.schema == schema and t.name == name for t in catalog)
-            return [], not present
+            return [], 'unreadable' if present else None
         allowed = {'ID','CODE','NAME_ENG','NAME_CHN','TABLE_NAME_ENG','TABLE_NAME_CHN','NOTES',
             'OBJECT_CODE','EFFECT_FLAG','PROPERTY_NAME_ENG','PROPERTY_NAME_CHN','PROPERTY_NAME',
             'DIC_TABLE_NAME','DIC_CODE','DIC_NAME','DATA_TYPE','DATA_LENGTH','DATA_PRECISION','DATA_SCALE'}
         columns = [c['name'] for c in self.backend.describe_table(target.key)['columns'] if c['name'] in allowed]
         if not columns:
-            return [], False
+            return [], 'no_visible_columns'
         rows = []
         for offset in range(0, 20000, self.backend.max_rows):
             page = self.backend.query_records(target.key, columns=columns, filters=filters, query=query,
-                                             limit=self.backend.max_rows, offset=offset)
+                                             limit=min(self.backend.max_rows, 20000 - offset), offset=offset)
             rows.extend(page['rows'])
             if page['next_offset'] is None:
-                return rows, True
-        return rows, False
+                return rows, None
+            if not page.get('stable_ordering'):
+                return rows, 'unstable_ordering'
+        return rows, 'scan_limit'
 
     @staticmethod
     def _definitions(rows):
         return [{k: v for k, v in r.items() if k not in
                  {'CREATE_USER', 'MODIFY_USER', 'CREATE_TIME', 'MODIFY_TIME'}} for r in rows]
 
-    def _summary(self, table, definitions):
+    @staticmethod
+    def _semantic_status(active, complete):
+        if len(active) > 1:
+            return 'ambiguous'
+        return 'declared' if active and complete else 'unresolved'
+
+    def _summary(self, table, definitions, complete):
         active = [r for r in definitions if r.get('EFFECT_FLAG') == 'Y']
         registered = [{'object_type': kind, 'name': label, 'find_tool': 'find_business_objects', 'detail_tool': 'get_business_object'}
                       for kind, (label, name, _) in OBJECTS.items()
@@ -65,7 +74,8 @@ class SemanticCatalog:
                 'physical_registered':table.category!='metadata_declaration',
                 'data_availability':'readable' if table.available else 'declared_only' if table.category=='metadata_declaration' else 'not_connected',
                 'business_definitions': self._definitions(definitions),
-                'semantic_status': 'declared' if len(active) == 1 else 'ambiguous' if len(active) > 1 else 'unresolved',
+                'definitions_complete': complete,
+                'semantic_status': self._semantic_status(active, complete),
                 'registered_business_objects': registered, 'series_mappings': mappings,
                 'source_evidence': {'table': table.schema + '.SG_META_TABLE',
                                     'key': {'TABLE_NAME_ENG': table.name}},
@@ -77,15 +87,17 @@ class SemanticCatalog:
             raise ValueError('query must be at most 256 characters; readable_only must be boolean')
         catalog = self.backend._catalog()
         definitions_by_key, properties_by_key = defaultdict(list), defaultdict(list)
-        complete=True
+        gaps = {}
         for schema in sorted({t.schema for t in catalog}):
-            definitions,finished=self._metadata(schema,'SG_META_TABLE')
-            complete &= finished
+            definitions, gap = self._metadata(schema,'SG_META_TABLE')
+            if gap:
+                gaps[schema + '.SG_META_TABLE'] = gap
             for row in definitions:
                 if row.get('TABLE_NAME_ENG'):definitions_by_key[(schema,row['TABLE_NAME_ENG'])].append(row)
             if query:
-                properties,finished=self._metadata(schema,'SG_META_PROPERTY',query=query)
-                complete &= finished
+                properties, gap = self._metadata(schema,'SG_META_PROPERTY',query=query)
+                if gap:
+                    gaps[schema + '.SG_META_PROPERTY'] = gap
                 for row in properties:
                     if row.get('TABLE_NAME_ENG'):properties_by_key[(schema,row['TABLE_NAME_ENG'])].append(row)
         tables={(t.schema,t.name):t for t in catalog}
@@ -97,7 +109,7 @@ class SemanticCatalog:
         for key,t in tables.items():
             if readable_only and not t.available:continue
             definitions=definitions_by_key[key]
-            item=self._summary(t,definitions)
+            item = self._summary(t, definitions, t.schema + '.SG_META_TABLE' not in gaps)
             text=' '.join([t.key]+[str(r.get(k) or '') for r in definitions for k in ['TABLE_NAME_CHN','NOTES']]+
                           [r['name'] for r in item['registered_business_objects']])
             props=properties_by_key[key]
@@ -107,6 +119,7 @@ class SemanticCatalog:
             item['matched_columns']=[{'name':r.get('PROPERTY_NAME_ENG'),'label':r.get('PROPERTY_NAME_CHN'),
                 'notes':r.get('NOTES'),'active':r.get('EFFECT_FLAG')=='Y'} for r in matched[:10]]
             item['matched_column_count']=len(matched)
+            item['matched_column_count_is_exact'] = t.schema + '.SG_META_PROPERTY' not in gaps
             item['match_scope']='table_and_columns' if matched and term in text.casefold() else 'columns' if matched else 'table'
             item['next_actions']=[{'tool':'describe_data_table','arguments':{'table':t.key}}]
             exact=term in {t.name.casefold(),t.key.casefold()} if term else False
@@ -114,9 +127,12 @@ class SemanticCatalog:
         entries.sort(key=lambda x:x[:3])
         return {'tables':[x[3] for x in entries[offset:offset+limit]],'total':len(entries),
                 'next_offset':offset+limit if offset+limit<len(entries) else None,
-                'metadata_search_complete':complete,'readable_only':readable_only,
+                'metadata_search_complete': not gaps, 'metadata_gaps': gaps,
+                'total_is_exact': not gaps, 'readable_only':readable_only,
                 'search_scope':['physical_tables','declared_tables','declared_field_names_and_notes'],
-                'limitations':['Declared-only entries have no connected records; inspect readable/data_availability',
+                'limitations': (['Metadata scan incomplete. A missing match does not establish absence. '
+                                 'Inspect metadata_gaps and describe known table references directly.'] if gaps else []) +
+                               ['Declared-only entries have no connected records; inspect readable/data_availability',
                                'Search is literal substring matching, not semantic synonym or full-text inference',
                                'Declared meaning does not verify units, live data or temporal validity']}
 
@@ -160,10 +176,10 @@ class SemanticCatalog:
         source = self._resolve(table)
         registered=source.category!='metadata_declaration'
         description=self.backend.describe_table(source.key) if registered else {'primary_key':[],'columns':[]}
-        definitions, table_complete = self._metadata(source.schema, 'SG_META_TABLE', {'TABLE_NAME_ENG': source.name})
-        properties, prop_complete = self._metadata(source.schema, 'SG_META_PROPERTY', {'TABLE_NAME_ENG': source.name})
-        links, link_complete = self._metadata(source.schema, 'SG_META_PROPERTY_DIC', {'TABLE_NAME': source.name})
-        result = self._summary(source, definitions)
+        definitions, table_gap = self._metadata(source.schema, 'SG_META_TABLE', {'TABLE_NAME_ENG': source.name})
+        properties, prop_gap = self._metadata(source.schema, 'SG_META_PROPERTY', {'TABLE_NAME_ENG': source.name})
+        links, link_gap = self._metadata(source.schema, 'SG_META_PROPERTY_DIC', {'TABLE_NAME': source.name})
+        result = self._summary(source, definitions, table_gap is None)
         if not registered:
             names=sorted({r['PROPERTY_NAME_ENG'] for r in properties if r.get('PROPERTY_NAME_ENG')})
             description['columns']=[{'name':name,'data_type':None,'nullable':None} for name in names]
@@ -173,11 +189,17 @@ class SemanticCatalog:
         result['index_information_available']='connected_indexes' in description
         result['source_declared_indexes']=description.get('source_schema',{}).get('source_indexes',[])
         result['primary_key'] = description['primary_key']
-        result['metadata_complete'] = table_complete and prop_complete and link_complete
+        gaps = {source.schema + '.' + name: gap for name, gap in (
+            ('SG_META_TABLE', table_gap), ('SG_META_PROPERTY', prop_gap),
+            ('SG_META_PROPERTY_DIC', link_gap)) if gap}
         result['object_definitions'] = []
         for code in sorted({r['OBJECT_CODE'] for r in definitions if r.get('OBJECT_CODE')}):
-            rows, _ = self._metadata(source.schema, 'SG_META_OBJECT', {'CODE': code})
+            rows, gap = self._metadata(source.schema, 'SG_META_OBJECT', {'CODE': code})
+            if gap:
+                gaps[source.schema + '.SG_META_OBJECT'] = gap
             result['object_definitions'].extend(self._definitions(rows))
+        result['metadata_gaps'] = gaps
+        result['metadata_complete'] = not gaps
         result['columns'] = []
         for column in description['columns']:
             field_defs = [r for r in properties if r['PROPERTY_NAME_ENG'] == column['name']]
@@ -196,7 +218,8 @@ class SemanticCatalog:
                                  'source_evidence': {'table': source.schema + '.SG_META_PROPERTY_DIC', 'record': link},
                                  'cardinality_verified': False, 'historical_validity_verified': False})
             result['columns'].append({**column, 'business_definitions': self._definitions(field_defs),
-                'semantic_status': 'declared' if len(active) == 1 else 'ambiguous' if len(active) > 1 else 'unresolved',
+                'definitions_complete': prop_gap is None,
+                'semantic_status': self._semantic_status(active, prop_gap is None),
                 'declared_links': declared, 'gateway_relations': [
                     {'relation':relation, 'target_object_types':list(targets),
                      'target_tables':[source.schema+'.'+OBJECTS[t][1] for t in targets],
@@ -218,4 +241,6 @@ class SemanticCatalog:
             'directory_only': True, 'direct_database_credentials_provided': False}
         result['limitations'] = ['Directory and declared semantics only; no measurement coverage inferred',
             'Declared links do not establish cardinality, historical validity or permission to query another service']
+        if gaps:
+            result['limitations'].append('Incomplete declarations. Inspect metadata_gaps before relying on field meanings or links.')
         return result
