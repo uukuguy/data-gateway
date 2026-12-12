@@ -2,7 +2,7 @@
 
 import pytest
 
-from scripts.capstone_plant_coverage import compare_sources
+from scripts.capstone_alignment_evidence import compare_sources
 
 
 def summary(key, valid):
@@ -73,11 +73,14 @@ def test_unverified_empty_result(sources, missing, complete):
 
 
 def test_alignment_receipt_checks_missing_and_null_positions_and_joint_bins():
-    from scripts.capstone_plant_coverage import check_bins
+    from scripts.capstone_alignment_evidence import check_bins
 
     query = dict(metric_ref={"id": "sample"}, source_id="test")
     null = dict(
         expected_points=1,
+        duplicate_records=0,
+        off_grid_points=0,
+        conflicting_points=0,
         complete=False,
         valid_points=0,
         invalid_points=1,

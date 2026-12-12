@@ -396,6 +396,7 @@ async def check_windings(call, gateway, source, root, grids, meta, db):
             [partitions[2024], partitions[2025]],
             [source_id],
             defs["winding"][code][1],
+            table_prefix=SCHEMA + H,
             previous_hour_present=True,
         ),
         topology_verified=False,

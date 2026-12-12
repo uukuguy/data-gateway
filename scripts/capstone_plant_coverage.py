@@ -5,6 +5,7 @@ from math import fsum, isclose
 from decimal import Decimal
 import re
 
+from scripts.capstone_alignment_evidence import align, compare_sources
 from scripts.capstone_bucket_evidence import ABSENT, MINUTE, STATISTICS, check_buckets
 from scripts.capstone_year_boundary import (
     MINUTE_FIELDS,
@@ -60,98 +61,6 @@ async def inventory(call, sites, meta, db, year):
     ((site, code, count, origins),) = actual
     assert site in sites and code == MEASURE and count > 0 and origins == 2
     return site, physical
-
-
-def compare_sources(data, readings):
-    if data["scan_complete"] is not True or data["missing_tables"]:
-        raise ValueError("scan incomplete")
-    sources = {s["source_id"]: s for s in data["sources"]}
-    if len(sources) != len(data["sources"]) or sources.keys() != readings.keys():
-        raise ValueError("missing, duplicate or unexpected source")
-    counts = []
-    for key, values in readings.items():
-        source = sources[key]
-        valid = sum(x is not None for x in values)
-        assert len(values) == source["sample_records"] == 5
-        assert valid == source["non_null_records"]
-        cov = source["coverage"]
-        assert cov["expected_points"] == cov["unique_observed_points"] == 5
-        assert cov["valid_points"] == valid and cov["null_points"] == 5 - valid
-        assert cov["complete"] is (valid == 5)
-        assert cov["cross_source_filling_performed"] is False
-        assert all(
-            cov[k] == 0
-            for k in (
-                "missing_points",
-                "duplicate_records",
-                "conflicting_points",
-                "off_grid_points",
-            )
-        )
-        counts.append(valid)
-    return sorted(counts)
-
-
-def check_bins(data, queries, samples, reasons, *, size=5, start=None):
-    assert data["bin_seconds"] == 60 and not data["cross_source_filling_performed"]
-    assert not data["interpolation_performed"]
-    common = set(range(size))
-    for item, query, values, reason in zip(
-        data["series"], queries, samples, reasons, strict=True
-    ):
-        assert (
-            item["metric_ref"] == query["metric_ref"]
-            and item["source_id"] == query["source_id"]
-        )
-        assert item["sample_seconds"] == 60 and len(item["bins"]) == size
-        if reason:
-            assert (
-                item["source_status"]
-                == ("partial" if reason == "insufficient_coverage" else "unavailable")
-                and item["gaps"][0]["reason"] == reason
-            )
-        else:
-            assert item["source_status"] == "ok" and not item["gaps"]
-        for index, row in enumerate(item["bins"]):
-            if start is not None:
-                assert datetime.fromisoformat(row["start_time"]) == start + timedelta(
-                    minutes=index
-                )
-                assert datetime.fromisoformat(row["end_time"]) == start + timedelta(
-                    minutes=index + 1
-                )
-            missing = values is None
-            invalid = not missing and values[index] is None
-            valid = not missing and not invalid
-            assert row["expected_points"] == 1 and row["complete"] is valid
-            assert (
-                row["missing_points"],
-                row["invalid_points"],
-                row["valid_points"],
-            ) == (int(missing), int(invalid), int(valid))
-            if not valid:
-                common.discard(index)
-            expected = float(values[index]) if valid else None
-            assert row["mean"] == row["min"] == row["max"] == expected
-    coverage = data["common_coverage"]
-    assert coverage["total_bins"] == size and coverage[
-        "complete_bin_indices"
-    ] == sorted(common)
-    return len(common)
-
-
-async def align(gateway, bounds, refs, samples, reasons):
-    queries = [dict(metric_ref=ref, source_id=key) for ref, key in refs]
-    data = await gateway(
-        "align_object_metrics",
-        queries=queries,
-        bin_seconds=60,
-        partial="alignment_incomplete" if any(reasons) else None,
-        **bounds,
-    )
-    start = datetime.fromisoformat(bounds["start_time"])
-    size = (datetime.fromisoformat(bounds["end_time"]) - start) // timedelta(minutes=1)
-    return check_bins(data, queries, samples, reasons, size=size, start=start)
 
 
 def check_assessment(item, expected):
@@ -889,7 +798,14 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
         years=years,
         calendar_year_bounds_verified=True,
         year_boundary=await verify_year_boundary(
-            gateway, ref, db, tables, source_keys, "MW", previous_hour_present=False
+            gateway,
+            ref,
+            db,
+            tables,
+            source_keys,
+            "MW",
+            table_prefix=TABLE,
+            previous_hour_present=False,
         ),
         interior_empty_windows_verified=checked,
         minute_columns_checked_per_source=60,

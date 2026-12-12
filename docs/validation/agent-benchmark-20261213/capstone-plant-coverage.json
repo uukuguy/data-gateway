@@ -85,6 +85,14 @@
       ],
       "calendar_year_bounds_verified": true,
       "year_boundary": {
+        "discovery": {
+          "reported_sources": 2,
+          "previous_year_sources": 0,
+          "new_year_sources": 2,
+          "common_minutes": 5,
+          "previous_year_common_minutes": 0,
+          "new_year_common_minutes": 5
+        },
         "sources": 2,
         "received_minutes": 10,
         "unobserved_minutes": 10,
@@ -163,10 +171,10 @@
     "database_and_object_series_quality_verified": true,
     "generator_coverage_verified": false
   },
-  "discovery_revision_checks": 24,
+  "discovery_revision_checks": 27,
   "definition_pagination_verified": true,
-  "series_revision_checks": 103,
+  "series_revision_checks": 106,
   "coverage_revision_checks": 32,
-  "plant_gateway_calls": 163,
+  "plant_gateway_calls": 169,
   "inventory_calls": 14
 }

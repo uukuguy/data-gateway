@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 import re
 
+from scripts.capstone_alignment_evidence import align, compare_sources
 from scripts.capstone_bucket_evidence import ABSENT, MINUTE, STATISTICS, check_buckets
 
 MINUTE_FIELDS = tuple(f"V{i:02d}" for i in range(60))
@@ -63,8 +64,88 @@ def check_origins(seed, clipped):
         )
 
 
+async def verify_boundary_discovery(gateway, ref, rows, table_prefix):
+    """Compare one ten-minute scan with both half-open five-minute scans."""
+    aligned = []
+    reported = []
+    for left, right in ((-5, 5), (-5, 0), (0, 5)):
+        size = right - left
+        start = BOUNDARY + left * MINUTE
+        bounds = dict(
+            start_time=start.isoformat(),
+            end_time=(BOUNDARY + right * MINUTE).isoformat(),
+        )
+        samples = {key: values[60 + left : 60 + right] for key, values in rows.items()}
+        observed = {
+            key: points
+            for key, points in samples.items()
+            if any(v is not ABSENT for v in points)
+        }
+        data = await gateway("discover_metric_sources", metric_ref=ref, **bounds)
+        assert data["source_revision"] == ref["revision"]
+        assert (
+            data["window_start"] == bounds["start_time"]
+            and data["window_end"] == bounds["end_time"]
+        )
+        compare_sources(data, observed, size=size)
+        reported.append(len(data["sources"]))
+        for source in data["sources"]:
+            points = observed[source["source_id"]]
+            stamps = [
+                start + i * MINUTE
+                for i, value in enumerate(points)
+                if value is not ABSENT
+            ]
+            assert datetime.fromisoformat(source["first_time"]) == stamps[0]
+            assert datetime.fromisoformat(source["last_time"]) == stamps[-1]
+            assert source["tables"] == sorted(
+                {table_prefix + str(stamp.year) for stamp in stamps}
+            )
+            good = [
+                i
+                for i, value in enumerate(points)
+                if value is not ABSENT and value is not None
+            ]
+            gap = max(b - a - 1 for a, b in zip([-1] + good, good + [size]))
+            assert source["coverage"]["longest_invalid_run_points"] == gap
+            assert source["coverage"]["valid_ratio"] == len(good) / size
+        if len(rows) > 1:
+            reasons = []
+            for points in samples.values():
+                received = [v for v in points if v is not ABSENT]
+                valid = sum(v is not None for v in received)
+                if not received:
+                    reasons.append("no_records")
+                elif not valid:
+                    reasons.append("no_valid_samples")
+                else:
+                    reasons.append("insufficient_coverage" if valid < size else None)
+            aligned.append(
+                await align(
+                    gateway,
+                    bounds,
+                    [(ref, key) for key in samples],
+                    list(samples.values()),
+                    reasons,
+                )
+            )
+    report = dict(
+        reported_sources=reported[0],
+        previous_year_sources=reported[1],
+        new_year_sources=reported[2],
+    )
+    if aligned:
+        assert aligned[0] == aligned[1] + aligned[2]
+        report.update(
+            common_minutes=aligned[0],
+            previous_year_common_minutes=aligned[1],
+            new_year_common_minutes=aligned[2],
+        )
+    return report
+
+
 async def verify_year_boundary(
-    gateway, ref, db, tables, sources, unit, *, previous_hour_present
+    gateway, ref, db, tables, sources, unit, *, table_prefix, previous_hour_present
 ):
     rows = boundary_rows(db, tables, ref, sources, previous_hour_present)
     calendars = {
@@ -159,6 +240,7 @@ async def verify_year_boundary(
                         [part for part in intervals if part["reused"]],
                     )
     return dict(
+        discovery=await verify_boundary_discovery(gateway, ref, rows, table_prefix),
         sources=len(rows),
         received_minutes=received,
         unobserved_minutes=absent,

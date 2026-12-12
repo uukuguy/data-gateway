@@ -82,6 +82,11 @@
     "same_outside_control_across_years": true,
     "outside_calendar_year_bounds_verified": true,
     "outside_year_boundary": {
+      "discovery": {
+        "reported_sources": 1,
+        "previous_year_sources": 1,
+        "new_year_sources": 1
+      },
       "sources": 1,
       "received_minutes": 10,
       "unobserved_minutes": 0,
@@ -99,6 +104,6 @@
     "topology_verified": false,
     "continuous_coverage_verified": false
   },
-  "winding_gateway_calls": 29,
+  "winding_gateway_calls": 32,
   "inventory_calls": 14
 }

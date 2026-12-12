@@ -2,10 +2,10 @@
 
 from datetime import datetime, timedelta, timezone
 
+from scripts.capstone_alignment_evidence import compare_sources
 from scripts.capstone_bucket_evidence import ABSENT
 from scripts.capstone_plant_coverage import (
     compare_annual,
-    compare_sources,
     minute_profiles,
     minute_summary,
     verify_hour_buckets,
