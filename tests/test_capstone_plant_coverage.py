@@ -198,3 +198,108 @@ def test_annual_bounds_use_all_actual_times_and_keep_sources_separate():
         compare_annual(
             dict(status="records_found", sources=year["sources"][1:]), timeline
         )
+
+
+def test_annual_minute_counts_preserve_zero_null_and_missing_hour():
+    from scripts.capstone_plant_coverage import minute_profiles, minute_summary
+
+    records = [
+        ("a", "2025-01-01 00:00:00", *([None] * 60)),
+        ("b", "2025-01-01 00:00:00", *([0] * 60)),
+        ("a", "2025-01-01 02:00:00", 0, *([None] * 59)),
+    ]
+    timeline, profiles = minute_profiles(records, 2025)
+    assert len(timeline["a"][1]) == 1
+    assert minute_summary(profiles["a"]) == dict(
+        non_null_minutes=1,
+        null_minutes=119,
+        all_null_hours=1,
+        partial_hours=1,
+        fully_populated_hours=0,
+    )
+    assert minute_summary(profiles["b"]) == dict(
+        non_null_minutes=60,
+        null_minutes=0,
+        all_null_hours=0,
+        partial_hours=0,
+        fully_populated_hours=1,
+    )
+    for bad in (
+        records[0][:-1],
+        ("", *records[0][1:]),
+        ("a", "2024-01-01 01:00:00", *records[0][2:]),
+    ):
+        with pytest.raises(ValueError):
+            minute_profiles(records + [bad], 2025)
+
+
+@pytest.mark.parametrize(
+    "defect", ["missing", "duplicate", "swapped", "position", "record_count"]
+)
+def test_annual_receipt_requires_per_source_per_minute_identity(defect):
+    from scripts.capstone_plant_coverage import minute_profiles, compare_minute_batch
+
+    records = [
+        (key, "2025-01-01 00:00:00", *values, *([None] * 58))
+        for key, values in [("a", [1, None]), ("b", [None, 1])]
+    ]
+    _, profiles = minute_profiles(records, 2025)
+    rows = [
+        {"t.DATASOURCE_ID": "a", "records": 1, "V00": 1, "V01": 0},
+        {"t.DATASOURCE_ID": "b", "records": 1, "V00": 0, "V01": 1},
+    ]
+    fields = ("V00", "V01")
+    compare_minute_batch(rows[::-1], profiles, fields)
+    if defect == "missing":
+        rows.pop()
+    elif defect == "duplicate":
+        rows.append(rows[0])
+    elif defect == "swapped":
+        rows[0]["t.DATASOURCE_ID"], rows[1]["t.DATASOURCE_ID"] = "b", "a"
+    elif defect == "position":
+        rows[0].update(V00=0, V01=1)
+    else:
+        rows[0]["records"] = 2
+    with pytest.raises(ValueError):
+        compare_minute_batch(rows, profiles, fields)
+
+
+def test_native_minute_batches_cover_all_positions_once_and_require_index(monkeypatch):
+    import asyncio
+    from scripts import capstone_plant_coverage as module
+
+    records = [
+        (
+            key,
+            "2025-01-01 00:00:00",
+            *[None if i % 2 == parity else 0 for i in range(60)],
+        )
+        for key, parity in (("a", 0), ("b", 1))
+    ]
+    _, profiles = module.minute_profiles(records, 2025)
+    checked = []
+
+    async def execute(call, request, *, require_index):
+        assert require_index
+        assert request["table"] == module.TABLE + "2025"
+        assert request["filters"] == [
+            dict(field="t.ID", op="eq", value="site"),
+            dict(field="t.MEAS_TYPE", op="eq", value=module.MEASURE),
+        ]
+        assert request["group_by"] == ["t.DATASOURCE_ID"]
+        assert request["limit"] > len(records)
+        count, *fields = request["aggregates"]
+        assert count == {"op": "count", "field": "*", "as": "records"}
+        assert len(fields) + 2 <= 40
+        result = [{"t.DATASOURCE_ID": key, "records": 1} for key, *_ in records]
+        for field in fields:
+            name = field["as"]
+            assert field["op"] == "count" and field["field"] == "t." + name
+            checked.append(name)
+            for row, record in zip(result, records, strict=True):
+                row[name] = int(record[2 + int(name[1:])] is not None)
+        return result
+
+    monkeypatch.setattr(module, "execute", execute)
+    asyncio.run(module.verify_minutes(None, module.TABLE + "2025", "site", profiles))
+    assert checked == [f"V{i:02d}" for i in range(60)]

@@ -261,6 +261,78 @@ async def check_index(gateway, ref, empty_ref, expected, empty_expected):
     )
 
 
+MINUTE_FIELDS = tuple(f"V{i:02d}" for i in range(60))
+
+
+def minute_profiles(rows, year):
+    """Count stored values separately from absent hours, without filling between sources."""
+    profiles = {}
+    hours = []
+    for source, stamp, *values in rows:
+        if (
+            not source
+            or len(values) != 60
+            or datetime.fromisoformat(stamp).year != year
+        ):
+            raise ValueError("unexpected annual record identity or minute layout")
+        hours.append((source, stamp))
+        profile = profiles.setdefault(
+            source, dict(counts=[0] * 60, full=0, partial=0, empty=0)
+        )
+        present = 0
+        for index, value in enumerate(values):
+            if value is not None:
+                profile["counts"][index] += 1
+                present += 1
+        profile["full" if present == 60 else "partial" if present else "empty"] += 1
+    return annual_timeline(hours), profiles
+
+
+def compare_minute_batch(rows, profiles, fields):
+    expected = {}
+    for key, profile in profiles.items():
+        expected[key] = {
+            "t.DATASOURCE_ID": key,
+            "records": profile["full"] + profile["partial"] + profile["empty"],
+            **{field: profile["counts"][int(field[1:])] for field in fields},
+        }
+    actual = {row["t.DATASOURCE_ID"]: row for row in rows}
+    if len(actual) != len(rows) or actual != expected:
+        raise ValueError("native and local annual minute counts differ")
+
+
+async def verify_minutes(call, table, site, profiles):
+    # The native contract caps a request at 40 outputs. Keep a row count in
+    # each batch so absence cannot be confused with an all-null projection.
+    for start in (0, 30):
+        fields = MINUTE_FIELDS[start : start + 30]
+        request = dict(
+            table=table,
+            group_by=["t.DATASOURCE_ID"],
+            filters=[
+                dict(field="t.ID", op="eq", value=site),
+                dict(field="t.MEAS_TYPE", op="eq", value=MEASURE),
+            ],
+            aggregates=[{"op": "count", "field": "*", "as": "records"}]
+            + [{"op": "count", "field": "t." + field, "as": field} for field in fields],
+            limit=3,
+        )
+        rows = await execute(call, request, require_index=True)
+        compare_minute_batch(rows, profiles, fields)
+
+
+def minute_summary(profile):
+    non_null = sum(profile["counts"])
+    slots = 60 * (profile["full"] + profile["partial"] + profile["empty"])
+    return dict(
+        non_null_minutes=non_null,
+        null_minutes=slots - non_null,
+        all_null_hours=profile["empty"],
+        partial_hours=profile["partial"],
+        fully_populated_hours=profile["full"],
+    )
+
+
 def annual_timeline(rows):
     # Check actual timestamp positions, independently of the gateway's count lower bound.
     by_source = {}
@@ -300,7 +372,7 @@ def compare_annual(year, timeline):
     return summaries
 
 
-async def verify_years(gateway, ref, empty_ref, db, tables, site):
+async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
     tool = "get_metric_availability"
     data = await gateway(
         tool,
@@ -325,15 +397,25 @@ async def verify_years(gateway, ref, empty_ref, db, tables, site):
     )
     years = []
     checked = 0
+    source_keys = None
     for year, table in zip(data["years"][:2], tables, strict=True):
         assert year["source_table"] == TABLE + str(year["year"])
-        timeline = annual_timeline(
+        timeline, profiles = minute_profiles(
             db.execute(
-                f"SELECT DATASOURCE_ID,CREATE_TIME FROM {table} WHERE ID=? AND MEAS_TYPE=?",
+                f"SELECT DATASOURCE_ID,CREATE_TIME,{','.join(MINUTE_FIELDS)} FROM {table} WHERE ID=? AND MEAS_TYPE=?",
                 (site, MEASURE),
-            )
+            ),
+            year["year"],
         )
-        years.append(dict(year=year["year"], sources=compare_annual(year, timeline)))
+        timeline = dict(sorted(timeline.items()))
+        if source_keys is None:
+            source_keys = tuple(timeline)
+        assert tuple(timeline) == source_keys
+        await verify_minutes(call, year["source_table"], site, profiles)
+        summaries = compare_annual(year, timeline)
+        for summary, key in zip(summaries, timeline, strict=True):
+            summary.update(minute_summary(profiles[key]))
+        years.append(dict(year=year["year"], sources=summaries))
         selected = min(timeline)
         filtered = await gateway(
             tool,
@@ -367,6 +449,8 @@ async def verify_years(gateway, ref, empty_ref, db, tables, site):
     return dict(
         years=years,
         interior_empty_windows_verified=checked,
+        minute_columns_checked_per_source=60,
+        indexed_minute_batches=4,
         continuous_coverage_verified=False,
         source_filter_verified=True,
         missing_partition_partial=True,
@@ -378,6 +462,10 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
     assert all(kind == "plant" and grid in grids for kind, _, grid in owners.values())
     sites = {site for _, site, _ in owners.values()}
     assert len(sites) == 51
+    assert not meta.execute(
+        "SELECT 1 FROM _dg_tables WHERE source_schema=? AND source_table=?",
+        (TABLE + "2026").split("."),
+    ).fetchone()
     first, prior = await inventory(call, sites, meta, db, 2024)
     site, physical = await inventory(call, sites, meta, db, 2025)
     assert site == first
@@ -503,7 +591,9 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
         == 0
     )
     return dict(
-        annual=await verify_years(gateway, ref, empty_ref, db, [prior, physical], site),
+        annual=await verify_years(
+            call, gateway, ref, empty_ref, db, [prior, physical], site
+        ),
         coverage_index=await check_index(
             gateway, ref, empty_ref, indexed, empty_expected
         ),

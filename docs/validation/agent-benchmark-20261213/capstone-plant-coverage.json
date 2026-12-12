@@ -6,8 +6,8 @@
     "epri-query": 5
   },
   "execution": {
-    "matched_calls": 8,
-    "matched_events": 48,
+    "matched_calls": 16,
+    "matched_events": 96,
     "business_rejections": 0
   },
   "shared_transaction_verified": false,
@@ -20,12 +20,22 @@
             {
               "records": 8623,
               "missing_hour_slots": 138,
-              "gap_windows": 5
+              "gap_windows": 5,
+              "non_null_minutes": 517309,
+              "null_minutes": 71,
+              "all_null_hours": 0,
+              "partial_hours": 5,
+              "fully_populated_hours": 8618
             },
             {
               "records": 8623,
               "missing_hour_slots": 138,
-              "gap_windows": 5
+              "gap_windows": 5,
+              "non_null_minutes": 517315,
+              "null_minutes": 65,
+              "all_null_hours": 1,
+              "partial_hours": 1,
+              "fully_populated_hours": 8621
             }
           ]
         },
@@ -35,17 +45,29 @@
             {
               "records": 4252,
               "missing_hour_slots": 69,
-              "gap_windows": 3
+              "gap_windows": 3,
+              "non_null_minutes": 255043,
+              "null_minutes": 77,
+              "all_null_hours": 0,
+              "partial_hours": 5,
+              "fully_populated_hours": 4247
             },
             {
               "records": 4252,
               "missing_hour_slots": 69,
-              "gap_windows": 3
+              "gap_windows": 3,
+              "non_null_minutes": 255115,
+              "null_minutes": 5,
+              "all_null_hours": 0,
+              "partial_hours": 1,
+              "fully_populated_hours": 4251
             }
           ]
         }
       ],
       "interior_empty_windows_verified": 8,
+      "minute_columns_checked_per_source": 60,
+      "indexed_minute_batches": 4,
       "continuous_coverage_verified": false,
       "source_filter_verified": true,
       "missing_partition_partial": true
