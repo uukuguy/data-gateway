@@ -11,6 +11,8 @@
 
 ## Current Architecture
 
+- [AKG 双仓协作与验收](../integration/2026-12-12-akg-cooperation.md)。平级仓库 application-knowledge-gateway 管理业务知识。受控只读调用位于 `controlled_read.py`。常驻联调未安装 AKG。
+
 - 网关向智能体提供数据工具。Capstone 负责任务编排、求解和报告。工具集是工具的组织单位。
 - `server.py` 提供平台入口与装配；`platform_execution.py` 约束组合工具的授权、代际和预算，`slice_tools.py` 装配独立的绑定、目录、准备、验证、读取和存储模块；`admin_routes.py` 处理管理、调查与调试路由；`http_middleware.py` 提供鉴权与访问控制中间件；`toolset_runtime.py` 加载、校验（含缓存 Schema 校验器）和分发；`registration_contract.py` 校验契约；`toolset_management.py` 管理修订和发布；`registered_contracts.py` 提供运行注册目录自描述；`instance_context.py` 提供显式上下文与策略切换接口。
 - 契约以 registration_id、工具集 id、工具 id 标识归属。新导入的工具集默认未开通。公开工具名称在实例内唯一。执行绑定为 local、http、mcp。

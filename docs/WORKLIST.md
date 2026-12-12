@@ -585,3 +585,5 @@ R3续进：国调exports.MeasurementExports复用analysis_store与file_artifacts
 - [设计与代码评审](reviews/2026-12-12-gateway-review.md)基于 `a306bef`。[实施与验证](validation/2026-12-12-p07-review-improvements.md)覆盖失败与空结果区分、按词分页、选源、任务中断、用途证据、视图复验、预算、发布恢复、存储、驱动隔离和回归门禁。
 - [产品定位与演进路线](architecture/2026-12-12-data-gateway-product-roadmap.md)建议 AKG 以独立项目维护业务知识及适配器。网关提供受控执行和证据交付。S07 直调仍需取得应用样本、权限等价性及逐项对拍证据。
 - 已完成源码和离线验收，`4368e1b` 已通过[本机联调验收](releases/2026-12-12-local-integration-p07.md)。P07 保持 active，内网服务总线现场补齐与 63 新实例继续暂缓。
+- 2026-12-12 P07 与独立仓库 application-knowledge-gateway 的 A02 协同。网关提供固定依赖的只读组合调用，隔离 MCP 验证知识发现、契约变更、撤权和预算，保留默认部署。S07 真实业务结果由 AKG A03/A04 另验。
+- P07 的只读调用 v1 已提交 `fcc6bb9`。与 AKG `503fb8e` 的[隔离联调](integration/2026-12-12-akg-cooperation.md)通过。原应用资料稍后提供，S07 保持知识模式，真实规则提取和差分签认留在 A03/A04。

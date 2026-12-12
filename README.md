@@ -11,6 +11,8 @@
 
 ### 本地回归
 
+- [AKG 双仓协作与验收](docs/integration/2026-12-12-akg-cooperation.md)说明 `make test-akg` 隔离演练和 `make evaluate-capstone` 本机只读验证。两项独立于常规构建。
+
 - `make test-fast` 在各自环境运行两个独立服务，另跑三个 Provider、网关核心、字典、授权和切片测试。
 - `make test-all` 运行包级测试、全新环境 wheel 验证和根目录全部 pytest 用例。两套根测试均加载锁定的 `models` 依赖，全量测试还会独立准备 `engines/pypsa`。根目录执行清单位于 `runtime/validation/test-manifest.json`。核心用例缺失、跳过或失败会使门禁失败。
 - `make test-wheel` 单独检查三个发行包。首次联网准备依赖时，在项目根目录执行 `uv sync --locked`，在两个 `services/*-mcp` 项目执行 `uv sync --locked --group test`，并确保本机缓存包含锁定版本和 wheel 构建依赖。验证脚本本身只用本机缓存。

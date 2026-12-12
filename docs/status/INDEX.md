@@ -15,6 +15,8 @@
 
 ## External anchors
 
+- [AKG 双仓协作与验收](../integration/2026-12-12-akg-cooperation.md)记录 P07 与独立 AKG A02/A03 的接口、回归入口和现场边界。
+
 - [本机联调验收](../releases/2026-12-12-local-integration-p07.md)记录 `4368e1b` 的部署、运行对照及回退边界。
 
 - [P07 评审改进与验证记录](../validation/2026-12-12-p07-review-improvements.md)记录 H1–H5、M1–M8 的代码落点、合成验证及上线边界。
