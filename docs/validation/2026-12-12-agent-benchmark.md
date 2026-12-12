@@ -131,7 +131,7 @@ make agent-dictionary-eval
 
 仓库根目录运行 `.venv/bin/python -m scripts.check_capstone_months --capstone-root ../capstone`。临时本机 HTTP 服务、随机凭据及目录只在验证期间存在。使用 Capstone 8320f387 的 DataGatewayMcp、动态安全效果准入及渐进契约，按照固定步骤发现两个来源、预检、分两批推进、复算。未连接现有服务、业务数据或模型。
 
-[客户端结果](agent-benchmark-20261212/capstone-months.json)记录适配器摘要及合成数值。种子 17，预检 1519 个点，8 加 7 次读取。2025 年 7 月折算 87048 MWh，2026 年 7 月折算 101928 MWh、上报 101959 MWh、差额 −31 MWh。后半天均值增加 30 MW。复算结果摘要和双月汇总一致，未新增读取。Capstone 真实任务自主拆解与 local-dev 环境仍需单独验收。
+[客户端结果](agent-benchmark-20261212/capstone-months.json)记录适配器摘要及合成数值。种子 17，预检 1519 个点，8 加 7 次读取。2025 年 7 月折算 87048 MWh，2026 年 7 月折算 101928 MWh、上报 101959 MWh、差额 −31 MWh。后半天均值增加 30 MW。复算结果摘要和双月汇总一致，未新增读取。另一个仅可访问 grid 的客户端只发现负荷来源，负荷双月预检为 10 片。携带上报标识的预检被拒绝，响应中未出现该标识。使用原身份的计划引用复算和读取第 0 片均收到 `analysis_reference_unavailable`，没有新增来源读取。Capstone 真实任务自主拆解与 local-dev 环境仍需单独验收。
 
 ### 全年交付回归
 

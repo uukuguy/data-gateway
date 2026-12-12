@@ -1,4 +1,11 @@
 {
+  "limited": {
+    "visible_sources": 1,
+    "power_only_planned_reads": 10,
+    "reported_rejected": true,
+    "replay_rejected": true,
+    "evidence_rejected": true
+  },
   "scope": "synthetic_loopback",
   "model_called": false,
   "progressive": true,
