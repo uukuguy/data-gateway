@@ -30,6 +30,12 @@ export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
 
 两个独立服务共 14 个业务工具支持顶层 `expected_data_environment`。两个无参来源说明入口保留。隔离[跨服务回执](agent-benchmark-20261213/capstone-cross-service-revision.json)覆盖目录、预检和执行三次生产环境要求被合成来源拒绝，随后指定合成环境完成双服务核对。本机对两个服务的 `search_data_catalog` 均传 `live_production`，两次都返回 `data_environment_mismatch`，`executed` 和 `source_accessed` 均为假。指定 `historical_copy` 后原有单对象回执一致。仅在调用方传入要求时生效。
 
+### 不依赖固定名称的查询路径验证
+
+执行 `make check-capstone-navigation`。验收在临时目录启动独立查询 MCP 和网关，使用 Capstone HTTP 客户端。每轮随机生成提供方标识、五个工具的公开名称、表名、主键列名和记录数。客户端从来源说明出发，沿已发布的配套工具关系查找唯一的五步查询路径，核对精确参数及只读声明。按查询任务依次检查来源、表目录、表结构、预检和执行，按动态发现的主键统计不同键的个数。独立 SQLite 连接读取主键后核对总数。只在临时网关停用执行工具。
+
+[脱敏回执](agent-benchmark-20261213/capstone-navigation.json)记录两次成功复算及环境不符、执行入口缺失时的停止。两次独立运行摘要一致。另在本机双服务目录中只检查路径和精确契约，没有执行本机业务查询。测试覆盖跨提供方误连、环路、歧义和截断。该驱动预先知道任务的五步结构和参数形状，未使用模型，不证明智能体能自行拆解任意业务问题。
+
 ## 华北电网目录与分组
 
 [脱敏回执](agent-benchmark-20261213/capstone-service-regions.json)记录 24 次调用和 144 条成对事件。目录 5 页共 482 个成员，含 1 个根节点。每页核对来源、根节点、范围引用、成员总数、续页位置和对象标识。过期引用单独验证，返回 `region_scope_changed`，未沿用该次请求的成员。

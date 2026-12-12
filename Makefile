@@ -246,6 +246,10 @@ CAPSTONE_SRC ?= ../capstone/packages/capstone-agent/src
 test-akg:
 	$(MAKE) -C "$(AKG)" integration GATEWAY="$(CURDIR)" CAPSTONE_SRC="$(if $(wildcard $(CAPSTONE_SRC)/capstone_agent/data_gateway_mcp.py),$(abspath $(CAPSTONE_SRC)),)"
 
+.PHONY: check-capstone-navigation
+check-capstone-navigation:
+	PYTHONPATH="$(abspath $(CAPSTONE_SRC)):$(CURDIR)/services/epri-query-mcp/src" $(INSTANCE_PYTHON) -m scripts.check_capstone_navigation
+
 evaluate-capstone:
 	PYTHONPATH="$(abspath $(CAPSTONE_SRC))" $(INSTANCE_PYTHON) scripts/evaluate_capstone_gateway.py
 
