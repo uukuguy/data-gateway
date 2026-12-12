@@ -125,7 +125,7 @@ def read_series(backend, mapping, object_id, measurement_id, start_time, end_tim
         return {'sources': [{**v, 'tables': sorted(v['tables'])} for v in summaries.values()],
                 'has_source_column': mapping.source_column is not None,
                 'missing_tables': missing_tables, 'window_start': start.isoformat(), 'window_end': end.isoformat(),
-                'scan_complete': True, 'coverage_complete': False,
+                'scan_complete': not missing_tables, 'coverage_complete': False,
                 'limitations': ['Counts are source sample records, not unique timestamps or continuity guarantees',
                                 'Missing annual tables and null values are not filled; sources are never merged']}
     return normalize_points(points, start, end, count_duplicates=True)

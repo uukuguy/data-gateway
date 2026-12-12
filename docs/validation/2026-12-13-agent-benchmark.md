@@ -38,18 +38,27 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 11 条定义均未作废，其中 5 条缺少确认单位。当前实例未配置机组时序映射，未执行机组时窗查询，不能报告零样本、零出力或覆盖率。没有借用电厂时序，也没有访问内网。未逐台核验全部 158 台机组的指标响应。
 
+## 电厂分钟量测与分区
+
+[电厂查证回执](agent-benchmark-20261213/capstone-plant-coverage.json)基于本机 SQLite 副本。先复验机组清单，再沿厂站关系确定 51 座电厂。独立查询 MCP 在 2024 和 2025 两个年表上分别按电厂和指标分组，逐组核对 SQL 的记录数和来源数。两年均只有同一座电厂有记录，指标为电厂发电有功功率，单位 MW。其余 50 座在这两个副本年表中无记录，不推断现场情况或在运状态。
+
+按北京时间分别从 2025 年 4 月 16 日 09 时、5 月 2 日 02 时和 6 月 1 日零时起取五分钟。两个来源在前两个时窗轮流出现 5 个空值，另一来源各有 5 个有效点。第三个时窗各有 5 个有效点。按来源逐点核对共 20 个有效值和时间戳，未跨来源填充。另抽一座无行电厂核对完整扫描的空窗。
+
+缺少 2026 年表的反例触发 `missing_annual_partition`，来源发现与日报均为 `partial`。此前分区缺失时 `scan_complete` 和 `all_windows_queried` 均可误报为真。新版本隔离旧日报缓存，历史索引在读取时标注修正，保留原始记录。独立 MCP 的 8 次调用核对 48 条事件，另计 14 次清单相关调用及 12 次电厂网关调用。
+
 ## 复验
 
 保持两个本机独立 MCP 上线，在仓库根目录执行以下命令。单对象、区域和设备场景可分别复验。
 
 ```sh
 export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
+.venv/bin/python -m scripts.check_capstone_services --plants
 .venv/bin/python -m scripts.check_capstone_services --generator-metrics
 .venv/bin/python -m scripts.check_capstone_services --equipment
 .venv/bin/python -m scripts.check_capstone_services --regions
 .venv/bin/python -m scripts.check_capstone_services
-.venv/bin/python -m pytest -q tests/test_capstone_generator_metrics.py tests/test_capstone_equipment_evidence.py tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_agent_execution_audit.py
-.venv/bin/python -m pytest -q tests/test_object_metrics.py tests/test_series_tools.py tests/test_synthetic_suite.py
+.venv/bin/python -m pytest -q tests/test_capstone_plant_coverage.py tests/test_capstone_generator_metrics.py tests/test_capstone_equipment_evidence.py tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_agent_execution_audit.py
+.venv/bin/python -m pytest -q tests/test_database_series.py tests/test_coverage_report.py tests/test_coverage_index.py tests/test_object_metrics.py tests/test_series_tools.py tests/test_synthetic_suite.py
 (cd services/epri-query-mcp && .venv/bin/python -m unittest discover -s tests)
 (cd services/epri-catalog-mcp && .venv/bin/python -m unittest discover -s tests)
 ```

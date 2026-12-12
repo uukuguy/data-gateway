@@ -31,3 +31,13 @@ class CoverageReportTests(unittest.TestCase):
         self.g.database.snapshot_id = 'next'
         self.assertFalse(service.query(*args)['items'][0]['cache_hit'])
         self.assertEqual(self.calls, 2)
+
+    def test_incomplete_scan_is_not_a_queried_empty_window(self):
+        service = CoverageReport(self.g)
+        args = ([{'metric_ref': {'id': 1}}], '2025-01-01T00:00:00+08:00', '2025-01-02T00:00:00+08:00')
+        self.assertTrue(service.query(*args)['all_windows_queried'])
+        for status, complete, missing in [('partial', False, ['H']), ('ok', True, ['H']), ('ok', False, [])]:
+            self.g.discover_metric_sources = lambda **kwargs: {
+                'status':status, 'data':{'sources':[], 'scan_complete':complete, 'missing_tables':missing}}
+            self.assertFalse(service.query(*args, cache_mode='refresh')['all_windows_queried'])
+            self.assertFalse(service.query(*args)['all_windows_queried'])

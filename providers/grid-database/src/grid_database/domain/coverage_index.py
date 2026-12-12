@@ -5,6 +5,8 @@ import json
 import sqlite3
 import time
 
+from data_gateway.contracts import gap
+
 
 def fingerprint(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,default=str).encode()).hexdigest()
@@ -55,7 +57,21 @@ class CoverageIndex:
         if metric is not None:where+=' AND metric=?';params.append(fingerprint(metric))
         with closing(self._connect()) as db:
             rows=db.execute('SELECT observed,payload FROM coverage WHERE '+where+' ORDER BY start,metric,id LIMIT ? OFFSET ?',params+[limit+1,offset]).fetchall()
-        return {'entries':[{'observed_at_epoch':r[0],**json.loads(r[1])} for r in rows[:limit]],
+        entries = []
+        for observed, payload in rows[:limit]:
+            entry = {'observed_at_epoch': observed, **json.loads(payload)}
+            # Preserve the stored observation, correcting only its legacy interpretation on read.
+            response = entry['result']
+            data = response.get('data') or {}
+            if data.get('missing_tables') and data.get('scan_complete') is True:
+                entry['legacy_scan_flag_corrected'] = True
+                data['scan_complete'] = False
+                response['status'] = 'partial'
+                response.setdefault('gaps', []).append(gap(
+                    'missing_annual_partition', 'Stored observation omitted annual partitions.',
+                    missing_tables=data['missing_tables']))
+            entries.append(entry)
+        return {'entries':entries,
                 'next_offset':offset+limit if len(rows)>limit else None,'source_revision':revision,
                 'whole_database_indexed':False,'live_data_revalidated':False,
                 'limitations':['Persisted observations, not a current live-source check; refresh coverage to verify again',

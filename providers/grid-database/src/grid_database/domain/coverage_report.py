@@ -32,7 +32,7 @@ class CoverageReport:
         revision = source_revision(gateway)
         for index,q in enumerate(queries):
             for left,right in windows:
-                identity={'format':'daily-coverage-v2','revision':revision,**q,'start':left,'end':right}
+                identity={'format':'daily-coverage-v3','revision':revision,**q,'start':left,'end':right}
                 key=hashlib.sha256(json.dumps(identity,sort_keys=True,default=str).encode()).hexdigest()
                 hit=False;age=None;cached=None
                 if cache_mode=='use':
@@ -58,7 +58,11 @@ class CoverageReport:
                 items.append({'index_written':indexed,'query_index':index,'metric_ref':q['metric_ref'],'start_time':left,'end_time':right,
                               'cache_hit':hit,'cache_age_seconds':age,'result':response})
         return {'items':items,'cache_storage':cache.storage,'cache_ttl_seconds':300,
-                'all_windows_queried':all(x['result']['status'] in {'ok','partial'} for x in items),
+                'all_windows_queried':all(
+                    x['result']['status'] == 'ok'
+                    and x['result']['data'].get('scan_complete') is True
+                    and not x['result']['data'].get('missing_tables')
+                    for x in items),
                 'whole_database_indexed':False,'sources_merged':False,
                 'limitations':['Daily boundaries use Asia/Shanghai; edge days may be partial windows',
                                'Only requested metrics/windows are indexed; absent sources are not filled',

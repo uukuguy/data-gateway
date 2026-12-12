@@ -145,7 +145,9 @@ async def business_check(call, source, grid, name):
     ]
 
 
-async def evaluate(*, regions=False, equipment=False, generator_metrics=False):
+async def evaluate(
+    *, regions=False, equipment=False, generator_metrics=False, plants=False
+):
     from capstone_agent.gateway_diagnostics import attempt_diagnostics
     from scripts.check_capstone_regions import (
         ROOT,
@@ -230,14 +232,36 @@ async def evaluate(*, regions=False, equipment=False, generator_metrics=False):
             provider + "__" + t for t in description["tools"]
         }
     extra = {}
-    if equipment or generator_metrics:
+    if equipment or generator_metrics or plants:
         from scripts.check_capstone_regions import verified_inventory
         from scripts.capstone_equipment_evidence import check_equipment
 
         receipt, grids, units = await verified_inventory()
         assert receipt["snapshot"] == original[2]
         with readonly("metadata.sqlite") as meta, readonly("data.sqlite") as db:
-            if generator_metrics:
+            if plants:
+                from scripts.capstone_plant_coverage import check_plants
+
+                gateway_calls = []
+
+                async def plant_gateway(tool, partial=None, **args):
+                    reply = await client.call("data_gateway_" + tool, args, catalog)
+                    packet = reply["structuredContent"]
+                    assert not reply.get("isError") and packet["status"] == (
+                        "partial" if partial else "ok"
+                    ), (tool, packet["status"])
+                    if partial:
+                        assert packet["gaps"][0]["reason"] == partial
+                    assert packet["provenance"]["source_instance"] == source
+                    assert packet["provenance"]["database_driver"] == "sqlite"
+                    gateway_calls.append(tool)
+                    return packet["data"]
+
+                extra["plant_coverage"] = await check_plants(
+                    call, plant_gateway, source, grids, units, meta, db
+                )
+                extra["plant_gateway_calls"] = len(gateway_calls)
+            elif generator_metrics:
                 from scripts.capstone_generator_metrics import check_definitions
 
                 async def gateway(**args):
@@ -292,6 +316,11 @@ if __name__ == "__main__":
         raise SystemExit("Enable assertions for acceptance")
     parser = argparse.ArgumentParser()
     group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--plants",
+        action="store_true",
+        help="Verify plant sources and missing partitions",
+    )
     group.add_argument(
         "--generator-metrics",
         action="store_true",

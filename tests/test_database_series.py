@@ -110,6 +110,24 @@ class DatabaseSeriesTests(unittest.TestCase):
             '2026-01-01T00:00:00+08:00', '2026-01-01T00:01:00+08:00', discover_sources=True)
         self.assertEqual(response['sources'], [])
         self.assertEqual(response['missing_tables'], ['main.H_2026'])
+        self.assertFalse(response['scan_complete'])
+
+    def test_missing_partition_retains_other_sources_but_not_complete_scan(self):
+        from grid_database.database.source_access import DatabaseSourceAccess
+        with sqlite3.connect(self.path) as db:
+            db.execute("INSERT INTO H_2024 VALUES ('001','P','A','2024-01-01 00:00:00','1','2','3')")
+        response = DatabaseSourceAccess(self.backend).response('metric_sources', read_series,
+            backend=self.backend, mapping=self.mapping, object_id='001', measurement_id='P',
+            start_time='2023-12-31T23:59:00+08:00', end_time='2024-01-01T00:01:00+08:00',
+            discover_sources=True)
+        self.assertEqual(response['status'], 'partial')
+        self.assertEqual(response['gaps'][0]['reason'], 'missing_annual_partition')
+        self.assertFalse(response['data']['scan_complete'])
+        self.assertEqual(response['data']['missing_tables'], ['main.H_2023'])
+        source, = response['data']['sources']
+        self.assertEqual(source['coverage']['valid_points'], 1)
+        self.assertEqual(source['coverage']['missing_points'], 1)
+
 
     def test_source_discovery_reports_missing_null_and_valid_coverage(self):
         data = read_series(self.backend,self.mapping,'001','P','2025-01-01T00:00:00+08:00',
