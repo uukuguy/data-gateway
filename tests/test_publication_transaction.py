@@ -49,6 +49,13 @@ class PublicationTransactionTests(unittest.TestCase):
         self.assertEqual(self.manager.active.read_text(), before)
         self.assertEqual(publication_path().read_text(), 'original')
 
+    def test_clean_start_does_not_wait_for_deployer_publication_lock(self):
+        # The deployment process owns publish.lock until the new MCP is ready.
+        with self.manager._exclusive_publication(), patch.object(
+                ToolsetManagement, '_exclusive_publication', side_effect=AssertionError("startup deadlock")):
+            restarted = ToolsetManagement(self.gateway, self.root / 'state')
+        self.assertEqual(restarted.entries, self.manager.entries)
+
     def test_restart_recovers_interrupted_transaction(self):
         active = self.manager.active.read_text()
         journal = self.manager.state / 'publication-transaction.json'

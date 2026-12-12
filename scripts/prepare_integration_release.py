@@ -16,7 +16,7 @@ def prepare(target):
     target.mkdir(parents=True, exist_ok=False)
     for name in ('src', 'providers', 'scripts', 'config', 'engines'):
         shutil.copytree(ROOT / name, target / name,
-                        ignore=shutil.ignore_patterns('.venv', '__pycache__', '*.pyc'))
+                        ignore=shutil.ignore_patterns('.venv', '.cache', '__pycache__', '*.pyc'))
     for name in ('pyproject.toml', 'uv.lock', 'README.md'):
         shutil.copy2(ROOT / name, target / name)
     # Credentials are instance-local; snapshots are immutable, read-only input files.

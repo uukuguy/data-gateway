@@ -12,6 +12,8 @@ class IntegrationReleaseTests(unittest.TestCase):
             root = Path(directory) / 'source'
             for name in ['src/data_gateway', 'providers', 'scripts', 'config', 'engines', 'runtime/dameng']:
                 (root / name).mkdir(parents=True)
+            (root / 'config/.cache').mkdir()
+            (root / 'config/.cache/statistics.sqlite3').write_bytes(b'local-only')
             (root / 'src/data_gateway/code.py').write_text('original')
             (root / 'providers/plugin.py').write_text('provider-original')
             for name in ['pyproject.toml', 'uv.lock', 'README.md']:
@@ -32,6 +34,7 @@ class IntegrationReleaseTests(unittest.TestCase):
             self.assertEqual(config['database']['data_path'], str((root / 'snapshot/data.sqlite').resolve()))
             self.assertEqual((target / 'runtime/dameng/connection.json').stat().st_mode & 0o777, 0o600)
             self.assertFalse((target / 'snapshot').exists())
+            self.assertFalse((target / 'config/.cache').exists())
             manifest=json.loads((target/'release.json').read_text())
             self.assertIn('scripts', manifest['component_sha256'])
             self.assertIn('engines', manifest['component_sha256'])

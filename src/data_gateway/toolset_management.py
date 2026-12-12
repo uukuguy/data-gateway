@@ -37,8 +37,12 @@ class ToolsetManagement:
         self.fingerprint=hashlib.sha256(gateway.catalog.settings.model_dump_json().encode()).hexdigest()
         self.tickets={}
         self.before_activate=None
-        with self._exclusive_publication():
-            self._recover_publication()
+        # A managed reload holds publish.lock until this process is serving.
+        # Only interrupted writes require recovery. Recheck under the lock in
+        # case a concurrent publisher finished before we acquired it.
+        if (self.state/'publication-transaction.json').exists():
+            with self._exclusive_publication():
+                self._recover_publication()
         self.entries,self.policy=self._load_saved()
         self.runtime=self.build(self.entries)
 

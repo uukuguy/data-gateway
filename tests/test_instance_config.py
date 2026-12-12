@@ -24,6 +24,20 @@ class InstanceConfigTests(unittest.TestCase):
         self.assertNotIn('18001',args)
 
 class ReloadSafetyTests(unittest.TestCase):
+    def test_unfinished_publication_blocks_rebase_before_stop(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder)
+            directory = state / 'toolset-management'
+            directory.mkdir()
+            journal = directory / 'publication-transaction.json'
+            journal.write_text('{}')
+            with patch('scripts.integration_gateway.stop') as stop:
+                with self.assertRaisesRegex(ValueError, 'Pending tool publication'):
+                    reload_config(state)
+                stop.assert_not_called()
+            self.assertTrue(journal.is_file())
+
+
     def test_unchanged_configuration_does_not_stop_instance(self):
         with tempfile.TemporaryDirectory() as folder:
             with patch('scripts.instance_config.check', return_value=({}, {}, {'changed':False,'source':'desired.json'})):

@@ -171,6 +171,10 @@ def candidate_integrity(target):
 
 
 def check(state,target_release=None):
+    # A new process cannot recover the old publication under the deployment
+    # lock. Do not rebase an uncommitted active.json onto the new configuration.
+    if (state/'toolset-management/publication-transaction.json').exists():
+        raise ValueError('Pending tool publication; finish or recover it before deployment')
     integrity = candidate_integrity(target_release) if target_release is not None else {'status': 'not_requested'}
     manifest=read(state/'current.json');release=Path(manifest['release_path']);source,applied,launchfile,appliedlaunch=paths(state,manifest)
     if not applied.exists() or not appliedlaunch.exists():raise ValueError('Run config-init before editing instance configuration')
