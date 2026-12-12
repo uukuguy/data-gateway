@@ -376,3 +376,63 @@ def test_review_keeps_first_answer_and_never_exposes_oracle(monkeypatch):
     asyncio.run(series.review_answer(None, record))
     assert len(calls) == 1 and record["review"]["original"] == original
     assert record["answer"]["values"] == [7] and len(record["calls"]) == 1
+
+
+def test_retained_review_uses_first_answer_without_tools_or_oracle(
+    monkeypatch, tmp_path
+):
+    from scripts.review_series_receipts import review_directory
+    from scripts.agent_benchmark_report import summarize
+    from data_gateway.progressive_discovery import fingerprint
+
+    root = tmp_path / "before"
+    path = root / "Q03" / "receipt.json"
+    path.parent.mkdir(parents=True)
+    original = dict(decision="answer", values=["121"], evidence=[1])
+    question, expected = series.cases(1)["Q03"]
+    source = dict(
+        case="Q03",
+        model=series.MODEL,
+        expected=expected,
+        seed=1,
+        prompt=question,
+        calls=[],
+        answer={"reason": "discard previous review"},
+        review=dict(original=original, seconds=1),
+        seconds=5,
+        source_calls=2,
+        contract_sha256="fixture",
+        score={"private_oracle": True},
+    )
+    path.write_text(json.dumps(source))
+
+    async def client_post(self, url, *, json):
+        assert url == "/api/chat"
+        assert json["format"]["properties"]["answer"]["properties"]["values"][
+            "items"
+        ] == {"type": "number"}
+        assert "private_oracle" not in str(
+            json
+        ) and "discard previous review" not in str(json)
+        assert '["121"]' in str(json)
+        import httpx
+
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", "http://localhost/api/chat"),
+            json={
+                "message": {
+                    "content": '{"answer":{"decision":"answer","values":[121],"evidence":[]}}'
+                }
+            },
+        )
+
+    monkeypatch.setattr(series.httpx.AsyncClient, "post", client_post)
+    out = tmp_path / "after"
+    asyncio.run(review_directory(root, out))
+    report = summarize(out, seed=1)
+    assert report["results"][0]["reused_receipt_sha256"] == fingerprint(source)
+    assert report["summary"]["new_source_reads"] == 0
+    assert report["summary"]["source_reads"] == 2
+    assert report["summary"]["strict_pass"] == 0
+    assert json.loads(path.read_text()) == source

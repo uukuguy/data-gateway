@@ -83,6 +83,29 @@ def model_packet(packet):
     return {**packet, "data": view}
 
 
+REVIEW_SCHEMA = {
+    "type": "object",
+    "required": ["answer"],
+    "additionalProperties": False,
+    "properties": {
+        "answer": {
+            "type": "object",
+            "required": ["decision", "reason", "values", "evidence"],
+            "additionalProperties": False,
+            "properties": {
+                "decision": {"type": "string", "enum": ["answer", "stop"]},
+                "reason": {"type": "string"},
+                "values": {"type": "array", "items": {"type": "number"}},
+                "evidence": {
+                    "type": "array",
+                    "items": {"type": "integer", "minimum": 1},
+                },
+            },
+        }
+    },
+}
+
+
 async def choose(client, messages):
     reply = await client.post(
         "/api/chat",
@@ -90,7 +113,7 @@ async def choose(client, messages):
             "model": MODEL,
             "messages": messages,
             "stream": False,
-            "format": "json",
+            "format": REVIEW_SCHEMA if messages[-1]["content"] == REVIEW else "json",
             "options": {
                 "temperature": 0,
                 "seed": 42,
@@ -184,7 +207,7 @@ async def interact(
     )
 
 
-REVIEW = """请独立复核刚才的回答，只能使用原问题及已有工具结果，不能再次调用工具。逐项核对每个要求，包含补充问题，所有被问及的数值按原顺序写入 values 且用 JSON 数字，不要加引号。解释不能替代 values。引用产生最终结果或实际缺口的返回轮次，不得只引用预检。若证据不足，decision 为 stop 且 values 为空，不得填零或猜测。保留正确内容，仍只输出一个 {"answer":{...}}。"""
+REVIEW = """请独立复核刚才的回答，只能使用原问题及已有工具结果，不能再次调用工具。逐项核对每个要求，包含补充问题，所有被问及的数值按原顺序写入 values 且用 JSON 数字，不要加引号。解释不能替代 values。只列明确要求交付的数值，不要把辅助比较值或计算过程加入数组。引用产生最终结果或实际缺口的返回轮次，不得只引用预检。若证据不足，decision 为 stop 且 values 为空，不得填零或猜测。保留正确内容，仍只输出一个 {"answer":{...}}。"""
 
 
 async def review_answer(client, record):
@@ -213,15 +236,28 @@ async def review_answer(client, record):
                 },
             ]
         )
-    messages.extend(
-        [
-            {"role": "assistant", "content": compact({"answer": original})},
-            {"role": "user", "content": REVIEW},
-        ]
-    )
+    messages.append({"role": "assistant", "content": compact({"answer": original})})
+    # Highlight evidence routing errors without consulting the expected answer.
+    references = original.get("evidence")
+    if not isinstance(references, list):
+        references = []
+    cited = [r["reply"] for r in record["calls"] if r["turn"] in references]
+    if not any(r.get("gaps") or (r.get("data") or {}).get("series") for r in cited):
+        if any(
+            r["reply"].get("gaps") or (r["reply"].get("data") or {}).get("series")
+            for r in record["calls"]
+        ):
+            messages.append(
+                {
+                    "role": "user",
+                    "content": "当前引用未包含已返回的执行结果或缺口，请检查实际返回轮次。",
+                }
+            )
+    messages.append({"role": "user", "content": REVIEW})
     review = {
         "original": original,
-        "request_sha256": fingerprint(messages),
+        "request_sha256": fingerprint([messages, REVIEW_SCHEMA]),
+        "schema_sha256": fingerprint(REVIEW_SCHEMA),
         "accepted": False,
     }
     record["review"] = review

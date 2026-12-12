@@ -53,6 +53,8 @@ def summarize(root, *, seed=None):
             ):
                 raise ValueError(f"unexpected question or oracle {key}")
             marks = series.score(record, reference[1])
+            if "reused_receipt_sha256" in record:
+                marks["reused_receipt_sha256"] = record["reused_receipt_sha256"]
             if review := record.get("review"):
                 marks["initial_passed"] = series.score(
                     {**record, "answer": review["original"]}, reference[1]
@@ -116,6 +118,12 @@ def summarize(root, *, seed=None):
         median_seconds=median(r["seconds"] for r in rows) if rows else None,
         failed=[r["case"] for r in rows if not r["passed"]],
     )
+    if any("reused_receipt_sha256" in r for r in rows):
+        if not all("reused_receipt_sha256" in r for r in rows):
+            raise ValueError("Mixed live and reused receipts")
+        summary["mode"] = "review_retained_traces"
+        summary["new_source_reads"] = 0
+        summary["new_tool_calls"] = 0
     if not historical and any("initial_passed" in r for r in rows):
         summary["review_attempts"] = sum("initial_passed" in r for r in rows)
         summary["strict_before_review"] = sum(
