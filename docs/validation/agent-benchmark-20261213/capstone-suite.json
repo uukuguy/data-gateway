@@ -1,0 +1,117 @@
+{
+  "scope": "isolated_capstone_http",
+  "passed": 18,
+  "failed": 0,
+  "model_evaluated": false,
+  "production_verified": false,
+  "cases": [
+    {
+      "name": "navigation",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "ca1e3a912edfc3f626c73e2332026995b148f604d11cb7f869c926c6a964b548"
+    },
+    {
+      "name": "native-grants",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "23278fb8feaecd5c266f4a098bf204bcee6edda11d2e66626fbbae0ab1d4e2e5"
+    },
+    {
+      "name": "grants-inflight",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "b42d3c5f6f485458a8c009527a70a442518e35c4c8776f187e3e40e17f88121b"
+    },
+    {
+      "name": "grants-queued",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "1e994596664b2f8c3a9361fc54c0f13cae45267b27a20c0a30f558216f5026e3"
+    },
+    {
+      "name": "provider-publication",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "3468552d12774efcefef8008c19f41b2d3f1040e407086889729be4e4b672471"
+    },
+    {
+      "name": "publication-inflight",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "ee0bc820ee5e52f840a5c319648b668abcdae842265fa2a8634153ae951ea110"
+    },
+    {
+      "name": "publication-queued",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "8892c3195f554351450a712cf98fe52255873b347ff623039e31c02d610f0cfc"
+    },
+    {
+      "name": "shared-session",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "8ae05ae8e63260b61ec404fb8f821c048bfdfd17e33cfeae63c33f61d84bba9b"
+    },
+    {
+      "name": "shared-session-cached",
+      "catalog_cache_seconds": 120,
+      "status": "passed",
+      "receipt_sha256": "8ae05ae8e63260b61ec404fb8f821c048bfdfd17e33cfeae63c33f61d84bba9b"
+    },
+    {
+      "name": "receipt-loss",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "84f6841b199edc75b29cdbe4aa5c996fdc4fe368186240fc86c3cfa4dd972317"
+    },
+    {
+      "name": "receipt-loss-cached",
+      "catalog_cache_seconds": 120,
+      "status": "passed",
+      "receipt_sha256": "84f6841b199edc75b29cdbe4aa5c996fdc4fe368186240fc86c3cfa4dd972317"
+    },
+    {
+      "name": "query-evidence",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "8ce520677bd90bb16298d0c74f97c92f02dc85cfe9be2bcdfe6063abcc90d446"
+    },
+    {
+      "name": "cross-service-revision",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "1121c108f13992caf7f5579a464c82dcef932160c85578b36aa9dea801a9f1f0"
+    },
+    {
+      "name": "observations",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "088dd97452d3307c93db8d916823e45ec16941aa1c0c21f167d267e8f84cf23e"
+    },
+    {
+      "name": "coverage-grants",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "323cac96b520044e9af8b4dcb416fe8e3f717b32f8c896c39510df46f7f31a7d"
+    },
+    {
+      "name": "segment-receipts",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "bab57117c3a732048f5cd9ac0ab4ee6b9866078180d64bc13845fa52337ba471"
+    },
+    {
+      "name": "alignment-receipts",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "0f5dd1ceda6e0681238f0def55bc4bfa7a9a31d6a5406093eb49c8f17455bb8f"
+    },
+    {
+      "name": "topology-artifacts",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "a01ed1ddd5f4791fa4a807267961e08596b95ac1717be4d1c9290b9503c63290"
+    }
+  ]
+}

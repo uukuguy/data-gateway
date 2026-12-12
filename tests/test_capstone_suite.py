@@ -1,0 +1,70 @@
+import json
+import subprocess
+
+import pytest
+
+from scripts import check_capstone_suite as suite
+
+
+def test_suite_includes_only_disposable_scenarios():
+    cases = list(suite.scenarios())
+    assert len(cases) == len({case.name for case in cases}) == 18
+    assert {case.receipt for case in cases if case.cache_seconds == 120} == {
+        "receipt-loss",
+        "shared-session",
+    }
+    for case in cases:
+        baseline = suite.BASELINES / f"capstone-{case.receipt}.json"
+        document = json.loads(baseline.read_bytes())
+        for row in document if isinstance(document, list) else [document]:
+            assert "synthetic" in row["scope"]
+            assert row.get("model_called", row.get("language_model_called")) is False
+        assert (suite.ROOT / "scripts" / f"check_capstone_{case.module}.py").is_file()
+
+
+@pytest.mark.parametrize(
+    "body,code,status",
+    [
+        (b'{"ok": true}', 0, "passed"),
+        (b'{"ok": 1}', 0, "receipt_mismatch"),
+        (b'{"ok":true,"private":42}', 0, "receipt_mismatch"),
+        (b'{"ok":true,"ok":true}', 0, "invalid_receipt"),
+        (b'{"ok":NaN}', 0, "invalid_receipt"),
+        (b"private content", 0, "invalid_receipt"),
+        (b'{"ok":true}', 1, "driver_failed"),
+    ],
+)
+def test_match_strictly_without_exporting_child_data(
+    tmp_path, monkeypatch, body, code, status
+):
+    monkeypatch.setattr(suite, "BASELINES", tmp_path)
+    (tmp_path / "capstone-example.json").write_text('{"ok":true}')
+    monkeypatch.setenv("DATA_GATEWAY_ACCESS_FILE", "private")
+    monkeypatch.setenv("MCP_AUTH_FIXTURE", "private")
+
+    def run(command, *, env, **options):
+        assert "DATA_GATEWAY_ACCESS_FILE" not in env and "MCP_AUTH_FIXTURE" not in env
+        assert env["DATA_GATEWAY_UPSTREAM_CATALOG_CACHE_SECONDS"] == "120"
+        return subprocess.CompletedProcess(command, code, body, b"private error")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    report = suite.check(
+        suite.Scenario("example", "example", cache_seconds=120), tmp_path
+    )
+    assert report["status"] == status
+    assert ("receipt_sha256" in report) == (status == "passed")
+    assert "private" not in json.dumps(report)
+
+
+def test_missing_baseline_and_timeout_do_not_skip_other_cases(tmp_path, monkeypatch):
+    monkeypatch.setattr(suite, "BASELINES", tmp_path)
+    (tmp_path / "capstone-navigation.json").write_text('{"ok":true}')
+
+    def timeout(command, **kwargs):
+        raise subprocess.TimeoutExpired(command, 180)
+
+    monkeypatch.setattr(subprocess, "run", timeout)
+    report = suite.suite(tmp_path / "packages/capstone-agent/src")
+    assert report["failed"] == 18 and report["passed"] == 0
+    assert report["cases"][0]["status"] == "timeout"
+    assert report["cases"][-1]["status"] == "invalid_baseline"

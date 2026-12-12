@@ -7,6 +7,7 @@ SCAN_STDIO_CONFIG ?= config/scans/epri.json
 .PHONY: help scan-data-services scan-data-services-stdio check-data-services
 
 help:
+	@printf '%s\n' 'make check-capstone-suite     Verify isolated Capstone HTTP workflows against sanitized receipts'
 	@printf '%s\n' 'make test-akg                 Run isolated AKG wheel and gateway contract tests' 'make evaluate-capstone        Read local integration dictionary through Capstone'
 	@printf '%s\n' 'make config-check             Validate fixed instance files offline' 'make config-reload            Apply checked config, preserving saved state' 'make config-release-check RELEASE=/path  Validate a prepared program release' 'make config-deploy RELEASE=/path         Switch program, retaining instance files' 'make offline-check            Run bounded regression; remote sockets forbidden' 'make test-fast                Run fast core, provider, and standalone service tests' 'make test-all                 Run isolated services, providers and the full root pytest suite'
 	@printf '%s\n' \
@@ -246,7 +247,10 @@ CAPSTONE_SRC ?= ../capstone/packages/capstone-agent/src
 test-akg:
 	$(MAKE) -C "$(AKG)" integration GATEWAY="$(CURDIR)" CAPSTONE_SRC="$(if $(wildcard $(CAPSTONE_SRC)/capstone_agent/data_gateway_mcp.py),$(abspath $(CAPSTONE_SRC)),)"
 
-.PHONY: check-capstone-navigation
+.PHONY: check-capstone-suite check-capstone-navigation
+check-capstone-suite:
+	@$(INSTANCE_PYTHON) -m scripts.check_capstone_suite --capstone-src "$(abspath $(CAPSTONE_SRC))"
+
 check-capstone-navigation:
 	PYTHONPATH="$(abspath $(CAPSTONE_SRC)):$(CURDIR)/services/epri-query-mcp/src" $(INSTANCE_PYTHON) -m scripts.check_capstone_navigation
 

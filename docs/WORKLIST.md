@@ -636,6 +636,10 @@ R3续进：国调exports.MeasurementExports复用analysis_store与file_artifacts
 
 详见[离线深化复验记录](validation/2026-12-12-offline-hardening.md)。
 
+### P07 网关原生工具隔离验收（2026-12-13）
+
+`make check-capstone-suite` 已通过 [18 个隔离场景](validation/2026-12-13-agent-benchmark.md#网关侧隔离回归)，覆盖陌生目录、授权和发布切换、共享会话、响应丢失、查询复算、来源换版、覆盖报告、分段回执和拓扑产物。独立于 AKG 及常驻数据服务。P04 自主拆解和生产现场验证保持未验收。
+
 ### P07 当前优先次序（2026-12-12 调整）
 
 1. 先验智能体自主探索和复杂任务。分开记录历史台账导航、合成时序分析、Capstone 真实业务执行。检查数值、停止理由、引用、换版恢复及重复调用。详见[自主评测记录](validation/2026-12-12-agent-benchmark.md)。
