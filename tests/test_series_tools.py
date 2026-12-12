@@ -841,4 +841,21 @@ def test_misaligned_window_invites_correction_without_source_access(fixture):
     data = response["data"]
     assert data["candidates"][0]["missing"] == ["window_or_budget"]
     assert data["next_tool"] is None and "重新发现" in data["guidance"]
+    action = data["next_action"]
+    assert action["tool"] == "discover_series_sources"
+    assert action["arguments"]["end_time"] == END
+    assert action["arguments"]["expected_catalog_revision"] == data["catalog_revision"]
+    fixed = asyncio.run(call(server, action["tool"], **action["arguments"]))
+    assert not fixed["data"]["candidates"][0]["missing"]
+    assert "next_action" not in fixed["data"]
+    out = asyncio.run(
+        call(
+            server,
+            "discover_series_sources",
+            query="load",
+            start_time=START,
+            end_time="2026-07-01T01:59:59+08:00",
+        )
+    )
+    assert "next_action" not in out["data"]
     assert not calls

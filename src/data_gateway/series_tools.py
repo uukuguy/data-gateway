@@ -5,6 +5,7 @@ import contextvars
 import logging
 import sqlite3
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -280,6 +281,37 @@ class Analysis:
                 "北京时间用 +08:00，整月从当月首日零点至下月首日零点，不用末日 23:59:59。"
                 "检查 valid_from、valid_to、采样间隔和分片预算，不得擅自缩小统计范围。"
             )
+            # Suggest only an explicitly revalidated discovery. Never adjust a read.
+            _, stop = validate_window(start, end)
+            if (
+                not offset
+                and data["next_offset"] is None
+                and stop.second == 59
+                and not stop.microsecond
+                and stop.year < 9999
+            ):
+                proposed = (stop + timedelta(seconds=1)).isoformat()
+                for candidate in data["candidates"]:
+                    try:
+                        plan_windows(visible[candidate["id"]], start, proposed)
+                    except ValueError:
+                        continue
+                    data[
+                        "guidance"
+                    ] += "若原意包含末秒，按 next_action 重新发现以确认右开边界。"
+                    data["next_action"] = {
+                        "tool": "discover_series_sources",
+                        "arguments": {
+                            "query": query,
+                            "operation": operation,
+                            "start_time": start,
+                            "end_time": proposed,
+                            "offset": 0,
+                            "limit": limit,
+                            "expected_catalog_revision": revision,
+                        },
+                    }
+                    break
         elif all(m["missing"] for m in matches):
             data["next_tool"] = None
             data["guidance"] = (
@@ -728,6 +760,21 @@ class Analysis:
             ],
             "replay": action == "replay",
             "formula": plan["formula"],
+        }
+        # Public scope is separate from the frozen numerical result digest.
+        info["result_scope"] = {
+            "inputs": [{"id": k, "metric": self.index[k].metric} for k in plan["ids"]],
+            "energy_requested": plan["operation"] == "energy",
+            "comparison_requested": len(plan["ids"]) == 2,
+            "guidance": (
+                "仅引用列出的输入与已计算字段。未读取的来源不能推断，上报量须有独立上报来源。"
+                + (
+                    "当前未核算电量，如需折算须用 energy，不能将均值或峰值当作电量。"
+                    if plan["operation"] != "energy"
+                    else ""
+                )
+                + ("本计划未计算跨源差额。" if len(plan["ids"]) == 1 else "")
+            ),
         }
         verified = all(
             s["quality"]["status"] == "verified" for s in data["series"]
