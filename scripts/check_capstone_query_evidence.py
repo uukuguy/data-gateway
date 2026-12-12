@@ -4,15 +4,21 @@ import asyncio
 from contextlib import closing
 import json
 import sqlite3
+from unittest.mock import Mock, patch
+
+from scripts.check_capstone_services import EvidenceRevision
 
 from scripts.check_capstone_native_grants import EXECUTE, PREPARE, run
 
 
 async def verify(client, path):
+    from epri_query.service import QueryService
+
     catalog = await client.prepare()
+    revision = EvidenceRevision()
     keys = {value["name"]: key for key, value in catalog["tools"].items()}
 
-    async def call(tool, request, ref=None, *, stale=False):
+    async def call(tool, request, ref=None, *, stale=False, busy=False):
         args = dict(request=request)
         if ref:
             args["expected_query_ref"] = ref
@@ -20,6 +26,11 @@ async def verify(client, path):
         assert not response.get("isError")
         packet = response["structuredContent"]
         assert packet["provenance"]["transaction_snapshot_verified"] is False
+        if busy:
+            assert packet["status"] == "error" and packet["data"] == {}
+            assert packet["error"]["reason"] == "service_busy"
+            assert packet["error"]["scope"]["executed"] is False
+            return
         if stale:
             assert packet["status"] == "error" and packet["data"] == {}
             error = packet["error"]
@@ -29,6 +40,7 @@ async def verify(client, path):
             return
         assert packet["status"] == "ok"
         data = packet["data"]
+        revision.observe(data)
         if tool == PREPARE:
             assert data["execution_allowed"] and not data["query_executed"]
             return data["query_ref"]
@@ -46,6 +58,20 @@ async def verify(client, path):
             {"op": "sum", "field": "t.VALUE", "as": "total"},
         ],
     )
+
+    async def interrupted():
+        raw_ref = await call(PREPARE, raw)
+        total_ref = await call(PREPARE, summary)
+        rows = await call(EXECUTE, raw, raw_ref)
+        # Simulate queue exhaustion without sleeping for a full service timeout.
+        # The real operation wrapper must report that execution never started.
+        busy = Mock()
+        busy.acquire.return_value = False
+        with patch.object(QueryService, "lock", property(lambda _: busy), create=True):
+            await call(EXECUTE, summary, total_ref, busy=True)
+        busy.acquire.assert_called_once()
+        busy.release.assert_not_called()
+        return rows, total_ref
 
     async def check(expected):
         raw_ref = await call(PREPARE, raw)
@@ -79,13 +105,45 @@ async def verify(client, path):
         )
         for request, ref in zip((raw, summary), old, strict=True):
             await call(EXECUTE, request, ref, stale=True)
+        revision = EvidenceRevision()
         fresh = await check(dict(s1=0, s2=23, s3=None))
         assert all(a != b for a, b in zip(old, fresh, strict=True))
+        # Retry only the missing aggregate after a fresh, matching preflight.
+        retained, pending_ref = await interrupted()
+        retry_ref = await call(PREPARE, summary)
+        assert pending_ref == retry_ref
+        assert await call(EXECUTE, summary, retry_ref) == [
+            dict(
+                records=3,
+                observed=2,
+                total=sum(r["t.VALUE"] for r in retained if r["t.VALUE"] is not None),
+            )
+        ]
+
+        # Swapping the values changes both records but leaves all three aggregates intact.
+        retained, _ = await interrupted()
+        writer.execute("UPDATE stations SET VALUE=23-VALUE WHERE VALUE IS NOT NULL")
+        try:
+            await call(PREPARE, summary)
+        except ValueError as exc:
+            assert str(exc) == "SQLite source revision changed"
+        else:
+            raise AssertionError("mixed evidence accepted")
+        assert {row["t.ID"]: row["t.VALUE"] for row in retained} == dict(
+            s1=0, s2=23, s3=None
+        )
+        revision = EvidenceRevision()
+        await check(dict(s1=23, s2=0, s3=None))
+
     return dict(
         scope="isolated_synthetic_sqlite_wal",
         model_called=False,
-        matched_raw_replays=2,
-        matched_independent_aggregates=2,
+        matched_raw_replays=3,
+        matched_independent_aggregates=4,
+        injected_pre_execution_interruptions=2,
+        explicit_summary_only_retries=1,
+        mixed_revision_blocked_before_retry=True,
+        equal_totals_after_row_changes=True,
         stale_bindings_rejected_before_execution=2,
         zero_and_null_distinguished=True,
         transaction_snapshot_verified=False,

@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import re
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,6 +11,28 @@ CATALOG = "epri-catalog"
 QUERY = "epri-query"
 COUNTS = {CATALOG: 11, QUERY: 5}
 TABLE = "SG_DATACENTER.SG_CON_PWRGRID_B"
+
+
+class EvidenceRevision:
+    """Pin one local SQLite evidence set. A failed comparison invalidates the set."""
+
+    def __init__(self):
+        self._revision = None
+        self._invalid = False
+
+    def observe(self, data):
+        revision = data.get("source_revision")
+        if self._invalid:
+            raise ValueError("restart the evidence set")
+        if not isinstance(revision, str) or not re.fullmatch(
+            r"sqlite-v1:[0-9a-f]{64}", revision
+        ):
+            self._invalid = True
+            raise ValueError("missing or unsupported SQLite source revision")
+        if self._revision is not None and self._revision != revision:
+            self._invalid = True
+            raise ValueError("SQLite source revision changed")
+        self._revision = revision
 
 
 def check_origin(packet, source, instance):
@@ -182,6 +205,7 @@ async def evaluate(
     assert catalog["instance"]["instance_id"] == "3db5bb96-2c27-4d97-8584-346bc4a18656"
     context = attempt_diagnostics(uuid4().hex)
     calls = []
+    query_revision = EvidenceRevision()
 
     async def call(provider, native, reject=None, **args):
         tool = provider + "__" + native
@@ -213,6 +237,11 @@ async def evaluate(
                 assert packet["error"]["scope"]["executed"] is False
         else:
             assert packet["status"] == "ok" and packet["error"] is None
+            if provider == QUERY and native in {
+                "prepare_data_query",
+                "execute_data_query",
+            }:
+                query_revision.observe(packet["data"])
         calls.append((call_id, provider, native, reject))
         return packet["data"]
 

@@ -5,6 +5,7 @@ import pytest
 
 from scripts.check_capstone_services import (
     CATALOG,
+    EvidenceRevision,
     business_check,
     check_origin,
     verify_routes,
@@ -110,3 +111,25 @@ def test_unresolved_object_stops_before_query(change):
     call.assert_awaited_once_with(
         CATALOG, "find_business_objects", object_type="grid", name="fixture"
     )
+
+
+@pytest.mark.parametrize(
+    "invalid", [None, 1, [], "", "sqlite-v1:abc", "sqlite-v2:" + "a" * 64]
+)
+def test_source_revision_must_be_comparable(invalid):
+    pin = EvidenceRevision()
+    with pytest.raises(ValueError, match="missing or unsupported"):
+        pin.observe({"source_revision": invalid})
+
+
+def test_revision_change_invalidates_the_entire_run_even_if_totals_match():
+    pin = EvidenceRevision()
+    first = dict(source_revision="sqlite-v1:" + "a" * 64, query_ref="detail")
+    summary = dict(first, query_ref="summary", rows=[{"total": 23}])
+    pin.observe(first)
+    pin.observe(summary)
+    with pytest.raises(ValueError, match="revision changed"):
+        pin.observe(dict(summary, source_revision="sqlite-v1:" + "b" * 64))
+    with pytest.raises(ValueError, match="restart"):
+        pin.observe(first)
+    EvidenceRevision().observe(first)

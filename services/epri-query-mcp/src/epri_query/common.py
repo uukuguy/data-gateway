@@ -35,7 +35,7 @@ def operation(function):
         acquired = self.lock.acquire(timeout=self.settings.request_timeout_seconds)
         try:
             if not acquired:
-                raise SourceError('service_busy', 'Request queue budget exhausted; retry later')
+                raise SourceError('service_busy', 'Request queue budget exhausted; retry later', executed=False)
             remaining = self.settings.request_timeout_seconds - (time.monotonic()-started)
             if remaining <= 0:
                 raise SourceError('query_timeout', 'Request budget exhausted before source access', executed=False)

@@ -172,6 +172,13 @@ class Exploration:
         plan={'query_ref':ref, 'tables':tables, 'outputs':names, 'limit':limit,
             'warnings':warnings, 'cost_estimate_kind':'catalog_counts_only', 'filtered_rows_estimate':None,
             'business_semantics_verified':False, 'query_executed':False}
+        if self.backend.driver.name == 'sqlite':
+            # Request-independent comparison only. A connection identity on
+            # other drivers cannot establish a revision of their data.
+            source = {'source': self.backend.source_id, 'revision': revision}
+            plan['source_revision'] = 'sqlite-v1:' + hashlib.sha256(
+                json.dumps(source, sort_keys=True).encode()).hexdigest()
+            warnings.append('Compare source_revision across SQLite queries; restart the evidence set on change. File identity is not a transaction snapshot.')
         explain=getattr(self.backend.driver,'query_plan',None)
         if explain:
             bounded,bound=self.backend.driver.page(sql,parameters,limit+1,0)

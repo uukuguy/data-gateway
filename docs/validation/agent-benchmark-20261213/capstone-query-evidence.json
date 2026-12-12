@@ -1,8 +1,12 @@
 {
   "scope": "isolated_synthetic_sqlite_wal",
   "model_called": false,
-  "matched_raw_replays": 2,
-  "matched_independent_aggregates": 2,
+  "matched_raw_replays": 3,
+  "matched_independent_aggregates": 4,
+  "injected_pre_execution_interruptions": 2,
+  "explicit_summary_only_retries": 1,
+  "mixed_revision_blocked_before_retry": true,
+  "equal_totals_after_row_changes": true,
   "stale_bindings_rejected_before_execution": 2,
   "zero_and_null_distinguished": true,
   "transaction_snapshot_verified": false

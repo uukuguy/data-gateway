@@ -58,6 +58,18 @@ class RevisionTests(unittest.TestCase):
         self.assertEqual(sum(row["t.VALUE"] for row in rows), 43)
         self.assertEqual(self.prepare(), new)
 
+    def test_queue_exhaustion_rejects_before_read(self):
+        with (
+            patch.object(self.service, "lock") as lock,
+            patch.object(self.service.exploration, "query") as query,
+        ):
+            lock.acquire.return_value = False
+            result = self.service.execute_data_query(self.request, self.ref)
+            query.assert_not_called()
+            lock.release.assert_not_called()
+        self.assertEqual(result["error"]["reason"], "service_busy")
+        self.assertIs(result["error"]["scope"]["executed"], False)
+
     def test_commit_during_preflight_discards_plan(self):
         driver = self.service.backend.driver
         explain = driver.query_plan
@@ -99,3 +111,26 @@ class RevisionTests(unittest.TestCase):
             self.assertNotEqual(initial, revised)
             self.update()
             self.assertNotEqual(revised, driver.cache_identity())
+
+    def test_different_queries_share_only_the_source_revision(self):
+        summary = dict(
+            table="main.readings",
+            aggregates=[{"op": "sum", "field": "t.VALUE", "as": "total"}],
+        )
+        raw = self.service.prepare_data_query(self.request)["data"]
+        plan = self.service.prepare_data_query(summary)["data"]
+        result = self.service.execute_data_query(summary, plan["query_ref"])["data"]
+        self.assertNotEqual(raw["query_ref"], plan["query_ref"])
+        self.assertRegex(raw["source_revision"], r"^sqlite-v1:[0-9a-f]{64}$")
+        self.assertEqual(raw["source_revision"], plan["source_revision"])
+        self.assertEqual(result["source_revision"], plan["source_revision"])
+        self.writer.execute("UPDATE readings SET VALUE=42-VALUE")
+        changed = self.service.execute_data_query(summary)["data"]
+        self.assertEqual(result["rows"], changed["rows"])
+        self.assertNotEqual(result["source_revision"], changed["source_revision"])
+
+    def test_connection_identity_is_not_a_data_revision(self):
+        with patch.object(self.service.backend.driver, "name", "dameng"):
+            data = self.service.prepare_data_query(self.request)["data"]
+        self.assertIn("query_ref", data)
+        self.assertNotIn("source_revision", data)
