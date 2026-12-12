@@ -6,6 +6,7 @@ from decimal import Decimal
 import re
 
 from scripts.capstone_source_pairs import verify_pairs
+from scripts.capstone_plant_daily import verify_daily_means
 from scripts.capstone_alignment_evidence import align, compare_sources
 from scripts.capstone_bucket_evidence import ABSENT, MINUTE, STATISTICS, check_buckets
 from scripts.capstone_year_boundary import (
@@ -768,6 +769,7 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
                 year=year["year"],
                 sources=summaries,
                 exception_windows=exceptions,
+                daily_means=await verify_daily_means(gateway, ref, db, table, source_keys),
                 source_pairs=await verify_pairs(
                     call, gateway, db, table, year, ref, source_keys, summaries
                 ),

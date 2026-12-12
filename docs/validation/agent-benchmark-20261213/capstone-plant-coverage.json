@@ -47,6 +47,52 @@
             "cached_gap_boundary_verified": true,
             "cached_hour_buckets_full_and_clipped": true
           },
+          "daily_means": {
+            "complete": [
+              {
+                "valid_minutes": 1440,
+                "null_minutes": 0,
+                "paired_minutes": 1440,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": false
+              },
+              {
+                "valid_minutes": 1440,
+                "null_minutes": 0,
+                "paired_minutes": 1440,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": false
+              }
+            ],
+            "partial": [
+              {
+                "valid_minutes": 1380,
+                "null_minutes": 60,
+                "paired_minutes": 1380,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": true,
+                "paired_mean_differs": false
+              },
+              {
+                "valid_minutes": 1440,
+                "null_minutes": 0,
+                "paired_minutes": 1380,
+                "excluded_valid_minutes": 60,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": false
+              }
+            ]
+          },
           "source_pairs": {
             "calendar_minutes": 527040,
             "both_rows_missing": 9660,
@@ -132,6 +178,52 @@
             "common_minutes": 278,
             "cached_gap_boundary_verified": true,
             "cached_hour_buckets_full_and_clipped": true
+          },
+          "daily_means": {
+            "complete": [
+              {
+                "valid_minutes": 1440,
+                "null_minutes": 0,
+                "paired_minutes": 1440,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": false
+              },
+              {
+                "valid_minutes": 1440,
+                "null_minutes": 0,
+                "paired_minutes": 1440,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": false
+              }
+            ],
+            "partial": [
+              {
+                "valid_minutes": 1383,
+                "null_minutes": 57,
+                "paired_minutes": 1383,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": true,
+                "paired_mean_differs": false
+              },
+              {
+                "valid_minutes": 1440,
+                "null_minutes": 0,
+                "paired_minutes": 1383,
+                "excluded_valid_minutes": 57,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": true
+              }
+            ]
           },
           "source_pairs": {
             "calendar_minutes": 525600,
@@ -279,8 +371,8 @@
   },
   "discovery_revision_checks": 27,
   "definition_pagination_verified": true,
-  "series_revision_checks": 174,
+  "series_revision_checks": 238,
   "coverage_revision_checks": 32,
-  "plant_gateway_calls": 237,
+  "plant_gateway_calls": 301,
   "inventory_calls": 14
 }
