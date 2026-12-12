@@ -74,11 +74,13 @@ class SeriesStore:
                     state=state,
                     type="measurement_query",
                     completed_shards=count,
+                    total_shards=total,
                 )
-                for ref, state, count in db.execute(
+                for ref, state, count, total in db.execute(
                     """
-                SELECT ref,state,(SELECT count(*) FROM shards s WHERE s.ref=jobs.ref)
-                FROM jobs WHERE expires>? ORDER BY state='running' DESC,updated DESC LIMIT 50""",
+                SELECT ref,state,(SELECT count(*) FROM shards s WHERE s.ref=jobs.ref),
+                       json_array_length(CAST(plan AS TEXT),'$.shards')
+                FROM jobs WHERE expires>? ORDER BY state='running' DESC,updated DESC LIMIT 51""",
                     (self.clock(),),
                 )
             ]

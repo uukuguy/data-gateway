@@ -372,8 +372,18 @@ class NationalBus:
                 CASE WHEN json_extract(plan,'$.partition_sql') IS NULL THEN expected END AS reported_count,
                 (SELECT count(*) FROM records WHERE job=jobs.id) AS stored_rows
                 FROM jobs WHERE json_extract(plan,'$.source_fingerprint')=?
-                ORDER BY state='running' DESC,rowid DESC LIMIT 50""",(self.fingerprint,))
-            return [dict(row,type='record_query') for row in rows]
+                ORDER BY state='running' DESC,rowid DESC LIMIT 51""",(self.fingerprint,))
+            jobs = [dict(row, type='record_query') for row in rows]
+        workers = self._record_workers.copy()
+        for job in jobs:
+            worker = workers.get(job['job_id'])
+            job['background_running'] = bool(worker and worker.is_alive())
+        # Do not call the lazy factories. Opening a store may recover interrupted jobs.
+        if self._measurement_service is not None:
+            jobs.extend(self._measurement_service.monitor_state())
+        if self._delivery_service is not None:
+            jobs.extend(self._delivery_service.monitor_state())
+        return jobs
 
     def status(self,job_id):
         with self.db() as db:

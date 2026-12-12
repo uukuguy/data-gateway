@@ -68,6 +68,7 @@ class Monitor:
                                 "active",
                                 "jobs",
                                 "running_jobs",
+                                "jobs_truncated",
                                 "unknown",
                                 "write_failures",
                             )

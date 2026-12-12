@@ -76,8 +76,17 @@ function render(d){
  by('pagination').textContent=d.rows.length?'第 '+(offset/25+1)+' 页 · '+d.rows.length+' 条':'此范围内没有可用明细';
  by('prev').disabled=!offset;by('next').disabled=!d.more;
  const pair=(a,b)=>value(a)+' / '+value(b);
- for(const j of rt?.jobs||[])row('jobs',[j.provider,j.job_id,j.type,j.state,j.page_size,j.completed_shards==null?pair(j.stored_rows,j.reported_count):j.completed_shards+" 片",pair(j.source_calls,j.max_source_calls),pair(j.elapsed_source_seconds,j.max_total_source_seconds),j.cost_warning?'小页成本高，请核对同条件重规划':'']);
- by('unsupported').textContent=[rt?.jobs?.length?'仅显示已接入的本机任务':'暂无可用任务快照',rt?.unknown?.length?'状态未知 · '+rt.unknown.join('、'):''].join(' ');
+ for(const j of rt?.jobs||[]){
+  const progress=j.completed_shards!=null?pair(j.completed_shards,j.total_shards)+' 片':
+    j.completed_tasks!=null?pair(j.completed_tasks,j.total_tasks)+' 项':'—';
+  const calls=j.reserved_calls==null?pair(j.source_calls,j.max_source_calls):'预留 '+pair(j.reserved_calls,j.max_source_calls);
+  row('jobs',[j.provider,j.job_id,j.type,j.background_running?'后台执行中 · '+j.state:j.state,progress,j.page_size,
+    pair(j.stored_rows,j.reported_count),calls,pair(j.elapsed_source_seconds,j.max_total_source_seconds),
+    j.cost_warning?'小页成本高，请核对同条件重规划':'']);
+ }
+ by('unsupported').textContent=[rt?.jobs?.length?'仅显示已接入的本机任务':'暂无可用任务快照',
+   rt?.jobs_truncated?'任务列表已截断，运行数仅覆盖可见样本':'',
+   rt?.unknown?.length?'状态未知 · '+rt.unknown.join('、'):''].filter(Boolean).join(' · ');
 }
 async function load(){
  clearTimeout(timer);controller?.abort();const current=controller=new AbortController();

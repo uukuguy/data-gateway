@@ -38,6 +38,10 @@ def safe_job(job, provider):
                 "page_size",
                 "stored_rows",
                 "completed_shards",
+                "total_shards",
+                "completed_tasks",
+                "total_tasks",
+                "reserved_calls",
                 "reported_count",
                 "source_calls",
                 "max_source_calls",
@@ -47,6 +51,7 @@ def safe_job(job, provider):
         }
     )
     row["provider"] = identifier(provider)
+    row["background_running"] = job.get("background_running") is True
     row["cost_warning"] = bool(
         row["page_size"]
         and row["page_size"] < 200
@@ -55,21 +60,34 @@ def safe_job(job, provider):
     return row
 
 
+def _active(job):
+    return job["background_running"] or job["state"] == "running"
+
+
 def snapshot(mcp, gateway, instance):
     resources = dict(getattr(gateway, "_resources", {}))
     if hasattr(mcp, "series_store"):
         resources["gateway-series"] = mcp.series_store
     jobs = []
     unknown = []
+    truncated = False
+    running = 0
+    supported = 0
     for name, resource in resources.items():
         read = getattr(resource, "monitor_state", None)
         if not callable(read):
             unknown.append(identifier(name))
             continue
         try:
-            jobs.extend(safe_job(row, name) for row in read()[:50])
+            rows = [safe_job(row, name) for row in read()]
+            rows.sort(key=_active, reverse=True)
+            supported += 1
+            running += sum(map(_active, rows))
+            truncated |= len(rows) > 50
+            jobs.extend(rows[:50])
         except Exception:
             unknown.append(identifier(name))
+    jobs.sort(key=_active, reverse=True)
     return dict(
         instance_id=instance,
         process=f"{os.getpid()}-{START}",
@@ -79,7 +97,6 @@ def snapshot(mcp, gateway, instance):
         write_failures=mcp.diagnostics.write_failures,
         jobs=jobs[:100],
         unknown=unknown[:100],
-        running_jobs=(
-            sum(j["state"] in ("running", "queued") for j in jobs) if jobs else None
-        ),
+        jobs_truncated=truncated or len(jobs) > 100,
+        running_jobs=running if supported else None,
     )

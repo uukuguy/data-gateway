@@ -36,6 +36,30 @@ class DeliveryRuns:
             'max_bytes': max_bytes, 'ttl_seconds': ttl_seconds})
         return self.status(self.jobs.create_job(plan)['job_ref'])
 
+    def monitor_state(self):
+        """Observe local job files without calling the recovery or delivery APIs."""
+        workers = self.workers.copy()
+        paths = [p for p in self.jobs.path.glob('*.job') if not p.is_symlink()]
+        paths.sort(key=lambda p: (p.stem in workers, p.stat().st_mtime_ns), reverse=True)
+        rows = []
+        for path in paths[:51]:
+            job = self.jobs._load_job(path.stem)
+            worker = workers.get(path.stem)
+            progress = job['outputs']
+            row = dict(job_id=path.stem, type='delivery', state=job['state'],
+                       background_running=bool(worker and worker.is_alive()),
+                       completed_tasks=job['next_step'], stored_rows=progress.get('rows', 0),
+                       reserved_calls=progress.get('reserved_calls', 0))
+            # Old plans may embed large source status documents. Skip those rather
+            # than decoding megabytes per job on every sampling tick.
+            ref = job['plan_ref']
+            artifact = self.jobs._file(ref, '.artifact')
+            if not artifact.is_symlink() and artifact.is_file() and artifact.stat().st_size <= 65536:
+                plan = self.jobs._get_artifact(ref, 'plan')['data']
+                row.update(total_tasks=len(plan['source_job_ids']), max_source_calls=plan['max_source_calls'])
+            rows.append(row)
+        return rows
+
     def status(self, job_id, *, delivery_offset=0, delivery_limit=10):
         if type(delivery_offset) is not int or delivery_offset < 0 or type(delivery_limit) is not int or not 1 <= delivery_limit <= 10:
             raise ValueError('Invalid delivery page bounds')

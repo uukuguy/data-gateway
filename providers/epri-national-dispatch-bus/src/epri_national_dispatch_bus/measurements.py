@@ -313,6 +313,25 @@ class NationalMeasurements:
         return Page(points,coverage_verified=complete,response_bytes=len(json.dumps(packet,ensure_ascii=False,allow_nan=False).encode()),
                     evidence_id=evidence_id,evidence_sha256=hashlib.sha256(raw).hexdigest())
 
+    def monitor_state(self):
+        """Read indexed local progress only, without opening source evidence."""
+        from contextlib import closing
+        import sqlite3
+        workers = self.workers.copy()
+        with closing(sqlite3.connect(self.engine.path.resolve().as_uri()+'?mode=ro',uri=True,timeout=.1)) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute("""SELECT id AS job_id,state,source_calls,max_calls AS max_source_calls,
+                (SELECT count(*) FROM shards WHERE job=jobs.id) AS total_shards,
+                (SELECT count(*) FROM shards WHERE job=jobs.id AND state='done') AS completed_shards,
+                (SELECT count(*) FROM points WHERE job=jobs.id) AS stored_rows
+                FROM jobs WHERE json_extract(plan,'$.source_fingerprint')=?
+                ORDER BY state='running' DESC,rowid DESC LIMIT 51""",(self.fingerprint,))
+            jobs = [dict(row, type='measurement_query') for row in rows]
+        for job in jobs:
+            worker = workers.get(job['job_id'])
+            job['background_running'] = bool(worker and worker.is_alive())
+        return jobs
+
     def status(self,job_id):
         plan,query=self._plan(job_id);r=self.engine.summary(job_id)
         r['task']=task_status(job_id,'measurement_query',r['state'],completed=r['completed_shards'],

@@ -279,3 +279,85 @@ def test_on_site_check_requires_both_runs_and_finished_calls(tmp_path, monkeypat
     lines[0]["event"] = "started"
     path.write_text("".join(json.dumps(line) + "\n" for line in lines))
     assert not verify(path)["verified"]
+
+
+def test_national_snapshot_covers_measurements_and_deliveries_without_recovery(
+    tmp_path, monkeypatch
+):
+    monkeypatch.syspath_prepend(
+        str(Path(__file__).parents[1] / "providers/epri-national-dispatch-bus/src")
+    )
+    from epri_national_dispatch_bus.operations import NationalBus
+    from data_gateway.runtime_monitor import snapshot
+    from types import SimpleNamespace
+
+    bus = NationalBus(
+        dict(state_path=str(tmp_path), source_fingerprint="source-a"),
+        call=lambda *_: pytest.fail("unexpected source read"),
+    )
+    assert bus.monitor_state() == []
+    assert bus._measurement_service is None and bus._delivery_service is None
+    service = bus.measurements()
+    service.metric_definitions[("PwrgridConMeasure", "metric")] = {
+        "name": "private",
+        "description": "secret",
+    }
+    job = service.prepare(
+        "PwrgridConMeasure",
+        ["obj"],
+        "metric",
+        "source",
+        "2026-01-01T00:00:00+08:00",
+        "2026-01-01T12:00:00+08:00",
+        max_source_calls=8,
+    )["job_id"]
+    delivery = bus.deliveries()
+    ref = delivery.prepare([job], max_source_calls=7)["job_ref"]
+    monkeypatch.setattr(
+        delivery.jobs,
+        "get_job",
+        lambda *a: pytest.fail("monitor must never trigger recovery"),
+    )
+    monkeypatch.setattr(
+        service,
+        "status",
+        lambda *a: pytest.fail("monitor must not fetch full source status"),
+    )
+    service.workers[job] = SimpleNamespace(is_alive=lambda: True)
+    state = snapshot(
+        SimpleNamespace(diagnostics=SimpleNamespace(active=0, write_failures=0)),
+        SimpleNamespace(_resources={"national": bus}),
+        "test",
+    )
+    jobs = {item["job_id"]: item for item in state["jobs"]}
+    assert jobs[job]["total_shards"] == 2 and jobs[job]["completed_shards"] == 0
+    assert jobs[job]["max_source_calls"] == 8 and jobs[job]["background_running"]
+    assert jobs[ref]["type"] == "delivery" and jobs[ref]["max_source_calls"] == 7
+    assert jobs[ref]["reserved_calls"] == 0 and jobs[ref]["source_calls"] is None
+    assert state["running_jobs"] == 1 and "secret" not in json.dumps(state)
+    other = NationalBus(
+        dict(state_path=str(tmp_path), source_fingerprint="source-b"),
+        call=lambda *_: pytest.fail("unexpected source read"),
+    )
+    other.deliveries()
+    assert not other.monitor_state()
+
+
+def test_runtime_counts_workers_before_clipping_and_distinguishes_queued():
+    from data_gateway.runtime_monitor import snapshot
+    from types import SimpleNamespace
+
+    jobs = [dict(job_id=str(i), state="queued") for i in range(60)] + [
+        dict(job_id="live", state="running")
+    ]
+    gateway = SimpleNamespace(
+        _resources={"source": SimpleNamespace(monitor_state=lambda: jobs)}
+    )
+    result = snapshot(
+        SimpleNamespace(diagnostics=SimpleNamespace(active=0, write_failures=0)),
+        gateway,
+        "local",
+    )
+    assert result["running_jobs"] == 1
+    assert result["jobs"][0]["job_id"] == "live" and len(result["jobs"]) == 50
+    assert result["jobs_truncated"]
