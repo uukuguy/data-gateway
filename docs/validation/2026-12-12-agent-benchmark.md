@@ -156,3 +156,14 @@ make agent-dictionary-eval
 执行器 36 项通过。并行推理时优化后复测仍超时。推理结束后单独复测 134.32 秒通过，测试维持原 180 秒上限和 1,460 次取数、两对象 17,520 行、18 个文件及摘要校验。主机负载同期有变化，不能把耗时差异全部归因于本次修改。该项是合成回归，真实环境压力与限流另验。
 
 最终固定代码版本 dbe9918 关闭并行模型评测后执行 `UV_OFFLINE=1 make test-fast`，根测试 602 项及 62 个子测试通过，包含全年交付。保留一条既有 Starlette 弃用警告。三个隔离发行包安装检查通过。
+
+### 留出题组的首轮条件
+
+首次执行前固定种子 14 和 `--holdout` 的 11 道独立题面。沿用原来的模型、工具、回合限制、复核流程与 11 类任务，替换合成区域、短窗日期、数值、标识及提问方式。短窗峰值移到前一片，两类对账的差额都改为正数，跨月增长更多的时段改为前半日。对照组和留出题组的回执不可混用。按初答、复核、来源证据、换版恢复、真实发出的工具请求和被拦截动作分别记录。全套严格通过须无缺题、无失败，且全部执行日志匹配。
+
+该轮仅验证已知任务类型对新输入的适应能力。题面与评分程序由同一开发方编制，模型看不到评分答案。原始结果保留，后续纠错或复跑单列。模型确认增长时段的文字和停止理由另行核阅。
+
+```sh
+.venv/bin/python -m scripts.benchmark_series_agent --holdout --seed 14 --review-answer --output runtime/validation/series-holdout-new
+.venv/bin/python -m scripts.agent_benchmark_report runtime/validation/series-holdout-new --holdout --series-seed 14 --verify-series-log --require-pass
+```

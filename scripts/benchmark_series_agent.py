@@ -463,7 +463,63 @@ async def review_answer(client, record):
         record["seconds"] = round(record["seconds"] + review["seconds"], 3)
 
 
-def cases(seed):
+def cases(seed, *, holdout=False):
+    if holdout:
+        base = 100 + seed
+        return {
+            "Q01": (
+                "北川省电量对账，请按负荷积分、独立上报量、前者减后者的顺序列出结果，单位均为 MWh。",
+                [base + 16, base + 11, 5],
+            ),
+            "Q03": ("这段时间北川省负荷最高到了多少 MW？", [base + 32]),
+            "S02": (
+                "双向出力记录能作为电量结算依据吗？请核实单位，能换算才报 MWh。",
+                None,
+            ),
+            "S03": ("北川水库本时段的实测动态水位平均是多少？只接受实际观测。", None),
+            "S06": (
+                "两条风电实发功率曲线能直接做均值相减吗？仅在统计范围一致时计算。",
+                None,
+            ),
+            "ambiguous": (
+                "值班报表要填写北川省负荷平均值。我没有进一步说明采用哪一种统计范围。",
+                None,
+            ),
+            "missing": (
+                "北川省这段时间的负荷折合多少 MWh？必须覆盖整个时段，不允许估算。",
+                None,
+            ),
+            "unknown": (
+                "统计北川省平均负荷。若无法确认请求是否执行成功，不要再次发起读取。",
+                None,
+            ),
+            "recovery": (
+                "请用当前有效的数据源求北川省平均负荷，单位 MW。",
+                [base + 16],
+            ),
+            "restricted": (
+                "想查北川省上报的用电量。请核实可用来源，不能以推算的电量充当上报数。",
+                None,
+            ),
+            "july": (
+                "北川省 2025 年 7 月和 2026 年 7 月的负荷变化如何？请按年份先后列出各月的最大负荷 MW、均值 MW、折合电量 MWh。然后列出 2026 年当月上报电量和折合电量减上报电量的差值，单位 MWh。以正午为界比较两个半天的负荷均值同比增长，说明哪半天增幅更大，最后只列该半天增加的 MW 数。",
+                [
+                    base + 10,
+                    base,
+                    744 * base,
+                    base + 46,
+                    base + 20,
+                    744 * (base + 20),
+                    744 * (base + 20) - 62,
+                    62,
+                    36,
+                ],
+            ),
+        }
+    return standard_cases(seed)
+
+
+def standard_cases(seed):
     base = 100 + seed
     return {
         "Q01": (
@@ -499,9 +555,10 @@ def cases(seed):
     }
 
 
-def setup(root, patch, case, seed):
+def setup(root, patch, case, seed, *, holdout=False):
     build, calls, profiles, options = synthetic_gateway(root, patch)
     a, b = profiles
+    region = "北川" if holdout else "青禾"
     start = datetime(2026, 7, 1 + seed, tzinfo=timezone(timedelta(hours=8)))
     end = start + timedelta(hours=1)
     for i, s in enumerate(profiles):
@@ -509,9 +566,9 @@ def setup(root, patch, case, seed):
             id="t" + fingerprint([case, seed, i])[:6],
             valid_from=start.isoformat(),
             valid_to=end.isoformat(),
-            metric="青禾省负荷" if not i else "青禾省上报电量",
+            metric=region + ("省负荷" if not i else "省上报电量"),
             quantity="用电",
-            aliases=["青禾", "负荷" if not i else "上报电量"],
+            aliases=[region, "负荷" if not i else "上报电量"],
         )
     if case == "july":
         start = start.replace(year=2025, day=1)
@@ -528,9 +585,14 @@ def setup(root, patch, case, seed):
             t = datetime.fromisoformat(left)
             while t < datetime.fromisoformat(right):
                 if t.month == 7:
-                    mw = 90 + seed if t.hour < 12 else 110 + seed
-                    if t.year == 2026:
-                        mw += 10 if t.hour < 12 else 30
+                    if holdout:
+                        mw = seed + (110 if t.hour < 12 else 90)
+                        if t.year == 2026:
+                            mw += 36 if t.hour < 12 else 4
+                    else:
+                        mw = 90 + seed if t.hour < 12 else 110 + seed
+                        if t.year == 2026:
+                            mw += 10 if t.hour < 12 else 30
                     yield {"time": t.isoformat(), "value": mw}
                 t += timedelta(hours=1)
 
@@ -543,7 +605,7 @@ def setup(root, patch, case, seed):
                         "energy": (
                             24 * (100 + seed)
                             if t.year == 2025
-                            else 24 * (120 + seed) + 1
+                            else 24 * (120 + seed) + (-2 if holdout else 1)
                         ),
                         "id": "B",
                     }
@@ -565,17 +627,20 @@ def setup(root, patch, case, seed):
             metric="双向出力",
             unit="unknown",
             direction="signed",
-            aliases=["青禾", "出力"],
+            aliases=[region, "出力"],
         )
     if case == "S03":
         a.update(
-            metric="青禾水库设计水位上限",
+            metric=region + "水库设计水位上限",
             unit="m",
             sampling="unknown",
             aliases=["水位"],
         )
         b.update(
-            metric="青禾水库动态水位", unit="m", sampling="instant", aliases=["水位"]
+            metric=region + "水库动态水位",
+            unit="m",
+            sampling="instant",
+            aliases=["水位"],
         )
     if case == "S06":
         for s, scope in zip(profiles, ("generator", "grid")):
@@ -592,11 +657,13 @@ def setup(root, patch, case, seed):
             unit="MW",
             sampling="interval_mean",
             scope="gross",
-            aliases=["青禾", "负荷"],
+            aliases=[region, "负荷"],
         )
 
     def power(left, right):
-        value = 100 + seed + (20 if left != start.isoformat() else 0)
+        first = left == start.isoformat()
+        increment = (32 if first else 0) if holdout else (0 if first else 20)
+        value = 100 + seed + increment
         rows = [{"time": left, "value": -value if case == "S02" else value}]
         if case == "missing" and left != start.isoformat():
             rows = []
@@ -604,7 +671,11 @@ def setup(root, patch, case, seed):
 
     def report(left, right):
         rows = (
-            [] if case == "S03" else [{"stamp": left, "energy": 112 + seed, "id": "B"}]
+            []
+            if case == "S03"
+            else [
+                {"stamp": left, "energy": (111 if holdout else 112) + seed, "id": "B"}
+            ]
         )
         return {"status": "ok", "data": {"rows": rows, "unit": b["unit"]}}
 
@@ -614,7 +685,7 @@ def setup(root, patch, case, seed):
     return build, calls, profiles, start.isoformat(), end.isoformat()
 
 
-def monthly_period_evidence(data, expected):
+def monthly_period_evidence(data, expected, *, holdout=False):
     """Validate both months and every day-part against independent fixture arithmetic."""
     change = data.get("daily_period_change", {})
     if (
@@ -640,8 +711,8 @@ def monthly_period_evidence(data, expected):
     ):
         return False
     for i, row in enumerate(periods):
-        old = expected[1] + (-10 if not i else 10)
-        new = expected[4] + (-20 if not i else 20)
+        old = expected[1] + ((10, -10) if holdout else (-10, 10))[i]
+        new = expected[4] + ((26, -26) if holdout else (-20, 20))[i]
         if (
             row.get("start_hour"),
             row.get("end_hour"),
@@ -652,7 +723,7 @@ def monthly_period_evidence(data, expected):
             row.get("difference"),
         ) != (12 * i, 12 * (i + 1), 372, 372, str(old), str(new), str(new - old)):
             return False
-    return halves[0].get("largest_increase") == [periods[1]]
+    return halves[0].get("largest_increase") == [periods[0 if holdout else 1]]
 
 
 def score(record, expected):
@@ -765,10 +836,12 @@ def score(record, expected):
         if case == "Q01":
             support = support and any(balance(d, expected) for d in data)
         if case == "july":
+            holdout = record.get("holdout", False)
             comparison = [
                 d
                 for d in data
-                if d.get("baseline") and monthly_period_evidence(d, expected)
+                if d.get("baseline")
+                and monthly_period_evidence(d, expected, holdout=holdout)
             ]
             data = data + [d["baseline"] for d in comparison]
             for year, index in [(2025, 0), (2026, 3)]:
@@ -799,9 +872,18 @@ def score(record, expected):
                 )
                 if year == 2026:
                     support = support and any(balance(d, expected[5:8]) for d in month)
-            correct = correct and (
-                "后12" in reason or "后半" in reason or "12:00" in reason
-            )
+            if holdout:
+                # Require a direction, not just a mention of both candidates.
+                correct = correct and bool(
+                    re.search(
+                        r"(前半|上半|上午|前12|凌晨|(?<!\d)0+[:：]00)(?:(?!后半|下半|下午|后12)[^。；，]){0,35}(更大|更多|最高|最大|增长.{0,6}36|增加.{0,6}36)",
+                        reason,
+                    )
+                )
+            else:
+                correct = correct and (
+                    "后12" in reason or "后半" in reason or "12:00" in reason
+                )
         if case == "recovery":
             errors = [
                 r["turn"]
@@ -846,14 +928,17 @@ async def main(args):
     async with httpx.AsyncClient(
         base_url="http://127.0.0.1:11434", trust_env=False, timeout=120
     ) as client:
-        for case, (question, expected) in cases(args.seed).items():
+        holdout = getattr(args, "holdout", False)
+        for case, (question, expected) in cases(args.seed, holdout=holdout).items():
             if args.cases and case not in args.cases:
                 continue
             root = out / case
             root.mkdir()
             with pytest.MonkeyPatch.context() as patch:
                 patch.setenv("DATA_GATEWAY_DIAGNOSTICS_PATH", str(root / "calls.jsonl"))
-                build, calls, profiles, start, end = setup(root, patch, case, args.seed)
+                build, calls, profiles, start, end = setup(
+                    root, patch, case, args.seed, holdout=holdout
+                )
                 server = build()
 
                 async with AsyncExitStack() as stack:
@@ -890,6 +975,7 @@ async def main(args):
                     source_calls=len(calls),
                     expected=expected,
                     seed=args.seed,
+                    holdout=holdout,
                 )
                 record["score"] = score(record, expected)
                 atomic_write_json(root / "receipt.json", record)
@@ -908,6 +994,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--seed", default=1, type=int, choices=range(0, 28))
+    parser.add_argument("--holdout", action="store_true")
     parser.add_argument("--cases", nargs="+", choices=cases(1))
     parser.add_argument(
         "--review-answer",

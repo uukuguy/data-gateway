@@ -60,11 +60,13 @@ def verify_series_log(path, calls, reads):
             raise ValueError(f"diagnostic mismatch {path.parent.name} {stage}")
 
 
-def summarize(root, *, seed=None, parent=None, verify_logs=False):
+def summarize(root, *, seed=None, parent=None, verify_logs=False, holdout=False):
     historical = seed is None
     if historical and verify_logs:
         raise ValueError("--verify-series-log requires --series-seed")
-    gold = dictionary.suite() if historical else series.cases(seed)
+    if historical and holdout:
+        raise ValueError("--holdout requires --series-seed")
+    gold = dictionary.suite() if historical else series.cases(seed, holdout=holdout)
     rows = []
     for key, reference in gold.items():
         path = root / (key + ".json" if historical else key + "/receipt.json")
@@ -105,7 +107,8 @@ def summarize(root, *, seed=None, parent=None, verify_logs=False):
                 marks["format_repaired"] = repair["accepted"]
         else:
             if (
-                record["seed"] != seed
+                record.get("holdout", False) is not holdout
+                or record["seed"] != seed
                 or record["expected"] != reference[1]
                 or not record["prompt"].endswith(reference[0])
             ):
@@ -186,6 +189,8 @@ def summarize(root, *, seed=None, parent=None, verify_logs=False):
         median_seconds=median(r["seconds"] for r in rows) if rows else None,
         failed=[r["case"] for r in rows if not r["passed"]],
     )
+    if holdout:
+        summary["suite"] = "synthetic_series_holdout"
     if verify_logs:
         summary["verified_series_logs"] = len(rows)
     if any("reused_receipt_sha256" in r for r in rows):
@@ -238,12 +243,14 @@ def main():
         action="store_true",
         help="Match every dispatch and synthetic read to a complete diagnostic span",
     )
+    parser.add_argument("--holdout", action="store_true")
     args = parser.parse_args()
     report = summarize(
         args.root,
         seed=args.series_seed,
         parent=args.parent,
         verify_logs=args.verify_series_log,
+        holdout=args.holdout,
     )
     if args.output:
         atomic_write_json(args.output, report, indent=2, trailing_newline=True)

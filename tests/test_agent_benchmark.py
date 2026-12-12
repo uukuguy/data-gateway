@@ -700,3 +700,68 @@ def test_series_log_distinguishes_attempted_reads_from_success(tmp_path):
     write(events + events)
     with pytest.raises(ValueError, match="platform.execution"):
         verify_series_log(path, 2, 2)
+
+
+def test_holdout_reverses_balance_and_largest_growth(tmp_path, monkeypatch):
+    seed = 8
+    build, reads, profiles, _, _ = series.setup(
+        tmp_path, monkeypatch, "july", seed, holdout=True
+    )
+    server = build()
+
+    async def scenario():
+        prepared = await call(
+            server,
+            "prepare_monthly_comparison",
+            power_series_id=profiles[0]["id"],
+            reported_series_id=profiles[1]["id"],
+            baseline_month="2025-07",
+            target_month="2026-07",
+            period_hours=12,
+        )
+        final = await run(server, prepared["data"]["plan_ref"], max_shards=16)
+        assert len(reads) == 15
+        expected = series.cases(seed, holdout=True)["july"][1]
+        assert expected[-2:] == [62, 36]
+        assert series.monthly_period_evidence(final["data"], expected, holdout=True)
+        assert not series.monthly_period_evidence(final["data"], expected)
+        record = dict(
+            case="july",
+            holdout=True,
+            calls=[dict(turn=1, reply=final)],
+            answer=dict(
+                decision="answer",
+                values=expected,
+                reason="上半天增长更多",
+                evidence=[1],
+            ),
+        )
+        assert series.score(record, expected)["passed"]
+        record["answer"]["reason"] = "比较上午和下午，下午增长更多"
+        assert not series.score(record, expected)["passed"]
+
+    asyncio.run(scenario())
+
+
+def test_holdout_rejects_mixed_suites(tmp_path):
+    from scripts.agent_benchmark_report import summarize
+
+    base = series.cases(8)
+    new = series.cases(8, holdout=True)
+    assert base.keys() == new.keys() and all(base[k][0] != new[k][0] for k in new)
+    path = tmp_path / "Q01"
+    path.mkdir()
+    (path / "receipt.json").write_text(
+        json.dumps(
+            dict(
+                model=series.MODEL,
+                case="Q01",
+                seed=8,
+                holdout=True,
+                expected=new["Q01"][1],
+                prompt=new["Q01"][0],
+            )
+        )
+    )
+    with pytest.raises(ValueError, match="unexpected question"):
+        summarize(tmp_path, seed=8)
