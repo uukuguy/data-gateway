@@ -9,7 +9,9 @@ from pydantic import Field, StrictBool, model_validator
 from .contracts import StrictModel, parse_time, validate_window
 from .evidence_scope import reconciliation_scope
 
+LEGACY_FORMULA = "gateway-series/1"
 FORMULA = "gateway-series/2"
+REPLAY_FORMULAS = frozenset((LEGACY_FORMULA, FORMULA))
 MAX_POINTS = 100_000
 MAX_WINDOWS = 512
 POWER = {"W": "0.000001", "kW": "0.001", "MW": "1", "GW": "1000"}
@@ -186,7 +188,7 @@ def cacheable_samples(series, page):
     return True
 
 
-def _measure(series, pages, start, end, operation, group_seconds):
+def _measure(series, pages, start, end, operation, group_seconds, formula):
     step = timedelta(seconds=series.seconds)
     expected = (end - start) // step
     slots = {}
@@ -247,6 +249,9 @@ def _measure(series, pages, start, end, operation, group_seconds):
             return None
         # Divide last so a repeating interval fraction cannot create a false delta.
         numerator, denominator = ratio
+        if formula == LEGACY_FORMULA:
+            # Historical plans rounded the per-interval factor before summing.
+            return _text(sum(samples) * (numerator / denominator))
         return _text(sum(samples) * numerator / denominator)
 
     stride = group_seconds // series.seconds
@@ -295,7 +300,9 @@ def _delta(a, b):
     }
 
 
-def calculate(series, start, end, operation, group_seconds, inputs):
+def calculate(series, start, end, operation, group_seconds, inputs, *, formula=FORMULA):
+    if formula not in REPLAY_FORMULAS:
+        raise ValueError("analysis_formula_unsupported")
     start, end = validate_window(start, end)
     if not 1 <= len(series) <= 2 or len(series) != len(inputs):
         raise ValueError("选择一条时序或一对可比较时序")
@@ -309,11 +316,11 @@ def calculate(series, start, end, operation, group_seconds, inputs):
         raise ValueError("分组过多，请增大分组时长")
     with localcontext(Context(prec=96, rounding=ROUND_HALF_EVEN)):
         rows = [
-            _measure(s, pages, start, end, operation, group_seconds)
+            _measure(s, pages, start, end, operation, group_seconds, formula)
             for s, pages in zip(series, inputs)
         ]
         output = {
-            "formula": FORMULA,
+            "formula": formula,
             "operation": operation,
             "series": rows,
             "window": [start.isoformat(), end.isoformat()],

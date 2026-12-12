@@ -181,3 +181,13 @@ def test_replay_is_independent_of_callers_decimal_context():
     with localcontext() as context:
         context.traps[Inexact] = True
         assert compare(rows) == reference
+
+
+def test_v1_replay_preserves_original_rounding_and_rejects_unknown_formula():
+    rows = [[f"2026-07-01T00:{minute}:00+08:00", 1] for minute in ("00", "20", "40")]
+    args = ([profile(seconds=1200)], START, END, "energy", 3600, [[page(rows)]])
+    legacy = calculate(*args, formula="gateway-series/1")
+    assert legacy["series"][0]["covered_total"] == "0." + "9" * 96
+    assert calculate(*args)["series"][0]["covered_total"] == "1"
+    with pytest.raises(ValueError, match="formula_unsupported"):
+        calculate(*args, formula="gateway-series/99")

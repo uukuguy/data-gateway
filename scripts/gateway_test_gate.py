@@ -7,6 +7,9 @@ import pytest
 REQUIRED = {
     'tests/test_monitor.py::test_runtime_admin',
     'tests/test_series_tools.py::test_large_plan_cold_warm_and_replay',
+    'tests/test_series_tools.py::test_upgrade_replays_original_result_and_isolates_cache',
+    'tests/test_series_tools.py::test_upgrade_replans_only_after_explicit_preflight',
+    'tests/test_series_tools.py::test_legacy_running_request_requires_abandoned_lease',
     'tests/test_series_tools.py::test_background_revocation_does_not_commit_late_input',
     'tests/test_dameng_aggregate_cache.py::DailyRecheckTests::test_expired_unchanged_profile_requires_rebuild',
     'tests/test_slice_certainty.py::test_no_false_absence_or_drift',

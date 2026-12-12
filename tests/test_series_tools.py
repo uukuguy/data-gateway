@@ -674,3 +674,112 @@ def test_cancelled_refresh_cannot_invalidate_live_cache(tmp_path):
     with pytest.raises(ValueError, match="reference_unavailable"):
         store.cached("A", "key", writer=cancelled, refresh=True)
     assert store.cached("A", "key") == {"value": 1}
+
+
+def test_upgrade_replays_original_result_and_isolates_cache(fixture, monkeypatch):
+    build, calls, profiles, _ = fixture
+    profiles[0].update(seconds=1200, chunk_seconds=1200)
+
+    async def scenario():
+        with monkeypatch.context() as old:
+            old.setattr("data_gateway.series_tools.FORMULA", "gateway-series/1")
+            before = build()
+            ref = await plan(before)
+            original = await run(before, ref)
+        # Golden digest from an unmodified 48116cf process with this fixture.
+        digest = "2f10f96a23ae39f2f156c33fd8a03b088a66febd5dde21bef380ab0b57084bc7"
+        assert original["provenance"]["analysis"]["result_sha256"] == digest
+        server = build()
+        calls.clear()
+        status = (await run(server, ref, "status"))["data"]
+        assert status["formula"] == "gateway-series/1"
+        assert status["current_formula"] == "gateway-series/2"
+        assert "舍入" in status["formula_notice"]
+        assert status["next_action"]["arguments"]["action"] == "replay"
+        page = await call(server, "read_series_evidence", plan_ref=ref, shard=0)
+        assert page["data"]["formula"] == status["formula"]
+        assert page["data"]["rows"] == [[START, 100]]
+        replay = await run(server, ref, "replay")
+        assert replay["provenance"]["analysis"]["result_sha256"] == digest
+        assert replay["data"]["formula"] == status["formula"]
+        assert not calls
+        new = await run(server, await plan(server))
+        assert new["data"]["formula"] == status["current_formula"]
+        assert len(calls) == 4
+        assert not any(s["cache_hit"] for s in new["provenance"]["analysis"]["shards"])
+        with access_scope(ProviderGrant(frozenset({"grid"}))):
+            assert (await run(server, ref, "replay"))["status"] == "error"
+            assert (await call(server, "read_series_evidence", plan_ref=ref, shard=0))[
+                "status"
+            ] == "error"
+        profiles[1]["revision"] = "changed"
+        changed = build()
+        for packet in (
+            await run(changed, ref, "replay"),
+            await call(changed, "read_series_evidence", plan_ref=ref, shard=0),
+        ):
+            assert packet["gaps"][0]["reason"] == "analysis_binding_changed"
+        assert len(calls) == 4
+
+    asyncio.run(scenario())
+
+
+def test_upgrade_replans_only_after_explicit_preflight(fixture, monkeypatch):
+    build, calls, _, _ = fixture
+
+    async def scenario():
+        with monkeypatch.context() as old:
+            old.setattr("data_gateway.series_tools.FORMULA", "gateway-series/1")
+            before = build()
+            paused = await plan(before, cache_mode="bypass")
+            await run(before, paused, max_shards=1)
+            unknown = await plan(before)
+            before.series_store.mark(unknown, "interrupted", "analysis_outcome_unknown")
+        server = build()
+        calls.clear()
+        for action in ("advance", "retry", "background", "status"):
+            result = await run(server, paused, action)
+            assert result["gaps"][0]["reason"] == "analysis_replan_required"
+            assert result["data"]["task"]["recovery"] == "new_task"
+            pending = await run(server, unknown, action)
+            assert pending["gaps"][0]["reason"] == "analysis_outcome_unknown"
+            assert "next_action" not in pending["data"]
+        evidence = await call(server, "read_series_evidence", plan_ref=paused, shard=0)
+        assert evidence["data"]["rows"] == [[START, 100]]
+        assert (await run(server, paused, "replay"))["status"] == "error"
+        next_step = result["data"]["next_action"]
+        assert next_step["arguments"]["cache_mode"] == "bypass"
+        assert next_step["arguments"]["execute_short"] is False
+        preflight = await call(server, next_step["tool"], **next_step["arguments"])
+        assert preflight["data"]["plan_ref"] != paused
+        assert preflight["data"]["formula"] == "gateway-series/2"
+        assert (await run(server, paused, "cancel"))["data"]["task"][
+            "state"
+        ] == "cancelled"
+        assert not calls
+
+    asyncio.run(scenario())
+
+
+def test_legacy_running_request_requires_abandoned_lease(fixture, monkeypatch):
+    build, calls, _, _ = fixture
+
+    async def scenario():
+        with monkeypatch.context() as old:
+            old.setattr("data_gateway.series_tools.FORMULA", "gateway-series/1")
+            before = build()
+            ref = await plan(before)
+            assert before.series_store.mark(ref, "running")
+        server = build()
+        with before.series_store.lease(ref) as held:
+            assert held
+            active = await run(server, ref, "status")
+            assert active["data"]["task"]["state"] == "running"
+            assert "next_action" not in active["data"]
+        orphan = await run(server, ref, "retry")
+        assert orphan["data"]["task"]["state"] == "interrupted"
+        assert orphan["gaps"][0]["reason"] == "analysis_outcome_unknown"
+        assert "next_action" not in orphan["data"]
+        assert not calls
+
+    asyncio.run(scenario())

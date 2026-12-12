@@ -22,6 +22,7 @@ from .provider_access import (
 )
 from .series_analysis import (
     FORMULA,
+    REPLAY_FORMULAS,
     MAX_POINTS,
     MAX_WINDOWS,
     Series,
@@ -135,7 +136,7 @@ def _action(ref, action):
     return {"tool": "run_series_plan", "arguments": {"plan_ref": ref, "action": action}}
 
 
-def _summary(job):
+def _summary(job, *, recovery=None):
     plan = job["plan"]
     state = job["state"]
     task = task_status(
@@ -145,14 +146,21 @@ def _summary(job):
         completed=job["completed"],
         total=len(plan["shards"]),
         unit="shards",
+        recovery=recovery,
     )
     data = {
         "plan_ref": job["ref"],
         "plan_sha256": job["digest"],
+        "formula": plan["formula"],
+        "current_formula": FORMULA,
         "task": task,
         "expires_at": job["expires"],
         "reason": job["reason"],
     }
+    if plan["formula"] != FORMULA and plan["operation"] == "energy":
+        data["formula_notice"] = (
+            "历史公式先对区间换算系数舍入，可能产生微小差额。按新版核算请另建计划。"
+        )
     if task["recovery"] == "advance" and state != "running":
         data["next_action"] = _action(job["ref"], "advance")
     if state == "succeeded":
@@ -337,12 +345,16 @@ class Analysis:
             "shards": shards,
         }
 
-    def check(self, plan):
+    def check(self, plan, *, historical=False):
         validator = grant_valid.get()
         if validator and not validator():
             raise ValueError("analysis_authorization_changed")
-        if plan["formula"] != FORMULA or plan["bindings"] != self.bindings(plan["ids"]):
+        if plan["bindings"] != self.bindings(plan["ids"]):
             raise ValueError("analysis_binding_changed")
+        if plan["formula"] not in REPLAY_FORMULAS:
+            raise ValueError("analysis_formula_unsupported")
+        if not historical and plan["formula"] != FORMULA:
+            raise ValueError("analysis_replan_required")
 
     async def read(self, job, seq):
         plan = job["plan"]
@@ -353,7 +365,7 @@ class Analysis:
         args = self.source_arguments(s, window, mode)
         checksum = fingerprint(
             [
-                FORMULA,
+                plan["formula"],
                 owner,
                 plan["bindings"][plan["ids"].index(key)],
                 s.arguments_for(window),
@@ -495,10 +507,16 @@ class Analysis:
             raise ValueError("analysis_invalid_page")
         owner = _owner(self.instance)
         job = self.store.load(ref, owner)
-        self.check(job["plan"])
+        self.check(job["plan"], historical=True)
         page = self.store.page(ref, owner, seq)
+        if (
+            seq >= len(job["plan"]["shards"])
+            or [page["id"], page["window"]] != job["plan"]["shards"][seq]
+        ):
+            raise ValueError("analysis_checksum_failed")
         rows = page.pop("rows")
         return {
+            "formula": job["plan"]["formula"],
             "shard": seq,
             "offset": offset,
             "rows": rows[offset : offset + limit],
@@ -510,16 +528,57 @@ class Analysis:
             "evidence": page,
         }
 
+    def historical_status(self, job):
+        plan = job["plan"]
+        if job["state"] in {"succeeded", "cancelled"}:
+            return result("ok", _summary(job))
+        unknown = job["state"] in {"running", "interrupted"}
+        info = _summary(job, recovery="none" if unknown else "new_task")
+        if unknown:
+            reason = "analysis_outcome_unknown"
+            message = "旧版请求可能仍在执行或结果未知。先核实原请求，禁止自动重取。"
+        else:
+            reason = "analysis_replan_required"
+            message = "旧公式计划只读。请按新版公式重新预检，新计划不续用旧分片。"
+            info["next_action"] = {
+                "tool": "prepare_series_plan",
+                "arguments": {
+                    "series_ids": plan["ids"],
+                    "start_time": plan["start"],
+                    "end_time": plan["end"],
+                    "operation": plan["operation"],
+                    "group_seconds": plan["group_seconds"],
+                    "cache_mode": plan["cache_mode"],
+                    "expected_catalog_revision": self.catalog_revision(),
+                    "execute_short": False,
+                },
+            }
+        return result("partial", info, gaps=[gap(reason, message)])
+
     async def run(self, ref, action, limit):
         if not 1 <= limit <= 32 or len(ref) != 32:
             raise ValueError("analysis_invalid_request")
         owner = _owner(self.instance)
         job = self.store.load(ref, owner)
         plan = job["plan"]
+        historical = plan["formula"] != FORMULA
+        if action != "cancel":
+            self.check(plan, historical=historical)
+            if job["state"] == "running" and (historical or action == "status"):
+                # Only an abandoned lease permits classifying a request as interrupted.
+                with self.store.lease(ref) as acquired:
+                    if acquired:
+                        job = self.store.load(ref, owner)
+                        if job["state"] == "running":
+                            self.store.mark(
+                                ref, "interrupted", "analysis_outcome_unknown"
+                            )
+                            job = self.store.load(ref, owner)
+            if historical and action != "replay":
+                return self.historical_status(job)
         if action == "replay" and job["state"] != "succeeded":
             raise ValueError("analysis_not_complete")
         if action == "background":
-            self.check(plan)
             if job["state"] in {"queued", "paused"} and ref not in self.tasks:
                 if len(self.tasks) >= 16:
                     raise ValueError("analysis_queue_full")
@@ -548,19 +607,8 @@ class Analysis:
         if action == "cancel":
             self.store.mark(ref, "cancelled")
             job = self.store.load(ref, owner)
-        else:
-            self.check(plan)
-            if action in ("advance", "retry"):
-                job = await self.advance(job, action, limit)
-            elif job["state"] == "running":
-                with self.store.lease(ref) as acquired:
-                    if acquired:
-                        job = self.store.load(ref, owner)
-                        if job["state"] == "running":
-                            self.store.mark(
-                                ref, "interrupted", "analysis_outcome_unknown"
-                            )
-                            job = self.store.load(ref, owner)
+        elif action in ("advance", "retry"):
+            job = await self.advance(job, action, limit)
         info = _summary(job)
         if ref in self.tasks:
             info["scheduled"] = True
@@ -588,8 +636,9 @@ class Analysis:
             plan["operation"],
             plan["group_seconds"],
             groups,
+            formula=plan["formula"],
         )
-        self.check(plan)
+        self.check(plan, historical=historical)
         evidence = {
             "bindings": plan["bindings"],
             "definitions": [
@@ -603,6 +652,7 @@ class Analysis:
                 for p in pages
             ],
             "replay": action == "replay",
+            "formula": plan["formula"],
         }
         verified = all(
             s["quality"]["status"] == "verified" for s in data["series"]
@@ -703,7 +753,7 @@ def register_series_tools(
         ] = "advance",
         max_shards: int = 8,
     ) -> Result:
-        """按计划推进分片，background 后台分批执行，status 查回，cancel 停止后续读取，结果未知须先核对再显式 retry。replay 仅按留存输入复算。比较方向为左减右。"""
+        """按计划推进分片，background 后台分批执行，status 查回，cancel 停止后续读取，结果未知须先核对再显式 retry。replay 按原公式和留存输入复算。旧版计划只读，可查询状态、证据或取消，未完成时按提示重新预检。比较方向为左减右。"""
         try:
             return as_result(await engine.run(plan_ref, action, max_shards))
         except ValueError as exc:
