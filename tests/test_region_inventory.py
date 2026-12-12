@@ -6,6 +6,7 @@ from unittest.mock import patch
 from data_gateway.database.backend import DatabaseBackend
 from data_gateway.database.drivers import SQLiteDriver
 from data_gateway.region_inventory import RegionInventory
+from data_gateway.source_errors import SourceError
 
 
 class RegionInventoryTests(unittest.TestCase):
@@ -32,7 +33,15 @@ class RegionInventoryTests(unittest.TestCase):
         self.assertEqual(data['total_objects'],1)
         self.assertEqual(data['objects'][0]['object_ref']['object_id'],'a')
         self.assertEqual(data['ambiguous_station_ids_excluded'],1)
-        with self.assertRaises(ValueError):self.service.list('华北','generator',expected_scope_ref='old')
+
+    def test_inventory_revision_cannot_mix_regions_or_object_types(self):
+        page = self.service.list('华北', 'generator', limit=1)
+        for stale in ('old', page['region_scope_ref'], self.service.list('华北','line')['scope_ref']):
+            with self.assertRaises(SourceError) as failure:
+                self.service.list('华北', 'generator', offset=1, expected_scope_ref=stale)
+            self.assertEqual(failure.exception.reason, 'inventory_scope_changed')
+        same = self.service.list('华北', 'generator', offset=1, expected_scope_ref=page['scope_ref'])
+        self.assertEqual(same['objects'], [])
 
     def test_cross_boundary_line_included_but_ambiguous_endpoint_excluded(self):
         data=self.service.list('华北','line')

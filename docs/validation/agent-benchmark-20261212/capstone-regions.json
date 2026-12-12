@@ -1,0 +1,83 @@
+{
+  "scope": "local_sqlite_copy",
+  "model_called": false,
+  "snapshot": "e92cb861ba0e5f54e6a08b6b5a2452081f9a040b34404f9ad9bdf2008b41f750",
+  "north_members": 482,
+  "city_members": 17,
+  "generators": 158,
+  "reference_sets_match": true,
+  "statistical_basis_selected": false,
+  "measurement_coverage_verified": false,
+  "calls": [
+    {
+      "tool": "resolve_region_scope",
+      "offset": 0,
+      "outcome": "ok"
+    },
+    {
+      "tool": "get_region_members",
+      "offset": 0,
+      "outcome": "ok"
+    },
+    {
+      "tool": "get_region_members",
+      "offset": 100,
+      "outcome": "ok"
+    },
+    {
+      "tool": "get_region_members",
+      "offset": 200,
+      "outcome": "ok"
+    },
+    {
+      "tool": "get_region_members",
+      "offset": 300,
+      "outcome": "ok"
+    },
+    {
+      "tool": "get_region_members",
+      "offset": 400,
+      "outcome": "ok"
+    },
+    {
+      "tool": "find_business_objects",
+      "offset": 0,
+      "outcome": "ok"
+    },
+    {
+      "tool": "get_business_object",
+      "offset": 0,
+      "outcome": "ok"
+    },
+    {
+      "tool": "get_region_members",
+      "offset": 0,
+      "outcome": "ok"
+    },
+    {
+      "tool": "get_region_members",
+      "offset": 10,
+      "outcome": "ok"
+    },
+    {
+      "tool": "get_region_members",
+      "offset": 10,
+      "outcome": "region_scope_changed"
+    },
+    {
+      "tool": "list_region_objects",
+      "offset": 0,
+      "outcome": "ok"
+    },
+    {
+      "tool": "list_region_objects",
+      "offset": 80,
+      "outcome": "ok"
+    },
+    {
+      "tool": "list_region_objects",
+      "offset": 80,
+      "outcome": "inventory_scope_changed"
+    }
+  ]
+}

@@ -213,3 +213,21 @@ done
 | 显式选择仅功率的独立任务 | 单独预检并读取 10 个不同的功率分片，目标月折算 102672 MWh，不包含上报量。该结果不能回答原对账问题 | 26 |
 
 另用 `test_same_reader_loses_paused_plan_when_provider_scope_changes` 验证暂停中的计划。缩权后的读取者不能取消原计划，也不能复用原权限的缓存。恢复授权后原计划仍保留 14 个未读分片。
+
+### Capstone 本机 SQLite 业务副本区域查证
+
+[脱敏回执](agent-benchmark-20261212/capstone-regions.json)来自本机联调版本 `20261212-inventory-revision` 与 Capstone `991be1d5` 的 HTTP 适配器。固定脚本执行 14 次 MCP 调用，含两次预期拒绝。脚本在调用前后核对实例绑定，按页检查来源、快照、引用、证据键、总数及下一页偏移。回执只记录汇总、工具名、偏移、状态及快照摘要。
+
+| 对象 | 页数 | 完整集合核验 |
+|---|---:|---|
+| 华北目录成员 | 5 | 482 个，按核准根节点递归展开 |
+| 北京电网目录成员 | 2 | 17 个，按精确名称核对唯一根对象并查回详情 |
+| 北京范围机组 | 2 | 158 台，按唯一厂站归属筛选，排除厂站标识冲突 |
+
+独立校验直接以只读方式打开本机副本，通过递归 SQL 和厂站归属映射构造期望集合。三组标识逐项一致，无遗漏或重复。旧版本把设备清单错用区域引用归为 `invalid_arguments`。新版按[区域分页约定](../integration/Capstone数据网关接入与执行约定.md#区域成员和设备清单分页)分别返回 `region_scope_changed` 与 `inventory_scope_changed`，均不返回业务数据。
+
+本次只确认目录归属。区域名称未指定统计口径。设备在运状态、历史归属、量测覆盖和电气拓扑均未核实。未调用模型或内网，未验证自主任务拆解。
+
+```sh
+PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_regions
+```

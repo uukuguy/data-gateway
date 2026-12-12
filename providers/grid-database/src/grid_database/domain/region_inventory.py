@@ -40,7 +40,10 @@ class RegionInventory:
             ids.extend(m['object_ref']['object_id'] for m in page['members'])
         revision='inventory-scope:'+hashlib.sha256(json.dumps([identity,region_ref,object_type],sort_keys=True).encode()).hexdigest()
         if expected_scope_ref is not None and expected_scope_ref!=revision:
-            raise ValueError('Inventory source or scope changed; restart paging')
+            raise SourceError(
+                'inventory_scope_changed',
+                '来源、区域、对象类型或清单引用不一致。请从清单首页重新查询，续页使用该清单的 scope_ref，勿拼接旧页。',
+            )
         def membership(field):
             return '('+' OR '.join(field+' IN ('+','.join('?' for _ in ids[i:i+500])+')' for i in range(0,len(ids),500))+')' if ids else '1=0'
         ambiguous_sql=None

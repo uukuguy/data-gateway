@@ -33,6 +33,12 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 原始源端records可通过convert_bus_records_to_measurements声明准确字段/槽位、身份、时间和单位依据后转dataset；派生网关records不适用。不得仅因都有result_ref就随意串接。已有制品优先在网关复用，只按需读取摘要与少量证据。
 
+### 区域成员和设备清单分页
+
+1. 对已登记的区域调用 `resolve_region_scope`。对具体电网调用 `find_business_objects`，确认对象后使用完整的 `object_ref`。目录归属不能证明历史归属、设备在运、量测覆盖或统计口径。
+2. `get_region_members` 和 `list_region_objects` 各自从首页开始。续页保持原区域和对象类型，把同一工具上页的 `next_offset` 和 `scope_ref` 分别传入 `offset` 和 `expected_scope_ref`。当 `next_offset` 为空时停止。
+3. 设备清单的 `region_scope_ref` 用于核对成员范围。清单续页仅使用清单自己的 `scope_ref`。遇到 `region_scope_changed` 或 `inventory_scope_changed` 时停止拼接，核对来源、区域和类型，再从对应首页重新读取。保留旧页作为独立证据。
+
 ## 4. 长范围、预算与失败
 
 七天是单个量测源查询边界。split_long_range=true可准备同一明确年表内最多366天的不重叠query_refs；先prepare，再规划预算。不同指标分别规划，引用数、源请求数、展开样本数和输出组数分开核算。跨年选择明确已配置年表；不自动猜表或保证不同路由指纹可直接比较。
