@@ -126,6 +126,9 @@ def test_legacy_view_requires_full_original_digest_and_binding():
                        "provider": registered.provider_metadata, "connections": connections})
     new = revision(tool)
     assert old != new and old in revision(tool, include_legacy=True)
+    stale = fingerprint({"tool": tool, "schema": {}, "contract": {}, "binding": 16,
+                         "provider": registered.provider_metadata, "connections": {}})
+    assert stale not in revision(tool, include_legacy=True)
     connections["unrelated"]["url"] = "changed"
     assert revision(tool) == new and old not in revision(tool, include_legacy=True)
     connections["unrelated"]["url"] = "fixture"

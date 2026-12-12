@@ -177,13 +177,13 @@ def source_revision_reader(gateway, get_runtime):
                     "contract": registered.contract, "provider": registered.provider_metadata,
                     "binding": binding.get("generation")}
         relevant = {key: value for key, value in connections.items() if key in keys}
-        revision = fingerprint({**identity, "connections": relevant})
+        # Domain-separate scoped fingerprints from old configurations that just
+        # happened to have no unrelated connections. Do not revive stale views.
+        revision = fingerprint({**identity, "revision_format": "slice-source/2", "connections": relevant})
         if not include_legacy:
             return revision
         # Prior releases included every connection. Accept that exact digest only
         # when the current binding, contract and all original connections match.
-        if len(relevant) == len(connections):
-            return (revision,)
         return revision, fingerprint({**identity, "connections": connections})
 
     return slice_source_revision
