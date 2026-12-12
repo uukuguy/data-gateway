@@ -32,6 +32,56 @@ def compact(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def model_packet(packet):
+    """Render regular time groups as exact repeating rows, retaining the full receipt."""
+
+    def pack(row):
+        groups = row.get("groups", [])
+        if len(groups) < 8:
+            return row
+        start = datetime.fromisoformat(groups[0]["start"])
+        step = datetime.fromisoformat(groups[0]["end"]) - start
+        if any(
+            g["start"] != (start + i * step).isoformat()
+            or g["end"] != (start + (i + 1) * step).isoformat()
+            for i, g in enumerate(groups)
+        ):
+            return row
+        keys = [k for k in groups[0] if k not in {"start", "end"}]
+        if any(g.keys() != groups[0].keys() for g in groups):
+            return row
+        values = [[g[k] for k in keys] for g in groups]
+        n = len(values)
+        period = next(
+            (
+                p
+                for p in range(1, n // 2 + 1)
+                if n % p == 0 and values[:p] * (n // p) == values
+            ),
+            n,
+        )
+        return {
+            **row,
+            "groups": dict(
+                start=groups[0]["start"],
+                end=groups[-1]["end"],
+                step_seconds=int(step.total_seconds()),
+                count=n,
+                columns=keys,
+                repeating_rows=values[:period],
+                repeats=n // period,
+            ),
+        }
+
+    data = packet.get("data")
+    if not isinstance(data, dict) or not data.get("series"):
+        return packet
+    view = {**data, "series": [pack(row) for row in data["series"]]}
+    if data.get("comparison"):
+        view["comparison"] = pack(data["comparison"])
+    return {**packet, "data": view}
+
+
 async def choose(client, messages):
     reply = await client.post(
         "/api/chat",
@@ -68,8 +118,15 @@ async def interact(
     trace = []
     started = monotonic()
     answer = None
+    failure = None
     for number in range(1, turns + 1):
-        raw = await choose(client, messages)
+        try:
+            raw = await choose(client, messages)
+        except httpx.HTTPError as exc:
+            failure = {"type": type(exc).__name__, "turn": number}
+            if isinstance(exc, httpx.HTTPStatusError):
+                failure["status"] = exc.response.status_code
+            break
         messages.append({"role": "assistant", "content": raw})
         try:
             choice = json.loads(raw)
@@ -110,10 +167,14 @@ async def interact(
             )
         )
         messages.append(
-            {"role": "user", "content": f"MCP 返回第 {number} 轮 " + compact(packet)}
+            {
+                "role": "user",
+                "content": f"MCP 返回第 {number} 轮 " + compact(model_packet(packet)),
+            }
         )
     return dict(
         prompt=prompt,
+        inference_failure=failure,
         contract_sha256=fingerprint(tools),
         system_sha256=fingerprint(system),
         calls=trace,

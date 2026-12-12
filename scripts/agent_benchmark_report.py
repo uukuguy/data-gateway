@@ -51,6 +51,7 @@ def summarize(root, *, seed=None):
             dict(
                 case=key,
                 model=record["model"],
+                inference_failure=record.get("inference_failure"),
                 seconds=record["seconds"],
                 calls=len(accepted),
                 invalid_actions=len(actions) - len(accepted),

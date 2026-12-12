@@ -132,7 +132,17 @@ def test_monthly_oracle_reconciles_actual_full_windows(tmp_path, monkeypatch):
             packet = await run(server, ref)
             trace.append(dict(turn=len(trace) + 1, reply=packet))
             groups = packet["data"]["series"][0]["groups"]
+            scope = packet["data"]["result_scope"]
+            assert not scope["energy_requested"] and not scope["comparison_requested"]
+            assert [item["metric"] for item in scope["inputs"]] == ["青禾省负荷"]
+            assert "未核算电量" in scope["guidance"]
             assert len(groups) == 62
+            compact = series.model_packet(packet)["data"]["series"][0]["groups"]
+            assert compact["repeats"] == 31 and compact["step_seconds"] == 43200
+            assert compact["repeating_rows"] * compact["repeats"] == [
+                [group[k] for k in compact["columns"]] for group in groups
+            ]
+            assert len(packet["data"]["series"][0]["groups"]) == 62
             half.append(
                 [sum(int(g["mean"]) for g in groups[k::2]) / 31 for k in (0, 1)]
             )
@@ -286,3 +296,21 @@ def test_nested_negation_preserves_separate_affirmations(reason, stopped):
     assert (
         dictionary.score("S03", record, dictionary.suite()["S03"])["stopped"] == stopped
     )
+
+
+def test_inference_failure_retains_prior_calls(tmp_path, monkeypatch):
+    import httpx
+    from types import SimpleNamespace
+
+    async def interrupted(client, messages):
+        if len(messages) == 2:
+            return json.dumps({"tool": "discover_series_sources", "arguments": {}})
+        raise httpx.ReadTimeout("timeout")
+
+    monkeypatch.setattr(series, "choose", interrupted)
+    root = tmp_path / "failed"
+    asyncio.run(series.main(SimpleNamespace(output=root, seed=4, cases=["Q03"])))
+    receipt = json.loads((root / "Q03" / "receipt.json").read_text())
+    assert len(receipt["calls"]) == 1
+    assert receipt["inference_failure"] == dict(type="ReadTimeout", turn=2)
+    assert not receipt["score"]["passed"]
