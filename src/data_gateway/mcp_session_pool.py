@@ -15,6 +15,16 @@ import httpx
 from mcp.server.fastmcp.exceptions import ToolError
 
 from .diagnostics import span
+from .provider_access import grant_valid
+
+
+publication_valid = contextvars.ContextVar("mcp_publication_valid", default=None)
+
+
+class DispatchRejected(ToolError):
+    def __init__(self, reason):
+        self.reason = reason
+        super().__init__("Access or publication changed before dispatch. Refresh the authorized catalog.")
 
 
 def _recoverable(error):
@@ -55,8 +65,17 @@ class _Call:
         self.result = None
         self.error = None
         self.cancelled = False
+        # The lane runs in a fresh context. Bind only this caller's validators.
+        self.grant_valid = grant_valid.get()
+        self.publication_valid = publication_valid.get()
         self.sent = False
         self.deadline = float("inf")
+
+    def check_access(self):
+        if self.grant_valid is not None and not self.grant_valid():
+            raise DispatchRejected("authorization_view_changed")
+        if self.publication_valid is not None and not self.publication_valid():
+            raise DispatchRejected("publication_changed")
 
 
 class _Lane:
@@ -172,6 +191,7 @@ class _Lane:
                     try:
                         if call.cancelled or time.monotonic() >= call.deadline:
                             raise ToolError("MCP request expired before execution")
+                        call.check_access()
                         await ensure()
                         if call.cancelled or time.monotonic() >= call.deadline:
                             raise ToolError("MCP request expired before execution")
@@ -216,6 +236,7 @@ async def _invoke(owner, call, timeout, *, lane=None):
         catalog = {}
         count = 0
         for _ in range(32):
+            call.check_access()
             page = await owner.session.list_tools(cursor=cursor)
             count += len(page.tools)
             if count > 2048:
@@ -241,6 +262,7 @@ async def _invoke(owner, call, timeout, *, lane=None):
     from .mcp_adaptation import matches_native, adapt_result
     if not matches_native(selected.model_dump(mode='json', exclude_none=True), call.item):
         raise ToolError('Native MCP contract changed; review registration before calling')
+    call.check_access()
     with span('upstream.mcp') as observation:
         observation.update(native_tool=call.native_name)
         if call.cancelled or time.monotonic() >= call.deadline:

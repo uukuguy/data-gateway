@@ -122,9 +122,22 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 使用相同的临时环境分别执行[工作台下线](agent-benchmark-20261213/capstone-publication-inflight.json)和[移除提供方授权](agent-benchmark-20261213/capstone-grants-inflight.json)。首笔查询已进入独立查询 MCP 的工作线程，在调用 SQLite 读取前等待。切换完成后，通过主网关分别提交带旧版本绑定和不带绑定的两个请求。两次拒绝均未到达上游。随后放行首笔查询，客户端收到预期行，读取只执行一次。独立授权的原生代理和恢复后的主网关各再执行一次。
 
-每组核对 4 次主网关执行请求的 16 条诊断事件。两次拒绝的开始与结束均落在首笔上游调用的开始与结束之间。反例包括切换前已执行完成、仅一次拒绝与首笔重叠、首笔尚未派发。浏览器另测首页工具集面板、已接入数据服务列表和接入服务管理页，三处下线都提示已派发请求可能完成，取消均未发送变更。未验证在网关内部等待派发的请求，也未向真实联调实例提交下线操作。
+每组核对 4 次主网关执行请求的 16 条诊断事件。两次拒绝的开始与结束均落在首笔上游调用的开始与结束之间。反例包括切换前已执行完成、仅一次拒绝与首笔重叠、首笔尚未派发。浏览器另测首页工具集面板、已接入数据服务列表和接入服务管理页，三处下线都提示已派发请求可能完成，取消均未发送变更。排队请求另见下节，未向真实联调实例提交下线操作。
 
 本机发行版 `20261213-publication-inflight` 部署后，在浏览器为管理接口设置仅允许读取目录的拦截规则。两个提供方各在三个入口打开确认框并取消，六次提示均包含正确提供方、已派发请求及独立代理的说明，变更请求数为零。目录和查询 MCP 仍分别发布 11、5 个工具。
+
+### 上游会话中有排队请求时下线或撤权
+
+首笔查询进入上游后暂停，标准 MCP 客户端在同一网关上发起另一笔查询。确认同一会话内有一笔已派发、一笔仍在缓冲区后，触发[工作台下线](agent-benchmark-20261213/capstone-publication-queued.json)或[移除调用者授权](agent-benchmark-20261213/capstone-grants-queued.json)。修复前两组排队请求都继续执行。修复后，每组核对 5 笔主网关执行请求及 20 条诊断事件。
+
+| 请求 | 观察结果 |
+|---|---|
+| 首笔已派发 | 成功完成一次 |
+| 切换前已排队 | 出队时拒绝，下线返回 `publication_changed`，撤权返回 `authorization_view_changed`。均为 `executed=false`，有工具执行诊断，没有上游调用或额外 HTTP 流量 |
+| 切换后两笔新请求 | 带旧版本及无版本两条路径均在进入工具前被拒绝 |
+| 恢复后重新发现、预检并执行 | 成功一次 |
+
+独立授权的原生代理另执行一次。上游目录缓存关闭与设置为 120 秒时，两组脱敏回执分别相同。[会话测试](../../tests/test_mcp_dispatch_access.py)还覆盖在目录读取过程中变更、重新连接前失效及同一会话不同请求间的校验隔离。校验以派发前观察到的状态为准，无法追溯在两次检查之间撤销后又原样恢复的授权。
 
 ## 查询引用失效和复算
 
@@ -166,6 +179,8 @@ PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m sc
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --publication
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --inflight
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --publication --inflight
+PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --queued
+PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_native_grants --publication --queued
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src" .venv/bin/python -m scripts.check_capstone_query_evidence
 PYTHONPATH="$PYTHONPATH:$PWD/services/epri-query-mcp/src:$PWD/services/epri-catalog-mcp/src" .venv/bin/python -m scripts.check_capstone_cross_service_revision
 node tests/browser/data_service_overview.cjs

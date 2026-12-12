@@ -135,10 +135,39 @@ async def switch_provider(http, endpoint, manager, enabled):
     return provider_state(response.json(), enabled)
 
 
-def verify_denials(events, *, publication=False, inflight=False):
+def verify_denials(events, *, publication=False, inflight=False, queued=False):
     changed = "publication_changed" if publication else "authorization_view_changed"
     selected = [e for e in events if e.get("tool") == EXECUTE]
     starts = [e for e in selected if e["event"] == "started" and not e.get("stage")]
+    if queued:
+        assert inflight and len(starts) == 5 and len(selected) == 20
+        request = starts[1]["request_id"]
+        waiting = [e for e in selected if e["request_id"] == request]
+        assert [e.get("stage") for e in waiting] == [
+            None,
+            "tool.execute",
+            "tool.execute",
+            None,
+        ]
+        assert [e["event"] for e in waiting] == ["started"] * 2 + ["finished"] * 2
+        assert waiting[:2] == selected[3:5]
+        # Worker cannot dequeue until the first upstream span has closed.
+        assert selected[9].get("stage") == "upstream.mcp"
+        assert selected[9]["event"] == "finished"
+        assert selected.index(waiting[3]) < selected.index(starts[-1])
+        assert waiting[1]["parent_span_id"] == waiting[0]["span_id"]
+        for start, end in zip(waiting[:2], reversed(waiting[2:]), strict=True):
+            assert start["span_id"] == end["span_id"]
+            assert end["status"] in {"error", "failed"} and end["error_code"] == changed
+        other = [e for e in selected if e["request_id"] != request]
+        result = verify_denials(other, publication=publication, inflight=True)
+        return dict(
+            result,
+            execution_requests=5,
+            matched_events=20,
+            denials_without_dispatch=3,
+            queued_rejection=changed,
+        )
     assert len(starts) == 4 and len({e["request_id"] for e in starts}) == 4
     assert len(selected) == 16
     for entry, reason in zip(
@@ -221,6 +250,38 @@ async def first_query(call, gate):
         await task
 
 
+async def queued_query(endpoint, http, args):
+    async with streamable_http_client(endpoint, http_client=http) as (
+        reader,
+        writer,
+        _,
+    ):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            return await session.call_tool(EXECUTE, args)
+
+
+async def wait_for_queue(task):
+    from data_gateway.mcp_session_pool import POOL
+
+    async with asyncio.timeout(10):
+        while True:
+            if task.done():
+                await task
+                raise AssertionError("Second request finished before queuing")
+            for lane in POOL._lanes.values():
+                calls = [
+                    c for c in lane._pending if c.native_name == "execute_data_query"
+                ]
+                if (
+                    len(calls) == 2
+                    and sum(c.sent for c in calls) == 1
+                    and lane._receive.statistics().current_buffer_used == 1
+                ):
+                    return
+            await asyncio.sleep(0.01)
+
+
 async def exercise(
     root,
     client,
@@ -232,6 +293,7 @@ async def exercise(
     *,
     publication_manager=None,
     gate=None,
+    queued=False,
 ):
     publication = publication_manager is not None
     endpoint = url(root, "reader.json")
@@ -260,9 +322,13 @@ async def exercise(
     headers = {"Authorization": "Bearer " + token}
     async with (
         httpx.AsyncClient(headers=headers, trust_env=False, timeout=20) as http,
+        asyncio.TaskGroup() as tasks,
         first_query(invoke(EXECUTE, catalog, **args), gate) as pending,
     ):
         assert len(reads) == 1
+        if queued:
+            waiting = tasks.create_task(queued_query(endpoint, http, args))
+            await wait_for_queue(waiting)
         proxy = endpoint + "/services/" + SERVICE
         before = len(traffic)
 
@@ -345,6 +411,14 @@ async def exercise(
             assert not pending.done()
             gate.release.set()
         first = await pending
+        if queued:
+            blocked = await waiting
+            assert blocked.isError, "Queued call executed after access changed"
+            assert blocked.structuredContent["executed"] is False
+            assert blocked.structuredContent["error"]["code"] == (
+                "publication_changed" if publication else "authorization_view_changed"
+            )
+            assert len(traffic) == before
         assert first["rows"] == [{"t.ID": "s1"}] and len(reads) == 1
         async with streamable_http_client(proxy, http_client=http) as (
             reader,
@@ -385,7 +459,7 @@ async def exercise(
     return dict(
         scope="isolated_synthetic_sqlite",
         diagnostics=verify_denials(
-            events, publication=publication, inflight=gate is not None
+            events, publication=publication, inflight=gate is not None, queued=queued
         ),
         **(dict(dispatched_read_completed_once=True) if gate else {}),
         model_called=False,
@@ -407,7 +481,12 @@ async def exercise(
 
 
 async def run(
-    *, publication=False, inflight=False, evidence_check=None, with_catalog=False
+    *,
+    publication=False,
+    inflight=False,
+    queued=False,
+    evidence_check=None,
+    with_catalog=False,
 ):
     from capstone_agent import data_gateway_mcp as adapter
     from epri_query.server import create_app
@@ -427,7 +506,7 @@ async def run(
                 "CREATE TABLE stations(ID TEXT PRIMARY KEY); INSERT INTO stations VALUES('s1');"
             )
         reads, traffic = [], []
-        gate = ReadGate() if inflight else None
+        gate = ReadGate() if inflight or queued else None
         original = Exploration.query
 
         def record(self, *args, **kwargs):
@@ -528,6 +607,7 @@ async def run(
                     reads,
                     initial,
                     gate=gate,
+                    queued=queued,
                     publication_manager=manager if publication else None,
                 )
             log = (root / "calls.jsonl").read_text()
@@ -550,5 +630,10 @@ if __name__ == "__main__":
         "--inflight",
         action="store_true",
         help="Switch access while the first native query is in progress",
+    )
+    parser.add_argument(
+        "--queued",
+        action="store_true",
+        help="Queue a second query before the transition",
     )
     print(json.dumps(asyncio.run(run(**vars(parser.parse_args()))), indent=2))

@@ -18,7 +18,7 @@ from .contracts import Result, gap, result
 from .diagnostic_mcp import DiagnosticFastMCP as FastMCP
 from .http_middleware import BearerMiddleware
 from .instance_context import InstanceContext
-from .mcp_session_pool import POOL
+from .mcp_session_pool import POOL, DispatchRejected, publication_valid
 from .provider_access import current_grant, visible_runtime
 from .registered_contracts import RegisteredContracts
 from .toolset_runtime import as_result
@@ -27,6 +27,14 @@ from .toolset_runtime import as_result
 class ToolNotAuthorized(ValueError):
     """Same denial for hidden and unknown tools, with a stable diagnostic code."""
     reason = 'tool_not_authorized'
+
+
+def _not_dispatched(exc):
+    from mcp.types import CallToolResult, TextContent
+    packet = {'status': 'error', 'executed': False, 'error': exc.packet(),
+              'gaps': [gap(exc.code, str(exc), executed=False)]}
+    return CallToolResult(isError=True, structuredContent=packet,
+                          content=[TextContent(type='text', text=json.dumps(packet))])
 
 
 class RegisteredToolManager:
@@ -91,11 +99,14 @@ class RegisteredToolManager:
             try:
                 self.dispatch_snapshot().validate_call(name, metadata[EXTENSION])
             except ProtocolError as exc:
-                from mcp.types import CallToolResult, TextContent
-                packet = {'status': 'error', 'executed': False, 'error': exc.packet(),
-                          'gaps': [gap(exc.code, str(exc), executed=False)]}
-                return CallToolResult(isError=True, structuredContent=packet,
-                                      content=[TextContent(type='text', text=json.dumps(packet))])
+                return _not_dispatched(exc)
+        token = publication_valid.set(lambda: self.runtime is bound_runtime)
+        try:
+            return await self._dispatch(bound_runtime, name, arguments, options)
+        finally:
+            publication_valid.reset(token)
+
+    async def _dispatch(self, bound_runtime, name, arguments, options):
         if self.platform.get_tool(name) is not None:
             from .platform_execution import dispatch
             return await dispatch(self.platform, bound_runtime, lambda: self.runtime, name, arguments, options)
@@ -110,7 +121,14 @@ class RegisteredToolManager:
         from .controlled_read import dispatch_composed, is_composed
         if name in bound_runtime.published and is_composed(bound_runtime.tools[name]):
             return await dispatch_composed(self, bound_runtime, name, arguments)
-        return await bound_runtime.call(name, arguments)
+        try:
+            return await bound_runtime.call(name, arguments)
+        except DispatchRejected as exc:
+            # A composite operation may have already executed other children.
+            if bound_runtime.tools[name].definition.execution.kind != 'mcp':
+                raise
+            from .progressive_discovery import ProtocolError
+            return _not_dispatched(ProtocolError(exc.reason, str(exc)))
 
 
 def attach_startup_binding(gateway, state_dir):

@@ -24,6 +24,7 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 - 主网关按 `providers` 控制提供方工具的可见性和调用。原生代理入口 `/mcp/services/{service_id}` 单独按 `mcp_services` 控制。工作台提供方下线只收回主网关发布。若要撤销同一调用者对两条路径的访问，须分别核对两项授权。
 - Capstone 发现 `gateway_publication_changed` 时停止沿用旧目录。主网关收到过期授权视图时返回 `authorization_view_changed` 和 `executed=false`。在受限授权下，未携带版本绑定的越权请求和未知工具使用相同拒绝信息，诊断原因是 `tool_not_authorized`。
 - 工作台下线提供方时，客户端授权保持不变。用下线前版本调用会收到 `publication_changed` 和 `executed=false`。已获提供方授权但未携带版本的调用若命中下线工具，诊断记录 `tool_not_available`。重新上线后应重新发现、预检再执行。单独授权的原生 MCP 代理仍可访问。
+- 主网关将注册的 MCP 工具调用放入上游会话队列。出队、读取上游目录和派发工具前都核对该请求的授权和发布状态。若网关已切换发布版本，即使是其他工具变更，也要重新发现。授权按复核时的当前状态判断。直接 MCP 工具调用在派发前被拒绝时，返回 `executed=false` 以及 `publication_changed` 或 `authorization_view_changed`。诊断可能已有 `tool.execute`，但没有 `upstream.mcp`。组合调用中的单项未派发不能证明其余项都未执行。
 - 下线或撤销提供方授权时，已经派发到上游的请求仍可能成功返回。按每次请求的终态分别判断。新请求的 `executed=false` 只适用于该请求，不能据此重放之前的调用。未收到先前调用的终态时，先核对诊断记录。
 - 查询引用只绑定预检内容与来源版本，不能代替授权。授权变化后重新发现，只有目标工具仍可见时才重新预检和执行。不得因主网关拒绝就自动改用原生代理。
 

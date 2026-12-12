@@ -135,3 +135,42 @@ def test_both_denials_must_finish_during_the_first_upstream_call(publication):
     ):
         with pytest.raises(AssertionError):
             verify_denials(wrong, publication=publication, inflight=True)
+
+
+@pytest.mark.parametrize("publication", [False, True])
+def test_queued_denial_checks_stage_reason_and_recovery_order(publication):
+    rows = events()
+    if publication:
+        rows[7]["error_code"] = "publication_changed"
+        rows[9]["error_code"] = "tool_not_available"
+    reason = rows[7]["error_code"]
+    queued = [dict(rows[i], request_id="waiting") for i in (0, 1, 4, 5)]
+    for row in queued:
+        row["span_id"] = "q-" + row["span_id"]
+        if row.get("parent_span_id"):
+            row["parent_span_id"] = "q-" + row["parent_span_id"]
+        if row["event"] == "finished":
+            row.update(status="error", error_code=reason)
+    before = rows[:3] + queued[:2] + rows[6:10]
+    current = before + rows[3:6] + queued[2:] + rows[10:]
+
+    def verify(stream):
+        return verify_denials(stream, publication=publication, inflight=True, queued=True)
+
+    assert verify(current)["queued_rejection"] == reason
+    for invalid in (
+        before + queued[2:] + rows[3:6] + rows[10:],
+        before + rows[3:6] + rows[10:] + queued[2:],
+    ):
+        with pytest.raises(AssertionError):
+            verify(invalid)
+    for change in (
+        dict(stage="upstream.mcp"),
+        dict(status="ok"),
+        dict(error_code="unknown"),
+        dict(span_id="unrelated"),
+    ):
+        invalid = current.copy()
+        invalid[12] = dict(invalid[12], **change)
+        with pytest.raises(AssertionError):
+            verify(invalid)
