@@ -1,0 +1,33 @@
+{
+  "scope": "synthetic_minute_alignment",
+  "model_called": false,
+  "client_response_losses": 2,
+  "receipts_reopened": 2,
+  "body_recovered": false,
+  "duplicate_dispatches": 0,
+  "source_order_conflicts": 2,
+  "reversed_segment_rejected_by_driver": true,
+  "mislabeled_bodies_rejected": 2,
+  "mixed_revision_rejected_by_driver": true,
+  "stale_revision_rejections": 2,
+  "alignment_dispatches": 11,
+  "whole_windows_verified": 2,
+  "raw_rechecks": 8,
+  "common_minutes_per_revision": 7,
+  "before": {
+    "equal_zero": 0,
+    "equal_nonzero": 1,
+    "anchor_zero_only": 3,
+    "peer_zero_only": 3,
+    "opposite_sign": 0,
+    "different_same_sign": 0
+  },
+  "after": {
+    "equal_zero": 0,
+    "equal_nonzero": 1,
+    "anchor_zero_only": 4,
+    "peer_zero_only": 2,
+    "opposite_sign": 0,
+    "different_same_sign": 0
+  }
+}

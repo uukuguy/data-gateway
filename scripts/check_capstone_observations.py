@@ -26,7 +26,7 @@ INDEX = "list_metric_coverage_index"
 REPORT = "get_metric_coverage_report"
 
 
-def fixture(root):
+def fixture(root, *, sample_seconds=3600):
     with closing(sqlite3.connect(root / "metadata.sqlite")) as db, db:
         db.executescript("""
             CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY,NAME TEXT);
@@ -81,8 +81,8 @@ def fixture(root):
                         object_type="0101",
                         table_pattern="SG_DATACENTER.H_{year}",
                         value_column="V",
-                        sample_seconds=3600,
-                        bucket_seconds=3600,
+                        sample_seconds=sample_seconds,
+                        bucket_seconds=sample_seconds,
                     )
                 ],
                 limits=dict(cache_path=str(root / "daily.sqlite")),
