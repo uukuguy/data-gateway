@@ -14,6 +14,7 @@ import pytest
 from data_gateway.http_middleware import BearerMiddleware
 from data_gateway.server import create_server
 from scripts.check_capstone_coverage_grants import PROVIDER, invoke, tool_key
+from scripts.capstone_segment_recovery import change_readings, recover
 from scripts.check_capstone_months import serve
 from scripts.check_capstone_native_grants import write_grants
 from scripts.check_capstone_observations import fixture, discover_metric
@@ -150,7 +151,7 @@ async def discard_response(client, access, send, args, label, *, read_unavailabl
     return packet
 
 
-async def exercise(root, adapter, gateway, patch):
+async def exercise(root, adapter, gateway, patch, db):
     from capstone_agent.gateway_diagnostics import (
         attempt_diagnostics,
         response_diagnostics,
@@ -218,6 +219,7 @@ async def exercise(root, adapter, gateway, patch):
                 assert created
                 if operation == "recheck":
                     response = (await send(args, label))["business_response"]
+                    (old_left,) = response["structuredContent"]["data"]
                 else:
                     response = await discard_response(
                         client,
@@ -231,6 +233,10 @@ async def exercise(root, adapter, gateway, patch):
                 request = response_diagnostics(response)["request_id"]
                 expected[operation] = (index, label, request, status)
             assert len({item[2] for item in expected.values()}) == 3
+            baseline = await access.invoke(
+                "read", dict(**scope, client_call_id=expected["recheck"][1])
+            )
+            change_readings(db, root / "source.sqlite")
             left = expected["left"]
             retry = await send(arguments(ref, 0), left[1])
             assert (
@@ -309,6 +315,73 @@ async def exercise(root, adapter, gateway, patch):
                 current, cursor = await read_trace(access, scope, first, status)
                 assert current.isdisjoint(refs)
                 refs.update(current)
+            assert dispatched == [TOOL] * 3
+            refreshed = await reader.prepare()
+            assert tool_key(refreshed, TOOL) == key
+            requests = {row[2] for row in expected.values()}
+
+            async def submit(operation, args):
+                label, created = reopened.reserve(
+                    **SESSION,
+                    operation=operation,
+                    binding=scope,
+                    tool=key,
+                    arguments=args,
+                    client_call_id=token_hex(12),
+                )
+                assert created
+                reply = await access.call_registered(
+                    reader,
+                    key,
+                    args,
+                    refreshed,
+                    scope=scope,
+                    diagnostics=dict(
+                        attempt_diagnostics(SESSION["attempt_id"]), client_call_id=label
+                    ),
+                )
+                response = reply["business_response"]
+                packet = response["structuredContent"]
+                receipt = await access.invoke(
+                    "read", dict(**scope, client_call_id=label)
+                )
+                request = response_diagnostics(response)["request_id"]
+                assert request not in requests and receipt["request_id"] == request
+                requests.add(request)
+                assert (
+                    receipt["state"] == "observed"
+                    and receipt["observed_status"] == packet["status"]
+                )
+                assert (
+                    receipt["phase_read_status"] == "retained"
+                    and not receipt["truncated"]
+                )
+                return packet, receipt
+
+            recovery = await recover(
+                db,
+                [arguments(ref, i) for i in (0, 1)],
+                old_left,
+                lambda tool, **args: invoke(reader, refreshed, tool, **args),
+                submit,
+            )
+            all_receipts = await access.invoke("list", dict(**scope, limit=10))
+            assert not all_receipts["next_cursor"] and len(
+                all_receipts["receipts"]
+            ) == len(requests)
+            assert {r["request_id"] for r in all_receipts["receipts"]} == requests
+            assert baseline == await access.invoke(
+                "read", dict(**scope, request_id=baseline["request_id"])
+            )
+            for original_receipt in listed:
+                saved = await access.invoke(
+                    "read",
+                    dict(**scope, client_call_id=original_receipt["client_call_id"]),
+                )
+                assert (
+                    saved["request_id"] == original_receipt["request_id"]
+                    and saved["observed_status"] == original_receipt["observed_status"]
+                )
         other = make("peer.json", peer)
         async with other.investigation_access() as access:
             different = await access.invoke("bind", owner)
@@ -324,12 +397,14 @@ async def exercise(root, adapter, gateway, patch):
                         adapter.GatewayError, match="^receipt_not_visible$"
                     ):
                         await access.read_logs(probe, query)
-        assert dispatched == [TOOL] * 3
+        assert dispatched == [TOOL] * 8
         return dict(
             scope="synthetic_local_sqlite",
             model_called=False,
             dispatched=len(dispatched),
-            registered_calls=len(listed),
+            registered_calls=len(all_receipts["receipts"]),
+            original_receipt_unchanged=True,
+            revision_recovery=recovery,
             verified_log_records=len(refs),
             window_statuses=[row[3] for row in expected.values()],
             client_journal_reopened=True,
@@ -362,7 +437,10 @@ async def run(capstone_root):
                 "INSERT INTO H_2025 VALUES('01','P','a',?,?)",
                 [(f"2025-02-01 0{i}:00:00", i + 1) for i in range(1, 4)],
             )
-        return await exercise(root, data_gateway_mcp, gateway, patch)
+        with closing(sqlite3.connect(root / "source.sqlite")) as writer:
+            assert writer.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+            writer.execute("PRAGMA wal_autocheckpoint=0")
+            return await exercise(root, data_gateway_mcp, gateway, patch, writer)
 
 
 if __name__ == "__main__":

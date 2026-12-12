@@ -49,7 +49,9 @@ def reconcile(whole, segments):
             "source_object_id",
             "source_measurement_id",
         ):
-            assert origin[name] == baseline["provenance"][name]
+            assert origin[name] == baseline["provenance"][name], (
+                f"segment mismatch: {name}"
+            )
         assert origin["request_id"] and origin["request_id"] not in seen
         seen.add(origin["request_id"])
         assert data["unit"] == target["unit"] and data["data_ref"] == target["data_ref"]

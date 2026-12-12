@@ -1,8 +1,17 @@
 {
   "scope": "synthetic_local_sqlite",
   "model_called": false,
-  "dispatched": 3,
-  "registered_calls": 3,
+  "dispatched": 8,
+  "registered_calls": 8,
+  "original_receipt_unchanged": true,
+  "revision_recovery": {
+    "wal_only_change": true,
+    "stale_rejections": 2,
+    "old_summary_matches_new_left": true,
+    "mixed_revision_rejected": true,
+    "sql_verified_windows": 3,
+    "rebuilt_above_days": 1
+  },
   "verified_log_records": 108,
   "window_statuses": [
     "partial",
