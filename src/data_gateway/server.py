@@ -208,7 +208,7 @@ def create_server(gateway, host='127.0.0.1', port=8000):
                 'data_source': data_source_label(gateway.catalog.settings, visible)}
 
     from .mcp_identity import attach_server_title
-    attach_server_title(mcp._mcp_server, '电网运行数据网关 · ' + identity['instance_name'])
+    attach_server_title(mcp._mcp_server, '业务数据网关 · ' + identity['instance_name'])
     mcp._mcp_server.version = version('data-gateway')
     original_capabilities = mcp._mcp_server.get_capabilities
 

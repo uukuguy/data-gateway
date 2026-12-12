@@ -2,6 +2,8 @@
 
 import argparse
 import asyncio
+from datetime import datetime, timedelta
+from decimal import Decimal
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -51,6 +53,93 @@ async def check_limited(client, ref, power, reported):
     )
 
 
+async def audit_inputs(call, ref, final, power, reported):
+    """Reconstruct the July fixture from public evidence, without the gateway calculator."""
+    shards = final["provenance"]["analysis"]["shards"]
+    assert len(shards) == 15
+    samples = {power: {}, reported: {}}
+    pages = 0
+    for seq, shard in enumerate(shards):
+        source = shard["id"]
+        assert shard["unit"] == {power: "MW", reported: "MWh"}[source]
+        assert shard["status"] == "ok" and not shard["gaps"]
+        rows = []
+        # Seven days of hourly readings fit in two pages. Never follow an unbounded cursor.
+        for offset in (0, 100):
+            reply = await call(
+                "read_series_evidence",
+                plan_ref=ref,
+                shard=seq,
+                offset=offset,
+                limit=100,
+            )
+            page = reply["data"]
+            pages += 1
+            assert (page["shard"], page["offset"]) == (seq, offset)
+            assert page["plan_state"] == "succeeded"
+            assert page["columns"] == ["time", "value"]
+            assert page["evidence"] == {
+                k: v for k, v in shard.items() if k != "input_sha256"
+            }
+            assert page["input_sha256"] == shard["input_sha256"]
+            assert 0 < len(page["rows"]) <= 100
+            rows.extend(page["rows"])
+            if page["next_offset"] is None:
+                break
+            assert page["next_offset"] == len(rows) == 100
+        else:
+            raise AssertionError("unexpected evidence continuation")
+        encoded = json.dumps(
+            rows, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        )
+        assert sha256(encoded.encode()).hexdigest() == shard["input_sha256"]
+        start, end = shard["window"]
+        for stamp, value in rows:
+            assert start <= stamp < end and stamp not in samples[source]
+            samples[source][stamp] = Decimal(str(value))
+
+    summary = final["data"]["monthly_summary"]
+    assert summary["timezone"] == "+08:00"
+    hours = {}
+    for label, year in (("baseline", 2025), ("target", 2026)):
+        month = summary[label]
+        assert month["month"] == f"{year}-07" and month["power_unit"] == "MW"
+        start = datetime.fromisoformat(f"{year}-07-01T00:00:00+08:00")
+        values = [
+            samples[power].pop((start + timedelta(hours=h)).isoformat())
+            for h in range(744)
+        ]
+        hours[label] = values
+        assert max(values) == Decimal(month["peak"])
+        assert sum(values) == Decimal(month["converted_energy_MWh"])
+        assert sum(values) / 744 == Decimal(month["mean"])
+    daily = [
+        samples[reported].pop(f"2026-07-{day:02d}T00:00:00+08:00")
+        for day in range(1, 32)
+    ]
+    assert not any(samples.values())
+    delta = sum(hours["target"]) - sum(daily)
+    target = summary["target"]
+    assert sum(daily) == Decimal(target["reported_energy_MWh"])
+    assert delta == Decimal(target["converted_minus_reported_MWh"])
+    periods = summary["target_minus_baseline_by_time"]
+    assert [(p["from_hour"], p["to_hour"]) for p in periods[:2]] == [(0, 12), (12, 24)]
+    for period in periods:
+        indices = [
+            h for h in range(744) if period["from_hour"] <= h % 24 < period["to_hour"]
+        ]
+        increase = sum(hours["target"][h] - hours["baseline"][h] for h in indices)
+        assert increase / len(indices) == Decimal(period["mean_increase"])
+    return dict(
+        pages=pages,
+        verified_shards=len(shards),
+        hourly_points=1488,
+        daily_points=len(daily),
+        converted_minus_reported_MWh=str(delta),
+        periods_checked=len(periods),
+    )
+
+
 async def verify(client, limited, reads):
     catalog = await client.prepare()
     assert "progressive" in catalog
@@ -96,10 +185,13 @@ async def verify(client, limited, reads):
         == final["provenance"]["analysis"]["result_sha256"]
     )
     assert replay["data"]["monthly_summary"] == summary and len(reads) == 15
+    audit = await audit_inputs(call, ref, final, power, reported)
+    assert len(reads) == 15
     restricted = await check_limited(limited, ref, power, reported)
     assert len(reads) == 15
     return dict(
         limited=restricted,
+        evidence_audit=audit,
         scope="synthetic_loopback",
         model_called=False,
         progressive=True,

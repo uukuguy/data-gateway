@@ -1,4 +1,4 @@
-# 电网运行数据网关
+# 业务数据网关（BUSINESS DATA GATEWAY）
 
 [产品定位与演进路线](docs/architecture/2026-12-12-data-gateway-product-roadmap.md)说明 Data Gateway、AKG 与 Capstone 的分工及试点建议。[设计与代码实现评审](docs/reviews/2026-12-12-gateway-review.md)记录 `a306bef` 的工程风险和验证结果。[P07 改进与验证记录](docs/validation/2026-12-12-p07-review-improvements.md)列出本次修复、接口变化、升级注意事项及现场待验项。
 

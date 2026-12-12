@@ -35,7 +35,7 @@ class InstanceIdentityTests(unittest.TestCase):
             identity=init['capabilities']['experimental']['data-gateway/identity']
             self.assertEqual(init['serverInfo']['version'],version('data-gateway'))
             self.assertEqual(init['serverInfo']['name'], 'sgai-grid-data-gateway')
-            self.assertEqual(init['serverInfo']['title'], '电网运行数据网关 · ' + identity['instance_name'])
+            self.assertEqual(init['serverInfo']['title'], '业务数据网关 · ' + identity['instance_name'])
             self.assertEqual(identity['schema_version'],1)
             self.assertEqual(identity['data_source'],{'label':'电科院达梦数据库'})
             self.assertIn('data_environment',identity)

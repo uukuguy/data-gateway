@@ -213,3 +213,57 @@ def test_month_alternate_periods_computed_without_more_reads(tmp_path, monkeypat
         assert len(calls) == 15
 
     asyncio.run(scenario())
+
+
+def test_capstone_retained_evidence_audit(tmp_path, monkeypatch):
+    from copy import deepcopy
+
+    from scripts.check_capstone_months import audit_inputs
+
+    build, reads, _, args = make_months(tmp_path, monkeypatch)
+    server = build()
+
+    async def scenario():
+        plan = await call(server, "prepare_monthly_comparison", **args)
+        ref = plan["data"]["plan_ref"]
+        await run(server, ref)
+        final = await run(server, ref)
+        pages = {}
+
+        async def fetch(name, **params):
+            assert name == "read_series_evidence" and params["plan_ref"] == ref
+            key = params["shard"], params["offset"]
+            if key not in pages:
+                pages[key] = await call(server, name, **params)
+            return deepcopy(pages[key])
+
+        async def audit(reader, result):
+            return await audit_inputs(
+                reader, ref, result, args["power_series_id"], args["reported_series_id"]
+            )
+
+        result = await audit(fetch, final)
+        assert result["pages"] == 23 and result["periods_checked"] == 6
+        assert result["converted_minus_reported_MWh"] == "-31"
+
+        async def wrong_value(name, **params):
+            reply = await fetch(name, **params)
+            if params["offset"] == 100:
+                reply["data"]["rows"][0][1] += 1
+            return reply
+
+        async def stuck_cursor(name, **params):
+            reply = await fetch(name, **params)
+            reply["data"]["next_offset"] = 0
+            return reply
+
+        for reader in (wrong_value, stuck_cursor):
+            with pytest.raises(AssertionError):
+                await audit(reader, final)
+        wrong_sign = deepcopy(final)
+        wrong_sign["data"]["monthly_summary"]["target"]["converted_minus_reported_MWh"] = "31"
+        with pytest.raises(AssertionError):
+            await audit(fetch, wrong_sign)
+        assert len(reads) == 15
+
+    asyncio.run(scenario())
