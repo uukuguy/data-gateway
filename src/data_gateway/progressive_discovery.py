@@ -99,6 +99,12 @@ class Snapshot:
                 identity_fields = {k: summary[k] for k in ['name', 'id', 'provider_id', 'registration_id', 'toolset_id']}
                 annotations = getattr(tool, 'annotations', None)
                 binding = vars(tool.definition.execution)
+                dependencies = getattr(getattr(tool, "handler", None), "controlled_reads", None)
+                if dependencies:
+                    # A release that repins a dependency invalidates old parent calls.
+                    binding = {**binding, "controlled_reads": {
+                        key: vars(value) for key, value in dependencies.items()
+                    }}
             effects = annotations.model_dump(mode='json', exclude_none=True) if hasattr(annotations, 'model_dump') else deepcopy(annotations)
             key = fingerprint(identity_fields)
             bodies = {'usage': usage, 'input_schema': full['input_schema'], 'output_schema': full.get('output_schema'), 'complete': full}

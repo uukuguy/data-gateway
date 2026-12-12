@@ -70,3 +70,39 @@ def build_handler(approved):
 ## 五、下一阶段
 
 原应用资料稍后提供。AKG A03 将登记应用和配置摘要，定位总线调用，核对取数与结果组装分支。网关 P07 同时核对候选来源、版本和访问范围。取得同日清单后逐字段比较，再使用保留日期和区域盲测。真实执行入口仍须经过权限映射、无未解释核心差异和业务签认三项检查。详见[产品演进路线](../architecture/2026-12-12-data-gateway-product-roadmap.md)。
+
+## 六、P07 网关侧扩展　多步只读调用
+
+网关提供可选的 `composed_reads`。已有 AKG 适配器仍可使用 `composed_read`。两个接口都限于经过审核的本地 Provider。此次扩展没有新增公开 MCP 工具，也没有改动常驻实例。
+
+以下示例使用合成工具。发布配置须给出两项经审核的精确修订。客户端不传工具名、依赖别名、版本或凭据。
+
+```python
+from data_gateway.controlled_read import ReadBinding, composed_reads
+
+
+def build_report(directory_revision, inventory_revision):
+    @composed_reads(
+        lookup=ReadBinding("directory", "catalog", directory_revision),
+        items=ReadBinding("inventory", "fixture", inventory_revision),
+    )
+    async def report(read):
+        directory = await read("lookup", {})
+        if directory["status"] != "ok":
+            return directory
+        return await read("items", {})
+
+    return report
+```
+
+| 阶段 | 网关行为 |
+|---|---|
+| 发现 | 父工具修订包含依赖别名、工具名、Provider 和契约修订。更换固定依赖后，客户端应重新发现并绑定。 |
+| 预检 | 进入适配器前、每次读取前和返回前，检查全部依赖的可见性、授权、只读声明、来源身份及修订。第二个来源不符合要求时，首个来源也不会开始读取。 |
+| 执行 | 按顺序调用，可重复使用别名续页。每次调用共用请求截止时间、次数、行数和字节预算。禁止并发读取、组合嵌套和请求外复用。原生调用计数仍要求源适配器接入 `source_read`。 |
+| 返回 | 适配器返回结构化字典，输出契约须允许 `provenance.controlled_reads`。只有每个别名至少成功调用一次且所有步骤均为 `ok` 时，父工具才能返回 `ok`。适配器应主动保留缺口、游标和任务引用。 |
+| 停止 | 授权、修订或预算检查失败时，平台返回 `partial`，读取 `gaps[].reason` 和 `data.usage`。停止回执不携带先前的业务行。重新发现后须核对依赖，禁止自动追随新修订。 |
+
+**证据核对**　对正常返回的每个子回执，网关在适配器处理前计算 SHA-256。输入为完整结构化回执按键排序、无多余空白、UTF-8 编码的 JSON，可用 `data_gateway.progressive_discovery.fingerprint` 复算。父回执按调用顺序记录 `step`、`alias`、`name`、`provider_id`、`tool_contract_revision`、`status` 和 `response_sha256`。摘要包含回执中的时间和请求标识，不能用来比较不同请求的业务值。证据列表不复制入参和业务行。该接口提供随响应交付的证据，不提供持久化回放或跨源事务快照。
+
+**网关独立验收**　执行 `.venv/bin/python -m pytest -q tests/test_controlled_read.py tests/test_platform_execution.py`。隔离 MCP 客户端先发现工具，再按顺序读取两个合成来源。以新来源契约重建网关后，旧绑定在首读前停止。更新绑定后父工具修订变化，收窄授权仍会阻止首读。另测跨步骤预算、失败被捕获、部分结果和游标保留。真实应用对拍、行级权限等价性、AKG 对多步接口的采用及现场部署均需另验。

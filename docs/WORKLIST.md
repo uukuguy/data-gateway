@@ -587,3 +587,4 @@ R3续进：国调exports.MeasurementExports复用analysis_store与file_artifacts
 - 已完成源码和离线验收，`4368e1b` 已通过[本机联调验收](releases/2026-12-12-local-integration-p07.md)。P07 保持 active，内网服务总线现场补齐与 63 新实例继续暂缓。
 - 2026-12-12 P07 与独立仓库 application-knowledge-gateway 的 A02 协同。网关提供固定依赖的只读组合调用，隔离 MCP 验证知识发现、契约变更、撤权和预算，保留默认部署。S07 真实业务结果由 AKG A03/A04 另验。
 - P07 的只读调用 v1 已提交 `fcc6bb9`。与 AKG `503fb8e` 的[隔离联调](integration/2026-12-12-akg-cooperation.md)通过。原应用资料稍后提供，S07 保持知识模式，真实规则提取和差分签认留在 A03/A04。
+- P07 网关侧已扩展[多步只读调用](integration/2026-12-12-akg-cooperation.md)。合成 MCP 验证全部依赖预检、累计预算、逐步回执摘要、缩权和重建换版。AKG 仍沿用单依赖接口，常驻实例未切换。
