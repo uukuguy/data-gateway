@@ -1,0 +1,13 @@
+{
+  "scope": "isolated_synthetic_http",
+  "model_called": false,
+  "client_sessions": 2,
+  "calls": 16,
+  "distinct_observations": 5,
+  "first_page_replacement_detected": true,
+  "stale_continuation_rejected": true,
+  "bypass_kept_cached_identity": true,
+  "unchanged_window_preserved": true,
+  "explicit_refresh_reconciled": true,
+  "original_receipts_preserved": true
+}

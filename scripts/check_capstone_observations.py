@@ -1,0 +1,282 @@
+"""Two independent Capstone sessions sharing one temporary coverage index."""
+
+import argparse
+import asyncio
+from contextlib import asynccontextmanager, closing
+from copy import deepcopy
+import json
+from pathlib import Path
+from secrets import token_hex
+import sqlite3
+from tempfile import TemporaryDirectory
+
+import pytest
+
+from data_gateway.http_middleware import BearerMiddleware
+from data_gateway.server import create_server
+from data_gateway.service import Gateway
+from scripts.check_capstone_months import serve
+from scripts.validate_capstone_local_architecture import POLICY
+
+START = "2025-01-31T23:00:00+08:00"
+MID = "2025-02-01T00:00:00+08:00"
+END = "2025-02-01T01:00:00+08:00"
+INDEX = "list_metric_coverage_index"
+REPORT = "get_metric_coverage_report"
+
+
+def fixture(root):
+    with closing(sqlite3.connect(root / "metadata.sqlite")) as db, db:
+        db.executescript("""
+            CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY,NAME TEXT);
+            INSERT INTO SG_CON_PWRGRID_B VALUES('01','测试电网');
+            CREATE TABLE SG_SYS_MEAS_B(OBJ_ID TEXT,MEAS_ID TEXT,TABLE_NAME_ENG TEXT,MEAS_TYPE INTEGER,NAME_CHN TEXT,DESCR TEXT,PRIMARY KEY(OBJ_ID,MEAS_ID));
+            INSERT INTO SG_SYS_MEAS_B VALUES('0101','P','SG_CON_PWRGRID_B',2001,'发电有功','发电有功');
+            CREATE TABLE SG_DIC_MEASTYPE(CODE INTEGER PRIMARY KEY,DIMENSION TEXT);
+            INSERT INTO SG_DIC_MEASTYPE VALUES(2001,'MW');
+            CREATE TABLE _dg_tables(source_schema,source_table,physical_name,storage,category,row_count,schema_json,imported);
+        """)
+        for table in ("SG_CON_PWRGRID_B", "SG_SYS_MEAS_B", "SG_DIC_MEASTYPE"):
+            columns = [
+                dict(name=r[1], type_name=r[2])
+                for r in db.execute(f"PRAGMA table_info({table})")
+            ]
+            db.execute(
+                "INSERT INTO _dg_tables VALUES('SG_DATACENTER',?,?,'metadata','source_records',1,?,1)",
+                (table, table, json.dumps(dict(columns=columns))),
+            )
+    with closing(sqlite3.connect(root / "source.sqlite")) as db, db:
+        db.executescript("""
+            CREATE TABLE H_2025(ID TEXT,MEAS_TYPE TEXT,DATASOURCE_ID TEXT,CREATE_TIME TIMESTAMP,V REAL,PRIMARY KEY(ID,MEAS_TYPE,DATASOURCE_ID,CREATE_TIME));
+            INSERT INTO H_2025 VALUES('01','P','a','2025-01-31 23:00:00',0);
+            INSERT INTO H_2025 VALUES('01','P','a','2025-02-01 00:00:00',NULL);
+        """)
+        columns = [
+            dict(name=r[1], type_name=r[2])
+            for r in db.execute("PRAGMA table_info(H_2025)")
+        ]
+    with closing(sqlite3.connect(root / "metadata.sqlite")) as db, db:
+        db.execute(
+            "INSERT INTO _dg_tables VALUES('SG_DATACENTER','H_2025','H_2025','data','source_records',2,?,1)",
+            (json.dumps(dict(columns=columns)),),
+        )
+    config = root / "config/gateway.database.sqlite.json"
+    config.parent.mkdir()
+    config.write_text(
+        json.dumps(
+            dict(
+                data_backend="database",
+                database=dict(
+                    driver="sqlite",
+                    schemas=["SG_DATACENTER"],
+                    source_id="fixture",
+                    data_path=str(root / "source.sqlite"),
+                    metadata_path=str(root / "metadata.sqlite"),
+                ),
+                database_series=[
+                    dict(
+                        id="grid",
+                        object_table="SG_DATACENTER.SG_CON_PWRGRID_B",
+                        object_type="0101",
+                        table_pattern="SG_DATACENTER.H_{year}",
+                        value_column="V",
+                        sample_seconds=3600,
+                        bucket_seconds=3600,
+                    )
+                ],
+                limits=dict(cache_path=str(root / "daily.sqlite")),
+            )
+        )
+    )
+    return Gateway.from_file(config)
+
+
+async def exercise(a, b):
+    calls = []
+    observations = set()
+
+    async def bind(client):
+        catalog = await client.prepare()
+        assert "progressive" in catalog
+
+        async def call(tool, *, reject=None, **args):
+            reply = await client.call("data_gateway_" + tool, args, catalog)
+            packet = reply["structuredContent"]
+            calls.append(tool)
+            if reject:
+                assert packet["status"] == "error" and not packet.get("data")
+                assert packet["gaps"][0]["reason"] == reject
+                return
+            assert not reply.get("isError") and packet["status"] == "ok", (
+                tool,
+                packet.get("gaps"),
+            )
+            return packet["data"]
+
+        found = await call("find_business_objects", object_type="grid", name="测试电网")
+        (obj,) = found["objects"]
+        data = await call(
+            "list_object_metrics",
+            object_ref=obj["object_ref"],
+            measurement_id="P",
+        )
+        (metric,) = data["metrics"]
+        (choice,) = metric["query_options"]
+        assert metric["unit"] == "MW"
+        return call, choice["metric_ref"]
+
+    reader, ref = await bind(a)
+    writer, peer = await bind(b)
+    assert ref == peer
+
+    async def report(call, mode, end=MID):
+        data = await call(
+            REPORT,
+            queries=[dict(metric_ref=ref)],
+            start_time=START,
+            end_time=end,
+            cache_mode=mode,
+        )
+        assert (
+            data["source_revision"] == ref["revision"] and data["all_windows_queried"]
+        )
+        windows = [(START, MID)] if end == MID else [(START, MID), (MID, END)]
+        for item, (left, right) in zip(data["items"], windows, strict=True):
+            assert (item["start_time"], item["end_time"]) == (left, right)
+            assert item["metric_ref"] == ref
+            identity = item["observation_ref"]
+            assert isinstance(identity, str) and identity
+            assert (identity in observations) is (mode == "use")
+            observations.add(identity)
+            assert item["cache_hit"] is (mode == "use")
+            assert item["index_written"] is (mode != "use")
+        return data["items"]
+
+    async def page(offset=0, pin=None):
+        args = dict(metric_ref=ref, limit=1, offset=offset)
+        if pin:
+            args["expected_index_ref"] = pin
+        data = await reader(INDEX, **args)
+        assert data["source_revision"] == ref["revision"] and data["total_entries"] == 2
+        assert data["next_offset"] == (1 if not offset else None)
+        assert data["index_ref"] and (not pin or data["index_ref"] == pin)
+        assert data["live_data_revalidated"] is False
+        (entry,) = data["entries"]
+        return data["index_ref"], entry
+
+    original, unchanged = await report(reader, "refresh", END)
+    snapshot = deepcopy([original, unchanged])
+    assert [x["assessment"]["sample_status"] for x in snapshot] == [
+        "complete",
+        "incomplete",
+    ]
+    (replacement,) = await report(writer, "refresh")
+    assert replacement["result"]["data"] == original["result"]["data"]
+    pin, current = await page()
+    assert not matches(original, current) and matches(replacement, current)
+    (cached,) = await report(reader, "use")
+    assert matches(cached, current)
+    (newer,) = await report(writer, "bypass")
+    await reader(
+        INDEX,
+        metric_ref=ref,
+        limit=1,
+        offset=1,
+        expected_index_ref=pin,
+        reject="coverage_index_changed",
+    )
+    (still_cached,) = await report(reader, "use")
+    fresh, head = await page()
+    assert fresh != pin and matches(newer, head) and not matches(still_cached, head)
+    assert matches(still_cached, current)
+    _, tail = await page(1, fresh)
+    assert matches(unchanged, tail)
+    (selected,) = await report(reader, "refresh")
+    final, latest = await page()
+    assert final != fresh and matches(selected, latest) and not matches(newer, latest)
+    _, last = await page(1, final)
+    assert matches(unchanged, last)
+    assert [original, unchanged] == snapshot
+    assert len(observations) == 5
+    assert calls.count(REPORT) == 6 and calls.count(INDEX) == 6
+    return dict(
+        scope="isolated_synthetic_http",
+        model_called=False,
+        client_sessions=2,
+        calls=len(calls),
+        distinct_observations=len(observations),
+        first_page_replacement_detected=True,
+        stale_continuation_rejected=True,
+        bypass_kept_cached_identity=True,
+        unchanged_window_preserved=True,
+        explicit_refresh_reconciled=True,
+        original_receipts_preserved=True,
+    )
+
+
+def matches(saved, entry):
+    identity = saved.get("observation_ref")
+    return (
+        isinstance(identity, str)
+        and bool(identity)
+        and all(
+            saved[k] == entry.get(k)
+            for k in (
+                "metric_ref",
+                "start_time",
+                "end_time",
+                "observation_ref",
+                "assessment",
+                "result",
+            )
+        )
+    )
+
+
+async def run(capstone_root):
+    source = (capstone_root / "packages/capstone-agent/src").resolve()
+    with TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
+        patch.syspath_prepend(str(source))
+        from capstone_agent import data_gateway_mcp
+
+        assert Path(data_gateway_mcp.__file__).resolve().is_relative_to(source)
+        root = Path(folder)
+        patch.delenv("DATA_GATEWAY_ACCESS_FILE", raising=False)
+        patch.setenv("DATA_GATEWAY_STATE_DIR", str(root / "state"))
+        token = token_hex(24)
+        app = BearerMiddleware(
+            create_server(fixture(root)).streamable_http_app(), token
+        )
+        async with serve(root, app, data_gateway_mcp) as make:
+
+            @asynccontextmanager
+            async def opened(name):
+                client = make(name, token)
+                async with client.connect() as connection:
+
+                    @asynccontextmanager
+                    async def reuse():
+                        yield connection
+
+                    yield (
+                        data_gateway_mcp.DataGatewayMcp(
+                            root / name, POLICY, connect=reuse
+                        ),
+                        connection.session,
+                    )
+
+            async with (
+                opened("reader.json") as (a, sa),
+                opened("writer.json") as (b, sb),
+            ):
+                assert sa is not sb
+                return await exercise(a, b)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--capstone-root", type=Path, default=Path("../capstone"))
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error("Enable assertions for acceptance")
+    print(json.dumps(asyncio.run(run(args.capstone_root)), indent=2))

@@ -95,6 +95,17 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 [本机电厂联调](agent-benchmark-20261213/capstone-plant-coverage.json)经 Capstone 核对 7 个时窗的日报、缓存与持久索引标识及结果，刷新一窗后标识变化，旧分页引用被拒绝。失败项标识为空，单独补查后可核对新标识。[工具契约](agent-benchmark-20261213/metric-quality-contracts.json)在摘要、用法与完整契约中均提示首次匹配规则。双客户端替换在隔离测试中执行，未并发刷新业务副本上的验收索引。
 
+### 隔离 HTTP 双会话复验
+
+[脱敏回执](agent-benchmark-20261213/capstone-observations.json)来自临时 SQLite 数据库、本机随机回环端口和 Capstone 实际适配器。两个客户端分别保持独立 MCP 连接，使用同一授权，按固定顺序交错发起 16 次工具调用。网关采用无状态 HTTP，两会话共享日报缓存和索引。每轮都重新建库，两轮脱敏回执一致。
+
+1. 两个客户端分别搜索测试电网，发现同一指标。甲刷新跨日两窗并留存原回执，其中一窗为零值、采样完整，另一窗为空值、采样不完整。
+2. 乙刷新第一窗，数据不变。甲首次读取索引时识别到新标识，核对乙的回执并确认缓存命中同一观测。
+3. 乙用 `bypass` 再查第一窗。甲用旧引用续页收到 `coverage_index_changed`，从首页重读。新索引与乙的新观测一致，缓存仍保留前一次观测。
+4. 甲明确刷新第一窗，重新选择证据并核对两页。五个观测标识互不相同，第二窗始终未被替换，甲最初保存的两份回执保持原样。
+
+本轮验证同一授权下的交错操作。没有调用模型，也没有验证不同授权主体的可见范围或两个写入同时提交的顺序。
+
 ## 年度可用性与实际空档
 
 本机版本 `20261213-annual-availability` 对同一座电厂的两个来源分别核对首末记录、小时桶数和时间戳。下表为每个来源的结果。两个来源的缺口位置相同，不能把它们相加当作不同的空档。
@@ -316,6 +327,7 @@ node tests/browser/data_service_overview.cjs
 .venv/bin/python -m pytest -q tests/test_mcp_session_restart.py tests/test_mcp_session_cleanup.py tests/test_execution_reliability.py tests/test_publication_and_upstream_session.py
 .venv/bin/python -m pytest -q tests/test_provider_access.py tests/test_progressive_discovery.py tests/test_mcp_service_integration.py tests/test_mcp_provider_registration.py tests/test_capstone_native_grants.py
 .venv/bin/python -m scripts.check_capstone_alignment
+.venv/bin/python -m scripts.check_capstone_observations --capstone-root ../capstone
 .venv/bin/python -m scripts.check_capstone_services --plants
 .venv/bin/python -m scripts.check_capstone_services --generator-metrics
 .venv/bin/python -m scripts.check_capstone_services --equipment
