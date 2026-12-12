@@ -140,19 +140,149 @@ async def audit_inputs(call, ref, final, power, reported):
     )
 
 
-async def verify(client, limited, reads):
+def inject_fault(patch, case):
+    from scripts import series_fixture
+
+    if case == "missing-report":
+        report = series_fixture.report
+
+        async def missing_report(object_id, start_time, end_time):
+            packet = await report(object_id, start_time, end_time)
+            if start_time.startswith("2026-07-08"):
+                packet["data"]["rows"].pop()
+            return packet
+
+        patch.setattr(series_fixture, "report", missing_report)
+        return
+
+    power = series_fixture.power
+    injected = False
+
+    async def faulty_power(object_id, start_time, end_time):
+        nonlocal injected
+        packet = await power(object_id, start_time, end_time)
+        if not injected and start_time.startswith("2025-07-08"):
+            injected = True
+            if case == "interrupted":
+                raise RuntimeError("synthetic upstream interruption")
+            packet["data"]["points"].pop()
+        return packet
+
+    patch.setattr(series_fixture, "power", faulty_power)
+
+
+async def check_interruption(call, ref, reads):
+    for action in ("advance", "status", "background", "advance"):
+        packet = await call(
+            "run_series_plan", expected="partial", plan_ref=ref, action=action
+        )
+        data = packet["data"]
+        assert data["task"]["state"] == "interrupted"
+        assert data["task"]["recovery"] == "explicit_retry"
+        assert packet["gaps"][0]["reason"] == "analysis_outcome_unknown"
+        assert "monthly_summary" not in data and "next_action" not in data
+        assert not data.get("scheduled") and len(reads) == 2
+    retained = await call("read_series_evidence", plan_ref=ref, shard=0, limit=1)
+    assert retained["data"]["shard_count"] == 1
+    assert retained["data"]["rows"] == [["2025-07-01T00:00:00+08:00", 107]]
+    blocked = await call(
+        "run_series_plan", expected="error", plan_ref=ref, action="replay"
+    )
+    assert blocked["gaps"][0]["reason"] == "analysis_not_complete"
+    assert len(reads) == 2
+    # Only the isolated fixture authorizes a retry after the failed call is accounted for.
+    assert reads[1][2].startswith("2025-07-08")
+    resumed = await call("run_series_plan", plan_ref=ref, action="retry", max_shards=16)
+    assert len(reads) == 16 and reads[1] == reads[2] and len(set(reads)) == 15
+    assert (
+        resumed["data"]["monthly_summary"]["target"]["converted_minus_reported_MWh"]
+        == "-31"
+    )
+    return resumed
+
+
+async def check_missing(call, ref, reads, case):
+    for action in ("advance", "replay"):
+        packet = await call(
+            "run_series_plan",
+            expected="partial",
+            plan_ref=ref,
+            action=action,
+            max_shards=16,
+        )
+        assert packet["gaps"][0]["reason"] == "analysis_unverified"
+        data = packet["data"]
+        summary = data["monthly_summary"]
+        assert len(reads) == 15
+        if case == "missing-report":
+            assert data["series"][1]["valid"] == 30
+            assert summary["target"]["reported_energy_MWh"] is None
+            assert summary["target"]["converted_minus_reported_MWh"] is None
+            assert (
+                data["comparison"]["difference"] is None
+                and data["comparison"]["blockers"]
+            )
+            assert "difference_directions" not in data["result_scope"]
+            assert summary["target"]["converted_energy_MWh"] == "101928"
+            assert summary["target_minus_baseline_by_time"][1]["mean_increase"] == "30"
+            continue
+        assert data["baseline"]["series"][0]["valid"] == 743
+        assert all(
+            summary["baseline"][key] is None
+            for key in ("peak", "mean", "converted_energy_MWh")
+        )
+        assert not summary["target_minus_baseline_by_time"]
+        assert not data["daily_period_change"]["largest_increase"]
+        assert summary["target"]["converted_minus_reported_MWh"] == "-31"
+    if case == "missing-report":
+        page = await call("read_series_evidence", plan_ref=ref, shard=11, limit=10)
+        rows = page["data"]["rows"]
+        assert len(rows) == 6 and rows[-1][0] == "2026-07-13T00:00:00+08:00"
+        assert len(reads) == 15
+        return dict(
+            reported_days=30,
+            missing_time="2026-07-14T00:00:00+08:00",
+            reconciliation_blocked=True,
+            target_converted_MWh="101928",
+        )
+    page = await call("read_series_evidence", plan_ref=ref, shard=1, limit=200)
+    rows = page["data"]["rows"]
+    assert len(rows) == 167 and rows[-1][0] == "2025-07-14T22:00:00+08:00"
+    assert len(reads) == 15
+    return dict(
+        baseline_hours=743,
+        missing_time="2025-07-14T23:00:00+08:00",
+        comparison_blocked=True,
+        target_difference_MWh="-31",
+    )
+
+
+async def verify(client, limited, reads, case="complete"):
     catalog = await client.prepare()
     assert "progressive" in catalog
     steps = []
 
-    async def call(name, **arguments):
+    async def call(name, *, expected="ok", **arguments):
         reply = await client.call("data_gateway_" + name, arguments, catalog)
         packet = reply["structuredContent"]
-        assert not reply.get("isError") and packet["status"] == "ok", (
+        assert (expected == "error" or not reply.get("isError")) and packet[
+            "status"
+        ] == expected, (
             name,
             packet.get("gaps"),
         )
-        steps.append(name)
+        if case == "complete":
+            steps.append(name)
+        else:
+            steps.append(
+                dict(
+                    tool=name,
+                    action=arguments.get("action"),
+                    status=packet["status"],
+                    gaps=[gap["reason"] for gap in packet.get("gaps", [])],
+                    source_reads=len(reads),
+                )
+            )
         return packet
 
     discovery = await call("discover_series_sources", query="青禾省")
@@ -170,6 +300,24 @@ async def verify(client, limited, reads):
     )
     assert not reads and plan["data"]["budget"]["expected_points"] == 1519
     ref = plan["data"]["plan_ref"]
+    if case != "complete":
+        if case in ("missing", "missing-report"):
+            audit = await check_missing(call, ref, reads, case)
+        else:
+            resumed = await check_interruption(call, ref, reads)
+            audit = await audit_inputs(call, ref, resumed, power, reported)
+            assert len(reads) == 16
+            audit.update(
+                automatic_retries=0, explicit_retries=1, retained_before_retry=1
+            )
+        return dict(
+            scope="synthetic_loopback",
+            case=case,
+            model_called=False,
+            source_reads=len(reads),
+            steps=steps,
+            evidence_audit=audit,
+        )
     first = await call("run_series_plan", plan_ref=ref)
     assert first["data"]["remaining_shards"] == 7 and len(reads) == 8
     final = await call("run_series_plan", plan_ref=ref)
@@ -202,7 +350,7 @@ async def verify(client, limited, reads):
     )
 
 
-async def run(capstone_root):
+async def run(capstone_root, case="complete"):
     source = (capstone_root / "packages/capstone-agent/src").resolve()
     sys.path.insert(0, str(source))
     from capstone_agent import data_gateway_mcp
@@ -217,6 +365,8 @@ async def run(capstone_root):
         root = Path(folder)
         patch.delenv("DATA_GATEWAY_ACCESS_FILE", raising=False)
         build, reads, _, _, _ = setup(root, patch, "july", 17)
+        if case != "complete":
+            inject_fault(patch, case)
         token = token_hex(24)
         limited_token = token_hex(24)
         app = BearerMiddleware(
@@ -256,6 +406,7 @@ async def run(capstone_root):
                 client("connection.json", token),
                 client("limited.json", limited_token),
                 reads,
+                case,
             )
             report["adapter_sha256"] = sha256(adapter.read_bytes()).hexdigest()
             return report
@@ -267,11 +418,17 @@ async def run(capstone_root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--capstone-root", type=Path, default=Path("../capstone"))
+    parser.add_argument(
+        "--case",
+        choices=["complete", "missing", "missing-report", "interrupted"],
+        default="complete",
+    )
+    args = parser.parse_args()
     if not __debug__:
         parser.error("Enable Python assertions for acceptance")
     print(
         json.dumps(
-            asyncio.run(run(parser.parse_args().capstone_root)),
+            asyncio.run(run(args.capstone_root, args.case)),
             ensure_ascii=False,
             indent=2,
         )

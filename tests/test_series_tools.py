@@ -125,6 +125,12 @@ def test_explicit_retry_and_cancel(fixture):
         options["fail"] = True
         failed = await run(server, ref)
         assert failed["data"]["task"]["recovery"] == "explicit_retry", failed
+        background = await run(server, ref, "background")
+        assert background["status"] == "partial"
+        assert background["gaps"][0]["reason"] == "analysis_outcome_unknown"
+        assert background["data"]["task"]["recovery"] == "explicit_retry"
+        assert background["data"]["scheduled"] is False
+        assert "next_action" not in background["data"]
         options.clear()
         assert (await run(build(), ref))["data"]["task"]["state"] == "interrupted"
         assert len(calls) == 1

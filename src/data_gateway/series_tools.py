@@ -803,7 +803,7 @@ class Analysis:
                 return self.historical_status(job)
         if action == "replay" and job["state"] != "succeeded":
             raise ValueError("analysis_not_complete")
-        if action == "background":
+        if action == "background" and job["state"] != "interrupted":
             if job["state"] in {"queued", "paused"} and ref not in self.tasks:
                 if len(self.tasks) >= 16:
                     raise ValueError("analysis_queue_full")
@@ -835,7 +835,9 @@ class Analysis:
         elif action in ("advance", "retry"):
             job = await self.advance(job, action, limit)
         info = _summary(job)
-        if ref in self.tasks:
+        if job["state"] == "interrupted":
+            info["scheduled"] = False
+        elif ref in self.tasks:
             info["scheduled"] = True
             info["next_action"] = _action(ref, "status")
         if job["state"] != "succeeded" or action in ("status", "cancel"):

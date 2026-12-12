@@ -1,0 +1,364 @@
+[
+  {
+    "scope": "synthetic_loopback",
+    "case": "missing",
+    "model_called": false,
+    "source_reads": 15,
+    "steps": [
+      {
+        "tool": "discover_series_sources",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 0
+      },
+      {
+        "tool": "prepare_monthly_comparison",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 0
+      },
+      {
+        "tool": "run_series_plan",
+        "action": "advance",
+        "status": "partial",
+        "gaps": [
+          "analysis_unverified"
+        ],
+        "source_reads": 15
+      },
+      {
+        "tool": "run_series_plan",
+        "action": "replay",
+        "status": "partial",
+        "gaps": [
+          "analysis_unverified"
+        ],
+        "source_reads": 15
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 15
+      }
+    ],
+    "evidence_audit": {
+      "baseline_hours": 743,
+      "missing_time": "2025-07-14T23:00:00+08:00",
+      "comparison_blocked": true,
+      "target_difference_MWh": "-31"
+    },
+    "adapter_sha256": "c1616879a4b31594ffe9e4dd82f388b6aceecbe3acd7b45f01e5c16fa64145bd"
+  },
+  {
+    "scope": "synthetic_loopback",
+    "case": "missing-report",
+    "model_called": false,
+    "source_reads": 15,
+    "steps": [
+      {
+        "tool": "discover_series_sources",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 0
+      },
+      {
+        "tool": "prepare_monthly_comparison",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 0
+      },
+      {
+        "tool": "run_series_plan",
+        "action": "advance",
+        "status": "partial",
+        "gaps": [
+          "analysis_unverified"
+        ],
+        "source_reads": 15
+      },
+      {
+        "tool": "run_series_plan",
+        "action": "replay",
+        "status": "partial",
+        "gaps": [
+          "analysis_unverified"
+        ],
+        "source_reads": 15
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 15
+      }
+    ],
+    "evidence_audit": {
+      "reported_days": 30,
+      "missing_time": "2026-07-14T00:00:00+08:00",
+      "reconciliation_blocked": true,
+      "target_converted_MWh": "101928"
+    },
+    "adapter_sha256": "c1616879a4b31594ffe9e4dd82f388b6aceecbe3acd7b45f01e5c16fa64145bd"
+  },
+  {
+    "scope": "synthetic_loopback",
+    "case": "interrupted",
+    "model_called": false,
+    "source_reads": 16,
+    "steps": [
+      {
+        "tool": "discover_series_sources",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 0
+      },
+      {
+        "tool": "prepare_monthly_comparison",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 0
+      },
+      {
+        "tool": "run_series_plan",
+        "action": "advance",
+        "status": "partial",
+        "gaps": [
+          "analysis_outcome_unknown"
+        ],
+        "source_reads": 2
+      },
+      {
+        "tool": "run_series_plan",
+        "action": "status",
+        "status": "partial",
+        "gaps": [
+          "analysis_outcome_unknown"
+        ],
+        "source_reads": 2
+      },
+      {
+        "tool": "run_series_plan",
+        "action": "background",
+        "status": "partial",
+        "gaps": [
+          "analysis_outcome_unknown"
+        ],
+        "source_reads": 2
+      },
+      {
+        "tool": "run_series_plan",
+        "action": "advance",
+        "status": "partial",
+        "gaps": [
+          "analysis_outcome_unknown"
+        ],
+        "source_reads": 2
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 2
+      },
+      {
+        "tool": "run_series_plan",
+        "action": "replay",
+        "status": "error",
+        "gaps": [
+          "analysis_not_complete"
+        ],
+        "source_reads": 2
+      },
+      {
+        "tool": "run_series_plan",
+        "action": "retry",
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      },
+      {
+        "tool": "read_series_evidence",
+        "action": null,
+        "status": "ok",
+        "gaps": [],
+        "source_reads": 16
+      }
+    ],
+    "evidence_audit": {
+      "pages": 23,
+      "verified_shards": 15,
+      "hourly_points": 1488,
+      "daily_points": 31,
+      "converted_minus_reported_MWh": "-31",
+      "periods_checked": 6,
+      "automatic_retries": 0,
+      "explicit_retries": 1,
+      "retained_before_retry": 1
+    },
+    "adapter_sha256": "c1616879a4b31594ffe9e4dd82f388b6aceecbe3acd7b45f01e5c16fa64145bd"
+  }
+]
