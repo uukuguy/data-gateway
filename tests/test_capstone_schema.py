@@ -218,6 +218,55 @@ def test_schema_refresh_over_capstone_http():
         assert chosen["candidates_checked"] == 3
         assert chosen["matched_field_types"] == ["numeric", "time"]
         assert "measure" not in json.dumps(chosen)
+        from unittest.mock import patch
+        from epri_query.database.exploration import Exploration
+
+        bounds = ["2024-01-01", "2024-02-01"]
+        real_prepare = Exploration.prepare
+        calls = []
+
+        def observe(instance, request, revision):
+            calls.append((request, revision))
+            return real_prepare(instance, request, revision)
+
+        with (
+            patch.object(
+                Exploration, "query", side_effect=AssertionError("unexpected execution")
+            ) as execute,
+            patch.object(Exploration, "prepare", observe),
+        ):
+            plan = await probe(
+                "candidate", **requirements, preflight="avg", window=bounds
+            )
+            assert plan["stop_reason"] is None, plan
+            assert plan["scope"] == "authorized_aggregate_preflight_only"
+            assert plan["query_executed"] is False
+            assert "candidate_c" not in json.dumps(plan) and "2024" not in json.dumps(
+                [v for k, v in plan.items() if not k.endswith("sha256")]
+            )
+            ((request, revision),) = calls
+            assert revision.startswith("sqlite-v1:")
+            assert request["table"] == "main.candidate_c"
+            assert request["aggregates"] == [
+                {"op": "avg", "field": "t.measure", "as": "metric"}
+            ]
+            assert request["filters"] == [
+                dict(field="t.stamp", op="range", value=bounds)
+            ]
+            assert fingerprint(request) == plan["request_sha256"]
+
+            def change_before_prepare(instance, request, revision):
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.execute("ALTER TABLE candidate_c ADD COLUMN changed TEXT")
+                return real_prepare(instance, request, revision)
+
+            with patch.object(Exploration, "prepare", change_before_prepare):
+                changed = await probe(
+                    "candidate", **requirements, preflight="avg", window=bounds
+                )
+                assert changed["stop_reason"] == "source_revision_invalid", changed
+                assert "request_sha256" not in changed
+            execute.assert_not_called()
         assert (await probe("candidate", numeric_field="meas"))[
             "stop_reason"
         ] == "table_not_unique"
@@ -265,3 +314,89 @@ def test_provider_match_evidence(kind, driver, column, term, ok):
     assert verified_matches(table, schema, [term], driver) is ok
     table["business_semantics_verified"] = True
     assert not verified_matches(table, schema, [term], driver)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "request",
+        "columns",
+        "primary_key",
+        "execution",
+        "plan",
+        "ref",
+        "outputs",
+        "risk",
+    ],
+)
+def test_reject_unbound_plan(fault):
+    from scripts.check_capstone_schema import check_plan
+
+    schema = dict(
+        table_ref="a.b", columns=[dict(name="n", data_type="REAL")], primary_key=[]
+    )
+    request = dict(
+        table="a.b", aggregates=[{"op": "sum", "field": "t.n", "as": "metric"}], limit=1
+    )
+    table = dict(
+        alias="t",
+        table_ref="a.b",
+        primary_key=[],
+        schema_sha256=fingerprint([schema["columns"], []]),
+    )
+    plan = dict(
+        query_executed=False,
+        execution_plan=dict(data_query_executed=False),
+        business_semantics_verified=False,
+        request_sha256=fingerprint(request),
+        outputs=["metric"],
+        limit=1,
+        scan_risk="unknown",
+        query_ref="0" * 64,
+        tables=[table],
+    )
+    assert check_plan(schema, request, plan) is None
+    if fault == "request":
+        request["aggregates"][0]["op"] = "avg"
+    elif fault == "columns":
+        schema["columns"][0]["data_type"] = "TEXT"
+    elif fault == "primary_key":
+        table["primary_key"] = ["n"]
+    elif fault == "execution":
+        plan["query_executed"] = True
+    elif fault == "plan":
+        plan["execution_plan"] = {}
+    elif fault == "ref":
+        del plan["query_ref"]
+    elif fault == "outputs":
+        plan["outputs"] = ["different"]
+    else:
+        plan["scan_risk"] = "private"
+    assert check_plan(schema, request, plan) == (
+        "preflight_schema_mismatch"
+        if fault in ("columns", "primary_key")
+        else "preflight_evidence_mismatch"
+    )
+
+
+@pytest.mark.parametrize(
+    "opts",
+    [
+        {"preflight": "sum"},
+        {"preflight": "avg", "numeric_field": "a", "time_field": "t"},
+        {
+            "preflight": "avg",
+            "numeric_field": "a",
+            "time_field": "t",
+            "window": ["2024-02-01", "2024-01-01"],
+        },
+        {"window": ["2024-01-01", "2024-02-01"]},
+    ],
+)
+def test_invalid_preflight_never_contacts_gateway(opts):
+    with pytest.raises(ValueError):
+        asyncio.run(
+            discover(
+                None, None, "synthetic", "source", "service", "sqlite", "x", **opts
+            )
+        )

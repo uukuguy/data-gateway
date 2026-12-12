@@ -103,6 +103,18 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 若返回 `candidate_set_incomplete`，需缩小目录搜索范围。若返回 `field_not_unique`，需给出更具体的字段片段。若返回 `table_not_unique`，需补充可区分表的条件。成功回执记录比较表数及匹配的字段类型，不输出字段原名。唯一结构匹配仍须核实单位、时间口径和统计粒度。
 
+#### 从唯一候选生成聚合预检
+
+需要核对查询能否编译时，显式指定 `--preflight` 和 `--numeric-field`。下例按现场任务提供的时间范围预检平均值。只请求授权路径上的服务说明、目录、表结构和查询预检，不调用查询执行。
+
+```sh
+.venv/bin/python -m scripts.check_capstone_schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --source-sha256 "$SOURCE" --service-sha256 "$SERVICE" --term "$SUBJECT" --numeric-field "$VALUE_FRAGMENT" --time-field "$TIME_FRAGMENT" --window "$START" "$END" --preflight avg
+```
+
+可选聚合为 `sum`、`avg`、`min`、`max`。时间字段和窗口必须成对提供，边界使用来源本地时间的 ISO 格式，不带时区偏移，含起点、不含终点。两者都省略时预检全表聚合。输出限制为一行，不能限制实际执行时的扫描量。
+
+预检前后均复核授权目录。客户端核对请求、表结构、输出和未执行标记，缺少指纹或内容不一致即丢弃计划。成功回执标记 `authorized_aggregate_preflight_only`，只追加请求指纹、扫描风险和未执行状态，不导出可复用的查询引用。旧服务缺少指纹时需先更新服务。聚合口径、数据覆盖和执行成本仍需独立验证。
+
 #### 目录与查询服务之间的版本核对
 
 本地 SQLite 联调先核对两个服务各自的实例身份、来源名称和实际文件绑定。在同一组取数中，从首次依赖文件的目录或查询响应开始，逐次核对 `data.source_revision`。目录对象、区域成员、指标定义、两端表结构、查询预检与执行都参与比较。服务说明及静态区域发现和解析跳过。若预检版本不同，停止执行，重新查目录并预检。不得仅凭目标对象名称、编号或总量未变就沿用此前的目录。

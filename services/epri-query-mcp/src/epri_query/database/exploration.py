@@ -10,6 +10,10 @@ from ..errors import SourceError
 from ..errors import ArgumentRejection
 
 
+def _fingerprint(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
 def _next_day_bound(value):
     """Exclusive end one calendar day after a stored timestamp, keeping its text shape."""
     text = str(value).strip()
@@ -85,6 +89,7 @@ class Exploration:
             aliases[alias] = table
             types[alias] = {c['name']: c['data_type'] for c in desc['columns']}
             tables.append({'alias': alias, 'table_ref': table.key, 'estimated_rows': table.row_count,
+                           'schema_sha256': _fingerprint([desc['columns'], desc['primary_key']]),
                            'row_count_is_exact': False, 'primary_key': desc['primary_key']})
             return table.physical + ' ' + quote(alias)
 
@@ -216,7 +221,7 @@ class Exploration:
             warnings.append('Query reference checks column definitions and primary keys. It does not pin data or view contents.')
         if joins: warnings.append('Joins may multiply rows; validate key cardinality before aggregation')
         if numeric: warnings.append('Engine arithmetic may round decimals; retain original source values for exact calculations')
-        plan={'query_ref':ref, 'tables':tables, 'outputs':names, 'limit':limit,
+        plan={'query_ref':ref, 'request_sha256':_fingerprint(request), 'tables':tables, 'outputs':names, 'limit':limit,
             'warnings':warnings, 'cost_estimate_kind':'catalog_counts_only', 'filtered_rows_estimate':None,
             'business_semantics_verified':False, 'query_executed':False}
         if joins:

@@ -3,6 +3,8 @@
 import argparse
 import asyncio
 import json
+import re
+from datetime import datetime
 from pathlib import Path
 
 from grid_database.database.declared_types import numeric_type
@@ -66,8 +68,23 @@ async def discover(
     metadata_terms=None,
     numeric_field=None,
     time_field=None,
+    preflight=None,
+    window=None,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
+    if preflight is not None:
+        if preflight not in ("sum", "avg", "min", "max") or numeric_field is None:
+            raise ValueError("Aggregate preflight requires a numeric field")
+        if (time_field is None) != (window is None):
+            raise ValueError(
+                "Supply both a time field and an explicit half-open window"
+            )
+    if window is not None:
+        if preflight is None or not isinstance(window, list) or len(window) != 2:
+            raise ValueError("A window requires an aggregate preflight and two bounds")
+        start, end = map(datetime.fromisoformat, window)
+        if start.tzinfo or end.tzinfo or start >= end:
+            raise ValueError("Expected increasing source-local bounds without offsets")
     requirements = {
         kind: fragment.strip().casefold()
         for kind, fragment in (("numeric", numeric_field), ("time", time_field))
@@ -130,7 +147,7 @@ async def discover(
     if not target:
         return reason, None
     provider, service_digest, source_digest = target
-    route = path_from_catalog(catalog, provider, QUERY_ROLES[:2])
+    route = path_from_catalog(catalog, provider, QUERY_ROLES[: 3 if preflight else 2])
     if not route:
         return "no_unique_metadata_path", None
     fields = {"table"}
@@ -141,12 +158,13 @@ async def discover(
         search_args["metadata_terms"] = metadata_terms
     if required_columns:
         search_args["required_columns"] = required_columns
-    status, checked = await validate_route(
-        client, catalog, route, (set(search_args), fields)
-    )
+    arguments = [set(search_args), fields]
+    if preflight:
+        arguments.append({"request"} | (fields - {"table"}))
+    status, checked = await validate_route(client, catalog, route, arguments)
     if not checked:
         return status, None
-    description, search, describe = route
+    description, search, describe = route[:3]
     reply = await client.call(description, {}, catalog)
     source, service, label = identity(reply)
     if (fingerprint(source), fingerprint(service), label) != (
@@ -186,6 +204,14 @@ async def discover(
         ):
             return "target_identity_changed", None
         if response.get("isError") or packet.get("status") != "ok":
+            if (packet.get("error") or {}).get("reason") in (
+                "source_revision_mismatch",
+                "source_changed",
+                "source_revision_unavailable",
+            ):
+                return "source_revision_invalid", None
+            if preflight and key == route[3]:
+                return "preflight_failed", None
             return "metadata_read_failed", None
         data = packet["data"]
         if pin:
@@ -240,7 +266,67 @@ async def discover(
         return "no_matching_fields", None
     if len(candidates) != 1:
         return "table_not_unique", None
-    return "ok", candidates[0]
+    chosen = candidates[0]
+    if preflight:
+        request = aggregate_request(chosen, preflight, window)
+        status, plan = await read(route[3], request=request)
+        if plan is None:
+            return status, None
+        if reason := check_plan(chosen, request, plan):
+            return reason, None
+        if reason := catalog_mismatch(
+            catalog_receipt(await client.prepare()), baseline
+        ):
+            return reason, None
+        chosen = dict(chosen, prepared_request=request, prepared_plan=plan)
+    return "ok", chosen
+
+
+def aggregate_request(schema, op, window):
+    fields = schema["field_bindings"]
+    request = dict(
+        table=schema["table_ref"],
+        limit=1,
+        aggregates=[{"op": op, "field": "t." + fields["numeric"], "as": "metric"}],
+    )
+    if window is not None:
+        request["filters"] = [
+            dict(field="t." + fields["time"], op="range", value=window)
+        ]
+    return request
+
+
+def check_plan(schema, request, plan):
+    """Do not export or execute a mismatched, stale or ambiguous plan."""
+    if (
+        plan.get("query_executed") is not False
+        or plan.get("execution_plan", {}).get("data_query_executed") is not False
+        or plan.get("business_semantics_verified") is not False
+        or plan.get("request_sha256") != fingerprint(request)
+        or plan.get("outputs") != ["metric"]
+        or plan.get("limit") != 1
+        or plan.get("scan_risk") not in ("unknown", "high", "bounded_or_indexed")
+        or not isinstance(plan.get("query_ref"), str)
+        or not re.fullmatch("[0-9a-f]{64}", plan["query_ref"])
+    ):
+        return "preflight_evidence_mismatch"
+    tables = plan.get("tables")
+    if (
+        not isinstance(tables, list)
+        or len(tables) != 1
+        or not isinstance(tables[0], dict)
+    ):
+        return "preflight_evidence_mismatch"
+    table = tables[0]
+    if (
+        table.get("alias") != "t"
+        or table.get("table_ref") != schema["table_ref"]
+        or table.get("primary_key") != schema["primary_key"]
+        or table.get("schema_sha256")
+        != fingerprint([schema["columns"], schema["primary_key"]])
+    ):
+        return "preflight_schema_mismatch"
+    return None
 
 
 def match_fields(schema, requirements):
@@ -309,14 +395,21 @@ async def read_schema(
     return "ok", schema
 
 
-def receipt(status, schema):
+def receipt(status, schema, *, preflight=False):
     report = dict(
-        scope="authorized_table_metadata_only",
+        scope=(
+            "authorized_aggregate_preflight_only"
+            if preflight or status.startswith("preflight_")
+            else "authorized_table_metadata_only"
+        ),
         stop_reason=None if status == "ok" else status,
         business_data_verified=False,
         production_verified=False,
     )
     guidance = {
+        "preflight_schema_mismatch": "Discard the plan and rediscover the authorized schema.",
+        "preflight_evidence_mismatch": "Verify the preflight contract and request binding before proceeding.",
+        "source_revision_invalid": "Discard this evidence set and rediscover the source.",
         "candidate_set_incomplete": "Narrow the search by table, column or metadata terms before comparing schemas.",
         "table_not_unique": "Specify a narrower table reference or an additional field requirement.",
         "field_not_unique": "Use a more specific numeric or time column name fragment.",
@@ -332,6 +425,14 @@ def receipt(status, schema):
             columns=len(schema["columns"]),
             primary_key_columns=len(schema["primary_key"]),
         )
+        if "prepared_plan" in schema:
+            plan = schema["prepared_plan"]
+            report.update(
+                scope="authorized_aggregate_preflight_only",
+                scan_risk=plan["scan_risk"],
+                query_executed=False,
+                request_sha256=plan["request_sha256"],
+            )
         if "field_bindings" in schema:
             report.update(
                 candidates_checked=schema["candidates_checked"],
@@ -372,6 +473,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "--time-field", help="Require a unique time column matching this name fragment"
     )
+    parser.add_argument(
+        "--preflight",
+        choices=("sum", "avg", "min", "max"),
+        help="Plan a numeric aggregate without executing it",
+    )
+    parser.add_argument(
+        "--window",
+        nargs=2,
+        metavar=("START", "END"),
+        help="Source-local ISO bounds, inclusive start and exclusive end",
+    )
     args = parser.parse_args()
     try:
         result = receipt(
@@ -388,8 +500,11 @@ if __name__ == "__main__":
                     metadata_terms=args.term,
                     numeric_field=args.numeric_field,
                     time_field=args.time_field,
+                    preflight=args.preflight,
+                    window=args.window,
                 )
-            )
+            ),
+            preflight=args.preflight is not None,
         )
     except Exception:
         raise SystemExit(

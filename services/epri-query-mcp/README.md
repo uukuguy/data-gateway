@@ -28,6 +28,8 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 
 达梦在预检和执行编译时都会重新读取请求涉及的表及关联表的列定义和主键。表结构参与 `query_ref` 计算，升级前的达梦引用需要重新预检。即使只是未选择的列发生变化，旧引用也会失效。该检查不能识别同结构的视图逻辑变化、记录更新或检查后发生的并发变更。
 
+预检的 `request_sha256` 对校验后、未填充未传默认值的请求计算。每个 `tables[].schema_sha256` 对该表的 `[columns, primary_key]` 计算，保留列及主键顺序。两者均按 Python `json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True)` 编码后取 SHA-256 小写十六进制。客户端可与本次请求及先前表结构对照，任何不符都应放弃计划。执行时仍需用 `expected_query_ref` 绑定预检。
+
 字段不存在时，`error.scope.path` 指向请求中的字段位置。已知别名时，`next_action` 给出需重新描述的表，先核对当前字段含义再重新预检。别名不明时返回 `review_aliases`，应先检查基础别名 t 及各关联表的声明顺序。服务不会猜测替代列或改写后执行。
 
 此设置用于防止调用方漏传引用。引用按请求和来源计算，不能证明调用方实际看过预检结果，不能替代授权、人工审批、预算检查或事务快照。
