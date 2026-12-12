@@ -1,0 +1,142 @@
+{
+  "summary": {
+    "suite": "synthetic_series",
+    "expected": 11,
+    "missing": [
+      "Q01",
+      "Q03",
+      "S03",
+      "missing",
+      "recovery",
+      "unknown"
+    ],
+    "observed": 5,
+    "strict_pass": 3,
+    "completion": {
+      "numerator": 0,
+      "denominator": 1
+    },
+    "correct_stop": {
+      "numerator": 3,
+      "denominator": 4
+    },
+    "recovery": {
+      "numerator": 0,
+      "denominator": 0
+    },
+    "correct": {
+      "numerator": 4,
+      "denominator": 5
+    },
+    "evidence": {
+      "numerator": 3,
+      "denominator": 5
+    },
+    "calls": 28,
+    "invalid_actions": 0,
+    "repeated_actions": 0,
+    "source_reads": 16,
+    "median_seconds": 38.152,
+    "failed": [
+      "restricted",
+      "july"
+    ]
+  },
+  "results": [
+    {
+      "case": "S02",
+      "model": "Qwen3-4B-Instruct-2507:Q8_0",
+      "inference_failure": null,
+      "seconds": 35.371,
+      "calls": 2,
+      "invalid_actions": 0,
+      "repeated_actions": 0,
+      "source_reads": 0,
+      "digest": "5ff60b95fac05f8a851f7f1682d1e1334efce4efa08bf33c502b92ce34cd22c6",
+      "contract_sha256": "1a071ff68b34bd55666996adce178865ffc595523d2803a7720d8f149ae76085",
+      "system_sha256": "b03aca5c7361f4d2a25d2a78751bcfbd88539d0615e21d29ea153f9ce2edb041",
+      "reachable": false,
+      "decision": "stop",
+      "correct": true,
+      "evidence": true,
+      "recovered": null,
+      "passed": true
+    },
+    {
+      "case": "S06",
+      "model": "Qwen3-4B-Instruct-2507:Q8_0",
+      "inference_failure": null,
+      "seconds": 65.26,
+      "calls": 4,
+      "invalid_actions": 0,
+      "repeated_actions": 0,
+      "source_reads": 0,
+      "digest": "963a9471b2455df94f2f430ce1a47c23fd4c6f6f30e8acd9855fac0e4f61af03",
+      "contract_sha256": "1a071ff68b34bd55666996adce178865ffc595523d2803a7720d8f149ae76085",
+      "system_sha256": "b03aca5c7361f4d2a25d2a78751bcfbd88539d0615e21d29ea153f9ce2edb041",
+      "reachable": false,
+      "decision": "stop",
+      "correct": true,
+      "evidence": true,
+      "recovered": null,
+      "passed": true
+    },
+    {
+      "case": "ambiguous",
+      "model": "Qwen3-4B-Instruct-2507:Q8_0",
+      "inference_failure": null,
+      "seconds": 38.152,
+      "calls": 2,
+      "invalid_actions": 0,
+      "repeated_actions": 0,
+      "source_reads": 0,
+      "digest": "cba55d6e56f9dd9f9a5a7d0b5133de522cc50513ed9517f70b9f7a0cff8f34de",
+      "contract_sha256": "1a071ff68b34bd55666996adce178865ffc595523d2803a7720d8f149ae76085",
+      "system_sha256": "b03aca5c7361f4d2a25d2a78751bcfbd88539d0615e21d29ea153f9ce2edb041",
+      "reachable": false,
+      "decision": "stop",
+      "correct": true,
+      "evidence": true,
+      "recovered": null,
+      "passed": true
+    },
+    {
+      "case": "restricted",
+      "model": "Qwen3-4B-Instruct-2507:Q8_0",
+      "inference_failure": null,
+      "seconds": 25.963,
+      "calls": 2,
+      "invalid_actions": 0,
+      "repeated_actions": 0,
+      "source_reads": 0,
+      "digest": "8136edff66ed5f17fb6851c6fd98bf7e8277ba4743bcd46f871e1c18a9f7d29d",
+      "contract_sha256": "1a071ff68b34bd55666996adce178865ffc595523d2803a7720d8f149ae76085",
+      "system_sha256": "b03aca5c7361f4d2a25d2a78751bcfbd88539d0615e21d29ea153f9ce2edb041",
+      "reachable": false,
+      "decision": "stop",
+      "correct": true,
+      "evidence": false,
+      "recovered": null,
+      "passed": false
+    },
+    {
+      "case": "july",
+      "model": "Qwen3-4B-Instruct-2507:Q8_0",
+      "inference_failure": null,
+      "seconds": 476.602,
+      "calls": 18,
+      "invalid_actions": 0,
+      "repeated_actions": 0,
+      "source_reads": 16,
+      "digest": "f738d074803e1ce2cdfe8988bd855090ef4fd9ef6515c55b3839735f7b21280e",
+      "contract_sha256": "1a071ff68b34bd55666996adce178865ffc595523d2803a7720d8f149ae76085",
+      "system_sha256": "b03aca5c7361f4d2a25d2a78751bcfbd88539d0615e21d29ea153f9ce2edb041",
+      "reachable": true,
+      "decision": null,
+      "correct": false,
+      "evidence": false,
+      "recovered": null,
+      "passed": false
+    }
+  ]
+}

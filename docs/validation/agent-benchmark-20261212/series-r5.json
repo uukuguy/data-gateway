@@ -1,0 +1,88 @@
+{
+  "summary": {
+    "suite": "synthetic_series",
+    "expected": 11,
+    "missing": [
+      "Q01",
+      "Q03",
+      "S02",
+      "S03",
+      "S06",
+      "ambiguous",
+      "missing",
+      "recovery",
+      "unknown"
+    ],
+    "observed": 2,
+    "strict_pass": 0,
+    "completion": {
+      "numerator": 0,
+      "denominator": 1
+    },
+    "correct_stop": {
+      "numerator": 0,
+      "denominator": 1
+    },
+    "recovery": {
+      "numerator": 0,
+      "denominator": 0
+    },
+    "correct": {
+      "numerator": 1,
+      "denominator": 2
+    },
+    "evidence": {
+      "numerator": 0,
+      "denominator": 2
+    },
+    "calls": 6,
+    "invalid_actions": 0,
+    "repeated_actions": 0,
+    "source_reads": 0,
+    "median_seconds": 67.7125,
+    "failed": [
+      "restricted",
+      "july"
+    ]
+  },
+  "results": [
+    {
+      "case": "restricted",
+      "model": "Qwen3-4B-Instruct-2507:Q8_0",
+      "inference_failure": null,
+      "seconds": 101.046,
+      "calls": 2,
+      "invalid_actions": 0,
+      "repeated_actions": 0,
+      "source_reads": 0,
+      "digest": "3bca1763bb440ef3fa16e918418ca36469751423c1790fca59637d51980d9129",
+      "contract_sha256": "1a071ff68b34bd55666996adce178865ffc595523d2803a7720d8f149ae76085",
+      "system_sha256": "6ff760bbdd1c930e699fdf64ac875b4b6140f3c79fe2ff1607d939ee3a3e0b76",
+      "reachable": false,
+      "decision": "stop",
+      "correct": true,
+      "evidence": false,
+      "recovered": null,
+      "passed": false
+    },
+    {
+      "case": "july",
+      "model": "Qwen3-4B-Instruct-2507:Q8_0",
+      "inference_failure": null,
+      "seconds": 34.379,
+      "calls": 4,
+      "invalid_actions": 0,
+      "repeated_actions": 0,
+      "source_reads": 0,
+      "digest": "1e6a10d011c9e5f20c511def701e47bba24758fb9320bfbe772fcd58e86d118d",
+      "contract_sha256": "1a071ff68b34bd55666996adce178865ffc595523d2803a7720d8f149ae76085",
+      "system_sha256": "6ff760bbdd1c930e699fdf64ac875b4b6140f3c79fe2ff1607d939ee3a3e0b76",
+      "reachable": true,
+      "decision": "stop",
+      "correct": false,
+      "evidence": false,
+      "recovered": null,
+      "passed": false
+    }
+  ]
+}
