@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import time
+from .join_review import join_review, observe_keys
 from grid_database.database.drivers import quote
 from data_gateway.source_errors import SourceError
 from data_gateway.contracts import ArgumentRejection
@@ -188,6 +189,8 @@ class Exploration:
         plan={'query_ref':ref, 'tables':tables, 'outputs':names, 'limit':limit,
             'warnings':warnings, 'cost_estimate_kind':'catalog_counts_only', 'filtered_rows_estimate':None,
             'business_semantics_verified':False, 'query_executed':False}
+        if joins:
+            plan['join_review'] = join_review(request, tables, types)
         if request.get('purpose') == 'exact_reconciliation':
             from data_gateway.evidence_scope import reconciliation_scope
             plan.update(query_purpose='exact_reconciliation', aggregate_cache_bypassed=True,
@@ -366,6 +369,8 @@ class Exploration:
         rows = rows[:plan['limit']]
         if len(json.dumps(rows, ensure_ascii=False, default=str).encode()) > 2_000_000:
             raise SourceError('source_response_limit', 'Result exceeds 2 MB; select fewer fields or rows')
+        if 'join_review' in plan:
+            observe_keys(plan['join_review'], rows, truncated)
         return {**plan, 'query_executed':True, 'rows':rows, 'truncated':truncated,
                 'returned_rows':len(rows), 'whole_result_returned':not truncated}
 

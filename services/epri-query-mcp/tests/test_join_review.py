@@ -1,0 +1,164 @@
+"""Exercise join review against disposable, unrelated tables."""
+
+import sqlite3
+import tempfile
+import unittest
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import patch
+
+from epri_query.database.join_review import observe_keys
+from epri_query.service import QueryService
+
+
+class JoinReviewTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "join.db"
+        with sqlite3.connect(path) as db:
+            db.executescript("""
+                CREATE TABLE parent (k INTEGER PRIMARY KEY, amount INTEGER);
+                CREATE TABLE child (seq INTEGER PRIMARY KEY, p INTEGER, tag TEXT);
+                CREATE TABLE labels (seq TEXT, lang TEXT, PRIMARY KEY(seq,lang));
+                INSERT INTO parent VALUES (1,20),(2,30),(3,40);
+                INSERT INTO child VALUES (10,1,'include'),(11,1,'include'),(12,2,'other');
+                INSERT INTO labels VALUES ('10','en'),('10','de'),('11','en');
+            """)
+        self.service = QueryService(
+            dict(
+                driver="sqlite",
+                data_path=str(path),
+                source_id="fixture",
+                schemas=["main"],
+                allowed_tables=["main.*"],
+                require_query_ref=True,
+            )
+        )
+        self.request = dict(
+            table="main.parent",
+            joins=[
+                dict(
+                    table="main.child", alias="c", left="t.k", right="c.p", kind="left"
+                )
+            ],
+            aggregates=[
+                {"op": "sum", "field": "t.amount", "as": "total"},
+                {"op": "count_distinct", "field": "t.k", "as": "entities"},
+            ],
+        )
+
+    def prepare(self, request):
+        packet = self.service.prepare_data_query(request)
+        self.assertEqual(packet["status"], "ok", packet)
+        return packet["data"]
+
+    def check_keys(self, request):
+        original = deepcopy(request)
+        plan = self.prepare(request)
+        review = plan["join_review"]
+        self.assertFalse(plan["query_executed"])
+        self.assertFalse(review["cardinality_verified"])
+        self.assertNotIn("observed_key_counts", review)
+        check = {**request, **review["key_check_projection"]}
+        self.assertEqual(request, original)
+        new = self.prepare(check)
+        self.assertNotEqual(new["query_ref"], plan["query_ref"])
+        self.assertIsNone(new["join_review"]["key_check_projection"])
+        refused = self.service.execute_data_query(check, plan["query_ref"])
+        self.assertFalse(refused["error"]["scope"]["executed"])
+        response = self.service.execute_data_query(
+            check, new["query_ref"], expected_source_revision=plan["source_revision"]
+        )
+        self.assertEqual(response["status"], "ok", response)
+        result = response["data"]
+        self.assertFalse(result["join_review"]["cardinality_verified"])
+        return review, result["join_review"]["observed_key_counts"]
+
+    def test_one_to_many_repeats_parent_and_left_join_has_missing_child(self):
+        with patch.object(
+            self.service.exploration, "query", side_effect=AssertionError
+        ):
+            plan = self.prepare(self.request)
+        self.assertEqual(plan["outputs"], ["total", "entities"])
+        result = self.service.execute_data_query(self.request, plan["query_ref"])[
+            "data"
+        ]
+        self.assertEqual(result["rows"], [{"total": 110, "entities": 3}])
+        self.assertNotIn("observed_key_counts", result["join_review"])
+        review, counts = self.check_keys(self.request)
+        self.assertEqual(review["duplicate_sensitive_outputs"], ["total"])
+        edge = review["edges"][0]
+        self.assertEqual(edge["left"]["primary_key_match"], "full")
+        self.assertEqual(edge["right"]["primary_key_match"], "none")
+        self.assertEqual(counts["t"], dict(null_key_rows=0, repeated_nonnull_rows=1))
+        self.assertEqual(counts["c"], dict(null_key_rows=1, repeated_nonnull_rows=0))
+
+    def test_filtered_chain_keeps_predicates_and_does_not_infer_composite_identity(
+        self,
+    ):
+        self.request["joins"].append(
+            dict(
+                table="main.labels",
+                alias="l",
+                left="c.seq",
+                right="l.seq",
+                kind="inner",
+            )
+        )
+        self.request.update(
+            filters=[dict(field="c.tag", op="eq", value="include")], group_by=["t.k"]
+        )
+        review, counts = self.check_keys(self.request)
+        self.assertNotIn("include", str(review))
+        self.assertEqual(review["edges"][0]["right_filter_indexes"], [0])
+        self.assertTrue(review["edges"][1]["declared_types_differ"])
+        self.assertEqual(review["edges"][1]["right"]["primary_key_match"], "partial")
+        self.assertEqual(review["unchecked_aliases"], ["l"])
+        self.assertNotIn("l", counts)
+        self.assertEqual(counts["t"]["repeated_nonnull_rows"], 2)
+        self.assertEqual(counts["c"]["repeated_nonnull_rows"], 1)
+
+    def test_incomplete_or_inconsistent_counts_never_create_evidence(self):
+        review = dict(is_key_check=True, single_key_fields={"t": "t.id"})
+        row = dict(joined_rows="3", t_nonnull="2", t_distinct="1")
+        for rows, truncated in [
+            ([], False),
+            ([row], True),
+            ([row, row], False),
+            ([{}], False),
+            ([dict(row, t_distinct=3)], False),
+            ([dict(row, t_distinct=0)], False),
+            ([dict(row, t_nonnull=False)], False),
+        ]:
+            observe_keys(review, rows, truncated)
+            self.assertNotIn("observed_key_counts", review)
+        observe_keys(review, [row], False)
+        self.assertEqual(
+            review["observed_key_counts"]["t"],
+            dict(null_key_rows=1, repeated_nonnull_rows=1),
+        )
+
+    def test_no_single_key_never_proposes_partial_composite_count(self):
+        request = dict(
+            table="main.labels",
+            joins=[
+                dict(
+                    table="main.labels",
+                    alias="other",
+                    left="t.seq",
+                    right="other.seq",
+                    kind="inner",
+                )
+            ],
+        )
+        review = self.prepare(request)["join_review"]
+        self.assertIsNone(review["key_check_projection"])
+        self.assertEqual(review["unchecked_aliases"], ["t", "other"])
+        self.assertFalse(review["is_key_check"])
+
+    def test_no_matches_do_not_invent_null_keys(self):
+        self.request["filters"] = [dict(field="t.k", op="eq", value=-1)]
+        _, counts = self.check_keys(self.request)
+        for item in counts.values():
+            self.assertEqual(item, dict(null_key_rows=0, repeated_nonnull_rows=0))

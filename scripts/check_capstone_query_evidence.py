@@ -18,8 +18,8 @@ async def verify(client, path):
     revision = EvidenceRevision()
     keys = {value["name"]: key for key, value in catalog["tools"].items()}
 
-    async def call(tool, request, ref=None, *, stale=False, busy=False):
-        args = dict(request=request)
+    async def call(tool, request, ref=None, *, stale=False, busy=False, review=False):
+        args = dict(request=request, **(revision.guard() if review else {}))
         if ref:
             args["expected_query_ref"] = ref
         response = await client.call(keys[tool], args, catalog)
@@ -44,11 +44,11 @@ async def verify(client, path):
         revision.observe(data)
         if tool == PREPARE:
             assert data["execution_allowed"] and not data["query_executed"]
-            return data["query_ref"]
+            return data if review else data["query_ref"]
         assert data["query_executed"] and data["query_ref"] == ref
         assert data["whole_result_returned"] and not data["truncated"]
         assert data["returned_rows"] == len(data["rows"])
-        return data["rows"]
+        return data if review else data["rows"]
 
     raw = dict(table="main.stations", columns=["t.ID", "t.VALUE"], limit=4)
     summary = dict(
@@ -136,7 +136,50 @@ async def verify(client, path):
         revision = EvidenceRevision()
         await check(dict(s1=23, s2=0, s3=None))
 
+        # Two distinct rows share a group. A left self-join repeats both keys,
+        # while the row with no group survives once without a matching peer.
+        writer.executescript("""
+            ALTER TABLE stations ADD COLUMN TEAM TEXT;
+            UPDATE stations SET TEAM='same' WHERE VALUE IS NOT NULL;
+        """)
+        revision = EvidenceRevision()
+        joined = dict(
+            table="main.stations",
+            joins=[
+                dict(
+                    table="main.stations",
+                    alias="peer",
+                    left="t.TEAM",
+                    right="peer.TEAM",
+                    kind="left",
+                )
+            ],
+            aggregates=[{"op": "sum", "field": "t.VALUE", "as": "total"}],
+        )
+        plan = await call(PREPARE, joined, review=True)
+        risk = plan["join_review"]
+        assert (
+            risk["duplicate_sensitive_outputs"] == ["total"]
+            and not risk["cardinality_verified"]
+        )
+        probe = {**joined, **risk["key_check_projection"]}
+        checked = await call(PREPARE, probe, review=True)
+        assert checked["query_ref"] != plan["query_ref"]
+        result = await call(EXECUTE, probe, checked["query_ref"], review=True)
+        assert result["join_review"]["observed_key_counts"] == {
+            "t": {"null_key_rows": 0, "repeated_nonnull_rows": 2},
+            "peer": {"null_key_rows": 1, "repeated_nonnull_rows": 2},
+        }
+        # Independently confirm why the business sum must not be accepted.
+        original, inflated = writer.execute("""
+            SELECT (SELECT SUM(VALUE) FROM stations), SUM(t.VALUE)
+            FROM stations t LEFT JOIN stations peer ON t.TEAM=peer.TEAM
+        """).fetchone()
+        assert (original, inflated) == (23, 46)
+
     return dict(
+        join_key_check_verified=True,
+        inflated_sum_withheld=True,
         scope="isolated_synthetic_sqlite_wal",
         model_called=False,
         matched_raw_replays=3,

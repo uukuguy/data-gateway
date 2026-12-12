@@ -45,6 +45,10 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 3. 用同一请求和 `expected_query_ref` 执行。请求或来源变更后重新预检。检查 `query_executed`、`whole_result_returned`、`truncated`、行数及对象键值，避免把截断结果当作唯一命中。
 4. 原生服务保留自身的响应结构。即使 MCP 的 `isError` 为假，也要检查 `structuredContent.status` 和 `error.reason`。两个不同的输入错误可能都返回 `invalid_request`，具体原因需结合调用步骤判断。核查日志时用客户端传入的 `client_call_id`、运行标识和调用顺序关联主请求、工具执行与上游调用。上游传输成功不代表业务查询成功。
 
+#### 关联统计的执行前核查
+
+带关联的查询先检查 `join_review.duplicate_sensitive_outputs` 及关联字段对应的主键范围。若需要按原对象统计，且重复情况不明，可按[查询服务说明](../../services/epri-query-mcp/README.md#关联查询的重复键核查)单独预检并执行核查。保留原来的身份和来源约束。缺少有效键、核查不完整或出现未解释的重复时，暂缓给出按对象汇总的结论。保留原始关联结果与核查范围，不能用金额去重代替对象去重。
+
 #### 原生 MCP 的两条授权路径
 
 - 主网关按 `providers` 控制提供方工具的可见性和调用。原生代理入口 `/mcp/services/{service_id}` 单独按 `mcp_services` 控制。工作台提供方下线只收回主网关发布。若要撤销同一调用者对两条路径的访问，须分别核对两项授权。

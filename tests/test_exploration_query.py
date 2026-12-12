@@ -178,3 +178,17 @@ class ExplorationTests(unittest.TestCase):
             self.e.prepare(request)
         self.assertEqual(rejected.exception.scope['path'], '/request/joins/0/right')
         self.assertEqual(rejected.exception.scope['next_action']['arguments'], {'table': 'main.LINKS'})
+
+    def test_key_check_only_uses_declared_single_column_keys(self):
+        request = {'table': 'OBJECTS', 'joins': [
+            {'table': 'LINKS', 'alias': 'l', 'left': 't.ID', 'right': 'l.ID', 'kind': 'left'}],
+            'aggregates': [{'op': 'count', 'field': '*', 'as': 'n'}]}
+        review = self.e.prepare(request)['join_review']
+        self.assertEqual(review['unchecked_aliases'], ['l'])
+        self.assertEqual(review['single_key_fields'], {'t': 't.ID'})
+        probe = {**request, **review['key_check_projection']}
+        result = self.e.query(probe, self.e.prepare(probe)['query_ref'])
+        self.assertEqual(result['join_review']['observed_key_counts'],
+                         {'t': {'null_key_rows': 0, 'repeated_nonnull_rows': 1}})
+        self.assertFalse(result['join_review']['cardinality_verified'])
+        self.assertNotIn('join_review', self.e.prepare({'table': 'LINKS'}))

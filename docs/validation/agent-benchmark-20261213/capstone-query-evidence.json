@@ -1,4 +1,6 @@
 {
+  "join_key_check_verified": true,
+  "inflated_sum_withheld": true,
   "scope": "isolated_synthetic_sqlite_wal",
   "model_called": false,
   "matched_raw_replays": 3,

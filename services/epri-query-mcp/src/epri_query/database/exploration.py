@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import time
+from .join_review import join_review, observe_keys
 from .drivers import quote
 from ..errors import SourceError
 from ..errors import ArgumentRejection
@@ -202,6 +203,8 @@ class Exploration:
         plan={'query_ref':ref, 'tables':tables, 'outputs':names, 'limit':limit,
             'warnings':warnings, 'cost_estimate_kind':'catalog_counts_only', 'filtered_rows_estimate':None,
             'business_semantics_verified':False, 'query_executed':False}
+        if joins:
+            plan['join_review'] = join_review(request, tables, types)
         if self.backend.driver.name == 'sqlite':
             # Request-independent comparison only. A connection identity on
             # other drivers cannot establish a revision of their data.
@@ -367,5 +370,7 @@ class Exploration:
         rows = rows[:plan['limit']]
         if len(json.dumps(rows, ensure_ascii=False, default=str).encode()) > 2_000_000:
             raise SourceError('source_response_limit', 'Result exceeds 2 MB; select fewer fields or rows')
+        if 'join_review' in plan:
+            observe_keys(plan['join_review'], rows, truncated)
         return {**plan, 'query_executed':True, 'rows':rows, 'truncated':truncated,
                 'returned_rows':len(rows), 'whole_result_returned':not truncated}
