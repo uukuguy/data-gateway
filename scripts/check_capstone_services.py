@@ -259,7 +259,9 @@ async def _evaluate(
         calls.append((call_id, provider, native, reject))
         return packet["data"]
 
+    entries = {catalog["tools"][key]["name"] for key in catalog["entry_tools"]}
     for provider, count in COUNTS.items():
+        assert provider + "__describe_service" in entries
         description = await call(provider, "describe_service")
         assert (
             description["service_instance"] == instances[provider]
@@ -269,7 +271,7 @@ async def _evaluate(
         published = [
             v["name"]
             for v in catalog["tools"].values()
-            if v["name"].startswith(provider + "__")
+            if v["progressive"]["provider_id"] == provider
         ]
         assert len(published) == count and set(published) == {
             provider + "__" + t for t in description["tools"]

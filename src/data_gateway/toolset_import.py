@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .capability_summary import DISCOVERY_ENTRY, discovery_entry
 from .connection_secrets import lookup, save, validate_credential_variable
 from .mcp_provider_connection import connect_mcp_provider
 from .toolset_runtime import validate_effects
@@ -381,6 +382,10 @@ def draft(tools, *, connection_id, selections, toolset_id, title, description, p
                         'input_schema': tool['inputSchema'], 'output_schema': tool.get('outputSchema'),
                         'annotations': tool.get('annotations', {}), 'environment_required': environment_id is not None,
                         'execution': {'kind': 'mcp', 'target': connection_id + '/' + native, 'environment_id': environment_id}})
+        # Support the MCP wire alias and the SDK's decoded representation.
+        meta = tool.get('_meta', tool.get('meta'))
+        if isinstance(meta, dict) and discovery_entry(meta.get(DISCOVERY_ENTRY), tool.get('annotations')):
+            members[-1]['metadata'] = {'discovery_entry': True}
     return {'contract_version': 1, 'id': toolset_id, 'title': title, 'description': description,
             'provider': provider, 'version': version, 'extend': extend, 'tools': members}
 

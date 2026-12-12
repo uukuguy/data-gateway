@@ -1,0 +1,72 @@
+from types import SimpleNamespace
+
+import pytest
+from mcp.types import Tool
+
+from data_gateway.capability_summary import DISCOVERY_ENTRY
+from data_gateway.mcp_adaptation import native_contract
+from data_gateway.server import RegisteredToolManager
+from data_gateway.toolset_import import draft
+from test_capability_discovery_sections import fixture
+from test_mcp_refresh import EFFECTS, classification, docs, native, refresh
+
+
+def test_native_marker_survives_renaming_without_importing_arbitrary_metadata():
+    tool = Tool(**native(), _meta={DISCOVERY_ENTRY: True, "untrusted": "ignore"})
+    for aliases in (True, False):
+        member = draft(
+            {
+                "read_a": tool.model_dump(
+                    mode="json", by_alias=aliases, exclude_none=True
+                )
+            },
+            connection_id="source",
+            selections={"read_a": "renamed"},
+            toolset_id="directory",
+            title="Directory",
+            description="Directory",
+            provider="team",
+            version="1",
+            environment_id=None,
+        )["tools"][0]
+        assert member["name"] == "renamed"
+        assert member["metadata"] == {"discovery_entry": True}
+
+
+@pytest.mark.parametrize("value", ["true", 1, False, None, {}])
+def test_invalid_marker_is_ignored(value):
+    t = dict(native(), meta={DISCOVERY_ENTRY: value})
+    document, _ = refresh([t], seed=classification())
+    assert "metadata" not in docs(document)[0]["tools"][0]
+
+
+def test_refresh_withdraws_hint_and_preserves_reviewed_adapter():
+    t = dict(native(complete=False), meta={DISCOVERY_ENTRY: True})
+    override = dict(
+        native_contract=native_contract(t),
+        output_schema={"type": "object"},
+        annotations=EFFECTS,
+        output_mode="text_json_object",
+        review_note="reviewed",
+    )
+    first, _ = refresh([t], seed=classification(), overrides={"read_a": override})
+    meta = docs(first)[0]["tools"][0]["metadata"]
+    assert meta["discovery_entry"] is True
+    t.pop("meta")
+    second, report = refresh([t], docs(first))
+    assert report["ready"] == ["read_a"]
+    assert docs(second)[0]["tools"][0]["metadata"] == {
+        "mcp_adapter": meta["mcp_adapter"]
+    }
+
+
+def test_reexport_uses_effects_and_does_not_promote_unsafe_tool():
+    service, tool = fixture()
+    tool.metadata["discovery_entry"] = True
+    tool.annotations = dict(EFFECTS)
+    manager = RegisteredToolManager(
+        SimpleNamespace(list_tools=lambda: []), service.runtime
+    )
+    assert manager.list_tools()[0].meta[DISCOVERY_ENTRY] is True
+    tool.annotations["readOnlyHint"] = False
+    assert DISCOVERY_ENTRY not in manager.list_tools()[0].meta

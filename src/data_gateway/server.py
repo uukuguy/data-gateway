@@ -66,8 +66,10 @@ class RegisteredToolManager:
         for name in sorted(visible_runtime(self.runtime).published):
             registered = self.runtime.tools[name]
             tool = registered.definition
-            from .capability_summary import capability_for
+            from .capability_summary import DISCOVERY_ENTRY, capability_for, discovery_entry
             metadata = {'data-gateway/toolset': tool.toolset_id, 'data-gateway/capability': capability_for(registered)}
+            if discovery_entry((registered.metadata or {}).get('discovery_entry'), registered.annotations):
+                metadata[DISCOVERY_ENTRY] = True
             if (registered.provider_metadata or {}).get('provider_type') == 'mcp_service':
                 metadata.update({'data-gateway/provider-id': registered.provider_metadata['provider_id'],
                                  'data-gateway/native-tool': tool.execution.target.partition('/')[2]})

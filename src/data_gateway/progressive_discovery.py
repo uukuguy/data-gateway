@@ -3,7 +3,7 @@ from base64 import urlsafe_b64decode, urlsafe_b64encode
 from copy import deepcopy
 import hashlib
 import json
-from .capability_summary import capability_for, contract_section
+from .capability_summary import capability_for, contract_section, discovery_entry
 
 EXTENSION = 'data-gateway/progressive-discovery'
 BASE = 'gateway://discovery/v1/'
@@ -102,9 +102,7 @@ class Snapshot:
                 from .controlled_read import binding_contract
                 binding = {**vars(tool.definition.execution), **binding_contract(tool)}
             effects = annotations.model_dump(mode='json', exclude_none=True) if hasattr(annotations, 'model_dump') else deepcopy(annotations)
-            if (not platform and (tool.metadata or {}).get('discovery_entry') is True
-                    and effects and effects.get('readOnlyHint') is True
-                    and effects.get('destructiveHint') is False):
+            if not platform and discovery_entry((tool.metadata or {}).get('discovery_entry'), effects):
                 self.discovery_entries.add(name)
             key = fingerprint(identity_fields)
             bodies = {'usage': usage, 'input_schema': full['input_schema'], 'output_schema': full.get('output_schema'), 'complete': full}

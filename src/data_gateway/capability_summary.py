@@ -85,3 +85,14 @@ def contract_section(service,tool_name,section,expected_revision):
         response.update(truncated_fields=sorted(set(truncated)),unknown_fields=[k for k in ['usage','capability_summary','input_bindings','composition'] if response[k] is None])
         response['complete_contract']={'tool':'describe_gateway_contract','arguments':{'tool_name':tool_name,'expected_revision':service.revision}}
     return response
+
+
+DISCOVERY_ENTRY = 'data-gateway/discovery-entry'
+
+
+def discovery_entry(declared, effects):
+    """Only explicit non-destructive read declarations can be discovery hints."""
+    if hasattr(effects, 'model_dump'):
+        effects = effects.model_dump(exclude_none=True)
+    return (declared is True and isinstance(effects, dict)
+            and effects.get('readOnlyHint') is True and effects.get('destructiveHint') is False)

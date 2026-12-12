@@ -102,7 +102,7 @@ def refresh_contract(discovered, *, connection_id, connection, environment_id, p
                             toolset_id=group['id'], title=group['title'], description=group['description'],
                             provider=provider, version=group['version'], environment_id=environment_id)['tools'][0]
                 if tool.get('_adapter'):
-                    one['metadata'] = {'mcp_adapter': tool['_adapter']}
+                    one.setdefault('metadata', {})['mcp_adapter'] = tool['_adapter']
                 selection = group.get('selections', {}).get(name)
                 if selection:
                     one['selection'] = selection
