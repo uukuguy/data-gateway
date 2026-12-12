@@ -247,6 +247,10 @@ CAPSTONE_SRC ?= ../capstone/packages/capstone-agent/src
 test-akg:
 	$(MAKE) -C "$(AKG)" integration GATEWAY="$(CURDIR)" CAPSTONE_SRC="$(if $(wildcard $(CAPSTONE_SRC)/capstone_agent/data_gateway_mcp.py),$(abspath $(CAPSTONE_SRC)),)"
 
+.PHONY: capstone-field-check
+capstone-field-check:
+	@$(INSTANCE_PYTHON) -m scripts.build_capstone_field_check
+
 .PHONY: check-capstone-suite check-capstone-navigation
 check-capstone-suite:
 	@$(INSTANCE_PYTHON) -m scripts.check_capstone_suite --capstone-src "$(abspath $(CAPSTONE_SRC))"

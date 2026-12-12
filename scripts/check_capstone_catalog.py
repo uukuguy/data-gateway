@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from scripts.validate_capstone_local_architecture import POLICY
+from scripts.capstone_metadata import POLICY
 
 
 def fingerprint(value):

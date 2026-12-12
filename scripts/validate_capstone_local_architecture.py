@@ -21,8 +21,10 @@ from urllib.parse import urlsplit
 import httpx
 
 
-POLICY = {'schema': 'capstone-data-gateway/2', 'resource_id': 'data-gateway',
-          'namespace': 'data_gateway_', 'admission': 'trusted-service-safe-effects'}
+if __name__ == "__main__" and not __package__:
+    from capstone_metadata import POLICY
+else:
+    from scripts.capstone_metadata import POLICY
 
 
 def loopback(url):

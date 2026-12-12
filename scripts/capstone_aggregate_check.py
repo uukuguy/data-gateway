@@ -1,24 +1,12 @@
 """Recompute a bounded synthetic aggregate from the same source's complete detail."""
 
 from collections import Counter
-from datetime import datetime
 from fractions import Fraction
 import math
-import re
+
+from scripts.capstone_metadata import local_time_key
 
 DETAIL_LIMIT = 1000
-_LOCAL_TIME = re.compile(
-    r"([0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?)"
-    r"(?:\.([0-9]{1,9}))?"
-)
-
-
-def local_time_key(value):
-    """Compare ISO source-local bounds without rounding away fractional seconds."""
-    match = _LOCAL_TIME.fullmatch(value) if isinstance(value, str) else None
-    if not match or (match[2] and len(match[1]) != 19):
-        raise ValueError("Expected a local ISO date or timestamp without an offset")
-    return datetime.fromisoformat(match[1]), int((match[2] or "").ljust(9, "0"))
 
 
 def detail_request(request):

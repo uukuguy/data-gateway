@@ -7,13 +7,8 @@ import re
 from pathlib import Path
 
 from grid_database.database.declared_types import numeric_type, temporal_kind
-from scripts.capstone_aggregate_check import (
-    local_time_key,
-    reference_rows,
-    verify_aggregate,
-)
+from scripts.capstone_metadata import EvidenceRevision, local_time_key
 from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
-from scripts.capstone_sqlite_evidence import EvidenceRevision
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 from scripts.check_capstone_pair import resolve_pair
 from scripts.check_capstone_sources import (
@@ -337,6 +332,11 @@ async def discover(
         chosen = dict(chosen, prepared_request=request, prepared_plan=plan)
         if verify_synthetic:
 
+            from scripts.capstone_aggregate_check import (
+                reference_rows,
+                verify_aggregate,
+            )
+
             async def current_view():
                 return catalog_mismatch(
                     catalog_receipt(await client.prepare()), baseline
@@ -561,10 +561,17 @@ def receipt(status, schema, *, preflight=False, verify_synthetic=False):
     return report
 
 
-if __name__ == "__main__":
+def main(*, allow_synthetic=True):
     from capstone_agent.data_gateway_mcp import DataGatewayMcp
 
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            __doc__
+            if allow_synthetic
+            else "Check authorized table metadata or preflight an aggregate without executing it."
+        ),
+        allow_abbrev=False,
+    )
     parser.add_argument("--connection", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--expect", choices=ENVIRONMENTS, required=True)
@@ -604,16 +611,18 @@ if __name__ == "__main__":
         metavar=("START", "END"),
         help="Source-local ISO bounds, inclusive start and exclusive end",
     )
-    parser.add_argument(
-        "--verify-synthetic",
-        action="store_true",
-        help="Execute and recompute a time-bounded synthetic SQLite aggregate only",
-    )
-    parser.add_argument(
-        "--reference",
-        type=Path,
-        help="Private expected synthetic rows bound to the selected service, source version and request",
-    )
+    parser.set_defaults(verify_synthetic=False, reference=None)
+    if allow_synthetic:
+        parser.add_argument(
+            "--verify-synthetic",
+            action="store_true",
+            help="Execute and recompute a time-bounded synthetic SQLite aggregate only",
+        )
+        parser.add_argument(
+            "--reference",
+            type=Path,
+            help="Private expected synthetic rows bound to the selected service, source version and request",
+        )
     args = parser.parse_args()
     if not args.from_pair and not args.source_sha256:
         parser.error("--service-sha256 requires --source-sha256")
@@ -656,3 +665,7 @@ if __name__ == "__main__":
     print(json.dumps(result, indent=2))
     if result["stop_reason"]:
         raise SystemExit(2)
+
+
+if __name__ == "__main__":
+    main()

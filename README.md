@@ -9,6 +9,10 @@
 - **工作台与管理安全基线**：工作台默认监听回环地址 `127.0.0.1`；远程管理变更默认关闭，仅在显式配置 `DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=1` 时放行；对外暴露时可通过 `DATA_GATEWAY_WORKBENCH_TOKEN` 为 `/api/*`（除 `/api/config`）与 `/runs/*` 启用 Bearer 鉴权。外部 MCP/HTTP 连接凭据引用（`headers_env`）禁止读取控制面及宿主敏感环境变量。
 - **达梦只读与原子状态**：达梦连接会话强制执行 `SET TRANSACTION READ ONLY` 与凭据字段白名单；绑定切换、密钥存储及工具集发布状态均使用文件锁与 `0o600` 原子写入。
 
+### 现场检查
+
+运行 `make capstone-field-check` 生成单文件工具，使用现场 Capstone 环境核对来源、双服务授权、表结构和聚合预检。详见[单文件现场检查工具](docs/integration/Capstone数据网关接入与执行约定.md#单文件现场检查工具)。
+
 ### 本地回归
 
 - [AKG 双仓协作与验收](docs/integration/2026-12-12-akg-cooperation.md)说明 `make test-akg` 隔离演练和 `make evaluate-capstone` 本机只读验证。两项独立于常规构建。

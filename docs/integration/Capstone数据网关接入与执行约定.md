@@ -80,6 +80,26 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 在 Capstone 搜索结果中查看 `published_selection.fields`。如果有条件被省略，先读取精确契约。提供方说明只帮助选择工具，授权仍以当前可见目录和服务校验为准。例如，指标定义提供单位与编码，具体时间窗是否有记录需另查。查询预检提供扫描风险，不能用它代替执行结果。
 
+#### 单文件现场检查工具
+
+在网关仓库运行 `make capstone-field-check`，将 `dist/data-gateway-check.pyz` 和 `dist/data-gateway-check.pyz.sha256` 交给现场人员。工具只包含检查代码，不含网关实例文件、数据、凭据、第三方依赖或 Capstone 软件。目标机使用已安装 Capstone 客户端及其依赖的 Python 3.12 或更高版本，无需安装业务数据网关或访问外网。
+
+在接收目录中将 `CAPSTONE_PYTHON` 设为该解释器的绝对路径，`CONNECTION` 指向现场私有连接文件，`RECEIPT` 设为新回执路径。以下命令以达梦生产环境为例，运行前按现场实际环境选择参数。
+
+```sh
+sha256sum -c data-gateway-check.pyz.sha256
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz doctor
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz sources --connection "$CONNECTION" --expect live_production > "$RECEIPT"
+```
+
+校验失败时停止。macOS 使用 `shasum -a 256 -c data-gateway-check.pyz.sha256`。自检只检查客户端导入与所需接口，不访问网关。检查来源回执中的环境、服务和来源指纹，确认 `stop_reason` 为空后，用现场任务提供的 `TERM` 探查授权目录。
+
+```sh
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --term "$TERM"
+```
+
+`sources`、`pair`、`schema` 分别对应下文三个同名源码检查命令。只需单独核对配对时使用 `pair`。需要聚合预检时给 `schema` 增加下文的字段、窗口和 `--preflight` 参数。此包不提供合成数据执行与复算选项。退出码 2 表示参数有误或检查未通过，结合标准错误或回执中的 `stop_reason` 处理。不要把空结果解释为业务不存在。
+
 #### 现场核对数据库驱动
 
 在已能导入 Capstone 客户端的网关项目环境中，指定现场连接文件 `CONNECTION` 和本次新建的回执路径 `RECEIPT`。以下示例适用于现场明确要求达梦且环境声明为 `live_production` 的场景。先核对来源回执，再执行配对。若有多个来源，配对时用 `--source-sha256` 指定已核准的来源指纹。
