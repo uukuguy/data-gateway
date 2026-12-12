@@ -6,8 +6,8 @@
     "epri-query": 5
   },
   "execution": {
-    "matched_calls": 18,
-    "matched_events": 108,
+    "matched_calls": 42,
+    "matched_events": 252,
     "business_rejections": 0
   },
   "shared_transaction_verified": false,
@@ -46,6 +46,32 @@
             "common_minutes": 284,
             "cached_gap_boundary_verified": true,
             "cached_hour_buckets_full_and_clipped": true
+          },
+          "source_pairs": {
+            "calendar_minutes": 527040,
+            "both_rows_missing": 9660,
+            "one_row_missing": 0,
+            "both_null": 0,
+            "first_null": 71,
+            "second_null": 65,
+            "both_non_null": 517244,
+            "equal_zero": 270148,
+            "equal_nonzero": 1291,
+            "different": 245805,
+            "difference_counts": {
+              "first_zero_only": 235,
+              "second_zero_only": 67148,
+              "opposite_sign": 126,
+              "different_same_sign": 178296
+            },
+            "verified_example_categories": [
+              "different_same_sign",
+              "equal_nonzero",
+              "equal_zero",
+              "first_zero_only",
+              "opposite_sign",
+              "second_zero_only"
+            ]
           }
         },
         {
@@ -80,6 +106,32 @@
             "common_minutes": 278,
             "cached_gap_boundary_verified": true,
             "cached_hour_buckets_full_and_clipped": true
+          },
+          "source_pairs": {
+            "calendar_minutes": 525600,
+            "both_rows_missing": 270480,
+            "one_row_missing": 0,
+            "both_null": 0,
+            "first_null": 77,
+            "second_null": 5,
+            "both_non_null": 255038,
+            "equal_zero": 107747,
+            "equal_nonzero": 601,
+            "different": 146690,
+            "difference_counts": {
+              "first_zero_only": 189,
+              "second_zero_only": 163,
+              "opposite_sign": 21,
+              "different_same_sign": 146317
+            },
+            "verified_example_categories": [
+              "different_same_sign",
+              "equal_nonzero",
+              "equal_zero",
+              "first_zero_only",
+              "opposite_sign",
+              "second_zero_only"
+            ]
           }
         }
       ],
@@ -173,8 +225,8 @@
   },
   "discovery_revision_checks": 27,
   "definition_pagination_verified": true,
-  "series_revision_checks": 106,
+  "series_revision_checks": 142,
   "coverage_revision_checks": 32,
-  "plant_gateway_calls": 169,
+  "plant_gateway_calls": 205,
   "inventory_calls": 14
 }

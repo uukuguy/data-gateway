@@ -5,6 +5,7 @@ from math import fsum, isclose
 from decimal import Decimal
 import re
 
+from scripts.capstone_source_pairs import verify_pairs
 from scripts.capstone_alignment_evidence import align, compare_sources
 from scripts.capstone_bucket_evidence import ABSENT, MINUTE, STATISTICS, check_buckets
 from scripts.capstone_year_boundary import (
@@ -747,7 +748,14 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
             gateway, ref, db, table, site, profiles
         )
         years.append(
-            dict(year=year["year"], sources=summaries, exception_windows=exceptions)
+            dict(
+                year=year["year"],
+                sources=summaries,
+                exception_windows=exceptions,
+                source_pairs=await verify_pairs(
+                    call, gateway, db, table, year, ref, source_keys, summaries
+                ),
+            )
         )
         selected = min(timeline)
         filtered = await gateway(
