@@ -151,4 +151,25 @@ class ResearchStartupTests(unittest.TestCase):
         self.assertEqual((fixture / 'data.sqlite').read_bytes(), b'not-a-regenerated-database')
 
 
+def test_manifest_checkpoints_last_metadata_write(tmp_path, monkeypatch):
+    """An idle handle must not defer the final page flush until after discovery."""
+    from contextlib import ExitStack, closing
+    import sqlite3
+    import build_synthetic_suite as suite
+
+    original = suite.metadata
+    root = tmp_path / 'suite'
+    with ExitStack() as stack:
+        def keep_open(path):
+            held = stack.enter_context(closing(sqlite3.connect(path / 'data.sqlite')))
+            held.execute('PRAGMA journal_mode=WAL').fetchone()
+            original(path)
+
+        monkeypatch.setattr(suite, 'metadata', keep_open)
+        manifest = suite.build(root, profile='quick')
+        wal = root / 'data.sqlite-wal'
+        assert not wal.exists() or wal.stat().st_size == 0
+    assert manifest['files']['data.sqlite']['sha256'] == suite.sha(root / 'data.sqlite')
+
+
 if __name__=='__main__':unittest.main()

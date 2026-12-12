@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the complete isolated model and business source from deterministic rules."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -82,6 +83,13 @@ def build(root, *, profile='research', seed=20261028, specialists=True):
         append_specialists(root,seed=seed)
     append_business(root,days=92 if profile=='research' else 2,variant_days=7 if profile=='research' else 1)
     metadata(root)
+    # A later close of another SQLite handle must not change the published file
+    # identity after the reader has already captured its metric revision.
+    for name in ('data.sqlite', 'metadata.sqlite'):
+        with closing(sqlite3.connect(root/name)) as db:
+            busy, _, _ = db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+            if busy:
+                raise RuntimeError('Synthetic fixture checkpoint busy: ' + name)
     files={str(p.relative_to(root)):dict(sha256=sha(p),bytes=p.stat().st_size) for p in sorted(root.rglob('*')) if p.is_file() and p.name!='manifest.json' and not p.name.endswith(('-wal','-shm'))}
     manifest=dict(origin='synthetic',version=1,backend='research_suite',parameters=dict(profile=profile,seed=seed,specialists=specialists),files=files)
     dump(root/'manifest.json',manifest)

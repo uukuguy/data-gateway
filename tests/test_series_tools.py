@@ -372,7 +372,11 @@ def test_synthetic_sqlite_series_under_real_binding(tmp_path, monkeypatch):
     state = root / "state"
     prepare_synthetic_binding(root, root, state_dir=state)
     monkeypatch.setenv("DATA_GATEWAY_STATE_DIR", str(state))
+    from data_gateway.server import attach_startup_binding
+
     gateway = Gateway.from_file(root / "gateway.json")
+    # Discover against the same selected generation used by the serving process.
+    attach_startup_binding(gateway, state)
     obj = gateway.find_business_objects("grid", object_id="SYN-PROVINCE-0")["data"][
         "objects"
     ][0]["object_ref"]
@@ -388,7 +392,7 @@ def test_synthetic_sqlite_series_under_real_binding(tmp_path, monkeypatch):
         sampling="instant",
         seconds=60,
         valid_from=start,
-        valid_to=end,
+        valid_to="2026-07-16T00:00:00+08:00",
         chunk_seconds=1800,
         arguments={"metric_ref": metric, "source_id": "synthetic:baseline"},
     )
@@ -408,7 +412,7 @@ def test_synthetic_sqlite_series_under_real_binding(tmp_path, monkeypatch):
             operation="summary",
         )
         packet = await run(server, ref)
-        assert packet["status"] == "ok", packet
+        assert packet["status"] == "ok", packet["gaps"]
         assert server.series_store.monitor_state()[0]["completed_shards"] == 2
         assert packet["data"]["series"][0]["valid"] == 60
         page = await call(
@@ -416,6 +420,46 @@ def test_synthetic_sqlite_series_under_real_binding(tmp_path, monkeypatch):
         )
         assert page["data"]["next_offset"] == 10
         assert page["data"]["rows"][0][0] == "2026-07-15T00:30:00+08:00"
+
+        # Independently check the native minute read against the authored 15-minute table.
+        import sqlite3
+        from contextlib import closing
+        from datetime import datetime
+        from decimal import Decimal
+
+        with closing(
+            sqlite3.connect((root / "data.sqlite").as_uri() + "?mode=ro", uri=True)
+        ) as db:
+            value, time = db.execute(
+                """SELECT LOAD_MW,TIME FROM SYN_GRID_OPERATION_2026
+                WHERE GRID_ID=? AND SCENARIO_ID='baseline' AND TIME>=? AND TIME<?
+                ORDER BY LOAD_MW DESC,TIME LIMIT 1""",
+                (obj["object_id"], "2026-07-15 00:00:00", "2026-07-16 00:00:00"),
+            ).fetchone()
+        daily = await plan(
+            server,
+            series_ids=["load"],
+            start_time=start,
+            end_time=series.valid_to,
+            operation="peak",
+            group_seconds=3600,
+        )
+        first = await run(server, daily, max_shards=24)
+        assert first["data"]["task"]["state"] == "paused"
+        restarted = create_server(Gateway.from_file(root / "gateway.json"))
+        result = await run(restarted, daily, max_shards=24)
+        assert result["status"] == "ok", str(result)[:400]
+        measured = result["data"]["series"][0]
+        assert measured["valid"] == 1440 and len(measured["groups"]) == 24
+        assert Decimal(measured["max"]) == Decimal(str(value))
+        assert (
+            measured["peak_time"] == datetime.fromisoformat(time).isoformat() + "+08:00"
+        )
+        frozen = await run(server, daily, "replay")
+        assert (
+            frozen["provenance"]["analysis"]["result_sha256"]
+            == result["provenance"]["analysis"]["result_sha256"]
+        )
 
     asyncio.run(scenario())
 
