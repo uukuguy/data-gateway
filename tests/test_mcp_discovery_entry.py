@@ -177,3 +177,31 @@ def test_invalid_aliases_do_not_drop_the_valid_question_or_role(bad):
         "operation_role": "table-search/1",
         "applicable_questions": ["查表"],
     }
+
+
+@pytest.mark.parametrize(
+    "boundary", [None, ["x" * 129], ["one", "two"], ["x\ny"], [" "], ["需要独立复核"]]
+)
+def test_refresh_keeps_selection_conditions_together(boundary):
+    conditions = dict(prerequisites=["使用已核准来源"], out_of_scope=["需要独立复核"])
+
+    def source(fields):
+        return dict(
+            native(),
+            meta={
+                "data-gateway/capability": {
+                    "semantics": dict(fields, search_aliases=["查表"])
+                }
+            },
+        )
+
+    first, _ = refresh([source(conditions)], seed=classification())
+    first_summary = docs(first)[0]["tools"][0]["contract"]["capability_summary"]
+    assert first_summary == dict(conditions, search_aliases=["查表"])
+    updated, _ = refresh([source(dict(conditions, out_of_scope=boundary))], docs(first))
+    after = docs(updated)[0]["tools"][0]["contract"]["capability_summary"]
+    assert after == (
+        first_summary
+        if boundary == conditions["out_of_scope"]
+        else {"search_aliases": ["查表"]}
+    )

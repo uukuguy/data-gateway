@@ -23,6 +23,9 @@ class ProtocolTests(unittest.TestCase):
                     hints = tool.meta['data-gateway/capability']['semantics']
                     self.assertTrue(hints['search_aliases'])
                     self.assertTrue(hints['applicable_questions'])
+                    for key in ('prerequisites', 'out_of_scope'):
+                        self.assertEqual(len(hints[key]), 1)
+                        self.assertTrue(0 < len(hints[key][0]) <= 128)
                     self.assertLessEqual(len(hints['search_aliases']), 6)
                 self.assertEqual([t.name for t in definitions if t.meta.get('data-gateway/discovery-entry') is True], ['describe_service'])
                 self.assertEqual([t.name for t in definitions if t.meta.get('data-gateway/discovery-role') == 'source-description/1'], ['describe_service'])

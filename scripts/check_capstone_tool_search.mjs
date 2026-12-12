@@ -25,10 +25,29 @@ for (const publication of Object.values(control)) {
     if (!capability?.semantics) continue;
     capability.semantics.search_aliases = null;
     capability.semantics.applicable_questions = null;
+    capability.semantics.prerequisites = null;
+    capability.semantics.out_of_scope = null;
   }
 }
 const published = index(publications, admittedNames);
 const stripped = index(control, admittedNames);
+let conditions = 0;
+for (const name of admittedNames) {
+  const entry = publications[name].progressive;
+  if (!['epri-query','epri-catalog'].includes(entry?.provider_id)) continue;
+  const reply = await published.tools[0].execute('search', {query:name});
+  const hit = JSON.parse(reply.content[0].text).tools.find(tool => tool.name === name);
+  const selection = hit?.published_selection;
+  if (selection?.basis !== 'provider_declared') throw Error('Missing provider selection');
+  for (const key of ['prerequisites', 'out_of_scope']) {
+    const declared = entry.capability.semantics[key];
+    if (!Array.isArray(declared) || !declared.length ||
+        JSON.stringify(selection.fields[key]) !== JSON.stringify(declared)) {
+      throw Error('Missing or partial tool selection condition: ' + key);
+    }
+  }
+  conditions++;
+}
 const cases = [
   ['按列名或中文注释定位数据表', 'epri-query', 'table-search/1'],
   ['列的类型和主键是什么', 'epri-query', 'table-description/1'],
@@ -55,7 +74,7 @@ for (const [query, provider, role] of cases) {
 }
 const hits = scores => Object.values(scores).filter(rank => rank && rank <= 3).length;
 console.log(JSON.stringify({scope:'authorized_tool_search', admitted:admittedNames.length,
-  top_three:hits(ranks), control_top_three:hits(baseline), cases:cases.length,
+  selection_conditions_checked:conditions, top_three:hits(ranks), control_top_three:hits(baseline), cases:cases.length,
   first_page_ranks:ranks, control_first_page_ranks:baseline, excluded_targets_hidden:true,
   model_evaluated:false, production_verified:false}));
 if (hits(ranks) !== cases.length) process.exitCode = 2;

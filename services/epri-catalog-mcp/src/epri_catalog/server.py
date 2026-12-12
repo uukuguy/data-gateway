@@ -49,6 +49,19 @@ SEARCH_HINTS = {
     'search_data_catalog': (['目录表名', '可读表', '数据目录'], '按表名检索目录服务的可读表'),
     'describe_data_table': (['目录字段', '目录表结构'], '查看目录服务中指定表的字段定义'),
 }
+SELECTION_CONDITIONS = {
+    'describe_service': ('核对目标服务、来源和环境。后续调用逐次传入本服务的 read_constraints，缺失或不符时停止。', '声明不能证明数据新鲜度、覆盖或跨服务快照一致。'),
+    'discover_business_objects': ('先核对目录服务的来源和环境。按已声明的对象类型和关系继续检索。', '目录映射不代表量测可用或模型就绪。'),
+    'find_business_objects': ('使用已发现的对象类型。按名称、编号或关键词检索，按 next_offset 续页。', '同名对象或未读完的候选不能直接选第一项。'),
+    'get_business_object': ('使用本来源已确认的 object_ref，保留来源、对象类型和编号。', '仅提供目录属性与直接关系，不返回量测记录。'),
+    'find_related_objects': ('使用准确的 object_ref、来源类型和已声明关系，查找指向该对象的记录。', '目录关联不能证明实际电气拓扑或当前运行状态。'),
+    'discover_region_scopes': ('先核对来源，查明可用的区域范围及解析规则。', '可选范围不代表已取得成员或量测。'),
+    'resolve_region_scope': ('使用已公布的区域范围或名称。遇到歧义先确认范围。', '名称解析不代表成员清单或历史归属。'),
+    'get_region_members': ('使用已确认范围。续页时把首屏 scope_ref 传给 expected_scope_ref，变化后从第一页重查。', '只反映当前层级，不证明历史归属、电气连接或量测覆盖。'),
+    'list_object_metrics': ('使用已确认的 object_ref。核对来源编码和单位，保留同名指标的区别。', '定义存在不能证明指定时间窗有记录，也不能推断倍率或可加性。'),
+    'search_data_catalog': ('先核对目录来源，按表名检索，取数前确认表可读。', '仅检索表目录，不能据此确认字段含义或数据覆盖。'),
+    'describe_data_table': ('使用目录返回的完整表引用，跨服务使用前重新核对来源和字段。', '目录结构不保证另一查询服务具有相同的授权和结构。'),
+}
 EFFECTS = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
 def create_app(config, token, host='127.0.0.1', port=8000):
@@ -69,8 +82,10 @@ def create_app(config, token, host='127.0.0.1', port=8000):
     for name in service.tools:
         group = next(group for group,names in GROUPS.items() if name in names)
         aliases, question = SEARCH_HINTS[name]
+        prerequisite, boundary = SELECTION_CONDITIONS[name]
         meta = {'data-gateway/toolset': group, 'data-gateway/capability': {'semantics': {
-            'search_aliases': aliases, 'applicable_questions': [question]}}}
+            'search_aliases': aliases, 'applicable_questions': [question],
+            'prerequisites': [prerequisite], 'out_of_scope': [boundary]}}}
         if name in OPERATION_ROLES:
             meta['data-gateway/operation-role'] = OPERATION_ROLES[name]
         if name in COMPANIONS:

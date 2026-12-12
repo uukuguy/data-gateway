@@ -383,6 +383,12 @@ def _search_hints(meta):
                 and all(isinstance(v, str) and 0 < len(v) <= size and v.strip() and v.isprintable()
                         for v in items)):
             hints[field] = list(dict.fromkeys(v.strip() for v in items))
+    # Keep the two selection conditions together, never publish half a condition.
+    pair = ('prerequisites', 'out_of_scope')
+    if all(isinstance(semantics.get(key), list) and len(semantics[key]) == 1
+           and isinstance(semantics[key][0], str) and 0 < len(semantics[key][0]) <= 128
+           and semantics[key][0].strip() and semantics[key][0].isprintable() for key in pair):
+        hints.update({key: [semantics[key][0].strip()] for key in pair})
     return hints
 
 
