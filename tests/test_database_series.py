@@ -22,6 +22,59 @@ class DatabaseSeriesTests(unittest.TestCase):
         self.backend=DatabaseBackend(SQLiteDriver(self.path),schemas=['main'])
         self.mapping=DatabaseSeriesMapping(id='power',table_pattern='main.H_{year}',value_columns=['V00','V01','V02'],sample_seconds=60,bucket_seconds=180)
 
+    def test_cached_calendar_buckets_reconcile_cross_year_null_zero_and_absence(self):
+        from copy import deepcopy
+        from datetime import datetime, timedelta
+        from scripts.capstone_bucket_evidence import ABSENT, STATISTICS, check_buckets
+
+        cfg = {'data_backend': 'database', 'database': {'driver': 'sqlite', 'data_path': 'data.sqlite',
+               'schemas': ['main'], 'source_id': 'fixture'}, 'database_series': [self.mapping.model_dump()],
+               'limits': {'cache_path': 'stats.sqlite'}}
+        path = self.root / 'g.json'
+        path.write_text(json.dumps(cfg))
+        gateway = Gateway.from_file(path)
+        boundary = datetime.fromisoformat('2025-01-01T00:00:00+08:00')
+        start = boundary - timedelta(minutes=2)
+        end = boundary + timedelta(minutes=5)
+        samples = [2, 0, 3, None, 5, ABSENT, ABSENT]
+
+        def query(left, right, resolution):
+            return gateway.query_database_series(
+                'power', '001', 'P', left.isoformat(), right.isoformat(), source_id='A',
+                statistics=STATISTICS, resolution=resolution, cache_mode='use')
+
+        query(start - timedelta(minutes=1), end + timedelta(minutes=1), 'period')
+        for resolution, edges in {
+            'hour': [boundary - timedelta(hours=1), boundary, boundary + timedelta(hours=1)],
+            'day': [boundary - timedelta(days=1), boundary, boundary + timedelta(days=1)],
+            'month': [boundary.replace(year=2024, month=12), boundary, boundary.replace(month=2)],
+        }.items():
+            packet = query(start, end, resolution)
+
+            def verify(reply):
+                check_buckets(reply, 'A', start, samples, resolution, edges)
+
+            verify(packet)
+            for defect in ('counts', 'boundary', 'extremum', 'interval', 'summary', 'partial'):
+                with self.subTest(resolution=resolution, defect=defect):
+                    broken = deepcopy(packet)
+                    result = broken['data'][0]['result']
+                    first, second = result['data']['points']
+                    if defect == 'counts':
+                        second['calculation'].update(invalid_points=2, unobserved_points=1)
+                    elif defect == 'boundary':
+                        second['window_start'] = start.isoformat()
+                    elif defect == 'extremum':
+                        first['statistics']['min']['time'] = start.isoformat()
+                    elif defect == 'interval':
+                        result['calculation']['cache']['intervals'][1]['received_points'] += 1
+                    elif defect == 'summary':
+                        result['data']['summary']['mean'] = 0
+                    else:
+                        first['partial_bucket'] = False
+                    with self.assertRaises(AssertionError):
+                        verify(broken)
+
     def test_raw_and_cached_statistics_distinguish_missing_empty_and_all_null(self):
         cfg = {'data_backend':'database', 'database':{'driver':'sqlite','data_path':'data.sqlite',
                'schemas':['main'],'source_id':'fixture'}, 'database_series':[self.mapping.model_dump()],

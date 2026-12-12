@@ -5,6 +5,7 @@ from math import fsum, isclose
 from decimal import Decimal
 import re
 
+from scripts.capstone_bucket_evidence import ABSENT, MINUTE, STATISTICS, check_buckets
 from scripts.capstone_equipment_evidence import reference
 from scripts.capstone_region_evidence import execute
 
@@ -433,6 +434,26 @@ def check_hour(packet, start, key, values, *, statistics):
                 assert point["value"] == float(value)
 
 
+async def verify_hour_buckets(gateway, ref, key, start, samples, *, hit):
+    end = start + len(samples) * MINUTE
+    edges = [start.replace(minute=0)]
+    while edges[-1] < end:
+        edges.append(edges[-1] + timedelta(hours=1))
+    packet = await gateway(
+        "query_object_series",
+        metric_ref=ref,
+        source_id=key,
+        start_time=start.isoformat(),
+        end_time=end.isoformat(),
+        statistics=STATISTICS,
+        resolution="hour",
+        cache_mode="use" if hit else "bypass",
+        partial="query_partial",
+        return_packet=True,
+    )
+    check_buckets(packet, key, start, samples, "hour", edges, hit=hit)
+
+
 async def verify_cached_window(gateway, ref, key, start, values, *, missing_hour=False):
     """Use a known hour and optionally the following absent record as an oracle."""
     minute = timedelta(minutes=1)
@@ -516,6 +537,13 @@ async def verify_cached_window(gateway, ref, key, start, values, *, missing_hour
         if index:
             assert quality["cache_hit"] and cache["fetched_intervals"] == 0
 
+    if missing_hour:
+        samples = list(values) + [ABSENT] * 60
+        await verify_hour_buckets(gateway, ref, key, start, samples, hit=True)
+        await verify_hour_buckets(
+            gateway, ref, key, start + 55 * MINUTE, samples[55:65], hit=True
+        )
+
 
 async def verify_exception_hours(gateway, ref, db, table, site, profiles):
     # Select every affected timestamp; then read both sources, including the
@@ -550,6 +578,27 @@ async def verify_exception_hours(gateway, ref, db, table, site, profiles):
                 continue
             checked[key] += 1
             empty = all(v is None for v in values)
+            if empty:
+                # A fully unavailable window has no result data. Include a
+                # neighboring hour from the same source to expose the empty bucket.
+                for delta in (1, -1):
+                    neighbor = start + timedelta(hours=delta)
+                    row = db.execute(
+                        f"SELECT {columns} FROM {table} WHERE ID=? AND MEAS_TYPE=? AND DATASOURCE_ID=? AND CREATE_TIME=?",
+                        (site, MEASURE, key, neighbor.strftime("%Y-%m-%d %H:00:00")),
+                    ).fetchone()
+                    if row and any(v is not None for v in row):
+                        samples = (
+                            values + list(row) if delta == 1 else list(row) + values
+                        )
+                        await verify_hour_buckets(
+                            gateway, ref, key, min(start, neighbor), samples, hit=False
+                        )
+                        break
+                else:
+                    raise AssertionError("No adjacent observed hour for empty bucket")
+            else:
+                await verify_hour_buckets(gateway, ref, key, start, values, hit=False)
             if not empty and not checked_null:
                 await verify_cached_window(gateway, ref, key, start, values)
                 checked_null = True
@@ -584,6 +633,7 @@ async def verify_exception_hours(gateway, ref, db, table, site, profiles):
         )
     assert checked == {key: p["empty"] + p["partial"] for key, p in profiles.items()}
     return dict(
+        incomplete_hour_buckets_checked=sum(checked.values()),
         cached_null_minute_verified=checked_null,
         distinct_hours=len(stamps),
         source_hours_checked=sum(checked.values()),
@@ -666,6 +716,7 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
             missing_hour=True,
         )
         exceptions["cached_gap_boundary_verified"] = True
+        exceptions["cached_hour_buckets_full_and_clipped"] = True
         for left, right in a:
             args = dict(
                 start_time=left.isoformat() + "+08:00",

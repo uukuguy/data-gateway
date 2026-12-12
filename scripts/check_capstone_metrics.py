@@ -8,6 +8,7 @@ import json
 import math
 import re
 
+from scripts.capstone_bucket_evidence import MINUTE, STATISTICS, check_buckets
 from scripts.check_capstone_regions import (
     ROOT,
     POLICY,
@@ -134,9 +135,32 @@ async def verify_extension(call, args, key, values, seed):
     )
     assert evidence["source_query_id"] == oldest["source_query_id"]
     assert evidence["source_queried_at"] == oldest["acquired_at"]
+    clipped = START - 2 * MINUTE
+    calendars = {
+        "hour": [START - timedelta(hours=1), START, START + timedelta(hours=1)],
+        "day": [START - timedelta(days=1), START, START + timedelta(days=1)],
+        "month": [START.replace(month=5), START, START.replace(month=7)],
+    }
+    for resolution, edges in calendars.items():
+        query = dict(
+            args,
+            start_time=clipped.isoformat(),
+            end_time=(START + 4 * MINUTE).isoformat(),
+        )
+        grouped = await call(
+            "query_object_series",
+            **query,
+            source_id=key,
+            statistics=STATISTICS,
+            resolution=resolution,
+            cache_mode="use",
+        )
+        check_buckets(grouped, key, clipped, values[1:-1], resolution, edges)
+
     return dict(
         status=cache["status"],
         fetched_intervals=cache["fetched_intervals"],
+        clipped_bucket_resolutions=list(calendars),
         previous_month_points=3,
         current_month_points=5,
         interval_origins_verified=True,

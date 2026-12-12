@@ -68,6 +68,30 @@
     {
       "tool": "query_object_series",
       "outcome": "ok"
+    },
+    {
+      "tool": "query_object_series",
+      "outcome": "ok"
+    },
+    {
+      "tool": "query_object_series",
+      "outcome": "ok"
+    },
+    {
+      "tool": "query_object_series",
+      "outcome": "ok"
+    },
+    {
+      "tool": "query_object_series",
+      "outcome": "ok"
+    },
+    {
+      "tool": "query_object_series",
+      "outcome": "ok"
+    },
+    {
+      "tool": "query_object_series",
+      "outcome": "ok"
     }
   ],
   "statistics_reuse": [
@@ -80,6 +104,11 @@
       "extension": {
         "status": "hit",
         "fetched_intervals": 0,
+        "clipped_bucket_resolutions": [
+          "hour",
+          "day",
+          "month"
+        ],
         "previous_month_points": 3,
         "current_month_points": 5,
         "interval_origins_verified": true,
@@ -95,6 +124,11 @@
       "extension": {
         "status": "hit",
         "fetched_intervals": 0,
+        "clipped_bucket_resolutions": [
+          "hour",
+          "day",
+          "month"
+        ],
         "previous_month_points": 3,
         "current_month_points": 5,
         "interval_origins_verified": true,
@@ -103,20 +137,26 @@
     }
   ],
   "execution": {
-    "matched_calls": 13,
-    "root_events": 26,
-    "execution_events": 26,
+    "matched_calls": 19,
+    "root_events": 38,
+    "execution_events": 38,
     "read_spans_by_call": [
       1,
       4,
       0,
-      6,
+      5,
       8,
       8,
       7,
       7,
       7,
+      7,
+      7,
+      7,
       8,
+      7,
+      7,
+      7,
       7,
       7,
       7

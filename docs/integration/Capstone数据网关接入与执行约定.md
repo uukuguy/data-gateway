@@ -157,6 +157,14 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 3. `stored` 表示处理该月时已在缓存中或成功写入。月份的 `stored` 只有在本次涉及的各段都已保存时才为真。全空补取段不保存，下次仍需重查。缓存到期或容量淘汰可能影响后续复用。
 4. 每段按本次裁剪后的范围统计应有点数 `expected_points`、收到点数 `received_points`、有效点数 `valid_points`、无效点数 `invalid_points`、偏离采样网格的点数 `off_grid_points` 和未观测点数 `unobserved_points`。整小时未收到记录和收到 60 个空值都可能命中已有缓存，前者未观测 60 点，后者无效 60 点。业务完整性仍需核对 `calculation.coverage`、质量计数和 `gaps`。例如从 6 月 1 日零点向前扩三分钟，5 月末三分钟可能来自本次请求，6 月初五分钟可能复用早先请求。
 
+#### 按自然时段核对单指标统计
+
+使用 `query_object_series` 按小时、日或月统计时，先取 `data[0].result`。若整窗不可用，按其 `gaps` 和 `calculation` 报告原因，不补造统计桶。有结果时查看 `data.summary` 与 `data.points`。
+
+- 每桶的 `start_time`、`end_time` 为北京时间自然边界，`window_start`、`window_end` 为与查询窗口相交的左闭右开范围。`partial_bucket` 只表示边界被裁剪。样本是否齐全由该桶的 `calculation.coverage` 表示。
+- `statistics.count` 只计有效值。遇到零个有效点，均值和极值为空。结合 `invalid_points`、`unobserved_points` 及整窗分区缺口解释原因。这里的 `missing_points` 是应有点数相对有效点数的缺口，与多指标对齐的同名字段口径不同。
+- 按有效点数加权复核整窗均值，跳过无有效点的桶。取样区间与统计桶可能有不同边界，应按各自时间范围核对原始点，不能按数组位置配对。
+
 ### 多指标对齐与共同覆盖
 
 - 调用 `align_object_metrics` 时，每项都要给出完整 `metric_ref` 和明确的 `source_id`。使用带时区的左闭右开窗口。桶宽必须是各项原生采样间隔的整数倍，窗口从共同采样边界开始并包含整桶。

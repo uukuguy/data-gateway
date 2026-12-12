@@ -389,6 +389,7 @@ def test_hourly_receipt_uses_real_gateway_counts_and_null_positions(
             source_hours_checked=3,
             common_minutes=58,
             cached_null_minute_verified=True,
+            incomplete_hour_buckets_checked=3,
         )
 
         from datetime import datetime
