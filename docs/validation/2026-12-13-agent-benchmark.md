@@ -38,6 +38,16 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 11 条定义均未作废，其中 5 条缺少确认单位。当前实例未配置机组时序映射，未执行机组时窗查询，不能报告零样本、零出力或覆盖率。没有借用电厂时序，也没有访问内网。未逐台核验全部 158 台机组的指标响应。
 
+## 北京电网主变、绕组归属与年度可用性
+
+[脱敏回执](agent-benchmark-20261213/capstone-windings.json)使用本机只读 SQLite 副本。沿目录复验北京电网本级及下级共 17 个电网。直接 SQL 核对厂站跨类型重号，同时保留绕组和主变任一侧进入区域的记录。共 2,743 台主变、6,111 条绕组，10 台主变未匹配到绕组。按绕组直接登记的厂站类型，455 条指向电厂，5,656 条指向变电站。
+
+其中 4 条绕组的厂站与主变厂站不同。沿绕组直接厂站指向北京电网本级，沿主变厂站则指向下级电网。通过结构化查询 MCP 预检并按索引读取这 4 条和两条厂站一致的样本。独立目录 MCP 核对全部 6 条路径中的设备、厂站和电网引用。两个服务与本地 SQL 一致，不能据此判定哪条路径代表实际运行归属。未核验电气拓扑、历史归属和设备状态。
+
+主变样本的 17 项定义均无可查询选项。绕组样本的 3 项定义均有单位、60 秒映射及 2024、2025 两个可读分区。对每个年表按 6,111 个绕组编号逐一做本地索引存在性检查，不限定指标或来源，两年均未找到匹配行。空值行也算有记录。此结论只适用于已核对的副本与清单。
+
+为区分无匹配行与查询路径失效，每年另取一条已核实两条路径一致且归属在范围外的绕组指标作对照。结构化查询按来源分组，主网关查询年度可用性，分别与 SQL 核对。区域内样本两年均为 `no_matching_records`，范围外对照分别有 8,782 和 3,624 条小时记录。未推断有效分钟数或完整率。两项独立服务共 32 次调用对应 192 条诊断事件，另计 14 次清单调用和 8 次主网关量测调用。复验未调用模型。
+
 ## 电厂分钟量测与分区
 
 [电厂查证回执](agent-benchmark-20261213/capstone-plant-coverage.json)基于本机 SQLite 副本。先复验机组清单，再沿厂站关系确定 51 座电厂。独立查询 MCP 在 2024 和 2025 两个年表上分别按电厂和指标分组，逐组核对 SQL 的记录数和来源数。两年均只有同一座电厂有记录，指标为电厂发电有功功率，单位 MW。其余 50 座在这两个副本年表中无记录，不推断现场情况或在运状态。
@@ -212,6 +222,7 @@ node tests/browser/data_service_overview.cjs
 .venv/bin/python -m scripts.check_capstone_services --plants
 .venv/bin/python -m scripts.check_capstone_services --generator-metrics
 .venv/bin/python -m scripts.check_capstone_services --equipment
+.venv/bin/python -m scripts.check_capstone_services --windings
 .venv/bin/python -m scripts.check_capstone_services --regions
 .venv/bin/python -m scripts.check_capstone_services
 .venv/bin/python -m pytest -q tests/test_capstone_plant_coverage.py tests/test_capstone_generator_metrics.py tests/test_capstone_equipment_evidence.py tests/test_capstone_region_evidence.py tests/test_capstone_service_audit.py tests/test_capstone_sqlite_evidence.py tests/test_agent_execution_audit.py

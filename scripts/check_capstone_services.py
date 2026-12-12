@@ -149,18 +149,25 @@ async def business_check(call, source, grid, name):
 
 
 async def evaluate(
-    *, regions=False, equipment=False, generator_metrics=False, plants=False
+    *,
+    regions=False,
+    equipment=False,
+    generator_metrics=False,
+    plants=False,
+    windings=False,
 ):
     from scripts.check_capstone_regions import COPY, binding
 
     original = binding()
     with watch_copy(original[1], COPY) as evidence:
         return await _evaluate(
-            original, evidence, regions, equipment, generator_metrics, plants
+            original, evidence, regions, equipment, generator_metrics, plants, windings
         )
 
 
-async def _evaluate(original, evidence, regions, equipment, generator_metrics, plants):
+async def _evaluate(
+    original, evidence, regions, equipment, generator_metrics, plants, windings
+):
     from capstone_agent.gateway_diagnostics import attempt_diagnostics
     from scripts.check_capstone_regions import (
         ROOT,
@@ -251,14 +258,34 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
             provider + "__" + t for t in description["tools"]
         }
     extra = {}
-    if equipment or generator_metrics or plants:
+    if equipment or generator_metrics or plants or windings:
         from scripts.check_capstone_regions import verified_inventory
         from scripts.capstone_equipment_evidence import check_equipment
 
         receipt, grids, units = await verified_inventory(original, evidence)
         assert receipt["snapshot"] == original[2]
         with readonly("metadata.sqlite") as meta, readonly("data.sqlite") as db:
-            if plants:
+            if windings:
+                from scripts.capstone_winding_evidence import check_windings
+
+                gateway_calls = []
+
+                async def winding_gateway(tool, **args):
+                    evidence.check()
+                    reply = await client.call("data_gateway_" + tool, args, catalog)
+                    evidence.check()
+                    packet = reply["structuredContent"]
+                    assert not reply.get("isError") and packet["status"] == "ok"
+                    assert packet["provenance"]["source_instance"] == source
+                    assert packet["provenance"]["database_driver"] == "sqlite"
+                    gateway_calls.append(tool)
+                    return packet["data"]
+
+                extra["windings"] = await check_windings(
+                    call, winding_gateway, source, grid, grids, meta, db
+                )
+                extra["winding_gateway_calls"] = len(gateway_calls)
+            elif plants:
                 from scripts.capstone_plant_coverage import check_plants
                 from scripts.capstone_bucket_evidence import check_series_revision
 
@@ -462,6 +489,11 @@ if __name__ == "__main__":
         raise SystemExit("Enable assertions for acceptance")
     parser = argparse.ArgumentParser()
     group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--windings",
+        action="store_true",
+        help="Verify winding ownership paths and annual availability",
+    )
     group.add_argument(
         "--plants",
         action="store_true",
