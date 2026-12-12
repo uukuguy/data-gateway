@@ -17,6 +17,7 @@ import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from data_gateway.atomic_files import atomic_write_json
+from data_gateway.series_analysis import difference_directions
 from data_gateway.progressive_discovery import fingerprint
 from data_gateway.provider_access import ProviderGrant, access_scope
 
@@ -309,7 +310,16 @@ def sign_warnings(calls, values):
         for value in values:
             try:
                 if Decimal(str(value)) == delta.copy_negate():
-                    warnings.append(dict(turn=row["turn"], left_minus_right=str(delta)))
+                    data = row["reply"]["data"]
+                    directions = difference_directions(
+                        data, data.get("result_scope", {}).get("inputs", [])
+                    )
+                    warnings.append(
+                        dict(
+                            turn=row["turn"],
+                            **(directions or {"left_minus_right": str(delta)}),
+                        )
+                    )
                     break
             except InvalidOperation:
                 continue
@@ -432,7 +442,7 @@ async def review_answer(client, record):
                 messages.append(
                     {
                         "role": "user",
-                        "content": "初答中有数值与工具返回的有符号差额相反。请核对相减方向，保留负号，不能取绝对值。核对引用轮次与 comparison.difference 数据："
+                        "content": "请先匹配问题要求的各项名称和输出顺序。若题目要求右减左，用 right_minus_left；若要求左减右，用 left_minus_right。两者符号相反，初答可能正确。核对工具轮次和实际输入："
                         + compact(warnings),
                     }
                 )
@@ -753,6 +763,21 @@ def score(record, expected):
     def balance(d, numbers):
         pair = d.get("series", [])
         comparison = d.get("comparison", {})
+        if len(pair) == 2 and verified(pair[0], "MWh") and verified(pair[1], "MW"):
+            scope = d.get("result_scope", {})
+            directions = difference_directions(d, scope.get("inputs", []))
+            return bool(
+                directions
+                and directions == scope.get("difference_directions")
+                and directions["field"] == "covered_total"
+                and directions["unit"] == "MWh"
+                and [
+                    directions["right"]["value"],
+                    directions["left"]["value"],
+                    directions["right_minus_left"],
+                ]
+                == list(map(str, numbers))
+            )
         return (
             len(pair) == 2
             and d.get("total_unit") == "MWh"

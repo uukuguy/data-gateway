@@ -31,6 +31,7 @@ from .series_analysis import (
     cacheable_samples,
     calculate,
     comparison_blockers,
+    difference_directions,
     plan_windows,
 )
 from .series_months import (
@@ -900,6 +901,13 @@ class Analysis:
                 + ("本计划未计算跨源差额。" if len(plan["ids"]) == 1 else "")
             ),
         }
+        scope = info["result_scope"]
+        directions = difference_directions(data, scope["inputs"])
+        if directions:
+            scope["difference_directions"] = directions
+            scope[
+                "guidance"
+            ] += "差额按问题中的被减数和减数选取方向。原 comparison 按输入顺序左减右，百分比不能直接反号。"
         verified = (
             all(s["quality"]["status"] == "verified" for s in data["series"])
             and not data.get("comparison", {}).get("blockers")

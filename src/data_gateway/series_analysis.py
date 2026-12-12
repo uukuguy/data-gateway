@@ -300,6 +300,42 @@ def _delta(a, b):
     }
 
 
+def difference_directions(data, inputs):
+    """Label both signs of a verified difference. Percentages are not reversible."""
+    comparison = data.get("comparison") or {}
+    rows = data.get("series") or []
+    field = comparison.get("field")
+    if (
+        comparison.get("order") != "left_minus_right"
+        or comparison.get("blockers")
+        or comparison.get("difference") is None
+        or field not in ("covered_total", "mean", "max")
+        or len(rows) != 2
+        or len(inputs) != 2
+        or any(
+            not r.get("id")
+            or r["id"] != item.get("id")
+            or r.get(field) is None
+            or r.get("quality", {}).get("status") != "verified"
+            for r, item in zip(rows, inputs)
+        )
+    ):
+        return None
+    left, right = [
+        {"id": r["id"], "metric": item["metric"], "value": r[field]}
+        for r, item in zip(rows, inputs)
+    ]
+    delta = Decimal(comparison["difference"])
+    return {
+        "field": field,
+        "unit": data.get("total_unit") if field == "covered_total" else rows[0]["unit"],
+        "left": left,
+        "right": right,
+        "left_minus_right": comparison["difference"],
+        "right_minus_left": format(delta.copy_negate(), "f") if delta else "0",
+    }
+
+
 def comparison_blockers(series, operation):
     """Static comparison rules shared by preflight and calculation."""
     if len(series) != 2:

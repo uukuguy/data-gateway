@@ -765,3 +765,40 @@ def test_holdout_rejects_mixed_suites(tmp_path):
     )
     with pytest.raises(ValueError, match="unexpected question"):
         summarize(tmp_path, seed=8)
+
+
+def test_reversed_balance_needs_named_operands_and_correct_signed_answer(
+    tmp_path, monkeypatch
+):
+    build, _, profiles, start, end = series.setup(
+        tmp_path, monkeypatch, "Q01", 14, holdout=True
+    )
+    server = build()
+
+    async def scenario():
+        ref = await plan(
+            server,
+            series_ids=[s["id"] for s in reversed(profiles)],
+            start_time=start,
+            end_time=end,
+        )
+        result = await run(server, ref)
+        record = dict(
+            case="Q01",
+            calls=[dict(turn=1, reply=result)],
+            answer=dict(decision="answer", values=[130, 125, 5], evidence=[1]),
+        )
+        expected = series.cases(14, holdout=True)["Q01"][1]
+        assert series.score(record, expected)["passed"]
+        (check,) = series.sign_warnings(record["calls"], [125, 130, 5])
+        assert check["left"]["metric"] == "北川省上报电量"
+        assert check["right"]["metric"] == "北川省负荷"
+        assert check["right_minus_left"] == "5" and check["left_minus_right"] == "-5"
+        record["answer"]["values"] = [130, 125, -5]
+        assert not series.score(record, expected)["passed"]
+        result["data"]["result_scope"]["difference_directions"][
+            "right_minus_left"
+        ] = "-5"
+        assert not series.score(record, expected)["evidence"]
+
+    asyncio.run(scenario())

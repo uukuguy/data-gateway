@@ -821,6 +821,7 @@ def test_preflight_with_known_gap_avoids_short_read_but_allows_observations(
         assert calls and measured["status"] == "partial"
         comparison = measured["data"]["comparison"]
         assert comparison["difference"] is None
+        assert "difference_directions" not in measured["data"]["result_scope"]
         assert set(data["comparison_blockers"]) <= set(comparison["blockers"])
 
     asyncio.run(scenario())
@@ -921,3 +922,28 @@ def test_quota_rejection_still_reclaims_expired_jobs(tmp_path, operation):
         assert [r[0] for r in db.execute("SELECT ref FROM jobs")] == [current]
         assert db.execute("SELECT count(*) FROM shards").fetchone()[0] == 0
     assert store.load(current, "B")["state"] == "running"
+
+
+@pytest.mark.parametrize("ids", [["load", "reported"], ["reported", "load"]])
+def test_difference_directions_follow_input_order(fixture, ids):
+    build, calls, _, _ = fixture
+    server = build()
+
+    async def scenario():
+        ref = await plan(server, series_ids=ids)
+        result = await run(server, ref)
+        data = result["data"]
+        directions = data["result_scope"]["difference_directions"]
+        assert [directions[k]["id"] for k in ("left", "right")] == ids
+        assert directions["unit"] == "MWh"
+        assert directions["left_minus_right"] == data["comparison"]["difference"]
+        assert directions["right_minus_left"] == ("2" if ids[0] == "load" else "-2")
+        replay = await run(server, ref, action="replay")
+        assert replay["data"]["result_scope"] == data["result_scope"]
+        assert (
+            replay["provenance"]["analysis"]["result_sha256"]
+            == result["provenance"]["analysis"]["result_sha256"]
+        )
+        assert len(calls) == 3
+
+    asyncio.run(scenario())

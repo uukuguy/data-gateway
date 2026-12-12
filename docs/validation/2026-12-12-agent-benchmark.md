@@ -167,3 +167,9 @@ make agent-dictionary-eval
 .venv/bin/python -m scripts.benchmark_series_agent --holdout --seed 14 --review-answer --output runtime/validation/series-holdout-new
 .venv/bin/python -m scripts.agent_benchmark_report runtime/validation/series-holdout-new --holdout --series-seed 14 --verify-series-log --require-pass
 ```
+
+[首轮 H1 部分结果](agent-benchmark-20261212/holdout-h1.json)在 e64ebf3 启动。主机负载持续偏高，停止追加推理。仅有 8/11 题形成回执，初答通过 6/8，复核通过 7/8。已核对 21 次工具和 9 次合成读取。换版、缩权、跨年没有完整回执，整套未通过。未追加整套重跑。
+
+Q01 要求负荷折算减上报，模型按上报、负荷的顺序调用。网关按输入顺序返回 125 − 130 = −5 MWh。初答数组的前两项次序错误，复核调整顺序却误将原正差改成负差。旧复核提示只强调返回差额的符号，未明确它对应的左右来源。
+
+修复后，网关在 result_scope 中列明左右来源、实际值、差额单位及正反向差额。使用 H1 原始证据离线核验，第 5 轮可明确区分上报减折算 −5 MWh 和折算减上报 +5 MWh。反向取数评分要求新的方向信息与原始来源、原始计算结果一致，并逐项校验题目要求的顺序与符号。原回执和成绩不变。已验证工具与复核输入，尚未复测模型能否自行答对。
