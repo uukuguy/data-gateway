@@ -92,6 +92,8 @@ def summarize(root, *, seed=None, parent=None):
                     {**record, "answer": review["original"]}, reference[1]
                 )["passed"]
                 marks["review_accepted"] = review["accepted"]
+                if not review["accepted"]:
+                    marks["review_error"] = review.get("error", "unaccepted")
         if parent is not None:
             marks["reused_receipt_sha256"] = record["reused_receipt_sha256"]
         actions = record["calls"]
@@ -99,7 +101,8 @@ def summarize(root, *, seed=None, parent=None):
         accepted = [
             r
             for r in actions
-            if isinstance(r["tool"], str)
+            if r.get("dispatched", True)
+            and isinstance(r["tool"], str)
             and r["tool"] in (dictionary.SURFACE if historical else series.SURFACE)
             and isinstance(r["arguments"], dict)
         ]
@@ -160,6 +163,9 @@ def summarize(root, *, seed=None, parent=None):
         summary["new_tool_calls"] = 0
     if not historical and any("initial_passed" in r for r in rows):
         summary["review_attempts"] = sum("initial_passed" in r for r in rows)
+        errors = {r["case"]: r["review_error"] for r in rows if "review_error" in r}
+        if errors:
+            summary["review_errors"] = errors
         summary["strict_before_review"] = sum(
             r.get("initial_passed", r["passed"]) for r in rows
         )

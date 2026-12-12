@@ -417,7 +417,8 @@ def test_retained_review_uses_first_answer_without_tools_or_oracle(
     )
     path.write_text(json.dumps(source))
 
-    async def client_post(self, url, *, json):
+    async def client_post(self, url, *, json, timeout):
+        assert timeout == (120 if json["format"] == series.FIELD_SCHEMA else 300)
         assert url == "/api/chat"
         if json["format"] == series.FIELD_SCHEMA:
             import httpx
@@ -578,3 +579,99 @@ def test_retained_dictionary_checks_parent_log_and_only_repairs_multiple(
     result = summarize(out, parent=root)["summary"]
     assert result["format_attempts"] == 1 and result["observed"] == 2
     assert result["new_tool_calls"] == 0 and result["strict_pass"] == 0
+
+
+def test_dispatch_rejects_invalid_arguments_and_invented_reference(monkeypatch):
+    from types import SimpleNamespace
+
+    names = [
+        SimpleNamespace(
+            name="make",
+            description="",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "series_ids": {"type": "array", "items": {"type": "string"}}
+                },
+            },
+        ),
+        SimpleNamespace(
+            name="read",
+            description="",
+            inputSchema={
+                "type": "object",
+                "properties": {"plan_ref": {"type": "string"}},
+            },
+        ),
+    ]
+    requests = []
+
+    class Session:
+        async def list_tools(self):
+            return SimpleNamespace(tools=names)
+
+        async def call_tool(self, name, args):
+            requests.append((name, args))
+            return SimpleNamespace(
+                structuredContent={"status": "ok", "data": {"plan_ref": "actual"}}
+            )
+
+    async def choose(client, messages):
+        turn = len(messages) // 2
+        if turn == 2:
+            assert "series_ids 要求 JSON 数组" in messages[-1]["content"]
+        if turn == 3:
+            assert "不能猜测引用" in messages[-1]["content"]
+        return json.dumps(
+            [
+                {"tool": "make", "arguments": {"series_ids": "a"}},
+                {"tool": "read", "arguments": {"plan_ref": "fake"}},
+                {"tool": "make", "arguments": {"series_ids": ["a"]}},
+                {"tool": "read", "arguments": {"plan_ref": "actual"}},
+                {"answer": {"decision": "stop", "values": []}},
+            ][turn - 1]
+        )
+
+    monkeypatch.setattr(series, "choose", choose)
+    record = asyncio.run(series.interact(None, Session(), "test", {"make", "read"}))
+    assert requests == [
+        ("make", {"series_ids": ["a"]}),
+        ("read", {"plan_ref": "actual"}),
+    ]
+    assert [r["dispatched"] for r in record["calls"]] == [False, False, True, True]
+
+
+def test_comparison_sign_warning_only_uses_unblocked_returned_difference():
+    comparison = dict(order="left_minus_right", difference="-4.500", blockers=[])
+    calls = [dict(turn=3, reply={"data": {"comparison": comparison}})]
+    assert series.sign_warnings(calls, ["4.5"]) == [
+        dict(turn=3, left_minus_right="-4.500")
+    ]
+    assert not series.sign_warnings(calls, [-4.5])
+    comparison["blockers"] = ["scope"]
+    assert not series.sign_warnings(calls, [4.5])
+    comparison.update(blockers=[], difference=None)
+    assert not series.sign_warnings(calls, [4.5])
+
+
+def test_review_preserves_distinct_discovery_and_all_gaps():
+    rows = [
+        dict(
+            turn=i,
+            reply=dict(
+                status="ok",
+                gaps=[{"reason": str(i)}],
+                data=dict(
+                    candidates=[{"id": "a"}],
+                    catalog_revision=rev,
+                    next_action={"page": i},
+                ),
+            ),
+        )
+        for i, rev in enumerate(("v1", "v1", "v2"), 1)
+    ]
+    first, second, third = [packet for _, packet in series.review_packets(rows)]
+    assert first == rows[0]["reply"] and third == rows[2]["reply"]
+    assert second["data"] == dict(same_discovery_as_turn=1, next_action={"page": 2})
+    assert second["gaps"] == [{"reason": "2"}]
+    assert "candidates" in rows[1]["reply"]["data"]

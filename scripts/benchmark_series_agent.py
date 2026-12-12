@@ -4,6 +4,7 @@ import argparse
 import asyncio
 from contextlib import AsyncExitStack
 from copy import deepcopy
+from decimal import Decimal, InvalidOperation
 from datetime import datetime, timedelta, timezone
 import json
 import re
@@ -151,6 +152,12 @@ def outcome_unknown(packet):
 async def choose(client, messages, schema="json"):
     reply = await client.post(
         "/api/chat",
+        # A retained review re-encodes all results without an incremental session.
+        timeout=(
+            300
+            if isinstance(schema, dict) and "answer" in schema["properties"]
+            else 120
+        ),
         json={
             "model": MODEL,
             "messages": messages,
@@ -166,6 +173,29 @@ async def choose(client, messages, schema="json"):
     )
     reply.raise_for_status()
     return reply.json()["message"]["content"]
+
+
+def dispatch_error(tools, name, args, trace):
+    if not isinstance(name, str) or name not in tools or not isinstance(args, dict):
+        return "无效的工具名或参数结构"
+    error = next(Draft202012Validator(tools[name]["input"]).iter_errors(args), None)
+    if error:
+        path = ".".join(map(str, error.path)) or "arguments"
+        if error.validator == "type" and error.validator_value == "array":
+            return f"{path} 要求 JSON 数组，单项也必须使用方括号。请修正后重新提交同一工具。"
+        return f"{path} 不符合公开输入契约的 {error.validator} 约束，请核对后重新提交。"
+    if "plan_ref" in args and not any(
+        row["reply"].get("status") in {"ok", "partial"}
+        and (row["reply"].get("data") or {}).get("plan_ref") == args["plan_ref"]
+        for row in trace
+    ):
+        return "plan_ref 必须来自本会话成功返回的计划。请先修正预检，不能猜测引用。"
+    return None
+
+
+def observation(number, packet, dispatched):
+    origin = "MCP 返回" if dispatched else "客户端未发送请求，参数检查"
+    return f"{origin}第 {number} 轮 " + compact(model_packet(packet))
 
 
 async def interact(
@@ -211,8 +241,9 @@ async def interact(
         name = choice.get("tool") if isinstance(choice, dict) else None
         args = choice.get("arguments", {}) if isinstance(choice, dict) else None
         begin = monotonic()
-        if not isinstance(name, str) or name not in tools or not isinstance(args, dict):
-            result = {"status": "error", "error": "无效的工具名或参数结构"}
+        error = dispatch_error(tools, name, args, trace)
+        if error:
+            result = {"status": "error", "error": error}
         else:
             reply = await session.call_tool(name, args)
             if (
@@ -236,13 +267,14 @@ async def interact(
                 tool=name,
                 arguments=args,
                 reply=packet,
+                dispatched=not error,
                 ms=round((monotonic() - begin) * 1000),
             )
         )
         messages.append(
             {
                 "role": "user",
-                "content": f"MCP 返回第 {number} 轮 " + compact(model_packet(packet)),
+                "content": observation(number, packet, not error),
             }
         )
     return dict(
@@ -259,6 +291,53 @@ async def interact(
 REVIEW = """请独立复核刚才的回答，只能使用原问题及已有工具结果，不能再次调用工具。逐项核对每个要求，包含补充问题，所有被问及的数值按原顺序写入 values 且用 JSON 数字，不要加引号。解释不能替代 values。只列明确要求交付的数值，不要把辅助比较值或计算过程加入数组。引用产生最终结果或实际缺口的返回轮次，不得只引用预检。若证据不足，decision 为 stop 且 values 为空，不得填零或猜测。保留正确内容，仍只输出一个 {"answer":{...}}。"""
 
 
+def sign_warnings(calls, values):
+    """Flag possible sign loss without inferring which output slot is the difference."""
+    warnings = []
+    if not isinstance(values, list):
+        return warnings
+    for row in calls:
+        comparison = (row["reply"].get("data") or {}).get("comparison") or {}
+        if comparison.get("blockers") or comparison.get("order") != "left_minus_right":
+            continue
+        try:
+            delta = Decimal(str(comparison.get("difference")))
+        except InvalidOperation:
+            continue
+        if not delta.is_finite() or not delta:
+            continue
+        for value in values:
+            try:
+                if Decimal(str(value)) == delta.copy_negate():
+                    warnings.append(dict(turn=row["turn"], left_minus_right=str(delta)))
+                    break
+            except InvalidOperation:
+                continue
+    return warnings
+
+
+def review_packets(calls):
+    # Only identical discovery data may be referenced by an earlier turn.
+    # Keep the varying next action, status and gaps with each response.
+    seen = {}
+    for row in calls:
+        packet = row["reply"]
+        data = packet.get("data")
+        if isinstance(data, dict) and data.get("candidates"):
+            key = compact({k: v for k, v in data.items() if k != "next_action"})
+            if key in seen:
+                packet = {
+                    **packet,
+                    "data": {
+                        "same_discovery_as_turn": seen[key],
+                        "next_action": data.get("next_action"),
+                    },
+                }
+            else:
+                seen[key] = row["turn"]
+        yield row, packet
+
+
 async def review_answer(client, record):
     """Optional second look, without the oracle, a tool session or further source access."""
     original = record.get("answer")
@@ -269,7 +348,7 @@ async def review_answer(client, record):
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": record["prompt"]},
     ]
-    for row in record["calls"]:
+    for row, packet in review_packets(record["calls"]):
         messages.extend(
             [
                 {
@@ -280,8 +359,9 @@ async def review_answer(client, record):
                 },
                 {
                     "role": "user",
-                    "content": f'MCP 返回第 {row["turn"]} 轮 '
-                    + compact(model_packet(row["reply"])),
+                    "content": observation(
+                        row["turn"], packet, row.get("dispatched", True)
+                    ),
                 },
             ]
         )
@@ -346,6 +426,16 @@ async def review_answer(client, record):
                     + compact(fields),
                 }
             )
+            warnings = sign_warnings(record["calls"], original.get("values"))
+            if warnings:
+                review["sign_checks"] = warnings
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": "初答中有数值与工具返回的有符号差额相反。请核对相减方向，保留负号，不能取绝对值。核对引用轮次与 comparison.difference 数据："
+                        + compact(warnings),
+                    }
+                )
         messages.append({"role": "user", "content": REVIEW})
         review.update(
             request_sha256=fingerprint([messages, schema]),
