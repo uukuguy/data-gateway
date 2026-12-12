@@ -34,6 +34,7 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 
 1. `describe_service` 查看当前限制。
 2. `search_data_catalog` 发现获授权物理表，`describe_data_table` 取得准确字段和索引。
+   没有表名时可传 `required_columns`，指定 1 至 8 个不重复的字段名，每个最多 128 字符，区分大小写。服务在授权范围内先筛选同时包含所有字段的表，再分页。可叠加 `query` 表名片段以减少元数据访问。SQLite 快照使用声明字段，仍须核对 `readable`。达梦按模式分批查列目录。搜索不读业务行，返回条数限制不限制元数据检索量。
 3. `prepare_data_query` 预检，保留 `query_ref`。
 4. `execute_data_query` 传同一个请求及 `expected_query_ref` 执行。
 

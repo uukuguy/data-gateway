@@ -18,15 +18,38 @@ from scripts.check_capstone_sources import (
 
 
 async def discover(
-    client, baseline, expected, source_sha256, service_sha256, driver, query
+    client,
+    baseline,
+    expected,
+    source_sha256,
+    service_sha256,
+    driver,
+    query="",
+    *,
+    required_columns=None,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
     if (
         driver not in ("sqlite", "dameng")
         or not isinstance(query, str)
-        or not query.strip()
+        or (not query.strip() and not required_columns)
+        or (
+            required_columns is not None
+            and (
+                not isinstance(required_columns, list)
+                or not 1 <= len(required_columns) <= 8
+                or any(
+                    not isinstance(n, str)
+                    or not n.strip()
+                    or len(n) > 128
+                    or "\x00" in n
+                    for n in required_columns
+                )
+                or len(set(required_columns)) != len(required_columns)
+            )
+        )
     ):
-        raise ValueError("A driver and a nonempty table search are required")
+        raise ValueError("Supply a driver and a table search or exact column names")
     catalog = await client.prepare()
     reason, target = select_target(
         catalog, expected, baseline, source_sha256, service_sha256
@@ -40,8 +63,11 @@ async def discover(
     fields = {"table"}
     if driver == "sqlite":
         fields.add("expected_source_revision")
+    search_args = dict(query=query, limit=2, refresh=True)
+    if required_columns:
+        search_args["required_columns"] = required_columns
     status, checked = await validate_route(
-        client, catalog, route, ({"query", "limit", "refresh"}, fields)
+        client, catalog, route, (set(search_args), fields)
     )
     if not checked:
         return status, None
@@ -94,7 +120,7 @@ async def discover(
                 return "source_revision_invalid", None
         return "ok", data
 
-    status, page = await read(search, query=query, limit=2, refresh=True)
+    status, page = await read(search, **search_args)
     if page is None:
         return status, None
     tables = page["tables"]
@@ -109,7 +135,11 @@ async def discover(
         return "table_not_unique", None
     table = tables[0]
     ref = table.get("table_ref")
-    if not isinstance(ref, str) or query.casefold() not in ref.casefold():
+    if (
+        not isinstance(ref, str)
+        or not ref.strip()
+        or query.casefold() not in ref.casefold()
+    ):
         return "table_mismatch", None
     if table.get("readable") is not True:
         return "table_unreadable", None
@@ -129,6 +159,8 @@ async def discover(
         or not set(keys).issubset(names)
     ):
         return "invalid_schema", None
+    if required_columns and not set(required_columns).issubset(names):
+        return "required_columns_missing", None
     if reason := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
         return reason, None
     return "ok", schema
@@ -161,7 +193,12 @@ if __name__ == "__main__":
     parser.add_argument("--expect-driver", choices=("sqlite", "dameng"), required=True)
     parser.add_argument("--source-sha256", required=True)
     parser.add_argument("--service-sha256", required=True)
-    parser.add_argument("--query", required=True)
+    parser.add_argument("--query", default="")
+    parser.add_argument(
+        "--column",
+        action="append",
+        help="Require an exact column name, repeat up to 8 times",
+    )
     args = parser.parse_args()
     try:
         result = receipt(
@@ -174,6 +211,7 @@ if __name__ == "__main__":
                     args.service_sha256,
                     args.expect_driver,
                     args.query,
+                    required_columns=args.column,
                 )
             )
         )

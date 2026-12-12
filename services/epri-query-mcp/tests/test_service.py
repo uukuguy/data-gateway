@@ -18,6 +18,18 @@ class QueryTests(unittest.TestCase):
         from epri_query.service import QueryService
         self.service=QueryService({'driver':'sqlite','data_path':str(self.path),'source_id':'synthetic','schemas':['main'],'allowed_tables':['main.stations','main.readings']})
 
+    def test_column_search_filters_before_paging_and_respects_grants(self):
+        search = self.service.search_data_catalog
+        page = search(required_columns=['ID'], limit=1)['data']
+        self.assertEqual((page['total'], page['next_offset']), (2, 1))
+        result = search(required_columns=['ID', 'NAME'], limit=1)['data']
+        self.assertEqual([r['table_ref'] for r in result['tables']], ['main.stations'])
+        self.assertEqual(result['total'], 1)
+        self.assertIsNone(result['next_offset'])
+        for name in ['password', 'name', "x' OR 1=1 --"]:
+            self.assertEqual(search(required_columns=[name])['data']['total'], 0)
+        self.assertEqual(search(query='stations', required_columns=['VALUE'])['data']['total'], 0)
+
     def test_environment_guard_runs_before_any_database_access(self):
         from unittest.mock import patch
         driver = self.service.backend.driver

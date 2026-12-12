@@ -26,6 +26,8 @@ from test_capstone_pair import fixture
         ("missing_key", "invalid_schema", 3),
         ("collision", "invalid_schema", 3),
         ("unsafe", "unsafe_tool", 0),
+        ("old_search", "unsupported_contract", 0),
+        ("field_disappeared", "required_columns_missing", 3),
         ("missing_refresh", "unsupported_contract", 0),
     ],
 )
@@ -57,6 +59,9 @@ def test_metadata_only(case, reason, calls):
             annotations=deepcopy(catalog["tools"][key]["annotations"]),
             inputSchema=dict(type="object", properties=dict.fromkeys(fields, {})),
         )
+    columns = ["gone"] if case in ("old_search", "field_disappeared") else None
+    if case == "field_disappeared":
+        contracts[keys[1]]["inputSchema"]["properties"]["required_columns"] = {}
     if case == "unsafe":
         contracts[keys[2]]["annotations"]["readOnlyHint"] = False
     if case == "missing_refresh":
@@ -84,7 +89,10 @@ def test_metadata_only(case, reason, calls):
                 ),
             )
         elif key == keys[1]:
-            assert args == dict(guards, query="demo", refresh=True, limit=2)
+            search = dict(guards, query="demo", refresh=True, limit=2)
+            if columns:
+                search["required_columns"] = columns
+            assert args == search
             if case == "driver":
                 origin["driver"] = "sqlite"
             data = dict(
@@ -133,6 +141,7 @@ def test_metadata_only(case, reason, calls):
                 fingerprint(service),
                 driver,
                 "demo",
+                required_columns=columns,
             )
         )
     )
@@ -164,7 +173,7 @@ def test_schema_refresh_over_capstone_http():
             if r["service_sha256"] == fingerprint("fixture-query")
         ]
 
-        async def probe(term):
+        async def probe(term="", columns=None):
             return receipt(
                 *await discover(
                     client,
@@ -174,17 +183,21 @@ def test_schema_refresh_over_capstone_http():
                     row["service_sha256"],
                     "sqlite",
                     term,
+                    required_columns=columns,
                 )
             )
 
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY)")
         assert (await probe("absent"))["stop_reason"] == "table_not_found"
+        assert (await probe(columns=["ID", "extra"]))[
+            "stop_reason"
+        ] == "table_not_found"
         old = await probe("PWRG")
         assert old["columns"] == 1
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("ALTER TABLE SG_CON_PWRGRID_B ADD COLUMN extra TEXT")
-        new = await probe("PWRG")
+        new = await probe(columns=["ID", "extra"])
         assert new["columns"] == 2 and new["schema_sha256"] != old["schema_sha256"]
 
     asyncio.run(run(evidence_check=verify, with_catalog=True))
