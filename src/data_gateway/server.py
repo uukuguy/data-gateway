@@ -134,7 +134,13 @@ class RegisteredToolManager:
         if name in bound_runtime.published and is_composed(bound_runtime.tools[name]):
             return await dispatch_composed(self, bound_runtime, name, arguments)
         try:
-            return await bound_runtime.call(name, arguments)
+            response = await bound_runtime.call(name, arguments)
+            tool = bound_runtime.tools[name]
+            if tool.definition.execution.kind == "mcp":
+                from .mcp_adaptation import published_recovery
+                current = bound_runtime if self.runtime is bound_runtime else None
+                return published_recovery(response, current, tool, arguments)
+            return response
         except DispatchRejected as exc:
             # A composite operation may have already executed other children.
             if bound_runtime.tools[name].definition.execution.kind != 'mcp':

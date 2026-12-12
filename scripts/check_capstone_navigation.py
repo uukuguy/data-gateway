@@ -173,6 +173,33 @@ async def verify_reference(url, token, provider, source_digest, change_source):
         assert len(result.structuredContent["data"]["tables"]) == 1
         assert packet["data"]["require_query_ref"] is True
         table = result.structuredContent["data"]["tables"][0]["table_ref"]
+        guards = dict(
+            expected_source_revision=result.structuredContent["data"][
+                "source_revision"
+            ],
+            **packet["data"]["read_constraints"],
+        )
+        invalid = await client.call(
+            path[3], dict(request=dict(table=table, columns=["t.REMOVED"]), **guards)
+        )
+        assert not invalid.isError and invalid.structuredContent["status"] == "error"
+        scope = invalid.structuredContent["error"]["scope"]
+        assert scope["executed"] is False and scope["path"] == "/request/columns/0"
+        assert scope["next_action"]["arguments"] == {"table": table}
+        hint = (invalid.meta or {}).get("data-gateway/recovery-tool")
+        assert hint == {
+            "operation_role": "table-description/1",
+            "name": path[2]["name"],
+        }, hint
+        assert scope["next_action"]["tool"] != hint["name"]
+        recovered = await client.call(path[2], dict(table=table, **guards))
+        assert not recovered.isError and recovered.structuredContent["status"] == "ok"
+        schema = recovered.structuredContent["data"]
+        assert (
+            schema["table_ref"] == table
+            and schema["source_revision"] == guards["expected_source_revision"]
+        )
+        assert len(schema["primary_key"]) == 1
         change_source()
         stale = await client.call(
             path[2],
@@ -205,9 +232,10 @@ async def verify_reference(url, token, provider, source_digest, change_source):
         assert rejected["error"]["reason"] == "query_ref_required"
         assert rejected["error"]["scope"]["executed"] is False
         assert rejected["error"]["scope"]["source_accessed"] is False
-        assert methods.count("tools/call") == 4 and "tools/list" not in methods
+        assert methods.count("tools/call") == 6 and "tools/list" not in methods
         assert methods.count("resources/read") == 8
         return dict(
+            renamed_table_recovery=True,
             stale_revision_stopped=True,
             missing_query_ref_stopped=True,
             exact_contracts=len(client.cache),
