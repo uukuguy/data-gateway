@@ -52,6 +52,8 @@
               {
                 "valid_minutes": 1440,
                 "null_minutes": 0,
+                "unobserved_minutes": 0,
+                "contributing_hours": 24,
                 "paired_minutes": 1440,
                 "excluded_valid_minutes": 0,
                 "sql_daily_and_paired_means_verified": true,
@@ -62,6 +64,8 @@
               {
                 "valid_minutes": 1440,
                 "null_minutes": 0,
+                "unobserved_minutes": 0,
+                "contributing_hours": 24,
                 "paired_minutes": 1440,
                 "excluded_valid_minutes": 0,
                 "sql_daily_and_paired_means_verified": true,
@@ -70,10 +74,40 @@
                 "paired_mean_differs": false
               }
             ],
+            "null_hour": [
+              {
+                "valid_minutes": 1440,
+                "null_minutes": 0,
+                "unobserved_minutes": 0,
+                "contributing_hours": 24,
+                "paired_minutes": 1380,
+                "excluded_valid_minutes": 60,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": true,
+                "aligned_common_minutes": 1380
+              },
+              {
+                "valid_minutes": 1380,
+                "null_minutes": 60,
+                "unobserved_minutes": 0,
+                "contributing_hours": 23,
+                "paired_minutes": 1380,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": false,
+                "aligned_common_minutes": 1380
+              }
+            ],
             "partial": [
               {
                 "valid_minutes": 1380,
                 "null_minutes": 60,
+                "unobserved_minutes": 0,
+                "contributing_hours": 24,
                 "paired_minutes": 1380,
                 "excluded_valid_minutes": 0,
                 "sql_daily_and_paired_means_verified": true,
@@ -84,6 +118,8 @@
               {
                 "valid_minutes": 1440,
                 "null_minutes": 0,
+                "unobserved_minutes": 0,
+                "contributing_hours": 24,
                 "paired_minutes": 1380,
                 "excluded_valid_minutes": 60,
                 "sql_daily_and_paired_means_verified": true,
@@ -91,7 +127,40 @@
                 "equal_hourly_differs": false,
                 "paired_mean_differs": false
               }
-            ]
+            ],
+            "missing_hours": [
+              {
+                "valid_minutes": 1380,
+                "null_minutes": 0,
+                "unobserved_minutes": 60,
+                "contributing_hours": 23,
+                "paired_minutes": 1380,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": false,
+                "aligned_common_minutes": 1380
+              },
+              {
+                "valid_minutes": 1380,
+                "null_minutes": 0,
+                "unobserved_minutes": 60,
+                "contributing_hours": 23,
+                "paired_minutes": 1380,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": false,
+                "aligned_common_minutes": 1380
+              }
+            ],
+            "empty_day": {
+              "sources_checked": 2,
+              "unobserved_minutes_per_source": 1440,
+              "mean_available": false
+            }
           },
           "source_pairs": {
             "calendar_minutes": 527040,
@@ -184,6 +253,8 @@
               {
                 "valid_minutes": 1440,
                 "null_minutes": 0,
+                "unobserved_minutes": 0,
+                "contributing_hours": 24,
                 "paired_minutes": 1440,
                 "excluded_valid_minutes": 0,
                 "sql_daily_and_paired_means_verified": true,
@@ -194,6 +265,8 @@
               {
                 "valid_minutes": 1440,
                 "null_minutes": 0,
+                "unobserved_minutes": 0,
+                "contributing_hours": 24,
                 "paired_minutes": 1440,
                 "excluded_valid_minutes": 0,
                 "sql_daily_and_paired_means_verified": true,
@@ -202,10 +275,40 @@
                 "paired_mean_differs": false
               }
             ],
+            "missing_hours": [
+              {
+                "valid_minutes": 60,
+                "null_minutes": 0,
+                "unobserved_minutes": 1380,
+                "contributing_hours": 1,
+                "paired_minutes": 60,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": false,
+                "aligned_common_minutes": 60
+              },
+              {
+                "valid_minutes": 60,
+                "null_minutes": 0,
+                "unobserved_minutes": 1380,
+                "contributing_hours": 1,
+                "paired_minutes": 60,
+                "excluded_valid_minutes": 0,
+                "sql_daily_and_paired_means_verified": true,
+                "weighted_hourly_matches_daily": true,
+                "equal_hourly_differs": false,
+                "paired_mean_differs": false,
+                "aligned_common_minutes": 60
+              }
+            ],
             "partial": [
               {
                 "valid_minutes": 1383,
                 "null_minutes": 57,
+                "unobserved_minutes": 0,
+                "contributing_hours": 24,
                 "paired_minutes": 1383,
                 "excluded_valid_minutes": 0,
                 "sql_daily_and_paired_means_verified": true,
@@ -216,6 +319,8 @@
               {
                 "valid_minutes": 1440,
                 "null_minutes": 0,
+                "unobserved_minutes": 0,
+                "contributing_hours": 24,
                 "paired_minutes": 1383,
                 "excluded_valid_minutes": 57,
                 "sql_daily_and_paired_means_verified": true,
@@ -223,7 +328,12 @@
                 "equal_hourly_differs": false,
                 "paired_mean_differs": true
               }
-            ]
+            ],
+            "empty_day": {
+              "sources_checked": 2,
+              "unobserved_minutes_per_source": 1440,
+              "mean_available": false
+            }
           },
           "source_pairs": {
             "calendar_minutes": 525600,
@@ -369,10 +479,10 @@
     "database_and_object_series_quality_verified": true,
     "generator_coverage_verified": false
   },
-  "discovery_revision_checks": 27,
+  "discovery_revision_checks": 29,
   "definition_pagination_verified": true,
-  "series_revision_checks": 238,
+  "series_revision_checks": 312,
   "coverage_revision_checks": 32,
-  "plant_gateway_calls": 301,
+  "plant_gateway_calls": 377,
   "inventory_calls": 14
 }

@@ -775,6 +775,9 @@ async def verify_years(call, gateway, ref, empty_ref, db, tables, site):
                 ),
             )
         )
+        assert ("null_hour" in years[-1]["daily_means"]) == any(
+            p["empty"] for p in profiles.values()
+        )
         selected = min(timeline)
         filtered = await gateway(
             tool,

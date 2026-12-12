@@ -1,12 +1,22 @@
 """Synthetic controls for source-specific and paired daily MW means."""
 
+import asyncio
 from contextlib import closing
 from datetime import datetime
 import sqlite3
 
 import pytest
 
-from scripts.capstone_plant_daily import HOUR, ZONE, reconcile, select_days, sql_means
+from scripts.capstone_bucket_evidence import ABSENT
+from scripts.capstone_plant_daily import (
+    HOUR,
+    ZONE,
+    reason,
+    reconcile,
+    select_days,
+    sql_means,
+    verify_empty_day,
+)
 from scripts.capstone_year_boundary import MINUTE_FIELDS
 
 KEYS = ("a", "b")
@@ -118,3 +128,104 @@ def test_excluding_minutes_can_leave_mean_unchanged():
     )
     assert result["excluded_valid_minutes"] == 30
     assert not result["paired_mean_differs"]
+
+
+def test_missing_hour_does_not_shift_remaining_points_or_become_null():
+    records = list(rows(1)) + list(rows(2, 5)) + list(rows(4, 60)) + list(rows(5))[2:]
+    selected = select_days(records, KEYS)
+    start, samples = selected["missing_hours"]
+    assert start.day == 5
+    assert samples["a"][:60] == [ABSENT] * 60
+    assert samples["a"][60:] == [12] * 1380
+    assert selected["null_hour"][1]["a"][:60] == [None] * 60
+    assert selected["empty_day"][0].day == 3
+    assert all(
+        values == [ABSENT] * 1440 for values in selected["empty_day"][1].values()
+    )
+
+
+def test_trailing_day_is_selected_only_inside_annual_partition():
+    records = list(rows(1)) + list(rows(2, 5))
+    assert select_days(records, KEYS)["empty_day"][0].day == 3
+    last = [(stamp.replace("01-02", "12-31"), *row) for stamp, *row in rows(2, 5)]
+    before = [(stamp.replace("01-01", "12-30"), *row) for stamp, *row in rows(1)]
+    assert "empty_day" not in select_days(before + last, KEYS)
+
+
+@pytest.mark.parametrize(
+    "marker, gap", [(ABSENT, "no_records"), (None, "no_valid_samples")]
+)
+def test_empty_hour_has_no_mean_or_weight(marker, gap):
+    points = [marker] * 60 + [12] * 1380
+    hours = [dict(count=0, mean=None)] + [dict(count=60, mean=12)] * 23
+    day = dict(count=1380, mean=12)
+    sql = (1380, 12, 1380, 12)
+    assert reason(points[:60]) == gap and reason(points) == "insufficient_coverage"
+    result = reconcile(points, [0] * 1440, hours, day, sql)
+    assert result["contributing_hours"] == 23
+    assert result["unobserved_minutes"] == (60 if marker is ABSENT else 0)
+    assert result["null_minutes"] == (60 if marker is None else 0)
+    assert result["paired_minutes"] == 1380 and not result["equal_hourly_differs"]
+    hours[0]["mean"] = 0
+    with pytest.raises(AssertionError):
+        reconcile(points, points, hours, day, sql)
+
+
+@pytest.mark.parametrize(
+    "fault", [None, "zero_mean", "null_as_absent", "not_scanned", "missing_partition"]
+)
+def test_empty_day_requires_complete_scan_and_no_value(fault):
+    calls = []
+
+    async def gateway(tool, **args):
+        if tool == "discover_metric_sources":
+            return dict(
+                scan_complete=fault != "not_scanned",
+                sources=[],
+                missing_tables=["missing"] if fault == "missing_partition" else [],
+            )
+        assert tool == "query_object_series" and args["unavailable"] == "no_records"
+        daily = "statistics" in args
+        calls.append((args["source_id"], daily))
+        result = dict(
+            status="unavailable",
+            data={"mean": 0} if daily and fault == "zero_mean" else None,
+            calculation=dict(
+                expected_points=1440,
+                unobserved_points=1440,
+                valid_points=0,
+                invalid_points=int(fault == "null_as_absent"),
+                received_points=0,
+            ),
+        )
+        return dict(data=[dict(result=result)]) if daily else result
+
+    run = verify_empty_day(gateway, REF, KEYS, datetime(2024, 1, 1, tzinfo=ZONE))
+    if fault:
+        with pytest.raises(AssertionError):
+            asyncio.run(run)
+    else:
+        assert not asyncio.run(run)["mean_available"]
+        assert calls == [(k, daily) for k in KEYS for daily in (False, True)]
+
+
+def test_sql_one_hour_of_zeros_differs_from_a_wholly_absent_day():
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.execute(
+            f"CREATE TABLE t_abc(ID,MEAS_TYPE,CREATE_TIME,DATASOURCE_ID,{','.join(MINUTE_FIELDS)})"
+        )
+        db.executemany(
+            f"INSERT INTO t_abc VALUES ({','.join('?' * 64)})",
+            [("plant", "power", *row) for row in list(rows(1))[:2]],
+        )
+        first = datetime(2024, 1, 1, tzinfo=ZONE)
+        assert (
+            sql_means(db, "t_abc", REF, KEYS, first, expected_positions=60)
+            == ((60, 0, 60, 0),) * 2
+        )
+        with pytest.raises(AssertionError):
+            sql_means(db, "t_abc", REF, KEYS, first, expected_positions=0)
+        assert (
+            sql_means(db, "t_abc", REF, KEYS, first + 24 * HOUR, expected_positions=0)
+            == ((0, None, 0, None),) * 2
+        )
