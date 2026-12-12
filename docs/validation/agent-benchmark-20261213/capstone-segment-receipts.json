@@ -1,0 +1,22 @@
+{
+  "scope": "synthetic_local_sqlite",
+  "model_called": false,
+  "dispatched": 3,
+  "registered_calls": 3,
+  "verified_log_records": 108,
+  "window_statuses": [
+    "partial",
+    "ok",
+    "partial"
+  ],
+  "client_journal_reopened": true,
+  "client_response_losses": 2,
+  "partial_receipt_recovered_immediately": true,
+  "unknown_until_reconnected": true,
+  "duplicate_reused_receipt": true,
+  "changed_window_rejected": true,
+  "distinct_recheck_verified": true,
+  "cross_request_log_cursor_rejected": true,
+  "peer_receipts_hidden": true,
+  "business_body_recovered": false
+}
