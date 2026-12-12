@@ -150,7 +150,7 @@ def bind_readers(*, gateway, get_runtime, page_store, slice_source_revision, dyn
 
 
 def source_revision_reader(gateway, get_runtime):
-    def slice_source_revision(tool):
+    def slice_source_revision(tool, *, include_legacy=False):
         from .progressive_discovery import fingerprint
 
         registered = visible_runtime(get_runtime()).tools.get(tool)
@@ -169,12 +169,21 @@ def source_revision_reader(gateway, get_runtime):
                 raise ValueError("当前数据库绑定不可用")
         if binding:
             bind_source("database", binding["generation"])
-        return fingerprint({"tool": tool,
-            "schema": registered.definition.input_schema, "contract": registered.contract,
-            "provider": registered.provider_metadata, "binding": binding.get("generation"),
-            "connections": {key: value for key, value in gateway.catalog.settings.tool_connections.items()
-                            if key in {(registered.provider_metadata or {}).get("provider_id"),
-                                       registered.definition.execution.target.partition("/")[0],
-                                       registered.definition.toolset_id, registered.provider}}})
+        connections = gateway.catalog.settings.tool_connections
+        keys = {(registered.provider_metadata or {}).get("provider_id"),
+                registered.definition.execution.target.partition("/")[0],
+                registered.definition.toolset_id, registered.provider}
+        identity = {"tool": tool, "schema": registered.definition.input_schema,
+                    "contract": registered.contract, "provider": registered.provider_metadata,
+                    "binding": binding.get("generation")}
+        relevant = {key: value for key, value in connections.items() if key in keys}
+        revision = fingerprint({**identity, "connections": relevant})
+        if not include_legacy:
+            return revision
+        # Prior releases included every connection. Accept that exact digest only
+        # when the current binding, contract and all original connections match.
+        if len(relevant) == len(connections):
+            return (revision,)
+        return revision, fingerprint({**identity, "connections": connections})
 
     return slice_source_revision

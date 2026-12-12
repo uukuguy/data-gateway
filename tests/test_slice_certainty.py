@@ -102,3 +102,32 @@ def test_provincial_reader_never_pins_first_page(monkeypatch, page):
     for response in (preferred, paged):
         assert response.structuredContent["status"] == "partial"
         assert response.structuredContent["gaps"][0]["reason"] == "source_candidates_incomplete"
+
+
+def test_legacy_view_requires_full_original_digest_and_binding():
+    from types import SimpleNamespace
+    from data_gateway.progressive_discovery import fingerprint
+    from data_gateway.slice_bindings import source_revision_reader
+
+    tool = "query_source_records"
+    connections = {"unrelated": {"url": "fixture"}}
+    settings = SimpleNamespace(tool_connections=connections)
+    binding = {"generation": 16, "available": True}
+    store = SimpleNamespace(capture=lambda: binding)
+    gateway = SimpleNamespace(catalog=SimpleNamespace(settings=settings),
+                              data_sources=SimpleNamespace(binding_store=store))
+    definition = SimpleNamespace(input_schema={}, toolset_id="records",
+                                 execution=SimpleNamespace(target="local/read"))
+    registered = SimpleNamespace(definition=definition, contract={}, provider="grid",
+                                 provider_metadata={"provider_id": "grid"})
+    runtime = SimpleNamespace(tools={tool: registered})
+    revision = source_revision_reader(gateway, lambda: runtime)
+    old = fingerprint({"tool": tool, "schema": {}, "contract": {}, "binding": 16,
+                       "provider": registered.provider_metadata, "connections": connections})
+    new = revision(tool)
+    assert old != new and old in revision(tool, include_legacy=True)
+    connections["unrelated"]["url"] = "changed"
+    assert revision(tool) == new and old not in revision(tool, include_legacy=True)
+    connections["unrelated"]["url"] = "fixture"
+    binding["generation"] += 1
+    assert not {old, new}.intersection(revision(tool, include_legacy=True))

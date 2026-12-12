@@ -54,7 +54,7 @@ def register_catalog(mcp, *, annotations, get_runtime, platform_response, slice_
                  id(visible), frozenset(visible.published))
         if stamp == summary_cache.get("stamp"):
             try:
-                if all(slice_source_revision(tool) == old for tool, old in summary_cache["sources"].items()):
+                if all(slice_source_revision(tool, include_legacy=True) == old for tool, old in summary_cache["sources"].items()):
                     return summary_cache["summary"]
             except ValueError:
                 pass
@@ -76,11 +76,11 @@ def register_catalog(mcp, *, annotations, get_runtime, platform_response, slice_
                 continue
             try:
                 if tool not in revisions:
-                    revisions[tool] = slice_source_revision(tool)
-                if revisions[tool] != definition.get("source_revision"):
+                    revisions[tool] = slice_source_revision(tool, include_legacy=True)
+                if definition.get("source_revision") not in revisions[tool]:
                     continue
             except ValueError:
-                revisions[tool] = None
+                revisions[tool] = ()
                 continue
             total += 1
             published_views.append((ref, definition))
@@ -140,10 +140,10 @@ def register_catalog(mcp, *, annotations, get_runtime, platform_response, slice_
             if summary["verification_status"] == "sample_verified":
                 if tool not in revisions:
                     try:
-                        revisions[tool] = slice_source_revision(tool)
+                        revisions[tool] = slice_source_revision(tool, include_legacy=True)
                     except ValueError:
-                        revisions[tool] = None
-                if revisions[tool] != definition.get("source_revision"):
+                        revisions[tool] = ()
+                if definition.get("source_revision") not in revisions[tool]:
                     summary["verification_status"] = "revalidation_required"
             if not include_unverified and summary["verification_status"] != "sample_verified":
                 continue
@@ -199,10 +199,10 @@ def register_catalog(mcp, *, annotations, get_runtime, platform_response, slice_
         summary["first_validation"] = slice_views.load(slice_view_id, first=True).get("validation")
         if definition.get("source_revision"):
             try:
-                current = slice_source_revision(definition["tool"])
+                current = slice_source_revision(definition["tool"], include_legacy=True)
             except ValueError:
-                current = None
-            if current != definition.get("source_revision"):
+                current = ()
+            if definition.get("source_revision") not in current:
                 summary["verification_status"] = "revalidation_required"
         summary["companion_tools"] = ["describe_slice_view"]
         if summary["verification_status"] == "sample_verified":

@@ -171,11 +171,11 @@ def register_reader(mcp, *, annotations, get_runtime, platform_response, slice_v
             try:
                 if any(v is not None for v in (filters, start_time, end_time, page_size, page_ref, page_minutes)):
                     raise ValueError("注册的语义切片只接受 parameters")
-                if definition["source_revision"] != slice_source_revision(definition["tool"]):
+                if definition["source_revision"] not in slice_source_revision(definition["tool"], include_legacy=True):
                     return as_result(result("unavailable", {"code": "revalidation_required", "changed_fields": ["source_revision"]},
                         gaps=[gap("revalidation_required", "来源绑定已变化")]))
                 _, data = await semantic_query(definition["arguments"]["table"], parameters, definition["provenance_binding"], tool=definition["tool"])
-                if definition["source_revision"] != slice_source_revision(definition["tool"]):
+                if definition["source_revision"] not in slice_source_revision(definition["tool"], include_legacy=True):
                     return as_result(result("unavailable", gaps=[gap("source_binding_changed", "试读期间来源已切换")]))
                 if data["status"] == "revalidation_required":
                     slice_views.invalidate(slice_view_id, definition, invalid_views)
@@ -193,7 +193,7 @@ def register_reader(mcp, *, annotations, get_runtime, platform_response, slice_v
             return as_result(result("error", gaps=[gap("invalid_slice_page", "此视图使用原生取数或任务续接")]))
         if definition.get("source_revision"):
             try:
-                if definition["source_revision"] != slice_source_revision(definition["tool"]):
+                if definition["source_revision"] not in slice_source_revision(definition["tool"], include_legacy=True):
                     raise ValueError("视图来源已变化，请从详情重新验证")
             except ValueError as exc:
                 return as_result(result("unavailable", gaps=[gap("slice_revalidation_required", str(exc))]))
