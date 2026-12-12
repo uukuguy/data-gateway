@@ -8,6 +8,7 @@ from scripts.capstone_alignment_evidence import compare_sources
 from scripts.capstone_bucket_evidence import ABSENT, MINUTE, check_buckets
 from scripts.capstone_year_boundary import MINUTE_FIELDS
 from scripts.capstone_plant_columns import verify_columns
+from scripts.capstone_plant_gap_alignment import verify_gap_alignment
 from scripts.capstone_plant_extrema import native_minutes, verify_extrema
 from scripts.capstone_plant_thresholds import (
     WITH_THRESHOLD,
@@ -222,6 +223,10 @@ async def verify_multiday(
                     )
                 result["minimum_lookback"] = await verify_lookback(
                     gateway, ref, start, streams, previous, key, data["unit"]
+                )
+                lookback = result["minimum_lookback"]
+                lookback["gap_alignment"] = await verify_gap_alignment(
+                    gateway, ref, start, streams, key, lookback["in_window_minutes"]
                 )
             summaries.append(result)
         for summary, column in zip(summaries, columns, strict=True):

@@ -2,7 +2,7 @@
 
 import pytest
 
-from scripts.capstone_alignment_gaps import merge_indices
+from scripts.capstone_alignment_evidence import merge_indices
 
 
 def segment(size, indices, status="ok", reason=None):

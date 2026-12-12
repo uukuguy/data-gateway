@@ -518,6 +518,42 @@
                         "opposite_sign": 0,
                         "different_same_sign": 0
                       }
+                    },
+                    "gap_alignment": {
+                      "window_minutes": 2100,
+                      "common_ranges": [
+                        [
+                          0,
+                          60
+                        ],
+                        [
+                          2040,
+                          2100
+                        ]
+                      ],
+                      "common_minutes": 120,
+                      "sources": [
+                        {
+                          "valid": 120,
+                          "missing": 1980,
+                          "invalid": 0
+                        },
+                        {
+                          "valid": 120,
+                          "missing": 1980,
+                          "invalid": 0
+                        }
+                      ],
+                      "fixed": {
+                        "slices": 9,
+                        "empty_common": 7,
+                        "partial": 9
+                      },
+                      "gap_edges": {
+                        "slices": 11,
+                        "empty_common": 9,
+                        "partial": 9
+                      }
                     }
                   },
                   "native_columns": {
@@ -1188,8 +1224,8 @@
   },
   "discovery_revision_checks": 29,
   "definition_pagination_verified": true,
-  "series_revision_checks": 452,
+  "series_revision_checks": 472,
   "coverage_revision_checks": 48,
-  "plant_gateway_calls": 533,
+  "plant_gateway_calls": 553,
   "inventory_calls": 14
 }

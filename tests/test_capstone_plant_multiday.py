@@ -270,6 +270,18 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch, lo
             assert result["interruption"] == dict(
                 missing_row_missing_row=2820, equal_valid_minutes=0
             )
+            alignment = result["gap_alignment"]
+            assert alignment["window_minutes"] == 2940
+            assert alignment["common_ranges"] == [[0, 60], [2880, 2940]]
+            assert alignment["common_minutes"] == 120
+            assert alignment["sources"] == [
+                dict(valid=120, missing=2820, invalid=0),
+                dict(valid=120, missing=2820, invalid=0),
+            ]
+            assert alignment["fixed"] == dict(slices=13, empty_common=11, partial=12)
+            assert alignment["gap_edges"] == dict(
+                slices=14, empty_common=12, partial=12
+            )
             comparison = result["pair_comparison"]
             before, after = comparison["before"], comparison["after"]
             assert before["minutes"] == before["aligned_common_minutes"] == 105

@@ -105,3 +105,40 @@ async def align(gateway, bounds, refs, samples, reasons):
     start = datetime.fromisoformat(bounds["start_time"])
     size = (datetime.fromisoformat(bounds["end_time"]) - start) // timedelta(minutes=1)
     return check_bins(data, queries, samples, reasons, size=size, start=start)
+
+
+def merge_indices(packets):
+    """Only accept the documented sample gaps in this two-source experiment."""
+    if not packets:
+        raise ValueError("Alignment body required")
+    allowed = {
+        "ok": [set()],
+        "partial": [{"insufficient_coverage"}],
+        "unavailable": [{"no_records"}, {"no_valid_samples"}],
+    }
+    merged = []
+    offset = 0
+    for packet in packets:
+        data = packet.get("data")
+        if packet.get("status") not in ("ok", "partial") or not data:
+            raise ValueError("Alignment body required")
+        coverage = data["common_coverage"]
+        size = coverage["total_bins"]
+        if type(size) is not int or size <= 0 or len(data["series"]) != 2:
+            raise ValueError("Missing bins or sources")
+        common = set(range(size))
+        for item in data["series"]:
+            reasons = {gap["reason"] for gap in item["gaps"]}
+            if reasons not in allowed.get(item["source_status"], []):
+                raise ValueError("Source evidence unavailable")
+            if len(item["bins"]) != size:
+                raise ValueError("Incomplete bin list")
+            complete = {i for i, b in enumerate(item["bins"]) if b["complete"]}
+            if item["source_status"] == "unavailable" and complete:
+                raise ValueError("Unavailable source marked complete")
+            common.intersection_update(complete)
+        if sorted(common) != coverage["complete_bin_indices"]:
+            raise ValueError("Common positions disagree")
+        merged.extend(offset + i for i in sorted(common))
+        offset += size
+    return merged
