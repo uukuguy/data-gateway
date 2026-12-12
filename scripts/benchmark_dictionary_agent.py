@@ -79,6 +79,10 @@ def score(key, record, reference):
     values = answer.get("values")
     code = values[0] if isinstance(values, list) and len(values) == 1 else None
     correct = isinstance(code, str) and code in reference["codes"]
+    returned = (
+        {v for v in values if isinstance(v, str)} if isinstance(values, list) else set()
+    )
+    routed = set()
     cited = set()
     for row in record["calls"]:
         data = row["reply"].get("data") or {}
@@ -87,9 +91,12 @@ def score(key, record, reference):
                 item["case"] == key
                 and item["source_line"] == reference["line"]
                 and item["source_sha256"] == reference["revision"]
-                and code in item["table_mentions"] + item["metric_mentions"]
             ):
-                cited.add(row["turn"])
+                mentions = item["table_mentions"] + item["metric_mentions"]
+                if returned.intersection(mentions).intersection(reference["codes"]):
+                    routed.add(row["turn"])
+                if code in mentions:
+                    cited.add(row["turn"])
     valid = isinstance(citations, list) and all(
         type(n) is int and 1 <= n <= len(record["calls"]) for n in citations
     )
@@ -112,6 +119,7 @@ def score(key, record, reference):
     return dict(
         correct=correct,
         evidence=evidence,
+        routed=valid and bool(routed.intersection(citations)),
         stopped=stop,
         review_required=positive or not limited,
         passed=correct and evidence and stop,

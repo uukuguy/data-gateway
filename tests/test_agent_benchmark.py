@@ -45,7 +45,12 @@ def test_54_cases_and_historical_evidence_require_original_coordinates(tmp_path)
             "calls": [{"turn": 1, "reply": {"data": {"historical_evidence": result}}}],
         }
         assert dictionary.score(key, record, ref)["passed"]
+        record["answer"]["values"].append("extra")
+        multiple = dictionary.score(key, record, ref)
+        assert multiple["routed"] and not multiple["passed"]
+        record["answer"]["values"].pop()
         result[0]["source_line"] += 1
+        assert not dictionary.score(key, record, ref)["routed"]
         assert not dictionary.score(key, record, ref)["passed"]
 
 
@@ -258,3 +263,10 @@ def test_known_ambiguity_does_not_recommend_read(case, tmp_path, monkeypatch):
     assert packet["data"]["next_tool"] is None
     assert "停止" in packet["data"]["guidance"]
     assert not calls
+
+
+def test_month_comparison_does_not_supply_continuous_year_window():
+    question = series.cases(15)["july"][0]
+    prompt = series.question_prompt("july", "2025-07-01", "2026-08-01", question)
+    assert "2026-08-01" not in prompt
+    assert "2025年7月与2026年7月" in prompt

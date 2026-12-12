@@ -96,6 +96,7 @@ def summarize(root, *, seed=None):
         failed=[r["case"] for r in rows if not r["passed"]],
     )
     if historical:
+        summary["cited_any_valid_source"] = ratio("routed", rows)
         log = root / "calls.jsonl"
         if log.is_file():
             stages = Counter(
