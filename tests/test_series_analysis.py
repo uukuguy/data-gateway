@@ -160,3 +160,24 @@ def test_peak_comparison_marks_first_tie_and_rejects_incomplete_day():
     assert packet["comparison"]["field"] == "max"
     inputs[0][0]["rows"].pop()
     assert peak()["comparison"]["difference"] is None
+
+
+@pytest.mark.parametrize(("unit", "power"), [("MW", 1), ("kW", 1000), ("GW", "0.001")])
+def test_energy_converts_after_summing_intervals(unit, power):
+    rows = [
+        [f"2026-07-01T00:{minute}:00+08:00", power] for minute in ("00", "20", "40")
+    ]
+    result = compare(rows, reported=1, left=profile(seconds=1200, unit=unit))
+    assert result["series"][0]["covered_total"] == "1"
+    assert result["comparison"]["difference"] == "0"
+    assert result["comparison"]["groups"][0]["difference"] == "0"
+
+
+def test_replay_is_independent_of_callers_decimal_context():
+    from decimal import Inexact, localcontext
+
+    rows = [[START, 100], [MID, 120]]
+    reference = compare(rows)
+    with localcontext() as context:
+        context.traps[Inexact] = True
+        assert compare(rows) == reference

@@ -28,6 +28,10 @@ class SeriesStore:
                     ref TEXT REFERENCES jobs(ref) ON DELETE CASCADE,
                     seq INTEGER, digest TEXT, payload BLOB, cache_key TEXT,
                     cache_until REAL, PRIMARY KEY(ref,seq));
+                CREATE TABLE IF NOT EXISTS cache_writers(
+                    ref TEXT PRIMARY KEY REFERENCES jobs(ref) ON DELETE CASCADE,
+                    cache_key TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS writer_index ON cache_writers(cache_key);
                 CREATE INDEX IF NOT EXISTS cache_index ON shards(cache_key,cache_until DESC);
                 CREATE INDEX IF NOT EXISTS expiry_index ON jobs(expires);
             """)
@@ -147,6 +151,14 @@ class SeriesStore:
             ).rowcount
             if not changed:
                 return False
+            writer = db.execute(
+                "SELECT cache_key FROM cache_writers WHERE ref=?", (ref,)
+            ).fetchone()
+            db.execute("DELETE FROM cache_writers WHERE ref=?", (ref,))
+            # A refresh can revoke publication while the source request is in flight.
+            # Always retain the result for the original plan's replay.
+            if not writer or writer[0] != key:
+                key = None
             if key:
                 db.execute("UPDATE shards SET cache_key=NULL WHERE cache_key=?", (key,))
             db.execute(
@@ -162,20 +174,36 @@ class SeriesStore:
             raise ValueError("analysis_checksum_failed")
         return page
 
-    def invalidate(self, key):
+    def cached(self, owner, key, *, writer=None, refresh=False):
+        """Atomically look up a shard and reserve publication on a miss."""
         with self.tx() as db:
-            db.execute("UPDATE shards SET cache_key=NULL WHERE cache_key=?", (key,))
-
-    def cached(self, owner, key):
-        now = self.clock()
-        with self.tx() as db:
-            row = db.execute(
-                """SELECT s.payload,s.digest FROM shards s JOIN jobs j USING(ref)
-                    WHERE s.cache_key=? AND s.cache_until>? AND j.owner=? AND j.expires>?
-                    AND j.state='succeeded' LIMIT 1""",
-                (key, now, owner, now),
-            ).fetchone()
-            return self.decode(row) if row else None
+            now = self.clock()
+            if (
+                writer is not None
+                and not db.execute(
+                    """SELECT 1 FROM jobs WHERE ref=? AND owner=?
+                   AND state='running' AND expires>?""",
+                    (writer, owner, now),
+                ).fetchone()
+            ):
+                raise ValueError("analysis_reference_unavailable")
+            if refresh:
+                db.execute("UPDATE shards SET cache_key=NULL WHERE cache_key=?", (key,))
+                db.execute("DELETE FROM cache_writers WHERE cache_key=?", (key,))
+            else:
+                row = db.execute(
+                    """SELECT s.payload,s.digest FROM shards s JOIN jobs j USING(ref)
+                        WHERE s.cache_key=? AND s.cache_until>? AND j.owner=? AND j.expires>?
+                        AND j.state='succeeded' LIMIT 1""",
+                    (key, now, owner, now),
+                ).fetchone()
+                if row:
+                    return self.decode(row)
+            if writer:
+                db.execute(
+                    "INSERT OR REPLACE INTO cache_writers VALUES(?,?)", (writer, key)
+                )
+            return None
 
     def page(self, ref, owner, seq):
         with self.tx() as db:

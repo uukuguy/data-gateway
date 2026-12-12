@@ -285,6 +285,7 @@ def test_storage_ttl_capacity_and_integrity(tmp_path):
     with pytest.raises(ValueError, match="exhausted"):
         store.create("A", {})
     assert store.mark(ref, "running")
+    assert store.cached("A", "key", writer=ref) is None
     assert store.append(ref, 0, {"rows": []}, "key", 2, True)
     assert store.cached("A", "key") and not store.cached("B", "key")
     now[0] = 2
@@ -424,18 +425,20 @@ def test_synthetic_sqlite_series_under_real_binding(tmp_path, monkeypatch):
         # Independently check the native minute read against the authored 15-minute table.
         import sqlite3
         from contextlib import closing
-        from datetime import datetime
-        from decimal import Decimal
+        from datetime import datetime, timedelta
+        from decimal import Decimal, localcontext
 
         with closing(
             sqlite3.connect((root / "data.sqlite").as_uri() + "?mode=ro", uri=True)
         ) as db:
-            value, time = db.execute(
+            quarters = db.execute(
                 """SELECT LOAD_MW,TIME FROM SYN_GRID_OPERATION_2026
                 WHERE GRID_ID=? AND SCENARIO_ID='baseline' AND TIME>=? AND TIME<?
-                ORDER BY LOAD_MW DESC,TIME LIMIT 1""",
+                ORDER BY TIME""",
                 (obj["object_id"], "2026-07-15 00:00:00", "2026-07-16 00:00:00"),
-            ).fetchone()
+            ).fetchall()
+        assert len(quarters) == 96
+        value, time = max(quarters, key=lambda row: row[0])
         daily = await plan(
             server,
             series_ids=["load"],
@@ -451,6 +454,18 @@ def test_synthetic_sqlite_series_under_real_binding(tmp_path, monkeypatch):
         assert result["status"] == "ok", str(result)[:400]
         measured = result["data"]["series"][0]
         assert measured["valid"] == 1440 and len(measured["groups"]) == 24
+        with localcontext(prec=96):
+            for hour, group in enumerate(measured["groups"]):
+                begin = datetime.fromisoformat(start) + timedelta(hours=hour)
+                samples = [
+                    Decimal(str(v)) for v, _ in quarters[hour * 4 : hour * 4 + 4]
+                ]
+                assert group["start"] == begin.isoformat()
+                assert group["end"] == (begin + timedelta(hours=1)).isoformat()
+                assert group["expected"] == group["count"] == 60
+                assert Decimal(group["min"]) == min(samples)
+                assert Decimal(group["max"]) == max(samples)
+                assert Decimal(group["mean"]) == sum(samples) / 4
         assert Decimal(measured["max"]) == Decimal(str(value))
         assert (
             measured["peak_time"] == datetime.fromisoformat(time).isoformat() + "+08:00"
@@ -629,3 +644,33 @@ def test_joint_metadata_search_includes_authorized_series(
             assert not calls
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("refresh_ok", [True, False])
+def test_refresh_fences_older_inflight_cache_writers(tmp_path, refresh_ok):
+    slow, fresh = SeriesStore(tmp_path), SeriesStore(tmp_path)
+    old = slow.create("A", {})
+    new = fresh.create("A", {})
+    assert slow.mark(old, "running") and fresh.mark(new, "running")
+    assert slow.cached("A", "key", writer=old) is None
+    assert fresh.cached("A", "key", writer=new, refresh=True) is None
+    if refresh_ok:
+        assert fresh.append(new, 0, {"value": 2}, "key", 90, True)
+    else:
+        assert fresh.mark(new, "failed")
+    assert slow.append(old, 0, {"value": 1}, "key", 90, True)
+    assert slow.page(old, "A", 0) == {"value": 1}
+    assert slow.cached("A", "key") == ({"value": 2} if refresh_ok else None)
+
+
+def test_cancelled_refresh_cannot_invalidate_live_cache(tmp_path):
+    store = SeriesStore(tmp_path)
+    original = store.create("A", {})
+    assert store.mark(original, "running")
+    assert store.cached("A", "key", writer=original) is None
+    assert store.append(original, 0, {"value": 1}, "key", 90, True)
+    cancelled = store.create("A", {})
+    assert store.mark(cancelled, "cancelled")
+    with pytest.raises(ValueError, match="reference_unavailable"):
+        store.cached("A", "key", writer=cancelled, refresh=True)
+    assert store.cached("A", "key") == {"value": 1}

@@ -1,7 +1,7 @@
 """Trusted series definitions, half-open windows and deterministic reconciliation."""
 
 from datetime import timedelta
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Context, Decimal, InvalidOperation, ROUND_HALF_EVEN, localcontext
 from typing import Literal
 
 from pydantic import Field, StrictBool, model_validator
@@ -9,7 +9,7 @@ from pydantic import Field, StrictBool, model_validator
 from .contracts import StrictModel, parse_time, validate_window
 from .evidence_scope import reconciliation_scope
 
-FORMULA = "gateway-series/1"
+FORMULA = "gateway-series/2"
 MAX_POINTS = 100_000
 MAX_WINDOWS = 512
 POWER = {"W": "0.000001", "kW": "0.001", "MW": "1", "GW": "1000"}
@@ -93,15 +93,15 @@ class Series(StrictModel):
             missing.append("quantity")
         if not self.approved:
             missing.append("approval")
-        if operation == "energy" and self.energy_factor() is None:
+        if operation == "energy" and self.energy_ratio() is None:
             missing.append("energy_rule")
         return missing
 
-    def energy_factor(self):
+    def energy_ratio(self):
         if self.sampling == "interval_mean" and self.unit in POWER:
-            return Decimal(POWER[self.unit]) * self.seconds / 3600
+            return Decimal(POWER[self.unit]) * self.seconds, 3600
         if self.sampling == "interval_total" and self.unit in ENERGY:
-            return Decimal(ENERGY[self.unit])
+            return Decimal(ENERGY[self.unit]), 1
         return None
 
     def arguments_for(self, window):
@@ -240,12 +240,14 @@ def _measure(series, pages, start, end, operation, group_seconds):
         coverage=not missing and not warning,
         semantics=not issues,
     )
-    factor = series.energy_factor() if operation == "energy" and not issues else None
+    ratio = series.energy_ratio() if operation == "energy" and not issues else None
 
     def contribution(samples):
-        if factor is None or not samples:
+        if ratio is None or not samples:
             return None
-        return _text(sum(samples) * factor)
+        # Divide last so a repeating interval fraction cannot create a false delta.
+        numerator, denominator = ratio
+        return _text(sum(samples) * numerator / denominator)
 
     stride = group_seconds // series.seconds
     groups = []
@@ -305,8 +307,7 @@ def calculate(series, start, end, operation, group_seconds, inputs):
         raise ValueError("统计分组必须与所有来源的采样间隔对齐")
     if end - start > timedelta(seconds=group_seconds) * 2048:
         raise ValueError("分组过多，请增大分组时长")
-    with localcontext() as ctx:
-        ctx.prec = 96
+    with localcontext(Context(prec=96, rounding=ROUND_HALF_EVEN)):
         rows = [
             _measure(s, pages, start, end, operation, group_seconds)
             for s, pages in zip(series, inputs)

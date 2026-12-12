@@ -360,12 +360,12 @@ class Analysis:
             ]
         )
         page = None
-        if mode == "use" and s.cache_seconds:
-            page = self.store.cached(owner, checksum)
+        if mode != "bypass" and s.cache_seconds:
+            page = self.store.cached(
+                owner, checksum, writer=job["ref"], refresh=mode == "refresh"
+            )
         hit = page is not None
         if not hit:
-            if mode == "refresh" and s.cache_seconds:
-                self.store.invalidate(checksum)
             response = await invoke_registered(self.runtime, s.tool, args)
             if getattr(response, "isError", False):
                 raise ValueError("analysis_source_failed")
