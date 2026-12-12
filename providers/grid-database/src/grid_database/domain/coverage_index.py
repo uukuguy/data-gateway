@@ -27,6 +27,30 @@ def source_revision(gateway):
                         'mappings': [m.model_dump(mode='json') for m in gateway.catalog.settings.database_series]})
 
 
+def assess_window(response):
+    """Interpret a single observation without changing its persisted payload."""
+    data = response.get('data') or {}
+    sources = data.get('sources')
+    scanned = (response.get('status') == 'ok' and data.get('scan_complete') is True
+               and not data.get('missing_tables'))
+    # A missing list in older evidence cannot establish an empty observation.
+    if not isinstance(sources, list):
+        return dict(scan_complete=scanned, sample_status='unverified',
+                    reported_sources=None, complete_sources=None)
+    coverage = [source.get('coverage') or {} for source in sources]
+    complete = sum(c.get('complete') is True and not c.get('reason') for c in coverage)
+    if not scanned or any(c.get('reason') or type(c.get('complete')) is not bool for c in coverage):
+        status = 'unverified'
+    elif not sources:
+        status = 'no_records'
+    elif complete == len(sources):
+        status = 'complete'
+    else:
+        status = 'incomplete'
+    return dict(scan_complete=scanned, sample_status=status,
+                reported_sources=len(sources), complete_sources=complete)
+
+
 class CoverageIndex:
     def __init__(self,path):self.path=path
 
@@ -92,6 +116,7 @@ class CoverageIndex:
                 response.setdefault('gaps', []).append(gap(
                     'missing_annual_partition', 'Stored observation omitted annual partitions.',
                     missing_tables=data['missing_tables']))
+            entry['assessment'] = assess_window(response)
             entries.append(entry)
         return {'entries':entries, 'index_ref':index_ref, 'total_entries':total,
                 'next_offset':offset+limit if offset+limit<total else None,'source_revision':revision,

@@ -149,6 +149,69 @@ async def align(gateway, bounds, refs, samples, reasons):
     return check_bins(data, queries, samples, reasons, size=size, start=start)
 
 
+def check_assessment(item, expected):
+    # The caller verifies the source observations against the business copy.
+    sources = expected["sources"]
+    scanned = not expected["missing_tables"]
+    assert expected["scan_complete"] is scanned
+    complete = sum(s["coverage"]["complete"] for s in sources)
+    if not scanned:
+        status = "unverified"
+    elif not sources:
+        status = "no_records"
+    else:
+        status = "complete" if complete == len(sources) else "incomplete"
+    assert item["assessment"] == dict(
+        scan_complete=scanned,
+        sample_status=status,
+        reported_sources=len(sources),
+        complete_sources=complete,
+    )
+
+
+async def year_boundary(gateway, ref, db, table, site):
+    boundary = datetime.fromisoformat("2026-01-01T00:00:00+08:00")
+    assert (
+        db.execute(
+            f"SELECT 1 FROM {table} WHERE ID=? AND MEAS_TYPE=? AND CREATE_TIME>=? LIMIT 1",
+            (site, MEASURE, "2025-12-31 23:00:00"),
+        ).fetchone()
+        is None
+    )
+    edges = [boundary - 5 * MINUTE, boundary, boundary + 5 * MINUTE]
+    expected = {}
+    for mode in ("refresh", "use"):
+        report = await gateway(
+            "get_metric_coverage_report",
+            queries=[dict(metric_ref=ref)],
+            start_time=edges[0].isoformat(),
+            end_time=edges[-1].isoformat(),
+            cache_mode=mode,
+            partial="coverage_items_incomplete",
+        )
+        assert report["all_windows_queried"] is False
+        for i, (item, left, right) in enumerate(
+            zip(report["items"], edges[:-1], edges[1:], strict=True)
+        ):
+            key = (left.isoformat(), right.isoformat())
+            assert (item["start_time"], item["end_time"]) == key
+            assert item["metric_ref"] == ref and item["query_index"] == 0
+            assert item["cache_hit"] is (mode == "use")
+            assert item["index_written"] is (mode == "refresh")
+            result = item["result"]
+            assert result["status"] == ("partial" if i else "ok")
+            assert result["data"]["sources"] == []
+            assert result["data"]["missing_tables"] == ([TABLE + "2026"] if i else [])
+            if i:
+                assert result["gaps"][0]["reason"] == "missing_annual_partition"
+            check_assessment(item, result["data"])
+            if mode == "refresh":
+                expected[key] = result
+            else:
+                assert result == expected[key]
+    return expected
+
+
 async def daily(gateway, bounds, ref, expected):
     incomplete = bool(expected["missing_tables"])
     for mode in ("refresh", "use"):
@@ -168,6 +231,7 @@ async def daily(gateway, bounds, ref, expected):
         result = item["result"]
         assert result["status"] == ("partial" if incomplete else "ok")
         assert result["data"] == expected
+        check_assessment(item, expected)
         if incomplete:
             assert result["gaps"][0]["reason"] == "missing_annual_partition"
         if mode == "refresh":
@@ -204,13 +268,14 @@ async def indexed_windows(gateway, ref, expected):
             key = (item["start_time"], item["end_time"])
             assert item["metric_ref"] == ref and key not in entries
             assert item["observed_at_epoch"] > 0
-            entries[key] = item["result"]
+            entries[key] = item
         pages += 1
         assert page["next_offset"] == (len(entries) if len(entries) < total else None)
         if page["next_offset"] is None:
             break
     for key, result in expected.items():
-        assert entries[key] == result
+        assert entries[key]["result"] == result
+        check_assessment(entries[key], result["data"])
     return pages, token
 
 
@@ -902,7 +967,9 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
     assert report["all_windows_queried"] is False
     (entry,) = report["items"]
     assert entry["result"]["status"] == "partial" and entry["result"]["data"] == missing
+    check_assessment(entry, missing)
     indexed.update(await daily(gateway, absent, ref, missing))
+    indexed.update(await year_boundary(gateway, ref, db, physical, site))
     assert (
         await align(gateway, absent, [(ref, key)], [None], ["missing_annual_partition"])
         == 0
@@ -915,7 +982,9 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
             gateway, ref, empty_ref, indexed, empty_expected
         ),
         complete_joint_bins_per_window=complete_bins,
-        daily_cache_hits_verified=5,
+        daily_cache_hits_verified=7,
+        boundary_sample_statuses=["no_records", "unverified"],
+        daily_and_historical_assessments_verified=True,
         plants=len(sites),
         years=[2024, 2025],
         plants_with_rows_each_year=1,

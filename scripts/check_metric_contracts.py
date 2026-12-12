@@ -1,4 +1,4 @@
-"""Read only the four local measurement contracts. Never emit connection details."""
+"""Read only the local measurement contracts. Never emit connection details."""
 
 import asyncio
 import json
@@ -15,6 +15,8 @@ TOOLS = (
     "query_database_series",
     "discover_metric_sources",
     "align_object_metrics",
+    "get_metric_coverage_report",
+    "list_metric_coverage_index",
 )
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -106,7 +108,22 @@ def verify_sections(name, entry, sections):
         and "usage.sample_quality" in full["description"]
     )
     rules = short["usage"]["sample_quality"]
-    if name == "discover_metric_sources":
+    if name in ("get_metric_coverage_report", "list_metric_coverage_index"):
+        daily = name == "get_metric_coverage_report"
+        path = "data.items[]" if daily else "data.entries[]"
+        assert path + ".assessment" in rules["result_path"]
+        assert set(rules["sample_status"]) == {
+            "complete",
+            "incomplete",
+            "no_records",
+            "unverified",
+        }
+        assert "expected_points - unique_observed_points" in rules["missing_points"]
+        assert (
+            "all_windows_queried" if daily else "live_data_revalidated=false"
+        ) in rules["freshness"]
+        assert "assessment.sample_status" in constraints[0]
+    elif name == "discover_metric_sources":
         assert "expected_points - unique_observed_points" in rules["missing_points"]
         assert (
             "null_points" in rules["missing_points"]
@@ -135,6 +152,11 @@ def verify(rows):
     assert set(rows) == set(TOOLS)
     rules = {n: verify_sections(n, *rows[n]) for n in TOOLS}
     assert rules["query_object_series"] == rules["query_database_series"]
+    for field in ("sample_status", "source_counts", "missing_points"):
+        assert (
+            rules["get_metric_coverage_report"][field]
+            == rules["list_metric_coverage_index"][field]
+        )
 
 
 async def main():
@@ -147,6 +169,7 @@ async def main():
         summary_constraints_verified=True,
         section_fingerprints_verified=True,
         series_rules_match=True,
+        report_and_index_rules_match=True,
     )
 
 

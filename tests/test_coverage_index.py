@@ -20,6 +20,8 @@ class CoverageIndexTests(unittest.TestCase):
             for _ in range(2):
                 entry, = index.list('revision')['entries']
                 self.assertTrue(entry['legacy_scan_flag_corrected'])
+                self.assertEqual(entry['assessment']['sample_status'], 'unverified')
+                self.assertFalse(entry['assessment']['scan_complete'])
                 self.assertFalse(entry['result']['data']['scan_complete'])
                 self.assertEqual(entry['result']['status'], 'partial')
                 self.assertEqual([g['reason'] for g in entry['result']['gaps']], ['missing_annual_partition'])

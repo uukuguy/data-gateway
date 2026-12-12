@@ -20,7 +20,7 @@ def contracts(tmp_path_factory):
         json.dumps(
             {
                 "data_backend": "database",
-                "limits": {"cache_path": None},
+                "limits": {"cache_path": "cache.sqlite"},
                 "database": dict(settings, data_path="data.sqlite"),
                 "database_series": [
                     dict(
@@ -61,5 +61,15 @@ def test_usage_and_complete_cannot_agree_on_wrong_missing_semantics(contracts, n
     rows = deepcopy(contracts)
     for section in ("usage", "complete"):
         rows[name][1][section]["usage"]["sample_quality"]["missing_points"] = "unknown"
+    with pytest.raises(AssertionError):
+        verify(rows)
+
+
+def test_usage_cannot_replace_unknown_coverage_with_no_records(contracts):
+    rows = deepcopy(contracts)
+    for name in ("get_metric_coverage_report", "list_metric_coverage_index"):
+        for section in ("usage", "complete"):
+            rules = rows[name][1][section]["usage"]["sample_quality"]
+            rules["sample_status"].pop("unverified")
     with pytest.raises(AssertionError):
         verify(rows)

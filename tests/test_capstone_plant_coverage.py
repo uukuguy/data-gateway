@@ -112,14 +112,33 @@ def test_alignment_receipt_checks_missing_and_null_positions_and_joint_bins():
 
 
 @pytest.mark.parametrize(
-    "defect", ["stale", "duplicate", "foreign", "live", "changed_result", "skipped"]
+    "defect",
+    [
+        "stale",
+        "duplicate",
+        "foreign",
+        "live",
+        "changed_result",
+        "skipped",
+        "wrong_assessment",
+    ],
 )
 def test_index_receipt_cannot_mix_observations(defect):
     import asyncio
     from scripts.capstone_plant_coverage import indexed_windows
 
     ref = {"revision": "source"}
-    expected = {(i, i + 1): {"data": {"count": i}} for i in range(3)}
+    expected = {
+        (i, i + 1): {
+            "data": {
+                "count": i,
+                "scan_complete": True,
+                "missing_tables": [],
+                "sources": [],
+            }
+        }
+        for i in range(3)
+    }
 
     async def gateway(tool, **args):
         assert tool == "list_metric_coverage_index"
@@ -142,6 +161,12 @@ def test_index_receipt_cannot_mix_observations(defect):
                     start_time=i,
                     end_time=i + 1,
                     observed_at_epoch=1,
+                    assessment=dict(
+                        scan_complete=True,
+                        sample_status="no_records",
+                        reported_sources=0,
+                        complete_sources=0,
+                    ),
                     result=expected[i, i + 1],
                 )
             )
@@ -157,6 +182,8 @@ def test_index_receipt_cannot_mix_observations(defect):
                 page["live_data_revalidated"] = True
             if defect == "changed_result":
                 entry["result"] = {}
+            if defect == "wrong_assessment":
+                entry["assessment"]["sample_status"] = "complete"
             if defect == "skipped":
                 page["entries"] = []
         return page
@@ -321,6 +348,7 @@ def test_hourly_receipt_uses_real_gateway_counts_and_null_positions(
         minute_profiles,
         verify_exception_hours,
         verify_cached_window,
+        year_boundary,
     )
 
     path = tmp_path / "sample.db"
@@ -344,7 +372,7 @@ def test_hourly_receipt_uses_real_gateway_counts_and_null_positions(
                         bucket_seconds=3600,
                     )
                 ],
-                limits=dict(cache_path=None),
+                limits=dict(cache_path="cache.sqlite"),
             )
         )
     )
@@ -404,3 +432,13 @@ def test_hourly_receipt_uses_real_gateway_counts_and_null_positions(
                 missing_hour=True,
             )
         )
+
+        monkeypatch.setattr("scripts.capstone_plant_coverage.TABLE", "main.H_")
+        expected = asyncio.run(year_boundary(call, ref, db, "H_2025", "site"))
+        page = gateway.list_metric_coverage_index(metric_ref=ref)["data"]
+        assert page["live_data_revalidated"] is False
+        assert [x["assessment"]["sample_status"] for x in page["entries"]] == [
+            "no_records",
+            "unverified",
+        ]
+        assert [x["result"] for x in page["entries"]] == list(expected.values())

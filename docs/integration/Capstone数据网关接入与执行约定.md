@@ -100,6 +100,17 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 - `common_coverage.complete_bin_indices` 是所有请求序列均完整的时间桶序号，从 0 开始。同一时刻某个来源缺点或无效时，其他来源的有效值只能用于各自的独立结果。
 - 日报的 `all_windows_queried` 表示请求时窗是否都完成扫描。判断样本覆盖仍要看每个来源的 `coverage`。命中缓存时沿用原始查证结果及其来源时间，不能当成重新读取。
 
+日报的 `data.items[]` 和历史索引的 `data.entries[]` 都提供 `assessment`。先读取本窗 `scan_complete`，再按 `sample_status` 判断。字段解释可从两个工具的 `usage.sample_quality` 获取。
+
+| `sample_status` | 可用结论 |
+|---|---|
+| `complete` | 本窗已报告的来源均完整。不能据此推断其他来源存在或所有日期都覆盖同一批来源。 |
+| `incomplete` | 扫描完成，至少一个已报告来源采样不完整。按来源核对缺测、空值、重复和偏离采样网格的点。 |
+| `no_records` | 扫描完成且没有返回来源。不能将该窗作为零值参与计算。 |
+| `unverified` | 未能核实覆盖。检查 `result.gaps`、`result.data.missing_tables` 和来源的 `coverage.reason`，不要推断无业务记录。 |
+
+`reported_sources` 和 `complete_sources` 分别统计该窗返回的来源和其中证实完整的来源。旧回执缺少来源列表时，两项均为空。历史索引仅解释原观测，`live_data_revalidated=false`。需要重新读取时用日报 `cache_mode=refresh`。跨年窗口若前一天没有记录、后一天缺年表，只能对前一天报告无记录。
+
 #### 持久化覆盖索引续页
 
 1. 调用 `list_metric_coverage_index`，可用当前 `metric_ref` 筛选。首页保存 `index_ref`、`source_revision` 和 `total_entries`。同一指标和时窗再次刷新时，索引替换原观察记录。

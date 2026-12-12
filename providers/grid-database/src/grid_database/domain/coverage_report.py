@@ -6,7 +6,7 @@ import time
 import sqlite3
 from zoneinfo import ZoneInfo
 from data_gateway.contracts import validate_window, result, gap
-from grid_database.domain.coverage_index import CoverageIndex, source_revision
+from grid_database.domain.coverage_index import CoverageIndex, assess_window, source_revision
 
 
 class CoverageReport:
@@ -56,13 +56,9 @@ class CoverageReport:
                     except (OSError, sqlite3.Error):
                         indexed=False
                 items.append({'index_written':indexed,'query_index':index,'metric_ref':q['metric_ref'],'start_time':left,'end_time':right,
-                              'cache_hit':hit,'cache_age_seconds':age,'result':response})
+                              'cache_hit':hit,'cache_age_seconds':age,'assessment':assess_window(response),'result':response})
         return {'items':items,'cache_storage':cache.storage,'cache_ttl_seconds':300,
-                'all_windows_queried':all(
-                    x['result']['status'] == 'ok'
-                    and x['result']['data'].get('scan_complete') is True
-                    and not x['result']['data'].get('missing_tables')
-                    for x in items),
+                'all_windows_queried':all(x['assessment']['scan_complete'] for x in items),
                 'whole_database_indexed':False,'sources_merged':False,
                 'limitations':['Daily boundaries use Asia/Shanghai; edge days may be partial windows',
                                'Only requested metrics/windows are indexed; absent sources are not filled',
