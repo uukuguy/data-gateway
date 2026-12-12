@@ -111,7 +111,17 @@ def test_series_cannot_sum_days_across_clipped_buckets(contracts):
 
 
 @pytest.mark.parametrize(
-    "field", ["rule", "identity", "revision", "indices", "exact", "recovery", "example"]
+    "field",
+    [
+        "rule",
+        "identity",
+        "revision",
+        "indices",
+        "exact",
+        "recovery",
+        "empty_common",
+        "example",
+    ],
 )
 def test_alignment_cannot_publish_incomplete_merge_rules(contracts, field):
     rows = deepcopy(contracts)

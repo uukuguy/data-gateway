@@ -31,5 +31,100 @@
     "peer_zero_only": 2,
     "opposite_sign": 0,
     "different_same_sign": 0
+  },
+  "three_segments": {
+    "cases": {
+      "one_missing": {
+        "reasons": [
+          "no_records",
+          null
+        ],
+        "middle_common_bins": 0,
+        "whole_complete_indices": [
+          0,
+          1,
+          2,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "one_null": {
+        "reasons": [
+          null,
+          "no_valid_samples"
+        ],
+        "middle_common_bins": 0,
+        "whole_complete_indices": [
+          0,
+          1,
+          2,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "both_missing": {
+        "reasons": [
+          "no_records",
+          "no_records"
+        ],
+        "middle_common_bins": 0,
+        "whole_complete_indices": [
+          0,
+          1,
+          2,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "both_null": {
+        "reasons": [
+          "no_valid_samples",
+          "no_valid_samples"
+        ],
+        "middle_common_bins": 0,
+        "whole_complete_indices": [
+          0,
+          1,
+          2,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "disjoint": {
+        "reasons": [
+          "insufficient_coverage",
+          "insufficient_coverage"
+        ],
+        "middle_common_bins": 0,
+        "whole_complete_indices": [
+          0,
+          1,
+          2,
+          8,
+          9,
+          10,
+          11
+        ]
+      }
+    },
+    "bin_counts": [
+      3,
+      5,
+      4
+    ],
+    "alignment_dispatches": 22,
+    "raw_rechecks": 10,
+    "middle_receipt_recovered": true,
+    "source_error_rejected": true,
+    "verified_zeros_after_recheck": 5,
+    "explicit_rechecks_verified": true
   }
 }

@@ -19,6 +19,7 @@
   "series_numeric_comparison_verified": true,
   "split_day_rules_verified": true,
   "split_alignment_rules_verified": true,
+  "empty_alignment_segments_verified": true,
   "report_and_index_rules_match": true,
   "report_recovery_actions_verified": true,
   "source_change_restart_verified": true,

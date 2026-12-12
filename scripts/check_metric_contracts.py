@@ -313,6 +313,16 @@ def verify_sections(name, entry, sections):
                 "相等",
             ),
             "recovery": ("回执", "正文", "新调用标识"),
+            "empty_common": (
+                "complete_bin_indices",
+                "total_bins",
+                "source_status",
+                "gaps",
+                "no_records",
+                "no_valid_samples",
+                "source_read_error",
+                "缺测",
+            ),
         }.items():
             assert all(term in split.get(key, "") for term in terms), key
         assert split["example"] == {
@@ -363,6 +373,7 @@ async def main():
         series_numeric_comparison_verified=True,
         split_day_rules_verified=True,
         split_alignment_rules_verified=True,
+        empty_alignment_segments_verified=True,
         report_and_index_rules_match=True,
         report_recovery_actions_verified=True,
         source_change_restart_verified=True,

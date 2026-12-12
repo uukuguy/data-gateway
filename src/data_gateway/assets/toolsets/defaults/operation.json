@@ -4273,6 +4273,7 @@
               ]
             },
             "exact": "共同完整只说明采样覆盖，不能证明读数相等。桶统计按 float64 计算。精确比较时用 query_object_series 按同版本、同来源和相同时间范围读取原始点，按时间对齐并用十进制解析 source_value。缺测不补零。",
+            "empty_common": "complete_bin_indices 为空只表示没有共同完整桶。先核对每项 source_status 和 gaps。no_records 表示未观测到记录，no_valid_samples 表示有记录但无有效值，双方有效时刻错开也可能没有交集。已核实的缺测段仍按 total_bins 占位。若出现 source_read_error 等读取失败、分区缺失或仅有回执，不得当作已核实的缺测，应先补查。",
             "recovery": "已登记调用丢响应时先查执行回执，回执不能代替数值正文。需要重新取数时使用新调用标识，合并前重新核对输入和实际返回的来源、版本与窗口。"
           }
         },

@@ -15,6 +15,7 @@ import pytest
 from data_gateway.http_middleware import BearerMiddleware
 from data_gateway.server import create_server
 from scripts.capstone_alignment_evidence import check_bins
+from scripts.capstone_alignment_gaps import seed_gaps, verify_gaps
 from scripts.capstone_bucket_evidence import MINUTE, check_series_revision
 from scripts.capstone_plant_daily import ZONE, reason
 from scripts.capstone_plant_lookback import compare_stretch
@@ -108,6 +109,7 @@ async def alignment_rules(client, catalog, key):
     )
     rules = sections["usage"]["split_alignment"]
     assert rules["rule"] in tool["description"]
+    assert "source_read_error" in rules["empty_common"]
     semantics = tool["progressive"]["capability"]["semantics"]
     assert rules["rule"] in semantics["composition_constraints"]
     return rules
@@ -392,7 +394,7 @@ async def exercise(root, adapter, gateway, db, patch):
                 len(requests) == dispatched.count(TOOL) == 11
                 and dispatched.count(RAW) == 8
             )
-            return dict(
+            report = dict(
                 scope="synthetic_minute_alignment",
                 model_called=False,
                 client_response_losses=2,
@@ -413,6 +415,46 @@ async def exercise(root, adapter, gateway, db, patch):
                 before=before,
                 after=after,
             )
+
+            async def lose(args):
+                label = reserve("lost-middle", args)
+                lost_reply = await discard_response(
+                    client, access, send, args, label, read_unavailable=True
+                )
+                request = response_diagnostics(lost_reply)["request_id"]
+                assert request not in requests
+                requests.add(request)
+                receipt = await read(label, request, "partial")
+                duplicate = await send(args, label)
+                assert set(duplicate) == {"receipt"}
+                assert duplicate["receipt"]["request_id"] == request
+                return receipt
+
+            async def raw(args):
+                reply = await client.call(tool_key(catalog, RAW), args, catalog)
+                return reply["structuredContent"]
+
+            seed_gaps(db)
+            gap_ref = await discover_metric(
+                lambda tool, **kw: invoke(client, catalog, tool, **kw)
+            )
+            assert gap_ref["revision"] != fresh["revision"]
+            cases = await verify_gaps(db, gap_ref, submit, raw, lose)
+            calls = dispatched.count(TOOL) - report["alignment_dispatches"]
+            raw_calls = dispatched.count(RAW) - report["raw_rechecks"]
+            assert calls == 4 * len(cases) + 2 and raw_calls == 2 * len(cases)
+            assert len(requests) == dispatched.count(TOOL)
+            report["three_segments"] = dict(
+                cases=cases,
+                bin_counts=[3, 5, 4],
+                alignment_dispatches=calls,
+                raw_rechecks=raw_calls,
+                middle_receipt_recovered=True,
+                source_error_rejected=True,
+                verified_zeros_after_recheck=5,
+                explicit_rechecks_verified=True,
+            )
+            return report
 
 
 async def run(capstone_root):
