@@ -9,7 +9,7 @@ from pathlib import Path
 
 from data_gateway.database.backend import DatabaseBackend
 from data_gateway.database.drivers import SQLiteDriver
-from data_gateway.network_models import NetworkModels
+from data_gateway.network_models import ExpiredArtifact, NetworkModels
 
 
 class NetworkModelsTest(unittest.TestCase):
@@ -225,7 +225,7 @@ class NetworkModelsTest(unittest.TestCase):
         self.assertEqual(job['state'],'succeeded',job)
         ref=job['artifact_ref'];path=self.root/'models'/(ref+'.artifact.json')
         metadata=json.loads(path.read_text());metadata['expires_at']=0;path.write_text(json.dumps(metadata))
-        with self.assertRaisesRegex(ValueError,'expired'):self.service.read(ref)
+        with self.assertRaisesRegex(ExpiredArtifact,'expired'):self.service.read(ref)
         new=self.service.build('north')
         self.assertFalse(new['cache_hit'])
         self.assertEqual(self.wait(new['job_ref'])['state'],'succeeded')

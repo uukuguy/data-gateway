@@ -472,6 +472,12 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 本机发行版 `20261213-artifact-pin` 已核对两个工具的发现说明和完整契约。读包参数可从清单的 `data.sha256` 绑定。414 项回归和 15 项子测试通过，含 35 项产物专项测试。提供方上下线另有 3 项测试和 4 项子测试通过。部署后在工作台确认两个本地数据服务的下线按钮可用，未实际下线。
 
+### 历史构建成功但当前包不可用
+
+临时双站拓扑先将清单到期时间设为过去，再在重建后删除清单和 ZIP，模拟缓存清理。两轮均通过 Capstone 客户端从 HTTP MCP 查回构建任务的 `succeeded` 与原引用。清单和带摘要的非零偏移读取共 4 次被拒，分别返回 `model_artifact_expired`、`model_artifact_unavailable`，无片段和本机目录。两轮再次提交均未命中旧缓存，从零下载并核对整包摘要和合成线路内容。另用单测在摘要计算期间移除清单或 ZIP，确认不会交付片段。
+
+[脱敏回执](agent-benchmark-20261213/capstone-topology-artifacts.json)累计 6 次整包核验。文件被清理后没有保留淘汰原因，无法据此判断引用曾经存在。合成用例不涉及实际电网计算。相关回归 424 项及 15 项子测试通过。本机发行版 `20261213-artifact-lifetime` 部署后已核对任务、清单和分块工具的发现说明与完整契约。
+
 ### Capstone 按相邻窗口查回原执行回执
 
 [脱敏回执](agent-benchmark-20261213/capstone-segment-receipts.json)由 `.venv/bin/python -m scripts.check_capstone_segment_receipts` 生成。使用 Capstone `b318786b` 的 `SessionCallJournal`、`call_registered` 和调查接口，连接临时 HTTP 网关与合成 SQLite 库。只在测试进程中模拟客户端已收到 MCP 响应、尚未交给业务调用方时丢失响应。验证驱动单独保留原响应作对照。没有修改 Capstone，也未启用模型或使用现场数据。

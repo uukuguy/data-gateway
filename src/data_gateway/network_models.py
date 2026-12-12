@@ -23,7 +23,22 @@ from .model_scenario import ModelScenario
 from .source_errors import SourceError
 
 
-class InvalidArtifact(SourceError):
+class ArtifactError(SourceError):
+    """A cached build cannot be reused. A new build may replace it."""
+
+
+class UnavailableArtifact(ArtifactError):
+    def __init__(self):
+        super().__init__('model_artifact_unavailable',
+                         'Package not found or evicted. Check the reference and rebuild if needed.')
+
+
+class ExpiredArtifact(ArtifactError):
+    def __init__(self):
+        super().__init__('model_artifact_expired', 'Package expired. Discard partial bytes and rebuild.')
+
+
+class InvalidArtifact(ArtifactError):
     def __init__(self):
         super().__init__('model_artifact_invalid', 'Model package or manifest is inconsistent. Discard partial bytes and rebuild.')
 
@@ -347,7 +362,7 @@ class NetworkModels:
                         self.artifact(previous['artifact_ref'])
                         from .model_job_progress import job_response
                         return job_response({**previous,'cache_hit':True})
-                    except (ValueError, InvalidArtifact):
+                    except (ValueError, ArtifactError):
                         pass
             if len(self.pending)>=4:raise ValueError('Model job queue is full; retry after a running job finishes')
             data={'owner_pid':os.getpid(),'owner_token':_process_token(os.getpid()),'job_ref':ref,'request':args,'state':'queued','stage':'queued','created_at':time.time(),
@@ -440,22 +455,22 @@ class NetworkModels:
         meta = self._located(ref, '.artifact.json')
         archive = self._located(ref, '.zip')
         if meta is None or archive is None:
-            raise ValueError('Unknown or evicted model artifact')
+            raise UnavailableArtifact()
         if meta.parent != archive.parent:
             raise InvalidArtifact()
         data = _manifest(meta, ref)
         if data['expires_at'] <= time.time():
-            raise ValueError('Model artifact expired; rebuild the model')
+            raise ExpiredArtifact()
         if archive.stat().st_size != data['bytes']:
             raise InvalidArtifact()
         os.utime(meta, None)
-        return data, archive
+        return data, archive, meta
 
     @contextmanager
     def _verified_package(self, artifact_ref, expected_sha256=None):
         # The caller holds self.lock. Hash and read the same open file, including
         # on a resumed transfer whose first requested offset is nonzero.
-        manifest, archive = self._package(artifact_ref)
+        manifest, archive, meta = self._package(artifact_ref)
         if expected_sha256 is not None and expected_sha256 != manifest['sha256']:
             raise SourceError('model_artifact_changed',
                               'Artifact digest changed. Discard partial bytes, read the manifest again and restart at offset 0.')
@@ -469,18 +484,29 @@ class NetworkModels:
                 if hashlib.file_digest(file, 'sha256').hexdigest() != manifest['sha256']:
                     raise InvalidArtifact()
             yield manifest, file
-            if (_file_version(os.fstat(file.fileno())) != version
-                    or _file_version(archive.stat()) != version):
+            if not meta.is_file():
+                raise UnavailableArtifact()
+            if (_file_version(archive.stat()) != version
+                    or _file_version(os.fstat(file.fileno())) != version):
                 raise InvalidArtifact()
             if manifest['expires_at'] <= time.time():
-                raise ValueError('Model artifact expired; rebuild the model')
+                raise ExpiredArtifact()
             self._verified_archives[archive] = key
             self._verified_archives.move_to_end(archive)
             if len(self._verified_archives) > 128:
                 self._verified_archives.popitem(last=False)
 
+    @contextmanager
+    def _artifact_access(self):
+        with self.lock:
+            try:
+                yield
+            except FileNotFoundError as exc:
+                # Another worker may prune the package during an open or read.
+                raise UnavailableArtifact() from exc
+
     def artifact(self, artifact_ref):
-        with self.lock, self._verified_package(artifact_ref) as (manifest, _):
+        with self._artifact_access(), self._verified_package(artifact_ref) as (manifest, _):
             return manifest
 
     def read(self, artifact_ref, offset=0, length=196608, expected_sha256=None):
@@ -489,7 +515,7 @@ class NetworkModels:
         if expected_sha256 is not None and (not isinstance(expected_sha256, str)
                 or not re.fullmatch('[0-9a-f]{64}', expected_sha256)):
             raise ValueError('expected_sha256 must be a lowercase SHA-256 hex digest')
-        with self.lock, self._verified_package(artifact_ref, expected_sha256) as (manifest, file):
+        with self._artifact_access(), self._verified_package(artifact_ref, expected_sha256) as (manifest, file):
             if offset > manifest['bytes']:
                 raise ValueError('Offset exceeds artifact length')
             file.seek(offset)

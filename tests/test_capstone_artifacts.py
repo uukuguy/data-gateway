@@ -205,8 +205,9 @@ def test_expiry_during_digest_prevents_publication(bundle, monkeypatch):
         return result
 
     monkeypatch.setattr(hashlib, "file_digest", slow_digest)
-    with pytest.raises(ValueError, match="expired"):
+    with pytest.raises(SourceError, match="expired") as error:
         service.read(meta["artifact_ref"])
+    assert error.value.reason == "model_artifact_expired"
     assert not service._verified_archives
 
 
@@ -247,14 +248,24 @@ def test_manifest_pin_is_discoverable_and_optional(tmp_path):
     from data_gateway.progressive_discovery import Snapshot
     from data_gateway.registered_contracts import RegisteredContracts
     from data_gateway.toolset_management import ToolsetManagement
-    from scripts.check_capstone_artifacts import META, READ, fixture
+    from scripts.check_capstone_artifacts import JOB, META, READ, fixture
 
     gateway = fixture(tmp_path)
     try:
         manager = ToolsetManagement(gateway, tmp_path / "state")
         service = RegisteredContracts(manager.runtime, [])
         snap = Snapshot(service, {"instance_id": "fixture"}, "test")
-        entry = next(e for e in snap.entries.values() if e["name"] == READ)
+        entries = {e["name"]: e for e in snap.entries.values()}
+        for name in (META, READ, JOB):
+            row = entries[name]
+            purpose = row["capability"]["semantics"]["purpose"]
+            assert purpose == snap.bodies[row["tool_key"]]["complete"]["description"]
+            if name == JOB:
+                assert "历史成功不保证包仍可下载" in purpose
+            else:
+                assert "model_artifact_expired" in purpose
+                assert "model_artifact_unavailable" in purpose
+        entry = entries[READ]
         sections = snap.bodies[entry["tool_key"]]
         complete = sections["complete"]
         schema = complete["input_schema"]
@@ -269,3 +280,41 @@ def test_manifest_pin_is_discoverable_and_optional(tmp_path):
         assert classic["usage"] == sections["usage"]["usage"] == complete["usage"]
     finally:
         gateway.network_models.close()
+
+
+@pytest.mark.parametrize("operation", ["artifact", "read"])
+@pytest.mark.parametrize("missing", ["manifest", "archive", "both", "expired"])
+def test_package_lifetime_errors_are_actionable(bundle, operation, missing):
+    service, meta, path, archive = bundle
+    ref = meta["artifact_ref"]
+    service.artifact(ref)
+    if missing == "expired":
+        path.write_text(json.dumps(dict(meta, expires_at=0)))
+        reason = "model_artifact_expired"
+    else:
+        if missing in ("manifest", "both"):
+            path.unlink()
+        if missing in ("archive", "both"):
+            archive.unlink()
+        reason = "model_artifact_unavailable"
+    with pytest.raises(SourceError) as error:
+        getattr(service, operation)(ref)
+    assert error.value.reason == reason
+    assert "rebuild" in str(error.value) and str(path.parent) not in str(error.value)
+
+
+@pytest.mark.parametrize("missing", ["manifest", "archive"])
+def test_eviction_during_digest_returns_no_chunk(bundle, monkeypatch, missing):
+    service, meta, path, archive = bundle
+    original = hashlib.file_digest
+
+    def evict(file, algorithm):
+        result = original(file, algorithm)
+        (archive if missing == "archive" else path).unlink()
+        return result
+
+    monkeypatch.setattr(hashlib, "file_digest", evict)
+    with pytest.raises(SourceError) as error:
+        service.read(meta["artifact_ref"], offset=4)
+    assert error.value.reason == "model_artifact_unavailable"
+    assert not service._verified_archives

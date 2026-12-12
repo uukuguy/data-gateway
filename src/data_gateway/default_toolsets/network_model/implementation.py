@@ -23,13 +23,13 @@ async def get_network_connectivity(station_refs: list[dict[str, str]], at_time: 
 
 @tool_definition(annotations=ANNOTATIONS)
 async def get_network_model_artifact(artifact_ref: str) -> Result:
-    """获取模型包SHA256、字节数、SDK版本、原生文件名及质量。partial表示拓扑未就绪或存在显式演示假设；请查看quality中的用途和readiness。用read_network_model_artifact取回ZIP；解包并按SDK加载，无需共享磁盘。遇到 model_artifact_invalid 时丢弃残片并重建。续读前核对 artifact_ref、总字节数和 sha256，同一引用重建后摘要可能变化。分块请求可传 expected_sha256，取自 get_network_model_artifact 的 data.sha256。遇到 model_artifact_changed 时丢弃残片，重读清单并从偏移 0 开始。"""
+    """获取模型包SHA256、字节数、SDK版本、原生文件名及质量。partial表示拓扑未就绪或存在显式演示假设；请查看quality中的用途和readiness。用read_network_model_artifact取回ZIP；解包并按SDK加载，无需共享磁盘。model_artifact_unavailable 表示找不到包，先核对引用；model_artifact_expired（已过期）或 model_artifact_invalid（已损坏）时丢弃残片并重建。续读前核对 artifact_ref、总字节数和 sha256，同一引用重建后摘要可能变化。分块请求可传 expected_sha256，取自 get_network_model_artifact 的 data.sha256。遇到 model_artifact_changed 时丢弃残片，重读清单并从偏移 0 开始。"""
     context = current_context()
     return await context.execute('get_network_model_artifact', artifact_ref=artifact_ref)
 
 @tool_definition(annotations=ANNOTATIONS)
 async def get_network_model_job(job_ref: str) -> Result:
-    """查询模型检查/视图/构建任务queued/running/succeeded/failed、阶段、源表进度及耗时。进行中按poll_after_seconds继续查询同一job_ref，不重复提交；客户端等待预算用尽可保留job_ref稍后查询。检查成功读inspection及quality，视图成功读view_ref，构建成功读artifact_ref；失败读error/failed_stage和Result.gaps，不代表计算未就绪或数据不存在。执行时间采用协作式预算，不承诺强制取消底层查询。"""
+    """查询模型检查/视图/构建任务queued/running/succeeded/failed、阶段、源表进度及耗时。进行中按poll_after_seconds继续查询同一job_ref，不重复提交；客户端等待预算用尽可保留job_ref稍后查询。检查成功读inspection及quality，视图成功读view_ref，构建成功读artifact_ref，历史成功不保证包仍可下载，须用 get_network_model_artifact 核实；失败读error/failed_stage和Result.gaps，不代表计算未就绪或数据不存在。执行时间采用协作式预算，不承诺强制取消底层查询。"""
     context = current_context()
     return await context.execute('get_network_model_job', job_ref=job_ref)
 
@@ -60,7 +60,7 @@ async def open_network_model_view(model_ref: str | None=None, representation: st
 @tool_definition(annotations=ANNOTATIONS)
 async def read_network_model_artifact(artifact_ref: str, offset: int=0, length: int=196608,
                                       expected_sha256: Annotated[str, Field(pattern='^[0-9a-f]{64}$')] | None=None) -> Result:
-    """按字节偏移取回base64模型ZIP片段，最多196608字节；依next_offset续读至null，拼接后校验完整SHA256。产物已过期/淘汰需重新构建。不接受文件路径。遇到 model_artifact_invalid 时丢弃残片并重建。续读前核对 artifact_ref、总字节数和 sha256，同一引用重建后摘要可能变化。分块请求可传 expected_sha256，取自 get_network_model_artifact 的 data.sha256。遇到 model_artifact_changed 时丢弃残片，重读清单并从偏移 0 开始。"""
+    """按字节偏移取回base64模型ZIP片段，最多196608字节；依next_offset续读至null，拼接后校验完整SHA256。不接受文件路径。model_artifact_unavailable 表示找不到包，先核对引用；model_artifact_expired（已过期）或 model_artifact_invalid（已损坏）时丢弃残片并重建。续读前核对 artifact_ref、总字节数和 sha256，同一引用重建后摘要可能变化。分块请求可传 expected_sha256，取自 get_network_model_artifact 的 data.sha256。遇到 model_artifact_changed 时丢弃残片，重读清单并从偏移 0 开始。"""
     context = current_context()
     return await context.execute('read_network_model_artifact', artifact_ref=artifact_ref, offset=offset, length=length,
                                  expected_sha256=expected_sha256)

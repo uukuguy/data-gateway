@@ -209,6 +209,36 @@ def verify_source(model, meta, expected):
     assert line["ID"] == "l" and str(line["LENGTH"]) == expected
 
 
+async def check_lifetime(client, view, archive, job, meta):
+    manifest = archive.with_suffix(".artifact.json")
+    ref = meta["artifact_ref"]
+    for reason in ("model_artifact_expired", "model_artifact_unavailable"):
+        if reason == "model_artifact_expired":
+            stored = json.loads(manifest.read_text())
+            stored["expires_at"] = 0
+            manifest.write_text(json.dumps(stored))
+        else:
+            manifest.unlink()
+            archive.unlink()
+        history = await call(client, view, JOB, job_ref=job["job_ref"])
+        assert history["state"] == "succeeded" and history["artifact_ref"] == ref
+        for name, extra in (
+            (META, {}),
+            (READ, dict(offset=SIZE, length=SIZE, expected_sha256=meta["sha256"])),
+        ):
+            reply = await client.call(
+                tool_key(view, name), dict(artifact_ref=ref, **extra), view
+            )
+            packet = reply["structuredContent"]
+            assert packet["status"] == "error" and not packet.get("data")
+            assert packet["gaps"][0]["reason"] == reason
+            assert str(archive.parent) not in json.dumps(reply)
+        job, meta = await build(client, view)
+        assert not job["cache_hit"] and meta["artifact_ref"] == ref
+        payload, _ = await download(client, view, meta, bytearray())
+        verify_source(payload, meta, "19")
+
+
 async def exercise(root, adapter, gateway, patch):
     token = token_hex(24)
 
@@ -370,6 +400,7 @@ async def exercise(root, adapter, gateway, patch):
         assert stale_checks > 0
         cached, confirmed = await build(reader, restored)
         assert cached["cache_hit"] and confirmed == rebuilt
+        await check_lifetime(reader, restored, archive, cached, confirmed)
         return dict(
             scope="synthetic_topology",
             language_model_called=False,
@@ -378,8 +409,11 @@ async def exercise(root, adapter, gateway, patch):
             old_job_resolved_after_reconnect=True,
             source_revision_changed=True,
             historical_bytes_resumed=True,
-            archive_hashes_verified=4,
-            pinned_downloads_verified=4,
+            archive_hashes_verified=6,
+            pinned_downloads_verified=6,
+            history_survived_expiry_and_removal=True,
+            expired_and_unavailable_rejections=4,
+            lifetime_rebuilds_verified=2,
             stale_resume_rejections=stale_checks,
             unpinned_broker_verified=True,
             same_length_corruption_rejected=True,
