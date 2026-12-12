@@ -409,3 +409,84 @@ def test_preflight_recovery_requires_current_link_and_source(change):
         assert result == (route[3], dict(request=request, **guards))
     else:
         assert result is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "query",
+        "refresh",
+        "other_table",
+        "extra",
+        "wrong_path",
+        "replaced",
+        "unsafe",
+        "unsupported",
+    ],
+)
+def test_catalog_recovery_checks_original_table_and_live_contract(change):
+    from scripts.capstone_role_routes import catalog_recovery_call
+    from scripts.check_capstone_catalog import fingerprint
+
+    tools = chain("source")
+    route = list(tools)
+    guards = dict(
+        expected_data_environment="synthetic",
+        expected_source_sha256=fingerprint("db"),
+        expected_service_sha256=fingerprint("service"),
+        expected_source_revision="pin",
+    )
+    table = "X"
+    params = {"refresh": True} if change == "refresh" else {"query": table}
+    scope = dict(
+        path="/table", value=table, executed=False, next_action=dict(arguments=params)
+    )
+    reply = dict(
+        _meta={
+            "data-gateway/recovery-tool": dict(
+                name="source-1", operation_role="table-search/1"
+            )
+        },
+        structuredContent=dict(
+            status="error",
+            data={},
+            error=dict(reason="invalid_request", scope=scope),
+            provenance=dict(
+                source_instance="db",
+                service_instance="service",
+                data_environment="synthetic",
+            ),
+        ),
+    )
+    contracts = {
+        k: dict(
+            annotations=tools[k]["annotations"],
+            inputSchema=dict(type="object", properties={}),
+        )
+        for k in route[:2]
+    }
+    search = contracts[route[1]]
+    props = search["inputSchema"]["properties"]
+    props.update({k: {} for k in [*guards, "query", "refresh"]})
+    if change == "other_table":
+        params["query"] = "other"
+    elif change == "extra":
+        params["offset"] = 5
+    elif change == "wrong_path":
+        scope["path"] = "/request/table"
+    elif change == "replaced":
+        scope["value"] = "other"
+    elif change == "unsafe":
+        search["annotations"]["readOnlyHint"] = False
+    elif change == "unsupported":
+        del props["query"]
+    client = SimpleNamespace(exact_contracts=AsyncMock(return_value=contracts))
+    result = asyncio.run(
+        catalog_recovery_call(
+            client, dict(tools=tools), route, reply, table=table, guards=guards
+        )
+    )
+    if change in ("query", "refresh"):
+        assert result == (route[1], dict(**params, **guards))
+    else:
+        assert result is None

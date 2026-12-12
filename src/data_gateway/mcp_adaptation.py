@@ -81,11 +81,37 @@ def _role(tool):
     return summary.get("operation_role") if isinstance(summary, dict) else None
 
 
+def _catalog_inputs(source_role, arguments, scope, params):
+    """Bind a directory lookup to the exact rejected table, including join paths."""
+    path = scope.get("path")
+    if source_role == "table-description/1":
+        table = arguments.get("table") if path == "/table" else None
+    else:
+        request = arguments.get("request")
+        if not isinstance(request, dict):
+            return None
+        table = request.get("table") if path == "/request/table" else None
+        joins = request.get("joins", [])
+        if not isinstance(joins, list) or len(joins) > 2:
+            return None
+        for i, join in enumerate(joins):
+            if path == f"/request/joins/{i}/table" and isinstance(join, dict):
+                table = join.get("table")
+    if not isinstance(table, str) or not table or scope.get("value") != table:
+        return None
+    if params == {"query": table}:
+        return {"query": table}
+    if params.keys() == {"refresh"} and params["refresh"] is True:
+        return {"refresh": True}
+    return None
+
+
 def _query_recovery(runtime, source, arguments, packet):
-    """Resolve a schema or preflight hint without dispatching a recovery call."""
+    """Resolve an authorized read hint without dispatching a recovery call."""
     from .provider_access import current_grant, grant_valid
 
-    if _role(source) not in ("query-preflight/1", "query-execution/1"):
+    source_role = _role(source)
+    if source_role not in ("table-description/1", "query-preflight/1", "query-execution/1"):
         return None
     if (
         not isinstance(packet, dict)
@@ -104,11 +130,10 @@ def _query_recovery(runtime, source, arguments, packet):
         return None
     action = scope.get("next_action")
     request = arguments.get("request")
-    if not isinstance(request, dict):
-        return None
     if action == "prepare_again":
         if (
-            _role(source) != "query-execution/1"
+            source_role != "query-execution/1"
+            or not isinstance(request, dict)
             or scope.get("path") != "/expected_query_ref"
         ):
             return None
@@ -134,16 +159,26 @@ def _query_recovery(runtime, source, arguments, packet):
         if error["reason"] != "invalid_request" or not isinstance(action, dict):
             return None
         params = action.get("arguments")
-        if not isinstance(params, dict) or set(params) != {"table"}:
+        if not isinstance(params, dict):
             return None
-        table = params["table"]
-        joins = request.get("joins", [])
-        if not isinstance(table, str) or not table or not isinstance(joins, list):
-            return None
-        if table != request.get("table") and not any(
-            isinstance(join, dict) and join.get("table") == table for join in joins
-        ):
-            return None
+        if set(params) == {"table"}:
+            if source_role == "table-description/1" or not isinstance(request, dict):
+                return None
+            table = params["table"]
+            joins = request.get("joins", [])
+            if not isinstance(table, str) or not table or not isinstance(joins, list):
+                return None
+            if table != request.get("table") and not any(
+                isinstance(join, dict) and join.get("table") == table for join in joins
+            ):
+                return None
+            role = "table-description/1"
+            inputs = {"table": table}
+        else:
+            role = "table-search/1"
+            inputs = _catalog_inputs(source_role, arguments, scope, params)
+            if inputs is None:
+                return None
         native = action.get("tool")
         if (
             not isinstance(native, str)
@@ -159,8 +194,6 @@ def _query_recovery(runtime, source, arguments, packet):
             for name in runtime.published
             if runtime.tools[name].definition.execution.target == target_name
         ]
-        role = "table-description/1"
-        inputs = {"table": table}
 
     valid = grant_valid.get()
     provider = (source.provider_metadata or {}).get("provider_id")

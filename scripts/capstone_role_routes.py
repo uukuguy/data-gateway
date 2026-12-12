@@ -198,3 +198,32 @@ def preflight_recovery_call(catalog, route, reply, *, request, guards):
     ):
         return None
     return route[3], dict(request=request, **guards)
+
+
+async def catalog_recovery_call(client, catalog, route, reply, *, table, guards):
+    """Plan a catalog read after a failed description. Never select a replacement table."""
+    if not isinstance(table, str) or not table:
+        return None
+    error = _recovery_error(catalog, route, reply, guards, 1)
+    if not error or error.get("reason") != "invalid_request":
+        return None
+    scope = error["scope"]
+    if scope.get("path") != "/table" or scope.get("value") != table:
+        return None
+    action = scope.get("next_action")
+    params = action.get("arguments") if isinstance(action, dict) else None
+    if params == {"query": table}:
+        inputs = {"query": table}
+    elif (
+        isinstance(params, dict)
+        and params.keys() == {"refresh"}
+        and params["refresh"] is True
+    ):
+        inputs = {"refresh": True}
+    else:
+        return None
+    inputs.update(guards)
+    status, _ = await validate_route(client, catalog, route[:2], (set(inputs),))
+    if status != "ok":
+        return None
+    return route[1], inputs

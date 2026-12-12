@@ -19,6 +19,8 @@ from data_gateway.toolset_import import discover, draft
 from scripts.check_capstone_months import serve
 from scripts.capstone_role_routes import (
     QUERY_ROLES,
+    catalog_recovery_call,
+    path_from_catalog,
     query_route,
     table_recovery_call,
     preflight_recovery_call,
@@ -198,6 +200,10 @@ async def verify_reference(url, token, provider, source_digest, change_source):
         assert scope["path"] == "/table" and scope["executed"] is False
         assert "suggestion" not in scope and scope["correctable"] is False
         assert scope["next_action"]["arguments"] == {"refresh": True}
+        assert (unknown.meta or {}).get("data-gateway/recovery-tool") == {
+            "operation_role": "table-search/1",
+            "name": path[1]["name"],
+        }
         refreshed = await client.call(path[1], dict(refresh=True, **guards))
         assert (
             not refreshed.isError
@@ -341,6 +347,36 @@ async def verify_adapter_recovery(
         )
         response.raise_for_status()
 
+    wrong_table = "absent." + table.split(".", 1)[1]
+    wrong_args = dict(table=wrong_table, **guards)
+    unknown = await client.call(describe, wrong_args, catalog)
+    lookup = await catalog_recovery_call(
+        client, catalog, route, unknown, table=wrong_table, guards=guards
+    )
+    assert lookup == (search, dict(refresh=True, **guards))
+    assert (await read(*lookup))["tables"] == page["tables"]
+    search_name = catalog["tools"][search]["name"]
+    await activate(False, search_name)
+    try:
+        hidden = await client.prepare()
+        assert search not in hidden["tools"]
+        assert (
+            await catalog_recovery_call(
+                client, hidden, route, unknown, table=wrong_table, guards=guards
+            )
+            is None
+        )
+        refused = await client.call(describe, wrong_args, hidden)
+        assert (
+            refused["structuredContent"]["error"]
+            == unknown["structuredContent"]["error"]
+        )
+        assert "data-gateway/recovery-tool" not in (refused.get("_meta") or {})
+    finally:
+        await activate(True, search_name)
+    catalog = await client.prepare()
+    assert path_from_catalog(catalog, provider) == route
+
     # Direct discovery of a randomized execution name must lead back to this
     # connection's current preflight only, even with a second provider present.
     def companions(view, key):
@@ -405,6 +441,7 @@ async def verify_adapter_recovery(
     assert status == "ok" and restored["tools"][new_route[2]]["name"] == published
     return dict(
         renamed_schema_read=True,
+        withdrawn_search_blocked=True,
         corrected_key_count_verified=True,
         stale_hint_blocked=True,
         offline_source_reads=0,

@@ -223,3 +223,82 @@ def test_preflight_recovery_requires_an_explicit_compatible_companion(case):
         }
     assert out.meta == expected
     assert out.structuredContent == response.structuredContent
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "description",
+        "preflight",
+        "join",
+        "refresh",
+        "wrong_field",
+        "wrong_join",
+        "changed_value",
+        "extra",
+        "wrong_role",
+        "offline",
+        "revoked",
+        "wrong_connection",
+        "numeric_refresh",
+        "different_query",
+        "incompatible_guard",
+        "ambiguous",
+    ],
+)
+def test_catalog_recovery_is_bound_to_rejected_table(case):
+    runtime, source, target, args, response = fixture()
+    target.contract["capability_summary"]["operation_role"] = "table-search/1"
+    schema = target.definition.input_schema
+    schema["properties"].update(query={"type": "string"}, refresh={"type": "boolean"})
+    schema["required"] = []
+    table = "main.detail"
+    scope = response.structuredContent["error"]["scope"]
+    scope.update(path="/request/joins/0/table", value=table)
+    action = scope["next_action"]
+    action["arguments"] = {"query": table}
+    if case == "description":
+        source.contract["capability_summary"]["operation_role"] = "table-description/1"
+        args = dict(table=table, expected_source_revision="pin")
+        scope["path"] = "/table"
+    elif case == "preflight":
+        scope["path"] = "/request/table"
+        args["request"]["table"] = table
+    elif case == "join":
+        source.contract["capability_summary"]["operation_role"] = "query-execution/1"
+    elif case == "refresh":
+        action["arguments"] = {"refresh": True}
+    elif case == "wrong_field":
+        scope["path"] = "/request/columns/0"
+    elif case == "wrong_join":
+        scope["path"] = "/request/joins/1/table"
+    elif case == "changed_value":
+        scope["value"] = "other"
+    elif case == "extra":
+        action["arguments"]["limit"] = 100
+    elif case == "wrong_role":
+        target.contract["capability_summary"]["operation_role"] = "query-preflight/1"
+    elif case == "offline":
+        runtime.published.remove("renamed")
+    elif case == "wrong_connection":
+        target.definition = replace(
+            target.definition, execution=ExecutionBinding("mcp", "foreign/describe")
+        )
+    elif case == "numeric_refresh":
+        action["arguments"] = {"refresh": 1}
+    elif case == "different_query":
+        action["arguments"] = {"query": "other"}
+    elif case == "incompatible_guard":
+        del schema["properties"]["expected_source_revision"]
+    elif case == "ambiguous":
+        runtime.tools["duplicate"] = deepcopy(target)
+        runtime.published.add("duplicate")
+    with access_scope(
+        ProviderGrant(frozenset({"authorized"})), validate=lambda: case != "revoked"
+    ):
+        result = published_recovery(response, runtime, source, args)
+    expected = {"unrelated": True}
+    if case in ("description", "preflight", "join", "refresh"):
+        expected[RECOVERY_HINT] = dict(name="renamed", operation_role="table-search/1")
+    assert result.meta == expected
+    assert result.structuredContent == response.structuredContent
