@@ -12,6 +12,7 @@ const assert=require('node:assert/strict');
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/*',route=>{
    const url=new URL(route.request().url()), path=url.pathname;
+   if(path==='/toolset-management')return route.fulfill({body:asset('toolset-management.html'),contentType:'text/html'});
    if(path==='/'||path==='/mcp-services')return route.fulfill({body:path==='/'?home:asset('mcp-services.html'),contentType:'text/html'});
    if(/^\/assets\/[a-z-]+\.js$/.test(path))return route.fulfill({path:'src/data_gateway'+path,contentType:'application/javascript'});
    if(path==='/api/mcp-services/manage'){
@@ -22,10 +23,11 @@ const assert=require('node:assert/strict');
     const body=route.request().postDataJSON();
     if(body.action==='set_activation'){
      changes.push(body);
+     if(fail==='stale')return route.fulfill({status:409,json:{error:'目录已变化，请刷新后重新确认。'}});
      if(fail)return route.fulfill({status:403,json:{error:'拒绝修改'}});
      online=body.enabled;
     }
-    return route.fulfill({json:{toolsets:[{id:'set',title:'Demo',provider:'Provider',enabled:true,
+    return route.fulfill({json:{generation:String(changes.length),tool_states:{one:{enabled:true}},toolsets:[{id:'set',title:'Demo',provider:'Provider',enabled:true,
       provider_enabled:online,published_tools:online?['one']:[],tools:['one'],metadata:{provider_id:'p',mcp_service_id:'source'}}]}});
    }
    if(path==='/api/config')return route.fulfill({json:{gateway:{}}});
@@ -61,7 +63,7 @@ const assert=require('node:assert/strict');
    await toggle('上线').click();
    await toggle('下线').waitFor();
    assert.match(await panel.innerText(),/已上线/);
-   assert.deepEqual(changes.slice(before),[false,true].map(enabled=>({action:'set_activation',provider_id:'p',enabled})));
+   assert.deepEqual(changes.slice(before),[false,true].map((enabled,i)=>({action:'set_activation',provider_id:'p',enabled,generation:String(before+i)})));
   }
   fail=true;
   page.once('dialog',d=>{confirmations.push(d.message());return d.accept()});
@@ -75,6 +77,20 @@ const assert=require('node:assert/strict');
   await page.getByText(/拒绝修改/).waitFor();
   await page.getByRole('button',{name:'刷新上线状态'}).click();
   await page.locator('#mcp-publication').getByText('已上线',{exact:true}).waitFor();
+  assert.deepEqual(errors,[]);
+  fail='stale';
+  const version=String(changes.length);
+  await page.goto(base+'/toolset-management');
+  const catalog=page.locator('#registered-catalog');
+  await catalog.locator('summary').click({timeout:3000});
+  for(const [label,scope] of [['下线提供方',{provider_id:'p'}],['停用工具集',{toolset_id:'set'}],['停用工具',{tool_name:'one'}]]){
+   const before=changes.length;
+   const response=page.waitForResponse(r=>r.status()===409,{timeout:3000});
+   await catalog.getByRole('button',{name:label,exact:true}).click({timeout:3000});
+   await response;
+   await page.locator('#message').getByText(/刷新后重新确认/).waitFor({timeout:3000});
+   assert.deepEqual(changes.slice(before),[{action:'set_activation',...scope,enabled:false,generation:version}]);
+  }
   assert.deepEqual(errors,[]);
   console.log('data service overview and publication controls passed');
  }finally{await browser.close();}

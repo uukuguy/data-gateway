@@ -11,6 +11,49 @@ from data_gateway.server import create_server
 
 
 class ManagementConcurrencyTests(unittest.TestCase):
+    def test_activation_checks_rendered_generation_under_publication_lock(self):
+        from test_registration_contract import document
+
+        async def run(root):
+            (root/'team.json').write_text(json.dumps(document()))
+            config = root/'gateway.json'
+            config.write_text(json.dumps({'limits': {'cache_path': None}, 'toolset_sources': ['team.json']}))
+            servers = [create_server(Gateway.from_file(config)) for _ in range(2)]
+
+            async def post(server, **payload):
+                transport = httpx.ASGITransport(app=server.streamable_http_app())
+                async with httpx.AsyncClient(transport=transport, base_url='http://localhost') as client:
+                    return await client.post('/admin/toolsets', json=payload)
+
+            first, second = servers
+            original = (await post(first, action='catalog')).json()['generation']
+            toggle = dict(action='set_activation', provider_id='team')
+            offline = await post(second, **toggle, enabled=False, generation=original)
+            self.assertEqual(offline.status_code, 200)
+            current = offline.json()['generation']
+            self.assertNotEqual(current, original)
+            stale = await post(first, **toggle, enabled=True, generation=original)
+            self.assertEqual(stale.status_code, 409)
+            self.assertIn('刷新', stale.json()['error'])
+            self.assertNotIn('contract_read', first.toolset_runtime.published)
+            refreshed = (await post(first, action='catalog')).json()
+            self.assertEqual(refreshed['generation'], current)
+            self.assertFalse(refreshed['toolsets'][0]['provider_enabled'])
+            invalid = await post(first, **toggle, enabled=True, generation=None)
+            self.assertEqual(invalid.status_code, 400)
+            online = await post(first, **toggle, enabled=True, generation=current)
+            self.assertEqual(online.status_code, 200)
+            self.assertIn('contract_read', first.toolset_runtime.published)
+            # The same visible state after two changes is still a different publication.
+            late = await post(second, action='set_activation', toolset_id='contract_team',
+                              enabled=False, generation=original)
+            self.assertEqual(late.status_code, 409)
+            self.assertIn('contract_read', second.toolset_runtime.published)
+            self.assertEqual((await post(second, action='catalog')).json()['generation'], online.json()['generation'])
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict('os.environ', {'DATA_GATEWAY_STATE_DIR': str(Path(tmp)/'state')}):
+            asyncio.run(run(Path(tmp)))
+
     def test_slow_verification_does_not_block_catalog(self):
         async def run(root):
             (root/'gateway.json').write_text(json.dumps({'limits':{'cache_path':None},'toolset_sources':[]}))

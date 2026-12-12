@@ -106,7 +106,7 @@ async function loadCatalog(){
    copy.append(heading,meta);
    head.append(copy);
    for(const source of sources){const refresh=button('从上游预览刷新',()=>refreshProvider(source,refresh));head.append(refresh);}
-   head.append(button(providerOn?'下线提供方':'上线提供方',()=>activate({provider_id:bucket.id},!providerOn)));
+   head.append(button(providerOn?'下线提供方':'上线提供方',()=>activate({generation:catalog.generation,provider_id:bucket.id},!providerOn)));
    block.append(head);
    for(const group of bucket.items){
     const detail=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('pre');
@@ -119,7 +119,7 @@ async function loadCatalog(){
      上游刷新:source?{时间:source.refreshed_at,分类处理:source.classification_message}:undefined},null,2);
     detail.append(title,body);
     if(!toolsetLocked(group)){
-     const toggle=button(group.enabled?'停用工具集':'开通工具集',()=>activate({toolset_id:group.id},!group.enabled));
+     const toggle=button(group.enabled?'停用工具集':'开通工具集',()=>activate({generation:catalog.generation,toolset_id:group.id},!group.enabled));
      if(suspended)toggle.title='提供方已下线，外部目录暂时看不到。开通或停用仍记在这个工具集上。';
      detail.append(toggle);
     }
@@ -131,7 +131,7 @@ async function loadCatalog(){
       button('查看修订与回退',()=>revisions(registration,history)),history);detail.append(section);
     }
     const list=document.createElement('ul');
-    for(const name of group.tools){const item=document.createElement('li');const state=catalog.tool_states[name];const toggle=button(state.enabled?'停用工具':'开通工具',()=>activate({tool_name:name},!state.enabled));toggle.disabled=!group.enabled||toolsetLocked(group);item.append(document.createTextNode(name+' · '+(state.enabled?'已开通':'已停用')+(suspended?' · 提供方已下线':'')+' '),toggle,button('导出此工具契约',()=>exportContract({tool_name:name},name)));list.append(item);}
+    for(const name of group.tools){const item=document.createElement('li');const state=catalog.tool_states[name];const toggle=button(state.enabled?'停用工具':'开通工具',()=>activate({generation:catalog.generation,tool_name:name},!state.enabled));toggle.disabled=!group.enabled||toolsetLocked(group);item.append(document.createTextNode(name+' · '+(state.enabled?'已开通':'已停用')+(suspended?' · 提供方已下线':'')+' '),toggle,button('导出此工具契约',()=>exportContract({tool_name:name},name)));list.append(item);}
     detail.append(list);
     if(pending.length){
      const label=document.createElement('p');label.textContent='以下工具已发现，尚未进入可调用目录：';detail.append(label);

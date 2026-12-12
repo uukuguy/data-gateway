@@ -6,6 +6,8 @@ from urllib.parse import urlsplit
 
 from starlette.responses import JSONResponse
 
+from .toolset_management import ActivationConflict
+
 
 def _reject_cross_origin(request):
     origin = request.headers.get('origin')
@@ -319,14 +321,24 @@ def register_admin_routes(
                 body['tool_levels'] = contracts.tool_levels([name for group in body['toolsets'] for name in group['tools']])
                 return JSONResponse({**body, 'generation': management.generation})
             if action == 'set_activation':
-                bind_runtime(await asyncio.to_thread(
-                    management.set_activation,
-                    enabled=payload['enabled'],
-                    toolset_id=payload.get('toolset_id'),
-                    tool_name=payload.get('tool_name'),
-                    provider_id=payload.get('provider_id'),
-                ))
-                return JSONResponse({'status': 'active', **management_catalog()})
+                if 'generation' in payload and not isinstance(payload['generation'], str):
+                    raise ValueError('目录版本无效，请刷新后重新确认。')
+                try:
+                    updated = await asyncio.to_thread(
+                        management.set_activation,
+                        enabled=payload['enabled'],
+                        toolset_id=payload.get('toolset_id'),
+                        tool_name=payload.get('tool_name'),
+                        provider_id=payload.get('provider_id'),
+                        expected_generation=payload.get('generation'),
+                    )
+                except ActivationConflict as exc:
+                    # A different process may have published while this page was open.
+                    if management.runtime is not get_runtime():
+                        bind_runtime(management.runtime)
+                    return JSONResponse({'error': str(exc)}, 409)
+                bind_runtime(updated)
+                return JSONResponse({'status': 'active', 'generation': management.generation, **management_catalog()})
             if action == 'export_contract':
                 return JSONResponse(management.export_contract(
                     registration_id=payload.get('registration_id'),

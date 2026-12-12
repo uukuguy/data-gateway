@@ -21,6 +21,10 @@ def digest(document):
     return hashlib.sha256(json.dumps(document,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
 
 
+class ActivationConflict(ValueError):
+    """The catalog presented to the operator has changed."""
+
+
 class ToolsetManagement:
     def __init__(self,gateway,state):
         self.gateway=gateway
@@ -292,13 +296,15 @@ class ToolsetManagement:
         self.entries=entries;self.runtime=candidate
         return candidate
 
-    def set_activation(self,*,enabled,toolset_id=None,tool_name=None,provider_id=None):
+    def set_activation(self,*,enabled,toolset_id=None,tool_name=None,provider_id=None,expected_generation=None):
         with self._exclusive_publication():
             self._recover_publication()
             prior=(self.entries,self.policy,self.runtime)
             self._reload()
             if self.entries==prior[0] and self.policy==prior[1]:
                 self.runtime=prior[2]
+            if expected_generation is not None and expected_generation != self.generation:
+                raise ActivationConflict('上线状态或工具配置已变化，请刷新后重新确认。')
             return self._activate_loaded(enabled=enabled,toolset_id=toolset_id,tool_name=tool_name,provider_id=provider_id)
 
     def _provider_record(self, token):
