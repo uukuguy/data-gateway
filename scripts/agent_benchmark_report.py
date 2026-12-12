@@ -53,6 +53,11 @@ def summarize(root, *, seed=None):
             ):
                 raise ValueError(f"unexpected question or oracle {key}")
             marks = series.score(record, reference[1])
+            if review := record.get("review"):
+                marks["initial_passed"] = series.score(
+                    {**record, "answer": review["original"]}, reference[1]
+                )["passed"]
+                marks["review_accepted"] = review["accepted"]
         actions = record["calls"]
         requested = [fingerprint([r["tool"], r["arguments"]]) for r in actions]
         accepted = [
@@ -111,6 +116,11 @@ def summarize(root, *, seed=None):
         median_seconds=median(r["seconds"] for r in rows) if rows else None,
         failed=[r["case"] for r in rows if not r["passed"]],
     )
+    if not historical and any("initial_passed" in r for r in rows):
+        summary["review_attempts"] = sum("initial_passed" in r for r in rows)
+        summary["strict_before_review"] = sum(
+            r.get("initial_passed", r["passed"]) for r in rows
+        )
     if historical:
         summary["cited_any_valid_source"] = ratio("routed", rows)
         if any("initial_passed" in r for r in rows):

@@ -344,3 +344,35 @@ def test_optional_format_fix_cannot_add_sources_or_change_decision(
     else:
         assert not record["format_repair"]["accepted"]
         assert record["answer"] == original
+
+
+def test_review_keeps_first_answer_and_never_exposes_oracle(monkeypatch):
+    calls = []
+
+    async def choose(client, messages):
+        assert "secret_oracle" not in str(messages)
+        calls.append(messages)
+        return json.dumps(
+            {"answer": {"decision": "answer", "values": [7], "evidence": [1]}}
+        )
+
+    monkeypatch.setattr(series, "choose", choose)
+    original = dict(decision="answer", values=["7"], evidence=[1])
+    record = dict(
+        prompt="取数",
+        calls=[
+            dict(
+                turn=1,
+                tool="test",
+                arguments={},
+                reply={"status": "ok", "data": {"value": 7}},
+            )
+        ],
+        answer=original,
+        expected="secret_oracle",
+        seconds=0,
+    )
+    asyncio.run(series.review_answer(None, record))
+    asyncio.run(series.review_answer(None, record))
+    assert len(calls) == 1 and record["review"]["original"] == original
+    assert record["answer"]["values"] == [7] and len(record["calls"]) == 1

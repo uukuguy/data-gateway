@@ -184,6 +184,63 @@ async def interact(
     )
 
 
+REVIEW = """请独立复核刚才的回答，只能使用原问题及已有工具结果，不能再次调用工具。逐项核对每个要求，包含补充问题，所有被问及的数值按原顺序写入 values 且用 JSON 数字，不要加引号。解释不能替代 values。引用产生最终结果或实际缺口的返回轮次，不得只引用预检。若证据不足，decision 为 stop 且 values 为空，不得填零或猜测。保留正确内容，仍只输出一个 {"answer":{...}}。"""
+
+
+async def review_answer(client, record):
+    """Optional second look, without the oracle, a tool session or further source access."""
+    original = record.get("answer")
+    if not original or record.get("review"):
+        return
+    start = monotonic()
+    messages = [
+        {"role": "system", "content": SYSTEM},
+        {"role": "user", "content": record["prompt"]},
+    ]
+    for row in record["calls"]:
+        messages.extend(
+            [
+                {
+                    "role": "assistant",
+                    "content": compact(
+                        {"tool": row["tool"], "arguments": row["arguments"]}
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": f'MCP 返回第 {row["turn"]} 轮 '
+                    + compact(model_packet(row["reply"])),
+                },
+            ]
+        )
+    messages.extend(
+        [
+            {"role": "assistant", "content": compact({"answer": original})},
+            {"role": "user", "content": REVIEW},
+        ]
+    )
+    review = {
+        "original": original,
+        "request_sha256": fingerprint(messages),
+        "accepted": False,
+    }
+    record["review"] = review
+    try:
+        choice = json.loads(await choose(client, messages))
+        if (
+            isinstance(choice, dict)
+            and set(choice) == {"answer"}
+            and isinstance(choice["answer"], dict)
+        ):
+            record["answer"] = choice["answer"]
+            review["accepted"] = True
+    except (ValueError, httpx.HTTPError) as exc:
+        review["error"] = type(exc).__name__
+    finally:
+        review["seconds"] = round(monotonic() - start, 3)
+        record["seconds"] = round(record["seconds"] + review["seconds"], 3)
+
+
 def cases(seed):
     base = 100 + seed
     return {
@@ -603,6 +660,8 @@ async def main(args):
                         replacement=replacement,
                         turns=18 if case == "july" else 10,
                     )
+                if getattr(args, "review_answer", False):
+                    await review_answer(client, record)
                 record.update(
                     case=case,
                     model=MODEL,
@@ -628,4 +687,9 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--seed", default=1, type=int, choices=range(0, 28))
     parser.add_argument("--cases", nargs="+", choices=cases(1))
+    parser.add_argument(
+        "--review-answer",
+        action="store_true",
+        help="Keep the first answer and request a single review with the same evidence, without more tools",
+    )
     asyncio.run(main(parser.parse_args()))
