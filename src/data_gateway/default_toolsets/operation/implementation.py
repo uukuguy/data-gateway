@@ -9,13 +9,13 @@ async def align_object_metrics(queries: list[dict], bin_seconds: int, start_time
 
 @tool_definition(annotations=ANNOTATIONS)
 async def discover_metric_sources(metric_ref: dict, start_time: str | None=None, end_time: str | None=None) -> Result:
-    """按发现的指标引用和带时区的左闭右开时间窗，扫描实际数据来源，返回源编号、非空样本数、首末时间和缺失年表。最多10万样本、30秒，超限请缩短窗口；逐来源返回预期点、有效/缺测/空值/重复/冲突、覆盖率和最长无效段，不跨来源凑覆盖。随后显式选择source_id调用query_object_series。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。"""
+    """按发现的指标引用和带时区的左闭右开时间窗，扫描实际数据来源，返回源编号、非空样本数、首末时间和缺失年表。最多10万样本、30秒，超限请缩短窗口；逐来源返回预期点、有效/缺测/空值/重复/冲突、覆盖率和最长无效段，不跨来源凑覆盖。随后显式选择source_id调用query_object_series。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 只计未观测位置，详见 usage.sample_quality。核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。"""
     context = current_context()
     return await context.execute('discover_metric_sources', metric_ref=metric_ref, start_time=start_time, end_time=end_time)
 
 @tool_definition(annotations=ANNOTATIONS)
 async def get_metric_availability(metric_ref: dict, start_year: int, end_year: int, source_id: str | None=None) -> Result:
-    """按指标引用查1..10个年度中该对象/指标各来源的实际记录数与首末记录时间。缺年表或未连接时返回partial和scan_complete=false。可读年表无匹配记录时返回no_matching_records。record_span_slots统计首末记录之间含端点的位置数，minimum_missing_record_slots为最少缺失位置数，零不证明连续覆盖。宽表按桶计数，具体样本用discover_metric_sources核对。最多100来源/年，查询总限60秒。内部按对象和测点过滤；年表索引若以时间列开头，本次调用会扫描年表，调用方不能改写这条内部查询。"""
+    """按指标引用查1..10个年度中该对象/指标各来源的实际记录数与首末记录时间。缺年表或未连接时返回partial和scan_complete=false。可读年表无匹配记录时返回no_matching_records。record_span_slots统计首末记录之间含端点的位置数，minimum_missing_record_slots为最少缺失位置数，零不证明连续覆盖。宽表按桶计数，具体样本用discover_metric_sources核对。最多100来源/年，查询总限60秒。内部按对象和测点过滤；年表索引若以时间列开头，本次调用会扫描年表，调用方不能改写这条内部查询。核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。"""
     context = current_context()
     return await context.execute('get_metric_availability', metric_ref=metric_ref, start_year=start_year, end_year=end_year, source_id=source_id)
 
@@ -32,10 +32,10 @@ async def list_metric_coverage_index(metric_ref: dict | None=None, limit: int=20
     return await context.execute('list_metric_coverage_index', metric_ref=metric_ref, limit=limit, offset=offset, expected_index_ref=expected_index_ref)
 
 @tool_definition(annotations=ANNOTATIONS)
-async def list_object_metrics(object_ref: dict[str, str], limit: int=50, offset: int=0, measurement_id: str | None=None, query: str='') -> Result:
-    """用业务对象引用发现指标含义、源单位及可查询粒度，返回metric_ref和下一步调用方式，无需表名。作废或未适配指标不发布可查询引用；映射可调用不表示窗口有数。返回next_offset用于分页；query按指标名称/定义/编码字面子串搜索，measurement_id用于准确编码筛选。"""
+async def list_object_metrics(object_ref: dict[str, str], limit: int=50, offset: int=0, measurement_id: str | None=None, query: str='', expected_definition_revision: str | None=None) -> Result:
+    """用业务对象引用发现指标含义、源单位及可查询粒度，返回metric_ref和下一步调用方式，无需表名。作废或未适配指标不发布可查询引用；映射可调用不表示窗口有数。返回next_offset用于分页；query按指标名称/定义/编码字面子串搜索，measurement_id用于准确编码筛选。续页保持对象和筛选条件，传入 next_offset 作为 offset、首页 data.definition_revision 作为 expected_definition_revision。遇到 metric_revision_changed 或 source_changed 时丢弃已读分页，从首页重新发现指标。"""
     context = current_context()
-    return await context.execute('list_object_metrics', object_ref=object_ref, limit=limit, offset=offset, measurement_id=measurement_id, query=query)
+    return await context.execute('list_object_metrics', object_ref=object_ref, limit=limit, offset=offset, measurement_id=measurement_id, query=query, expected_definition_revision=expected_definition_revision)
 
 @tool_definition(annotations=ANNOTATIONS)
 async def query_database_series(mapping: str, object_id: str, measurement_id: str, start_time: str | None=None, end_time: str | None=None, source_id: str | None=None, statistics: list[StatisticName] | None=None, resolution: StatisticsResolution='period', threshold: float | None=None, cache_mode: CacheMode='use') -> Result:

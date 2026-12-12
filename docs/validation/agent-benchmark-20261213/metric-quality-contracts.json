@@ -2,6 +2,8 @@
   "scope": "local_mcp",
   "classic_and_progressive_usage_match": true,
   "tools": [
+    "list_object_metrics",
+    "get_metric_availability",
     "query_object_series",
     "query_database_series",
     "discover_metric_sources",
@@ -16,5 +18,6 @@
   "report_and_index_rules_match": true,
   "report_recovery_actions_verified": true,
   "source_change_restart_verified": true,
-  "series_alignment_revision_rules_verified": true
+  "series_alignment_revision_rules_verified": true,
+  "discovery_revision_rules_verified": true
 }

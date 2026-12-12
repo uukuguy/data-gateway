@@ -266,6 +266,7 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                 coverage_revisions = set()
                 revision_checks = []
                 series_checks = []
+                discovery_checks = []
 
                 async def plant_gateway(
                     tool,
@@ -312,6 +313,28 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                         )
                     else:
                         assert not reply.get("isError")
+                    if tool in {
+                        "list_object_metrics",
+                        "discover_metric_sources",
+                        "get_metric_availability",
+                    }:
+                        data = packet["data"]
+                        if tool == "list_object_metrics":
+                            revision = data["definition_revision"]
+                            assert (
+                                args.get("expected_definition_revision", revision)
+                                == revision
+                            )
+                            for metric in data["metrics"]:
+                                for option in metric["query_options"]:
+                                    assert option["metric_ref"]["revision"] == revision
+                        else:
+                            revision = data["source_revision"]
+                            assert args["metric_ref"]["revision"] == revision
+                        assert revision and isinstance(revision, str)
+                        coverage_revisions.add(revision)
+                        assert len(coverage_revisions) == 1
+                        discovery_checks.append(tool)
                     if tool in {
                         "get_metric_coverage_report",
                         "list_metric_coverage_index",
@@ -372,6 +395,13 @@ async def _evaluate(original, evidence, regions, equipment, generator_metrics, p
                     "query_database_series",
                     "align_object_metrics",
                 }
+                assert set(discovery_checks) == {
+                    "list_object_metrics",
+                    "discover_metric_sources",
+                    "get_metric_availability",
+                }
+                extra["discovery_revision_checks"] = len(discovery_checks)
+                extra["definition_pagination_verified"] = True
                 extra["series_revision_checks"] = len(series_checks)
                 extra["coverage_revision_checks"] = len(revision_checks)
                 extra["plant_gateway_calls"] = len(gateway_calls)

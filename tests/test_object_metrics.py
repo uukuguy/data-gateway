@@ -157,3 +157,32 @@ class ObjectMetricTests(unittest.TestCase):
                 self.assertEqual(failure.exception.reason, 'metric_revision_changed')
                 self.assertNotEqual(before, source_revision(self.gateway))
         self.assertEqual(self.calls, [])
+
+    def test_definition_page_rejects_change_during_or_between_reads(self):
+        from unittest.mock import patch
+
+        first = self.service.list(self.ref, limit=1)
+        args = dict(limit=1, offset=first['next_offset'],
+                    expected_definition_revision=first['definition_revision'])
+        self.assertEqual(self.service.list(self.ref, **args)['definition_revision'],
+                         first['definition_revision'])
+        backend = self.gateway.metadata_database
+        original = backend.query_records
+
+        def read(table, **kwargs):
+            page = original(table, **kwargs)
+            if table.endswith('.SG_SYS_MEAS_B'):
+                with sqlite3.connect(backend.driver.data_path) as db:
+                    db.execute("UPDATE SG_DIC_MEASTYPE SET DIMENSION='kW'")
+            return page
+
+        with patch.object(backend, 'query_records', read):
+            with self.assertRaises(SourceError) as error:
+                self.service.list(self.ref)
+            self.assertEqual(error.exception.reason, 'source_changed')
+        with self.assertRaises(SourceError) as error:
+            self.service.list(self.ref, **args)
+        self.assertEqual(error.exception.reason, 'metric_revision_changed')
+        fresh = self.service.list(self.ref)
+        self.assertNotEqual(fresh['definition_revision'], first['definition_revision'])
+        self.assertEqual({m['unit'] for m in fresh['metrics']}, {'kW'})

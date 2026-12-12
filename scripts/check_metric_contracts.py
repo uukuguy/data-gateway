@@ -11,6 +11,8 @@ from mcp.client.streamable_http import streamable_http_client
 from scripts.progressive_mcp_client import ProgressiveClient
 
 TOOLS = (
+    "list_object_metrics",
+    "get_metric_availability",
     "query_object_series",
     "query_database_series",
     "discover_metric_sources",
@@ -103,6 +105,25 @@ def verify_sections(name, entry, sections):
     assert summary["semantics"]["purpose"] == full["description"]
     constraints = summary["semantics"]["composition_constraints"]
     assert constraints == full["capability_summary"]["composition_constraints"]
+    if name in {
+        "list_object_metrics",
+        "get_metric_availability",
+        "discover_metric_sources",
+    }:
+        rule = short["usage"]["discovery_revision"]
+        assert rule in constraints and rule in full["description"]
+        assert "source_changed" in rule and "metric_revision_changed" in rule
+        if name == "list_object_metrics":
+            assert "expected_definition_revision" in full["input_schema"]["properties"]
+            assert (
+                "data.definition_revision" in rule
+                and "expected_definition_revision" in rule
+            )
+            return
+        assert "data.source_revision" in rule and "metric_ref.revision" in rule
+        assert "list_object_metrics" in rule
+        if name == "get_metric_availability":
+            return
     assert (
         "missing_points" in constraints[0]
         and "usage.sample_quality" in full["description"]
@@ -193,6 +214,7 @@ async def main():
         report_recovery_actions_verified=True,
         source_change_restart_verified=True,
         series_alignment_revision_rules_verified=True,
+        discovery_revision_rules_verified=True,
     )
 
 

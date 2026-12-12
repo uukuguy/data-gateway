@@ -184,16 +184,20 @@ SQLite 版本检查包含业务库、元数据库及非空 WAL 文件的文件�
 - 查看 `data[0].result` 的 `calculation.cache.fetched_intervals` 和 `provenance.source_query_ids`。首项为本次补取的区间数，后者在复用时列出采样请求。完全命中时区间数为零，本次仍有独立的 `request_id`。部分命中需同时保留历史和本次取样依据。
 - 数据或元数据的快照版本变更后，旧数据库指标引用会返回 `metric_revision_changed`。重新发现定义、来源与覆盖，不跨版本拼接。升级到本次版本后也需重新发现旧引用，旧月缓存、覆盖报告与覆盖索引不再命中。
 
-#### 原始时序、统计和对齐使用同一来源版本
+#### 指标发现、原始时序、统计和对齐使用同一来源版本
 
 主网关的数据库量测工具使用与覆盖日报相同的来源版本。比较不同工具的结果时，先核对版本，再核对对象、来源、单位和时间范围。
 
 | 工具 | 版本核对位置 |
 |---|---|
+| `list_object_metrics` | `data.definition_revision` 与每个可查询选项的 `metric_ref.revision` |
+| `discover_metric_sources`、`get_metric_availability` | `data.source_revision` 与输入的 `metric_ref.revision`，缺年表时也要核对 |
 | `query_object_series` | `provenance.source_revision` 与输入的 `metric_ref.revision` |
 | `query_database_series` | `provenance.source_revision`，同时核对映射、对象与指标标识 |
 | 上述两个工具的统计响应 | 外层版本与 `data[0].result.provenance.source_revision` |
 | `align_object_metrics` | `data.source_revision`、各项 `data.series[].provenance.source_revision` 及其输入指标引用版本 |
+
+指标分页先核对 `stable_ordering`。续页保持原对象、查询和筛选条件，将首页的 `definition_revision` 作为 `expected_definition_revision`，上页的 `next_offset` 作为 `offset`。分页期间收到 `metric_revision_changed` 或 `source_changed`，丢弃已读页，回到首页重查。版本只标识来源和映射，无法识别客户端更换了筛选条件。独立目录 MCP 使用自己的契约。
 
 执行中检测到来源变化时，整窗返回 `source_changed`。重新发现指标，核对定义和单位后重查整个窗口。对齐需要重新查询所有参与项。不能将已经读到的月份、单项统计或共同覆盖桶与新版本合并。升级前未做分段版本核对的数据库月缓存不再复用，首次查询可能重新取样。
 

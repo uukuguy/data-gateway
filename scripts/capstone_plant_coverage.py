@@ -930,6 +930,26 @@ async def check_plants(call, gateway, source, grids, units, meta, db):
 
     ref = await metric(site)
 
+    # Two pinned single-row pages must reproduce the first two definitions.
+    listing = "list_object_metrics"
+    obj = ref["object_ref"]
+    pair = await gateway(listing, object_ref=obj, limit=2)
+    head = await gateway(listing, object_ref=obj, limit=1)
+    assert head["stable_ordering"] and head["next_offset"] == 1
+    page_args = dict(object_ref=obj, limit=1, offset=head["next_offset"])
+    tail = await gateway(
+        listing, expected_definition_revision=head["definition_revision"], **page_args
+    )
+    assert len(pair["metrics"]) == 2
+    assert head["metrics"] + tail["metrics"] == pair["metrics"]
+    assert tail["next_offset"] == pair["next_offset"]
+    await gateway(
+        listing,
+        expected_definition_revision="stale",
+        reject="metric_revision_changed",
+        **page_args,
+    )
+
     async def unavailable(reason, *, metric_ref, **args):
         # Both routes use the same source mapping. Compare their observable
         # semantics against the known five-minute fixture, not just each other.

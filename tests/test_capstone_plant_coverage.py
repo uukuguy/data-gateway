@@ -340,6 +340,7 @@ def test_hourly_receipt_uses_real_gateway_counts_and_null_positions(
     import sqlite3
     from contextlib import closing
     from data_gateway.service import Gateway
+    from grid_database.domain.coverage_index import source_revision
     from grid_database.domain.object_metrics import ObjectMetrics
     from grid_database.database import access
     from scripts.capstone_plant_coverage import (
@@ -408,6 +409,7 @@ def test_hourly_receipt_uses_real_gateway_counts_and_null_positions(
             "INSERT INTO H_2025 VALUES(" + ",".join("?" * 64) + ")",
             [("site", MEASURE, *row) for row in rows],
         )
+        ref["revision"] = source_revision(gateway)
         _, profiles = minute_profiles(rows, 2025)
         result = asyncio.run(
             verify_exception_hours(call, ref, db, "H_2025", "site", profiles)

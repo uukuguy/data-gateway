@@ -14,9 +14,13 @@ class ObjectMetrics:
     def _revision(self):
         return source_revision(self.gateway)
 
-    def list(self, object_ref, limit=50, offset=0, measurement_id=None, query=''):
+    def list(self, object_ref, limit=50, offset=0, measurement_id=None, query='', expected_definition_revision=None):
         if self.metadata is None:
             raise SourceError('metadata_not_connected', 'Business metric definitions are not configured')
+        revision = self._revision()
+        if expected_definition_revision is not None and expected_definition_revision != revision:
+            raise SourceError('metric_revision_changed',
+                              '指标版本已变更。丢弃之前的分页结果，保持对象和筛选条件，从首页重新发现指标。')
         detail = self.objects.get(object_ref)
         if detail['object'] is None:
             raise SourceError('object_not_found', 'Metric discovery requires one verified business object')
@@ -38,7 +42,6 @@ class ObjectMetrics:
             filters['MEAS_ID'] = measurement_id
         page = self.metadata.query_records(self.schema + '.SG_SYS_MEAS_B', filters=filters, query=query, limit=limit, offset=offset)
         same_identity_domain = bool(self.gateway.database and self.gateway.database.source_id == self.metadata.source_id)
-        revision = self._revision()
         metrics = []
         unit_table = self.schema + '.SG_DIC_MEASTYPE'
         unit_available = any(t.key.casefold() == unit_table.casefold() and t.available for t in self.metadata._catalog())
@@ -108,6 +111,7 @@ class ObjectMetrics:
                             'gaps': (['storage_measurement_scale_unverified'] if object_ref['object_type']=='storage_unit' else []) +
                                     ([] if unit else ['unit_not_confirmed']) +
                                     ([] if same_identity_domain else ['data_identity_domain_not_verified'])})
+        check_source_revision(self.gateway, revision)
         return {'object': detail['object'], 'metrics': metrics, 'next_offset': page['next_offset'],
                 'stable_ordering': page['stable_ordering'], 'definition_revision': revision,
                 'limitations': ['Metric definition and adapter availability do not prove records in a requested window',
@@ -124,6 +128,7 @@ class ObjectMetrics:
                 '指标定义或映射已变更。请用原对象重新调用 list_object_metrics，核对单位和采样间隔后使用新的 metric_ref。',
             )
         page = self.list(metric_ref['object_ref'], limit=min(50, self.metadata.max_rows), measurement_id=metric_ref['measurement_id'])
+        check_source_revision(self.gateway, metric_ref['revision'])
         valid = any(o['metric_ref'] == metric_ref for m in page['metrics'] for o in m['query_options'])
         if not valid:
             raise ValueError('Metric reference is not an active mapped definition for this object')
@@ -132,15 +137,22 @@ class ObjectMetrics:
     def sources(self, metric_ref, start_time, end_time):
         from grid_database.database.series import read_series
         mapping = self._validate_ref(metric_ref)
-        return read_series(self.gateway.database, mapping, metric_ref['object_ref']['object_id'],
+        data = read_series(self.gateway.database, mapping, metric_ref['object_ref']['object_id'],
                            metric_ref['measurement_id'], start_time, end_time,
                            max_points=100_000, timeout=30, discover_sources=True)
+        return self._verified_discovery(data, metric_ref)
 
     def availability(self, metric_ref, start_year, end_year, source_id=None):
         from grid_database.database.availability import metric_availability
-        mapping=self._validate_ref(metric_ref)
-        return metric_availability(self.gateway.database,mapping,metric_ref['object_ref']['object_id'],
-            metric_ref['measurement_id'],start_year,end_year,source_id)
+        mapping = self._validate_ref(metric_ref)
+        data = metric_availability(self.gateway.database, mapping, metric_ref['object_ref']['object_id'],
+                                   metric_ref['measurement_id'], start_year, end_year, source_id)
+        return self._verified_discovery(data, metric_ref)
+
+    def _verified_discovery(self, data, metric_ref):
+        revision = metric_ref['revision']
+        check_source_revision(self.gateway, revision)
+        return {**data, 'source_revision': revision}
 
     def query(self, metric_ref, start_time, end_time, source_id=None, statistics=None,
               resolution='period', threshold=None, cache_mode='use', *, retain_invalid_points=False):

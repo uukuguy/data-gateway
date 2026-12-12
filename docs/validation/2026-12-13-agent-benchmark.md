@@ -228,3 +228,9 @@ node tests/browser/data_service_overview.cjs
 两项对齐分别在第一项和第二项读取后触发变更，均返回 `source_changed`，不输出分桶或共同覆盖。稳定环境下另对统计子结果及两个对齐来源逐一注入错误版本，校验脚本均拒绝。该测试只对临时副本写入数据，未对本地业务副本执行变更。
 
 本机发行版 `20261213-series-revision-2` 使用只读业务副本。[电厂验证](agent-benchmark-20261213/capstone-plant-coverage.json)的 147 次网关调用中，91 次时序与对齐检查、32 次日报与索引检查的来源版本一致。[契约检查](agent-benchmark-20261213/metric-quality-contracts.json)通过。电网两个来源在[首次读取](agent-benchmark-20261213/capstone-grid-intervals-cold.json)时均未命中，子窗直接复用，扩窗各补取一个区间。[再次读取](agent-benchmark-20261213/capstone-grid-intervals.json)时首窗、子窗、扩窗均命中，无需补取。两轮各核对 19 次调用。运行中修改来源的场景仅在隔离测试中验证。
+
+## 从指标定义到来源与年度可用性的版本核对
+
+[分页反例](../../tests/test_object_metrics.py)在读完指标定义后将临时单位字典从 MW 改为 kW。网关必须以 `source_changed` 拒绝这次读取，旧首页版本续页时返回 `metric_revision_changed`。重新读取首页后，所有定义采用更新后的单位。[扫描反例](../../tests/test_coverage_revision_guard.py)在来源或年度扫描完成后、结果返回前通过另一个连接提交变更。修复前两种调用都返回成功。修复后均拒绝整次结果，旧引用失效，使用新版本重查成功。写入仅发生在隔离测试库。
+
+本机发行版 `20261213-discovery-revision` 的[电厂联调](agent-benchmark-20261213/capstone-plant-coverage.json)通过 Capstone 适配器执行 151 次网关调用。24 次发现、91 次时序与对齐、32 次日报与索引核对使用同一来源版本。两次单行读取拼接后与一次双行读取逐项相等，下一偏移量一致，伪造的过期版本续页被拒绝。[八项契约](agent-benchmark-20261213/metric-quality-contracts.json)在常规发现与渐进发现中提供相同使用说明。只读业务副本验证了稳定版本和过期参数，未在读取期间修改业务副本。

@@ -147,8 +147,10 @@
     "database_and_object_series_quality_verified": true,
     "generator_coverage_verified": false
   },
+  "discovery_revision_checks": 24,
+  "definition_pagination_verified": true,
   "series_revision_checks": 91,
   "coverage_revision_checks": 32,
-  "plant_gateway_calls": 147,
+  "plant_gateway_calls": 151,
   "inventory_calls": 14
 }

@@ -54,7 +54,7 @@ class Operations:
                           gaps=[gap('coverage_items_incomplete','Inspect per-window results')] if partial else [])
 
 
-    def list_object_metrics(self, object_ref, limit=50, offset=0, measurement_id=None, query=''):
+    def list_object_metrics(self, object_ref, limit=50, offset=0, measurement_id=None, query='', expected_definition_revision=None):
         from data_gateway.instance_data_sources import call_binding_failure, captured_backends
         with captured_backends(self) as held:
             failure=call_binding_failure(held)
@@ -64,7 +64,7 @@ class Operations:
             from grid_database.domain.object_metrics import ObjectMetrics
             from grid_database.database.source_access import DatabaseSourceAccess
             return DatabaseSourceAccess(held.metadata).response('object_metrics', ObjectMetrics(self).list,
-                object_ref=object_ref, limit=limit, offset=offset, measurement_id=measurement_id, query=query)
+                object_ref=object_ref, limit=limit, offset=offset, measurement_id=measurement_id, query=query, expected_definition_revision=expected_definition_revision)
 
 
     def discover_metric_sources(self, metric_ref, start_time, end_time):

@@ -60,7 +60,11 @@ def test_classic_and_progressive_sample_quality(contracts):
 def test_usage_and_complete_cannot_agree_on_wrong_missing_semantics(contracts, name):
     rows = deepcopy(contracts)
     for section in ("usage", "complete"):
-        rows[name][1][section]["usage"]["sample_quality"]["missing_points"] = "unknown"
+        usage = rows[name][1][section]["usage"]
+        if "sample_quality" in usage:
+            usage["sample_quality"]["missing_points"] = "unknown"
+        else:
+            usage["discovery_revision"] = "unknown"
     with pytest.raises(AssertionError):
         verify(rows)
 

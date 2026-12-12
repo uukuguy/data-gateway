@@ -358,3 +358,34 @@ def test_stable_revision_is_shared_by_cached_stats_and_aligned_sources(source):
         broken["data"]["series"][i]["provenance"]["source_revision"] = "stale"
         with pytest.raises(AssertionError):
             check_series_revision("align_object_metrics", {"queries": queries}, broken)
+
+
+@pytest.mark.parametrize("annual", [True, False])
+def test_discovery_revision_after_scan(source, monkeypatch, annual):
+    from grid_database.database import availability, series
+
+    gateway, ref, commit, _ = source
+    if annual:
+        module, name = availability, "metric_availability"
+
+        def lookup(metric):
+            return gateway.get_metric_availability(metric, 2025, 2025, "a")
+    else:
+        module, name = series, "read_series"
+
+        def lookup(metric):
+            return gateway.discover_metric_sources(metric, START, END)
+
+    original = getattr(module, name)
+
+    def scan(*args, **kwargs):
+        data = original(*args, **kwargs)
+        commit()
+        return data
+
+    with monkeypatch.context() as patch:
+        patch.setattr(module, name, scan)
+        rejected(lookup(ref))
+    assert lookup(ref)["gaps"][0]["reason"] == "metric_revision_changed"
+    fresh = dict(ref, revision=source_revision(gateway))
+    assert lookup(fresh)["data"]["source_revision"] == fresh["revision"]
