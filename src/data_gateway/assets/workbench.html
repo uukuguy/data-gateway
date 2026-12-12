@@ -131,7 +131,7 @@ board.querySelectorAll('[data-open]').forEach(button=>button.onclick=()=>openToo
 board.querySelectorAll('[data-open-tool]').forEach(button=>button.onclick=()=>openLevelTool(button.dataset.toolset,button.dataset.openTool));
 board.querySelectorAll('[data-stop]').forEach(button=>button.onclick=()=>setToolset(button.dataset.stop,false));
 board.querySelectorAll('[data-start]').forEach(button=>button.onclick=()=>setToolset(button.dataset.start,true));
-root.querySelectorAll('[data-provider]').forEach(button=>button.onclick=()=>setProvider(button.dataset.provider,button.dataset.enable==='true'));
+root.querySelectorAll('[data-provider]').forEach(button=>button.onclick=()=>setProvider(button.dataset.provider,button.dataset.enable==='true',buckets.get(button.dataset.provider).name));
 board.querySelectorAll('[data-refresh-mcp]').forEach(button=>button.onclick=()=>previewProviderRefresh(button.dataset.refreshMcp,button));
 board.querySelectorAll('[data-export]').forEach(button=>button.onclick=()=>exportToolset(button.dataset.export));
 board.querySelectorAll('[data-band]').forEach(button=>button.onclick=()=>{if(button.disabled)return;toolsetPages[button.dataset.band]=(toolsetPages[button.dataset.band]||0)+Number(button.dataset.dir);paintToolsetBoard();});
@@ -144,7 +144,12 @@ let providerResizeTimer;
 window.addEventListener('resize',()=>{clearTimeout(providerResizeTimer);providerResizeTimer=setTimeout(()=>{if(toolsetCatalog.length)paintToolsetBoard();},120);});
 function publicationMessage(entry){if(entry.configuration_status==='inactive')return '原量测测试源已关闭，不向客户端发布；需要测试时显式启用该源。';if(entry.provider_enabled===false)return '提供方已下线，开通选择已保留，尚未对外发布。';if(entry.configuration_status==='not_configured')return '连接未配置，开通选择已保留，尚未对外发布。';const count=(entry.published_tools||[]).length;return count?'已发布 '+count+' 个工具，客户端刷新目录后可发现。':'当前没有已发布工具，请检查工具状态及连接配置。';}
 async function setToolset(id,enabled){const buttons=[...document.querySelectorAll('[data-start],[data-stop]')];buttons.forEach(b=>b.disabled=true);try{await manageToolsets({action:'set_activation',toolset_id:id,enabled});await discover();const entry=toolsetCatalog.find(g=>g.id===id);message(enabled?'已开通。'+(entry?publicationMessage(entry):'请核对发布状态。'):'已停用，工具集仍保留在工作台，外部客户端不再发现其中工具。');}catch(e){message(e.message,true);buttons.forEach(b=>b.disabled=false);}}
-async function setProvider(id,enabled){if(!enabled)selectedProviderId=id;const buttons=[...document.querySelectorAll('[data-provider]')];buttons.forEach(button=>button.disabled=true);try{await manageToolsets({action:'set_activation',provider_id:id,enabled});await discover();const entries=toolsetCatalog.filter(g=>(g.metadata?.provider_id||g.provider)===id);const count=new Set(entries.flatMap(g=>g.published_tools||[])).size;message(enabled?'已上线。各工具集开通或停用选择保持不变；当前 '+count+' 个工具已发布。'+(entries.some(g=>g.configuration_status==='not_configured')?'部分连接或能力未配置，上线不表示源服务已连通。':''):'已下线，工具已从外部目录收回。全部工具集仍显示，开通或停用选择保持不变。');}catch(e){message(e.message,true);buttons.forEach(button=>button.disabled=false);}}
+async function setProvider(id,enabled,name){
+ if(!enabled){
+  if(!confirm('确认下线“'+name+'”（'+id+'）？主网关将收回该提供方的全部工具。已派发的请求仍可能完成。已单独授权的原生 MCP 代理仍可访问。'))return;
+  selectedProviderId=id;
+ }
+ const buttons=[...document.querySelectorAll('[data-provider]')];buttons.forEach(button=>button.disabled=true);try{await manageToolsets({action:'set_activation',provider_id:id,enabled});await discover();const entries=toolsetCatalog.filter(g=>(g.metadata?.provider_id||g.provider)===id);const count=new Set(entries.flatMap(g=>g.published_tools||[])).size;message(enabled?'已上线。各工具集开通或停用选择保持不变；当前 '+count+' 个工具已发布。'+(entries.some(g=>g.configuration_status==='not_configured')?'部分连接或能力未配置，上线不表示源服务已连通。':''):'已下线，工具已从外部目录收回。全部工具集仍显示，开通或停用选择保持不变。');}catch(e){message(e.message,true);buttons.forEach(button=>button.disabled=false);}}
 async function exportToolset(id){try{downloadJson(await manageToolsets({action:'export_contract',toolset_id:id}),id);}catch(e){message(e.message,true);}}
 async function reviewToolset(id){try{const document=await manageToolsets({action:'export_contract',toolset_id:id});const docs=document.registrations||[document];const tools=docs.flatMap(doc=>doc.tools||[]);const pending=docs.flatMap(doc=>doc.metadata?.mcp_refresh?.pending_tools||[]);const kindName={local:'进程内',mcp:'MCP',http:'HTTP'};$('toolset-review-title').textContent=docs[0].title||id;$('toolset-review-body').innerHTML=`<p class="picker-note">${esc(docs.map(doc=>[doc.provider,doc.version].filter(Boolean).join(' · ')).filter(Boolean).join('；'))}。查看不会改变调用状态。</p>${docs.map(doc=>`<p>${esc(doc.description||'')}</p>`).join('')}${pending.length?'<p class="notice">已发现 '+pending.length+' 个工具，待完善发布契约；可进入工具验证手动调用。</p><div class="table-wrap"><table><thead><tr><th>工具</th><th>待处理原因</th></tr></thead><tbody>'+pending.map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+esc(t.reason)+'</td></tr>').join('')+'</tbody></table></div>':''}${tools.map(tool=>{const fields=Object.keys((tool.input_schema||{}).properties||{});const kind=kindName[tool.execution?.kind]||tool.execution?.kind||'';const readonly=tool.annotations?.readOnlyHint===true?'只读':'需核对副作用';return `<article class="picker-item"><div><strong>${esc(displayToolName(tool.name))}</strong><code>${esc(tool.name)}</code><p>${esc(tool.description||'没有说明')}</p><small>${esc(kind)} · ${esc(readonly)}${fields.length?' · 输入：'+fields.map(esc).join('、'):''}</small></div></article>`}).join('')||'<p class="picker-note">本组暂无具备接入契约的工具。</p>'}`;$('toolset-review').showModal();}catch(e){message(e.message,true);}}
 async function previewProviderRefresh(connectionId,button){
@@ -224,10 +229,7 @@ async function loadServiceOverview(){
      if(offline&&entries.every(g=>g.configuration_status==='not_configured')){
       toggle.disabled=true;toggle.title='连接或必要能力未配置，暂不能上线';
      }
-     toggle.onclick=()=>{
-      if(online&&!confirm('确认下线“'+title.textContent+'”（'+id+'）？主网关将收回该提供方的全部工具。已单独授权的原生 MCP 代理仍可访问。'))return;
-      setProvider(id,!online);
-     };
+     toggle.onclick=()=>setProvider(id,!online,title.textContent);
      item.append(toggle);
     }
     root.append(item);

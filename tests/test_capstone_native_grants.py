@@ -113,3 +113,25 @@ def test_offline_and_revoked_have_distinct_diagnostics():
     assert verify_denials(rows, publication=True)["denials_without_dispatch"] == 2
     with pytest.raises(AssertionError):
         verify_denials(rows)
+
+
+@pytest.mark.parametrize("publication", [True, False])
+def test_both_denials_must_finish_during_the_first_upstream_call(publication):
+    rows = events()
+    if publication:
+        rows[7]["error_code"] = "publication_changed"
+        rows[9]["error_code"] = "tool_not_available"
+    shifted = rows[:3] + rows[6:10] + rows[3:6] + rows[10:]
+    assert (
+        verify_denials(shifted, publication=publication, inflight=True)[
+            "denials_during_upstream_call"
+        ]
+        == 2
+    )
+    for wrong in (
+        rows,
+        rows[:3] + rows[6:8] + rows[3:6] + rows[8:],
+        rows[:2] + rows[6:10] + rows[2:6] + rows[10:],
+    ):
+        with pytest.raises(AssertionError):
+            verify_denials(wrong, publication=publication, inflight=True)

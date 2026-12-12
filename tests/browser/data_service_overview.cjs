@@ -29,7 +29,7 @@ const assert=require('node:assert/strict');
       provider_enabled:online,published_tools:online?['one']:[],tools:['one'],metadata:{provider_id:'p',mcp_service_id:'source'}}]}});
    }
    if(path==='/api/config')return route.fulfill({json:{gateway:{}}});
-   return route.fulfill({json:{tools:[{name:'discover_gateway'},{name:'describe_gateway_contract'}],cases:[],runs:[]}});
+   return route.fulfill({json:{tools:['discover_gateway','describe_gateway_contract'].map(name=>({name,inputSchema:{type:'object',properties:{}}})),cases:[],runs:[]}});
   });
   const base='http://127.0.0.1:18797';
   await page.goto(base+'/');
@@ -43,12 +43,16 @@ const assert=require('node:assert/strict');
   await page.evaluate(()=>{Element.prototype.scrollIntoView=function(){window.lastSection=this.dataset.providerSection;};});
   await overview.getByRole('button',{name:'查看工具集'}).click();
   assert.equal(await page.evaluate(()=>window.lastSection),'p');
-  for(const panel of [overview,page.locator('#mcp-publication')]){
-   if(panel!==overview)await page.goto(base+'/mcp-services');
-   const toggle=name=>panel.getByRole('button',{name,exact:true});
+  const board=page.locator('#toolset-board');
+  const services=page.locator('#mcp-publication');
+  for(const panel of [overview,board,services]){
+   if(panel===services)await page.goto(base+'/mcp-services');
+   const toggle=name=>panel.getByRole('button',{name:panel===board?name+'提供方 Provider':name,exact:true});
    const before=changes.length;
-   page.once('dialog',d=>d.dismiss());
+   let cancelled=false;
+   page.once('dialog',d=>{cancelled=true;return d.dismiss()});
    await toggle('下线').click();
+   assert.ok(cancelled);
    assert.equal(changes.length,before);
    page.once('dialog',d=>{confirmations.push(d.message());return d.accept()});
    await toggle('下线').click();
@@ -62,8 +66,12 @@ const assert=require('node:assert/strict');
   fail=true;
   page.once('dialog',d=>{confirmations.push(d.message());return d.accept()});
   await page.locator('#mcp-publication').getByRole('button',{name:'下线',exact:true}).click();
-  assert.ok(confirmations.length>=2);
-  for(const message of confirmations)assert.match(message,/已单独授权的原生 MCP 代理仍可访问/);
+  assert.equal(confirmations.length,4);
+  for(const message of confirmations){
+   assert.match(message,/Provider.*（p）/);
+   assert.match(message,/已派发的请求仍可能完成/);
+   assert.match(message,/已单独授权的原生 MCP 代理仍可访问/);
+  }
   await page.getByText(/拒绝修改/).waitFor();
   await page.getByRole('button',{name:'刷新上线状态'}).click();
   await page.locator('#mcp-publication').getByText('已上线',{exact:true}).waitFor();

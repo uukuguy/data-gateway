@@ -2,11 +2,12 @@
 
 import argparse
 import asyncio
-from contextlib import AsyncExitStack, closing
+from contextlib import AsyncExitStack, asynccontextmanager, closing
 import json
 from pathlib import Path
 from secrets import token_hex
 import sqlite3
+from threading import Event
 from tempfile import TemporaryDirectory
 
 import httpx
@@ -134,7 +135,7 @@ async def switch_provider(http, endpoint, manager, enabled):
     return provider_state(response.json(), enabled)
 
 
-def verify_denials(events, *, publication=False):
+def verify_denials(events, *, publication=False, inflight=False):
     changed = "publication_changed" if publication else "authorization_view_changed"
     selected = [e for e in events if e.get("tool") == EXECUTE]
     starts = [e for e in selected if e["event"] == "started" and not e.get("stage")]
@@ -176,15 +177,61 @@ def verify_denials(events, *, publication=False):
             assert span[1]["parent_span_id"] == span[0]["span_id"]
             assert span[2]["parent_span_id"] == span[1]["span_id"]
             assert all(e.get("status") == "ok" for e in span[3:])
+    if inflight:
+        # Each request's structure was checked above. The two refused calls
+        # must fit entirely between upstream start and finish of the first.
+        assert [e["request_id"] for e in selected] == [
+            starts[i]["request_id"] for i in [0] * 3 + [1, 1, 2, 2] + [0] * 3 + [3] * 6
+        ]
     return dict(
+        **(dict(denials_during_upstream_call=2) if inflight else {}),
         execution_requests=len(starts),
         matched_events=len(selected),
         denials_without_dispatch=2,
     )
 
 
+class ReadGate:
+    """Hold the first synthetic query in the native MCP worker before SQL."""
+
+    def __init__(self):
+        self.loop = asyncio.get_running_loop()
+        self.entered = asyncio.Event()
+        self.release = Event()
+
+    def wait_in_worker(self):
+        self.loop.call_soon_threadsafe(self.entered.set)
+        if not self.release.wait(20):
+            raise TimeoutError("Transition did not finish before the read deadline")
+
+
+@asynccontextmanager
+async def first_query(call, gate):
+    task = asyncio.create_task(call)
+    try:
+        if gate is None:
+            await task
+        else:
+            await asyncio.wait_for(gate.entered.wait(), timeout=15)
+            assert not task.done()
+        yield task
+    finally:
+        if gate:
+            gate.release.set()
+        await task
+
+
 async def exercise(
-    root, client, token, adapter, traffic, reads, initial, *, publication_manager=None
+    root,
+    client,
+    token,
+    adapter,
+    traffic,
+    reads,
+    initial,
+    *,
+    publication_manager=None,
+    gate=None,
 ):
     publication = publication_manager is not None
     endpoint = url(root, "reader.json")
@@ -210,10 +257,12 @@ async def exercise(
     plan = await invoke(PREPARE, catalog, request=request)
     assert plan["execution_allowed"] and not plan["query_executed"] and not reads
     args = dict(request=request, expected_query_ref=plan["query_ref"])
-    first = await invoke(EXECUTE, catalog, **args)
-    assert first["rows"] == [{"t.ID": "s1"}] and len(reads) == 1
     headers = {"Authorization": "Bearer " + token}
-    async with httpx.AsyncClient(headers=headers, trust_env=False, timeout=20) as http:
+    async with (
+        httpx.AsyncClient(headers=headers, trust_env=False, timeout=20) as http,
+        first_query(invoke(EXECUTE, catalog, **args), gate) as pending,
+    ):
+        assert len(reads) == 1
         proxy = endpoint + "/services/" + SERVICE
         before = len(traffic)
 
@@ -292,6 +341,11 @@ async def exercise(
                 result = await session.call_tool(EXECUTE, args)
                 assert result.isError
         assert len(traffic) == before and len(reads) == 1
+        if gate:
+            assert not pending.done()
+            gate.release.set()
+        first = await pending
+        assert first["rows"] == [{"t.ID": "s1"}] and len(reads) == 1
         async with streamable_http_client(proxy, http_client=http) as (
             reader,
             writer,
@@ -330,7 +384,10 @@ async def exercise(
     events = [json.loads(line) for line in log.splitlines()]
     return dict(
         scope="isolated_synthetic_sqlite",
-        diagnostics=verify_denials(events, publication=publication),
+        diagnostics=verify_denials(
+            events, publication=publication, inflight=gate is not None
+        ),
+        **(dict(dispatched_read_completed_once=True) if gate else {}),
         model_called=False,
         stale_catalog_rejected=True,
         denied_main_route_dispatches=0,
@@ -349,7 +406,9 @@ async def exercise(
     )
 
 
-async def run(*, publication=False, evidence_check=None, with_catalog=False):
+async def run(
+    *, publication=False, inflight=False, evidence_check=None, with_catalog=False
+):
     from capstone_agent import data_gateway_mcp as adapter
     from epri_query.server import create_app
     from epri_query.database.exploration import Exploration
@@ -368,10 +427,13 @@ async def run(*, publication=False, evidence_check=None, with_catalog=False):
                 "CREATE TABLE stations(ID TEXT PRIMARY KEY); INSERT INTO stations VALUES('s1');"
             )
         reads, traffic = [], []
+        gate = ReadGate() if inflight else None
         original = Exploration.query
 
         def record(self, *args, **kwargs):
             reads.append(1)
+            if gate and len(reads) == 1:
+                gate.wait_in_worker()
             return original(self, *args, **kwargs)
 
         patch.setattr(Exploration, "query", record)
@@ -465,6 +527,7 @@ async def run(*, publication=False, evidence_check=None, with_catalog=False):
                     traffic,
                     reads,
                     initial,
+                    gate=gate,
                     publication_manager=manager if publication else None,
                 )
             log = (root / "calls.jsonl").read_text()
@@ -483,8 +546,9 @@ if __name__ == "__main__":
         action="store_true",
         help="Toggle workbench publication with fixed grants",
     )
-    print(
-        json.dumps(
-            asyncio.run(run(publication=parser.parse_args().publication)), indent=2
-        )
+    parser.add_argument(
+        "--inflight",
+        action="store_true",
+        help="Switch access while the first native query is in progress",
     )
+    print(json.dumps(asyncio.run(run(**vars(parser.parse_args()))), indent=2))

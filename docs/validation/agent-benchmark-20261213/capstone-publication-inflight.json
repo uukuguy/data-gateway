@@ -1,0 +1,19 @@
+{
+  "scope": "isolated_synthetic_sqlite",
+  "diagnostics": {
+    "denials_during_upstream_call": 2,
+    "execution_requests": 4,
+    "matched_events": 16,
+    "denials_without_dispatch": 2
+  },
+  "dispatched_read_completed_once": true,
+  "model_called": false,
+  "stale_catalog_rejected": true,
+  "denied_main_route_dispatches": 0,
+  "provider_offline_verified": true,
+  "toolset_selection_preserved": true,
+  "independent_proxy_while_offline": true,
+  "explicitly_granted_proxy_executions": 1,
+  "restored_query_verified": true,
+  "total_executions": 3
+}
