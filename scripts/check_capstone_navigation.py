@@ -310,13 +310,36 @@ async def verify_adapter_recovery(
     assert result["rows"] == [{"n": total}]
     published = catalog["tools"][key]["name"]
 
-    async def activate(enabled):
+    async def activate(enabled, target=published):
         response = await http.post(
             "/admin/toolsets",
-            json=dict(action="set_activation", tool_name=published, enabled=enabled),
+            json=dict(action="set_activation", tool_name=target, enabled=enabled),
         )
         response.raise_for_status()
 
+    # Direct discovery of a randomized execution name must lead back to this
+    # connection's current preflight only, even with a second provider present.
+    def companions(view, key):
+        return view["tools"][key]["progressive"]["capability"]["semantics"][
+            "companion_tools"
+        ]
+
+    preflight_name = catalog["tools"][prepare]["name"]
+    source_name = catalog["tools"][description]["name"]
+    assert companions(catalog, execute) == [preflight_name, source_name]
+    before = len(reads)
+    opened = len(sessions)
+    await activate(False, preflight_name)
+    try:
+        withdrawn = await client.prepare()
+        assert companions(withdrawn, execute) == [source_name]
+        assert prepare not in withdrawn["tools"]
+        assert (await query_route(client, withdrawn, provider))[1] is None
+        assert len(reads) == before and len(sessions) == opened
+    finally:
+        await activate(True, preflight_name)
+    restored_preflight = await client.prepare()
+    assert companions(restored_preflight, execute) == [preflight_name, source_name]
     await activate(False)
     try:
         before = len(reads)

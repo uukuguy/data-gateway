@@ -24,9 +24,10 @@ OPERATION_ROLES = {
 }
 COMPANIONS = {
     'describe_service': ['search_data_catalog'],
-    'search_data_catalog': ['describe_data_table'],
-    'describe_data_table': ['prepare_data_query'],
-    'prepare_data_query': ['execute_data_query'],
+    'search_data_catalog': ['describe_data_table', 'describe_service'],
+    'describe_data_table': ['prepare_data_query', 'search_data_catalog', 'describe_service'],
+    'prepare_data_query': ['execute_data_query', 'describe_data_table', 'describe_service'],
+    'execute_data_query': ['prepare_data_query', 'describe_service'],
 }
 SEARCH_HINTS = {
     'describe_service': (['结构化查询服务', '查询来源', '数据环境'], '核对查询服务的来源身份、环境和读取限制'),

@@ -32,6 +32,7 @@ for (const publication of Object.values(control)) {
 const published = index(publications, admittedNames);
 const stripped = index(control, admittedNames);
 let conditions = 0;
+let executionLinks = 0;
 for (const name of admittedNames) {
   const entry = publications[name].progressive;
   if (!['epri-query','epri-catalog'].includes(entry?.provider_id)) continue;
@@ -45,6 +46,26 @@ for (const name of admittedNames) {
         JSON.stringify(selection.fields[key]) !== JSON.stringify(declared)) {
       throw Error('Missing or partial tool selection condition: ' + key);
     }
+  }
+  if (entry.provider_id === 'epri-query' &&
+      entry.capability.semantics.operation_role === 'query-execution/1') {
+    const [prepare, source] = hit.companion_tools ?? [];
+    const preflight = publications[prepare]?.progressive;
+    const description = publications[source]?.progressive;
+    if (preflight?.provider_id !== entry.provider_id ||
+        preflight.capability.semantics.operation_role !== 'query-preflight/1' ||
+        description?.provider_id !== entry.provider_id ||
+        description.capability.semantics.exploration?.role !== 'source-description/1' ||
+        entry.capability.semantics.companion_tools?.[0] !== publications[prepare].name) {
+      throw Error('Missing authorized preflight or source entry for execution');
+    }
+    const limited = index(publications, admittedNames.filter(key => key !== prepare));
+    const result = await limited.tools[0].execute('search', {query:name});
+    const visible = JSON.parse(result.content[0].text).tools.find(tool => tool.name === name);
+    if (visible?.companion_tools?.length !== 1 || visible.companion_tools[0] !== source) {
+      throw Error('Unexpected companion after removing preflight from search grants');
+    }
+    executionLinks++;
   }
   conditions++;
 }
@@ -76,5 +97,5 @@ const hits = scores => Object.values(scores).filter(rank => rank && rank <= 3).l
 console.log(JSON.stringify({scope:'authorized_tool_search', admitted:admittedNames.length,
   selection_conditions_checked:conditions, top_three:hits(ranks), control_top_three:hits(baseline), cases:cases.length,
   first_page_ranks:ranks, control_first_page_ranks:baseline, excluded_targets_hidden:true,
-  model_evaluated:false, production_verified:false}));
+  execution_links_checked:executionLinks, model_evaluated:false, production_verified:false}));
 if (hits(ranks) !== cases.length) process.exitCode = 2;

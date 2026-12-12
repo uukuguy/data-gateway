@@ -40,6 +40,10 @@ class ProtocolTests(unittest.TestCase):
                 for tool in definitions:
                     companions = tool.meta.get('data-gateway/companion-tools', [])
                     self.assertTrue(set(companions) <= published - {tool.name})
+                    if tool.name == 'execute_data_query':
+                        self.assertEqual(companions, ['prepare_data_query', 'describe_service'])
+                    if tool.name != 'describe_service':
+                        self.assertIn('describe_service', companions)
                     role = tool.meta.get('data-gateway/operation-role')
                     if tool.name == 'describe_service':
                         self.assertIsNone(role)

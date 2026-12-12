@@ -86,7 +86,12 @@ def test_native_links_resolve_only_on_the_same_connection():
         tool.definition.execution.target = "one/" + native
         tool.definition.tool_id = name
     check_views(service, ["renamed"])
-    service.runtime.tools["renamed"].definition.execution.target = "two/next"
+    target = service.runtime.tools["renamed"].definition.execution
+    target.environment_id = "other"
+    check_views(service, [])
+    target.environment_id = source.definition.execution.environment_id
+    check_views(service, ["renamed"])
+    target.target = "two/next"
     check_views(service, [])
 
 

@@ -51,7 +51,8 @@ def published_summary(tool, runtime):
             continue
         definition = candidate.definition
         if execution.kind == 'mcp':
-            if definition.execution.kind != 'mcp':
+            if (definition.execution.kind != 'mcp'
+                    or definition.execution.environment_id != execution.environment_id):
                 continue
             connection, _, native = definition.execution.target.partition('/')
             if connection != execution.target.partition('/')[0]:
