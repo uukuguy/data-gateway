@@ -24,5 +24,6 @@
   "winding_station_rules_verified": true,
   "calendar_year_bounds_verified": true,
   "observation_identity_verified": true,
-  "publication_rules_verified": true
+  "publication_rules_verified": true,
+  "index_recovery_verified": true
 }

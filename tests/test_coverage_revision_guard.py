@@ -672,3 +672,102 @@ def test_unconfigured_memory_cache_does_not_create_index(source, tmp_path):
     assert page["status"] == "unavailable"
     assert page["gaps"][0]["reason"] == "coverage_index_not_configured"
     assert not list(tmp_path.glob("*.coverage.sqlite"))
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_inaccessible_index_can_resume_only_unchanged_selection(source, changed):
+    gateway, ref, _, index = source
+    read = gateway.list_metric_coverage_index
+    empty = read(metric_ref=ref)
+    assert empty["status"] == "ok" and empty["data"]["total_entries"] == 0
+    first, second = report(gateway, ref)["data"]["items"]
+    page = read(metric_ref=ref, limit=1)["data"]
+    args = dict(
+        metric_ref=ref,
+        limit=1,
+        offset=page["next_offset"],
+        expected_index_ref=page["index_ref"],
+    )
+    saved = index.path.rename(index.path.with_suffix(".saved"))
+    index.path.mkdir()
+    failed = read(**args)
+    assert failed["status"] == "unavailable" and failed["data"] is None
+    gap = failed["gaps"][0]
+    assert gap["reason"] == "coverage_index_unavailable"
+    assert gap["scope"]["recovery"] == "retry_same_page_after_recovery"
+    assert str(index.path) not in json.dumps(failed["gaps"])
+    index.path.rmdir()
+    saved.rename(index.path)
+    if changed:
+        report(gateway, ref, MID, "refresh")
+        assert read(**args)["gaps"][0]["reason"] == "coverage_index_changed"
+        assert (
+            read(metric_ref=ref)["data"]["entries"][0]["observation_ref"]
+            != first["observation_ref"]
+        )
+    else:
+        resumed = read(**args)["data"]
+        assert resumed["index_ref"] == page["index_ref"]
+        assert resumed["entries"][0]["observation_ref"] == second["observation_ref"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "private-invalid-json",
+        "{}",
+        {"result": []},
+        {"result": {"status": "ok", "data": {"sources": [None]}}},
+        {"result": {"status": "ok", "data": []}},
+        {"observation_ref": 12},
+    ],
+)
+def test_invalid_stored_observation_does_not_escape_as_invalid_arguments(
+    source, payload
+):
+    gateway, ref, _, index = source
+    original = report(gateway, ref)["data"]["items"]
+    with closing(sqlite3.connect(index.path)) as db, db:
+        if isinstance(payload, dict):
+            stored = json.loads(
+                db.execute(
+                    "SELECT payload FROM coverage WHERE start=?", (MID,)
+                ).fetchone()[0]
+            )
+            payload = json.dumps({**stored, **payload})
+        db.execute("UPDATE coverage SET payload=? WHERE start=?", (payload, MID))
+    read = gateway.list_metric_coverage_index
+    assert read(metric_ref=ref, limit=1)["status"] == "ok"
+    failed = read(metric_ref=ref)
+    assert failed["status"] == "error" and failed["data"] is None
+    gap = failed["gaps"][0]
+    assert gap["reason"] == "coverage_index_invalid"
+    assert gap["scope"]["recovery"] == "repair_index"
+    assert "private-invalid-json" not in json.dumps(failed)
+    assert (
+        report(gateway, ref)["data"]["items"][1]["observation_ref"]
+        == original[1]["observation_ref"]
+    )
+
+
+def test_invalid_sqlite_index_is_not_a_transient_read_failure(source):
+    gateway, ref, _, index = source
+    index.path.write_bytes(b"private-corrupt-index" * 100)
+    packet = gateway.list_metric_coverage_index(metric_ref=ref)
+    assert packet["status"] == "error" and packet["data"] is None
+    assert packet["gaps"][0]["reason"] == "coverage_index_invalid"
+    assert "private-corrupt-index" not in json.dumps(packet)
+    assert index.path.read_bytes() == b"private-corrupt-index" * 100
+
+
+def test_stored_observation_cannot_be_substituted_between_windows(source):
+    gateway, ref, _, index = source
+    report(gateway, ref)
+    with closing(sqlite3.connect(index.path)) as db, db:
+        db.execute(
+            "UPDATE coverage SET payload=(SELECT payload FROM coverage WHERE start=?) WHERE start=?",
+            (START, MID),
+        )
+    packet = gateway.list_metric_coverage_index(metric_ref=ref)
+    assert packet["status"] == "error" and packet["data"] is None
+    assert packet["gaps"][0]["reason"] == "coverage_index_invalid"

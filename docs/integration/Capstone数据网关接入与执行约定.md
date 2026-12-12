@@ -178,7 +178,9 @@ SQLite 版本检查包含业务库、元数据库及非空 WAL 文件的文件�
 1. 调用 `list_metric_coverage_index`，可用当前 `metric_ref` 筛选。首页保存 `index_ref`、`source_revision` 和 `total_entries`。同一指标和时窗再次刷新时，索引替换原观察记录。
 2. 保持筛选，将上一页的 `next_offset` 与首页的 `index_ref` 分别传入 `offset` 和 `expected_index_ref`。允许调整页大小。未传引用时仍可按偏移量查询，但并发更新可能导致重复或漏读。
 3. 遇到 `coverage_index_changed` 时丢弃已拼接的页，从首页重新读取。遇到 `metric_revision_changed` 时先重新发现指标。按指标筛选时，其他指标的刷新只有在造成当前记录被淘汰等实际影响时，才会使当前引用过期。
-4. 读取结果是历史观察。检查 `observed_at_epoch` 和原始子结果的 `provenance`、`gaps`。没有索引条目无法证明源库没有数据。需要重新查证时对目标时窗调用 `get_metric_coverage_report` 并指定 `cache_mode=refresh`，随后重新读取首页。
+4. 遇到 `coverage_index_unavailable` 时保留原回执和分页位置。`gaps[0].scope.recovery=retry_same_page_after_recovery` 表示待存储恢复后，用原筛选、页大小、偏移和分页引用重试失败的那一页。若收到 `coverage_index_changed`，按第 3 步重读。等待期间不要推进偏移或刷新日报。
+5. 遇到 `coverage_index_invalid` 时停止拼接。`gaps[0].scope.recovery=repair_index` 表示需要检查和修复索引。保留已取得的独立回执，修复后从首页重新核对。上述故障均无可用数据页，不能计为零条记录。
+6. 读取结果是历史观察。检查 `observed_at_epoch` 和原始子结果的 `provenance`、`gaps`。没有索引条目无法证明源库没有数据。需要重新查证时对目标时窗调用 `get_metric_coverage_report` 并指定 `cache_mode=refresh`，随后重新读取首页。
 
 ## 2. 发现、契约与缓存
 

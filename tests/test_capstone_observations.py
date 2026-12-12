@@ -53,7 +53,9 @@ def test_two_reader_sequence_against_isolated_mcp(tmp_path, monkeypatch):
             )
 
     report = asyncio.run(exercise(Adapter(), Adapter(), gateway))
-    assert report["calls"] == 30 and report["distinct_observations"] == 11
+    assert report["calls"] == 39 and report["distinct_observations"] == 12
+    assert report["empty_index_distinguished"] and report["corrupt_evidence_rejected"]
+    assert report["same_page_resumed"] and report["changed_page_restarted"]
     assert report["index_failure_reconciled"]
     assert report["index_available_after_cache_fallback"]
     assert (

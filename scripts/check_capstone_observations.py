@@ -105,9 +105,12 @@ async def exercise(a, b, gateway):
             packet = reply["structuredContent"]
             calls.append(tool)
             if reject:
-                assert packet["status"] == "error" and not packet.get("data")
+                expected = (
+                    "unavailable" if reject == "coverage_index_unavailable" else "error"
+                )
+                assert packet["status"] == expected and packet["data"] is None
                 assert packet["gaps"][0]["reason"] == reject
-                return
+                return packet["gaps"][0]["scope"]
             assert not reply.get("isError") and packet["status"] == "ok", (
                 tool,
                 packet.get("gaps"),
@@ -172,6 +175,8 @@ async def exercise(a, b, gateway):
         (entry,) = data["entries"]
         return data["index_ref"], entry
 
+    empty = await reader(INDEX, metric_ref=ref)
+    assert empty["entries"] == [] and empty["total_entries"] == 0
     original, unchanged = await report(reader, "refresh", END)
     snapshot = deepcopy([original, unchanged])
     assert [x["assessment"]["sample_status"] for x in snapshot] == [
@@ -257,9 +262,36 @@ async def exercise(a, b, gateway):
         _, tail = await page(1, after)
         assert after != repaired and matches(in_memory, head) and matches(hit, head)
         assert matches(second, tail)
+    index = cache.with_name("daily.coverage.sqlite")
+    continuation = dict(metric_ref=ref, limit=1, offset=1, expected_index_ref=after)
+    for replace in (False, True):
+        saved = index.rename(index.with_suffix(".saved"))
+        index.mkdir()
+        try:
+            gap = await reader(
+                INDEX, reject="coverage_index_unavailable", **continuation
+            )
+            assert gap["recovery"] == "retry_same_page_after_recovery"
+        finally:
+            index.rmdir()
+            saved.rename(index)
+        if not replace:
+            _, resumed = await page(1, after)
+            assert matches(second, resumed)
+            continue
+        (replacement,) = await report(writer, "refresh", storage="memory")
+        await reader(INDEX, reject="coverage_index_changed", **continuation)
+        latest, first = await page()
+        _, tail = await page(1, latest)
+        assert latest != after and matches(replacement, first) and matches(second, tail)
+
+    with closing(sqlite3.connect(index)) as db, db:
+        db.execute("UPDATE coverage SET payload=? WHERE start=?", ("invalid-json", MID))
+    gap = await reader(INDEX, metric_ref=ref, reject="coverage_index_invalid")
+    assert gap["recovery"] == "repair_index"
     assert [original, unchanged] == snapshot
-    assert len(observations) == 11
-    assert calls.count(REPORT) == 14 and calls.count(INDEX) == 12
+    assert len(observations) == 12
+    assert calls.count(REPORT) == 15 and calls.count(INDEX) == 20
     return dict(
         scope="isolated_synthetic_http",
         model_called=False,
@@ -277,6 +309,10 @@ async def exercise(a, b, gateway):
         unaffected_second_window_written=True,
         index_failure_reconciled=True,
         index_available_after_cache_fallback=True,
+        empty_index_distinguished=True,
+        same_page_resumed=True,
+        changed_page_restarted=True,
+        corrupt_evidence_rejected=True,
     )
 
 

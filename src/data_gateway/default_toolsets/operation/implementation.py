@@ -27,7 +27,7 @@ async def get_metric_coverage_report(queries: list[dict], start_time: str | None
 
 @tool_definition(annotations=ANNOTATIONS)
 async def list_metric_coverage_index(metric_ref: dict | None=None, limit: int=20, offset: int=0, expected_index_ref: str | None=None) -> Result:
-    """按metric_ref检索当前来源版本的历史覆盖证据，也可省略筛选。首页保留index_ref，续页保持筛选并传expected_index_ref和next_offset。coverage_index_changed时从首页重读，metric_revision_changed时重新发现指标。最多保留10000个窗口或50MB。观测时间不代表实时复验，使用get_metric_coverage_report的refresh更新。按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。"""
+    """查当前版本历史覆盖，可选metric_ref。首页保留index_ref，续页保持筛选并传expected_index_ref和next_offset。coverage_index_changed时从首页重读，metric_revision_changed时重新发现指标。最多保留10000个窗口或50MB。实时复验用get_metric_coverage_report的refresh。按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。coverage_index_unavailable恢复后原参数重试该页，coverage_index_invalid需修复索引，coverage_index_not_configured需配置。均不代表无数据。"""
     context = current_context()
     return await context.execute('list_metric_coverage_index', metric_ref=metric_ref, limit=limit, offset=offset, expected_index_ref=expected_index_ref)
 

@@ -57,6 +57,12 @@ def assess_window(response):
                 reported_sources=len(sources), complete_sources=complete)
 
 
+def _invalid_index():
+    return SourceError('coverage_index_invalid',
+                       'Coverage index or observation is invalid. Preserve receipts and repair the index.',
+                       recovery='repair_index')
+
+
 class CoverageIndex:
     def __init__(self,path):self.path=path
 
@@ -68,8 +74,12 @@ class CoverageIndex:
     def _connect(self):
         self.path.parent.mkdir(parents=True,exist_ok=True)
         db=sqlite3.connect(self.path,timeout=5)
-        db.execute('CREATE TABLE IF NOT EXISTS coverage (id TEXT PRIMARY KEY, revision TEXT, metric TEXT, start TEXT, end TEXT, observed REAL, size INTEGER, payload TEXT)')
-        db.execute('CREATE INDEX IF NOT EXISTS coverage_lookup ON coverage(revision,metric,start,id)')
+        try:
+            db.execute('CREATE TABLE IF NOT EXISTS coverage (id TEXT PRIMARY KEY, revision TEXT, metric TEXT, start TEXT, end TEXT, observed REAL, size INTEGER, payload TEXT)')
+            db.execute('CREATE INDEX IF NOT EXISTS coverage_lookup ON coverage(revision,metric,start,id)')
+        except sqlite3.Error:
+            db.close()
+            raise
         return db
 
     def put(self,revision,metric,start,end,response, *, observed_at=None, observation_ref=None):
@@ -95,6 +105,17 @@ class CoverageIndex:
     def list(self,revision,metric=None,limit=20,offset=0,expected_index_ref=None):
         if type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or offset<0:
             raise ValueError('Use limit 1..100 and nonnegative offset')
+        try:
+            return self._read_page(revision, metric, limit, offset, expected_index_ref)
+        except (OSError, sqlite3.Error) as exc:
+            code = getattr(exc, 'sqlite_errorcode', 0) or 0
+            if (code & 0xff) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+                raise _invalid_index() from None
+            raise SourceError('coverage_index_unavailable',
+                              'Coverage index cannot be read. Retry the same page after storage recovers.',
+                              recovery='retry_same_page_after_recovery') from None
+
+    def _read_page(self, revision, metric, limit, offset, expected_index_ref):
         where = 'revision=?'
         params = [revision]
         if metric is not None:
@@ -117,15 +138,32 @@ class CoverageIndex:
                 raise SourceError('metric_revision_changed',
                                   'Rediscover the metric before reading coverage evidence.')
             rows = db.execute(
-                'SELECT observed,payload FROM coverage WHERE ' + where + order + ' LIMIT ? OFFSET ?',
+                'SELECT observed,payload,id FROM coverage WHERE ' + where + order + ' LIMIT ? OFFSET ?',
                 [*params, limit, offset]).fetchall()
         total = len(selection)
-        entries = []
-        for observed, payload in rows:
-            entry = {'observed_at_epoch': observed, 'observation_ref': None, **json.loads(payload)}
-            # Preserve the stored observation, correcting only its legacy interpretation on read.
+        entries = [self._decode(observed, payload, key, revision) for observed, payload, key in rows]
+        return {'entries':entries, 'index_ref':index_ref, 'total_entries':total,
+                'next_offset':offset+limit if offset+limit<total else None,'source_revision':revision,
+                'whole_database_indexed':False,'live_data_revalidated':False,
+                'limitations':['Persisted observations, not a current live-source check; refresh coverage to verify again',
+                               'Only requested windows are indexed; capacity 10000 observations / 50 MB, oldest evidence evicted',
+                               'Pass index_ref as expected_index_ref on subsequent pages to detect changed observations']}
+
+    @staticmethod
+    def _decode(observed, payload, key, revision):
+        try:
+            entry = json.loads(payload)
+            if fingerprint([revision, entry['metric_ref'], entry['start_time'], entry['end_time']]) != key:
+                raise _invalid_index()
+            entry['observed_at_epoch'] = observed
+            identity = entry.setdefault('observation_ref', None)
+            if identity is not None and (not isinstance(identity, str) or not identity):
+                raise _invalid_index()
             response = entry['result']
-            data = response.get('data') or {}
+            if response['status'] not in ('ok', 'partial') or not isinstance(response['data'], dict):
+                raise _invalid_index()
+            # Preserve the stored observation, correcting only its legacy interpretation on read.
+            data = response['data']
             if data.get('missing_tables') and data.get('scan_complete') is True:
                 entry['legacy_scan_flag_corrected'] = True
                 data['scan_complete'] = False
@@ -134,10 +172,7 @@ class CoverageIndex:
                     'missing_annual_partition', 'Stored observation omitted annual partitions.',
                     missing_tables=data['missing_tables']))
             entry['assessment'] = assess_window(response)
-            entries.append(entry)
-        return {'entries':entries, 'index_ref':index_ref, 'total_entries':total,
-                'next_offset':offset+limit if offset+limit<total else None,'source_revision':revision,
-                'whole_database_indexed':False,'live_data_revalidated':False,
-                'limitations':['Persisted observations, not a current live-source check; refresh coverage to verify again',
-                               'Only requested windows are indexed; capacity 10000 observations / 50 MB, oldest evidence evicted',
-                               'Pass index_ref as expected_index_ref on subsequent pages to detect changed observations']}
+            return entry
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            # Malformed persisted data must not be reported as invalid caller arguments.
+            raise _invalid_index() from None

@@ -190,7 +190,11 @@ def verify_sections(name, entry, sections):
             publication = short["usage"]["publication"]
             assert publication in constraints and publication in full["description"]
             assert "cache_written" in publication and "index_written" in publication
-            assert "cache_storage" in publication and "memory" in publication and "独立读写" in publication
+            assert (
+                "cache_storage" in publication
+                and "memory" in publication
+                and "独立读写" in publication
+            )
             recovery = rules["incomplete_windows"]
             assert "query_index" in recovery["scope"]
             assert "list_object_metrics" in recovery["rediscover_metric"]
@@ -203,6 +207,19 @@ def verify_sections(name, entry, sections):
                 "inspect_gaps",
             }
             assert "incomplete_windows" in constraints[1]
+        else:
+            recovery = short["usage"]["index_recovery"]
+            assert recovery in constraints and recovery in full["description"]
+            for reason in (
+                "coverage_index_unavailable",
+                "coverage_index_invalid",
+                "coverage_index_not_configured",
+            ):
+                assert reason in recovery
+            assert (
+                "原参数重试该页" in recovery
+                and "coverage_index_changed" in full["description"]
+            )
     elif name == "discover_metric_sources":
         assert "expected_points - unique_observed_points" in rules["missing_points"]
         assert (
@@ -258,6 +275,7 @@ async def main():
         calendar_year_bounds_verified=True,
         observation_identity_verified=True,
         publication_rules_verified=True,
+        index_recovery_verified=True,
     )
 
 
