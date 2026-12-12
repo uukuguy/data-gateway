@@ -247,3 +247,17 @@ PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m sc
 ```sh
 PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_metrics
 ```
+
+### Capstone 多指标共同覆盖
+
+[脱敏回执](agent-benchmark-20261212/capstone-alignment.json)对应本机联调 `20261212-alignment-coverage` 和 Capstone HTTP 适配器 `c1616879a4b3`。固定脚本在 SQLite 业务副本核对北京电网指标 `11012001`、`11022001`。每项独立发现两个来源，逐项指定来源。候选 `11011019` 的字典登记表与电网对象不符，未绕过对象发现直接读取。
+
+- 北京时间 2025 年 6 月 1 日 00:00（含）至 00:05（不含），四条独立序列共 20 个分钟点。直接读取副本宽表核对五个 60 秒桶和一个 300 秒桶的边界、计数、均值和极值。四个数据引用在两种桶宽下逐项保持一致。未插值、补点或合并来源。
+- 最后一项使用过期引用时返回 `metric_revision_changed`。桶宽 30 秒小于原生周期，返回 `invalid_arguments`。上一节双来源回执复验一致。
+- 合成反例覆盖 60 秒和 120 秒混合采样，三桶中仅第一个共同完整。缺少记录与已有空值分别计数。三条相同记录仅贡献一次，额外两条记为重复。原始序列、统计与月缓存命中均标为部分覆盖。旧月缓存没有重复计数，已切换数据库样本缓存格式，首次读取需重新取样。
+
+共同完整仅表示各序列原生样本在该桶内完整。未验证业务可加性、内网实时取数或模型自主执行。字段含义见[多指标对齐与共同覆盖](../integration/Capstone数据网关接入与执行约定.md#多指标对齐与共同覆盖)。
+
+```sh
+PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m scripts.check_capstone_alignment
+```

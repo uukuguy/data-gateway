@@ -10,6 +10,25 @@ from data_gateway.source_errors import SourceError
 from data_gateway.statistics import Accumulator, bucket_end, bucket_start, expected_points, normalize_points
 
 
+class _DatabaseAccumulator(Accumulator):
+    """Keep one numeric contribution per timestamp and report repeated source rows."""
+
+    def __init__(self, threshold=None):
+        super().__init__(threshold)
+        self.duplicates = 0
+
+    def add(self, point, step_minutes):
+        self.duplicates += point.get('duplicate_records', 0)
+        super().add(point, step_minutes)
+
+    def quality(self, start, end, step):
+        quality = super().quality(start, end, step)
+        quality['duplicate_records'] = self.duplicates
+        if self.duplicates:
+            quality['coverage'] = 'partial'
+        return quality
+
+
 def query_series(gateway, mapping_id, object_id, measurement_id, start_time, end_time,
                  source_id=None, statistics=None, resolution='period', threshold=None, cache_mode='use', *, opened_backend=None):
     if opened_backend is None:
@@ -162,7 +181,7 @@ def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, st
     budget = _budget(gateway, mapping, ref, start, end)
     if budget:
         return budget
-    accumulator, output = Accumulator(), []
+    accumulator, output = _DatabaseAccumulator(), []
     try:
         batches = _chunks(gateway, mapping, object_id, measurement_id, source_id,
                           start, end, gateway.limits.max_query_seconds, database)
@@ -219,10 +238,12 @@ def _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, r
     if backend.driver.name == 'dameng' and not backend.snapshot_id:
         mode = 'bypass'
     initial = result('ok')
-    monthly = MonthlySamples(gateway.cache, gateway.limits, identity, start, end, mode, initial['provenance']['request_id'],
+    # Previous monthly entries discarded duplicate counts during normalization.
+    cache_identity = {**identity, 'database_sample_format': 2}
+    monthly = MonthlySamples(gateway.cache, gateway.limits, cache_identity, start, end, mode, initial['provenance']['request_id'],
                              lambda left, right, remaining: _chunks(gateway, mapping, object_id, measurement_id, source_id, left, right, remaining, database),
                              gateway.limits.max_query_seconds)
-    accumulator, buckets = Accumulator(query.threshold), {}
+    accumulator, buckets = _DatabaseAccumulator(query.threshold), {}
     step = _step_minutes(mapping)
     for batch in _single_source(monthly.batches(), source_id, labels):
         with span('statistics.aggregate'):
@@ -230,14 +251,14 @@ def _cached_statistics(gateway, mapping, object_id, measurement_id, source_id, r
                 accumulator.add(point, step)
                 if query.resolution != 'period':
                     bucket = bucket_start(parse_time(point['time']), query.resolution)
-                    buckets.setdefault(bucket, Accumulator(query.threshold)).add(point, step)
+                    buckets.setdefault(bucket, _DatabaseAccumulator(query.threshold)).add(point, step)
     data = accumulator.values(requested)
     if query.resolution != 'period':
         points, cursor = [], bucket_start(start, query.resolution)
         while cursor < end:
             until = bucket_end(cursor, query.resolution)
             window_start, window_end = max(start, cursor), min(end, until)
-            group = buckets.get(cursor, Accumulator(query.threshold))
+            group = buckets.get(cursor, _DatabaseAccumulator(query.threshold))
             quality = group.quality(window_start, window_end, step)
             points.append({'start_time': cursor.isoformat(), 'end_time': until.isoformat(),
                            'window_start': window_start.isoformat(), 'window_end': window_end.isoformat(),

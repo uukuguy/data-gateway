@@ -20,7 +20,7 @@ START = datetime.fromisoformat("2025-06-01T00:00:00+08:00")
 MEASUREMENT = "11012001"
 
 
-def reference():
+def reference(measurement=MEASUREMENT):
     """Read five minute slots directly, independently of the gateway decoder."""
     with readonly("metadata.sqlite") as meta, readonly("data.sqlite") as data:
 
@@ -42,7 +42,7 @@ def reference():
         ).fetchall()
         ((kind,),) = meta.execute(
             f"SELECT MEAS_TYPE FROM {measures} WHERE OBJ_ID=? AND MEAS_ID=?",
-            ("0101", MEASUREMENT),
+            ("0101", measurement),
         ).fetchall()
         ((unit,),) = meta.execute(
             f"SELECT DIMENSION FROM {units} WHERE CODE=?", (kind,)
@@ -51,7 +51,7 @@ def reference():
         rows = data.execute(
             f"SELECT DATASOURCE_ID,V00,V01,V02,V03,V04 FROM {hourly} "
             "WHERE ID=? AND MEAS_TYPE=? AND CREATE_TIME=?",
-            (grid, MEASUREMENT, START.strftime("%Y-%m-%d %H:00:00.000000")),
+            (grid, measurement, START.strftime("%Y-%m-%d %H:00:00.000000")),
         ).fetchall()
         assert len(rows) == len({row[0] for row in rows}) == 2
         assert all(all(value is not None for value in row) for row in rows)

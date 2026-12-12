@@ -24,7 +24,7 @@ def align_points(points, start_time, end_time, bin_seconds, sample_seconds):
     for i in range(count):
         left=start+timedelta(seconds=i*bin_seconds); values=[];conflicts=invalid=offgrid=duplicates=0
         for stamp, entries in grouped[i].items():
-            duplicates+=len(entries)-1
+            duplicates += len(entries) - 1 + sum(p.get('duplicate_records', 0) for p in entries)
             if (stamp-start).total_seconds()%sample_seconds:
                 offgrid+=1;continue
             raw={p.get('value') if p.get('valid') else None for p in entries}
@@ -35,6 +35,7 @@ def align_points(points, start_time, end_time, bin_seconds, sample_seconds):
         expected=bin_seconds//sample_seconds
         rows.append({'start_time':left.isoformat(),'end_time':(left+timedelta(seconds=bin_seconds)).isoformat(),
             'valid_points':len(values),'expected_points':expected,'invalid_points':invalid,
+            'missing_points':expected-len(values)-invalid-conflicts,
             'conflicting_points':conflicts,'off_grid_points':offgrid,'duplicate_records':duplicates,
             'mean':sum(values)/len(values) if values else None,'min':min(values) if values else None,
             'max':max(values) if values else None,
@@ -51,7 +52,8 @@ class MetricAlignment:
             raise ValueError('Select 1..5 explicitly sourced metrics and at most 24 hours')
         metrics=ObjectMetrics(self.gateway);items=[];partial=False
         for q in queries:
-            if set(q)!={'metric_ref','source_id'} or not isinstance(q['source_id'],str) or not q['source_id']:
+            if (not isinstance(q, dict) or set(q) != {'metric_ref', 'source_id'}
+                    or not isinstance(q['source_id'], str) or not q['source_id'].strip()):
                 raise ValueError('Each query requires metric_ref and explicit source_id')
             mapping=metrics._validate_ref(q['metric_ref'])
             align_points([],start_time,end_time,bin_seconds,mapping.sample_seconds)
@@ -60,10 +62,16 @@ class MetricAlignment:
             response=metrics.query(q['metric_ref'],start_time,end_time,q['source_id'])
             rows=align_points((response.get('data') or {}).get('points',[]),start_time,end_time,bin_seconds,mapping.sample_seconds)
             partial |= response['status']!='ok' or any(not r['complete'] for r in rows)
-            items.append({**q,'bins':rows,'unit':(response.get('data') or {}).get('unit'),
+            items.append({**q,'sample_seconds':mapping.sample_seconds,'bins':rows,'unit':(response.get('data') or {}).get('unit'),
                           'source_status':response['status'],'gaps':response.get('gaps',[]),
                           'provenance':response.get('provenance',{})})
+        # This intersection concerns native sample coverage only. It does not
+        # certify compatible units, aggregation rules or operational semantics.
+        total = len(items[0]['bins'])
+        common = [i for i in range(total) if all(item['bins'][i]['complete'] for item in items)]
         return result('partial' if partial else 'ok',{'series':items,'bin_seconds':bin_seconds,
+            'common_coverage': {'total_bins': total, 'complete_bin_indices': common,
+                                'basis': 'all_native_samples_present_zero_based_bins_only'},
             'cross_source_filling_performed':False,'interpolation_performed':False,
             'statistics_semantics':'Sample mean/min/max per independent metric; not time-weighted mean or energy',
             'numeric_representation':'float64; obtain original values with query_object_series'},

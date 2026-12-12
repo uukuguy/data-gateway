@@ -128,4 +128,4 @@ def read_series(backend, mapping, object_id, measurement_id, start_time, end_tim
                 'scan_complete': True, 'coverage_complete': False,
                 'limitations': ['Counts are source sample records, not unique timestamps or continuity guarantees',
                                 'Missing annual tables and null values are not filled; sources are never merged']}
-    return normalize_points(points, start, end)
+    return normalize_points(points, start, end, count_duplicates=True)

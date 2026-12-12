@@ -186,3 +186,32 @@ class SourceContinuityTests(unittest.TestCase):
             self.assertEqual(same['data']['count'], 2)
             self.assertEqual(same['provenance']['source_id'], 'A')
             self.assertEqual(same['provenance']['source_selection'], 'single_observed')
+
+
+def test_duplicate_minute_is_not_complete_even_after_month_cache_reuse(tmp_path):
+    with sqlite3.connect(tmp_path / 'source.sqlite') as db:
+        db.execute('CREATE TABLE H_2025(ID TEXT, MEAS_TYPE TEXT, DATASOURCE_ID TEXT, CREATE_TIME TIMESTAMP, V REAL)')
+        db.executemany('INSERT INTO H_2025 VALUES (?,?,?,?,?)',
+                       [('01', 'P', 'A', '2025-01-01 00:00:00', 7)] * 3)
+    mapping = DatabaseSeriesMapping(id='power', table_pattern='main.H_{year}',
+                                    value_column='V', sample_seconds=60, bucket_seconds=60)
+    config = tmp_path / 'gateway.json'
+    config.write_text(json.dumps(dict(
+        data_backend='database',
+        database=dict(driver='sqlite', data_path='source.sqlite', schemas=['main'], source_id='local'),
+        database_series=[mapping.model_dump()], limits=dict(cache_path='cache.sqlite'),
+    )))
+    gateway = Gateway.from_file(config)
+    for statistics, hit in ((None, False), (['count'], False), (['count'], True)):
+        result = gateway.query_database_series(
+            'power', '01', 'P', '2025-01-01T00:00:00+08:00', '2025-01-01T00:01:00+08:00',
+            source_id='A', statistics=statistics)
+        if statistics:
+            result = result['data'][0]['result']
+            assert result['calculation']['cache_hit'] is hit
+            assert result['data']['count'] == 1
+        else:
+            assert len(result['data']['points']) == 1
+        assert result['calculation']['coverage'] == 'partial'
+        assert result['calculation']['duplicate_records'] == 2
+        assert result['calculation']['missing_points'] == 0

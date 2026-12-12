@@ -1,0 +1,17 @@
+{
+  "scope": "local_sqlite_copy",
+  "snapshot": "e92cb861ba0e5f54e6a08b6b5a2452081f9a040b34404f9ad9bdf2008b41f750",
+  "model_called": false,
+  "metrics": 2,
+  "independent_series": 4,
+  "points_checked": 20,
+  "complete_bins_by_width_seconds": {
+    "60": 5,
+    "300": 1
+  },
+  "distinct_stable_references": 4,
+  "stale_metric_rejected": true,
+  "upsampling_rejected": true,
+  "interpolation_performed": false,
+  "cross_source_filling_performed": false
+}

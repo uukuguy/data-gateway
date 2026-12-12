@@ -31,7 +31,7 @@ def bucket_end(stamp, resolution):
     raise ValueError('unsupported resolution')
 
 
-def normalize_points(points, start, end):
+def normalize_points(points, start, end, *, count_duplicates=False):
     """Sort a bounded chunk; collapse identical boundary copies, reject conflicts."""
     unique = {}
     for point in points:
@@ -48,6 +48,8 @@ def normalize_points(points, start, end):
         key = stamp.timestamp()
         if key in unique and (unique[key]['value'], unique[key]['valid']) != (value, valid):
             raise SourceError('source_protocol_error', 'Conflicting values at the same timestamp')
+        if count_duplicates and key in unique:
+            normalized['duplicate_records'] = unique[key].get('duplicate_records', 0) + 1
         unique[key] = normalized
     return [unique[key] for key in sorted(unique)]
 
