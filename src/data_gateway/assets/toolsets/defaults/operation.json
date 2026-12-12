@@ -3666,7 +3666,7 @@
     {
       "id": "align_object_metrics",
       "name": "align_object_metrics",
-      "description": "把最多5项{metric_ref,source_id}量测放到共同时间桶，最多24小时/2000桶；桶宽必须为各原生周期的整数倍，起点对齐原生采样，窗口为整桶。各指标分别返回均值/最小/最大及覆盖、重复、冲突；不插值、不跨源补值，不计算电量或跨对象合计。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 只计未观测位置，详见 usage.sample_quality。",
+      "description": "把最多5项{metric_ref,source_id}量测放到共同时间桶，最多24小时/2000桶；桶宽必须为各原生周期的整数倍，起点对齐原生采样，窗口为整桶。各指标分别返回均值/最小/最大及覆盖、重复、冲突；不插值、不跨源补值，不计算电量或跨对象合计。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 只计未观测位置，详见 usage.sample_quality。分段合并须固定来源顺序和 source_revision。共同完整桶索引加此前各段 total_bins 之和，包含不完整桶。详见 usage.split_alignment。",
       "input_schema": {
         "properties": {
           "queries": {
@@ -3814,7 +3814,7 @@
       },
       "contract": {
         "name": "align_object_metrics",
-        "description": "把最多5项{metric_ref,source_id}量测放到共同时间桶，最多24小时/2000桶；桶宽必须为各原生周期的整数倍，起点对齐原生采样，窗口为整桶。各指标分别返回均值/最小/最大及覆盖、重复、冲突；不插值、不跨源补值，不计算电量或跨对象合计。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 只计未观测位置，详见 usage.sample_quality。",
+        "description": "把最多5项{metric_ref,source_id}量测放到共同时间桶，最多24小时/2000桶；桶宽必须为各原生周期的整数倍，起点对齐原生采样，窗口为整桶。各指标分别返回均值/最小/最大及覆盖、重复、冲突；不插值、不跨源补值，不计算电量或跨对象合计。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 只计未观测位置，详见 usage.sample_quality。分段合并须固定来源顺序和 source_revision。共同完整桶索引加此前各段 total_bins 之和，包含不完整桶。详见 usage.split_alignment。",
         "input_schema": {
           "properties": {
             "queries": {
@@ -4244,12 +4244,43 @@
             "missing_points": "expected_points - valid_points - invalid_points - conflicting_points，只计未观测的采样位置。空值与冲突单列，重复记录不能补齐缺口。",
             "complete": "部分桶可能仍有均值。跨序列比较先看 complete 和 data.common_coverage.complete_bin_indices（从 0 开始），共同完整不保证单位或业务口径相容。",
             "source_revision": "核对 data.source_revision 与 data.series[].provenance.source_revision 及各 metric_ref.revision。若返回 source_changed，整窗作废，重新发现并核实对象、指标、来源和单位后重查。不同版本不可拼接，版本相同也不保证跨库事务一致。"
+          },
+          "split_alignment": {
+            "rule": "分段合并须固定来源顺序和 source_revision。共同完整桶索引加此前各段 total_bins 之和，包含不完整桶。",
+            "identity": "显式指定左闭右开窗口，按时间连续无重叠地切分整桶。保持 bin_seconds 一致，逐项按 queries 原顺序核对 data.series[] 的 metric_ref、source_id、单位、采样周期和桶起止时间。来源反转时不能按原顺序拼接。",
+            "revision": "各段 data.source_revision、data.series[].provenance.source_revision 和 metric_ref.revision 必须一致。遇到 metric_revision_changed、source_changed 或版本不一致，重新发现并核对对象、指标与来源，重查全部分段。",
+            "indices": "每段 data.common_coverage.complete_bin_indices 从 0 开始。每个索引加此前所有分段的 data.common_coverage.total_bins 之和，不能按完整桶数偏移。按来源依次拼接 bins，在时长、桶数和输出预算允许时与同版本整窗逐桶核对。",
+            "example": {
+              "previous_total_bins": 4,
+              "previous_complete_bin_indices": [
+                0,
+                1,
+                2
+              ],
+              "next_total_bins": 3,
+              "next_complete_bin_indices": [
+                0,
+                1,
+                2
+              ],
+              "merged_complete_bin_indices": [
+                0,
+                1,
+                2,
+                4,
+                5,
+                6
+              ]
+            },
+            "exact": "共同完整只说明采样覆盖，不能证明读数相等。桶统计按 float64 计算。精确比较时用 query_object_series 按同版本、同来源和相同时间范围读取原始点，按时间对齐并用十进制解析 source_value。缺测不补零。",
+            "recovery": "已登记调用丢响应时先查执行回执，回执不能代替数值正文。需要重新取数时使用新调用标识，合并前重新核对输入和实际返回的来源、版本与窗口。"
           }
         },
         "capability_summary": {
           "composition_constraints": [
             "missing_points 只计未观测位置，空值另计 invalid_points。比较时核对 common_coverage.complete_bin_indices。",
-            "若返回 source_changed，丢弃本次结果，重新发现后重查整个窗口。"
+            "若返回 source_changed，丢弃本次结果，重新发现后重查整个窗口。",
+            "分段合并须固定来源顺序和 source_revision。共同完整桶索引加此前各段 total_bins 之和，包含不完整桶。"
           ]
         }
       },

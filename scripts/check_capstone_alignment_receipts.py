@@ -99,6 +99,36 @@ def whole_arguments(ref):
     return dict(arguments(ref, 0), end_time=arguments(ref, 1)["end_time"])
 
 
+async def alignment_rules(client, catalog, key):
+    tool = catalog["tools"][key]
+    sections = (await client.exact_contracts([key], catalog))[key]["usage"]
+    assert not any(
+        path.startswith(("usage", "capability_summary"))
+        for path in sections["truncated_fields"]
+    )
+    rules = sections["usage"]["split_alignment"]
+    assert rules["rule"] in tool["description"]
+    semantics = tool["progressive"]["capability"]["semantics"]
+    assert rules["rule"] in semantics["composition_constraints"]
+    return rules
+
+
+def check_example(example, segments, whole):
+    """Compare the compact contract example with the same prefix of the real calls."""
+    first, second = [packet["data"]["common_coverage"] for _, packet in segments]
+    assert example["previous_total_bins"] == first["total_bins"]
+    assert example["previous_complete_bin_indices"] == first["complete_bin_indices"]
+    size = example["next_total_bins"]
+    assert 0 < size <= second["total_bins"]
+    assert example["next_complete_bin_indices"] == [
+        i for i in second["complete_bin_indices"] if i < size
+    ]
+    full = whole["data"]["common_coverage"]
+    assert example["merged_complete_bin_indices"] == [
+        i for i in full["complete_bin_indices"] if i < first["total_bins"] + size
+    ]
+
+
 def verify_whole(ref, segments, packet):
     """Bin indices start at zero in each response, including the second segment."""
     validate_segments(ref, segments)
@@ -194,6 +224,7 @@ async def exercise(root, adapter, gateway, db, patch):
             lambda tool, **kw: invoke(client, catalog, tool, **kw)
         )
         key = tool_key(catalog, TOOL)
+        rules = await alignment_rules(client, catalog, key)
         owner = dict(
             **OWNER,
             instance_id=catalog["instance"]["instance_id"],
@@ -280,6 +311,7 @@ async def exercise(root, adapter, gateway, db, patch):
         client = make("reopened.json", token)
         catalog = await client.prepare()
         assert key == tool_key(catalog, TOOL)
+        assert rules == await alignment_rules(client, catalog, key)
         journal = SessionCallJournal(path)
         async with client.investigation_access() as access:
             assert (await access.invoke("bind", owner))["binding_handle"] == scope[
@@ -313,6 +345,7 @@ async def exercise(root, adapter, gateway, db, patch):
             before = await verify_pair(client, catalog, db, ref, old)
             _, whole = await submit("whole-original", whole_arguments(ref))
             verify_whole(ref, old, whole)
+            check_example(rules["example"], old, whole)
             assert (before["anchor_zero_only"], before["peer_zero_only"]) == (3, 3)
             reverse = await submit("reverse", arguments(ref, 1, SOURCES[::-1]))
             assert reverse[1]["status"] == "ok"
@@ -348,6 +381,7 @@ async def exercise(root, adapter, gateway, db, patch):
             after = await verify_pair(client, catalog, db, fresh, new)
             _, current = await submit("whole-current", whole_arguments(fresh))
             verify_whole(fresh, new, current)
+            check_example(rules["example"], new, current)
             assert (
                 whole["data"]["common_coverage"] == current["data"]["common_coverage"]
             )
@@ -372,6 +406,8 @@ async def exercise(root, adapter, gateway, db, patch):
                 stale_revision_rejections=2,
                 alignment_dispatches=len(requests),
                 whole_windows_verified=2,
+                split_rules_verified_after_reconnect=True,
+                contract_example_verified_on_both_revisions=True,
                 raw_rechecks=dispatched.count(RAW),
                 common_minutes_per_revision=7,
                 before=before,

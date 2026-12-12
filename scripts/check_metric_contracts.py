@@ -276,6 +276,52 @@ def verify_sections(name, entry, sections):
             in rules["missing_points"]
         )
         assert "complete_bin_indices" in rules["complete"]
+        split = short["usage"].get("split_alignment", {})
+        hint = split.get("rule")
+        assert hint and hint in constraints and hint in full["description"]
+        assert "usage.split_alignment" in full["description"]
+        for key, terms in {
+            "rule": ("来源顺序", "source_revision", "total_bins", "不完整桶"),
+            "identity": (
+                "queries",
+                "metric_ref",
+                "source_id",
+                "data.series",
+                "bin_seconds",
+                "连续无重叠",
+            ),
+            "revision": (
+                "data.source_revision",
+                "provenance.source_revision",
+                "metric_ref.revision",
+                "metric_revision_changed",
+                "source_changed",
+                "全部分段",
+            ),
+            "indices": (
+                "complete_bin_indices",
+                "从 0",
+                "此前所有分段",
+                "total_bins",
+                "整窗",
+            ),
+            "exact": (
+                "float64",
+                "query_object_series",
+                "source_value",
+                "十进制",
+                "相等",
+            ),
+            "recovery": ("回执", "正文", "新调用标识"),
+        }.items():
+            assert all(term in split.get(key, "") for term in terms), key
+        assert split["example"] == {
+            "previous_total_bins": 4,
+            "previous_complete_bin_indices": [0, 1, 2],
+            "next_total_bins": 3,
+            "next_complete_bin_indices": [0, 1, 2],
+            "merged_complete_bin_indices": [0, 1, 2, 4, 5, 6],
+        }
     else:
         assert "max(0, expected_points - valid_points)" in rules["missing_points"]
         assert "received_points - valid_points" in rules["invalid_points"]
@@ -316,6 +362,7 @@ async def main():
         series_rules_match=True,
         series_numeric_comparison_verified=True,
         split_day_rules_verified=True,
+        split_alignment_rules_verified=True,
         report_and_index_rules_match=True,
         report_recovery_actions_verified=True,
         source_change_restart_verified=True,

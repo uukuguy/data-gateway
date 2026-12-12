@@ -12,6 +12,8 @@
   "stale_revision_rejections": 2,
   "alignment_dispatches": 11,
   "whole_windows_verified": 2,
+  "split_rules_verified_after_reconnect": true,
+  "contract_example_verified_on_both_revisions": true,
   "raw_rechecks": 8,
   "common_minutes_per_revision": 7,
   "before": {

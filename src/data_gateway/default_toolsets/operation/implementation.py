@@ -3,7 +3,7 @@ from ..shared import (ANNOTATIONS, CacheMode, Result, StatisticName, StatisticsR
 
 @tool_definition(annotations=ANNOTATIONS)
 async def align_object_metrics(queries: list[dict], bin_seconds: int, start_time: str | None=None, end_time: str | None=None) -> Result:
-    """把最多5项{metric_ref,source_id}量测放到共同时间桶，最多24小时/2000桶；桶宽必须为各原生周期的整数倍，起点对齐原生采样，窗口为整桶。各指标分别返回均值/最小/最大及覆盖、重复、冲突；不插值、不跨源补值，不计算电量或跨对象合计。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。"""
+    """把最多5项{metric_ref,source_id}量测放到共同时间桶，最多24小时/2000桶；桶宽必须为各原生周期的整数倍，起点对齐原生采样，窗口为整桶。各指标分别返回均值/最小/最大及覆盖、重复、冲突；不插值、不跨源补值，不计算电量或跨对象合计。开始和结束时间可省略：开始取当前已登记来源的最早记录，结束取调用时当前时间；不自动缩短为近期窗口，现有扫描、时长和输出预算仍适用。结果provenance.effective_time_bounds返回实际使用范围。missing_points 只计未观测位置，详见 usage.sample_quality。分段合并须固定来源顺序和 source_revision。共同完整桶索引加此前各段 total_bins 之和，包含不完整桶。详见 usage.split_alignment。"""
     context = current_context()
     return await context.execute('align_object_metrics', queries=queries, start_time=start_time, end_time=end_time, bin_seconds=bin_seconds)
 

@@ -108,3 +108,22 @@ def test_series_cannot_sum_days_across_clipped_buckets(contracts):
             rules["merge_day_buckets"] = "直接累加分段 above_days"
     with pytest.raises(AssertionError):
         verify(rows)
+
+
+@pytest.mark.parametrize(
+    "field", ["rule", "identity", "revision", "indices", "exact", "recovery", "example"]
+)
+def test_alignment_cannot_publish_incomplete_merge_rules(contracts, field):
+    rows = deepcopy(contracts)
+    entry, sections = rows["align_object_metrics"]
+    for section in ("usage", "complete"):
+        split = sections[section]["usage"]["split_alignment"]
+        if field == "example":
+            # A missing fourth bucket must not shift the second window left.
+            split["example"]["merged_complete_bin_indices"] = list(range(6))
+        else:
+            split[field] = "unknown"
+    if field == "rule":
+        entry["capability"]["semantics"]["composition_constraints"][-1] = "unknown"
+    with pytest.raises(AssertionError):
+        verify(rows)
