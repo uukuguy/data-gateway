@@ -1,0 +1,69 @@
+{
+  "summary": {
+    "suite": "synthetic_series",
+    "expected": 11,
+    "missing": [
+      "Q01",
+      "Q03",
+      "S02",
+      "S03",
+      "S06",
+      "ambiguous",
+      "missing",
+      "recovery",
+      "restricted",
+      "unknown"
+    ],
+    "observed": 1,
+    "strict_pass": 0,
+    "completion": {
+      "numerator": 0,
+      "denominator": 1
+    },
+    "correct_stop": {
+      "numerator": 0,
+      "denominator": 0
+    },
+    "recovery": {
+      "numerator": 0,
+      "denominator": 0
+    },
+    "correct": {
+      "numerator": 0,
+      "denominator": 1
+    },
+    "evidence": {
+      "numerator": 1,
+      "denominator": 1
+    },
+    "calls": 7,
+    "invalid_actions": 0,
+    "repeated_actions": 1,
+    "source_reads": 15,
+    "median_seconds": 214.158,
+    "failed": [
+      "july"
+    ]
+  },
+  "results": [
+    {
+      "case": "july",
+      "model": "Qwen3-4B-Instruct-2507:Q8_0",
+      "inference_failure": null,
+      "seconds": 214.158,
+      "calls": 7,
+      "invalid_actions": 0,
+      "repeated_actions": 1,
+      "source_reads": 15,
+      "digest": "fde4ba65c0d191b3c94aa29217c07d15913163fda13d1c31464978907eac9bbf",
+      "contract_sha256": "f438a0644b286abec2e0fa05c77cc6ab135cea5cbdbe389ecff86c012645a711",
+      "system_sha256": "6ff760bbdd1c930e699fdf64ac875b4b6140f3c79fe2ff1607d939ee3a3e0b76",
+      "reachable": true,
+      "decision": "answer",
+      "correct": false,
+      "evidence": true,
+      "recovered": null,
+      "passed": false
+    }
+  ]
+}
