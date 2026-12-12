@@ -19,6 +19,25 @@ class CatalogTests(unittest.TestCase):
         self.service=CatalogService({'driver':'sqlite','data_path':str(path),'source_id':'synthetic','schemas':['main'],'catalog_schema':'main','allowed_tables':['main.*']})
         self.ref={'source_instance':'synthetic','object_type':'grid','object_id':'0101990101'}
 
+    def test_source_environment_requires_explicit_configuration(self):
+        from epri_catalog.service import CatalogService
+        config = self.service.settings.model_dump()
+        # Neither the source ID nor the database driver establishes environment.
+        unknown = self.service.describe_service()
+        self.assertEqual(unknown['data']['environment_basis'], 'not_declared')
+        self.assertEqual(unknown['provenance']['data_environment'], 'unknown')
+        with self.assertRaises(ValueError):
+            CatalogService({**config, 'data_environment': 'prod'})
+        for label in ('historical_copy', 'synthetic', 'live_production'):
+            service = CatalogService({**config, 'data_environment': label})
+            result = service.describe_service()
+            self.assertEqual(result['data']['data_environment'], label)
+            self.assertEqual(result['data']['environment_basis'], 'service_configuration')
+            self.assertIs(result['data']['coverage_verified'], False)
+            self.assertIs(result['data']['freshness_verified'], False)
+            for response in (result, service.search_data_catalog(), service.describe_data_table('main.forbidden')):
+                self.assertEqual(response['provenance']['data_environment'], label)
+
     def test_objects_and_sensitive_fields(self):
         result=self.service.find_business_objects('grid',limit=1)
         self.assertEqual(result['status'],'ok',result)

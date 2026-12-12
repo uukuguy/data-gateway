@@ -16,10 +16,12 @@ COUNTS = {CATALOG: 11, QUERY: 5}
 TABLE = "SG_DATACENTER.SG_CON_PWRGRID_B"
 
 
-def check_origin(packet, source, instance):
+def check_origin(packet, source, instance, *, environment):
     p = packet["provenance"]
     if (p.get("source_instance"), p.get("service_instance")) != (source, instance):
         raise ValueError("native MCP identity changed")
+    if p.get("data_environment") != environment:
+        raise ValueError("native MCP environment changed or missing")
     if p["driver"] != "sqlite" or p["transaction_snapshot_verified"] is not False:
         raise ValueError("unexpected source evidence")
 
@@ -229,7 +231,7 @@ async def _evaluate(
         assert not reply.get("isError"), (tool, "MCP call failed", len(calls) + 1)
         packet = reply["structuredContent"]
         evidence.check()
-        check_origin(packet, source, instances[provider])
+        check_origin(packet, source, instances[provider], environment="historical_copy")
         if reject:
             # Verify the guard without exporting upstream error messages.
             expected_message = {
@@ -266,6 +268,13 @@ async def _evaluate(
         assert (
             description["service_instance"] == instances[provider]
             and description["source_instance"] == source
+        )
+        assert description["data_environment"] == "historical_copy"
+        assert description["environment_basis"] == "service_configuration"
+        assert (
+            description["coverage_verified"]
+            is description["freshness_verified"]
+            is False
         )
         assert description["read_only_api"] is True and description["raw_sql"] is False
         published = [
@@ -504,6 +513,7 @@ async def _evaluate(
     )
     return dict(
         scope="local_sqlite_copy",
+        data_environment="historical_copy",
         snapshot=original[2],
         production_verified=False,
         model_called=False,

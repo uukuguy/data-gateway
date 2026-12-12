@@ -529,6 +529,7 @@ async def run(
                 if with_catalog
                 else ["main.stations"],
                 instance_id="fixture-query",
+                data_environment="synthetic",
             ),
             secret,
         )
@@ -579,6 +580,7 @@ async def run(
                         data_path=str(path),
                         source_id="synthetic",
                         instance_id="fixture-catalog",
+                        data_environment="synthetic",
                         schemas=["main"],
                         catalog_schema="main",
                         allowed_tables=["main.SG_CON_PWRGRID_B"],

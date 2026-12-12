@@ -2,6 +2,8 @@
 
 可独立安装和运行的参数化只读查询服务。当前支持达梦和 SQLite；不需要目录 MCP 或数据网关进程。
 
+`data_environment` 由本服务配置，可选 `live_production`、`historical_copy`、`historical`、`synthetic`、`recorded_sample` 或 `unknown`。缺省为 `unknown`。请按实际数据来源设置，不根据驱动、地址、实例名或来源 ID 推断。先读取 `describe_service`，核对后续结果的 `provenance.data_environment`、`source_instance` 和 `service_instance`。来源声明不证明时效或覆盖，切换环境后须重新验证。
+
 ## 安装与启动
 
 ```sh

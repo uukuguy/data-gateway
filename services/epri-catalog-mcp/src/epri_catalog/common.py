@@ -7,13 +7,14 @@ import threading
 import time
 from typing import Literal
 from typing_extensions import TypedDict
-from .config import create_backend
+from .config import DataEnvironment, create_backend
 from .errors import SourceError, ArgumentRejection
 from .execution_budget import request_budget, checkpoint
 
 class Provenance(TypedDict):
     source_instance: str
     service_instance: str
+    data_environment: DataEnvironment
     driver: str
     read_at: str
     transaction_snapshot_verified: bool
@@ -69,6 +70,7 @@ def operation(function):
         logging.info('tool=%s status=%s duration_ms=%.1f',function.__name__,'error' if error else 'ok',(time.monotonic()-started)*1000)
         return {'status':'error' if error else 'ok','data':{} if error else data,'error':error,
             'provenance':{'source_instance':self.backend.source_id, 'service_instance':self.settings.instance_id,
+                'data_environment':self.settings.data_environment,
                 'driver':self.backend.driver.name, 'read_at':datetime.now(timezone.utc).isoformat(),
                 'transaction_snapshot_verified':False}}
     return invoke
@@ -81,9 +83,12 @@ class BaseService:
 
     @operation
     def describe_service(self) -> Result:
-        """Describe this service, source identity, limits and independently callable tools."""
+        """Describe source identity, declared data environment, limits and tools. Coverage and freshness require separate evidence."""
         return {'service':self.service_name, 'version':'0.1.2', 'tools':list(self.tools),
             'source_instance':self.backend.source_id, 'service_instance':self.settings.instance_id,
+            'data_environment':self.settings.data_environment,
+            'environment_basis':'not_declared' if self.settings.data_environment == 'unknown' else 'service_configuration',
+            'coverage_verified':False, 'freshness_verified':False,
             'read_only_api':True, 'raw_sql':False, 'max_rows':1000, 'max_response_bytes':2000000,
             'statement_timeout_seconds':self.settings.timeout_seconds,
             'request_timeout_seconds':self.settings.request_timeout_seconds,

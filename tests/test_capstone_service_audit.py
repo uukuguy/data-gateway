@@ -78,18 +78,30 @@ def test_unexpected_retry_is_not_evidence(route):
 
 @pytest.mark.parametrize(
     "field",
-    ["source_instance", "service_instance", "driver", "transaction_snapshot_verified"],
+    [
+        "source_instance",
+        "service_instance",
+        "data_environment",
+        "driver",
+        "transaction_snapshot_verified",
+    ],
 )
 def test_require_same_copy_and_separate_service_identity(field):
     p = dict(
         source_instance="copy",
+        data_environment="historical_copy",
         service_instance="catalog",
         driver="sqlite",
         transaction_snapshot_verified=False,
     )
-    check_origin({"provenance": p}, "copy", "catalog")
+    check_origin({"provenance": p}, "copy", "catalog", environment="historical_copy")
     with pytest.raises(ValueError):
-        check_origin({"provenance": dict(p, **{field: "changed"})}, "copy", "catalog")
+        check_origin(
+            {"provenance": dict(p, **{field: "changed"})},
+            "copy",
+            "catalog",
+            environment="historical_copy",
+        )
 
 
 @pytest.mark.parametrize("change", ["source", "ambiguous", "incomplete"])

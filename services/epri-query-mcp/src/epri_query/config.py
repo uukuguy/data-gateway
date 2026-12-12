@@ -5,11 +5,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .database.backend import DatabaseBackend
 from .database.drivers import SQLiteDriver, DamengDriver
 
+DataEnvironment = Literal['live_production', 'historical_copy', 'historical', 'synthetic', 'recorded_sample', 'unknown']
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra='forbid')
     driver: Literal['sqlite', 'dameng']
     source_id: str = Field(min_length=1, max_length=128)
     instance_id: str = 'development'
+    data_environment: DataEnvironment = 'unknown'
     schemas: list[str] = Field(min_length=1)
     allowed_tables: list[str] = Field(min_length=1)
     catalog_schema: str = 'SG_DATACENTER'

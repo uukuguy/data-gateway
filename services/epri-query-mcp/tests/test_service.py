@@ -18,6 +18,25 @@ class QueryTests(unittest.TestCase):
         from epri_query.service import QueryService
         self.service=QueryService({'driver':'sqlite','data_path':str(self.path),'source_id':'synthetic','schemas':['main'],'allowed_tables':['main.stations','main.readings']})
 
+    def test_source_environment_requires_explicit_configuration(self):
+        from epri_query.service import QueryService
+        config = self.service.settings.model_dump()
+        # Neither the source ID nor the database driver establishes environment.
+        unknown = self.service.describe_service()
+        self.assertEqual(unknown['data']['environment_basis'], 'not_declared')
+        self.assertEqual(unknown['provenance']['data_environment'], 'unknown')
+        with self.assertRaises(ValueError):
+            QueryService({**config, 'data_environment': 'prod'})
+        for label in ('historical_copy', 'synthetic', 'live_production'):
+            service = QueryService({**config, 'data_environment': label})
+            result = service.describe_service()
+            self.assertEqual(result['data']['data_environment'], label)
+            self.assertEqual(result['data']['environment_basis'], 'service_configuration')
+            self.assertIs(result['data']['coverage_verified'], False)
+            self.assertIs(result['data']['freshness_verified'], False)
+            for response in (result, service.search_data_catalog(), service.describe_data_table('main.forbidden')):
+                self.assertEqual(response['provenance']['data_environment'], label)
+
     def test_authorization(self):
         tables=self.service.search_data_catalog()['data']['tables']
         self.assertEqual({t['table_ref'] for t in tables},{'main.stations','main.readings'})

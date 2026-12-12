@@ -25,7 +25,10 @@ async def verify(client, path):
         assert not reply.get("isError")
         packet = reply["structuredContent"]
         check_origin(
-            packet, "synthetic", "fixture-catalog" if name == FIND else "fixture-query"
+            packet,
+            "synthetic",
+            "fixture-catalog" if name == FIND else "fixture-query",
+            environment="synthetic",
         )
         assert packet["status"] == "ok"
         data = packet["data"]
