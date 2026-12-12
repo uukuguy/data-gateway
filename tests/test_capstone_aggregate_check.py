@@ -1,0 +1,191 @@
+import asyncio
+from unittest.mock import AsyncMock
+
+import pytest
+
+from scripts.capstone_aggregate_check import reconcile, verify_aggregate
+from scripts.check_capstone_schema import discover, receipt
+
+
+def request(op):
+    return dict(
+        table="private.table",
+        limit=1,
+        aggregates=[dict(op=op, field="t.v")],
+        filters=[dict(field="t.ts", op="range", value=["2024-01-01", "2024-02-01"])],
+    )
+
+
+def details(values):
+    return [{"t.v": v, "t.ts": "2024-01-01"} for v in values]
+
+
+@pytest.mark.parametrize(
+    "op,values,metric,state",
+    [
+        ("sum", [], None, "empty"),
+        ("avg", [None, None], None, "all_null"),
+        ("min", [None, 0, 4], 0, "zero"),
+        ("max", [-1, 0, 4], 4, "nonzero"),
+        ("sum", [-1, None, 1], 0, "zero"),
+        ("avg", [1, 2, None], 1.5, "nonzero"),
+    ],
+)
+def test_recompute(op, values, metric, state):
+    status, proof = reconcile(
+        request(op),
+        details(values),
+        dict(
+            records=len(values),
+            observed=sum(v is not None for v in values),
+            metric=metric,
+        ),
+    )
+    assert status == "ok" and proof["result_state"] == state
+    assert not proof["independent_source_verified"] and "metric" not in proof
+
+
+@pytest.mark.parametrize(
+    "values,result,reason",
+    [
+        ([None], 0, "aggregate_value_mismatch"),
+        ([1, 2], 0, "aggregate_value_mismatch"),
+        ([True], 1, "invalid_numeric_or_time_evidence"),
+        (["1"], 1, "invalid_numeric_or_time_evidence"),
+        ([float("nan")], 1, "invalid_numeric_or_time_evidence"),
+        ([0.1, 0.2], 0.30000000000000004, "aggregate_value_mismatch"),
+    ],
+)
+def test_never_coerce_or_round_evidence(values, result, reason):
+    assert reconcile(
+        request("sum"),
+        details(values),
+        dict(
+            records=len(values),
+            observed=sum(v is not None for v in values),
+            metric=result,
+        ),
+    ) == (reason, None)
+
+
+def test_counts_and_exclusive_end():
+    row = details([1])[0]
+    summary = dict(records=1, observed=0, metric=1)
+    assert reconcile(request("sum"), [row], summary) == (
+        "aggregate_count_mismatch",
+        None,
+    )
+    row["t.ts"] = "2024-02-01"
+    assert reconcile(request("sum"), [row], dict(summary, observed=1)) == (
+        "detail_outside_window",
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    "expected,driver,window",
+    [
+        ("live_production", "sqlite", ["2024-01-01", "2024-01-02"]),
+        ("historical_copy", "sqlite", ["2024-01-01", "2024-01-02"]),
+        ("synthetic", "dameng", ["2024-01-01", "2024-01-02"]),
+        ("synthetic", "sqlite", None),
+    ],
+)
+def test_explicit_verification_excludes_other_sources(expected, driver, window):
+    client = AsyncMock()
+    with pytest.raises(ValueError, match="synthetic SQLite"):
+        asyncio.run(
+            discover(
+                client,
+                None,
+                expected,
+                "s",
+                "p",
+                driver,
+                "x",
+                numeric_field="v",
+                time_field="ts",
+                preflight="sum",
+                window=window,
+                verify_synthetic=True,
+            )
+        )
+    client.prepare.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "fault,reason,calls",
+    [
+        ("high", "execution_risk", 0),
+        ("revoked", "access_view_mismatch", 1),
+        ("truncated", "incomplete_execution_evidence", 1),
+        ("wrong_ref", "incomplete_execution_evidence", 1),
+        ("changed", "source_revision_invalid", 2),
+        ("revoke_after", "access_view_mismatch", 2),
+    ],
+)
+def test_no_partial_proof_or_retry(fault, reason, calls):
+    common = dict(
+        execution_allowed=True, tables=[], source_revision="v", scan_risk="unknown"
+    )
+    aggregate = dict(
+        common,
+        query_ref="agg",
+        request_sha256="a",
+        outputs=["metric", "records", "observed"],
+        limit=1,
+    )
+    raw = dict(
+        common, query_ref="raw", request_sha256="r", outputs=["t.v", "t.ts"], limit=1000
+    )
+    if fault == "high":
+        raw["scan_risk"] = "high"
+    executions = []
+
+    async def read(key, **args):
+        if key == "prepare":
+            return "ok", raw
+        assert key == "execute"
+        ref = args["expected_query_ref"]
+        executions.append(ref)
+        if ref == "agg" and fault == "changed":
+            return "source_revision_invalid", None
+        result = dict(
+            raw if ref == "raw" else aggregate,
+            query_executed=True,
+            whole_result_returned=True,
+            truncated=fault == "truncated",
+            returned_rows=1,
+            business_semantics_verified=False,
+            rows=(
+                details([1])
+                if ref == "raw"
+                else [dict(metric=1, records=1, observed=1)]
+            ),
+        )
+        if fault == "wrong_ref":
+            result["query_ref"] = "old"
+        return "ok", result
+
+    async def view():
+        if (fault == "revoked" and len(executions) == 1) or (
+            fault == "revoke_after" and len(executions) == 2
+        ):
+            return "access_view_mismatch"
+
+    outcome = asyncio.run(
+        verify_aggregate(
+            read,
+            "prepare",
+            "execute",
+            {},
+            request("sum"),
+            aggregate,
+            lambda *_: None,
+            view,
+        )
+    )
+    assert outcome == (reason, None)
+    assert executions == ["raw", "agg"][:calls]
+    report = receipt(*outcome, verify_synthetic=True)
+    assert not report["same_source_recomputed"] and "query_executed" not in report

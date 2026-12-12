@@ -1,0 +1,145 @@
+"""Recompute a bounded synthetic aggregate from the same source's complete detail."""
+
+from fractions import Fraction
+import math
+
+DETAIL_LIMIT = 1000
+
+
+def detail_request(request):
+    return dict(
+        table=request["table"],
+        filters=request["filters"],
+        columns=[request["aggregates"][0]["field"], request["filters"][0]["field"]],
+        limit=DETAIL_LIMIT,
+    )
+
+
+def complete_rows(result, plan):
+    rows = result.get("rows")
+    if (
+        result.get("query_executed") is not True
+        or result.get("whole_result_returned") is not True
+        or result.get("truncated") is not False
+        or result.get("business_semantics_verified") is not False
+        or not isinstance(rows, list)
+        or type(result.get("returned_rows")) is not int
+        or result["returned_rows"] != len(rows)
+        or len(rows) > plan["limit"]
+        or any(
+            result.get(key) != plan[key]
+            for key in (
+                "query_ref",
+                "request_sha256",
+                "tables",
+                "outputs",
+                "limit",
+                "source_revision",
+            )
+        )
+        or any(
+            not isinstance(row, dict) or set(row) != set(plan["outputs"])
+            for row in rows
+        )
+    ):
+        return None
+    return rows
+
+
+def number(value):
+    if type(value) is int or (type(value) is float and math.isfinite(value)):
+        return Fraction(str(value))
+    raise ValueError("Expected a finite JSON number")
+
+
+def reconcile(request, rows, summary):
+    from datetime import datetime
+
+    field = request["aggregates"][0]["field"]
+    op = request["aggregates"][0]["op"]
+    (predicate,) = request["filters"]
+    start, end = map(datetime.fromisoformat, predicate["value"])
+    if (
+        type(summary.get("records")) is not int
+        or type(summary.get("observed")) is not int
+        or summary["records"] != len(rows)
+        or "metric" not in summary
+    ):
+        return "aggregate_count_mismatch", None
+    values = []
+    try:
+        for row in rows:
+            stamp = datetime.fromisoformat(row[predicate["field"]])
+            if not start <= stamp < end:
+                return "detail_outside_window", None
+            if row[field] is not None:
+                values.append(number(row[field]))
+        if len(values) != summary["observed"]:
+            return "aggregate_count_mismatch", None
+        if not values:
+            if summary["metric"] is not None:
+                return "aggregate_value_mismatch", None
+            state = "all_null" if rows else "empty"
+        else:
+            expected = {
+                "avg": lambda: sum(values) / len(values),
+                "sum": lambda: sum(values),
+                "min": lambda: min(values),
+                "max": lambda: max(values),
+            }[op]()
+            observed = number(summary["metric"])
+            if observed != expected:
+                return "aggregate_value_mismatch", None
+            state = "zero" if observed == 0 else "nonzero"
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return "invalid_numeric_or_time_evidence", None
+    return "ok", dict(
+        records=len(rows),
+        observed=len(values),
+        result_state=state,
+        same_source_recomputed=True,
+        independent_source_verified=False,
+    )
+
+
+async def verify_aggregate(
+    read, prepare, execute, schema, request, plan, check_plan, current_view
+):
+    detail = detail_request(request)
+    status, raw_plan = await read(prepare, request=detail)
+    if raw_plan is None:
+        return status, None
+    if reason := check_plan(schema, detail, raw_plan):
+        return reason, None
+    if any(
+        p.get("execution_allowed") is not True or p["scan_risk"] == "high"
+        for p in (plan, raw_plan)
+    ):
+        return "execution_risk", None
+
+    async def run(body, bound):
+        if reason := await current_view():
+            return reason, None
+        status, result = await read(
+            execute, request=body, expected_query_ref=bound["query_ref"]
+        )
+        if result is None:
+            return status, None
+        rows = complete_rows(result, bound)
+        return (
+            ("ok", rows)
+            if rows is not None
+            else ("incomplete_execution_evidence", None)
+        )
+
+    status, rows = await run(detail, raw_plan)
+    if rows is None:
+        return status, None
+    status, totals = await run(request, plan)
+    if totals is None:
+        return status, None
+    if len(totals) != 1:
+        return "incomplete_execution_evidence", None
+    if reason := await current_view():
+        return reason, None
+    return reconcile(request, rows, totals[0])

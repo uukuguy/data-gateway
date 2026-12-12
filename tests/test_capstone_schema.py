@@ -267,6 +267,56 @@ def test_schema_refresh_over_capstone_http():
                 assert changed["stop_reason"] == "source_revision_invalid", changed
                 assert "request_sha256" not in changed
             execute.assert_not_called()
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executemany(
+                "INSERT INTO candidate_c(measure,stamp) VALUES(?,?)",
+                [
+                    (-2, "2024-01-01"),
+                    (2, "2024-01-15"),
+                    (None, "2024-01-20"),
+                    (99, "2024-02-01"),
+                ],
+            )
+        verified = await probe(
+            "candidate",
+            **requirements,
+            preflight="avg",
+            window=bounds,
+            verify_synthetic=True,
+        )
+        assert verified["stop_reason"] is None, verified
+        assert verified["same_source_recomputed"] and verified["query_executed"]
+        assert verified["records"] == 3 and verified["observed"] == 2
+        assert (
+            verified["result_state"] == "zero"
+            and not verified["independent_source_verified"]
+        )
+        assert "metric" not in json.dumps(verified) and "candidate_c" not in json.dumps(
+            verified
+        )
+
+        query = Exploration.query
+        dispatched = []
+
+        def change_after_detail(instance, request, *args, **kwargs):
+            dispatched.append("detail" if "columns" in request else "summary")
+            result = query(instance, request, *args, **kwargs)
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("UPDATE candidate_c SET measure=5 WHERE measure=2")
+            return result
+
+        with patch.object(Exploration, "query", change_after_detail):
+            stale = await probe(
+                "candidate",
+                **requirements,
+                preflight="avg",
+                window=bounds,
+                verify_synthetic=True,
+            )
+            assert stale["stop_reason"] == "source_revision_invalid", stale
+            assert "records" not in stale and "request_sha256" not in stale
+            assert dispatched == ["detail", "summary"]
+
         assert (await probe("candidate", numeric_field="meas"))[
             "stop_reason"
         ] == "table_not_unique"

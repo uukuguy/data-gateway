@@ -1,4 +1,4 @@
-"""Identify one authorized table from a reviewed source without reading records."""
+"""Discover authorized schemas. Only --verify-synthetic reads synthetic records."""
 
 import argparse
 import asyncio
@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from grid_database.database.declared_types import numeric_type
+from scripts.capstone_aggregate_check import verify_aggregate
 from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
 from scripts.capstone_sqlite_evidence import EvidenceRevision
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
@@ -70,8 +71,15 @@ async def discover(
     time_field=None,
     preflight=None,
     window=None,
+    verify_synthetic=False,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
+    if verify_synthetic and (
+        expected != "synthetic" or driver != "sqlite" or not preflight or window is None
+    ):
+        raise ValueError(
+            "Recomputation requires synthetic SQLite, a preflight and a time window"
+        )
     if preflight is not None:
         if preflight not in ("sum", "avg", "min", "max") or numeric_field is None:
             raise ValueError("Aggregate preflight requires a numeric field")
@@ -147,7 +155,8 @@ async def discover(
     if not target:
         return reason, None
     provider, service_digest, source_digest = target
-    route = path_from_catalog(catalog, provider, QUERY_ROLES[: 3 if preflight else 2])
+    roles = QUERY_ROLES if verify_synthetic else QUERY_ROLES[: 3 if preflight else 2]
+    route = path_from_catalog(catalog, provider, roles)
     if not route:
         return "no_unique_metadata_path", None
     fields = {"table"}
@@ -161,6 +170,8 @@ async def discover(
     arguments = [set(search_args), fields]
     if preflight:
         arguments.append({"request"} | (fields - {"table"}))
+    if verify_synthetic:
+        arguments.append({"request", "expected_source_revision", "expected_query_ref"})
     status, checked = await validate_route(client, catalog, route, arguments)
     if not checked:
         return status, None
@@ -212,6 +223,8 @@ async def discover(
                 return "source_revision_invalid", None
             if preflight and key == route[3]:
                 return "preflight_failed", None
+            if verify_synthetic and key == route[4]:
+                return "execution_failed", None
             return "metadata_read_failed", None
         data = packet["data"]
         if pin:
@@ -269,6 +282,17 @@ async def discover(
     chosen = candidates[0]
     if preflight:
         request = aggregate_request(chosen, preflight, window)
+        if verify_synthetic:
+            request["aggregates"].extend(
+                [
+                    {"op": "count", "field": "*", "as": "records"},
+                    {
+                        "op": "count",
+                        "field": request["aggregates"][0]["field"],
+                        "as": "observed",
+                    },
+                ]
+            )
         status, plan = await read(route[3], request=request)
         if plan is None:
             return status, None
@@ -279,6 +303,26 @@ async def discover(
         ):
             return reason, None
         chosen = dict(chosen, prepared_request=request, prepared_plan=plan)
+        if verify_synthetic:
+
+            async def current_view():
+                return catalog_mismatch(
+                    catalog_receipt(await client.prepare()), baseline
+                )
+
+            status, proof = await verify_aggregate(
+                read,
+                route[3],
+                route[4],
+                chosen,
+                request,
+                plan,
+                check_plan,
+                current_view,
+            )
+            if proof is None:
+                return status, None
+            chosen["recomputation"] = proof
     return "ok", chosen
 
 
@@ -303,8 +347,13 @@ def check_plan(schema, request, plan):
         or plan.get("execution_plan", {}).get("data_query_executed") is not False
         or plan.get("business_semantics_verified") is not False
         or plan.get("request_sha256") != fingerprint(request)
-        or plan.get("outputs") != ["metric"]
-        or plan.get("limit") != 1
+        or plan.get("outputs")
+        != (
+            request["columns"]
+            if "columns" in request
+            else [a["as"] for a in request["aggregates"]]
+        )
+        or plan.get("limit") != request["limit"]
         or plan.get("scan_risk") not in ("unknown", "high", "bounded_or_indexed")
         or not isinstance(plan.get("query_ref"), str)
         or not re.fullmatch("[0-9a-f]{64}", plan["query_ref"])
@@ -395,7 +444,7 @@ async def read_schema(
     return "ok", schema
 
 
-def receipt(status, schema, *, preflight=False):
+def receipt(status, schema, *, preflight=False, verify_synthetic=False):
     report = dict(
         scope=(
             "authorized_aggregate_preflight_only"
@@ -444,6 +493,12 @@ def receipt(status, schema, *, preflight=False):
                 match_sources=[hit["matched_on"] for hit in schema["metadata_matches"]],
                 business_semantics_verified=False,
             )
+    if verify_synthetic or (schema is not None and "recomputation" in schema):
+        report.update(
+            scope="synthetic_aggregate_recomputation", same_source_recomputed=False
+        )
+        if schema is not None and "recomputation" in schema:
+            report.update(query_executed=True, **schema["recomputation"])
     return report
 
 
@@ -484,6 +539,11 @@ if __name__ == "__main__":
         metavar=("START", "END"),
         help="Source-local ISO bounds, inclusive start and exclusive end",
     )
+    parser.add_argument(
+        "--verify-synthetic",
+        action="store_true",
+        help="Execute and recompute a time-bounded synthetic SQLite aggregate only",
+    )
     args = parser.parse_args()
     try:
         result = receipt(
@@ -502,9 +562,11 @@ if __name__ == "__main__":
                     time_field=args.time_field,
                     preflight=args.preflight,
                     window=args.window,
+                    verify_synthetic=args.verify_synthetic,
                 )
             ),
             preflight=args.preflight is not None,
+            verify_synthetic=args.verify_synthetic,
         )
     except Exception:
         raise SystemExit(

@@ -115,6 +115,18 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 预检前后均复核授权目录。客户端核对请求、表结构、输出和未执行标记，缺少指纹或内容不一致即丢弃计划。成功回执标记 `authorized_aggregate_preflight_only`，只追加请求指纹、扫描风险和未执行状态，不导出可复用的查询引用。旧服务缺少指纹时需先更新服务。聚合口径、数据覆盖和执行成本仍需独立验证。
 
+#### 合成环境中的同源复算
+
+仅在隔离的 SQLite 合成环境中使用 `--verify-synthetic`。使用该环境新生成的授权回执和对应指纹。下例会读取时间窗内的合成明细并执行聚合。
+
+```sh
+.venv/bin/python -m scripts.check_capstone_schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect synthetic --expect-driver sqlite --source-sha256 "$SOURCE" --service-sha256 "$SERVICE" --term "$SUBJECT" --numeric-field "$VALUE_FRAGMENT" --time-field "$TIME_FRAGMENT" --window "$START" "$END" --preflight avg --verify-synthetic
+```
+
+两项请求分别预检。明细只取数值和时间列，最多 1000 行。每次执行前复核授权目录，携带各自的查询引用和同一个文件版本。预检为高扫描风险、明细被截断、版本变化或授权失效时停止，不自动重发。停止回执不代表没有执行过部分请求。
+
+客户端核对每条时间、总行数和非空行数，再按返回数值的十进制表示用有理数复算。严格比较不使用容差，数据库舍入可能导致不一致，需再核对精度。回执用 `empty`、`all_null`、`zero` 和 `nonzero` 区分结果，不含明细、指标值或查询引用。通过仅说明本次同源明细与汇总一致，不能证明源数据完整、业务口径正确或独立来源一致。
+
 #### 目录与查询服务之间的版本核对
 
 本地 SQLite 联调先核对两个服务各自的实例身份、来源名称和实际文件绑定。在同一组取数中，从首次依赖文件的目录或查询响应开始，逐次核对 `data.source_revision`。目录对象、区域成员、指标定义、两端表结构、查询预检与执行都参与比较。服务说明及静态区域发现和解析跳过。若预检版本不同，停止执行，重新查目录并预检。不得仅凭目标对象名称、编号或总量未变就沿用此前的目录。
