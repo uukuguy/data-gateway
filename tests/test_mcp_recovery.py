@@ -1,6 +1,7 @@
 """Native recovery hints are namespaced, scoped, and never dispatch a tool."""
 
 from copy import deepcopy
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -140,4 +141,85 @@ def test_unavailable_or_untrusted_action_removes_even_a_forged_hint(case):
     with access_scope(grant, validate=lambda: case != "revoked"):
         out = published_recovery(response, runtime, source, args)
     assert out.meta == {"unrelated": True}
+    assert out.structuredContent == response.structuredContent
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "missing",
+        "stale",
+        "unlinked",
+        "wrong_path",
+        "wrong_reason",
+        "unsafe",
+        "other_environment",
+        "offline",
+        "executed",
+        "unconfirmed",
+        "ambiguous",
+        "held",
+        "incompatible",
+        "revoked",
+        "accessed",
+    ],
+)
+def test_preflight_recovery_requires_an_explicit_compatible_companion(case):
+    runtime, source, target, args, response = fixture()
+    source.contract["capability_summary"] = dict(
+        operation_role="query-execution/1", companion_tools=["describe"]
+    )
+    target.contract["capability_summary"] = dict(operation_role="query-preflight/1")
+    schema = target.definition.input_schema
+    del schema["properties"]["table"]
+    schema["properties"]["request"] = {"type": "object"}
+    schema["required"] = ["request"]
+    scope = dict(
+        executed=False, next_action="prepare_again", path="/expected_query_ref"
+    )
+    error = response.structuredContent["error"]
+    error["scope"] = scope
+    if case in ("missing", "accessed"):
+        error["reason"] = "query_ref_required"
+        scope["source_accessed"] = case == "accessed"
+    else:
+        args["expected_query_ref"] = "private-stale-plan"
+    if case == "unlinked":
+        source.contract["capability_summary"]["companion_tools"] = []
+    elif case == "wrong_path":
+        scope["path"] = "/request/join_key_check"
+    elif case == "wrong_reason":
+        error["reason"] = "source_revision_mismatch"
+    elif case == "unsafe":
+        target.annotations.openWorldHint = True
+    elif case == "other_environment":
+        target.definition = replace(
+            target.definition,
+            execution=ExecutionBinding("mcp", "source/describe", "other"),
+        )
+    elif case == "offline":
+        runtime.published.remove("renamed")
+    elif case == "executed":
+        scope["executed"] = True
+    elif case == "unconfirmed":
+        del scope["executed"]
+    elif case == "ambiguous":
+        runtime.tools["second"] = tool("second", "alias", "query-preflight/1")
+        runtime.published.add("second")
+        source.contract["capability_summary"]["companion_tools"].append("alias")
+    elif case == "held":
+        runtime.read_admission = {"tools": {"renamed": {"status": "held"}}}
+    elif case == "incompatible":
+        del schema["properties"]["expected_source_revision"]
+    with access_scope(
+        ProviderGrant(frozenset({"authorized"})), validate=lambda: case != "revoked"
+    ):
+        out = published_recovery(response, runtime, source, args)
+    expected = {"unrelated": True}
+    if case in ("missing", "stale"):
+        expected[RECOVERY_HINT] = {
+            "name": "renamed",
+            "operation_role": "query-preflight/1",
+        }
+    assert out.meta == expected
     assert out.structuredContent == response.structuredContent

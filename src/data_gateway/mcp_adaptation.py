@@ -81,8 +81,8 @@ def _role(tool):
     return summary.get("operation_role") if isinstance(summary, dict) else None
 
 
-def _table_recovery(runtime, source, arguments, packet):
-    """Resolve a failed query's native table hint within this connection only."""
+def _query_recovery(runtime, source, arguments, packet):
+    """Resolve a schema or preflight hint without dispatching a recovery call."""
     from .provider_access import current_grant, grant_valid
 
     if _role(source) not in ("query-preflight/1", "query-execution/1"):
@@ -94,30 +94,73 @@ def _table_recovery(runtime, source, arguments, packet):
     ):
         return None
     error = packet.get("error")
-    if not isinstance(error, dict) or error.get("reason") != "invalid_request":
+    if not isinstance(error, dict) or error.get("reason") not in (
+        "invalid_request",
+        "query_ref_required",
+    ):
         return None
     scope = error.get("scope")
     if not isinstance(scope, dict) or scope.get("executed") is not False:
         return None
     action = scope.get("next_action")
-    if not isinstance(action, dict) or not isinstance(action.get("tool"), str):
-        return None
-    params = action.get("arguments")
     request = arguments.get("request")
-    if (
-        not isinstance(request, dict)
-        or not isinstance(params, dict)
-        or set(params) != {"table"}
-    ):
+    if not isinstance(request, dict):
         return None
-    table = params["table"]
-    joins = request.get("joins", [])
-    if not isinstance(table, str) or not table or not isinstance(joins, list):
-        return None
-    if table != request.get("table") and not any(
-        isinstance(join, dict) and join.get("table") == table for join in joins
-    ):
-        return None
+    if action == "prepare_again":
+        if (
+            _role(source) != "query-execution/1"
+            or scope.get("path") != "/expected_query_ref"
+        ):
+            return None
+        if (
+            error["reason"] == "query_ref_required"
+            and scope.get("source_accessed") is not False
+        ):
+            return None
+        from .capability_summary import published_summary
+
+        summary = published_summary(source, runtime) or {}
+        names = summary.get("companion_tools")
+        if not isinstance(names, list):
+            return None
+        candidates = [
+            runtime.tools[name]
+            for name in names
+            if _role(runtime.tools[name]) == "query-preflight/1"
+        ]
+        role = "query-preflight/1"
+        inputs = {"request": request}
+    else:
+        if error["reason"] != "invalid_request" or not isinstance(action, dict):
+            return None
+        params = action.get("arguments")
+        if not isinstance(params, dict) or set(params) != {"table"}:
+            return None
+        table = params["table"]
+        joins = request.get("joins", [])
+        if not isinstance(table, str) or not table or not isinstance(joins, list):
+            return None
+        if table != request.get("table") and not any(
+            isinstance(join, dict) and join.get("table") == table for join in joins
+        ):
+            return None
+        native = action.get("tool")
+        if (
+            not isinstance(native, str)
+            or not native
+            or "/" in native
+            or len(native) > 128
+        ):
+            return None
+        binding = source.definition.execution
+        target_name = binding.target.partition("/")[0] + "/" + native
+        candidates = [
+            runtime.tools[name]
+            for name in runtime.published
+            if runtime.tools[name].definition.execution.target == target_name
+        ]
+        role = "table-description/1"
+        inputs = {"table": table}
 
     valid = grant_valid.get()
     provider = (source.provider_metadata or {}).get("provider_id")
@@ -125,18 +168,14 @@ def _table_recovery(runtime, source, arguments, packet):
         return None
     grant = current_grant.get()
     binding = source.definition.execution
-    connection = binding.target.partition("/")[0]
-    native = action["tool"]
-    if not native or "/" in native or len(native) > 128:
+    if binding.kind != "mcp":
         return None
-    target_name = connection + "/" + native
     matches = []
-    for name in runtime.published:
-        candidate = runtime.tools[name]
+    for candidate in candidates:
         execution = candidate.definition.execution
         if (
             execution.kind == "mcp"
-            and execution.target == target_name
+            and execution.target.partition("/")[0] == binding.target.partition("/")[0]
             and execution.environment_id == binding.environment_id
             and (candidate.provider_metadata or {}).get("provider_id") == provider
             and (grant is None or grant.allows(candidate))
@@ -154,7 +193,7 @@ def _table_recovery(runtime, source, arguments, packet):
         return None
     effects = target.annotations
     if (
-        _role(target) != "table-description/1"
+        _role(target) != role
         or effects is None
         or effects.readOnlyHint is not True
         or effects.destructiveHint is not False
@@ -172,12 +211,12 @@ def _table_recovery(runtime, source, arguments, packet):
         )
         if k in arguments
     }
-    inputs = {"table": table, **guards}
+    inputs.update(guards)
     if not inputs.keys() <= target.definition.input_schema.get("properties", {}).keys():
         return None
     if not target.input_validator().is_valid(inputs):
         return None
-    return {"name": target.definition.name, "operation_role": "table-description/1"}
+    return {"name": target.definition.name, "operation_role": role}
 
 
 def published_recovery(response, runtime, source, arguments):
@@ -190,7 +229,7 @@ def published_recovery(response, runtime, source, arguments):
     meta.pop(RECOVERY_HINT, None)
     if runtime is not None and not response.isError:
         try:
-            hint = _table_recovery(
+            hint = _query_recovery(
                 runtime, source, arguments, response.structuredContent
             )
         except Exception:

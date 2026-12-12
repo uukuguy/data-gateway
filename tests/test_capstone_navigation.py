@@ -331,3 +331,81 @@ def test_recovery_does_not_pick_an_arbitrary_key(keys):
     from scripts.check_capstone_navigation import key_count_request
 
     assert key_count_request(dict(table_ref="main.detail", primary_key=keys)) is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "missing",
+        "stale",
+        "wrong_source",
+        "other_provider",
+        "unlinked",
+        "truncated",
+        "accessed",
+        "executed",
+        "unpublished",
+        "extra_guard",
+    ],
+)
+def test_preflight_recovery_requires_current_link_and_source(change):
+    from scripts.capstone_role_routes import preflight_recovery_call
+    from scripts.check_capstone_catalog import fingerprint
+
+    tools = chain("selected")
+    route = list(tools)
+    tools.update(chain("other"))
+    execution = tools[route[4]]["progressive"]["capability"]
+    execution["semantics"]["companion_tools"] = ["selected-3"]
+    hint = dict(name="selected-3", operation_role="query-preflight/1")
+    guards = dict(
+        expected_data_environment="synthetic",
+        expected_source_sha256=fingerprint("db"),
+        expected_service_sha256=fingerprint("first"),
+    )
+    origin = dict(
+        source_instance="db", service_instance="first", data_environment="synthetic"
+    )
+    scope = dict(
+        executed=False,
+        source_accessed=False,
+        path="/expected_query_ref",
+        next_action="prepare_again",
+    )
+    reason = "query_ref_required"
+    if change == "stale":
+        reason = "invalid_request"
+        scope["source_accessed"] = True
+    elif change == "wrong_source":
+        origin["source_instance"] = "different"
+    elif change == "other_provider":
+        hint["name"] = "other-3"
+    elif change == "unlinked":
+        execution["semantics"]["companion_tools"] = []
+    elif change == "truncated":
+        execution["truncated_fields"] = ["companion_tools"]
+    elif change == "accessed":
+        scope["source_accessed"] = True
+    elif change == "executed":
+        scope["executed"] = True
+    elif change == "unpublished":
+        del tools[route[3]]
+    elif change == "extra_guard":
+        guards["expected_query_ref"] = "old"
+    reply = dict(
+        _meta={"data-gateway/recovery-tool": hint},
+        structuredContent=dict(
+            status="error",
+            data={},
+            provenance=origin,
+            error=dict(reason=reason, scope=scope),
+        ),
+    )
+    request = {"table": "main.detail"}
+    result = preflight_recovery_call(
+        {"tools": tools}, route, reply, request=request, guards=guards
+    )
+    if change in ("missing", "stale"):
+        assert result == (route[3], dict(request=request, **guards))
+    else:
+        assert result is None

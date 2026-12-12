@@ -102,15 +102,14 @@ async def validate_route(client, catalog, route, arguments):
     return "ok", route
 
 
-def table_recovery_call(catalog, route, reply, *, table, guards):
-    """Plan one schema read on a verified query_route. Never replay the failed query."""
+def _recovery_error(catalog, route, reply, guards, index):
     from scripts.check_capstone_catalog import fingerprint
 
-    if not isinstance(table, str) or not table or not isinstance(guards, dict):
+    if not isinstance(guards, dict):
         return None
     if not route or len(route) != len(QUERY_ROLES) + 1 or reply.get("isError"):
         return None
-    entry = catalog["tools"].get(route[2])
+    entry = catalog["tools"].get(route[index])
     if not entry:
         return None
     provider = entry["progressive"]["provider_id"]
@@ -119,7 +118,7 @@ def table_recovery_call(catalog, route, reply, *, table, guards):
     meta = reply.get("_meta")
     if not isinstance(meta, dict) or meta.get("data-gateway/recovery-tool") != {
         "name": entry["name"],
-        "operation_role": "table-description/1",
+        "operation_role": QUERY_ROLES[index - 1],
     }:
         return None
     packet = reply.get("structuredContent")
@@ -130,13 +129,10 @@ def table_recovery_call(catalog, route, reply, *, table, guards):
     ):
         return None
     error = packet.get("error")
-    if not isinstance(error, dict) or error.get("reason") != "invalid_request":
+    if not isinstance(error, dict):
         return None
     scope = error.get("scope")
     if not isinstance(scope, dict) or scope.get("executed") is not False:
-        return None
-    action = scope.get("next_action")
-    if not isinstance(action, dict) or action.get("arguments") != {"table": table}:
         return None
     origin = packet.get("provenance")
     if not isinstance(origin, dict) or not all(
@@ -156,4 +152,49 @@ def table_recovery_call(catalog, route, reply, *, table, guards):
         expected["expected_source_revision"] = revision
     if guards != expected or origin["data_environment"] == "unknown":
         return None
+    return error
+
+
+def table_recovery_call(catalog, route, reply, *, table, guards):
+    """Plan one schema read on a verified query_route. Never replay the failed query."""
+    if not isinstance(table, str) or not table:
+        return None
+    error = _recovery_error(catalog, route, reply, guards, 2)
+    if not error or error.get("reason") != "invalid_request":
+        return None
+    action = error["scope"].get("next_action")
+    if not isinstance(action, dict) or action.get("arguments") != {"table": table}:
+        return None
     return route[2], dict(table=table, **guards)
+
+
+def preflight_recovery_call(catalog, route, reply, *, request, guards):
+    """Build a preflight only, using the caller's own request and verified guards."""
+    if not isinstance(request, dict) or not request:
+        return None
+    error = _recovery_error(catalog, route, reply, guards, 3)
+    if not error or error.get("reason") not in (
+        "query_ref_required",
+        "invalid_request",
+    ):
+        return None
+    scope = error["scope"]
+    if (
+        scope.get("path") != "/expected_query_ref"
+        or scope.get("next_action") != "prepare_again"
+    ):
+        return None
+    if (
+        error["reason"] == "query_ref_required"
+        and scope.get("source_accessed") is not False
+    ):
+        return None
+    execution = catalog["tools"][route[4]]["progressive"]["capability"]
+    links = execution["semantics"].get("companion_tools")
+    if (
+        "companion_tools" in execution.get("truncated_fields", [])
+        or not isinstance(links, list)
+        or catalog["tools"][route[3]]["name"] not in links
+    ):
+        return None
+    return route[3], dict(request=request, **guards)

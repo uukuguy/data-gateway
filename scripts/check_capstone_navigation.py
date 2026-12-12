@@ -17,7 +17,12 @@ from data_gateway.server import create_server
 from data_gateway.service import Gateway
 from data_gateway.toolset_import import discover, draft
 from scripts.check_capstone_months import serve
-from scripts.capstone_role_routes import QUERY_ROLES, query_route, table_recovery_call
+from scripts.capstone_role_routes import (
+    QUERY_ROLES,
+    query_route,
+    table_recovery_call,
+    preflight_recovery_call,
+)
 from scripts.check_capstone_catalog import fingerprint
 from scripts.check_capstone_sources import (
     check_sources,
@@ -238,6 +243,10 @@ async def verify_reference(url, token, provider, source_digest, change_source):
         assert rejected["error"]["reason"] == "query_ref_required"
         assert rejected["error"]["scope"]["executed"] is False
         assert rejected["error"]["scope"]["source_accessed"] is False
+        assert (missing.meta or {}).get("data-gateway/recovery-tool") == {
+            "name": path[3]["name"],
+            "operation_role": "query-preflight/1",
+        }
         assert methods.count("tools/call") == 6 and "tools/list" not in methods
         assert methods.count("resources/read") == 8
         return dict(
@@ -329,11 +338,30 @@ async def verify_adapter_recovery(
     assert companions(catalog, execute) == [preflight_name, source_name]
     before = len(reads)
     opened = len(sessions)
+    missing_args = dict(request=corrected, **guards)
+    missing = await client.call(execute, missing_args, catalog)
+    assert missing["structuredContent"]["error"]["reason"] == "query_ref_required"
+    assert missing["_meta"]["data-gateway/recovery-tool"] == dict(
+        name=preflight_name, operation_role="query-preflight/1"
+    )
+    assert len(reads) == before and len(sessions) == opened
+    assert preflight_recovery_call(
+        await client.prepare(), route, missing, request=corrected, guards=guards
+    ) == (prepare, missing_args)
     await activate(False, preflight_name)
     try:
         withdrawn = await client.prepare()
         assert companions(withdrawn, execute) == [source_name]
         assert prepare not in withdrawn["tools"]
+        assert (
+            preflight_recovery_call(
+                withdrawn, route, missing, request=corrected, guards=guards
+            )
+            is None
+        )
+        offline = await client.call(execute, missing_args, withdrawn)
+        assert offline["structuredContent"]["error"]["reason"] == "query_ref_required"
+        assert "data-gateway/recovery-tool" not in (offline.get("_meta") or {})
         assert (await query_route(client, withdrawn, provider))[1] is None
         assert len(reads) == before and len(sessions) == opened
     finally:

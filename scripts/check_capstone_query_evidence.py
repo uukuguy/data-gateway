@@ -36,6 +36,9 @@ async def verify(client, path):
             error = packet["error"]
             assert error["reason"] == "invalid_request"
             assert error["scope"]["next_action"] == "prepare_again"
+            assert response["_meta"]["data-gateway/recovery-tool"] == {
+                "name": PREPARE, "operation_role": "query-preflight/1"
+            }
             assert error["scope"]["path"] == "/expected_query_ref"
             assert error["scope"]["executed"] is False
             return
