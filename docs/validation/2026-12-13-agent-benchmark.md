@@ -50,6 +50,21 @@ export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
 
 本机 20261213-source-discovery 发布后，Capstone 从 91 个工具中找到两个服务说明，两个服务 ID 对应一个来源 ID，另一个提供方未声明该角色。历史副本检查通过，生产预期返回 `environment_mismatch`。未读取业务记录、调用模型或连接生产环境。此检查由验收驱动执行，网关不会自动拦截普通业务调用。
 
+### 复查已确认的接入目标
+
+每个环境和授权范围各自保留一份核对过的成功回执。首次连接时，须用独立的部署和授权记录确认目标，不能仅凭本次连接返回的声明认定身份。以下示例在本机创建临时回执并验证重复连接的一致性。
+
+```sh
+export PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src"
+receipt_dir=$(mktemp -d)
+.venv/bin/python -m scripts.check_capstone_sources --connection runtime/connections/local-integration.json --expect historical_copy > "$receipt_dir/local.json" &&
+.venv/bin/python -m scripts.check_capstone_sources --connection runtime/connections/local-integration.json --expect historical_copy --baseline "$receipt_dir/local.json"
+```
+
+传入 `--baseline` 后，先比对实例、授权视图、工具契约和声明来源的提供方集合。任一不符时不调用服务说明。随后逐一核对各提供方的服务实例、来源实例和环境。出现差异即停止，返回退出码 2 和 `stop_reason`，不输出部分来源证据。基准无效或核验过程失败返回 1。只有成功比对才返回 `baseline_matched=true`。
+
+内网应使用现场确认的回执与环境标签。合法换版、授权变更或来源迁移后，查明差异再另存新基准，避免自动覆盖。回执文件需由调用方保管，指纹不提供防篡改认证。此检查仅覆盖声明入口及当次连接，无法证明业务记录未变，也不会约束其他客户端后续请求。
+
 ### 业务读取前的环境核对
 
 两个独立服务共 14 个业务工具支持顶层 `expected_data_environment`。两个无参来源说明入口保留。隔离[跨服务回执](agent-benchmark-20261213/capstone-cross-service-revision.json)覆盖目录、预检和执行三次生产环境要求被合成来源拒绝，随后指定合成环境完成双服务核对。本机对两个服务的 `search_data_catalog` 均传 `live_production`，两次都返回 `data_environment_mismatch`，`executed` 和 `source_accessed` 均为假。指定 `historical_copy` 后原有单对象回执一致。仅在调用方传入要求时生效。

@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import re
 from pathlib import Path
 
 from data_gateway.capability_summary import SOURCE_DESCRIPTION
@@ -65,12 +66,63 @@ def identity(reply):
     return data["source_instance"], data["service_instance"], label
 
 
-async def check_sources(client, expected):
+CATALOG_FIELDS = ("instance", "access_view", "contracts")
+
+
+def baseline_sources(baseline, expected):
+    """Only accept a successful same-environment receipt, never a partial stop."""
+    if (
+        not isinstance(baseline, dict)
+        or baseline.get("scope") != "declared_sources_only"
+        or baseline.get("stop_reason", False) is not None
+        or baseline.get("expected_environment") != expected
+        or not isinstance(baseline.get("descriptions"), list)
+        or not 1 <= len(baseline["descriptions"]) <= 16
+    ):
+        raise ValueError("Invalid baseline")
+
+    def digest(record, field):
+        value = record.get(field + "_sha256")
+        if not isinstance(value, str) or not re.fullmatch("[0-9a-f]{64}", value):
+            raise ValueError("Invalid baseline fingerprint")
+        return value
+
+    for field in CATALOG_FIELDS:
+        digest(baseline, field)
+    sources = {}
+    for row in baseline["descriptions"]:
+        if not isinstance(row, dict) or row.get("data_environment") != expected:
+            raise ValueError("Invalid baseline environment")
+        provider = digest(row, "provider")
+        if provider in sources:
+            raise ValueError("Duplicate baseline provider")
+        sources[provider] = (digest(row, "service"), digest(row, "source"))
+    return sources
+
+
+async def check_sources(client, expected, baseline=None):
     if expected not in ENVIRONMENTS:
         raise ValueError("Expected environment must be known")
+    pinned = baseline_sources(baseline, expected) if baseline is not None else None
     catalog = await client.prepare()
     report = catalog_receipt(catalog)
+
+    def stop(reason):
+        return dict(
+            **report,
+            expected_environment=expected,
+            baseline_matched=False,
+            stop_reason=reason,
+        )
+
+    if pinned is not None:
+        for field in CATALOG_FIELDS:
+            key = field + "_sha256"
+            if report[key] != baseline[key]:
+                return stop(field + "_mismatch")
     selected = description_keys(catalog)
+    if pinned is not None and {fingerprint(p) for p in selected} != set(pinned):
+        return stop("providers_mismatch")
     if selected:
         schemas = await client.exact_contracts(list(selected.values()), catalog)
         for key in selected.values():
@@ -86,6 +138,18 @@ async def check_sources(client, expected):
     observations = []
     for provider, key in sorted(selected.items()):
         source, service, label = identity(await client.call(key, {}, catalog))
+        if pinned is not None:
+            expected_service, expected_source = pinned[fingerprint(provider)]
+            if fingerprint(service) != expected_service:
+                return stop("service_instance_mismatch")
+            if fingerprint(source) != expected_source:
+                return stop("source_instance_mismatch")
+            if label != expected:
+                return stop(
+                    "environment_unknown"
+                    if label == "unknown"
+                    else "environment_mismatch"
+                )
         if services.setdefault(service, (source, label)) != (source, label):
             raise ValueError("Service identity conflict")
         if sources.setdefault(source, label) != label:
@@ -116,6 +180,7 @@ async def check_sources(client, expected):
         distinct_source_ids=len(sources),
         descriptions=observations,
         stop_reason=reason,
+        baseline_matched=True if pinned is not None else None,
         independent_evidence_verified=False,
         coverage_verified=False,
         freshness_verified=False,
@@ -128,10 +193,22 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--connection", type=Path, required=True)
     parser.add_argument("--expect", required=True, choices=ENVIRONMENTS)
+    parser.add_argument(
+        "--baseline",
+        type=Path,
+        help="Previously reviewed source receipt for this target",
+    )
     args = parser.parse_args()
     try:
+        baseline = None
+        if args.baseline is not None:
+            baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
+            if not isinstance(baseline, dict):
+                raise ValueError("Invalid baseline")
         result = asyncio.run(
-            check_sources(DataGatewayMcp(args.connection, POLICY), args.expect)
+            check_sources(
+                DataGatewayMcp(args.connection, POLICY), args.expect, baseline
+            )
         )
     except Exception:
         raise SystemExit(

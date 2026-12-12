@@ -130,3 +130,84 @@ def test_discard_partial_evidence_on_conflict_or_reauthorization(change):
             packet["provenance"]["data_environment"] = "synthetic"
     with pytest.raises(ValueError):
         asyncio.run(check_sources(client, "historical_copy"))
+
+
+def accepted(client):
+    return asyncio.run(check_sources(client, "historical_copy"))
+
+
+@pytest.mark.parametrize("field", ["instance", "access_view", "contracts", "providers"])
+def test_baseline_rejects_wrong_target_before_source_dispatch(field):
+    client = Client()
+    baseline = accepted(client)
+    client.calls.clear()
+    if field == "instance":
+        client.catalog["instance"]["instance_id"] = "other"
+    elif field == "access_view":
+        client.catalog["progressive"]["access_view_id"] = "other"
+    elif field == "contracts":
+        client.catalog["tools"]["private-tool"]["progressive"][
+            "tool_contract_revision"
+        ] = "new"
+    else:
+        del client.catalog["tools"]["renamed-1"]["progressive"]["capability"]
+    report = asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert report["stop_reason"] == field + "_mismatch"
+    assert not client.calls and "private" not in json.dumps(report)
+
+
+@pytest.mark.parametrize("field", ["source_instance", "service_instance"])
+def test_same_environment_cannot_hide_replaced_source_or_service(field):
+    client = Client()
+    baseline = accepted(client)
+    baseline["descriptions"].reverse()
+    result = asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert result["stop_reason"] is None and result["baseline_matched"]
+    client.calls.clear()
+    packet = client.responses["renamed-1"]
+    packet["data"][field] = packet["provenance"][field] = "private-replacement"
+    result = asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert result["stop_reason"] == field + "_mismatch"
+    assert client.calls == ["renamed-1"]
+    assert "private" not in json.dumps(result) and "descriptions" not in result
+
+
+@pytest.mark.parametrize(
+    "change", ["failed", "missing", "duplicate", "environment", "empty"]
+)
+def test_rejects_unusable_baseline_without_source_calls(change):
+    client = Client()
+    baseline = accepted(client)
+    client.calls.clear()
+    if change == "failed":
+        baseline["stop_reason"] = "environment_unknown"
+    elif change == "missing":
+        del baseline["instance_sha256"]
+    elif change == "duplicate":
+        baseline["descriptions"] *= 2
+    elif change == "environment":
+        baseline["expected_environment"] = "live_production"
+    else:
+        baseline["descriptions"] = []
+    with pytest.raises(ValueError):
+        asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert not client.calls
+
+
+@pytest.mark.parametrize("label", ["unknown", "live_production"])
+def test_pinned_environment_change_stops_at_first_service(label):
+    client = Client()
+    baseline = accepted(client)
+    client.calls.clear()
+    packet = client.responses["renamed-1"]
+    packet["data"]["data_environment"] = packet["provenance"]["data_environment"] = (
+        label
+    )
+    if label == "unknown":
+        packet["data"]["environment_basis"] = "not_declared"
+    report = asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert report["stop_reason"] == (
+        "environment_unknown" if label == "unknown" else "environment_mismatch"
+    )
+    assert client.calls == ["renamed-1"]
+    assert not report["baseline_matched"] and "descriptions" not in report
