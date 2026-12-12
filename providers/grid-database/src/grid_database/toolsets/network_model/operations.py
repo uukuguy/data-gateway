@@ -50,8 +50,9 @@ class Operations:
         return self._model_response('artifact',artifact_ref=artifact_ref)
 
 
-    def read_network_model_artifact(self, artifact_ref, offset=0, length=196608):
-        return self._model_response('read',artifact_ref=artifact_ref,offset=offset,length=length)
+    def read_network_model_artifact(self, artifact_ref, offset=0, length=196608, expected_sha256=None):
+        return self._model_response('read', artifact_ref=artifact_ref, offset=offset, length=length,
+                                    expected_sha256=expected_sha256)
 
 
     def get_network_connectivity(self, station_refs, at_time=None, max_lines=20):

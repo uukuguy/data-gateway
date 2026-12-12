@@ -452,10 +452,13 @@ class NetworkModels:
         return data, archive
 
     @contextmanager
-    def _verified_package(self, artifact_ref):
+    def _verified_package(self, artifact_ref, expected_sha256=None):
         # The caller holds self.lock. Hash and read the same open file, including
         # on a resumed transfer whose first requested offset is nonzero.
         manifest, archive = self._package(artifact_ref)
+        if expected_sha256 is not None and expected_sha256 != manifest['sha256']:
+            raise SourceError('model_artifact_changed',
+                              'Artifact digest changed. Discard partial bytes, read the manifest again and restart at offset 0.')
         with archive.open('rb') as file:
             before = os.fstat(file.fileno())
             if before.st_size != manifest['bytes']:
@@ -480,10 +483,13 @@ class NetworkModels:
         with self.lock, self._verified_package(artifact_ref) as (manifest, _):
             return manifest
 
-    def read(self,artifact_ref,offset=0,length=196608):
+    def read(self, artifact_ref, offset=0, length=196608, expected_sha256=None):
         if type(offset) is not int or offset<0 or type(length) is not int or not 1<=length<=196608:
             raise ValueError('offset must be nonnegative; length must be 1..196608')
-        with self.lock, self._verified_package(artifact_ref) as (manifest, file):
+        if expected_sha256 is not None and (not isinstance(expected_sha256, str)
+                or not re.fullmatch('[0-9a-f]{64}', expected_sha256)):
+            raise ValueError('expected_sha256 must be a lowercase SHA-256 hex digest')
+        with self.lock, self._verified_package(artifact_ref, expected_sha256) as (manifest, file):
             if offset > manifest['bytes']:
                 raise ValueError('Offset exceeds artifact length')
             file.seek(offset)

@@ -142,6 +142,7 @@ BINDINGS = {
  'expected_model_revision':[('open_network_model_view','data.model_revision')],
  'job_ref':[('inspect_network_model','data.job_ref'),('open_network_model_view','data.preparation_ref'),('build_network_model','data.job_ref')],
  'artifact_ref':[('get_network_model_job','data.artifact_ref')],
+ 'expected_sha256':[('get_network_model_artifact','data.sha256')],
  'target':[('read_network_model_view','data.records[].expand_target')],
  'cursor':[('read_network_model_view','data.next_cursor')],
  'source_id':[('discover_metric_sources','data.sources[].source_id')],

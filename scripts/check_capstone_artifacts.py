@@ -139,6 +139,7 @@ async def download(client, catalog, meta, buffer):
             catalog,
             READ,
             artifact_ref=meta["artifact_ref"],
+            expected_sha256=meta["sha256"],
             offset=len(buffer),
             length=SIZE,
         )
@@ -236,7 +237,15 @@ async def exercise(root, adapter, gateway, patch):
         job, meta = await build(first, view)
         buffer = bytearray()
         ref = meta["artifact_ref"]
-        part = await call(first, view, READ, artifact_ref=ref, offset=0, length=SIZE)
+        part = await call(
+            first,
+            view,
+            READ,
+            artifact_ref=ref,
+            expected_sha256=meta["sha256"],
+            offset=0,
+            length=SIZE,
+        )
         append_chunk(buffer, meta, part)
         assert part["next_offset"]
         with closing(sqlite3.connect(root / "source.sqlite")) as db, db:
@@ -259,7 +268,15 @@ async def exercise(root, adapter, gateway, patch):
         probes = [
             (JOB, dict(job_ref=job["job_ref"])),
             (META, dict(artifact_ref=ref)),
-            (READ, dict(artifact_ref=ref, offset=len(buffer), length=SIZE)),
+            (
+                READ,
+                dict(
+                    artifact_ref=ref,
+                    expected_sha256=meta["sha256"],
+                    offset=len(buffer),
+                    length=SIZE,
+                ),
+            ),
         ]
         async with reader.connect() as connection:
             await stage(
@@ -298,6 +315,8 @@ async def exercise(root, adapter, gateway, patch):
         assert old_input["receipt_ref"] != new_input["receipt_ref"]
         (archive,) = root.rglob(new["artifact_ref"] + ".zip")
         await stage(reader, restored, new, root / "changed-transfer", corrupt=True)
+        previous = new
+        stale_checks = 0
         for fault in ("truncated", "same_size"):
             if fault == "truncated":
                 with archive.open("r+b") as f:
@@ -329,8 +348,26 @@ async def exercise(root, adapter, gateway, patch):
                 rebuilt["baseline"]["model_revision"]
                 == new["baseline"]["model_revision"]
             )
+            if previous["sha256"] != rebuilt["sha256"]:
+                stale = await reader.call(
+                    tool_key(restored, READ),
+                    dict(
+                        artifact_ref=previous["artifact_ref"],
+                        offset=SIZE,
+                        length=SIZE,
+                        expected_sha256=previous["sha256"],
+                    ),
+                    restored,
+                )
+                packet = stale["structuredContent"]
+                assert packet["status"] == "error" and not packet.get("data")
+                assert packet["gaps"][0]["reason"] == "model_artifact_changed"
+                assert rebuilt["sha256"] not in json.dumps(stale)
+                stale_checks += 1
+            previous = rebuilt
             replacement, _ = await download(reader, restored, rebuilt, bytearray())
             verify_source(replacement, rebuilt, "19")
+        assert stale_checks > 0
         cached, confirmed = await build(reader, restored)
         assert cached["cache_hit"] and confirmed == rebuilt
         return dict(
@@ -342,6 +379,9 @@ async def exercise(root, adapter, gateway, patch):
             source_revision_changed=True,
             historical_bytes_resumed=True,
             archive_hashes_verified=4,
+            pinned_downloads_verified=4,
+            stale_resume_rejections=stale_checks,
+            unpinned_broker_verified=True,
             same_length_corruption_rejected=True,
             rebuilt_cache_hit_verified=True,
             changed_transfer_published=False,

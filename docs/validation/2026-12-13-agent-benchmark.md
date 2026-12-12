@@ -466,6 +466,12 @@ Capstone 固定脚本先用 14 次调用重新核对 158 台机组清单。从�
 
 本机发行版 `20261213-artifact-digest` 安装文件与受测源码一致，配置检查及两个产物工具的 MCP 契约检查通过。共 402 项回归、15 项子测试通过，含 23 项产物专项测试。
 
+### 同一引用重建后拒绝旧摘要续读
+
+在临时双站拓扑上通过 HTTP MCP 从首片起传入原清单的 `expected_sha256`，4 次下载均通过整包校验。分别截断 ZIP 和改写等长内容再重建，引用保留而摘要变化。两次用旧摘要从偏移 4096 续读都得到 `model_artifact_changed`，没有返回片段或新摘要。重读清单后从零开始可下载。原有 Capstone 接收组件未传摘要，仍能校验并登记完整输入。上述验证未运行潮流计算。
+
+本机发行版 `20261213-artifact-pin` 已核对两个工具的发现说明和完整契约。读包参数可从清单的 `data.sha256` 绑定。414 项回归和 15 项子测试通过，含 35 项产物专项测试。提供方上下线另有 3 项测试和 4 项子测试通过。部署后在工作台确认两个本地数据服务的下线按钮可用，未实际下线。
+
 ### Capstone 按相邻窗口查回原执行回执
 
 [脱敏回执](agent-benchmark-20261213/capstone-segment-receipts.json)由 `.venv/bin/python -m scripts.check_capstone_segment_receipts` 生成。使用 Capstone `b318786b` 的 `SessionCallJournal`、`call_registered` 和调查接口，连接临时 HTTP 网关与合成 SQLite 库。只在测试进程中模拟客户端已收到 MCP 响应、尚未交给业务调用方时丢失响应。验证驱动单独保留原响应作对照。没有修改 Capstone，也未启用模型或使用现场数据。
