@@ -1,0 +1,694 @@
+"""Registered, permission-scoped series discovery, plans and repeatable calculations."""
+
+import asyncio
+import contextvars
+import logging
+import json
+from pathlib import Path
+from typing import Literal
+
+from .contracts import Result, gap, result, validate_window
+from .controlled_read import is_composed, _read_only
+from .diagnostics import current_trace, identifier
+from .execution_budget import checkpoint
+from .platform_execution import invoke_registered
+from .progressive_discovery import fingerprint
+from .provider_access import (
+    current_grant,
+    current_principal,
+    visible_runtime,
+    grant_valid,
+    access_scope,
+)
+from .series_analysis import (
+    FORMULA,
+    MAX_POINTS,
+    MAX_WINDOWS,
+    Series,
+    cacheable_samples,
+    calculate,
+    plan_windows,
+)
+from .series_store import SeriesStore
+from .slice_bindings import source_revision_reader
+from .source_errors import SourceError
+from .task_contract import task_status
+from .toolset_runtime import as_result, response_value
+
+OP = Literal["summary", "energy"]
+
+
+def _owner(instance):
+    grant = current_grant.get()
+    return fingerprint(
+        [
+            instance,
+            current_principal.get(),
+            sorted(grant.providers) if grant else None,
+            grant.investigation_subject if grant else None,
+        ]
+    )
+
+
+def _page(series, packet, window):
+    """Retain only required cells. Error and pagination markers never imply completeness."""
+    if not isinstance(packet, dict) or packet.get("status") not in ("ok", "partial"):
+        raise ValueError("analysis_source_failed")
+    data = packet.get("data")
+    if not isinstance(data, dict) or not isinstance(data.get(series.rows_field), list):
+        raise ValueError("analysis_shape_changed")
+    if (
+        data.get("truncated")
+        or data.get("next_page")
+        or data.get("next_offset") is not None
+        or data.get("next_cursor")
+    ):
+        raise ValueError("analysis_shard_truncated")
+    items = data[series.rows_field]
+    if len(items) > MAX_POINTS:
+        raise ValueError("analysis_row_budget")
+    rows = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("analysis_shape_changed")
+        if any(
+            type(item.get(k)) is not type(v) or item[k] != v
+            for k, v in series.filters.items()
+        ):
+            continue
+        if (
+            series.object_field
+            and str(item.get(series.object_field)) != series.object_id
+        ):
+            raise ValueError("analysis_object_changed")
+        value = (
+            item.get(series.value_field)
+            if item.get(series.valid_field, True) is True
+            else None
+        )
+        stamp = item.get(series.time_field)
+        rows.append(
+            [
+                stamp if isinstance(stamp, str) and len(stamp) <= 64 else None,
+                (
+                    value
+                    if isinstance(value, (str, int, float)) and len(str(value)) <= 64
+                    else None
+                ),
+            ]
+        )
+    provenance = packet.get("provenance") or {}
+    return {
+        "window": window,
+        "rows": rows,
+        "status": packet["status"],
+        "unit": data.get(series.unit_field),
+        "excluded": len(items) - len(rows),
+        "request_id": identifier(provenance.get("request_id")),
+        "response_sha256": fingerprint(packet),
+        "gaps": [
+            identifier(g.get("reason")) or "source_gap"
+            for g in packet.get("gaps") or []
+            if isinstance(g, dict)
+        ],
+    }
+
+
+def _failure(error):
+    code = str(error)
+    if not code.startswith("analysis_") or not identifier(code):
+        code = "analysis_invalid_request"
+    return as_result(
+        result(
+            "error",
+            gaps=[
+                gap(
+                    code,
+                    "核对授权目录、对象、时间、采样边界和预算。引用失效时请重新准备。",
+                )
+            ],
+        )
+    )
+
+
+def _action(ref, action):
+    return {"tool": "run_series_plan", "arguments": {"plan_ref": ref, "action": action}}
+
+
+def _summary(job):
+    plan = job["plan"]
+    state = job["state"]
+    task = task_status(
+        job["ref"],
+        "measurement_query",
+        state,
+        completed=job["completed"],
+        total=len(plan["shards"]),
+        unit="shards",
+    )
+    data = {
+        "plan_ref": job["ref"],
+        "plan_sha256": job["digest"],
+        "task": task,
+        "expires_at": job["expires"],
+        "reason": job["reason"],
+    }
+    if task["recovery"] == "advance" and state != "running":
+        data["next_action"] = _action(job["ref"], "advance")
+    if state == "succeeded":
+        data["next_action"] = _action(job["ref"], "replay")
+    return data
+
+
+class Analysis:
+    def __init__(self, path, root, instance, gateway, runtime, snapshot):
+        doc = json.loads(Path(path).read_text())
+        if (
+            doc.get("schema") != "gateway-series/1"
+            or not 1 <= len(doc["series"]) <= 4096
+        ):
+            raise ValueError("Invalid series catalog")
+        profiles = [Series.model_validate(s) for s in doc["series"]]
+        self.index = {s.id: s for s in profiles}
+        if len(self.index) != len(profiles):
+            raise ValueError("Duplicate series id")
+        self.instance, self.runtime, self.snapshot = instance, runtime, snapshot
+        self.source_revision = source_revision_reader(gateway, runtime)
+        self.store = SeriesStore(root)
+        self.lanes = asyncio.Semaphore(4)
+        self.tasks = {}
+
+    def visible(self):
+        runtime = visible_runtime(self.runtime())
+        return {
+            key: s
+            for key, s in self.index.items()
+            if s.tool in runtime.published
+            and (runtime.tools[s.tool].provider_metadata or {}).get("provider_id")
+            == s.provider
+            and _read_only(runtime.tools[s.tool])
+            and not is_composed(runtime.tools[s.tool])
+        }
+
+    def discover(self, query, operation, start, end, offset, limit):
+        if (
+            not 1 <= limit <= 50
+            or offset < 0
+            or len(query) > 128
+            or bool(start) != bool(end)
+        ):
+            raise ValueError("analysis_invalid_query")
+        if start:
+            validate_window(start, end)
+        matches = []
+        for key, s in sorted(self.visible().items()):
+            text = [
+                key,
+                s.metric,
+                s.provider,
+                s.object_id,
+                s.canonical_id or "",
+                s.scope,
+                *s.aliases,
+            ]
+            if not any(query.strip().casefold() in t.casefold() for t in text):
+                continue
+            problems = s.semantic_gaps(operation)
+            if start:
+                try:
+                    plan_windows(s, start, end)
+                except ValueError:
+                    problems.append("window_or_budget")
+            matches.append(
+                {
+                    **s.model_dump(exclude={"arguments", "filters"}),
+                    "missing": problems,
+                    "source_coverage_verified": False,
+                }
+            )
+        conflicts = [
+            k
+            for k in (
+                "canonical_id",
+                "unit",
+                "scope",
+                "direction",
+                "sampling",
+                "seconds",
+                "revision",
+            )
+            if len({m[k] for m in matches}) > 1
+        ]
+        return {
+            "candidates": matches[offset : offset + limit],
+            "total": len(matches),
+            "next_offset": offset + limit if len(matches) > offset + limit else None,
+            "conflicts": conflicts,
+            "selection_required": len(matches) > 1,
+            "catalog_revision": self.catalog_revision(),
+            "source_accessed": False,
+            "next_tool": "prepare_series_plan" if matches else None,
+        }
+
+    def catalog_revision(self):
+        return fingerprint({key: s.model_dump() for key, s in self.visible().items()})
+
+    def bindings(self, ids):
+        visible = self.visible()
+        if any(key not in visible for key in ids):
+            raise ValueError("analysis_source_unavailable")
+        entries = {r["name"]: r for r in self.snapshot().entries.values()}
+        return [
+            {
+                "id": key,
+                "profile": fingerprint(s.model_dump()),
+                "tool_contract": entries[s.tool]["tool_contract_revision"],
+                "binding": self.source_revision(s.tool),
+            }
+            for key in ids
+            for s in (visible[key],)
+        ]
+
+    def prepare(self, ids, start, end, operation, group_seconds, mode):
+        if not 1 <= len(ids) <= 2 or len(set(ids)) != len(ids):
+            raise ValueError("analysis_select_distinct_sources")
+        bindings = self.bindings(ids)
+        first, last = validate_window(start, end)
+        seconds = int((last - first).total_seconds())
+        group = group_seconds if group_seconds is not None else seconds
+        if not 1 <= group <= seconds or seconds > 2048 * group:
+            raise ValueError("analysis_group_budget")
+        shards, definitions = [], []
+        expected = 0
+        for key in ids:
+            s = self.index[key]
+            if group % s.seconds:
+                raise ValueError("analysis_incompatible_group")
+            validator = self.runtime().tools[s.tool].input_validator()
+            for window in plan_windows(s, start, end):
+                if not validator.is_valid(s.arguments_for(window)):
+                    raise ValueError("analysis_input_contract_changed")
+                shards.append([key, window])
+            expected += seconds // s.seconds
+            definitions.append(
+                {
+                    **s.model_dump(exclude={"arguments", "filters"}),
+                    "missing": s.semantic_gaps(operation),
+                }
+            )
+        if expected > MAX_POINTS or len(shards) > MAX_WINDOWS:
+            raise ValueError("analysis_plan_budget")
+        plan = {
+            "ids": ids,
+            "bindings": bindings,
+            "shards": shards,
+            "operation": operation,
+            "start": first.isoformat(),
+            "end": last.isoformat(),
+            "group_seconds": group,
+            "cache_mode": mode,
+            "formula": FORMULA,
+        }
+        owner = _owner(self.instance)
+        ref = self.store.create(owner, plan)
+        return {
+            **_summary(self.store.load(ref, owner)),
+            "definitions": definitions,
+            "budget": {
+                "expected_points": expected,
+                "planned_reads": len(shards),
+                "max_shards_per_advance": 32,
+                "max_seconds_per_advance": self.runtime().max_seconds,
+            },
+            "source_accessed": False,
+            "window": [plan["start"], plan["end"]],
+            "shards": shards,
+        }
+
+    def check(self, plan):
+        validator = grant_valid.get()
+        if validator and not validator():
+            raise ValueError("analysis_authorization_changed")
+        if plan["formula"] != FORMULA or plan["bindings"] != self.bindings(plan["ids"]):
+            raise ValueError("analysis_binding_changed")
+
+    async def read(self, job, seq):
+        plan = job["plan"]
+        key, window = plan["shards"][seq]
+        s = self.index[key]
+        owner = job["owner"]
+        args = s.arguments_for(window)
+        checksum = fingerprint(
+            [FORMULA, owner, plan["bindings"][plan["ids"].index(key)], args]
+        )
+        mode = plan["cache_mode"]
+        page = None
+        if mode == "use" and s.cache_seconds:
+            page = self.store.cached(owner, checksum)
+        hit = page is not None
+        if not hit:
+            if mode == "refresh" and s.cache_seconds:
+                self.store.invalidate(checksum)
+            response = await invoke_registered(self.runtime, s.tool, args)
+            if getattr(response, "isError", False):
+                raise ValueError("analysis_source_failed")
+            packet = response_value(response)
+            page = _page(s, packet, window)
+        self.check(plan)
+        page.update(
+            id=key,
+            cache_hit=hit,
+            arguments_sha256=fingerprint(args),
+            delivery_request=identifier(current_trace().get("request_id")),
+        )
+        cacheable = (
+            not hit
+            and mode != "bypass"
+            and s.cache_seconds
+            and page["status"] == "ok"
+            and not page["gaps"]
+            and page["unit"] in (None, s.unit)
+            and cacheable_samples(s, page)
+        )
+        return self.store.append(
+            job["ref"],
+            seq,
+            page,
+            checksum if cacheable else None,
+            s.cache_seconds,
+            seq + 1 == len(plan["shards"]),
+        )
+
+    async def advance(self, job, action, limit):
+        ref, owner = job["ref"], job["owner"]
+        async with self.lanes:
+            with self.store.lease(ref) as acquired:
+                if not acquired:
+                    return self.store.load(ref, owner)
+                job = self.store.load(ref, owner)
+                if job["state"] == "running":
+                    self.store.mark(ref, "interrupted", "analysis_outcome_unknown")
+                    job = self.store.load(ref, owner)
+                if job["state"] == "interrupted" and action != "retry":
+                    return job
+                if job["state"] not in {"queued", "paused", "interrupted"}:
+                    return job
+                for seq in range(
+                    job["completed"],
+                    min(job["completed"] + limit, len(job["plan"]["shards"])),
+                ):
+                    checkpoint()
+                    self.check(job["plan"])
+                    if not self.store.mark(ref, "running"):
+                        break
+                    try:
+                        if not await self.read(job, seq):
+                            break
+                    except (SourceError, asyncio.CancelledError):
+                        self.store.mark(ref, "interrupted", "analysis_outcome_unknown")
+                        raise
+                    except ValueError as exc:
+                        reason = str(exc)
+                        self.store.mark(
+                            ref,
+                            "failed",
+                            (
+                                reason
+                                if reason.startswith("analysis_") and identifier(reason)
+                                else "analysis_input_invalid"
+                            ),
+                        )
+                        break
+                    except Exception:
+                        self.store.mark(ref, "interrupted", "analysis_outcome_unknown")
+                        break
+        return self.store.load(ref, owner)
+
+    async def worker(self, job, limit, grant, principal, validator, trace, runtime):
+        from .diagnostics import use_trace
+        from .platform_execution import dispatch
+
+        engine = self
+        ref = job["ref"]
+
+        class Batch:
+            async def call_tool(self, name, arguments):
+                advanced = await engine.advance(job, "advance", limit)
+                return as_result(result("ok", _summary(advanced)))
+
+        try:
+            with (
+                access_scope(grant, principal=principal, validate=validator),
+                use_trace(*trace),
+            ):
+                for _ in range(len(job["plan"]["shards"])):
+                    if self.runtime() is not runtime:
+                        return
+                    before = job["completed"]
+                    response = await dispatch(
+                        Batch(), runtime, self.runtime, "run_series_plan", {}, {}
+                    )
+                    job = self.store.load(ref, job["owner"])
+                    if (
+                        response_value(response)["status"] != "ok"
+                        or job["state"] != "paused"
+                        or job["completed"] <= before
+                    ):
+                        return
+                    await asyncio.sleep(0)
+        except ValueError as exc:
+            if str(exc) in {
+                "analysis_authorization_changed",
+                "analysis_binding_changed",
+            }:
+                self.store.mark(ref, "failed", str(exc))
+        except Exception as exc:
+            logging.getLogger(__name__).warning(
+                "Series worker stopped (%s)", type(exc).__name__
+            )
+        finally:
+            self.tasks.pop(ref, None)
+
+    def evidence(self, ref, seq, offset, limit):
+        if (
+            not 0 <= seq < MAX_WINDOWS
+            or not 0 <= offset <= MAX_POINTS
+            or not 1 <= limit <= 500
+        ):
+            raise ValueError("analysis_invalid_page")
+        owner = _owner(self.instance)
+        job = self.store.load(ref, owner)
+        self.check(job["plan"])
+        page = self.store.page(ref, owner, seq)
+        rows = page.pop("rows")
+        return {
+            "shard": seq,
+            "offset": offset,
+            "rows": rows[offset : offset + limit],
+            "columns": ["time", "value"],
+            "input_sha256": fingerprint(rows),
+            "next_offset": offset + limit if len(rows) > offset + limit else None,
+            "shard_count": job["completed"],
+            "expires_at": job["expires"],
+            "evidence": page,
+        }
+
+    async def run(self, ref, action, limit):
+        if not 1 <= limit <= 32 or len(ref) != 32:
+            raise ValueError("analysis_invalid_request")
+        owner = _owner(self.instance)
+        job = self.store.load(ref, owner)
+        plan = job["plan"]
+        if action == "replay" and job["state"] != "succeeded":
+            raise ValueError("analysis_not_complete")
+        if action == "background":
+            self.check(plan)
+            if job["state"] in {"queued", "paused"} and ref not in self.tasks:
+                if len(self.tasks) >= 16:
+                    raise ValueError("analysis_queue_full")
+                from .diagnostics import capture_caller
+
+                self.tasks[ref] = asyncio.create_task(
+                    self.worker(
+                        job,
+                        limit,
+                        current_grant.get(),
+                        current_principal.get(),
+                        grant_valid.get(),
+                        capture_caller(),
+                        self.runtime(),
+                    ),
+                    context=contextvars.Context(),
+                )
+            return result(
+                "ok",
+                {
+                    **_summary(job),
+                    "scheduled": ref in self.tasks,
+                    "next_action": _action(ref, "status"),
+                },
+            )
+        if action == "cancel":
+            self.store.mark(ref, "cancelled")
+            job = self.store.load(ref, owner)
+        else:
+            self.check(plan)
+            if action in ("advance", "retry"):
+                job = await self.advance(job, action, limit)
+            elif job["state"] == "running":
+                with self.store.lease(ref) as acquired:
+                    if acquired:
+                        job = self.store.load(ref, owner)
+                        if job["state"] == "running":
+                            self.store.mark(
+                                ref, "interrupted", "analysis_outcome_unknown"
+                            )
+                            job = self.store.load(ref, owner)
+        info = _summary(job)
+        if ref in self.tasks:
+            info["scheduled"] = True
+            info["next_action"] = _action(ref, "status")
+        if job["state"] != "succeeded" or action in ("status", "cancel"):
+            reason = job["reason"]
+            return result(
+                "partial" if reason else "ok",
+                info,
+                gaps=(
+                    [gap(reason, "读取未完成。结果未知时仅允许显式重试。")]
+                    if reason
+                    else []
+                ),
+            )
+        pages = self.store.pages(ref, owner)
+        if [[p["id"], p["window"]] for p in pages] != plan["shards"]:
+            raise ValueError("analysis_checksum_failed")
+        groups = [[p for p in pages if p["id"] == key] for key in plan["ids"]]
+        data = await asyncio.to_thread(
+            calculate,
+            [self.index[key] for key in plan["ids"]],
+            plan["start"],
+            plan["end"],
+            plan["operation"],
+            plan["group_seconds"],
+            groups,
+        )
+        self.check(plan)
+        evidence = {
+            "bindings": plan["bindings"],
+            "definitions": [
+                self.index[k].model_dump(exclude={"arguments", "filters"})
+                for k in plan["ids"]
+            ],
+            "result_sha256": fingerprint(data),
+            "shards": [
+                {k: v for k, v in p.items() if k != "rows"}
+                | {"input_sha256": fingerprint(p["rows"])}
+                for p in pages
+            ],
+            "replay": action == "replay",
+        }
+        verified = all(
+            s["quality"]["status"] == "verified" for s in data["series"]
+        ) and not data.get("comparison", {}).get("blockers")
+        return result(
+            "ok" if verified else "partial",
+            {**info, **data},
+            provenance={"analysis": evidence},
+            gaps=(
+                []
+                if verified
+                else [
+                    gap(
+                        "analysis_unverified",
+                        "仅展示可核对的样本和已覆盖贡献，禁止推断完整差额。",
+                    )
+                ]
+            ),
+        )
+
+
+def register_series_tools(
+    mcp, *, path, root, instance, gateway, runtime, snapshot, annotations
+):
+    engine = Analysis(path, root, instance, gateway, runtime, snapshot)
+
+    @mcp.tool(annotations=annotations)
+    async def discover_series_sources(
+        query: str = "",
+        operation: OP = "summary",
+        start_time: str | None = None,
+        end_time: str | None = None,
+        offset: int = 0,
+        limit: int = 20,
+    ) -> Result:
+        """按对象原码、统一标识、别名或指标发现当前授权的时序定义、来源、口径冲突与有效期。不读源，声明不证明实际覆盖。"""
+        try:
+            return as_result(
+                result(
+                    "ok",
+                    engine.discover(
+                        query, operation, start_time, end_time, offset, limit
+                    ),
+                )
+            )
+        except ValueError as exc:
+            return _failure(exc)
+
+    @mcp.tool(annotations=annotations)
+    async def prepare_series_plan(
+        series_ids: list[str],
+        start_time: str,
+        end_time: str,
+        operation: OP = "summary",
+        group_seconds: int | None = None,
+        cache_mode: Literal["use", "refresh", "bypass"] = "use",
+        expected_catalog_revision: str | None = None,
+    ) -> Result:
+        """从 discover_series_sources 选一或两个不同定义。时间带时区且左闭右开。summary 按组计算，energy 仅按已核准区间均值或区间电量折算 MWh。新窗口或重取请重新准备。"""
+        try:
+            if (
+                expected_catalog_revision is not None
+                and engine.catalog_revision() != expected_catalog_revision
+            ):
+                raise ValueError("analysis_catalog_changed")
+            return as_result(
+                result(
+                    "ok",
+                    engine.prepare(
+                        series_ids,
+                        start_time,
+                        end_time,
+                        operation,
+                        group_seconds,
+                        cache_mode,
+                    ),
+                )
+            )
+        except ValueError as exc:
+            return _failure(exc)
+
+    @mcp.tool(annotations=annotations)
+    async def read_series_evidence(
+        plan_ref: str, shard: int, offset: int = 0, limit: int = 100
+    ) -> Result:
+        """按零起始分片号查回留存的时间与数值、来源证据和摘要。缺测不补零，不重新取数。"""
+        try:
+            return as_result(
+                result("ok", engine.evidence(plan_ref, shard, offset, limit))
+            )
+        except ValueError as exc:
+            return _failure(exc)
+
+    @mcp.tool(annotations=annotations)
+    async def run_series_plan(
+        plan_ref: str,
+        action: Literal[
+            "advance", "background", "retry", "status", "cancel", "replay"
+        ] = "advance",
+        max_shards: int = 8,
+    ) -> Result:
+        """按计划推进分片，background 后台分批执行，status 查回，cancel 停止后续读取，结果未知须先核对再显式 retry。replay 仅按留存输入复算。比较方向为左减右。"""
+        try:
+            return as_result(await engine.run(plan_ref, action, max_shards))
+        except ValueError as exc:
+            return _failure(exc)

@@ -20,16 +20,22 @@ class ProviderGrant:
         return (tool.provider_metadata or {}).get('provider_id') in self.providers
 
 
+grant_valid = ContextVar('grant_valid', default=None)
+current_principal = ContextVar('gateway_principal', default=None)
 current_grant = ContextVar('gateway_provider_grant', default=None)
 
 
 @contextmanager
-def access_scope(grant):
+def access_scope(grant, *, principal=None, validate=None):
+    check = grant_valid.set(validate)
+    identity = current_principal.set(principal)
     marker = current_grant.set(grant)
     try:
         yield
     finally:
         current_grant.reset(marker)
+        current_principal.reset(identity)
+        grant_valid.reset(check)
 
 
 def load_grants(path):

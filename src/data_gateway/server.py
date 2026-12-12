@@ -335,6 +335,12 @@ def create_server(gateway, host='127.0.0.1', port=8000):
             dameng_provider=os.getenv("DATA_GATEWAY_DICTIONARY_DAMENG_PROVIDER"),
         )
 
+    if series_path := os.getenv("DATA_GATEWAY_SERIES_CATALOG"):
+        from .series_tools import register_series_tools
+        register_series_tools(mcp, path=series_path, root=state_dir / "series-analysis",
+                              instance=identity["instance_id"], gateway=gateway, runtime=lambda: runtime,
+                              snapshot=contract_snapshot, annotations=annotations)
+
     if slice_tools_enabled:
         from .slice_tools import register_slice_tools
         register_slice_tools(

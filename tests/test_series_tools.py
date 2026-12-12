@@ -1,0 +1,495 @@
+import asyncio
+import json
+import sys
+
+import pytest
+
+from data_gateway.server import create_server
+from data_gateway.service import Gateway
+from data_gateway.provider_access import ProviderGrant, access_scope
+from data_gateway.series_store import SeriesStore
+from test_series_analysis import profile, START, END
+
+
+@pytest.fixture
+def fixture(tmp_path, monkeypatch):
+    calls = []
+    options = {}
+    module = sys.modules[__name__]
+
+    async def power(object_id, start_time, end_time):
+        calls.append(("power", object_id, start_time, end_time))
+        if options.get("batch"):
+            from datetime import datetime, timedelta
+
+            start = datetime.fromisoformat(start_time)
+            return {
+                "status": "ok",
+                "data": {
+                    "unit": "MW",
+                    "points": [
+                        {"time": (start + timedelta(seconds=i)).isoformat(), "value": i}
+                        for i in range(options["batch"])
+                    ],
+                },
+            }
+        if options.get("slow"):
+            await options["slow"].wait()
+        if options.get("fail"):
+            raise RuntimeError("fixture interrupted")
+        return {
+            "status": "ok",
+            "data": {
+                "unit": "MW",
+                "points": [
+                    {"time": start_time, "value": 100 if start_time == START else 120}
+                ],
+            },
+        }
+
+    async def report(object_id, start_time, end_time):
+        calls.append(("report", object_id, start_time, end_time))
+        return {
+            "status": "ok",
+            "data": {
+                "unit": "MWh",
+                "rows": [{"id": object_id, "stamp": start_time, "energy": 112}],
+            },
+        }
+
+    sources = []
+    for name, handler, provider in [
+        ("power", power, "grid"),
+        ("report", report, "audit"),
+    ]:
+        monkeypatch.setattr(module, name, handler, raising=False)
+        path = tmp_path / (name + ".json")
+        path.write_text(
+            json.dumps(
+                {
+                    "contract_version": 1,
+                    "id": name,
+                    "title": name,
+                    "description": name,
+                    "provider": provider,
+                    "version": "1",
+                    "metadata": {"provider_id": provider},
+                    "tools": [
+                        {
+                            "name": name,
+                            "description": name,
+                            "input_schema": {
+                                "type": "object",
+                                "properties": {
+                                    k: {"type": "string"}
+                                    for k in ["start_time", "end_time", "object_id"]
+                                },
+                                "required": ["start_time", "end_time", "object_id"],
+                                "additionalProperties": False,
+                            },
+                            "output_schema": {"type": "object"},
+                            "annotations": {
+                                "readOnlyHint": True,
+                                "destructiveHint": False,
+                                "openWorldHint": False,
+                            },
+                            "environment_required": False,
+                            "execution": {
+                                "kind": "local",
+                                "target": __name__ + ":" + name,
+                            },
+                        }
+                    ],
+                }
+            )
+        )
+        sources.append(str(path))
+    cfg = tmp_path / "gateway.json"
+    cfg.write_text(
+        json.dumps({"toolset_sources": sources, "limits": {"cache_path": None}})
+    )
+    directory = tmp_path / "directory.json"
+    profiles = [
+        profile(chunk_seconds=1800, cache_seconds=90, aliases=["负荷"]).model_dump(),
+        profile(
+            id="reported",
+            provider="audit",
+            tool="report",
+            unit="MWh",
+            sampling="interval_total",
+            arguments={"object_id": "B"},
+            object_id="B",
+            seconds=3600,
+            rows_field="rows",
+            time_field="stamp",
+            value_field="energy",
+            object_field="id",
+            cache_seconds=90,
+        ).model_dump(),
+    ]
+    monkeypatch.setenv("DATA_GATEWAY_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("DATA_GATEWAY_SERIES_CATALOG", str(directory))
+
+    def build():
+        directory.write_text(
+            json.dumps({"schema": "gateway-series/1", "series": profiles})
+        )
+        return create_server(Gateway.from_file(cfg))
+
+    return build, calls, profiles, options
+
+
+def prepare(**kwargs):
+    return {
+        "series_ids": ["load", "reported"],
+        "start_time": START,
+        "end_time": END,
+        "operation": "energy",
+        **kwargs,
+    }
+
+
+async def call(server, name, **arguments):
+    reply = await server.call_tool(name, arguments)
+    return reply.structuredContent
+
+
+async def plan(server, **kwargs):
+    packet = await call(server, "prepare_series_plan", **prepare(**kwargs))
+    assert packet["status"] == "ok", packet
+    return packet["data"]["plan_ref"]
+
+
+async def run(server, ref, action="advance", **kwargs):
+    return await call(server, "run_series_plan", plan_ref=ref, action=action, **kwargs)
+
+
+def test_real_mcp_discovery_shards_replay_cache(fixture):
+    from mcp.shared.memory import create_connected_server_and_client_session
+
+    build, calls, _, _ = fixture
+    server = build()
+
+    async def scenario():
+        async with create_connected_server_and_client_session(server) as client:
+            visible = {t.name for t in (await client.list_tools()).tools}
+            assert {
+                "discover_series_sources",
+                "prepare_series_plan",
+                "run_series_plan",
+            } <= visible
+
+            async def mcp(name, **args):
+                reply = await client.call_tool(name, args)
+                assert reply.structuredContent, reply
+                return reply.structuredContent
+
+            found = (await mcp("discover_series_sources", query="region-a", limit=1))[
+                "data"
+            ]
+            assert found["next_offset"] == 1 and found["selection_required"]
+            assert (
+                "sampling" in found["conflicts"]
+                and "arguments" not in found["candidates"][0]
+            )
+            p = (await mcp("prepare_series_plan", **prepare()))["data"]
+            assert not calls and p["budget"]["planned_reads"] == 3
+            first = (
+                await mcp("run_series_plan", plan_ref=p["plan_ref"], max_shards=1)
+            )["data"]
+            assert first["task"]["state"] == "paused" and len(calls) == 1
+            response = await mcp("run_series_plan", plan_ref=p["plan_ref"])
+            assert response["status"] == "ok", response
+            assert response["data"]["comparison"]["difference"] == "-2"
+            evidence = response["provenance"]["analysis"]
+            assert len(evidence["shards"]) == 3 and len(calls) == 3
+            replay = await mcp(
+                "run_series_plan", plan_ref=p["plan_ref"], action="replay"
+            )
+            assert (
+                replay["provenance"]["analysis"]["result_sha256"]
+                == evidence["result_sha256"]
+            )
+            assert len(calls) == 3
+        cached = await run(server, await plan(server))
+        assert all(s["cache_hit"] for s in cached["provenance"]["analysis"]["shards"])
+        assert len(calls) == 3
+        await run(server, await plan(server, cache_mode="refresh"))
+        assert len(calls) == 6
+        await run(server, await plan(server, cache_mode="bypass"))
+        assert len(calls) == 9
+
+    asyncio.run(scenario())
+
+
+def test_grant_scope_and_rebinding(fixture):
+    build, calls, profiles, _ = fixture
+    server = build()
+
+    async def scenario():
+        with access_scope(ProviderGrant(frozenset({"grid"}))):
+            visible = await call(server, "discover_series_sources")
+            assert visible["data"]["total"] == 1 and "audit" not in str(visible)
+            assert (await call(server, "prepare_series_plan", **prepare()))[
+                "status"
+            ] == "error"
+        grant = ProviderGrant(frozenset({"grid", "audit"}))
+        with access_scope(grant, principal="A"):
+            ref = await plan(server)
+        with access_scope(grant, principal="B"):
+            assert (await run(server, ref))["status"] == "error"
+        profiles[0]["revision"] = "v2"
+        with access_scope(grant, principal="A"):
+            assert (await run(build(), ref))["gaps"][0][
+                "reason"
+            ] == "analysis_binding_changed"
+        assert not calls
+
+    asyncio.run(scenario())
+
+
+def test_explicit_retry_and_cancel(fixture):
+    build, calls, _, options = fixture
+    server = build()
+
+    async def scenario():
+        ref = await plan(server)
+        options["fail"] = True
+        failed = await run(server, ref)
+        assert failed["data"]["task"]["recovery"] == "explicit_retry", failed
+        options.clear()
+        assert (await run(build(), ref))["data"]["task"]["state"] == "interrupted"
+        assert len(calls) == 1
+        assert (await run(server, ref, "retry"))["status"] == "ok"
+        options["slow"] = asyncio.Event()
+        ref = await plan(server, cache_mode="bypass")
+        active = asyncio.create_task(run(server, ref))
+        async with asyncio.timeout(3):
+            while len(calls) < 5:
+                await asyncio.sleep(0.01)
+        assert (await run(server, ref, "status"))["data"]["task"]["state"] == "running"
+        assert (await run(server, ref, "cancel"))["data"]["task"][
+            "state"
+        ] == "cancelled"
+        options["slow"].set()
+        assert (await active)["data"]["task"]["state"] == "cancelled"
+        assert len(calls) == 5
+
+    asyncio.run(scenario())
+
+
+def test_storage_ttl_capacity_and_integrity(tmp_path):
+    now = [0]
+    store = SeriesStore(tmp_path, ttl=10, max_jobs=1, clock=lambda: now[0])
+    ref = store.create("A", {"test": 1})
+    with pytest.raises(ValueError, match="exhausted"):
+        store.create("A", {})
+    assert store.mark(ref, "running")
+    assert store.append(ref, 0, {"rows": []}, "key", 2, True)
+    assert store.cached("A", "key") and not store.cached("B", "key")
+    now[0] = 2
+    assert not store.cached("A", "key")
+    with store.tx() as db:
+        db.execute("UPDATE shards SET payload='{}'")
+    with pytest.raises(ValueError, match="checksum"):
+        store.pages(ref, "A")
+    now[0] = 10
+    store.create("A", {})
+    with pytest.raises(ValueError, match="unavailable"):
+        store.load(ref, "A")
+
+
+def test_background_and_evidence(fixture):
+    from data_gateway.progressive_discovery import fingerprint
+
+    build, calls, _, options = fixture
+    server = build()
+
+    async def scenario():
+        ref = await plan(server)
+        options["slow"] = asyncio.Event()
+        await run(server, ref, "background", max_shards=1)
+        await run(server, ref, "background", max_shards=1)
+        async with asyncio.timeout(3):
+            while not calls:
+                await asyncio.sleep(0.01)
+            options["slow"].set()
+            while (await run(server, ref, "status"))["data"]["task"][
+                "state"
+            ] != "succeeded":
+                await asyncio.sleep(0.01)
+        frozen = (await run(server, ref, "replay"))["provenance"]["analysis"]
+        evidence = (await call(server, "read_series_evidence", plan_ref=ref, shard=0))[
+            "data"
+        ]
+        assert evidence["rows"] == [[START, 100]]
+        assert fingerprint(evidence["rows"]) == frozen["shards"][0]["input_sha256"]
+        assert len(calls) == 3
+
+    asyncio.run(scenario())
+
+
+def test_background_revocation_does_not_commit_late_input(fixture):
+    build, calls, _, options = fixture
+    server = build()
+
+    async def scenario():
+        allowed = True
+        with access_scope(
+            ProviderGrant(frozenset({"grid", "audit"})),
+            principal="A",
+            validate=lambda: allowed,
+        ):
+            ref = await plan(server)
+            options["slow"] = asyncio.Event()
+            await run(server, ref, "background")
+            async with asyncio.timeout(3):
+                while not calls:
+                    await asyncio.sleep(0.01)
+                allowed = False
+                options["slow"].set()
+                await asyncio.sleep(0.05)
+                assert (await run(server, ref, "status"))["status"] == "error"
+                allowed = True
+                state = (await run(server, ref, "status"))["data"]["task"]
+                assert (
+                    state["progress"]["completed"] == 0 and state["state"] == "failed"
+                )
+                assert len(calls) == 1
+
+    asyncio.run(scenario())
+
+
+def test_synthetic_sqlite_series_under_real_binding(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    from build_synthetic_suite import build
+    from serve_offline import prepare_synthetic_binding
+
+    root = tmp_path / "suite"
+    build(root, profile="quick")
+    state = root / "state"
+    prepare_synthetic_binding(root, root, state_dir=state)
+    monkeypatch.setenv("DATA_GATEWAY_STATE_DIR", str(state))
+    gateway = Gateway.from_file(root / "gateway.json")
+    obj = gateway.find_business_objects("grid", object_id="SYN-PROVINCE-0")["data"][
+        "objects"
+    ][0]["object_ref"]
+    metric = gateway.list_object_metrics(obj, measurement_id="LOAD_MW")["data"][
+        "metrics"
+    ][0]["query_options"][0]["metric_ref"]
+    start, end = "2026-07-15T00:00:00+08:00", "2026-07-15T01:00:00+08:00"
+    series = profile(
+        provider="grid-default",
+        tool="query_object_series",
+        metric="LOAD_MW",
+        object_id=obj["object_id"],
+        sampling="instant",
+        seconds=60,
+        valid_from=start,
+        valid_to=end,
+        chunk_seconds=1800,
+        arguments={"metric_ref": metric, "source_id": "synthetic:baseline"},
+    )
+    directory = root / "directory.json"
+    directory.write_text(
+        json.dumps({"schema": "gateway-series/1", "series": [series.model_dump()]})
+    )
+    monkeypatch.setenv("DATA_GATEWAY_SERIES_CATALOG", str(directory))
+    server = create_server(gateway)
+
+    async def scenario():
+        ref = await plan(
+            server,
+            series_ids=["load"],
+            start_time=start,
+            end_time=end,
+            operation="summary",
+        )
+        packet = await run(server, ref)
+        assert packet["status"] == "ok", packet
+        assert packet["data"]["series"][0]["valid"] == 60
+        page = await call(
+            server, "read_series_evidence", plan_ref=ref, shard=1, limit=10
+        )
+        assert page["data"]["next_offset"] == 10
+        assert page["data"]["rows"][0][0] == "2026-07-15T00:30:00+08:00"
+
+    asyncio.run(scenario())
+
+
+def test_adapter_filter_object_and_truncation():
+    from data_gateway.series_tools import _page
+
+    series = profile(filters={"kind": "power"}, object_field="id")
+    packet = {
+        "status": "ok",
+        "data": {
+            "points": [
+                {"time": START, "id": "A", "kind": "power", "value": 2},
+                {"time": START, "id": "B", "kind": "other", "value": 99},
+            ]
+        },
+    }
+    normalized = _page(series, packet, [START, END])
+    assert normalized["rows"] == [[START, 2]] and normalized["excluded"] == 1
+    packet["data"]["points"][0]["id"] = "B"
+    with pytest.raises(ValueError, match="object_changed"):
+        _page(series, packet, [START, END])
+    packet["data"]["next_offset"] = 2
+    with pytest.raises(ValueError, match="truncated"):
+        _page(series, packet, [START, END])
+
+
+def test_reject_changed_directory_and_replay_without_input(fixture):
+    build, calls, profiles, _ = fixture
+
+    async def scenario():
+        before = build()
+        directory = (await call(before, "discover_series_sources"))["data"]
+        profiles[1]["scope"] = "gross"
+        after = build()
+        rejected = await call(
+            after,
+            "prepare_series_plan",
+            **prepare(expected_catalog_revision=directory["catalog_revision"]),
+        )
+        assert rejected["gaps"][0]["reason"] == "analysis_catalog_changed"
+        assert (await run(after, await plan(after), "replay"))["status"] == "error"
+        assert calls == []
+
+    asyncio.run(scenario())
+
+
+def test_large_plan_cold_warm_and_replay(fixture):
+    from datetime import datetime, timedelta
+    from time import perf_counter
+
+    build, calls, profiles, options = fixture
+    end = (datetime.fromisoformat(START) + timedelta(seconds=100000)).isoformat()
+    profiles[0].update(seconds=1, chunk_seconds=5000, valid_to=end)
+    options["batch"] = 5000
+    server = build()
+
+    async def scenario():
+        digest = None
+        for mode in ("cold", "warm", "replay"):
+            before = len(calls)
+            start = perf_counter()
+            if mode != "replay":
+                ref = await plan(
+                    server, series_ids=["load"], end_time=end, operation="summary"
+                )
+            result = await run(
+                server, ref, "replay" if mode == "replay" else "advance", max_shards=20
+            )
+            print(mode, round(perf_counter() - start, 3), len(calls) - before)
+            assert result["status"] == "ok", str(result)[:500]
+            assert result["data"]["series"][0]["valid"] == 100000
+            actual = result["provenance"]["analysis"]["result_sha256"]
+            assert digest in (None, actual)
+            digest = actual
+            assert len(calls) - before == (20 if mode == "cold" else 0)
+
+    asyncio.run(scenario())

@@ -1,4 +1,5 @@
 """HTTP Bearer authentication middleware with stat-cached access grant loading."""
+import hashlib
 import hmac
 import os
 
@@ -74,5 +75,14 @@ class BearerMiddleware:
                 if grant is None:
                     await JSONResponse({'error': 'unauthorized'}, 401)(scope, receive, send)
                     return
-        with access_scope(grant):
+        principal = hashlib.sha256(supplied).hexdigest() if grant is not None else None
+        def still_authorized():
+            try:
+                return any(candidate == grant and
+                           hmac.compare_digest(hashlib.sha256(('Bearer ' + token).encode()).hexdigest(), principal)
+                           for token, candidate in self._current_grants().items())
+            except (OSError, ValueError):
+                return False
+
+        with access_scope(grant, principal=principal, validate=still_authorized if grant else None):
             await self.app(scope, receive, send)
