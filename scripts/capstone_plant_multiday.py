@@ -5,10 +5,16 @@ from math import fsum, isclose
 import re
 
 from scripts.capstone_alignment_evidence import compare_sources
-from scripts.capstone_bucket_evidence import ABSENT, MINUTE, STATISTICS, check_buckets
+from scripts.capstone_bucket_evidence import ABSENT, MINUTE, check_buckets
 from scripts.capstone_year_boundary import MINUTE_FIELDS
 from scripts.capstone_plant_columns import verify_columns
 from scripts.capstone_plant_extrema import native_minutes, verify_extrema
+from scripts.capstone_plant_thresholds import (
+    WITH_THRESHOLD,
+    observed_boundaries,
+    check_threshold,
+    verify_upper_boundary,
+)
 from scripts.capstone_plant_daily import DAY, ZONE, sql_means
 
 SIZE = 1440
@@ -128,11 +134,13 @@ async def verify_multiday(
                 assert all(indexed[k] == v for k, v in saved.items())
         summaries = []
         for key, expected in zip(keys, sql, strict=True):
+            median, maximum = observed_boundaries(streams[key])
             packet = await gateway(
                 "query_object_series",
                 metric_ref=ref,
                 source_id=key,
-                statistics=STATISTICS,
+                statistics=WITH_THRESHOLD,
+                threshold=float(median),
                 resolution="day",
                 cache_mode="bypass",
                 partial="query_partial",
@@ -146,10 +154,16 @@ async def verify_multiday(
                 "query_object_series",
                 metric_ref=ref,
                 source_id=key,
-                statistics=STATISTICS,
+                statistics=WITH_THRESHOLD,
+                threshold=float(median),
                 cache_mode="bypass",
                 partial="query_partial",
                 **bounds,
+            )
+            assert (
+                packet["data"][0]["query"]["threshold"]
+                == whole[0]["query"]["threshold"]
+                == float(median)
             )
             direct = whole[0]["result"]
             assert (
@@ -174,6 +188,12 @@ async def verify_multiday(
             assert result["daily_valid_minutes"][1 if kind == "interior" else 2] == 0
             result["extrema"] = await verify_extrema(
                 gateway, ref, key, start, streams[key], data["summary"], data["unit"]
+            )
+            result["test_boundaries"] = dict(
+                lower_median=check_threshold(data, start, streams[key], median),
+                maximum=await verify_upper_boundary(
+                    gateway, ref, key, streams[key], edges, maximum
+                ),
             )
             summaries.append(result)
         for summary, column in zip(summaries, columns, strict=True):

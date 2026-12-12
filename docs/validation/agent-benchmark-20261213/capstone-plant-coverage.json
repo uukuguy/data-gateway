@@ -66,6 +66,34 @@
                     "raw_minutes_checked": 2,
                     "first_timestamps_verified": true
                   },
+                  "test_boundaries": {
+                    "lower_median": {
+                      "equal_minutes": 1002,
+                      "above_count": 597,
+                      "above_days": 2,
+                      "daily_above_minutes": [
+                        344,
+                        null,
+                        253
+                      ],
+                      "decimal_above_count": 597,
+                      "decimal_above_days": 2,
+                      "daily_decimal_counts_match": true
+                    },
+                    "maximum": {
+                      "equal_minutes": 1,
+                      "above_count": 0,
+                      "above_days": 0,
+                      "daily_above_minutes": [
+                        0,
+                        null,
+                        0
+                      ],
+                      "decimal_above_count": 0,
+                      "decimal_above_days": 0,
+                      "daily_decimal_counts_match": true
+                    }
+                  },
                   "native_columns": {
                     "valid_minutes": 2160,
                     "populated_columns": 60,
@@ -88,6 +116,34 @@
                     "max_occurrences": 1,
                     "raw_minutes_checked": 3,
                     "first_timestamps_verified": true
+                  },
+                  "test_boundaries": {
+                    "lower_median": {
+                      "equal_minutes": 1560,
+                      "above_count": 598,
+                      "above_days": 2,
+                      "daily_above_minutes": [
+                        345,
+                        null,
+                        253
+                      ],
+                      "decimal_above_count": 598,
+                      "decimal_above_days": 2,
+                      "daily_decimal_counts_match": true
+                    },
+                    "maximum": {
+                      "equal_minutes": 1,
+                      "above_count": 0,
+                      "above_days": 0,
+                      "daily_above_minutes": [
+                        0,
+                        null,
+                        0
+                      ],
+                      "decimal_above_count": 0,
+                      "decimal_above_days": 0,
+                      "daily_decimal_counts_match": true
+                    }
                   },
                   "native_columns": {
                     "valid_minutes": 2160,
@@ -118,6 +174,34 @@
                     "raw_minutes_checked": 2,
                     "first_timestamps_verified": true
                   },
+                  "test_boundaries": {
+                    "lower_median": {
+                      "equal_minutes": 1277,
+                      "above_count": 353,
+                      "above_days": 1,
+                      "daily_above_minutes": [
+                        0,
+                        null,
+                        353
+                      ],
+                      "decimal_above_count": 353,
+                      "decimal_above_days": 1,
+                      "daily_decimal_counts_match": true
+                    },
+                    "maximum": {
+                      "equal_minutes": 1,
+                      "above_count": 0,
+                      "above_days": 0,
+                      "daily_above_minutes": [
+                        0,
+                        null,
+                        0
+                      ],
+                      "decimal_above_count": 0,
+                      "decimal_above_days": 0,
+                      "daily_decimal_counts_match": true
+                    }
+                  },
                   "native_columns": {
                     "valid_minutes": 2340,
                     "populated_columns": 60,
@@ -140,6 +224,34 @@
                     "max_occurrences": 1,
                     "raw_minutes_checked": 3,
                     "first_timestamps_verified": true
+                  },
+                  "test_boundaries": {
+                    "lower_median": {
+                      "equal_minutes": 1988,
+                      "above_count": 352,
+                      "above_days": 1,
+                      "daily_above_minutes": [
+                        0,
+                        null,
+                        352
+                      ],
+                      "decimal_above_count": 352,
+                      "decimal_above_days": 1,
+                      "daily_decimal_counts_match": true
+                    },
+                    "maximum": {
+                      "equal_minutes": 1,
+                      "above_count": 0,
+                      "above_days": 0,
+                      "daily_above_minutes": [
+                        0,
+                        null,
+                        0
+                      ],
+                      "decimal_above_count": 0,
+                      "decimal_above_days": 0,
+                      "daily_decimal_counts_match": true
+                    }
                   },
                   "native_columns": {
                     "valid_minutes": 2340,
@@ -387,6 +499,34 @@
                     "raw_minutes_checked": 2,
                     "first_timestamps_verified": true
                   },
+                  "test_boundaries": {
+                    "lower_median": {
+                      "equal_minutes": 773,
+                      "above_count": 303,
+                      "above_days": 2,
+                      "daily_above_minutes": [
+                        243,
+                        60,
+                        null
+                      ],
+                      "decimal_above_count": 303,
+                      "decimal_above_days": 2,
+                      "daily_decimal_counts_match": true
+                    },
+                    "maximum": {
+                      "equal_minutes": 1,
+                      "above_count": 0,
+                      "above_days": 0,
+                      "daily_above_minutes": [
+                        0,
+                        0,
+                        null
+                      ],
+                      "decimal_above_count": 0,
+                      "decimal_above_days": 0,
+                      "daily_decimal_counts_match": true
+                    }
+                  },
                   "native_columns": {
                     "valid_minutes": 1500,
                     "populated_columns": 60,
@@ -409,6 +549,34 @@
                     "max_occurrences": 1,
                     "raw_minutes_checked": 2,
                     "first_timestamps_verified": true
+                  },
+                  "test_boundaries": {
+                    "lower_median": {
+                      "equal_minutes": 773,
+                      "above_count": 303,
+                      "above_days": 2,
+                      "daily_above_minutes": [
+                        243,
+                        60,
+                        null
+                      ],
+                      "decimal_above_count": 303,
+                      "decimal_above_days": 2,
+                      "daily_decimal_counts_match": true
+                    },
+                    "maximum": {
+                      "equal_minutes": 1,
+                      "above_count": 0,
+                      "above_days": 0,
+                      "daily_above_minutes": [
+                        0,
+                        0,
+                        null
+                      ],
+                      "decimal_above_count": 0,
+                      "decimal_above_days": 0,
+                      "daily_decimal_counts_match": true
+                    }
                   },
                   "native_columns": {
                     "valid_minutes": 1500,
@@ -669,8 +837,8 @@
   },
   "discovery_revision_checks": 29,
   "definition_pagination_verified": true,
-  "series_revision_checks": 338,
+  "series_revision_checks": 344,
   "coverage_revision_checks": 48,
-  "plant_gateway_calls": 419,
+  "plant_gateway_calls": 425,
   "inventory_calls": 14
 }

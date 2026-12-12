@@ -247,6 +247,14 @@ def test_real_sqlite_cross_month_stats_cache_and_index(tmp_path, monkeypatch):
             first_timestamps_verified=True,
         )
         assert b["extrema"]["max_occurrences"] == 60
+        for source in (a, b):
+            upper = source["test_boundaries"]["maximum"]
+            assert upper["daily_above_minutes"] == [0, None, 0]
+            assert upper["equal_minutes"] == source["extrema"]["max_occurrences"]
+        assert a["test_boundaries"]["lower_median"]["above_days"] == 0
+        lower = b["test_boundaries"]["lower_median"]
+        assert lower["daily_above_minutes"] == [0, None, 60]
+        assert lower["above_days"] == 1 and lower["daily_decimal_counts_match"]
         assert [x["native_columns"]["valid_minutes"] for x in (a, b)] == [180, 120]
         assert a["daily_valid_minutes"] == [60, 0, 120] and a["equal_day_mean_differs"]
         assert (
