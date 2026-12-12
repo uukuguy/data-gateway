@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from scripts.check_capstone_navigation import path_from_catalog, query_route
+from scripts.capstone_role_routes import path_from_catalog, query_route
 
 
 def chain(provider, count=5):

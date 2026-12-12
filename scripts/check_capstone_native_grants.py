@@ -600,6 +600,20 @@ async def run(
                     "epri-catalog",
                     "directory_objects",
                 )
+                async with httpx.AsyncClient(
+                    base_url=url(root, "reader.json").removesuffix("/mcp"),
+                    headers={"Authorization": "Bearer " + manager},
+                    trust_env=False,
+                ) as http:
+                    response = await http.post(
+                        "/admin/toolsets",
+                        json=dict(
+                            action="set_activation",
+                            toolset_id="epri-query__query_schema",
+                            enabled=True,
+                        ),
+                    )
+                    response.raise_for_status()
             if shared_check:
                 patch.setenv(
                     "DATA_GATEWAY_INVESTIGATION_EVIDENCE_EXPORT", "allow_sanitized"

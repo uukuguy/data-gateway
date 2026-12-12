@@ -6,36 +6,40 @@ import json
 import sqlite3
 
 from scripts.check_capstone_catalog import fingerprint
-from scripts.check_capstone_native_grants import EXECUTE, PREPARE, run
+from scripts.check_capstone_native_grants import run
+from scripts.check_capstone_pair import resolve_pair
+from scripts.check_capstone_sources import check_sources
 from scripts.check_capstone_services import check_origin
 from scripts.capstone_sqlite_evidence import EvidenceRevision, watch_sqlite
 
-FIND = "epri-catalog__find_business_objects"
-
 
 async def verify(client, path):
+    baseline = await check_sources(client, "synthetic")
     catalog = await client.prepare()
-    keys = {tool["name"]: key for key, tool in catalog["tools"].items()}
-
-    def companions(name):
-        tool = catalog["tools"][keys[name]]
-        return tool["progressive"]["capability"]["semantics"]["companion_tools"]
-
-    assert companions(PREPARE) == [EXECUTE]
-    assert set(companions(FIND)) == {
-        "epri-catalog__get_business_object",
-        "epri-catalog__find_related_objects",
-    }
-    assert "epri-catalog__list_object_metrics" not in keys
+    status, pair = await resolve_pair(client, catalog, baseline, "synthetic")
+    assert status == "ok", status
+    directory, query = pair
+    find = directory[0][-1]
+    prepare, execute = query[0][-2:]
+    tools = catalog["tools"]
+    companions = tools[find]["progressive"]["capability"]["semantics"][
+        "companion_tools"
+    ]
+    assert {
+        t["progressive"]["capability"]["semantics"]["operation_role"]
+        for t in tools.values()
+        if t["name"] in companions
+    } == {"object-description/1", "object-relations/1"}
+    assert len(companions) == 2
     executions = 0
     # Deliberately wrong environment before the fixture table even exists.
     for name, args in (
-        (FIND, dict(object_type="grid", object_id="g1")),
-        (PREPARE, dict(request=dict(table="main.SG_CON_PWRGRID_B", columns=["t.ID"]))),
-        (EXECUTE, dict(request=dict(table="main.SG_CON_PWRGRID_B", columns=["t.ID"]))),
+        (find, dict(object_type="grid", object_id="g1")),
+        (prepare, dict(request=dict(table="main.SG_CON_PWRGRID_B", columns=["t.ID"]))),
+        (execute, dict(request=dict(table="main.SG_CON_PWRGRID_B", columns=["t.ID"]))),
     ):
         reply = await client.call(
-            keys[name], dict(args, expected_data_environment="live_production"), catalog
+            name, dict(args, expected_data_environment="live_production"), catalog
         )
         assert not reply.get("isError")
         packet = reply["structuredContent"]
@@ -48,7 +52,7 @@ async def verify(client, path):
         for field in ("service", "source"):
             guard = {"expected_" + field + "_sha256": fingerprint("replacement")}
             reply = await client.call(
-                keys[name],
+                name,
                 dict(args, expected_data_environment="synthetic", **guard),
                 catalog,
             )
@@ -61,35 +65,20 @@ async def verify(client, path):
 
     async def call(pin, name, **arguments):
         nonlocal executions
-        if name == EXECUTE:
+        if name == execute:
             executions += 1
-        reply = await client.call(
-            keys[name],
-            dict(
-                arguments,
-                expected_data_environment="synthetic",
-                expected_source_sha256=fingerprint("synthetic"),
-                expected_service_sha256=fingerprint(
-                    "fixture-catalog" if name == FIND else "fixture-query"
-                ),
-            ),
-            catalog,
-        )
+        _, source, service, constraints = directory if name == find else query
+        reply = await client.call(name, dict(arguments, **constraints), catalog)
         assert not reply.get("isError")
         packet = reply["structuredContent"]
-        check_origin(
-            packet,
-            "synthetic",
-            "fixture-catalog" if name == FIND else "fixture-query",
-            environment="synthetic",
-        )
+        check_origin(packet, source, service, environment="synthetic")
         assert packet["status"] == "ok"
         data = packet["data"]
         pin.observe(data)
         return data
 
     async def lookup(pin):
-        page = await call(pin, FIND, object_type="grid", object_id="g1")
+        page = await call(pin, find, object_type="grid", object_id="g1")
         assert page["next_offset"] is None
         (entry,) = page["objects"]
         return entry
@@ -103,10 +92,10 @@ async def verify(client, path):
             ],
             limit=2,
         )
-        plan = await call(pin, PREPARE, request=request)
+        plan = await call(pin, prepare, request=request)
         assert plan["execution_allowed"] and not plan["query_executed"]
         result = await call(
-            pin, EXECUTE, request=request, expected_query_ref=plan["query_ref"]
+            pin, execute, request=request, expected_query_ref=plan["query_ref"]
         )
         assert result["query_ref"] == plan["query_ref"] and result["query_executed"]
         assert result["whole_result_returned"] and not result["truncated"]
@@ -168,6 +157,7 @@ async def verify(client, path):
         environment_rejections_before_access=3,
         identity_rejections_before_access=6,
         distinct_service_instances=2,
+        pair_by_declared_roles=True,
         matching_directory_queries=executions,
         independent_read_verified=True,
         late_commit_blocked_receipt=True,

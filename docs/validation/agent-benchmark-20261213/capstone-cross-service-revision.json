@@ -4,6 +4,7 @@
   "environment_rejections_before_access": 3,
   "identity_rejections_before_access": 6,
   "distinct_service_instances": 2,
+  "pair_by_declared_roles": true,
   "matching_directory_queries": 3,
   "independent_read_verified": true,
   "late_commit_blocked_receipt": true,
