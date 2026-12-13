@@ -25,8 +25,12 @@ from scripts.capstone_role_routes import (
     table_recovery_call,
     preflight_recovery_call,
 )
-from scripts.check_capstone_catalog import fingerprint
+from scripts.capstone_aggregate_check import complete_rows
+from scripts.capstone_query_plan import check_plan
+from scripts.capstone_metadata import EvidenceRevision
+from scripts.check_capstone_catalog import catalog_receipt, fingerprint
 from scripts.check_capstone_sources import (
+    catalog_mismatch,
     check_sources,
     description_keys,
     identity,
@@ -36,14 +40,20 @@ from scripts.check_capstone_sources import (
 
 
 def key_count_request(schema):
-    if len(schema["primary_key"]) != 1:
+    keys = schema.get("primary_key")
+    if (
+        not isinstance(keys, list)
+        or len(keys) != 1
+        or not isinstance(keys[0], str)
+        or not keys[0].strip()
+    ):
         return None
     return dict(
         table=schema["table_ref"],
         aggregates=[
             {
                 "op": "count_distinct",
-                "field": "t." + schema["primary_key"][0],
+                "field": "t." + keys[0],
                 "as": "n",
             }
         ],
@@ -83,67 +93,112 @@ async def count_keys(
         return "read_constraints_unavailable", None
     if reply["structuredContent"]["data"].get("source_revision_mode") != "sqlite-v1":
         return "source_revision_unavailable", None
-    revision = None
+    initial_view = catalog_receipt(catalog)
+    pin = EvidenceRevision()
 
-    class RevisionStop(Exception):
-        """The current evidence set cannot be used to finish this count."""
+    class EvidenceStop(Exception):
+        """Discard the count on any missing or contradictory evidence."""
 
     async def call(key, **args):
-        nonlocal revision
-        if revision is not None:
-            args["expected_source_revision"] = revision
+        args.update(pin.guard())
         result = await client.call(key, dict(args, **constraints), catalog)
-        packet = result["structuredContent"]
-        assert not result.get("isError")
-        origin = packet["provenance"]
-        assert (
-            origin["source_instance"],
-            origin["service_instance"],
-            origin["data_environment"],
-        ) == (source, service, environment)
-        if packet["status"] == "error":
-            reason = packet["error"]["reason"]
-            if reason in {
+        packet = result.get("structuredContent")
+        if result.get("isError") or not isinstance(packet, dict):
+            raise EvidenceStop("tool_call_failed")
+        origin = packet.get("provenance")
+        if not isinstance(origin, dict) or (
+            origin.get("source_instance"),
+            origin.get("service_instance"),
+            origin.get("data_environment"),
+            origin.get("driver"),
+        ) != (source, service, environment, "sqlite"):
+            raise EvidenceStop("target_identity_changed")
+        if packet.get("status") != "ok":
+            reason = (packet.get("error") or {}).get("reason")
+            if reason in (
                 "source_revision_mismatch",
                 "source_revision_unavailable",
                 "source_changed",
-            }:
-                raise RevisionStop(reason)
-        assert packet["status"] == "ok"
-        data = packet["data"]
+            ):
+                raise EvidenceStop(reason)
+            raise EvidenceStop("tool_call_failed")
+        data = packet.get("data")
+        if not isinstance(data, dict):
+            raise EvidenceStop("incomplete_execution_evidence")
         current = data.get("source_revision")
         if not isinstance(current, str) or not current:
-            raise RevisionStop("source_revision_unavailable")
-        if revision is not None and current != revision:
-            raise RevisionStop("source_revision_mismatch")
-        revision = current
+            raise EvidenceStop("source_revision_unavailable")
+        try:
+            pin.observe(data)
+        except ValueError:
+            raise EvidenceStop("source_revision_mismatch") from None
         return data
+
+    async def check_view():
+        if reason := catalog_mismatch(
+            catalog_receipt(await client.prepare()), initial_view
+        ):
+            raise EvidenceStop(reason)
 
     try:
         page = await call(search, limit=2)
-        if page["next_offset"] is not None or len(page["tables"]) != 1:
+        if (
+            page.get("next_offset", False) is not None
+            or not isinstance(page.get("tables"), list)
+            or len(page["tables"]) != 1
+            or type(page.get("total")) is not int
+            or page["total"] != 1
+        ):
             return "table_not_unique", None
         table = page["tables"][0]
-        assert table["readable"]
+        if (
+            not isinstance(table, dict)
+            or not isinstance(table.get("table_ref"), str)
+            or not table["table_ref"].strip()
+        ):
+            return "table_mismatch", None
+        if table.get("readable") is not True:
+            return "table_unreadable", None
         schema = await call(describe, table=table["table_ref"])
-        assert schema["table_ref"] == table["table_ref"] and schema["readable"]
+        if (
+            schema.get("table_ref") != table["table_ref"]
+            or schema.get("readable") is not True
+        ):
+            return "table_mismatch", None
         request = key_count_request(schema)
         if request is None:
             return "no_single_key", None
+        columns = schema.get("columns")
+        if not isinstance(columns, list) or not all(
+            isinstance(c, dict) and isinstance(c.get("name"), str) and c["name"].strip()
+            for c in columns
+        ):
+            return "invalid_schema", None
+        names = [c["name"] for c in columns]
+        if schema["primary_key"][0] not in names or len(
+            set(n.casefold() for n in names)
+        ) != len(names):
+            return "invalid_schema", None
         plan = await call(prepare, request=request)
-        assert (
-            plan["execution_allowed"]
-            and not plan["query_executed"]
-            and plan["query_ref"]
-        )
+        if reason := check_plan(schema, request, plan):
+            return reason, None
+        if plan.get("execution_allowed") is not True or plan["scan_risk"] == "high":
+            return "execution_risk", None
+        await check_view()
         result = await call(
             execute, request=request, expected_query_ref=plan["query_ref"]
         )
-        assert result["query_ref"] == plan["query_ref"] and result["query_executed"]
-        assert result["whole_result_returned"] and not result["truncated"]
-        (row,) = result["rows"]
-        return "ok", row["n"]
-    except RevisionStop as stop:
+        rows = complete_rows(result, plan)
+        if (
+            not rows
+            or len(rows) != 1
+            or type(rows[0]["n"]) is not int
+            or rows[0]["n"] < 0
+        ):
+            return "incomplete_execution_evidence", None
+        await check_view()
+        return "ok", rows[0]["n"]
+    except EvidenceStop as stop:
         return str(stop), None
 
 
@@ -331,15 +386,14 @@ async def verify_adapter_recovery(
     corrected = key_count_request(data)
     assert corrected is not None and corrected != old_request
     plan = await read(prepare, dict(request=corrected, **guards))
-    assert (
-        plan["execution_allowed"] and not plan["query_executed"] and plan["query_ref"]
-    )
+    assert check_plan(data, corrected, plan) is None
+    assert plan["execution_allowed"] is True and plan["scan_risk"] != "high"
     result = await read(
         execute, dict(request=corrected, expected_query_ref=plan["query_ref"], **guards)
     )
     assert result["query_executed"] and result["query_ref"] == plan["query_ref"]
     assert result["whole_result_returned"] and not result["truncated"]
-    assert result["rows"] == [{"n": total}]
+    assert complete_rows(result, plan) == [{"n": total}]
     published = catalog["tools"][key]["name"]
 
     async def activate(enabled, target=published):

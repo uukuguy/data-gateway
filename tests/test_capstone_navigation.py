@@ -72,6 +72,19 @@ def test_incomplete_or_ambiguous_route_stops_before_contract_calls(case):
         (False, None),
         (True, "source_revision_mismatch"),
         (True, "source_revision_unavailable"),
+        *(
+            (True, case)
+            for case in (
+                "wrong_request",
+                "wrong_schema",
+                "denied",
+                "high",
+                "wrong_result",
+                "invalid_count",
+                "revoked_before",
+                "revoked_after",
+            )
+        ),
     ],
 )
 def test_each_business_step_reuses_only_verified_constraints(
@@ -103,35 +116,87 @@ def test_each_business_step_reuses_only_verified_constraints(
     )
     if available:
         description["read_constraints"] = constraints
+    from test_capstone_catalog import catalog
+    from copy import deepcopy
+
+    view = catalog()
+    changed = deepcopy(view)
+    changed["progressive"]["access_view_id"] = "revoked"
+    revision = "sqlite-v1:" + "3" * 64
+    schema = dict(
+        table_ref="table", readable=True, primary_key=["id"], columns=[dict(name="id")]
+    )
+    request = navigation.key_count_request(schema)
+    plan = dict(
+        execution_allowed=True,
+        query_executed=False,
+        query_ref="a" * 64,
+        execution_plan=dict(data_query_executed=False),
+        business_semantics_verified=False,
+        request_sha256=fingerprint(request),
+        outputs=["n"],
+        limit=1,
+        scan_risk="unknown",
+        tables=[
+            dict(
+                alias="t",
+                table_ref="table",
+                primary_key=["id"],
+                schema_sha256=fingerprint([schema["columns"], ["id"]]),
+            )
+        ],
+    )
+    executed = dict(
+        plan,
+        query_executed=True,
+        whole_result_returned=True,
+        truncated=False,
+        returned_rows=1,
+        rows=[dict(n=3)],
+    )
+    if failure == "wrong_request":
+        plan["request_sha256"] = "0" * 64
+    elif failure == "wrong_schema":
+        plan["tables"][0]["schema_sha256"] = "0" * 64
+    elif failure == "denied":
+        plan["execution_allowed"] = False
+    elif failure == "high":
+        plan["scan_risk"] = "high"
+    elif failure == "wrong_result":
+        executed["query_ref"] = "0" * 64
+    elif failure == "invalid_count":
+        executed["rows"] = [dict(n=True)]
     rows = [
         description,
-        dict(next_offset=None, tables=[dict(table_ref="table", readable=True)]),
-        dict(table_ref="table", readable=True, primary_key=["id"]),
-        dict(execution_allowed=True, query_executed=False, query_ref="ref"),
         dict(
-            query_ref="ref",
-            query_executed=True,
-            whole_result_returned=True,
-            truncated=False,
-            rows=[dict(n=3)],
+            next_offset=None, total=1, tables=[dict(table_ref="table", readable=True)]
         ),
+        schema,
+        plan,
+        executed,
     ]
     client = SimpleNamespace(
-        prepare=AsyncMock(return_value={}),
+        prepare=AsyncMock(
+            side_effect=[
+                view,
+                changed if failure == "revoked_before" else view,
+                changed if failure == "revoked_after" else view,
+            ]
+        ),
         call=AsyncMock(
             side_effect=[
                 dict(
                     structuredContent=dict(
                         status="ok",
                         provenance=origin,
-                        data=dict(data, source_revision="same"),
+                        data=dict(data, source_revision=revision),
                     )
                 )
                 for data in rows
             ]
         ),
     )
-    if failure:
+    if failure in ("source_revision_mismatch", "source_revision_unavailable"):
         client.call.side_effect = [
             dict(
                 structuredContent=dict(status="ok", provenance=origin, data=description)
@@ -140,7 +205,7 @@ def test_each_business_step_reuses_only_verified_constraints(
                 structuredContent=dict(
                     status="ok",
                     provenance=origin,
-                    data=dict(rows[1], source_revision="first"),
+                    data=dict(rows[1], source_revision=revision),
                 )
             ),
             dict(
@@ -155,10 +220,25 @@ def test_each_business_step_reuses_only_verified_constraints(
     result = asyncio.run(navigation.count_keys(client, "synthetic"))
     calls = client.call.await_args_list
     assert calls[0].args[1] == {}
+    stops = {
+        "wrong_request": ("preflight_evidence_mismatch", 4),
+        "wrong_schema": ("preflight_schema_mismatch", 4),
+        "denied": ("execution_risk", 4),
+        "high": ("execution_risk", 4),
+        "wrong_result": ("incomplete_execution_evidence", 5),
+        "invalid_count": ("incomplete_execution_evidence", 5),
+        "revoked_before": ("access_view_mismatch", 4),
+        "revoked_after": ("access_view_mismatch", 5),
+    }
+    if failure in stops:
+        reason, count = stops[failure]
+        assert result == (reason, None)
+        assert len(calls) == count
+        return
     if failure:
         assert result == (failure, None)
         assert len(calls) == 3
-        assert calls[-1].args[1]["expected_source_revision"] == "first"
+        assert calls[-1].args[1]["expected_source_revision"] == revision
         return
     if not available:
         assert result == ("read_constraints_unavailable", None)
@@ -168,7 +248,7 @@ def test_each_business_step_reuses_only_verified_constraints(
     assert [call.args[0] for call in calls] == route
     assert "expected_source_revision" not in calls[1].args[1]
     for call in calls[2:]:
-        assert call.args[1]["expected_source_revision"] == "same"
+        assert call.args[1]["expected_source_revision"] == revision
     for call in calls[1:]:
         assert constraints.items() <= call.args[1].items()
 
@@ -326,7 +406,7 @@ def test_recovery_only_uses_verified_route_and_original_arguments(change):
         assert result is None
 
 
-@pytest.mark.parametrize("keys", [[], ["a", "b"]])
+@pytest.mark.parametrize("keys", [[], ["a", "b"], "a", None, [None], [" "]])
 def test_recovery_does_not_pick_an_arbitrary_key(keys):
     from scripts.check_capstone_navigation import key_count_request
 
@@ -523,3 +603,34 @@ def test_guard_policy_applies_to_each_selected_business_contract(step, strict):
         "read_constraint_contract_mismatch",
         None,
     )
+
+
+def test_native_count_rejects_substituted_preflight_before_execution(monkeypatch):
+    pytest.importorskip("capstone_agent.data_gateway_mcp")
+    pytest.importorskip("epri_query.server")
+    from scripts.check_capstone_native_grants import run, PREPARE, EXECUTE
+    from scripts.check_capstone_navigation import count_keys
+
+    async def verify(client, path):
+        dispatch = client.call
+        calls = []
+
+        async def substitute(key, args, catalog):
+            name = catalog["tools"][key]["name"]
+            calls.append(name)
+            response = await dispatch(key, args, catalog)
+            if name == PREPARE:
+                plan = response["structuredContent"]["data"]
+                assert plan["query_ref"] and plan["execution_allowed"]
+                plan["request_sha256"] = "0" * 64
+            return response
+
+        monkeypatch.setattr(client, "call", substitute)
+        assert await count_keys(client, "synthetic") == (
+            "preflight_evidence_mismatch",
+            None,
+        )
+        assert calls[-1] == PREPARE and EXECUTE not in calls
+        return {}
+
+    asyncio.run(run(evidence_check=verify, require_read_constraints=True))

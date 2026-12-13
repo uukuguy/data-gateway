@@ -15,6 +15,7 @@ FILES = {
         for name in (
             "capstone_field_errors",
             "capstone_metadata",
+            "capstone_query_plan",
             "capstone_role_routes",
             "check_capstone_catalog",
             "check_capstone_sources",
