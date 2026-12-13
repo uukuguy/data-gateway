@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 import time
-from .declared_types import numeric_type, temporal_kind, valid_temporal_bound
+from .declared_types import decimal_text_columns, numeric_type, temporal_kind, valid_temporal_bound
 from .aggregate_review import aggregate_review, observe_aggregates
 from .join_review import composite_counts, composite_keys, join_review, observe_keys
 from .drivers import quote, range_key
@@ -64,6 +64,8 @@ class Exploration:
         # Dameng cache_identity identifies the connection, not the current schema.
         # Recheck each authorized table once per compilation, including join targets.
         schema_bindings = {}
+        decimal_text = set()
+        uses_decimal_text = False
 
         def add(name, alias, path):
             if not re.fullmatch('[a-z][a-z0-9_]{0,15}', alias) or alias in aliases:
@@ -88,13 +90,15 @@ class Exploration:
             else:
                 desc = self.backend.describe_table(table.key)
             aliases[alias] = table
+            decimal_text.update((alias, key) for key in decimal_text_columns(self.backend.driver.name, desc['columns']))
             types[alias] = {c['name']: c['data_type'] for c in desc['columns']}
             tables.append({'alias': alias, 'table_ref': table.key, 'estimated_rows': table.row_count,
                            'schema_sha256': _fingerprint([desc['columns'], desc['primary_key']]),
                            'row_count_is_exact': False, 'primary_key': desc['primary_key']})
             return table.physical + ' ' + quote(alias)
 
-        def field(ref, path):
+        def field(ref, path, *, projected=False):
+            nonlocal uses_decimal_text
             alias, sep, name = ref.partition('.') if isinstance(ref, str) else ('', '', '')
             if not sep or alias not in aliases:
                 raise ArgumentRejection('Use a declared alias and field name. The base alias is t.',
@@ -104,7 +108,14 @@ class Exploration:
                 raise ArgumentRejection('Field absent from the current table definition. Verify its meaning before preparing again.',
                     path=path, correctable=False, legal_value_source='describe_data_table columns[].name',
                     next_action={'tool':'describe_data_table', 'arguments':{'table':aliases[alias].key}})
-            return quote(alias) + '.' + quote(name), types[alias][name]
+            expression = quote(alias) + '.' + quote(name)
+            if (alias, name) in decimal_text:
+                uses_decimal_text = True
+                # Comparisons, joins and extrema already call the driver with this type.
+                if projected:
+                    expression = self.backend.driver.ordering(expression, 'DECIMAL')
+                return expression, 'DECIMAL'
+            return expression, types[alias][name]
 
         joins = request.get('joins', [])
         if not isinstance(joins, list) or len(joins) > 2:
@@ -207,7 +218,7 @@ class Exploration:
         projection_key = 'columns' if 'columns' in request else 'group_by' if aggregates else 'table'
         for index, ref in enumerate(columns):
             path = '/request/table' if projection_key == 'table' else f'/request/{projection_key}/{index}'
-            expression, _ = field(ref, path)
+            expression, _ = field(ref, path, projected=True)
             projections.append(expression + ' AS ' + quote(ref)); names.append(ref)
         for aggregate_index, a in enumerate(aggregates):
             if set(a) != {'op', 'field', 'as'} or a['op'] not in {'count', 'count_distinct', 'min', 'max', 'sum', 'avg'}:
@@ -233,7 +244,7 @@ class Exploration:
             raise ValueError('Select nonempty unique output names')
         sql = 'SELECT '+','.join(projections)+' FROM '+source
         if conditions: sql += ' WHERE '+' AND '.join(conditions)
-        if groups: sql += ' GROUP BY '+','.join(field(x, f'/request/group_by/{i}')[0] for i, x in enumerate(groups))
+        if groups: sql += ' GROUP BY '+','.join(field(x, f'/request/group_by/{i}', projected=True)[0] for i, x in enumerate(groups))
         if check is not None:
             sql = 'SELECT ' + outer + ' FROM (' + sql + ') "dg_key_groups"'
         # Ordering by all selected values is deterministic for distinct values, not a unique row identity.
@@ -242,6 +253,8 @@ class Exploration:
                     'service_instance':self.service_instance, 'data_environment':self.data_environment}
         if schema_bindings:
             identity['schema_bindings'] = schema_bindings
+        if uses_decimal_text:
+            identity['decimal_comparison'] = 'DG_DECIMAL/1'
         if precision_time_filter and self.backend.driver.name == 'sqlite':
             identity['temporal_comparison'] = 'DG_TIME/1'
         ref = hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
@@ -251,6 +264,9 @@ class Exploration:
         if schema_bindings:
             warnings.append('Query reference checks column definitions and primary keys. It does not pin data or view contents.')
         if joins: warnings.append('Joins may multiply rows; validate key cardinality before aggregation')
+        if uses_decimal_text:
+            warnings.append('SQLite compares text-backed decimals numerically. Use decimal strings for exact bounds. '
+                            'Equivalent spellings can share one group.')
         if numeric: warnings.append('Engine arithmetic may round decimals; retain original source values for exact calculations')
         plan={'query_ref':ref, 'request_sha256':_fingerprint(request), 'tables':tables, 'outputs':names, 'limit':limit,
             'warnings':warnings, 'cost_estimate_kind':'catalog_counts_only', 'filtered_rows_estimate':None,

@@ -1,6 +1,7 @@
 """Shared catalog, validation and parameterized queries for every database driver."""
 import math
 
+from .declared_types import decimal_text_columns
 from .drivers import quote
 from ..errors import SourceError
 
@@ -152,6 +153,9 @@ class DatabaseBackend:
         if not projection or len(projection) != len(set(projection)):
             raise ValueError('Select distinct source fields')
         types = {c['name']: c['data_type'] for c in definition['columns']}
+        decimal_text = decimal_text_columns(self.driver.name, definition['columns'])
+        for name in decimal_text:
+            types[name] = 'DECIMAL'
         conditions, parameters = [], []
         temporal_identity = None
         for field_name, raw in (filters or {}).items():
@@ -225,7 +229,7 @@ class DatabaseBackend:
             ordering = primary or [projection[0]]
         if not ordering:
             raise ValueError('Source order is required')
-        stable = not _unordered and bool(primary) and set(primary).issubset(ordering)
+        stable = not _unordered and bool(primary) and set(primary).issubset(ordering) and not decimal_text.intersection(primary)
         sql = 'SELECT ' + ','.join(quote(c) for c in projection) + ' FROM ' + source.physical + where
         if not _unordered:sql += ' ORDER BY ' + ','.join(self.driver.ordering(quote(c), types[c]) for c in ordering)
         sql, bound = self.driver.page(sql, parameters, limit + 1, offset)

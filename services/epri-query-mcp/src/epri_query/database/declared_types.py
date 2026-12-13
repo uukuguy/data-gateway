@@ -47,3 +47,15 @@ def valid_temporal_bound(kind, value):
     except ValueError:
         return False
     return True
+
+
+def decimal_text_columns(driver_name, columns):
+    """Only SQLite snapshots can expose a decimal declaration over text storage."""
+    if driver_name != 'sqlite':
+        return set()
+    return {
+        c['name'] for c in columns
+        if numeric_type(c['data_type'])
+        and c['data_type'].split('(')[0].strip().upper() in {'NUMBER', 'DECIMAL', 'NUMERIC'}
+        and re.search(r'CHAR|CLOB|TEXT', c.get('storage_data_type') or '', re.I)
+    }
