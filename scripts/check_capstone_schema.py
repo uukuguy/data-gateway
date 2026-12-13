@@ -116,6 +116,8 @@ async def discover(
     time_field=None,
     exact_numeric_field=None,
     exact_time_field=None,
+    unique_numeric_field=False,
+    unique_time_field=False,
     preflight=None,
     window=None,
     verify_synthetic=False,
@@ -250,23 +252,30 @@ async def discover(
         raise ValueError(
             "Recomputation requires synthetic SQLite, a preflight and a time window"
         )
+    inferred = set()
     exact_fields = {}
-    for kind, fragment, name in (
-        ("numeric", numeric_field, exact_numeric_field),
-        ("time", time_field, exact_time_field),
+    for kind, enabled, fragment, name in (
+        ("numeric", unique_numeric_field, numeric_field, exact_numeric_field),
+        ("time", unique_time_field, time_field, exact_time_field),
     ):
+        if type(enabled) is not bool:
+            raise ValueError("Expected a boolean type-only field selection")
+        if sum((enabled, fragment is not None, name is not None)) > 1:
+            raise ValueError("Choose one field selection method per type")
+        if enabled:
+            inferred.add(kind)
         if name is not None:
-            if fragment is not None:
-                raise ValueError(
-                    "Select either an exact name or a fragment for each field"
-                )
             exact_fields[kind] = name
+    if inferred and verify_synthetic:
+        raise ValueError("Type-only selection supports metadata and preflight only")
     numeric_field = exact_fields.get("numeric", numeric_field)
     time_field = exact_fields.get("time", time_field)
     if preflight is not None:
-        if preflight not in ("sum", "avg", "min", "max") or numeric_field is None:
+        if preflight not in ("sum", "avg", "min", "max") or (
+            numeric_field is None and not unique_numeric_field
+        ):
             raise ValueError("Aggregate preflight requires a numeric field")
-        if (time_field is None) != (window is None):
+        if (time_field is None and not unique_time_field) != (window is None):
             raise ValueError(
                 "Supply both a time field and an explicit half-open window"
             )
@@ -354,6 +363,9 @@ async def discover(
         raise ValueError(
             "Supply a driver and a table search or column names or keywords"
         )
+    # Only named criteria may initiate a catalog search. A type is a local
+    # constraint over the complete candidate set, never a wildcard search.
+    requirements.update(dict.fromkeys(sorted(inferred)))
     if exact_fields and object_type is None and exact_table is None:
         # Narrow broad searches before pagination. Always check names and types
         # again against the selected table definition, including mapped objects.
@@ -572,6 +584,7 @@ async def discover(
                 schema,
                 field_bindings=bindings,
                 exact_field_types=sorted(exact_fields),
+                inferred_field_types=sorted(inferred),
                 candidates_checked=len(tables),
                 business_semantics_verified=False,
             )
@@ -889,7 +902,7 @@ def aggregate_request(schema, op, window):
 
 
 def match_fields(schema, requirements, *, exact_kinds=(), calendar_window=False):
-    """Match exact names or fragments against declared types without sampling values."""
+    """None selects by declared type alone. Never sample values to break ties."""
     bindings = {}
     unresolved_type = False
     for kind, fragment in requirements.items():
@@ -899,7 +912,7 @@ def match_fields(schema, requirements, *, exact_kinds=(), calendar_window=False)
             if kind in exact_kinds:
                 if column["name"] != fragment:
                     continue
-            elif fragment not in column["name"].casefold():
+            elif fragment is not None and fragment not in column["name"].casefold():
                 continue
             dtype = column.get("data_type")
             if not isinstance(dtype, str) or not dtype.strip():
@@ -910,7 +923,9 @@ def match_fields(schema, requirements, *, exact_kinds=(), calendar_window=False)
             else:
                 temporal = temporal_kind(dtype)
                 accepted = (
-                    temporal == "calendar" if calendar_window else temporal is not None
+                    temporal == "calendar"
+                    if calendar_window or fragment is None
+                    else temporal is not None
                 )
             if accepted:
                 matches.append(column["name"])
@@ -925,6 +940,12 @@ def match_fields(schema, requirements, *, exact_kinds=(), calendar_window=False)
         return "field_type_unavailable", None
     if len(bindings) != len(requirements):
         return "field_not_unique", None
+    if (
+        "numeric" in requirements
+        and requirements["numeric"] is None
+        and bindings["numeric"] in schema["primary_key"]
+    ):
+        return "numeric_identity_requires_review", None
     return "ok", bindings
 
 
@@ -1030,6 +1051,7 @@ def receipt(
         "table_not_found": "Check source visibility and spelling, then review restrictive table and column filters.",
         "table_not_unique": "Use --exact-table with a reviewed qualified reference or narrow the field requirements.",
         "exact_table_unsupported": "Check the published search contract for boolean exact_table support.",
+        "numeric_identity_requires_review": "The only numeric column is part of the primary key. Confirm the measure and supply its exact name.",
         "field_not_unique": "Review the declared columns and specify --exact-numeric-field or --exact-time-field.",
         "field_type_unavailable": "Obtain the declared field type before choosing a table.",
         "no_unique_object_type": "Select an exact object type from the current directory.",
@@ -1082,6 +1104,12 @@ def receipt(
                 field_bindings_sha256=fingerprint(schema["field_bindings"]),
                 business_semantics_verified=False,
             )
+            if schema.get("inferred_field_types"):
+                names = [column["name"] for column in schema["columns"]]
+                report["inferred_field_positions"] = {
+                    kind: names.index(schema["field_bindings"][kind])
+                    for kind in schema["inferred_field_types"]
+                }
         if "metadata_matches" in schema:
             report.update(
                 match_sources=[hit["matched_on"] for hit in schema["metadata_matches"]],
@@ -1167,6 +1195,15 @@ def main(*, allow_synthetic=True):
             help=f"Require a unique {kind} column matching this name fragment. Used alone, searches metadata first (max 64 characters).",
         )
         group.add_argument(
+            f"--unique-{kind}-field",
+            action="store_true",
+            help=(
+                "Require exactly one numeric column, which must not be a primary key component"
+                if kind == "numeric"
+                else "Require a single DATE, DATETIME or TIMESTAMP column"
+            ),
+        )
+        group.add_argument(
             f"--exact-{kind}-field",
             help=f"Require this exact case-sensitive {kind} column name",
         )
@@ -1240,6 +1277,8 @@ def main(*, allow_synthetic=True):
                     time_field=args.time_field,
                     exact_numeric_field=args.exact_numeric_field,
                     exact_time_field=args.exact_time_field,
+                    unique_numeric_field=args.unique_numeric_field,
+                    unique_time_field=args.unique_time_field,
                     preflight=args.preflight,
                     window=args.window,
                     verify_synthetic=args.verify_synthetic,

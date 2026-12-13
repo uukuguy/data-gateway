@@ -304,6 +304,18 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 当任务明确要求数值字段或时间字段时，可在上述搜索条件上追加 `--numeric-field "$VALUE_FRAGMENT"` 或 `--time-field "$TIME_FRAGMENT"`，也可同时使用。两者按字段名片段匹配，忽略大小写。这个模式最多比较 5 张候选表的结构，全部候选须在同一页返回。每种要求须在同一张表内唯一匹配，数值类型与求和、平均预检共用识别规则，时间类型限 DATE、TIME、DATETIME、TIMESTAMP，后三者可带 0 至 9 位精度声明。不会把文本列自动转换为时间或数值。
 
+只有业务主题、没有表名和列名时，可以用 `--term` 缩小范围，再按声明类型寻找唯一候选。下例只读授权元数据。
+
+```sh
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --term "$SUBJECT" --unique-numeric-field --unique-time-field > "$SCHEMA_RECEIPT"
+```
+
+- `--unique-numeric-field` 要求表中恰有一个数值列。若该列参与主键，返回 `numeric_identity_requires_review`，防止把身份编号当作度量。主键列和其他数值列并存时也不会自动排除主键来消除歧义。
+- `--unique-time-field` 要求恰有一个 DATE、DATETIME 或 TIMESTAMP 列。单独的 TIME 无法定位日期，不参与此模式。
+- 每种类型可独立选择按类型、片段或精确名称查找。至少提供一个表、对象、关键词或列名线索。按类型查找只用于元数据核对和预检，不能触发合成执行。
+
+`inferred_field_positions` 按类型列出推选字段在本次结构 `columns` 中从零开始的位置。按相同来源与结构指纹复核对应列的业务含义和单位，不能跨版本沿用位置。主题词可能只命中表名，唯一数值列也可能只是编码。确认候选后，可用原参数加 `--schema-receipt "$SCHEMA_RECEIPT" --preflight avg --window "$START" "$END"` 复核结构并生成预检。此过程不读取业务记录。
+
 有已核准的列名时，使用 `--exact-numeric-field` 和 `--exact-time-field`。两者逐字匹配，保留大小写并复核声明类型。每种类型可独立选择精确名称或片段，不能同时指定两种方式。未指定完整表名或目录对象时，精确字段会与 `--column` 去重后一起送入授权目录，在分页前筛选，最多 8 个不同列名。已指定完整表名或对象时，工具直接核对该表的结构。
 
 只知道列名片段时，可以直接从字段开始。下例不需要提供表名或完整列名。

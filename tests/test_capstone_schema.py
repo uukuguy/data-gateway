@@ -270,6 +270,19 @@ def test_schema_refresh_over_capstone_http():
                 CREATE TABLE candidate_c(measure REAL, stamp DATETIME);
             """)
         requirements = dict(numeric_field="meas", time_field="STAMP")
+        by_type = dict(unique_numeric_field=True, unique_time_field=True)
+        with pytest.raises(ValueError, match="table search"):
+            await probe(**by_type)
+        typed = await probe(keywords=["candidate"], **by_type)
+        assert typed["inferred_field_positions"] == {"numeric": 0, "time": 1}
+        assert typed["candidates_checked"] == 3
+        assert typed["table_sha256"] == fingerprint("main.candidate_c")
+        mixed = await probe(numeric_field="meas", unique_time_field=True)
+        assert mixed["inferred_field_positions"] == {"time": 1}
+        assert mixed["field_bindings_sha256"] == typed["field_bindings_sha256"]
+        assert (await probe("candidate", unique_numeric_field=True))[
+            "stop_reason"
+        ] == "field_not_unique"
         chosen = await probe("candidate", **requirements)
         assert chosen["table_sha256"] == fingerprint("main.candidate_c")
         assert chosen["candidates_checked"] == 3
@@ -695,6 +708,16 @@ def test_field_conflicts_only_block_viable_tables(reverse, dtype, stamp, expecte
             "preflight": "avg",
         },
         {"preflight": "sum"},
+        {"numeric_field": "amount", "unique_numeric_field": True},
+        {"unique_time_field": True, "exact_time_field": "when"},
+        {"unique_numeric_field": True, "unique_time_field": True, "preflight": "avg"},
+        {
+            "unique_numeric_field": True,
+            "unique_time_field": True,
+            "preflight": "avg",
+            "window": ["2024-01-01", "2024-02-01"],
+            "verify_synthetic": True,
+        },
         {"numeric_field": "amount", "exact_numeric_field": "amount"},
         {"time_field": "stamp", "exact_time_field": "stamp"},
         {"exact_numeric_field": "value", "exact_time_field": "value"},
@@ -1551,3 +1574,26 @@ def test_unavailable_object_preserves_safe_recovery_guidance(reason):
     report = receipt(status, mapping)
     assert report["next_action"] and "private" not in json.dumps(report)
     assert "table_sha256" not in report
+
+
+@pytest.mark.parametrize(
+    "types,keys,reason",
+    [
+        (["DECIMAL(18,2)", "DATE", "TIME"], [], "ok"),
+        (["NUMBER", "TIMESTAMP(6)"], ["x0"], "numeric_identity_requires_review"),
+        (["INT", "REAL", "DATETIME"], ["x0"], "field_not_unique"),
+        (["INT", "DATE", "TIMESTAMP"], [], "field_not_unique"),
+        (["INT", "TIME"], [], "no_matching_fields"),
+        (["INT", "DATE", None], [], "field_type_unavailable"),
+    ],
+)
+def test_selection_by_declared_type(types, keys, reason):
+    from scripts.check_capstone_schema import match_fields
+
+    schema = dict(
+        columns=[dict(name=f"x{i}", data_type=t) for i, t in enumerate(types)],
+        primary_key=keys,
+    )
+    status, fields = match_fields(schema, dict(numeric=None, time=None))
+    assert status == reason
+    assert fields == ({"numeric": "x0", "time": "x1"} if reason == "ok" else None)

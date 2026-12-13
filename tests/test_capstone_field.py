@@ -208,6 +208,37 @@ def test_field_cli_over_isolated_http(tmp_path):
         assert result["stop_reason"] is None and result["query_executed"] is False
         assert result["evidence_binding"]["source_revision_bound"]
         assert "test_window" not in json.dumps(result)
+        # A subject hint alone can locate typed fields. Recheck the same
+        # selection against a reviewed receipt without reading a record.
+        typed_args = (
+            *paired,
+            "--term",
+            "window",
+            "--unique-numeric-field",
+            "--unique-time-field",
+        )
+        typed = await cli("schema", *typed_args)
+        assert typed["inferred_field_positions"] == {"numeric": 0, "time": 1}
+        assert typed["business_semantics_verified"] is False
+        assert "amount" not in json.dumps(typed) and "stamp" not in json.dumps(typed)
+        typed_path = tmp_path / "typed.json"
+        typed_path.write_text(json.dumps(typed))
+        planned = await cli(
+            "schema",
+            *typed_args,
+            "--schema-receipt",
+            typed_path,
+            "--preflight",
+            "avg",
+            "--window",
+            "2024-01-01",
+            "2024-02-01",
+        )
+        assert planned["query_executed"] is False and not reads
+        assert planned["evidence_binding"]["schema_receipt_sha256"] == fingerprint(
+            typed
+        )
+        assert planned["field_bindings_sha256"] == typed["field_bindings_sha256"]
         # The authorized catalog has more than five tables. No table hint,
         # exact field name or explicit metadata keyword is supplied.
         search_fields = (*paired, "--numeric-field", "MOU", "--time-field", "tam")
