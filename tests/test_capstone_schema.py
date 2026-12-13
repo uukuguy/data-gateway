@@ -17,6 +17,8 @@ from test_capstone_pair import fixture
         ("dameng", None, 3),
         ("sqlite", None, 3),
         ("ambiguous", "table_not_unique", 2),
+        ("exact_unsupported", "exact_table_unsupported", 0),
+        ("exact_wrong", "table_mismatch", 2),
         ("empty", "table_not_found", 2),
         ("unreadable", "table_unreadable", 2),
         ("wrong", "table_mismatch", 3),
@@ -68,6 +70,11 @@ def test_metadata_only(case, reason, calls):
         del contracts[keys[1]]["inputSchema"]["properties"]["refresh"]
     revision = "sqlite-v1:" + "a" * 64
     ref = "private.Demo"
+    exact = "private.demo" if case.startswith("exact_") else None
+    if case == "exact_wrong":
+        contracts[keys[1]]["inputSchema"]["properties"]["exact_table"] = {
+            "type": "boolean"
+        }
 
     async def call(key, args, current):
         assert current is catalog
@@ -90,6 +97,8 @@ def test_metadata_only(case, reason, calls):
             )
         elif key == keys[1]:
             search = dict(guards, query="demo", refresh=True, limit=2)
+            if exact:
+                search.update(query=exact, exact_table=True)
             if columns:
                 search["required_columns"] = columns
             assert args == search
@@ -140,7 +149,8 @@ def test_metadata_only(case, reason, calls):
                 fingerprint(source),
                 fingerprint(service),
                 driver,
-                "demo",
+                "" if exact else "demo",
+                exact_table=exact,
                 required_columns=columns,
             )
         )
@@ -1050,7 +1060,26 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
         (["info", "search", "describe", "plan"], "source", "query-service", guards),
     ]
     monkeypatch.setattr(checker, "resolve_pair", AsyncMock(return_value=("ok", pair)))
-    monkeypatch.setattr(checker, "validate_route", AsyncMock(return_value=("ok", True)))
+    # Older search contracts do not support exact_table. Keep the unique result check.
+    guard_fields = [
+        "expected_data_environment",
+        "expected_service_sha256",
+        "expected_source_sha256",
+    ]
+    contracts = {
+        key: dict(
+            annotations=dict(
+                readOnlyHint=True, destructiveHint=False, openWorldHint=False
+            ),
+            inputSchema=dict(type="object", properties=dict.fromkeys(fields, {})),
+        )
+        for key, fields in {
+            "info": [],
+            "search": [*guard_fields, "query", "limit", "refresh"],
+            "describe": [*guard_fields, "table"],
+            "plan": [*guard_fields, "request"],
+        }.items()
+    }
     table = "private.demo"
     columns = [dict(name="id"), dict(name="value", data_type="NUMBER")]
     events = []
@@ -1079,6 +1108,7 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
             )
         elif key == "search":
             assert args["query"] == table and args["refresh"]
+            assert "exact_table" not in args
             data = dict(
                 total=1, next_offset=None, tables=[dict(table_ref=table, readable=True)]
             )
@@ -1112,7 +1142,11 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
         )
         return dict(structuredContent=dict(status="ok", provenance=origin, data=data))
 
-    client = SimpleNamespace(prepare=AsyncMock(return_value=catalog), call=call)
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value=catalog),
+        call=call,
+        exact_contracts=AsyncMock(return_value=contracts),
+    )
     status, schema = asyncio.run(
         discover(
             client,

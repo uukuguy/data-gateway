@@ -96,9 +96,16 @@ class DatabaseBackend:
         if type(limit) is not int or not 1 <= limit <= self.max_rows or type(offset) is not int or offset < 0:
             raise ValueError(f'limit must be 1..{self.max_rows}; offset must be nonnegative')
 
-    def list_tables(self, schema=None, query='', limit=50, offset=0, refresh=False, required_columns=None, metadata_terms=None):
+    def list_tables(self, schema=None, query='', limit=50, offset=0, refresh=False, required_columns=None, metadata_terms=None, *, exact_table=False):
         self._page_limits(limit, offset)
-        selected = [t for t in self._catalog(refresh) if (schema is None or t.schema.casefold() == schema.casefold()) and query.casefold() in t.key.casefold()]
+        if type(exact_table) is not bool or (exact_table and (
+                not isinstance(query, str) or not all(query.partition('.')[::2]) or '\x00' in query)):
+            raise ValueError('exact_table requires a qualified table_ref in query')
+        selected = [
+            t for t in self._catalog(refresh)
+            if (schema is None or t.schema.casefold() == schema.casefold())
+            and (query == t.key if exact_table else query.casefold() in t.key.casefold())
+        ]
         if required_columns is not None:
             from .column_search import filter_columns
             selected = filter_columns(self.driver, selected, required_columns)

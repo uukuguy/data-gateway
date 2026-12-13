@@ -89,6 +89,7 @@ def test_field_cli_over_isolated_http(tmp_path):
                 CREATE TABLE fk_source (x TEXT,y TEXT,FOREIGN KEY(x,y) REFERENCES ref_key(b,a));
                 CREATE TABLE fk_dual (x TEXT,y TEXT,FOREIGN KEY(x,y) REFERENCES ref_key(a,b),
                     FOREIGN KEY(x,y) REFERENCES ref_key(b,a));
+                CREATE TABLE SG_CON_PWRGRID_B_ARCHIVE(ID TEXT);
                 CREATE TABLE SG_DEV_ACLINE_B(ID TEXT, NAME TEXT, START_ST_ID TEXT);
                 CREATE TABLE SG_CON_PLANT_B(ID TEXT, NAME TEXT);
                 CREATE TABLE SG_CON_SUBSTATION_B(ID TEXT, NAME TEXT REFERENCES SG_CON_PWRGRID_B(ID), PG_ID TEXT);
@@ -99,6 +100,16 @@ def test_field_cli_over_isolated_http(tmp_path):
         baseline.write_text(json.dumps(await cli("sources", *conn)))
         common = (*conn, "--baseline", baseline, "--expect-driver", "sqlite")
         assert (await cli("pair", *common, "--require-source-revision"))["pair_found"]
+        grid_ref = "main.SG_CON_PWRGRID_B"
+        paired = (*common, "--from-pair")
+        ambiguous = await cli("schema", *paired, "--query", grid_ref, code=2)
+        assert ambiguous["stop_reason"] == "table_not_unique"
+        exact = await cli("schema", *paired, "--exact-table", grid_ref)
+        assert exact["stop_reason"] is None and grid_ref not in json.dumps(exact)
+        wrong_case = await cli(
+            "schema", *paired, "--exact-table", grid_ref.lower(), code=2
+        )
+        assert wrong_case["stop_reason"] == "table_not_found"
         fk = (*common, "--from-pair", "--foreign-key-target", "main.ref_key", "--query")
         checked = await cli("schema", *fk, "fk_source")
         assert checked["scope"] == "authorized_foreign_key_preflight_only"
@@ -297,6 +308,7 @@ def test_field_cli_over_isolated_http(tmp_path):
             shared_check=check,
             with_catalog=True,
             extra_query_tables=(
+                "main.SG_CON_PWRGRID_B_ARCHIVE",
                 "main.test_window",
                 "main.ref_key",
                 "main.fk_source",

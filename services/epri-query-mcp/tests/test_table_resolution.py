@@ -55,6 +55,21 @@ class TableResolutionTests(unittest.TestCase):
             self.assertEqual([t["table_ref"] for t in page["tables"]], scope["example"])
         self.describe.assert_not_called()
 
+    def test_exact_catalog_reference_is_authorized_and_filtered_before_paging(self):
+        self.tables.extend([Table("A", "t", ""), Table("A", "T_ARCHIVE", "")])
+        search = self.service.search_data_catalog
+        self.assertEqual(search(query="A.T")["data"]["total"], 3)
+        for ref in ("A.t", "A.T"):
+            data = search(query=ref, exact_table=True, limit=1)["data"]
+            self.assertEqual(data["total"], 1)
+            self.assertIsNone(data["next_offset"])
+            self.assertEqual(data["tables"][0]["table_ref"], ref)
+        for ref in ("PRIVATE.T", "a.t", "A.MISSING"):
+            self.assertEqual(search(query=ref, exact_table=True)["data"]["total"], 0)
+        for ref in ("", "T", ".T", "A."):
+            self.assertEqual(search(query=ref, exact_table=True)["status"], "error")
+        self.describe.assert_not_called()
+
     def test_exact_qualified_spelling_resolves_case_collision(self):
         self.tables.append(Table("A", "t", ""))
         for name in ["A.T", "A.t"]:

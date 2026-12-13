@@ -73,6 +73,10 @@ QUERY_FIELDS = ({"limit"}, {"table"}, {"request"}, {"request", "expected_query_r
 
 async def validate_route(client, catalog, route, arguments):
     contracts = await client.exact_contracts(route, catalog)
+    return validate_contracts(contracts, route, arguments)
+
+
+def validate_contracts(contracts, route, arguments):
     for key, fields in zip(route, (None, *arguments), strict=True):
         tool = contracts[key]
         effects = tool["annotations"]

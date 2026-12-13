@@ -9,7 +9,11 @@ from pathlib import Path
 from grid_database.database.declared_types import numeric_type, temporal_kind
 from scripts.capstone_field_errors import failure_receipt, read_receipt
 from scripts.capstone_metadata import EvidenceRevision, local_time_key, object_mapping
-from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
+from scripts.capstone_role_routes import (
+    QUERY_ROLES,
+    path_from_catalog,
+    validate_contracts,
+)
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 from scripts.check_capstone_pair import (
     add_pair_selection,
@@ -105,8 +109,21 @@ async def discover(
     foreign_key_target=None,
     require_relation_fk=False,
     pair_services=None,
+    exact_table=None,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
+    if exact_table is not None:
+        if (
+            query
+            or object_type is not None
+            or not isinstance(exact_table, str)
+            or not all(exact_table.partition(".")[::2])
+            or "\x00" in exact_table
+        ):
+            raise ValueError(
+                "Supply one exact qualified table reference instead of a search or object type"
+            )
+        query = exact_table
     if pair_services is not None and not from_pair:
         raise ValueError("Service pair selection requires paired discovery")
     join_check = foreign_key_target is not None or require_relation_fk
@@ -315,7 +332,15 @@ async def discover(
         fields.add("include_foreign_keys")
     if verify_synthetic:
         arguments.append({"request", "expected_source_revision", "expected_query_ref"})
-    status, checked = await validate_route(client, catalog, route, arguments)
+    contracts = await client.exact_contracts(route, catalog)
+    if object_type is not None or exact_table is not None:
+        properties = contracts[route[1]]["inputSchema"].get("properties", {})
+        if properties.get("exact_table", {}).get("type") == "boolean":
+            search_args["exact_table"] = True
+            arguments[0].add("exact_table")
+        elif exact_table is not None:
+            return "exact_table_unsupported", None
+    status, checked = validate_contracts(contracts, route, arguments)
     if not checked:
         return status, None
     description, search, describe = route[:3]
@@ -434,6 +459,10 @@ async def discover(
         len(tables) != 1 or tables[0].get("table_ref") != query
     ):
         return "object_table_mismatch", None
+    if exact_table is not None and (
+        len(tables) != 1 or tables[0].get("table_ref") != exact_table
+    ):
+        return "table_mismatch", None
     candidates = []
     seen = set()
     for table in tables:
@@ -892,7 +921,8 @@ def receipt(
         "preflight_evidence_mismatch": "Verify the preflight contract and request binding before proceeding.",
         "source_revision_invalid": "Discard this evidence set and rediscover the source.",
         "candidate_set_incomplete": "Narrow the search by table, column or metadata terms before comparing schemas.",
-        "table_not_unique": "Specify a narrower table reference or an additional field requirement.",
+        "table_not_unique": "Use --exact-table with a reviewed qualified reference or narrow the field requirements.",
+        "exact_table_unsupported": "Check the published search contract for boolean exact_table support.",
         "field_not_unique": "Use a more specific numeric or time column name fragment.",
         "field_type_unavailable": "Obtain the declared field type before choosing a table.",
         "no_unique_object_type": "Select an exact object type from the current directory.",
@@ -975,7 +1005,12 @@ def main(*, allow_synthetic=True):
         action="store_true",
         help="Use the unique reviewed directory/query pair for metadata or preflight only",
     )
-    parser.add_argument("--query", default="")
+    table_input = parser.add_mutually_exclusive_group()
+    table_input.add_argument("--query", default="")
+    table_input.add_argument(
+        "--exact-table",
+        help="Match one reviewed, case-sensitive schema.table reference",
+    )
     parser.add_argument(
         "--foreign-key-target",
         help="Preflight one declared outgoing join to this exact schema.table without reading records",
@@ -1064,6 +1099,7 @@ def main(*, allow_synthetic=True):
                     args.service_sha256,
                     args.expect_driver,
                     args.query,
+                    exact_table=args.exact_table,
                     required_columns=args.column,
                     metadata_terms=args.term,
                     numeric_field=args.numeric_field,
