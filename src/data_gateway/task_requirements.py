@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from .contracts import StrictModel
 
 
@@ -18,8 +18,15 @@ class AnalysisRequirements(StrictModel):
 
 class DataRequirements(StrictModel):
     allow_synthetic: bool = False
+    expected_data_environment: Literal['live_production', 'historical_copy', 'historical', 'synthetic', 'recorded_sample'] | None = None
     cache_mode: Literal['use', 'refresh', 'bypass'] = 'use'
     missing_data: str = '保留可用结果，明确缺口；不补造数据或把失败解释为零'
+
+    @model_validator(mode='after')
+    def check_environment(self):
+        if self.expected_data_environment in ('synthetic', 'recorded_sample') and not self.allow_synthetic:
+            raise ValueError('Sample environments require data.allow_synthetic=true')
+        return self
 
 
 class DeliveryRequirements(StrictModel):
