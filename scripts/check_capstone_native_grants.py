@@ -602,6 +602,7 @@ async def run(
                     "epri-catalog",
                     "directory_objects",
                 )
+            if with_catalog or evidence_check:
                 async with httpx.AsyncClient(
                     base_url=url(root, "reader.json").removesuffix("/mcp"),
                     headers={"Authorization": "Bearer " + manager},

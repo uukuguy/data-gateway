@@ -16,6 +16,8 @@ class Join(JoinPair):
     table: str
     alias: str = Field(pattern='^[a-z][a-z0-9_]{0,15}$')
     kind: Literal['inner','left']
+    foreign_key_direction: Literal["left_to_right","right_to_left"] | None = Field(default=None,
+        description="Require an outgoing FK declared on the indicated source side. Use every pair in describe_data_table foreign_keys order. Omit for an unverified explicit join.")
     additional_pairs: list[JoinPair] = Field(default_factory=list, max_length=39,
         description='Extra equality pairs combined with AND in this same ON clause. Use distinct fields from the original left and right aliases. Verify mappings from metadata, never infer them from names.')
 class Aggregate(StrictModel):

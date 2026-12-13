@@ -4,6 +4,7 @@ from pydantic import Field
 
 from .common import BaseService, ExpectedEnvironment, ExpectedRevision, ExpectedService, ExpectedSource, Result, operation
 from .database.exploration import Exploration
+from .database.foreign_keys import outgoing
 from .errors import SourceError
 from .query_types import QueryRequest, query_dict
 
@@ -31,11 +32,21 @@ class QueryService(BaseService):
         return self.backend.list_tables(query=query,limit=limit,offset=offset,refresh=refresh,required_columns=required_columns,metadata_terms=metadata_terms)
 
     @operation
-    def describe_data_table(self, table: str, *, expected_data_environment: ExpectedEnvironment=None,
+    def describe_data_table(self, table: str, *, include_foreign_keys: bool=False, expected_data_environment: ExpectedEnvironment=None,
             expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
             expected_source_revision: ExpectedRevision=None) -> Result:
-        """Describe an authorized table's columns, primary key and connected indexes before composing a query."""
-        return self.backend.describe_table(table)
+        """Describe columns, primary key and indexes. include_foreign_keys requests visible outgoing references to authorized primary keys. Use all ordered pairs and foreign_key_direction on joins. Empty or unavailable metadata never proves no relationship."""
+        if not include_foreign_keys:
+            return self.backend.describe_table(table)
+        if self.backend.driver.name == "dameng":
+            self.backend.refresh_query_tables([table])
+        source = self.backend.require_physical_table(table)
+        data = self.backend.describe_table(source.key, refresh=True)
+        data.pop("source_schema", None)
+        keys = outgoing(self.backend, source, {c["name"] for c in data["columns"]})
+        return dict(data, foreign_keys=keys or [], foreign_key_scope=(
+            "visible_outgoing_primary_keys" if keys is not None else "unavailable"
+        ), referential_integrity_verified=False)
 
     @operation
     def prepare_data_query(self, request: QueryRequest, *, expected_data_environment: ExpectedEnvironment=None,

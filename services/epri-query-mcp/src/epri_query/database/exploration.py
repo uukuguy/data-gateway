@@ -7,6 +7,7 @@ from .declared_types import decimal_text_columns, numeric_type, temporal_kind, v
 from .aggregate_review import aggregate_review, observe_aggregates
 from .join_review import key_counts_sql, composite_keys, join_review, observe_keys
 from .drivers import quote, range_key
+from .foreign_keys import require_declared_join
 from ..errors import SourceError
 from ..errors import ArgumentRejection
 
@@ -128,7 +129,7 @@ class Exploration:
         paired = request.get('join_coverage_check') is not None
         base_conditions, base_parameters = [], []
         for join_index, join in enumerate(joins):
-            if set(join) - {'additional_pairs'} != {'table', 'alias', 'left', 'right', 'kind'} or join['kind'] not in {'inner', 'left'}:
+            if set(join) - {'additional_pairs', 'foreign_key_direction'} != {'table', 'alias', 'left', 'right', 'kind'} or join['kind'] not in {'inner', 'left'}:
                 raise ValueError('Join requires table, alias, left, right, kind=inner|left')
             extra = join.get('additional_pairs', [])
             if not isinstance(extra, list) or len(extra) > 39:
@@ -155,6 +156,7 @@ class Exploration:
                     left, left_type = field(pair['left'], pair_path + '/left')
                 right, _ = field(pair['right'], pair_path + '/right')
                 predicates.append(self.backend.driver.ordering(left, left_type) + '=' + right)
+            require_declared_join(self.backend, join, aliases, types, path)
             source += ' ' + join['kind'].upper() + ' JOIN ' + target + ' ON ' + ' AND '.join(predicates)
         parameters, conditions = [], []
         precision_time_filter = False

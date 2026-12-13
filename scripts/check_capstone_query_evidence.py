@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from scripts.capstone_sqlite_evidence import EvidenceRevision
 from scripts.capstone_join_check import compare_join_counts, join_probes, validate_join_plans
 
-from scripts.check_capstone_native_grants import EXECUTE, PREPARE, run
+from scripts.check_capstone_native_grants import EXECUTE, PREPARE, PROVIDER, run
 
 
 async def verify(client, path):
@@ -223,7 +223,7 @@ async def verify(client, path):
         # Distinct tuples ('a','bc') and ('ab','c') must never collapse to 'abc'.
         writer.executescript("""
             ALTER TABLE stations RENAME TO previous_schema;
-            CREATE TABLE stations(A TEXT, B TEXT, PRIMARY KEY(A,B));
+            CREATE TABLE stations(A TEXT, B TEXT, PRIMARY KEY(A,B), FOREIGN KEY(A,B) REFERENCES stations(A,B));
             INSERT INTO stations VALUES ('a','bc'),('ab','c'),('a','next'),('z',NULL);
         """)
         revision = EvidenceRevision()
@@ -256,13 +256,26 @@ async def verify(client, path):
         # The second equality belongs in ON, preserving the left row with a null component.
         edge = review["edges"][0]
         assert edge["key_coverage"]["right"]["missing_fields"] == ["peer.B"]
-        full = dict(request, joins=[dict(request["joins"][0], additional_pairs=[
-            dict(left="t.B", right="peer.B")
-        ])])
+        description = await client.call(
+            keys[PROVIDER + "__describe_data_table"],
+            dict(table=request["table"], include_foreign_keys=True, **revision.guard()),
+            catalog,
+        )
+        data = description["structuredContent"]["data"]
+        revision.observe(data)
+        relation, = data["foreign_keys"]
+        assert relation["target_table"] == request["joins"][0]["table"]
+        pairs = [
+            dict(left="t." + pair["source_column"], right="peer." + pair["target_column"])
+            for pair in relation["pairs"]
+        ]
+        full = dict(request, joins=[dict(request["joins"][0], **pairs[0],
+                    additional_pairs=pairs[1:], foreign_key_direction="left_to_right")])
         full_plan = await call(PREPARE, full, review=True)
         assert full_plan["query_ref"] != plan["query_ref"]
         full_review = full_plan["join_review"]
         assert full_review["edges"][0]["key_coverage"]["right"]["match"] == "full"
+        assert full_review["edges"][0]["confirmed_foreign_key_direction"] == "left_to_right"
         assert not full_review["cardinality_verified"]
         _, full_result, full_proof = await check_join(full, full_plan)
         assert full_result["rows"] == [dict(joined_rows=4, t_nonnull=3, t_distinct=3)]

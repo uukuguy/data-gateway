@@ -107,6 +107,7 @@ def join_review(request, tables, types, fingerprint):
         edges.append(
             {
                 "kind": join["kind"],
+                "confirmed_foreign_key_direction": join.get("foreign_key_direction"),
                 "left": pairs[0]["left"],
                 "right": pairs[0]["right"],
                 "additional_pairs": pairs[1:],

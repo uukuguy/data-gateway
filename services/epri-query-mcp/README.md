@@ -116,6 +116,14 @@ Makefile 默认只显示帮助，不启动服务、不连接内网。`run` 必�
 
 带 `joins` 的预检返回 `data.join_review`。其中 `edges` 逐项列出字段类型、主键匹配范围及右表过滤条件在原请求中的下标。主键匹配 `full` 只表示字段覆盖声明的完整主键，`partial` 表示只覆盖复合主键的一部分。没有主键证据时为 `unknown`，有主键但该字段不属于主键时为 `none`。内关联和关联后的过滤可能减少行数。`duplicate_sensitive_outputs` 提示重复行可能影响哪些计数、合计和平均值。
 
+#### 从授权元数据核对外键
+
+在 `describe_data_table` 中显式传入 `include_foreign_keys=true`，仅按当前表向外查找指向已授权、可读表完整主键的声明。该操作不查询业务记录。每项 `foreign_keys` 给出 `target_table` 和按外键声明顺序排列的 `pairs`，每对含 `source_column` 与 `target_column`。按原顺序使用全部配对，不能分别按列名或目标主键顺序排序。
+
+- 若原表声明外键指向待关联表，在该条 `joins` 中指定 `foreign_key_direction="left_to_right"`。若新表声明外键指向已有表，则用 `right_to_left` 并交换每对字段的左右方向。首对填入 `left` 和 `right`，其余依次放入 `additional_pairs`。不指定方向时仍允许自行核实的显式关联。
+- 指定方向后，预检及执行时必须能重新确认完整配对。达梦读取后也会复查，声明消失时丢弃数据。预检的 `edges[].confirmed_foreign_key_direction` 只表示已核对声明。仍需核查数据完整性、重复和漏行。
+- 当前查直接连接的 SQLite 表及达梦启用的外键和主键，要求标识符拼写与目录一致。仅支持唯一约束的目标不在范围内。每次最多检查 1000 行约束元数据、40 个可见目标表，每项最多 40 对字段。视图、未连接表及映射快照返回 `foreign_key_scope=unavailable`。空列表不能证明两表之间没有业务关系。
+
 #### 多字段等值关联
 
 若当前工具契约中的 `joins` 支持 `additional_pairs`，可在同一个关联中提交多对字段。原有 `left` 和 `right` 是第一对，最多再加 39 对。各对在同一条 `ON` 内用 `AND` 连接。所有左字段属于第一对的左别名，所有右字段属于新表别名，每一侧字段不可重复。下例字段名仅说明请求格式。
