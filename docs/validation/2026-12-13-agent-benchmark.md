@@ -111,6 +111,8 @@ receipt_dir=$(mktemp -d)
 
 可选的 `require_read_constraints` 模式在[目录服务](../../services/epri-catalog-mcp/tests/test_read_constraints.py)和[查询服务](../../services/epri-query-mcp/tests/test_read_constraints.py)逐项检查 14 个业务入口。分别删除或置空三个约束中的一项，84 种组合均在申请数据源访问锁之前拒绝。[隔离 HTTP 联调](../../tests/test_capstone_field.py)启用两端策略，当前授权契约中三项约束均为必填。用空参数调用目录发现和表搜索，Capstone 在发送调用前报告 `gateway_arguments_invalid`。另用不执行客户端参数校验的协议请求验证，网关拒绝两次调用，原生处理函数调用次数为零。同一授权下，现场工具先核对服务说明，携带三项约束完成目录和查询预检。策略改变或消失时，旧来源基准停止使用。未改变常驻联调的默认策略。
 
+[策略切换反例](../../tests/test_capstone_multi_service.py)在隔离 HTTP 服务内改变生效策略，保留原发布契约，分别模拟开启与关闭强制约束。旧基准复核返回 `read_constraint_policy_changed`。重新发现来源后，配对、单服务结构核查和按基准计数均在工具调用前返回 `read_constraint_contract_mismatch`。[逐步检查](../../tests/test_capstone_navigation.py)分别让表搜索、结构读取、预检、执行只要求一项约束，两个模式下的八种不一致均被拒绝。
+
 ### 不依赖固定名称的查询路径验证
 
 执行 `make check-capstone-navigation`。临时网关连接两个独立查询 MCP。两套合成数据库使用同一张表的结构，记录数不同。每轮随机生成提供方标识、十个工具的公开名称、表名和主键列名。Capstone HTTP 客户端按操作角色和版本筛选同一提供方已发布的配套工具，依次检查来源、表目录、表结构、预检和执行，按动态发现的主键统计不同键的个数。

@@ -13,6 +13,7 @@ from scripts.capstone_role_routes import (
     QUERY_ROLES,
     path_from_catalog,
     validate_contracts,
+    reviewed_guard_policy,
 )
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 from scripts.check_capstone_pair import (
@@ -368,7 +369,14 @@ async def discover(
             arguments[0].add("exact_table")
         elif exact_table is not None:
             return "exact_table_unsupported", None
-    status, checked = validate_contracts(contracts, route, arguments)
+    status, checked = validate_contracts(
+        contracts,
+        route,
+        arguments,
+        guard_policy=reviewed_guard_policy(catalog, route, baseline)
+        if not from_pair
+        else None,
+    )
     if not checked:
         return status, None
     description, search, describe = route[:3]
@@ -958,6 +966,8 @@ def receipt(
     if join_check:
         report["scope"] = "authorized_foreign_key_preflight_only"
     guidance = {
+        "read_constraint_contract_mismatch": "Review the service policy and refresh published tool contracts before rediscovery.",
+        "read_constraint_policy_changed": "Review the new read policy and obtain a fresh source baseline.",
         "source_selection_required": "Review pair --list-objects candidates by source, then specify --source-sha256.",
         "ambiguous_service_identity": "Check for duplicate service instance identifiers on this source and refresh the baseline.",
         "relation_key_unavailable": "Review the published target field. Do not infer it from identity field order.",

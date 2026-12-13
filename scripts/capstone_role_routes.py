@@ -1,6 +1,18 @@
 """Plan a task from published role sequences and verify exact input contracts."""
 
-from scripts.check_capstone_sources import description_keys
+from scripts.check_capstone_sources import description_keys, reviewed_description
+
+READ_GUARDS = frozenset(
+    {"expected_data_environment", "expected_source_sha256", "expected_service_sha256"}
+)
+
+
+def reviewed_guard_policy(catalog, route, baseline):
+    if baseline is None:
+        return None
+    provider = catalog["tools"][route[0]]["progressive"]["provider_id"]
+    return reviewed_description(baseline, provider).get("require_read_constraints")
+
 
 QUERY_ROLES = (
     "table-search/1",
@@ -57,7 +69,7 @@ def path_from_catalog(catalog, provider_id=None, roles=QUERY_ROLES, *, eligible=
     return paths[0] if paths else None
 
 
-async def query_route(client, catalog, provider_id=None):
+async def query_route(client, catalog, provider_id=None, *, baseline=None):
     route = path_from_catalog(catalog, provider_id)
     if not route:
         return "no_unique_authorized_path", None
@@ -65,18 +77,23 @@ async def query_route(client, catalog, provider_id=None):
         QUERY_FIELDS[0],
         *(fields | {"expected_source_revision"} for fields in QUERY_FIELDS[1:]),
     )
-    return await validate_route(client, catalog, route, guarded)
+    return await validate_route(client, catalog, route, guarded, baseline=baseline)
 
 
 QUERY_FIELDS = ({"limit"}, {"table"}, {"request"}, {"request", "expected_query_ref"})
 
 
-async def validate_route(client, catalog, route, arguments):
+async def validate_route(client, catalog, route, arguments, *, baseline=None):
     contracts = await client.exact_contracts(route, catalog)
-    return validate_contracts(contracts, route, arguments)
+    return validate_contracts(
+        contracts,
+        route,
+        arguments,
+        guard_policy=reviewed_guard_policy(catalog, route, baseline),
+    )
 
 
-def validate_contracts(contracts, route, arguments):
+def validate_contracts(contracts, route, arguments, *, guard_policy=None):
     for key, fields in zip(route, (None, *arguments), strict=True):
         tool = contracts[key]
         effects = tool["annotations"]
@@ -89,13 +106,12 @@ def validate_contracts(contracts, route, arguments):
         schema = tool["inputSchema"]
         supplied = set(fields or ())
         if fields is not None:
-            supplied.update(
-                {
-                    "expected_data_environment",
-                    "expected_source_sha256",
-                    "expected_service_sha256",
-                }
-            )
+            supplied.update(READ_GUARDS)
+            if guard_policy is not None:
+                required = READ_GUARDS.intersection(schema.get("required", []))
+                expected = READ_GUARDS if guard_policy else frozenset()
+                if required != expected:
+                    return "read_constraint_contract_mismatch", None
         if (
             schema.get("type") != "object"
             or (fields is None and schema.get("properties"))

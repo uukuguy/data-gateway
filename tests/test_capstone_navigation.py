@@ -490,3 +490,36 @@ def test_catalog_recovery_checks_original_table_and_live_contract(change):
         assert result == (route[1], dict(**params, **guards))
     else:
         assert result is None
+
+
+@pytest.mark.parametrize("step", [1, 2, 3, 4])
+@pytest.mark.parametrize("strict", [False, True])
+def test_guard_policy_applies_to_each_selected_business_contract(step, strict):
+    from scripts.capstone_role_routes import (
+        READ_GUARDS,
+        QUERY_FIELDS,
+        validate_contracts,
+    )
+
+    tools = chain("source")
+    route = list(tools)
+    contracts = {}
+    for index, key in enumerate(route):
+        names = set() if not index else READ_GUARDS | QUERY_FIELDS[index - 1]
+        contracts[key] = dict(
+            inputSchema=dict(
+                type="object",
+                properties=dict.fromkeys(names, {}),
+                required=sorted(READ_GUARDS) if strict and index else [],
+            ),
+            annotations=tools[key]["annotations"],
+        )
+    assert validate_contracts(contracts, route, QUERY_FIELDS, guard_policy=strict) == (
+        "ok",
+        route,
+    )
+    contracts[route[step]]["inputSchema"]["required"] = ["expected_source_sha256"]
+    assert validate_contracts(contracts, route, QUERY_FIELDS, guard_policy=strict) == (
+        "read_constraint_contract_mismatch",
+        None,
+    )

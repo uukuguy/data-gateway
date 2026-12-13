@@ -64,7 +64,9 @@ async def count_keys(
         )
         if target is None:
             return status, None
-    status, route = await query_route(client, catalog, target[0] if target else None)
+    status, route = await query_route(
+        client, catalog, target[0] if target else None, baseline=baseline
+    )
     if not route:
         return status, None
     description, search, describe, prepare, execute = route

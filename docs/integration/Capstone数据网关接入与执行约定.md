@@ -160,7 +160,9 @@ sha256sum -c data-gateway-check.pyz.sha256
 .venv/bin/python -m scripts.check_capstone_pair --connection "$CONNECTION" --expect live_production --baseline "$RECEIPT" --expect-driver dameng
 ```
 
-来源回执会保留服务声明的 `require_read_constraints`。复核时若策略改变或消失，则返回 `read_constraint_policy_changed` 并停止。未记录此字段的旧回执无法核对历史策略。服务端缺参拒绝在调查证据中归类为 `input_validation`。
+来源回执会保留服务声明的 `require_read_constraints`。复核时若策略改变或消失，则返回 `read_constraint_policy_changed` 并停止。旧回执未记录策略而当前服务要求强制校验时，也必须重新审阅来源。服务端缺参拒绝在调查证据中归类为 `input_validation`。
+
+配对和结构核查会按来源回执中各提供方的策略，逐项核对本次路径上业务工具的 `inputSchema.required`。强制模式要求三项读取约束全部必填，普通模式允许全部省略。若声明与发布契约不符，返回 `read_constraint_contract_mismatch`。即使重新生成了来源回执，也需要在工作台核对上游实例、预览和刷新工具契约后再重新发现。检查只覆盖本次路径，不能从仅查元数据的结果推断执行工具也已同步。
 
 来源回执对已声明的驱动保存 `driver_sha256`。后续声明改变或消失时返回 `driver_changed`。旧回执缺少该指纹时无法追溯驱动变化，现场应重新生成。配对时指定的驱动必须由两端分别声明，缺失或不符时分别返回 `driver_unavailable` 或 `driver_mismatch`。未指定驱动时，两端声明不一致也会停止，两端均未声明时只做兼容性配对。
 

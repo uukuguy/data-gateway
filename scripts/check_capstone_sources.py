@@ -165,12 +165,16 @@ def read_baseline(path, expected):
     return baseline
 
 
-def policy_mismatch(baseline, provider, reply):
-    """Older receipts do not pin declarations they never recorded."""
+def reviewed_description(baseline, provider):
     key = fingerprint(provider)
-    row = next(
+    return next(
         item for item in baseline["descriptions"] if item["provider_sha256"] == key
     )
+
+
+def policy_mismatch(baseline, provider, reply):
+    """New mandatory guards require a baseline that actually reviewed the policy."""
+    row = reviewed_description(baseline, provider)
     packet = reply["structuredContent"]
     data = packet["data"]
     if "driver_sha256" in row and (
@@ -180,7 +184,9 @@ def policy_mismatch(baseline, provider, reply):
         return "driver_changed"
     if (
         "require_read_constraints" in row
-        and data.get("require_read_constraints") is not row["require_read_constraints"]
+        or data.get("require_read_constraints") is True
+    ) and data.get("require_read_constraints") is not row.get(
+        "require_read_constraints"
     ):
         return "read_constraint_policy_changed"
     if (

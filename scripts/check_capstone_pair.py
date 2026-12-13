@@ -195,7 +195,9 @@ async def resolve_pair(
         fields = fields[: len(route) - 1]
         if require_source_revision:
             fields = tuple(field | {"expected_source_revision"} for field in fields)
-        status, checked = await validate_route(client, catalog, route, fields)
+        status, checked = await validate_route(
+            client, catalog, route, fields, baseline=baseline
+        )
         if not checked:
             return status, None
     resolved = []
@@ -394,6 +396,13 @@ async def check(
         production_verified=False,
     )
 
+    if reason in (
+        "read_constraint_contract_mismatch",
+        "read_constraint_policy_changed",
+    ):
+        report["next_action"] = (
+            "Review the service policy, refresh the published tool contracts and obtain a new source baseline."
+        )
     if reason == "source_selection_required" and pair_services is None:
         _, sources = reviewed_sources(catalog, baseline, expected)
         report["candidate_sources"] = candidate_sources(catalog, sources, purpose)

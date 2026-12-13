@@ -168,3 +168,61 @@ def test_different_declared_sources_require_review_before_dispatch():
     asyncio.run(
         run(shared_check=verify, with_catalog=True, second_query_source="isolated")
     )
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_stale_published_guard_policy_stops_before_dispatch(monkeypatch, strict):
+    """Change the effective instance policy while keeping the published schema."""
+    pytest.importorskip("capstone_agent.data_gateway_mcp")
+    pytest.importorskip("epri_catalog.server")
+    QueryService = pytest.importorskip("epri_query.server").QueryService
+    from unittest.mock import patch
+    from scripts.check_capstone_catalog import fingerprint
+    from scripts.check_capstone_native_grants import run
+    from scripts.check_capstone_navigation import count_keys
+    from scripts.check_capstone_pair import check
+    from scripts.check_capstone_schema import discover
+    from scripts.check_capstone_sources import check_sources
+
+    instances = []
+    original = QueryService.__init__
+
+    def capture(self, config):
+        original(self, config)
+        instances.append(self)
+
+    monkeypatch.setattr(QueryService, "__init__", capture)
+
+    async def verify(root, token, client, path, gate, reads):
+        (instance,) = instances
+        before = await check_sources(client, "synthetic")
+        assert (await check(client, before, "synthetic"))["pair_found"]
+        instance.settings.require_read_constraints = not strict
+        changed = await check_sources(client, "synthetic", before)
+        assert changed["stop_reason"] == "read_constraint_policy_changed"
+        baseline = await check_sources(client, "synthetic")
+        assert baseline["stop_reason"] is None
+        source = fingerprint("synthetic")
+        service = fingerprint("fixture-query")
+        reason = "read_constraint_contract_mismatch"
+        with patch.object(client, "call") as dispatch:
+            result = await check(client, baseline, "synthetic")
+            assert result["stop_reason"] == reason and not result["pair_found"]
+            assert "next_action" in result
+            assert await discover(
+                client, baseline, "synthetic", source, service, "sqlite", "stations"
+            ) == (reason, None)
+            assert await count_keys(
+                client,
+                "synthetic",
+                baseline=baseline,
+                source_sha256=source,
+                service_sha256=service,
+            ) == (reason, None)
+            dispatch.assert_not_called()
+        assert not reads
+        return {}
+
+    asyncio.run(
+        run(shared_check=verify, with_catalog=True, require_read_constraints=strict)
+    )

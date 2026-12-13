@@ -375,3 +375,21 @@ def test_reject_required_policy_without_valid_guards(invalid):
     client.responses["renamed-1"]["data"]["require_read_constraints"] = invalid
     with pytest.raises(ValueError, match="read constraint policy"):
         accepted(client)
+
+
+def test_newly_mandatory_read_policy_requires_new_baseline():
+    from scripts.check_capstone_catalog import fingerprint
+
+    client = Client()
+    baseline = accepted(client)
+    client.calls.clear()
+    data = client.responses["renamed-1"]["data"]
+    data["require_read_constraints"] = True
+    data["read_constraints"] = dict(
+        expected_data_environment=data["data_environment"],
+        expected_source_sha256=fingerprint(data["source_instance"]),
+        expected_service_sha256=fingerprint(data["service_instance"]),
+    )
+    result = asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert result["stop_reason"] == "read_constraint_policy_changed"
+    assert client.calls == ["renamed-1"]
