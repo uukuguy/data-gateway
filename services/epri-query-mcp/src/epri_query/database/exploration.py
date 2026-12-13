@@ -105,10 +105,14 @@ class Exploration:
                     next_action={'tool':'describe_data_table', 'arguments':{'table':aliases[alias].key}})
             return quote(alias) + '.' + quote(name), types[alias][name]
 
-        source = add(request.get('table'), 't', '/request/table')
         joins = request.get('joins', [])
         if not isinstance(joins, list) or len(joins) > 2:
             raise ValueError('At most two explicit equality joins')
+        # A cached table can have become a view, or a short name can be ambiguous.
+        base = request.get('table')
+        if self.backend.driver.name == 'dameng' and isinstance(base, str) and base:
+            self.backend.refresh_query_tables([base] + [j.get('table') for j in joins if isinstance(j, dict)])
+        source = add(base, 't', '/request/table')
         for join_index, join in enumerate(joins):
             if set(join) != {'table', 'alias', 'left', 'right', 'kind'} or join['kind'] not in {'inner', 'left'}:
                 raise ValueError('Join requires table, alias, left, right, kind=inner|left')
@@ -382,6 +386,23 @@ class Exploration:
             plan['query_executed'] = False
         return plan
 
+    def _verify_executed_plan(self, request, plan, revision):
+        if self.backend.driver.name != 'dameng':
+            self._check_revision(revision, executed=True)
+            return
+        # Compile metadata only. Do not pass verification failures to _timeout:
+        # the statement already ran, and no recovery read should be issued.
+        try:
+            current = self._compile(request)[2]
+        except Exception as exc:
+            raise SourceError('schema_recheck_failed',
+                              'Query ran but its source schema could not be rechecked. Rows discarded.',
+                              executed=True, rows_discarded=True) from exc
+        if current['query_ref'] != plan['query_ref']:
+            raise SourceError('source_changed', 'Source or schema changed during the query. Rows discarded.',
+                              executed=True, rows_discarded=True)
+        plan['schema_rechecked'] = True
+
     def query(self, request, expected_query_ref=None, expected_revision=None):
         sql, parameters, plan, revision = self._compile(request, expected_revision)
         if expected_query_ref is not None and expected_query_ref != plan['query_ref']:
@@ -398,7 +419,7 @@ class Exploration:
             if exc.reason != 'query_timeout':
                 raise
             self._timeout(request, plan, sql)
-        self._check_revision(revision, executed=True)
+        self._verify_executed_plan(request, plan, revision)
         truncated = len(rows)>plan['limit']
         rows = rows[:plan['limit']]
         if len(json.dumps(rows, ensure_ascii=False, default=str).encode()) > 2_000_000:

@@ -420,6 +420,20 @@ class DamengDriver:
                 finally:
                     connection.close()
 
+    def catalog_matches(self, tables):
+        """Check exact authorized names and kinds without listing unrelated objects."""
+        params = [value for table in tables for value in (table.schema, table.name)]
+        expected = sorted((t.schema, t.name, t.kind) for t in tables)
+        actual = []
+        with self.session() as session:
+            for kind, view, field in (('table', 'ALL_TABLES', 'TABLE_NAME'),
+                                      ('view', 'ALL_VIEWS', 'VIEW_NAME')):
+                where = ' OR '.join(f'(OWNER=? AND {field}=?)' for _ in tables)
+                rows = session.read(f'SELECT OWNER,{field} FROM {view} WHERE {where}',
+                                    params, max_rows=len(tables))
+                actual.extend((r['OWNER'], r[field], kind) for r in rows)
+        return sorted(actual) == expected
+
     def tables(self, schemas):
         if not schemas:
             raise ValueError('Dameng schemas must be explicitly configured')

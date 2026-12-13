@@ -86,3 +86,27 @@ class TableResolutionTests(unittest.TestCase):
         self.assertEqual(len(scope["example"]), 8)
         self.assertTrue(scope["examples_truncated"])
         self.assertNotIn("S59.T", str(scope))
+
+    def test_newly_ambiguous_short_name_stops_old_plan(self):
+        self.tables[:] = [Table("A", "T", '"A"."T"')]
+        request = dict(table="T", columns=["t.ID"])
+        ref = self.service.prepare_data_query(request)["data"]["query_ref"]
+        self.tables.append(Table("B", "T", '"B"."T"'))
+        with patch.object(self.service.backend.driver, "session") as session:
+            reply = self.service.execute_data_query(request, ref)
+            session.assert_not_called()
+        self.assertEqual(reply["error"]["scope"]["example"], ["A.T", "B.T"])
+        self.assertIs(reply["error"]["scope"]["executed"], False)
+
+    def test_exact_name_kind_change_reloads_catalog_before_dispatch(self):
+        self.tables[:] = [Table("A", "T", '"A"."T"')]
+        request = dict(table="A.T", columns=["t.ID"])
+        ref = self.service.prepare_data_query(request)["data"]["query_ref"]
+        self.tables[:] = [Table("A", "T", '"A"."T"', kind="view")]
+        with patch.object(self.service.backend.driver, "session") as session:
+            read = session.return_value.__enter__.return_value.read
+            read.side_effect = [[], [{"OWNER": "A", "VIEW_NAME": "T"}]]
+            reply = self.service.execute_data_query(request, ref)
+            self.assertEqual(read.call_count, 2)
+        self.assertEqual(reply["error"]["scope"]["path"], "/expected_query_ref")
+        self.assertIs(reply["error"]["scope"]["executed"], False)

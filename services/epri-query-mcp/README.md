@@ -26,7 +26,9 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 
 服务配置 `require_query_ref` 只接受布尔值，默认 `false`，可从 `describe_service` 查看当前值。启用后，`execute_data_query` 缺少 `expected_query_ref`、传入空值或空白字符串时返回 `query_ref_required`，在编译查询和访问数据源前停止。调用方应先预检，再传入同一请求及返回的引用。非空引用仍须匹配当前计划。关闭该配置时允许直接执行，传入的引用仍会校验。
 
-达梦在预检和执行编译时都会重新读取请求涉及的表及关联表的列定义和主键。表结构参与 `query_ref` 计算，升级前的达梦引用需要重新预检。即使只是未选择的列发生变化，旧引用也会失效。该检查不能识别同结构的视图逻辑变化、记录更新或检查后发生的并发变更。
+达梦在预检、执行前和读取结束后核对主表及关联表的对象类型、列定义和主键。已有精确完整表名时按名称核对表或视图，短名需要重新检查授权目录中的同名项。表结构参与 `query_ref` 计算，即使未选择的列发生变化，旧引用也会失效。
+
+读取结束后只复核元数据，不重放业务查询。发现计划绑定变化时返回 `source_changed`，无法完成复核时返回 `schema_recheck_failed`。两者均丢弃本次结果，并在 `error.scope` 中标记 `executed=true` 和 `rows_discarded=true`。成功响应的 `data.schema_rechecked=true` 仅表示执行前后检查一致，无法证明同结构视图的逻辑、数据内容或检查间隔内的结构始终不变。
 
 预检的 `request_sha256` 对校验后、未填充未传默认值的请求计算。每个 `tables[].schema_sha256` 对该表的 `[columns, primary_key]` 计算，保留列及主键顺序。两者均按 Python `json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True)` 编码后取 SHA-256 小写十六进制。客户端可与本次请求及先前表结构对照，任何不符都应放弃计划。执行时仍需用 `expected_query_ref` 绑定预检。
 

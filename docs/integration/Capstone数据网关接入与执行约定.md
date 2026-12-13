@@ -45,6 +45,8 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 3. 用同一请求和 `expected_query_ref` 执行。请求或来源变更后重新预检。检查 `query_executed`、`whole_result_returned`、`truncated`、行数及对象键值，避免把截断结果当作唯一命中。
 4. 原生服务保留自身的响应结构。即使 MCP 的 `isError` 为假，也要检查 `structuredContent.status` 和 `error.reason`。两个不同的输入错误可能都返回 `invalid_request`，具体原因需结合调用步骤判断。核查日志时用客户端传入的 `client_call_id`、运行标识和调用顺序关联主请求、工具执行与上游调用。上游传输成功不代表业务查询成功。
 
+达梦查询若返回 `error.scope.rows_discarded=true` 和 `executed=true`，业务查询已经执行。核对 `source_changed` 或 `schema_recheck_failed` 的原因，停止使用旧计划，不自动重发。成功时 `data.schema_rechecked=true` 表示执行前后结构核对一致，仍不能据此认定跨查询快照一致。
+
 #### 关联统计的执行前核查
 
 带关联的查询先检查 `join_review.duplicate_sensitive_outputs` 及关联字段对应的主键范围。若需要按原对象统计，且重复情况不明，可按[查询服务说明](../../services/epri-query-mcp/README.md#关联查询的重复键核查)单独预检并执行核查。保留原来的身份和来源约束。缺少有效键、核查不完整或出现未解释的重复时，暂缓给出按对象汇总的结论。保留原始关联结果与核查范围，不能用金额去重代替对象去重。

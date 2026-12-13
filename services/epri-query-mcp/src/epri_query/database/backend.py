@@ -41,6 +41,20 @@ class DatabaseBackend:
             self._catalog_identity = identity
         return self._tables
 
+    def refresh_query_tables(self, names):
+        """A short name needs the full current catalog to rule out ambiguity."""
+        previous = self._tables
+        catalog = self._catalog()
+        if catalog is not previous:
+            return
+        matches = getattr(self.driver, 'catalog_matches', None)
+        if matches and all(isinstance(name, str) for name in names):
+            keys = set(names)
+            exact = [t for t in catalog if t.key in keys]
+            if len(exact) == len(keys) == len({t.key for t in exact}) and matches(exact):
+                return
+        self._catalog(refresh=True)
+
     def _table(self, name):
         return self.require_physical_table(name)
 

@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from epri_query.database.drivers import DBAPISession, SQLiteDriver
 from epri_query.service import QueryService
+from epri_query.errors import SourceError
 
 
 class RevisionTests(unittest.TestCase):
@@ -279,6 +280,25 @@ class RevisionTests(unittest.TestCase):
             self.assertEqual(first["outputs"], fresh["outputs"])
             self.assertNotEqual(first["query_ref"], fresh["query_ref"])
 
+    def test_unversioned_table_replaced_by_view_invalidates_query_ref(self):
+        driver = self.service.backend.driver
+        with (
+            patch.object(driver, "name", "dameng"),
+            patch.object(driver, "cache_identity", return_value={"server": "fixed"}),
+            patch.object(driver, "query_plan", None),
+        ):
+            self.writer.executescript(
+                "DROP TABLE readings; CREATE TABLE readings(ID INTEGER, VALUE INTEGER);"
+            )
+            before = self.prepare()
+            self.writer.executescript(
+                "ALTER TABLE readings RENAME TO old_readings;"
+                "CREATE VIEW readings AS SELECT ID, VALUE FROM old_readings;"
+            )
+            response = self.service.execute_data_query(self.request, before)
+            self.assertEqual(response["status"], "error")
+            self.assertIs(response["error"]["scope"]["executed"], False)
+
     def test_missing_field_identifies_request_location_without_guessing(self):
         for changes, path in (
             (dict(columns=["t.ID", "t.OLD"]), "columns/1"),
@@ -391,3 +411,89 @@ class DamengSchemaTests(unittest.TestCase):
             self.assertEqual(unavailable["error"]["reason"], "schema_unavailable")
             self.assertIs(unavailable["error"]["scope"]["executed"], False)
             self.assertEqual(queries, [])
+
+    def test_post_read_verification_never_replays_or_returns_unverified_rows(self):
+        for change in ("stable", "scale", "missing", "failure", "timeout"):
+            with self.subTest(change=change):
+                service = QueryService(
+                    dict(
+                        driver="dameng",
+                        source_id="synthetic",
+                        credentials_file="unused",
+                        schemas=["DEMO"],
+                        allowed_tables=["DEMO.*"],
+                    )
+                )
+                driver = service.backend.driver
+                request = dict(
+                    table="DEMO.T",
+                    columns=["t.ID", "j.ID"],
+                    joins=[
+                        dict(
+                            table="DEMO.J",
+                            alias="j",
+                            left="t.ID",
+                            right="j.ID",
+                            kind="left",
+                        )
+                    ],
+                )
+                queries = []
+                checks = []
+
+                def read(sql, params, max_rows):
+                    if "WHERE (OWNER=?" in sql:
+                        checks.append((params, max_rows))
+                    if "FROM ALL_TABLES" in sql:
+                        return [
+                            dict(OWNER="DEMO", TABLE_NAME=t, NUM_ROWS=10)
+                            for t in ("T", "J")
+                        ]
+                    if "FROM ALL_VIEWS" in sql or "FROM ALL_CONSTRAINTS" in sql:
+                        return []
+                    if "FROM ALL_TAB_COLUMNS" in sql:
+                        after = queries and params[1] == "J"
+                        if after and change == "timeout":
+                            raise SourceError("query_timeout", "verification timed out")
+                        if after and change == "failure":
+                            raise ConnectionError("private details")
+                        if after and change == "missing":
+                            return []
+                        return [
+                            dict(
+                                COLUMN_NAME="ID",
+                                DATA_TYPE="NUMBER",
+                                DATA_SCALE=2 if after and change == "scale" else 0,
+                            )
+                        ]
+                    queries.append(sql)
+                    return [{"t.ID": 1, "j.ID": 1}]
+
+                with (
+                    patch.object(
+                        driver, "cache_identity", return_value={"server": "fixed"}
+                    ),
+                    patch.object(driver, "session") as session,
+                ):
+                    session.return_value.__enter__.return_value.read.side_effect = read
+                    plan = service.prepare_data_query(request)["data"]
+                    result = service.execute_data_query(request, plan["query_ref"])
+                self.assertEqual(len(queries), 1)
+                self.assertEqual(checks, [(["DEMO", "T", "DEMO", "J"], 2)] * 4)
+                if change == "stable":
+                    self.assertEqual(result["data"]["returned_rows"], 1)
+                    self.assertTrue(result["data"]["schema_rechecked"])
+                    self.assertFalse(
+                        result["provenance"]["transaction_snapshot_verified"]
+                    )
+                else:
+                    self.assertEqual(result["data"], {})
+                    self.assertIs(result["error"]["scope"]["executed"], True)
+                    self.assertEqual(
+                        result["error"]["reason"],
+                        "source_changed"
+                        if change == "scale"
+                        else "schema_recheck_failed",
+                    )
+                    self.assertTrue(result["error"]["scope"]["rows_discarded"])
+                    self.assertNotIn("private details", str(result))
