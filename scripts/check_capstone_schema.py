@@ -1186,7 +1186,11 @@ def main(*, allow_synthetic=True):
             if args.schema_receipt is not None
             else None
         )
-        reference = read_receipt(args.reference) if args.reference is not None else None
+        reference = (
+            read_receipt(args.reference, exact_decimals=True)
+            if args.reference is not None
+            else None
+        )
         result = receipt(
             *asyncio.run(
                 discover(

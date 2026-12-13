@@ -1,6 +1,7 @@
 """Recompute a bounded synthetic aggregate from the same source's complete detail."""
 
 from collections import Counter
+from decimal import Decimal
 from fractions import Fraction
 import math
 
@@ -49,10 +50,14 @@ def complete_rows(result, plan):
     return rows
 
 
-def number(value):
+def decimal_value(value):
     if type(value) is int or (type(value) is float and math.isfinite(value)):
-        return Fraction(str(value))
+        return Decimal(str(value))
     raise ValueError("Expected a finite JSON number")
+
+
+def number(value):
+    return Fraction(decimal_value(value))
 
 
 def reference_rows(reference, source_digest, service_digest, request, plan):
@@ -85,7 +90,14 @@ def reference_rows(reference, source_digest, service_digest, request, plan):
             stamp, value = pair
             if not start <= local_time_key(stamp) < end:
                 return "invalid_reference", None
-            counts[stamp, None if value is None else number(value)] += 1
+            # Keep private JSON decimals compact, even for a tiny exponent.
+            # Converting through float first could equate a nonzero input to zero.
+            if isinstance(value, Decimal):
+                if not value.is_finite():
+                    return "invalid_reference", None
+            elif value is not None:
+                value = decimal_value(value)
+            counts[stamp, value] += 1
     except (ValueError, TypeError, OverflowError):
         return "invalid_reference", None
     return "ok", counts
@@ -96,7 +108,8 @@ def matches_reference(detail, rows, expected):
     try:
         return (
             Counter(
-                (r[stamp], None if r[field] is None else number(r[field])) for r in rows
+                (r[stamp], None if r[field] is None else decimal_value(r[field]))
+                for r in rows
             )
             == expected
         )

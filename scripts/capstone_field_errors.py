@@ -1,5 +1,6 @@
 """Fail closed at the field CLI boundary without exporting partial observations."""
 
+from decimal import Decimal, InvalidOperation
 import json
 import math
 
@@ -12,7 +13,7 @@ class SourceDescriptionUnavailable(ValueError):
     pass
 
 
-def read_receipt(path):
+def read_receipt(path, *, exact_decimals=False):
     """Reject ambiguous JSON before resolving any service."""
 
     def unique(items):
@@ -25,7 +26,7 @@ def read_receipt(path):
         number = float(text)
         if not math.isfinite(number):
             raise InvalidReceipt()
-        return number
+        return Decimal(text) if exact_decimals else number
 
     def invalid(_):
         raise InvalidReceipt()
@@ -40,7 +41,7 @@ def read_receipt(path):
         if not isinstance(value, dict):
             raise InvalidReceipt()
         return value
-    except (OSError, ValueError, RecursionError):
+    except (OSError, ValueError, RecursionError, InvalidOperation):
         raise InvalidReceipt() from None
 
 

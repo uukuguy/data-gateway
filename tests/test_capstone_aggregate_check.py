@@ -1,4 +1,5 @@
 import asyncio
+import json
 from unittest.mock import AsyncMock
 
 import pytest
@@ -265,6 +266,34 @@ def test_reference_preserves_duplicates_nulls_and_timestamps_without_ordering():
     changed = details([None, 1, 1])
     changed[-1]["t.ts"] = "2024-01-02"
     assert not matches_reference(raw, changed, counts)
+
+
+@pytest.mark.parametrize(
+    "literal,actual,matches",
+    [
+        ("1.00000000000000001", 1, False),
+        ("1e-400", 0, False),
+        ("9007199254740993.0", 9007199254740992, False),
+        ("9007199254740993.0", 9007199254740993, True),
+        ("0.10", 0.1, True),
+        ("-0e-400", 0, True),
+    ],
+)
+def test_private_json_reference_preserves_original_decimals(
+    tmp_path, literal, actual, matches
+):
+    from scripts.capstone_field_errors import read_receipt
+    from scripts.capstone_aggregate_check import detail_request, matches_reference
+
+    path = tmp_path / "reference.json"
+    template = dict(reference(), rows=[["2024-01-01", "literal"]])
+    path.write_text(json.dumps(template).replace('"literal"', literal))
+    status, expected = bind(read_receipt(path, exact_decimals=True))
+    assert status == "ok"
+    assert (
+        matches_reference(detail_request(request("sum")), details([actual]), expected)
+        is matches
+    )
 
 
 def test_reference_never_enables_execution():
