@@ -878,6 +878,8 @@ def receipt(
     if join_check:
         report["scope"] = "authorized_foreign_key_preflight_only"
     guidance = {
+        "source_selection_required": "Review pair --list-objects candidates by source, then specify --source-sha256.",
+        "ambiguous_service_identity": "Check for duplicate service instance identifiers on this source and refresh the baseline.",
         "relation_key_unavailable": "Review the published target field. Do not infer it from identity field order.",
         "relation_target_ambiguous": "Review all declared target types before choosing a relationship.",
         "relation_foreign_key_mismatch": "Directory columns do not match the declared foreign key. Review both mappings.",

@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from collections import Counter
 import json
 import re
 from pathlib import Path
@@ -36,7 +37,7 @@ def add_pair_selection(parser):
     )
 
 
-def reviewed_providers(catalog, baseline, expected, source_sha256):
+def reviewed_sources(catalog, baseline, expected):
     pinned = baseline_sources(baseline, expected)
     reason = catalog_mismatch(catalog_receipt(catalog), baseline)
     if reason:
@@ -44,17 +45,21 @@ def reviewed_providers(catalog, baseline, expected, source_sha256):
     providers = {fingerprint(p): p for p in description_keys(catalog)}
     if set(providers) != set(pinned):
         return "providers_mismatch", None
-    sources = {source for _, source in pinned.values()}
+    sources = {}
+    for key, (service, source) in pinned.items():
+        sources.setdefault(source, {})[providers[key]] = (service, source)
+    return "ok", sources
+
+
+def reviewed_providers(catalog, baseline, expected, source_sha256):
+    reason, sources = reviewed_sources(catalog, baseline, expected)
+    if sources is None:
+        return reason, None
     if source_sha256 is None:
         if len(sources) != 1:
             return "source_selection_required", None
         source_sha256 = next(iter(sources))
-    eligible = {
-        providers[k]: (service, source)
-        for k, (service, source) in pinned.items()
-        if source == source_sha256
-    }
-    return "ok", eligible
+    return "ok", sources.get(source_sha256, {})
 
 
 def role_paths(purpose):
@@ -67,14 +72,35 @@ def role_paths(purpose):
 
 def candidate_services(catalog, eligible, purpose):
     """Role hints only. No service calls or proof of matching contracts."""
-    result = {}
-    for label, roles in zip(("directory", "query"), role_paths(purpose), strict=True):
-        result[label] = sorted(
-            {
-                service
-                for provider, (service, _) in eligible.items()
-                if path_from_catalog(catalog, provider_id=provider, roles=roles)
-            }
+    counts = Counter(service for service, _ in eligible.values())
+    directory, query = (
+        {
+            service
+            for provider, (service, _) in eligible.items()
+            if counts[service] == 1
+            and path_from_catalog(catalog, provider_id=provider, roles=roles)
+        }
+        for roles in role_paths(purpose)
+    )
+    return dict(
+        directory=sorted(d for d in directory if query - {d}),
+        query=sorted(q for q in query if directory - {q}),
+    )
+
+
+def candidate_sources(catalog, sources, purpose):
+    """Keep same-source choices separate, including sources without any pair."""
+    result = []
+    for source, eligible in sorted(sources.items()):
+        services = candidate_services(catalog, eligible, purpose)
+        result.append(
+            dict(
+                source_sha256=source,
+                candidate_services=services,
+                pair_count=sum(
+                    d != q for d in services["directory"] for q in services["query"]
+                ),
+            )
         )
     return result
 
@@ -133,6 +159,9 @@ def select_pair(
     pair = (bind(directory), bind(query))
     if pair[0][1] == pair[1][1]:
         return "same_service", None
+    counts = Counter(service for service, _ in eligible.values())
+    if any(counts[service] != 1 for _, service, _ in pair):
+        return "ambiguous_service_identity", None
     return "ok", pair
 
 
@@ -363,6 +392,15 @@ async def check(
         production_verified=False,
     )
 
+    if reason == "source_selection_required" and pair_services is None:
+        _, sources = reviewed_sources(catalog, baseline, expected)
+        report["candidate_sources"] = candidate_sources(catalog, sources, purpose)
+        report["next_action"] = (
+            "Review the source and service fingerprints before specifying --source-sha256. "
+            "Role hints do not verify contracts or source identity."
+            if any(row["pair_count"] for row in report["candidate_sources"])
+            else "No source has a distinct service pair for this operation. Check published roles and service identities."
+        )
     if reason == "no_unique_pair" and pair_services is None:
         _, eligible = reviewed_providers(catalog, baseline, expected, source_sha256)
         if eligible:

@@ -501,3 +501,71 @@ def test_explicit_selection_never_falls_back_to_another_provider(fault, reason):
     assert "candidate_services" not in report and "selected_services" not in report
     client.call.assert_not_called()
     client.exact_contracts.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", ["full", "metadata", "split", "revoked", "duplicate"])
+def test_source_candidates_are_local_role_hints_only(mode):
+    catalog, baseline = fixture(extra=True)
+    alternative, directory, query = baseline["descriptions"]
+    alternative["source_sha256"] = fingerprint("other-source")
+    if mode == "split":
+        directory["source_sha256"] = fingerprint("third-source")
+    if mode == "duplicate":
+        query["service_sha256"] = directory["service_sha256"]
+    if mode == "metadata":
+        del catalog["tools"]["key-private-search-4"]
+        baseline.update(
+            {k: v for k, v in catalog_receipt(catalog).items() if k != "scope"}
+        )
+    if mode == "revoked":
+        catalog["progressive"]["access_view_id"] = "changed"
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value=catalog),
+        exact_contracts=AsyncMock(),
+        call=AsyncMock(),
+    )
+    report = asyncio.run(
+        check(
+            client,
+            baseline,
+            "synthetic",
+            list_objects=mode == "metadata",
+            expected_driver="sqlite",
+        )
+    )
+    client.call.assert_not_called()
+    client.exact_contracts.assert_not_called()
+    assert "private" not in json.dumps(report) and not report["pair_found"]
+    if mode == "revoked":
+        assert report["stop_reason"] == "access_view_mismatch"
+        assert "candidate_sources" not in report
+        return
+    assert report["stop_reason"] == "source_selection_required"
+    rows = {row["source_sha256"]: row for row in report["candidate_sources"]}
+    assert set(rows) == {row["source_sha256"] for row in baseline["descriptions"]}
+    for source, row in rows.items():
+        if mode in ("full", "metadata") and source == fingerprint("private-source"):
+            assert row["pair_count"] == 1
+            assert row["candidate_services"] == dict(
+                directory=[directory["service_sha256"]], query=[query["service_sha256"]]
+            )
+        else:
+            assert row["pair_count"] == 0
+            assert row["candidate_services"] == dict(directory=[], query=[])
+
+
+def test_implicit_pair_rejects_duplicate_identity_even_without_matching_roles():
+    catalog, baseline = fixture(extra=True)
+    alternative, _, query = baseline["descriptions"]
+    alternative["service_sha256"] = query["service_sha256"]
+    del catalog["tools"]["key-private-alternative-1"]
+    baseline.update({k: v for k, v in catalog_receipt(catalog).items() if k != "scope"})
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value=catalog),
+        exact_contracts=AsyncMock(),
+        call=AsyncMock(),
+    )
+    report = asyncio.run(check(client, baseline, "synthetic"))
+    assert report["stop_reason"] == "ambiguous_service_identity"
+    client.call.assert_not_called()
+    client.exact_contracts.assert_not_called()

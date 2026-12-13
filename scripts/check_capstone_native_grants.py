@@ -490,7 +490,7 @@ async def run(
     evidence_check=None,
     shared_check=None,
     with_catalog=False,
-    second_query=False,
+    second_query_source=None,
     metadata_only=False,
     extra_query_tables=(),
     extra_catalog_tables=(),
@@ -507,7 +507,7 @@ async def run(
         patch.setenv("DATA_GATEWAY_DIAGNOSTICS_PATH", str(root / "calls.jsonl"))
         providers = [PROVIDER, "epri-catalog"] if with_catalog else [PROVIDER]
         query_providers = [PROVIDER]
-        if second_query:
+        if second_query_source:
             providers.append("query-secondary")
             query_providers.append("query-secondary")
         authorize(root, token, providers, [SERVICE] if publication else [])
@@ -606,11 +606,12 @@ async def run(
                     "epri-catalog",
                     "directory_objects",
                 )
-            if second_query:
+            if second_query_source:
                 secondary_secret = token_hex(24)
                 secondary, _ = create_app(
                     dict(
                         query_config,
+                        source_id=second_query_source,
                         instance_id="fixture-secondary",
                         provider_id="query-secondary",
                     ),
@@ -629,7 +630,7 @@ async def run(
                     "query-secondary",
                     "structured_query",
                 )
-            if with_catalog or evidence_check or second_query:
+            if with_catalog or evidence_check or second_query_source:
                 async with httpx.AsyncClient(
                     base_url=url(root, "reader.json").removesuffix("/mcp"),
                     headers={"Authorization": "Bearer " + manager},
@@ -683,7 +684,7 @@ async def run(
             assert all(value not in log for value in (token, manager, secret))
             if with_catalog:
                 assert catalog_secret not in log
-            if second_query:
+            if second_query_source:
                 assert secondary_secret not in log
             return report
 

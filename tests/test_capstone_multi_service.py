@@ -121,7 +121,50 @@ def test_same_source_query_routing(monkeypatch, cache_seconds):
         run(
             shared_check=verify,
             with_catalog=True,
-            second_query=True,
+            second_query_source="synthetic",
             extra_query_tables=("main.stations",),
         )
+    )
+
+
+def test_different_declared_sources_require_review_before_dispatch():
+    pytest.importorskip("capstone_agent.data_gateway_mcp")
+    pytest.importorskip("epri_catalog.server")
+    pytest.importorskip("epri_query.server")
+    from unittest.mock import AsyncMock, patch
+    from scripts.check_capstone_catalog import fingerprint
+    from scripts.check_capstone_native_grants import run
+    from scripts.check_capstone_pair import check
+    from scripts.check_capstone_sources import check_sources
+
+    async def verify(root, token, client, path, gate, reads):
+        baseline = await check_sources(client, "synthetic")
+        assert baseline["distinct_source_ids"] == 2
+        with patch.object(type(client), "call", new_callable=AsyncMock) as dispatch:
+            report = await check(
+                client, baseline, "synthetic", expected_driver="sqlite"
+            )
+            assert report["stop_reason"] == "source_selection_required"
+            choices = {row["source_sha256"]: row for row in report["candidate_sources"]}
+            assert choices[fingerprint("synthetic")]["pair_count"] == 1
+            assert choices[fingerprint("isolated")]["pair_count"] == 0
+            rejected = await check(
+                client, baseline, "synthetic", fingerprint("isolated")
+            )
+            assert rejected["stop_reason"] == "no_unique_pair"
+            dispatch.assert_not_called()
+
+        approved = await check(
+            client,
+            baseline,
+            "synthetic",
+            fingerprint("synthetic"),
+            expected_driver="sqlite",
+        )
+        assert approved["pair_found"] and approved["stop_reason"] is None
+        assert not reads
+        return {}
+
+    asyncio.run(
+        run(shared_check=verify, with_catalog=True, second_query_source="isolated")
     )
