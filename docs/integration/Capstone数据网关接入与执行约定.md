@@ -158,7 +158,7 @@ sha256sum -c data-gateway-check.pyz.sha256
 "$CAPSTONE_PYTHON" -I data-gateway-check.pyz pair --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --source-sha256 "$SOURCE" --pair-services "$DIRECTORY_SERVICE" "$QUERY_SERVICE"
 ```
 
-`pair --list-objects` 和 `schema --from-pair` 均可沿用相同的 `--pair-services`。若同时传入 `--directory-receipt`，两个服务指纹必须与已审阅的目录回执一致。选择只缩小本次查找范围。若同一指纹对应多个提供方、任一服务已不可见、来源不同或授权视图变更，检查停止，不自动切换到其他实例。
+`pair --list-objects` 和 `schema --from-pair` 均可沿用相同的 `--pair-services`。使用 `--directory-receipt` 核对对象时，工具自动沿用已审阅的目录和查询服务指纹，无需重复填写 `--pair-services`。若显式填写，必须与回执一致。来源回执覆盖多个来源时，仍须显式指定 `--source-sha256`。选择只缩小本次查找范围。若同一指纹对应多个提供方、任一服务已不可见、来源不同或授权视图变更，检查停止，不自动切换到其他实例。
 
 #### 用已核准的双服务回执直接探查
 

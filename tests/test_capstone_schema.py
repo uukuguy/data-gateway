@@ -929,20 +929,82 @@ def test_verify_all_relation_targets_before_accepting_evidence(case, reason):
         assert digest is None
 
 
-@pytest.mark.parametrize(
-    "case", ["partial", "wrong_driver", "wrong_baseline", "failed", "bad_scope"]
-)
-def test_directory_receipt_rejected_before_any_dispatch(case):
-    catalog, baseline = fixture()
-    client = SimpleNamespace(prepare=AsyncMock(return_value=catalog))
-    saved = dict(
+def reviewed_directory(baseline):
+    return dict(
         scope="authorized_directory_metadata_only",
         expected_driver="dameng",
         pair_found=True,
         stop_reason=None,
-        evidence_binding=dict(baseline_sha256=fingerprint(baseline)),
+        evidence_binding=dict(
+            baseline_sha256=fingerprint(baseline),
+            source_sha256=fingerprint("private-source"),
+            directory_service_sha256=fingerprint("private-directory-service"),
+            service_sha256=fingerprint("private-search-service"),
+            driver="dameng",
+            data_environment="synthetic",
+        ),
     )
-    if case == "partial":
+
+
+def test_directory_receipt_does_not_choose_between_sources():
+    catalog, baseline = fixture(extra=True)
+    baseline["descriptions"][0]["source_sha256"] = fingerprint("another-source")
+    saved = reviewed_directory(baseline)
+    client = SimpleNamespace(prepare=AsyncMock(return_value=catalog), call=AsyncMock())
+    assert asyncio.run(
+        discover(
+            client,
+            baseline,
+            "synthetic",
+            None,
+            None,
+            "dameng",
+            from_pair=True,
+            object_type="selected",
+            directory_receipt=saved,
+        )
+    ) == ("source_selection_required", None)
+    client.call.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "partial",
+        "wrong_driver",
+        "wrong_baseline",
+        "failed",
+        "bad_scope",
+        "wrong_source",
+        "explicit_source",
+        "wrong_environment",
+        "binding_driver",
+        "unknown_service",
+        "missing_directory",
+        "same_service",
+    ],
+)
+def test_directory_receipt_rejected_before_any_dispatch(case):
+    catalog, baseline = fixture()
+    client = SimpleNamespace(prepare=AsyncMock(return_value=catalog))
+    saved = reviewed_directory(baseline)
+    binding = saved["evidence_binding"]
+    source = None
+    if case == "wrong_source":
+        binding["source_sha256"] = fingerprint("other")
+    elif case == "explicit_source":
+        source = fingerprint("other")
+    elif case == "wrong_environment":
+        binding["data_environment"] = "historical"
+    elif case == "binding_driver":
+        binding["driver"] = "sqlite"
+    elif case == "unknown_service":
+        binding["service_sha256"] = fingerprint("unknown")
+    elif case == "missing_directory":
+        del binding["directory_service_sha256"]
+    elif case == "same_service":
+        binding["service_sha256"] = binding["directory_service_sha256"]
+    elif case == "partial":
         del saved["stop_reason"]
     elif case == "wrong_driver":
         saved["expected_driver"] = "sqlite"
@@ -957,7 +1019,7 @@ def test_directory_receipt_rejected_before_any_dispatch(case):
             client,
             baseline,
             "synthetic",
-            None,
+            source,
             None,
             "dameng",
             from_pair=True,

@@ -1,7 +1,9 @@
 """Verify routing at the HTTP MCP boundary with identical upstream tool names."""
 
 import asyncio
+from contextlib import closing
 from functools import wraps
+import sqlite3
 
 import pytest
 
@@ -34,6 +36,10 @@ def test_same_source_query_routing(monkeypatch, cache_seconds):
         monkeypatch.setattr(QueryService, name, traced(name))
 
     async def verify(root, token, client, path, gate, reads):
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute(
+                "CREATE TABLE SG_CON_PWRGRID_B(ID TEXT, NAME TEXT, PARENT_ID TEXT)"
+            )
         baseline = await check_sources(client, "synthetic")
         events.clear()
         instances = ("fixture-query", "fixture-secondary")
@@ -71,10 +77,44 @@ def test_same_source_query_routing(monkeypatch, cache_seconds):
             ]
             events.clear()
 
+        directory = await check(
+            client,
+            baseline,
+            "synthetic",
+            expected_driver="sqlite",
+            list_objects=True,
+            pair_services=(fingerprint("fixture-catalog"), fingerprint(instances[1])),
+        )
+        (kind,) = directory["object_types"]
+        events.clear()
+
+        async def resume():
+            return await discover(
+                client,
+                baseline,
+                "synthetic",
+                None,
+                None,
+                "sqlite",
+                from_pair=True,
+                object_type=kind["object_type"],
+                directory_receipt=directory,
+            )
+
+        status, schema = await resume()
+        assert status == "ok"
+        binding = schema["evidence_binding"]
+        assert binding["service_sha256"] == fingerprint(instances[1])
+        assert binding["directory_receipt_sha256"] == fingerprint(directory)
+        assert {instance for instance, _ in events} == {instances[1]}
+        events.clear()
+
         authorize(root, token, ["epri-query", "epri-catalog"], [])
         status, schema = await selected(instances[1])
         assert status in ("access_view_mismatch", "contracts_mismatch")
         assert schema is None and not events and not reads
+        assert await resume() == (status, None)
+        assert not events and not reads
         return {}
 
     asyncio.run(

@@ -17,6 +17,7 @@ from scripts.check_capstone_pair import (
 )
 from scripts.check_capstone_sources import (
     ENVIRONMENTS,
+    baseline_sources,
     catalog_mismatch,
     identity,
     policy_mismatch,
@@ -143,11 +144,25 @@ async def discover(
         ):
             return "directory_receipt_mismatch", None
         binding = directory_receipt["evidence_binding"]
-        if pair_services is not None and tuple(pair_services) != (
+        reviewed_pair = (
             binding.get("directory_service_sha256"),
             binding.get("service_sha256"),
+        )
+        reviewed_source = binding.get("source_sha256")
+        pinned = baseline_sources(baseline, expected).values()
+        if (
+            binding.get("data_environment") != expected
+            or binding.get("driver") != driver
+            or (source_sha256 is not None and source_sha256 != reviewed_source)
+            or (pair_services is not None and tuple(pair_services) != reviewed_pair)
+            or reviewed_pair[0] == reviewed_pair[1]
+            or any(
+                (service, reviewed_source) not in pinned for service in reviewed_pair
+            )
         ):
             return "directory_receipt_mismatch", None
+        # Preserve explicit source selection when the baseline spans several sources.
+        pair_services = reviewed_pair
     if relation is not None and object_type is None:
         raise ValueError("A relation requires an object type")
     if object_type is not None and (
@@ -964,7 +979,7 @@ def main(*, allow_synthetic=True):
     parser.add_argument(
         "--directory-receipt",
         type=Path,
-        help="Recheck a reviewed pair --list-objects receipt before querying table metadata",
+        help="Reuse the reviewed service pair and recheck its directory before querying table metadata",
     )
     parser.add_argument(
         "--object-type", help="Use the paired directory's exact object type mapping"
