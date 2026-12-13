@@ -1,6 +1,9 @@
-"""Check a directly cited task metric against private reference rows without a gateway."""
+"""Check a task metric and its calculations against private reference rows without a gateway."""
 
 import argparse
+from dataclasses import dataclass
+from decimal import Decimal
+import math
 import json
 from pathlib import Path
 import re
@@ -13,7 +16,15 @@ from scripts.check_capstone_schema import aggregate_request
 from scripts.check_capstone_sources import ENVIRONMENTS
 
 
-def cited_chain(root, metric_id):
+@dataclass
+class TaskSnapshot:
+    evidence: dict
+    citations: set
+    environment: str
+    tools: list
+
+
+def load_metric(root, metric_id):
     def read(name):
         return read_receipt(root / name, exact_decimals=True)
 
@@ -23,10 +34,27 @@ def cited_chain(root, metric_id):
     metrics = read("document.json")["metrics"]
     [metric] = [item for item in metrics if item["id"] == metric_id]
     ref = metric["ref"]
+    requirements = read("effective-requirements.json")["data"]
+    env = requirements["expected_data_environment"]
+    if (
+        env in ("synthetic", "recorded_sample")
+        and requirements["allow_synthetic"] is not True
+    ):
+        raise ValueError
+    tools = read("discovery.json")["tools"]
+    if env not in ENVIRONMENTS or len({tool["name"] for tool in tools}) != len(tools):
+        raise ValueError
+    citations = state["delivery"]["citations"]
+    if not isinstance(citations, list):
+        raise ValueError
+    return TaskSnapshot(read("evidence.json"), set(citations), env, tools), ref
+
+
+def cited_chain(task, ref):
+    evidence = task.evidence
     match = re.fullmatch(r"/data/rows/0/([A-Za-z][A-Za-z0-9_]{0,31})", ref["pointer"])
     if not match:
         raise ValueError
-    evidence = read("evidence.json")
     key = ref["evidence_id"]
     item = evidence[key]
     plan_id = item["preflight_evidence_id"]
@@ -40,25 +68,14 @@ def cited_chain(root, metric_id):
     if not (
         type(info["source_group"]) is int
         and info["source_group"] > 0
-        and isinstance(state["delivery"]["citations"], list)
-        and set(ids) <= set(state["delivery"]["citations"])
+        and set(ids) <= task.citations
         and plan["source_description_id"] == info_id
         and info["source_group"] == plan["source_group"] == item["source_group"]
         and not item.get("query_truncated")
         and all(entry["result"]["status"] == "ok" for entry in (info, plan, item))
     ):
         raise ValueError
-    requirements = read("effective-requirements.json")["data"]
-    env = requirements["expected_data_environment"]
-    if (
-        env in ("synthetic", "recorded_sample")
-        and requirements["allow_synthetic"] is not True
-    ):
-        raise ValueError
-    tools = read("discovery.json")["tools"]
-    if env not in ENVIRONMENTS or len({tool["name"] for tool in tools}) != len(tools):
-        raise ValueError
-    return TaskEnvironment(env, tools), info, plan, item, match[1]
+    return TaskEnvironment(task.environment, task.tools), info, plan, item, match[1]
 
 
 def verify_chain(policy, info, plan, item, ref):
@@ -104,10 +121,10 @@ def verify_chain(policy, info, plan, item, ref):
     return True
 
 
-def compare_task(root, metric_id, ref):
+def compare_leaf(task, pointer, ref):
     if not valid_reference(ref):
         return "invalid_reference", False
-    policy, info, plan, item, alias = cited_chain(root, metric_id)
+    policy, info, plan, item, alias = cited_chain(task, pointer)
     request = item["arguments"]["request"]
     aggregates = request["aggregates"]
     counted = len(aggregates) == 4
@@ -174,6 +191,118 @@ def compare_task(root, metric_id, ref):
         return "aggregate_mismatch", False
     reason = check_counts(row, ref["rows"]) if counted else None
     return reason, counted and reason is None
+
+
+def calculation_value(value):
+    """Accept only the finite JSON numbers that the task calculator can consume."""
+    if type(value) is int:
+        return value
+    if type(value) is not Decimal:
+        raise ValueError
+    converted = float(value)
+    if not math.isfinite(converted) or Decimal(str(converted)) != value:
+        raise ValueError
+    return converted
+
+
+def calculate(operation, values, factor):
+    """Replay the task client's numeric conventions after verifying every operand."""
+    if not values:
+        raise ValueError
+    if operation == "sum":
+        return math.fsum(values)
+    if operation == "mean":
+        return math.fsum(values) / len(values)
+    if operation == "max":
+        return max(values)
+    if operation == "min":
+        return min(values)
+    if operation == "scale" and len(values) == 1:
+        return values[0] * calculation_value(factor)
+    if len(values) != 2:
+        raise ValueError
+    current, baseline = values
+    if operation == "difference":
+        return current - baseline
+    if operation == "ratio":
+        return current / baseline
+    if operation == "percent_change":
+        return (current / baseline - 1) * 100
+    raise ValueError
+
+
+def compare_task(root, metric_id, ref):
+    task, pointer = load_metric(root, metric_id)
+    revisions = {}
+    counted = True
+
+    def visit(link, baseline, parent=None):
+        nonlocal counted
+        key = link["evidence_id"]
+        if (
+            key not in task.citations
+            or not re.fullmatch(r"e[0-9]{4,}", key)
+            or (parent is not None and int(key[1:]) >= int(parent[1:]))
+        ):
+            raise ValueError
+        item = task.evidence[key]
+        result = item["result"]
+        if item["tool"] != "calculate":
+            reason, counts = compare_leaf(task, link, baseline)
+            if reason:
+                return reason, None, set()
+            counted &= counts
+            source = baseline["source_sha256"]
+            revision = baseline["source_revision"]
+            if revisions.setdefault(source, revision) != revision:
+                return "task_binding_mismatch", None, set()
+            alias = link["pointer"].rsplit("/", 1)[1]
+            value = calculation_value(result["data"]["rows"][0][alias])
+            return None, value, {(source, baseline["service_sha256"])}
+
+        args = item["arguments"]
+        op = baseline.get("operation")
+        fields = {"operation", "inputs"}
+        if op == "scale":
+            fields.add("factor")
+        if set(baseline) != fields or not isinstance(baseline.get("inputs"), list):
+            return "invalid_reference", None, set()
+        if (
+            link["pointer"] != "/value"
+            or result["status"] != "ok"
+            or result.get("error") is not None
+            or result["operation"] != op
+            or args["operation"] != op
+            or not isinstance(args["inputs"], list)
+            or args["inputs"] != result["inputs"]
+            or len(args["inputs"]) != len(baseline["inputs"])
+            or args.get("factor") != result.get("factor")
+        ):
+            return "calculation_context_mismatch", None, set()
+        if op == "scale" and calculation_value(
+            args.get("factor", 1)
+        ) != calculation_value(baseline["factor"]):
+            return "calculation_context_mismatch", None, set()
+        values = []
+        sources = set()
+        for child, expected in zip(args["inputs"], baseline["inputs"], strict=True):
+            reason, value, identities = visit(child, expected, key)
+            if reason:
+                return reason, None, set()
+            values.append(value)
+            sources.update(identities)
+        if op == "percent_change" and len(sources) != 1:
+            return "task_binding_mismatch", None, set()
+        try:
+            value = calculate(op, values, args.get("factor", 1))
+        except (ValueError, ArithmeticError):
+            return "invalid_calculation", None, set()
+        if not math.isfinite(value) or calculation_value(result["value"]) != value:
+            return "calculation_mismatch", None, set()
+        return None, value, sources
+
+    reason, _, _ = visit(pointer, ref)
+    return reason, reason is None and counted
 
 
 def main(argv):
