@@ -6,9 +6,11 @@ import json
 from secrets import token_hex
 import sqlite3
 
+import pytest
+
 from scripts.capstone_sqlite_evidence import watch_sqlite
 from scripts.check_capstone_catalog import fingerprint
-from scripts.check_capstone_native_grants import run
+from scripts.check_capstone_native_grants import first_query, run
 from scripts.check_capstone_pair import resolve_pair
 from scripts.check_capstone_schema import discover, receipt
 from scripts.check_capstone_sources import check_sources
@@ -19,7 +21,6 @@ async def verify(root, token, client, path, gate, reads):
     from epri_catalog.service import CatalogService
     from scripts.check_capstone_services import NativeCallAudit
 
-    gate.release.set()
     bindings = {
         (provider, provider + "__" + native): native
         for provider, service_class in (
@@ -31,16 +32,17 @@ async def verify(root, token, client, path, gate, reads):
     audit = NativeCallAudit(client.call, bindings)
     client.call = audit.call
     baseline = await check_sources(client, "synthetic")
+    catalog = await client.prepare()
     status, pair = await resolve_pair(
         client,
-        await client.prepare(),
+        catalog,
         baseline,
         "synthetic",
         require_source_revision=True,
         expected_driver="sqlite",
     )
     assert status == "ok", status
-    _, (_, source, service, _) = pair
+    directory, (_, source, service, _) = pair
     assert all(row["require_read_constraints"] for row in baseline["descriptions"])
     assert any(row.get("require_query_ref") is True for row in baseline["descriptions"])
 
@@ -105,7 +107,16 @@ async def verify(root, token, client, path, gate, reads):
             schema_receipt=reviewed,
             verify_synthetic=True,
         )
-        result = await probe(**options, reference=reference)
+        # Hold the detail call open until the other provider has replied.
+        async with first_query(probe(**options, reference=reference), gate) as task:
+            reply = await client.call(directory[0][0], {}, catalog)
+            assert (
+                reply["structuredContent"]["data"]["service_instance"] == directory[2]
+            )
+            assert not task.done()
+            with pytest.raises(ValueError, match="unfinished|incomplete"):
+                audit.verify_file(root / "calls.jsonl")
+        result = task.result()
         assert result["stop_reason"] is None and result["reference_rows_matched"]
         assert result["evidence_binding"]["schema_receipt_sha256"] == fingerprint(
             reviewed
@@ -152,6 +163,7 @@ async def verify(root, token, client, path, gate, reads):
         stale_schema_stopped=True,
         ambiguous_field_stopped=True,
         native_query_calls=len(reads),
+        overlapping_providers_verified=True,
         execution=audit.verify_file(root / "calls.jsonl"),
         production_verified=False,
     )

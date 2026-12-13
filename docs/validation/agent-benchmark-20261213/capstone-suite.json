@@ -15,7 +15,7 @@
       "name": "discovery-replay",
       "catalog_cache_seconds": 0,
       "status": "passed",
-      "receipt_sha256": "5ff4f84851eb819979f174240cef6226dc5c6957a7c0f162493e98ef01bf1892"
+      "receipt_sha256": "010b5ea800bde79dc6c12cbc2a814f4da3a58eacf6e65295134abfff539f092e"
     },
     {
       "name": "native-grants",

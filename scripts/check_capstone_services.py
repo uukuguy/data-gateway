@@ -27,7 +27,7 @@ def check_origin(packet, source, instance, *, environment):
 
 
 class NativeCallAudit:
-    """Correlate sequential calls with the independently registered native targets."""
+    """Correlate overlapping calls with the independently registered native targets."""
 
     def __init__(self, dispatch, bindings):
         from capstone_agent.gateway_diagnostics import attempt_diagnostics
@@ -36,6 +36,7 @@ class NativeCallAudit:
         self.dispatch = dispatch
         self.bindings = dict(bindings)
         self.calls = []
+        self.completed_before = {}
 
     async def call(self, key, arguments, catalog):
         tool = catalog["tools"][key]
@@ -45,6 +46,7 @@ class NativeCallAudit:
         if not native:
             raise ValueError("Unreviewed native binding")
         call_id = uuid4().hex
+        self.completed_before[call_id] = len(self.calls)
         reply = await self.dispatch(
             key,
             arguments,
@@ -64,30 +66,60 @@ class NativeCallAudit:
         from scripts.agent_execution_audit import run_events
 
         return verify_routes(
-            run_events(path, self.context["run_id"]), self.context, self.calls
+            run_events(path, self.context["run_id"]),
+            self.context,
+            self.calls,
+            completed_before=self.completed_before,
         )
 
 
-def verify_routes(rows, context, calls):
-    """Each sequential call has one request, one tool span and one upstream span."""
-    events = [
-        r
-        for r in rows
-        if r.get("run_id") == context["run_id"]
-        and r.get("stage") in (None, "tool.execute", "upstream.mcp")
-    ]
-    if not calls or len(events) != 6 * len(calls):
+def verify_routes(rows, context, calls, *, completed_before=None):
+    """Check each request in log order, preserving known client dependencies."""
+    batches = {}
+    positions = {}
+    count = 0
+    for row in rows:
+        if row.get("run_id") != context["run_id"] or row.get("stage") not in (
+            None,
+            "tool.execute",
+            "upstream.mcp",
+        ):
+            continue
+        client = row.get("client_call_id")
+        if not isinstance(client, str) or not client:
+            raise ValueError("missing client call identity")
+        batches.setdefault(client, []).append(row)
+        positions.setdefault(client, []).append(count)
+        count += 1
+    clients = {call[0] for call in calls}
+    if not all(clients) or len(clients) != len(calls):
+        raise ValueError("missing or repeated client call identity")
+    if (
+        not calls
+        or batches.keys() != clients
+        or any(len(batch) != 6 for batch in batches.values())
+    ):
         raise ValueError("incomplete or extra dispatch")
+    if completed_before is not None and completed_before.keys() != clients:
+        raise ValueError("unfinished client dispatch")
     spans = set()
     requests = set()
-    clients = set()
+    # Receipts arrive in completion order. A call starting after n completed
+    # replies must follow every one of those n terminal events in the log.
+    last_finish = [-1]
     for i, (client_id, provider, published, native, reason) in enumerate(calls):
-        if not client_id or client_id in clients:
-            raise ValueError("missing or repeated client call identity")
-        clients.add(client_id)
-        batch = events[i * 6 : i * 6 + 6]
-        ids = [r["span_id"] for r in batch[:3]]
-        request = batch[0]["request_id"]
+        prior = i if completed_before is None else completed_before[client_id]
+        indices = positions[client_id]
+        if (
+            type(prior) is not int
+            or not 0 <= prior <= i
+            or indices[0] <= last_finish[prior]
+        ):
+            raise ValueError("gateway events violate client call order")
+        last_finish.append(max(last_finish[-1], indices[-1]))
+        batch = batches[client_id]
+        ids = [r.get("span_id") for r in batch[:3]]
+        request = batch[0].get("request_id")
         if (
             not request
             or request in requests
@@ -124,7 +156,7 @@ def verify_routes(rows, context, calls):
                     )
     return dict(
         matched_calls=len(calls),
-        matched_events=len(events),
+        matched_events=count,
         business_rejections=sum(bool(call[-1]) for call in calls),
     )
 

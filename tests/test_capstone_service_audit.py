@@ -119,6 +119,52 @@ def test_distinct_requests_cannot_reuse_client_call_identity(route):
         verify_routes(events + duplicate, context, calls + calls)
 
 
+@pytest.fixture
+def overlapping(route):
+    events, context, calls = route
+    # The second invocation finishes before the first. Both use the same alias.
+    second = [
+        dict(
+            row,
+            client_call_id="fast",
+            request_id="second",
+            span_id="fast-" + row["span_id"],
+            parent_span_id="fast-" + row["parent_span_id"]
+            if row.get("stage")
+            else "host",
+        )
+        for row in events
+    ]
+    receipts = [("fast", *calls[0][1:]), *calls]
+    return events[:3] + second + events[3:], context, receipts
+
+
+def test_overlapping_calls_keep_sequential_dependencies(overlapping):
+    rows, context, calls = overlapping
+    report = verify_routes(
+        rows, context, calls, completed_before={"call": 0, "fast": 0}
+    )
+    assert report == dict(matched_calls=2, matched_events=12, business_rejections=2)
+    with pytest.raises(ValueError, match="call order"):
+        verify_routes(rows, context, calls)
+    with pytest.raises(ValueError, match="call order"):
+        verify_routes(rows, context, calls, completed_before={"call": 1, "fast": 0})
+    with pytest.raises(ValueError, match="unfinished"):
+        verify_routes(
+            rows, context, calls, completed_before={"call": 0, "fast": 0, "pending": 1}
+        )
+
+
+@pytest.mark.parametrize(
+    "field", ["request_id", "span_id", "parent_span_id", "client_call_id"]
+)
+def test_interleaved_upstream_events_cannot_be_swapped(overlapping, field):
+    rows, context, calls = overlapping
+    rows[6][field], rows[9][field] = rows[9][field], rows[6][field]
+    with pytest.raises(ValueError):
+        verify_routes(rows, context, calls, completed_before={"call": 0, "fast": 0})
+
+
 def test_unexpected_retry_is_not_evidence(route):
     events, context, calls = route
     with pytest.raises(ValueError):
