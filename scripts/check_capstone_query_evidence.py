@@ -7,6 +7,7 @@ import sqlite3
 from unittest.mock import Mock, patch
 
 from scripts.capstone_sqlite_evidence import EvidenceRevision
+from scripts.capstone_join_check import compare_join_counts, join_probes, validate_join_plans
 
 from scripts.check_capstone_native_grants import EXECUTE, PREPARE, run
 
@@ -52,6 +53,16 @@ async def verify(client, path):
         assert data["whole_result_returned"] and not data["truncated"]
         assert data["returned_rows"] == len(data["rows"])
         return data if review else data["rows"]
+
+    async def check_join(request, plan):
+        base, probe = join_probes(request, plan)
+        before = await call(PREPARE, base, review=True)
+        checked = await call(PREPARE, probe, review=True)
+        validate_join_plans(request, plan, before, checked)
+        baseline = await call(EXECUTE, base, before["query_ref"], review=True)
+        result = await call(EXECUTE, probe, checked["query_ref"], review=True)
+        evidence = compare_join_counts(request, plan, before, checked, baseline, result)
+        return baseline, result, evidence
 
     raw = dict(table="main.stations", columns=["t.ID", "t.VALUE"], limit=4)
     summary = dict(
@@ -176,26 +187,20 @@ async def verify(client, path):
         hint = risk["base_count_check"]
         assert hint["scope"] == "single_base_key"
         assert not hint["keep_filter_indexes"] and not hint["omit_filter_indexes"]
-        base = dict(hint["projection"], table=hint["table"], filters=[])
-        before = await call(PREPARE, base, review=True)
-        assert before["request_sha256"] == hint["request_sha256"]
-        assert before["tables"][0]["schema_sha256"] == plan["tables"][0]["schema_sha256"]
-        baseline = await call(EXECUTE, base, before["query_ref"], review=True)
+        baseline, result, proof = await check_join(joined, plan)
         assert baseline["rows"] == [dict(base_rows=3, base_nonnull=3, base_distinct=3)]
-        probe = {**joined, **risk["key_check_projection"]}
-        checked = await call(PREPARE, probe, review=True)
-        assert checked["query_ref"] != plan["query_ref"]
-        result = await call(EXECUTE, probe, checked["query_ref"], review=True)
+        assert proof["missing_base_rows"] == 0 and proof["repeated_joined_key_rows"] == 2
         assert result["join_review"]["observed_key_counts"] == {
             "t": {"null_key_rows": 0, "repeated_nonnull_rows": 2},
             "peer": {"null_key_rows": 1, "repeated_nonnull_rows": 2},
         }
         assert result["rows"][0]["t_distinct"] == baseline["rows"][0]["base_distinct"]
         # An inner join drops one base key even though the total row count increases.
-        inner = dict(probe, joins=[dict(joined["joins"][0], kind="inner")])
+        inner = dict(joined, joins=[dict(joined["joins"][0], kind="inner")])
         inner_plan = await call(PREPARE, inner, review=True)
         assert inner_plan["join_review"]["base_count_check"] == hint
-        inner_result = await call(EXECUTE, inner, inner_plan["query_ref"], review=True)
+        _, inner_result, proof = await check_join(inner, inner_plan)
+        assert proof["missing_base_rows"] == 1 and proof["repeated_joined_key_rows"] == 2
         row = inner_result["rows"][0]
         assert row["joined_rows"] == 4 and row["t_distinct"] == 2
         # Independently confirm why the business sum must not be accepted.
@@ -230,15 +235,10 @@ async def verify(client, path):
         assert review["key_check_projection"] is None
         hint = review["base_count_check"]
         assert hint["scope"] == "composite_base_key"
-        base = dict(hint["projection"], table=hint["table"], filters=[])
-        before = await call(PREPARE, base, review=True)
-        assert before["request_sha256"] == hint["request_sha256"]
-        assert before["tables"][0]["schema_sha256"] == plan["tables"][0]["schema_sha256"]
-        baseline = await call(EXECUTE, base, before["query_ref"], review=True)
+        baseline, result, proof = await check_join(request, plan)
         assert baseline["rows"] == [dict(base_rows=4, base_nonnull=3, base_distinct=3)]
-        probe = {**request, **review["composite_key_projections"]["t"]}
-        checked = await call(PREPARE, probe, review=True)
-        result = await call(EXECUTE, probe, checked["query_ref"], review=True)
+        assert proof["missing_base_rows"] is None and proof["base_null_key_rows"] == 1
+        assert proof["missing_nonnull_keys"] == 0 and proof["repeated_joined_key_rows"] == 2
         assert result["rows"] == [dict(joined_rows=6, t_nonnull=5, t_distinct=3)]
         assert result["join_review"]["observed_key_counts"] == {
             "t": dict(null_key_rows=1, repeated_nonnull_rows=2)
