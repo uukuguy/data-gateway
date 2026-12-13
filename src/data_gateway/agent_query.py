@@ -22,6 +22,27 @@ def request_digest(args):
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def verify_result_extent(request, data):
+    """Validate the native limit+1 protocol. A full page alone does not imply truncation."""
+    rows = data.get("rows")
+    count = data.get("returned_rows")
+    limit = data.get("limit")
+    truncated = data.get("truncated")
+    if (
+        type(limit) is not int
+        or not 1 <= limit <= 1000
+        or limit != request.get("limit", 100)
+        or type(count) is not int
+        or not isinstance(rows, list)
+        or not all(isinstance(row, dict) for row in rows)
+        or not 0 <= count == len(rows) <= limit
+        or type(truncated) is not bool
+        or data.get("whole_result_returned") is not (not truncated)
+        or (truncated and count != limit)
+    ):
+        raise ValueError("Inconsistent structured query result extent")
+
+
 class TaskQueries:
     def __init__(self, tools, readers):
         self.preflights = {}
@@ -136,3 +157,4 @@ class TaskQueries:
             )
         ):
             raise ValueError("Execution result does not match the reviewed plan")
+        verify_result_extent(args["request"], data)

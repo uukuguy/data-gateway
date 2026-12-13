@@ -1,9 +1,11 @@
 import asyncio
+from contextlib import closing
+import sqlite3
 import json
 
 import pytest
 
-from data_gateway.agent_query import TaskQueries, request_digest
+from data_gateway.agent_query import TaskQueries, request_digest, verify_result_extent
 from data_gateway.agent_runner import run_task
 from data_gateway.task_requirements import resolve_requirements
 
@@ -106,6 +108,11 @@ def test_execution_requires_matching_reference_and_dameng_schema_recheck():
         request_sha256=request_digest(args),
         query_ref="a" * 64,
         schema_rechecked=True,
+        limit=100,
+        returned_rows=0,
+        rows=[],
+        truncated=False,
+        whole_result_returned=True,
     )
     for patch in (
         dict(query_ref="b" * 64),
@@ -132,7 +139,10 @@ def test_execution_requires_matching_reference_and_dameng_schema_recheck():
     )
 
 
-def test_runner_uses_real_guarded_http_and_rejects_unreviewed_execution(monkeypatch):
+@pytest.mark.parametrize("truncated", [False, True])
+def test_runner_uses_real_guarded_http_and_rejects_unreviewed_execution(
+    monkeypatch, truncated
+):
     pytest.importorskip("capstone_agent.data_gateway_mcp")
     pytest.importorskip("epri_query.server")
     pytest.importorskip("epri_catalog.server")
@@ -141,12 +151,16 @@ def test_runner_uses_real_guarded_http_and_rejects_unreviewed_execution(monkeypa
     async def verify(root, token, client, path, gate, reads):
         monkeypatch.setenv("DATA_GATEWAY_TOKEN", token)
         gate.release.set()
+        if truncated:
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("INSERT INTO stations VALUES ('s2')")
         args = dict(request=dict(table="main.stations", columns=["t.ID"], limit=1))
         changed = dict(request=dict(args["request"], limit=2))
         steps = [
             [(PROVIDER + "__describe_service", {})],
             [(EXECUTE, args), (PREPARE, args), (EXECUTE, args)],
             [(EXECUTE, changed), (EXECUTE, args), (EXECUTE, args)],
+            [("inspect_result", dict(evidence_id="e0003", pointer="/data/rows"))],
             [
                 (
                     "submit_report",
@@ -204,10 +218,12 @@ def test_runner_uses_real_guarded_http_and_rejects_unreviewed_execution(monkeypa
             output,
             model=Stub(),
             mcp_url=json.loads(client.connection_path.read_text())["url"],
-            max_turns=4,
+            max_turns=5,
         )
         assert state["status"] == "complete", state.get("error")
         assert state["delivery"]["citations"] == ["e0002", "e0003"]
+        assert state["delivery"]["has_gaps"] is truncated
+        assert ("查询已截断" in (output / "report.html").read_text()) is truncated
         events = [
             json.loads(line)
             for line in (output / "events.jsonl").read_text().splitlines()
@@ -215,6 +231,10 @@ def test_runner_uses_real_guarded_http_and_rejects_unreviewed_execution(monkeypa
         assert [
             i for i, event in enumerate(events) if event["reply"].get("repairable")
         ] == [1, 3, 4, 6]
+        for i in (5, 7):
+            assert events[i]["reply"].get("query_truncated", False) is truncated
+        if truncated:
+            assert events[7]["reply"]["result_status"] == "partial"
         evidence = json.loads((output / "evidence.json").read_text())
         assert len(reads) == 1
         plan = evidence["e0002"]["result"]["data"]
@@ -262,3 +282,102 @@ def test_suppressed_preflight_cannot_authorize_a_query():
     )
     with pytest.raises(ValueError, match="aReview"):
         queries.prepare("aFetch", args, 2)
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        dict(limit=True),
+        dict(limit=2),
+        dict(returned_rows=True),
+        dict(returned_rows=0),
+        dict(rows=[1]),
+        dict(truncated=1),
+        dict(whole_result_returned=True),
+        dict(whole_result_returned=None),
+        dict(rows=[], returned_rows=0),
+        dict(rows=[{}, {}], returned_rows=2),
+    ],
+)
+def test_contradictory_result_extent_is_rejected(patch):
+    data = dict(
+        limit=1, returned_rows=1, rows=[{}], truncated=True, whole_result_returned=False
+    )
+    with pytest.raises(ValueError, match="extent"):
+        verify_result_extent({"limit": 1}, {**data, **patch})
+
+
+@pytest.mark.parametrize("fmt", ["markdown", "html"])
+def test_partial_calculation_and_report_keep_query_scope(fmt, tmp_path):
+    from data_gateway.agent_documents import EvidenceStore, render_document
+
+    store = EvidenceStore()
+    store.add("describe_data_table", {}, dict(status="ok"))
+    result = dict(
+        status="ok",
+        data=dict(
+            query_executed=True,
+            truncated=True,
+            whole_result_returned=False,
+            rows=[dict(label="one", n=2, status="ok")],
+            returned_rows=1,
+            limit=1,
+        ),
+    )
+    key = store.add("renamed", {}, result)
+    assert store.items[key]["result"]["status"] == "ok"
+    args = dict(
+        operation="sum", inputs=[dict(evidence_id=key, pointer="/data/rows/0/n")]
+    )
+    with pytest.raises(ValueError, match="truncated"):
+        store.calculate(args)
+    args.update(allow_partial=True)
+    calculated = store.calculate(args)
+    assert calculated["status"] == "partial"
+    derived = store.add("calculate", args, calculated)
+    ref = dict(evidence_id=derived, pointer="/value")
+    with pytest.raises(ValueError, match="Complete input"):
+        store.calculate(dict(operation="sum", inputs=[ref]))
+    doc = dict(
+        title="范围检查",
+        summary="{{part}}",
+        citations=[derived],
+        sections=[
+            dict(heading="结论", body="已返回记录"),
+            dict(heading="依据与局限", body="仅部分记录"),
+        ],
+        metrics=[dict(id="part", label="指标", ref=ref)],
+    )
+    requirements = resolve_requirements(dict(delivery=dict(format=fmt)))
+    report = render_document(doc, store, requirements, tmp_path)
+    assert report["has_gaps"] and report["citations"] == [key, derived]
+    text = (tmp_path / report["file"]).read_text()
+    assert "2.00（部分数据）" in text and "查询已截断" in text
+    doc.update(
+        charts=[
+            dict(
+                title="预览",
+                kind="bar",
+                data=dict(evidence_id=key, pointer="/data/rows"),
+                x_pointer="/label",
+                series=[dict(label="部分", pointer="/n")],
+            )
+        ]
+    )
+    render_document(doc, store, requirements, tmp_path)
+    assert "图表仅展示部分数据" in (tmp_path / report["file"]).read_text()
+
+
+def test_preview_trimming_is_distinct_from_source_truncation():
+    from data_gateway.agent_runner import model_view
+
+    for source in (False, True):
+        view = model_view(
+            "e0001",
+            {"status": "ok", "data": "x" * 200},
+            limit=100,
+            query_truncated=source,
+        )
+        assert view["truncated"] is True
+        assert view["full_result_stored"] is not source
+        assert view.get("query_truncated", False) is source

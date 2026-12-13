@@ -101,6 +101,10 @@ class EvidenceStore:
                 'Task forbids synthetic/sample data. Report the gap without using these values.'
             ]}
         self.items[identifier] = {'tool': tool, 'arguments': arguments, 'result': result}
+        data = result.get('data') if isinstance(result, dict) else None
+        if (isinstance(data, dict) and data.get('query_executed') is True
+                and (data.get('truncated') is True or data.get('whole_result_returned') is False)):
+            self.items[identifier]['query_truncated'] = True
         return identifier
 
     def resolve(self, ref, require_complete=False):
@@ -123,6 +127,10 @@ class EvidenceStore:
         for candidate in lineage:
             if candidate.get('status') in {'ok', 'partial', 'unavailable', 'error'}:
                 parent = candidate
+        if item.get('query_truncated'):
+            parent = {**root, 'status': 'partial'}
+            if require_complete:
+                raise ValueError('Query was truncated. Narrow the request or aggregate at source. Partial calculations require allow_partial=true.')
         if require_complete and parent.get('status') != 'ok':
             raise ValueError('Complete input required; selected result is not ok')
         origins = [p.get('provenance', {}).get('origin') for p in lineage if isinstance(p.get('provenance'), dict)]
@@ -238,7 +246,8 @@ def svg_chart(chart, store):
     for i, label in enumerate(xs):
         table += '<tr><td>'+escape(label)+'</td>'+''.join('<td>'+('缺测' if v[i] is None else f'{v[i]:,.2f}')+'</td>' for _,v in series)+'</tr>'
     table += '</tbody></table></div></details>'
-    return legend+''.join(parts)+table
+    notice = '<p>图表仅展示部分数据。</p>' if parent.get('status') == 'partial' else ''
+    return notice+legend+''.join(parts)+table
 
 
 def render_document(document, store, requirements, output):
@@ -256,6 +265,8 @@ def render_document(document, store, requirements, output):
     for metric in doc.metrics:
         value, parent = store.number(metric.ref, require_complete=False)
         metrics[metric.id] = f'{value:,.{metric.decimals}f}' + (' '+metric.unit if metric.unit else '')
+        if parent.get('status') == 'partial':
+            metrics[metric.id] += '（部分数据）'
     def text(value):
         def expand(match):
             if match[1] not in metrics:
@@ -300,8 +311,12 @@ def render_document(document, store, requirements, output):
         elif isinstance(value, list):
             for v in value:
                 collect(v)
-    for identifier in used:
+    truncated = []
+    for identifier in sorted(used):
         result = store.items[identifier]['result']
+        if store.items[identifier].get('query_truncated'):
+            truncated.append(identifier)
+            gaps.append(f'{identifier} 查询已截断，仅返回部分记录，不能据此推断全量。')
         origins.update(evidence_origins(result))
         collect(result)
     synthetic = bool(origins.intersection({'synthetic', 'recorded_sample'}))
@@ -315,6 +330,8 @@ def render_document(document, store, requirements, output):
     output.mkdir(parents=True, exist_ok=True)
     (output/'document.json').write_text(doc.model_dump_json(indent=2), encoding='utf-8')
     badge = '合成/样本数据演练；不能作为真实业务事实' if synthetic else '基于MCP实际返回；缺口以来源为准'
+    if truncated:
+        badge += ' · 查询已截断，仅展示部分记录（' + '、'.join(truncated) + '）'
     if 'historical_copy' in origins:
         badge += ' · 引用了历史副本，不能据此判断当前生产状态'
     if 'historical' in origins:
