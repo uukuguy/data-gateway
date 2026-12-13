@@ -9,6 +9,24 @@ import httpx
 from jsonschema import Draft202012Validator
 
 class ProtocolTests(unittest.TestCase):
+    def test_provider_namespace(self):
+        from epri_query.server import create_app
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'data.sqlite'
+            path.touch()
+            config = dict(driver='sqlite', data_path=str(path), source_id='synthetic',
+                          schemas=['main'], allowed_tables=['main.example'])
+            for invalid in ('', 'wrong:id', 'x' * 65, None):
+                with self.subTest(provider_id=invalid), self.assertRaises(ValueError):
+                    create_app(dict(config, provider_id=invalid), 'a' * 32)
+            _, server = create_app(dict(config, provider_id='secondary_2'), 'a' * 32)
+            resource = asyncio.run(server.read_resource('data-gateway://toolsets'))
+            descriptor = json.loads(resource[0].content)
+            self.assertEqual(descriptor['provider_id'], 'secondary_2')
+            self.assertTrue(descriptor['toolsets'])
+            for group in descriptor['toolsets']:
+                self.assertEqual(group['registration_id'], 'secondary_2:' + group['id'])
+
     def test_schemas_auth_and_dispatch(self):
         self.assertIsNotNone(importlib.util.find_spec('epri_query.server'),'MCP server entrypoint must exist')
         from epri_query.server import create_app
@@ -31,6 +49,7 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual([t.name for t in definitions if t.meta.get('data-gateway/discovery-role') == 'source-description/1'], ['describe_service'])
                 resource = await server.read_resource('data-gateway://toolsets')
                 descriptor = json.loads(resource[0].content)
+                self.assertEqual(descriptor['provider_id'], 'epri-query')
                 self.assertTrue(all(g['title'] != g['id'] and any('\u4e00' <= c <= '\u9fff' for c in g['description']) for g in descriptor['toolsets']))
                 self.assertTrue(all(t['level'] in {'business', 'provider_global', 'provider_fallback'} for group in descriptor['toolsets'] for t in group['tools']))
                 self.assertEqual(len(definitions),5)

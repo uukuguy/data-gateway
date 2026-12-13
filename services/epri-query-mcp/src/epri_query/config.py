@@ -14,6 +14,7 @@ class Settings(BaseModel):
     driver: Literal['sqlite', 'dameng']
     source_id: str = Field(min_length=1, max_length=128)
     instance_id: str = 'development'
+    provider_id: str = Field(default='epri-query', pattern=r'^[A-Za-z0-9_-]{1,64}$')
     data_environment: DataEnvironment = 'unknown'
     require_query_ref: bool = Field(default=False, strict=True)
     schemas: list[str] = Field(min_length=1)

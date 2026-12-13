@@ -97,8 +97,8 @@ def create_app(config, token, host='127.0.0.1', port=8000):
 
     @server.resource('data-gateway://toolsets', mime_type='application/json')
     def toolsets() -> str:
-        return json.dumps({'contract_version':1,'provider':service.service_name,'provider_id':'epri-catalog',
-            'version':'0.1.2','toolsets':[{'id':group,'registration_id':'epri-catalog:'+group,
+        return json.dumps({'contract_version':1,'provider':service.service_name,'provider_id':service.settings.provider_id,
+            'version':'0.1.2','toolsets':[{'id':group,'registration_id':service.settings.provider_id+':'+group,
             'title':GROUP_DESCRIPTIONS[group][0],'description':GROUP_DESCRIPTIONS[group][1],'version':'0.1.2',
             'tools':[{'name':name,'level':'provider_global' if group=='service' else 'business'} for name in names]}
             for group,names in GROUPS.items()]},ensure_ascii=False)

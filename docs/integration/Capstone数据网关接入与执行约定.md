@@ -150,6 +150,8 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 普通 `pair` 或 `pair --list-objects` 返回 `no_unique_pair` 时，查看 `candidate_services.directory` 和 `candidate_services.query`。这两组指纹只表示授权目录中存在相应的角色路径。此时工具尚未核实候选服务的精确契约和当前来源声明。列表为空也可能表示缺少所需角色。不能按排列顺序选取实例。
 
+部署多个同类电科院 MCP 时，每个服务的配置文件应分别设置唯一的 `provider_id` 和 `instance_id`。前者与网关注册时填写的提供方标识一致，后者用于服务指纹核对。未设置 `provider_id` 时目录和查询服务分别声明 `epri-catalog` 和 `epri-query`。只在工作台更换注册名会导致上游分类被拒绝，预览时应核实分组。连接同一来源时保留相同的 `source_id`，多个实例不能充当独立数据来源。
+
 将指纹与已核准来源回执中同一 `source_sha256` 下的 `descriptions[].service_sha256` 及现场服务配置核对。确认用途后，按目录服务在前、查询服务在后的顺序指定两个服务指纹。多个来源时仍须指定来源指纹。下例沿用前文的生产环境参数。
 
 ```sh

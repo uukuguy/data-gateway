@@ -490,6 +490,7 @@ async def run(
     evidence_check=None,
     shared_check=None,
     with_catalog=False,
+    second_query=False,
     metadata_only=False,
     extra_query_tables=(),
     extra_catalog_tables=(),
@@ -505,6 +506,10 @@ async def run(
         patch.setenv("DATA_GATEWAY_ACCESS_FILE", str(root / "access.json"))
         patch.setenv("DATA_GATEWAY_DIAGNOSTICS_PATH", str(root / "calls.jsonl"))
         providers = [PROVIDER, "epri-catalog"] if with_catalog else [PROVIDER]
+        query_providers = [PROVIDER]
+        if second_query:
+            providers.append("query-secondary")
+            query_providers.append("query-secondary")
         authorize(root, token, providers, [SERVICE] if publication else [])
         path = root / "fixture.sqlite"
         with closing(sqlite3.connect(path)) as db, db:
@@ -522,20 +527,18 @@ async def run(
             return original(self, *args, **kwargs)
 
         patch.setattr(Exploration, "query", record)
-        native, _ = create_app(
-            dict(
-                driver="sqlite",
-                data_path=str(path),
-                source_id="synthetic",
-                schemas=["main"],
-                allowed_tables=["main.SG_CON_PWRGRID_B", *extra_query_tables]
-                if with_catalog
-                else ["main.stations"],
-                instance_id="fixture-query",
-                data_environment="synthetic",
-            ),
-            secret,
+        query_config = dict(
+            driver="sqlite",
+            data_path=str(path),
+            source_id="synthetic",
+            schemas=["main"],
+            allowed_tables=["main.SG_CON_PWRGRID_B", *extra_query_tables]
+            if with_catalog
+            else ["main.stations"],
+            instance_id="fixture-query",
+            data_environment="synthetic",
         )
+        native, _ = create_app(query_config, secret)
 
         async def observed(scope, receive, send):
             if scope["type"] == "http":
@@ -603,34 +606,59 @@ async def run(
                     "epri-catalog",
                     "directory_objects",
                 )
-            if with_catalog or evidence_check:
+            if second_query:
+                secondary_secret = token_hex(24)
+                secondary, _ = create_app(
+                    dict(
+                        query_config,
+                        instance_id="fixture-secondary",
+                        provider_id="query-secondary",
+                    ),
+                    secondary_secret,
+                )
+                secondary_connect = await stack.enter_async_context(
+                    serve(root, secondary, adapter)
+                )
+                secondary_connect("secondary.json", secondary_secret)
+                await register_group(
+                    url(root, "reader.json").removesuffix("/mcp"),
+                    manager,
+                    url(root, "secondary.json"),
+                    secondary_secret,
+                    "synthetic-secondary",
+                    "query-secondary",
+                    "structured_query",
+                )
+            if with_catalog or evidence_check or second_query:
                 async with httpx.AsyncClient(
                     base_url=url(root, "reader.json").removesuffix("/mcp"),
                     headers={"Authorization": "Bearer " + manager},
                     trust_env=False,
                 ) as http:
-                    response = await http.post(
-                        "/admin/toolsets",
-                        json=dict(
-                            action="set_activation",
-                            toolset_id="epri-query__query_schema",
-                            enabled=True,
-                        ),
-                    )
-                    response.raise_for_status()
-                    if metadata_only:
+                    for provider in query_providers:
                         response = await http.post(
                             "/admin/toolsets",
                             json=dict(
                                 action="set_activation",
-                                toolset_id="epri-query__structured_query",
-                                enabled=False,
+                                toolset_id=f"{provider}__query_schema",
+                                enabled=True,
                             ),
                         )
                         response.raise_for_status()
-                        assert not {PREPARE, EXECUTE}.intersection(
-                            response.json()["published_tools"]
-                        )
+                        if metadata_only:
+                            response = await http.post(
+                                "/admin/toolsets",
+                                json=dict(
+                                    action="set_activation",
+                                    toolset_id=f"{provider}__structured_query",
+                                    enabled=False,
+                                ),
+                            )
+                            response.raise_for_status()
+                            assert not {
+                                f"{provider}__prepare_data_query",
+                                f"{provider}__execute_data_query",
+                            }.intersection(response.json()["published_tools"])
             if shared_check:
                 patch.setenv(
                     "DATA_GATEWAY_INVESTIGATION_EVIDENCE_EXPORT", "allow_sanitized"
@@ -655,6 +683,8 @@ async def run(
             assert all(value not in log for value in (token, manager, secret))
             if with_catalog:
                 assert catalog_secret not in log
+            if second_query:
+                assert secondary_secret not in log
             return report
 
 
