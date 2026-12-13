@@ -162,6 +162,18 @@ sha256sum -c data-gateway-check.pyz.sha256
 .venv/bin/python -m scripts.check_capstone_pair --connection "$CONNECTION" --expect live_production --baseline "$RECEIPT" --expect-driver dameng
 ```
 
+#### 按任务核对可见路径
+
+在上面的配对命令后增加 `--purpose` 可单独核对本次任务所需的角色与输入契约。除显式使用 `--list-objects` 外，三种模式都只调用服务说明，不查业务对象、表结构或记录，也不提交查询预检。配对失败不会自动改用其他模式。
+
+| 参数 | 目录服务需要的角色 | 查询服务需要的角色 |
+|---|---|---|
+| `--purpose metadata` | 对象类型发现 | 表搜索、表描述 |
+| `--purpose preflight` | 对象类型发现 | 表搜索、表描述、查询预检 |
+| `--purpose full`（默认） | 对象类型发现、对象查找 | 表搜索、表描述、查询预检、查询执行 |
+
+`requested_purpose` 记录检查范围。成功后，`checked_policy` 分别报告目录和查询服务是否强制读取约束。仅 `full` 报告执行端是否强制预检引用。值为 `false` 表示服务允许省略，`null` 表示来源回执缺少该声明。配对成功不代表已启用强制策略。若任务要求服务端强制执行，请确认对应项为 `true` 后再继续。使用 `--list-objects` 时只接受 `metadata`，省略参数时自动采用该范围，成功输出仍为独立的目录回执。
+
 来源回执会保留服务声明的 `require_read_constraints`。复核时若策略改变或消失，则返回 `read_constraint_policy_changed` 并停止。旧回执未记录策略而当前服务要求强制校验时，也必须重新审阅来源。服务端缺参拒绝在调查证据中归类为 `input_validation`。
 
 配对和结构核查会按来源回执中各提供方的策略，逐项核对本次路径上业务工具的 `inputSchema.required`。强制模式要求三项读取约束全部必填，普通模式允许全部省略。若声明与发布契约不符，返回 `read_constraint_contract_mismatch`。即使重新生成了来源回执，也需要在工作台核对上游实例、预览和刷新工具契约后再重新发现。检查只覆盖本次路径，不能从仅查元数据的结果推断执行工具也已同步。
@@ -172,7 +184,7 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 #### 多个来源时核对候选服务
 
-未指定来源和服务时，`pair` 遇到多个来源会返回 `source_selection_required`。查看 `candidate_sources`，每项包含已审阅的 `source_sha256`、两类服务指纹 `candidate_services` 和同源候选组合数 `pair_count`。该步骤仅检查当前授权目录，不调用服务工具。普通配对要求完整查询路径，`pair --list-objects` 只要求目录和表结构探查路径。
+未指定来源和服务时，`pair` 遇到多个来源会返回 `source_selection_required`。查看 `candidate_sources`，每项包含已审阅的 `source_sha256`、两类服务指纹 `candidate_services` 和同源候选组合数 `pair_count`。该步骤仅检查当前授权目录，不调用服务工具。`pair_count` 只统计当前请求的用途。每个来源的 `role_pair_counts` 分别统计三种用途的候选组合。单一来源无法唯一配对且未指定服务时，回执顶层也会给出这些计数。例如只有 `metadata` 非零时，当前可见的角色路径只支持进一步核对结构探查。计数为零也可能源于角色歧义、标识重复或工具未发布，无法仅凭计数判断权限或业务数据是否存在。
 
 - `pair_count` 为零时，检查该来源的工具发布、角色声明及服务实例标识。不要拼接不同来源的目录和查询服务。
 - 即使只有一个来源有候选，也要核对任务和来源回执后显式指定 `--source-sha256`。候选尚未通过精确契约、驱动或实时身份复核。

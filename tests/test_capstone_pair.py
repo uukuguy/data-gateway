@@ -416,6 +416,31 @@ def test_metadata_paths_are_independent_of_unrequested_record_roles(depth):
     else:
         assert (status, result) == ("no_unique_pair", None)
     assert select_pair(catalog, baseline, "synthetic") == ("no_unique_pair", None)
+    client = SimpleNamespace(prepare=AsyncMock(return_value=catalog), call=AsyncMock())
+    report = asyncio.run(check(client, baseline, "synthetic"))
+    assert report["role_pair_counts"] == dict(
+        metadata=1, preflight=int(depth == 3), full=0
+    )
+    assert not report["pair_found"] and report["requested_purpose"] == "full"
+    assert "checked_policy" not in report
+    client.call.assert_not_called()
+
+
+@pytest.mark.parametrize("purpose", ["unknown", "full", "preflight"])
+def test_inconsistent_directory_purpose_stops_before_discovery(purpose):
+    client = SimpleNamespace(prepare=AsyncMock())
+    with pytest.raises(ValueError):
+        asyncio.run(
+            check(
+                client,
+                {},
+                "synthetic",
+                purpose=purpose,
+                list_objects=True,
+                expected_driver="sqlite",
+            )
+        )
+    client.prepare.assert_not_called()
 
 
 def test_ambiguous_service_hints_are_bound_to_the_reviewed_catalog():
@@ -549,6 +574,9 @@ def test_source_candidates_are_local_role_hints_only(mode):
     for source, row in rows.items():
         if mode in ("full", "metadata") and source == fingerprint("private-source"):
             assert row["pair_count"] == 1
+            assert row["role_pair_counts"] == dict(
+                metadata=1, preflight=1, full=int(mode == "full")
+            )
             assert row["candidate_services"] == dict(
                 directory=[directory["service_sha256"]], query=[query["service_sha256"]]
             )

@@ -28,8 +28,10 @@ from scripts.check_capstone_sources import (
     description_keys,
     identity,
     policy_mismatch,
+    reviewed_description,
 )
 
+PURPOSES = ("metadata", "preflight", "full")
 DIRECTORY_ROLES = ("object-types/1", "object-search/1")
 DIRECTORY_FIELDS = (set(), {"object_type", "object_id"})
 
@@ -69,7 +71,7 @@ def reviewed_providers(catalog, baseline, expected, source_sha256):
 
 
 def role_paths(purpose):
-    if purpose not in ("full", "metadata", "preflight"):
+    if purpose not in PURPOSES:
         raise ValueError("Unknown pair purpose")
     directory = DIRECTORY_ROLES if purpose == "full" else DIRECTORY_ROLES[:1]
     depth = {"metadata": 2, "preflight": 3, "full": 4}[purpose]
@@ -94,18 +96,29 @@ def candidate_services(catalog, eligible, purpose):
     )
 
 
+def role_hints(catalog, eligible, purpose):
+    """Count same-source role combinations, without validating or switching routes."""
+    counts = {}
+    for mode in PURPOSES:
+        options = candidate_services(catalog, eligible, mode)
+        if mode == purpose:
+            selected = options
+        counts[mode] = sum(
+            d != q for d in options["directory"] for q in options["query"]
+        )
+    return dict(candidate_services=selected, role_pair_counts=counts)
+
+
 def candidate_sources(catalog, sources, purpose):
     """Keep same-source choices separate, including sources without any pair."""
     result = []
     for source, eligible in sorted(sources.items()):
-        services = candidate_services(catalog, eligible, purpose)
+        hints = role_hints(catalog, eligible, purpose)
         result.append(
             dict(
                 source_sha256=source,
-                candidate_services=services,
-                pair_count=sum(
-                    d != q for d in services["directory"] for q in services["query"]
-                ),
+                pair_count=hints["role_pair_counts"][purpose],
+                **hints,
             )
         )
     return result
@@ -378,13 +391,17 @@ async def check(
     expected_driver=None,
     list_objects=False,
     pair_services=None,
+    purpose=None,
 ):
+    if purpose is None:
+        purpose = "metadata" if list_objects else "full"
+    if purpose not in PURPOSES or (list_objects and purpose != "metadata"):
+        raise ValueError("Invalid pair purpose for this operation")
     if list_objects:
         if expected_driver not in ("sqlite", "dameng"):
             raise ValueError("Listing objects requires an explicit driver")
         require_source_revision = require_source_revision or expected_driver == "sqlite"
     catalog = await client.prepare()
-    purpose = "metadata" if list_objects else "full"
     reason, pair = await resolve_pair(
         client,
         catalog,
@@ -398,6 +415,7 @@ async def check(
     )
     report = dict(
         scope="declared_service_pair_only",
+        requested_purpose=purpose,
         pair_found=bool(pair),
         source_revision_required=require_source_revision,
         expected_driver=expected_driver,
@@ -428,8 +446,28 @@ async def check(
     if reason == "no_unique_pair" and pair_services is None:
         _, eligible = reviewed_providers(catalog, baseline, expected, source_sha256)
         if eligible:
-            report["candidate_services"] = candidate_services(
-                catalog, eligible, purpose
+            report.update(role_hints(catalog, eligible, purpose))
+            report["next_action"] = (
+                "Review the service fingerprints and specify --pair-services for this purpose."
+                if report["role_pair_counts"][purpose]
+                else "Check the published roles, authorized scope and service identities for the requested purpose. No alternate route was selected."
+            )
+    if pair and not list_objects:
+        directory, query = (
+            reviewed_description(
+                baseline, catalog["tools"][route[0]]["progressive"]["provider_id"]
+            )
+            for route, _, _, _ in pair
+        )
+        report["checked_policy"] = dict(
+            directory_requires_read_constraints=directory.get(
+                "require_read_constraints"
+            ),
+            query_requires_read_constraints=query.get("require_read_constraints"),
+        )
+        if purpose == "full":
+            report["checked_policy"]["execution_requires_query_ref"] = query.get(
+                "require_query_ref"
             )
     if pair and pair_services is not None:
         report["selected_services"] = dict(
@@ -454,6 +492,11 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--expect", required=True, choices=ENVIRONMENTS)
     parser.add_argument("--source-sha256")
+    parser.add_argument(
+        "--purpose",
+        choices=PURPOSES,
+        help="Check only the requested role contracts and service descriptions. Default full, or metadata with --list-objects.",
+    )
     add_pair_selection(parser)
     parser.add_argument("--expect-driver", choices=("sqlite", "dameng"))
     parser.add_argument(
@@ -467,6 +510,8 @@ if __name__ == "__main__":
         help="List queryable types, relation status and counts by unavailability reason without reading records",
     )
     args = parser.parse_args()
+    if args.list_objects and args.purpose not in (None, "metadata"):
+        parser.error("--list-objects only supports --purpose metadata")
     if args.list_objects and not args.expect_driver:
         parser.error("--list-objects requires --expect-driver")
     try:
@@ -480,6 +525,7 @@ if __name__ == "__main__":
                 require_source_revision=args.require_source_revision,
                 expected_driver=args.expect_driver,
                 list_objects=args.list_objects,
+                purpose=args.purpose,
                 pair_services=args.pair_services,
             )
         )

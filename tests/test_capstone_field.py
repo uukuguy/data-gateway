@@ -128,7 +128,16 @@ def test_field_cli_over_isolated_http(tmp_path):
                     await client.call(key, {}, catalog)
                 dispatch.assert_not_called()
         common = (*conn, "--baseline", baseline, "--expect-driver", "sqlite")
-        assert (await cli("pair", *common, "--require-source-revision"))["pair_found"]
+        for purpose in ("metadata", "preflight", "full"):
+            pair = await cli(
+                "pair", *common, "--require-source-revision", "--purpose", purpose
+            )
+            assert pair["pair_found"] and pair["requested_purpose"] == purpose
+            policy = pair["checked_policy"]
+            assert policy["directory_requires_read_constraints"] is True
+            assert policy["query_requires_read_constraints"] is True
+            assert ("execution_requires_query_ref" in policy) == (purpose == "full")
+            assert not reads
         grid_ref = "main.SG_CON_PWRGRID_B"
         from scripts.check_capstone_catalog import fingerprint
 
@@ -462,6 +471,12 @@ def test_metadata_only_pair_without_structured_query_publication():
         baseline = await check_sources(client, "synthetic")
         full = await check(client, baseline, "synthetic")
         assert full["stop_reason"] == "no_unique_pair" and not full["pair_found"]
+        assert full["role_pair_counts"] == dict(metadata=1, preflight=0, full=0)
+        assert full["requested_purpose"] == "full" and "checked_policy" not in full
+        limited = await check(client, baseline, "synthetic", purpose="preflight")
+        assert not limited["pair_found"] and limited["requested_purpose"] == "preflight"
+        metadata = await check(client, baseline, "synthetic", purpose="metadata")
+        assert metadata["pair_found"] and "object_types" not in metadata
         directory = await check(
             client, baseline, "synthetic", list_objects=True, expected_driver="sqlite"
         )
