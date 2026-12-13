@@ -474,7 +474,12 @@ def test_field_cli_over_isolated_http(tmp_path):
             "2024-01-01",
             "2024-02-01",
         )
+        counted = await cli("schema", *role_args, *args_for_plan, "--with-counts")
+        assert counted["window_counts_requested"] is True
+        assert counted["query_executed"] is False and not reads
         planned = await cli("schema", *role_args, *args_for_plan)
+        assert counted["request_sha256"] != planned["request_sha256"]
+        assert counted["plan_sha256"] != planned["plan_sha256"]
         assert planned["field_context_sha256"] == clues["field_context_sha256"]
         assert planned["query_executed"] is False and not reads
         changed = await cli(

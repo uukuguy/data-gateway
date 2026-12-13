@@ -124,6 +124,7 @@ async def discover(
     calendar_terms=None,
     preflight=None,
     window=None,
+    with_counts=False,
     verify_synthetic=False,
     reference=None,
     from_pair=False,
@@ -255,6 +256,12 @@ async def discover(
     ):
         raise ValueError(
             "Recomputation requires synthetic SQLite, a preflight and a time window"
+        )
+    if type(with_counts) is not bool or (
+        with_counts and (not preflight or window is None or verify_synthetic)
+    ):
+        raise ValueError(
+            "Window counts require an aggregate preflight with a window, without synthetic execution"
         )
     options = clues.field_options(numeric_terms, calendar_terms)
     inferred = set()
@@ -707,7 +714,7 @@ async def discover(
             return "schema_receipt_mismatch", None
         binding["schema_receipt_sha256"] = digest
     if preflight:
-        request = aggregate_request(chosen, preflight, window)
+        request = aggregate_request(chosen, preflight, window, with_counts=with_counts)
         if verify_synthetic:
             request["aggregates"].extend(
                 [
@@ -729,6 +736,8 @@ async def discover(
         ):
             return reason, None
         chosen = dict(chosen, prepared_request=request, prepared_plan=plan)
+        if with_counts:
+            chosen["window_counts_requested"] = True
         if verify_synthetic:
             from scripts.capstone_aggregate_check import (
                 reference_rows,
@@ -955,7 +964,7 @@ async def preflight_foreign_key(
     )
 
 
-def aggregate_request(schema, op, window):
+def aggregate_request(schema, op, window, *, with_counts=False):
     fields = schema["field_bindings"]
     request = dict(
         table=schema["table_ref"],
@@ -968,6 +977,20 @@ def aggregate_request(schema, op, window):
         request["filters"] = [
             dict(field="t." + fields["time"], op="range", value=window)
         ]
+    if with_counts:
+        if window is None:
+            raise ValueError("Window counts require time bounds")
+        request["aggregates"].extend(
+            [
+                {"op": "count", "field": "*", "as": "records"},
+                {"op": "count", "field": "t." + fields["numeric"], "as": "observed"},
+                {
+                    "op": "count_distinct",
+                    "field": "t." + fields["time"],
+                    "as": "distinct_times",
+                },
+            ]
+        )
     return request
 
 
@@ -1193,6 +1216,8 @@ def receipt(
             )
         if "prepared_plan" in schema:
             plan = schema["prepared_plan"]
+            if schema.get("window_counts_requested"):
+                report["window_counts_requested"] = True
             report.update(
                 scope="authorized_aggregate_preflight_only",
                 scan_risk=plan["scan_risk"],
@@ -1331,6 +1356,11 @@ def main(*, allow_synthetic=True):
         help="Plan a numeric aggregate without executing it",
     )
     parser.add_argument(
+        "--with-counts",
+        action="store_true",
+        help="Preflight row, non-null and distinct timestamp counts together with the window metric. DISTINCT can increase scan cost.",
+    )
+    parser.add_argument(
         "--window",
         nargs=2,
         metavar=("START", "END"),
@@ -1401,6 +1431,7 @@ def main(*, allow_synthetic=True):
                     calendar_terms=args.calendar_term,
                     preflight=args.preflight,
                     window=args.window,
+                    with_counts=args.with_counts,
                     verify_synthetic=args.verify_synthetic,
                     reference=reference,
                     from_pair=args.from_pair,

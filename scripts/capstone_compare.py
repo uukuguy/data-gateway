@@ -90,6 +90,32 @@ def same_source(binding, origin, result, ref):
     )
 
 
+def count_value(value):
+    if (
+        isinstance(value, str)
+        and len(value) <= 38
+        and value.isascii()
+        and value.isdigit()
+    ):
+        value = int(value)
+    if type(value) is not int or value < 0:
+        raise ValueError
+    return value
+
+
+def check_counts(row, rows):
+    """Compare independent row multiplicities. Equal counts cannot establish coverage."""
+    if count_value(row["records"]) != len(rows):
+        return "record_count_mismatch"
+    if count_value(row["observed"]) != sum(value is not None for _, value in rows):
+        return "nonnull_count_mismatch"
+    if count_value(row["distinct_times"]) != len(
+        {local_time_key(stamp) for stamp, _ in rows}
+    ):
+        return "distinct_time_count_mismatch"
+    return None
+
+
 def compare(plan, packet, ref):
     if not (
         plan["scope"] == "authorized_aggregate_preflight_only"
@@ -124,10 +150,17 @@ def compare(plan, packet, ref):
     result = packet["data"]
     if not same_source(plan["evidence_binding"], packet["provenance"], result, ref):
         return "source_mismatch"
+    with_counts = plan.get("window_counts_requested", False)
+    if type(with_counts) is not bool:
+        return "invalid_preflight"
     fields = dict(numeric=ref["numeric_field"], time=ref["time_field"])
     request = aggregate_request(
-        dict(table_ref=ref["table"], field_bindings=fields), ref["op"], ref["window"]
+        dict(table_ref=ref["table"], field_bindings=fields),
+        ref["op"],
+        ref["window"],
+        with_counts=with_counts,
     )
+    outputs = [a["as"] for a in request["aggregates"]]
     if "field_terms_sha256" in plan or "field_context_sha256" in plan:
         context = plan.get("field_context_sha256")
         if not isinstance(context, str) or not re.fullmatch("[0-9a-f]{64}", context):
@@ -157,17 +190,21 @@ def compare(plan, packet, ref):
             type(result[k]) is int and result[k] == 1
             for k in ("limit", "returned_rows")
         )
-        and result["outputs"] == ["metric"]
+        and result["outputs"] == outputs
         and isinstance(result["rows"], list)
         and len(result["rows"]) == 1
         and isinstance(result["rows"][0], dict)
-        and set(result["rows"][0]) == {"metric"}
+        and set(result["rows"][0]) == set(outputs)
     ):
         return "invalid_result"
     value = result["rows"][0]["metric"]
     actual = None if value is None else number(value)
     expected = recompute(ref["rows"], ref["op"], ref["window"])
-    return None if actual == expected else "aggregate_mismatch"
+    if actual != expected:
+        return "aggregate_mismatch"
+    if with_counts:
+        return check_counts(result["rows"][0], ref["rows"])
+    return None
 
 
 def main(argv):
@@ -177,12 +214,13 @@ def main(argv):
     for name in ("preflight", "result", "reference"):
         parser.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args(argv)
+    plan = {}
     try:
+        plan = read_receipt(args.preflight, exact_decimals=True)
         reason = compare(
-            *(
-                read_receipt(path, exact_decimals=True)
-                for path in (args.preflight, args.result, args.reference)
-            )
+            plan,
+            read_receipt(args.result, exact_decimals=True),
+            read_receipt(args.reference, exact_decimals=True),
         )
     except (KeyError, ValueError, TypeError, ArithmeticError, RecursionError):
         reason = "invalid_input"
@@ -192,6 +230,8 @@ def main(argv):
                 scope="offline_aggregate_comparison",
                 stop_reason=reason,
                 aggregate_matched=reason is None,
+                window_counts_matched=reason is None
+                and plan.get("window_counts_requested") is True,
                 gateway_contacted=False,
                 query_executed_by_checker=False,
                 production_verified=False,

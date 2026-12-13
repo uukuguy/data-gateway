@@ -34,7 +34,8 @@ def evidence(tmp_path, request):
             allowed_tables=["main.private_table"],
         )
     )
-    options = getattr(request, "param", {})
+    options = dict(getattr(request, "param", {}))
+    with_counts = options.pop("with_counts", False)
     schema = client.describe_data_table("main.private_table", **options)["data"]
     if options:
         schema.update(
@@ -47,7 +48,8 @@ def evidence(tmp_path, request):
         exact_field_types=[],
     )
     window = ["2025-01-01", "2025-01-02"]
-    query = aggregate_request(schema, "sum", window)
+    query = aggregate_request(schema, "sum", window, with_counts=with_counts)
+    schema["window_counts_requested"] = with_counts
     plan = client.prepare_data_query(query)["data"]
     packet = client.execute_data_query(query, plan["query_ref"])
     source = dict(
@@ -97,6 +99,8 @@ def run(tmp_path, evidence):
             scope="offline_aggregate_comparison",
             stop_reason=reason,
             aggregate_matched=reason is None,
+            window_counts_matched=reason is None
+            and evidence[0].get("window_counts_requested") is True,
             gateway_contacted=False,
             query_executed_by_checker=False,
             production_verified=False,
@@ -196,3 +200,46 @@ def test_offline_compare_requires_same_field_context(run, evidence):
     run("plan_mismatch")
     del plan["field_context_sha256"]
     run("plan_mismatch")
+
+
+@pytest.mark.parametrize(
+    "evidence", [{"numeric_terms": ["amount"], "with_counts": True}], indirect=True
+)
+def test_same_sum_does_not_hide_different_window_inputs(run, evidence):
+    plan, packet, ref = evidence
+    row = packet["data"]["rows"][0]
+    assert row == dict(metric=1, records=3, observed=2, distinct_times=1)
+    assert packet["data"]["aggregate_review"]["count_status"] == "ready"
+    run()
+    null_row = ref["rows"].pop()
+    run("record_count_mismatch")
+    ref["rows"].append([null_row[0], 0])
+    run("nonnull_count_mismatch")
+    ref["rows"][-1] = ["2025-01-01T00:00:00.000000001", None]
+    run("distinct_time_count_mismatch")
+    ref["rows"][-1] = ["2025-01-01T00:00:00.000000000", None]
+    row["records"] = "3"
+    run()
+    row["distinct_times"] = True
+    run("invalid_input")
+    del row["distinct_times"]
+    run("invalid_result")
+    del plan["window_counts_requested"]
+    run("plan_mismatch")
+
+
+@pytest.mark.parametrize("evidence", [{"with_counts": True}], indirect=True)
+def test_counted_empty_all_null_and_zero(run, evidence):
+    _, packet, ref = evidence
+    row = packet["data"]["rows"][0]
+    row.update(metric=None, records=0, observed=0, distinct_times=0)
+    ref["rows"] = []
+    run()
+    ref["rows"].append([ref["window"][0], None])
+    run("record_count_mismatch")
+    row.update(records=1, distinct_times=1)
+    run()
+    ref["rows"][0][1] = 0
+    run("aggregate_mismatch")
+    row.update(metric=0, observed=1)
+    run()
