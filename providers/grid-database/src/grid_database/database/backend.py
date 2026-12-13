@@ -119,12 +119,25 @@ class DatabaseBackend:
         if not source.available:
             raise SourceError('source_not_connected', 'This table is cataloged but its data file is not connected')
         definition = self.describe_table(source.key)
-        available = {c['name'].casefold(): c['name'] for c in definition['columns']}
+        types = {c['name']: c['data_type'] for c in definition['columns']}
+        # Quoted identifiers can differ even when their Unicode folds match.
+        available = {}
+        for column in types:
+            key = column.casefold()
+            available[key] = column if key not in available else None
 
         def field(name, path):
+            if isinstance(name, str) and name in types:
+                return name
             if isinstance(name, str) and name.casefold() in available:
-                return available[name.casefold()]
-            suggestion = unique_near_name(name, available.values()) if isinstance(name, str) else None
+                match = available[name.casefold()]
+                if match is None:
+                    raise ArgumentRejection(
+                        '多个源字段忽略大小写后相同，请使用目录中的精确字段名。本调用未执行。',
+                        path=path, value=name, executed=False, correctable=False,
+                        legal_value_source='该物理表 describe_source_table 或 describe_data_table 的 columns[].name。')
+                return match
+            suggestion = unique_near_name(name, types) if isinstance(name, str) else None
             message = '未知源字段。本调用未执行。'
             message += f' 未改写请求。唯一接近的字段是 {suggestion}。' if suggestion else ' 没有唯一的字段改法。'
             raise ArgumentRejection(
@@ -132,10 +145,9 @@ class DatabaseBackend:
                 correctable=suggestion is not None, suggestion=suggestion,
                 legal_value_source='该物理表 describe_source_table 或 describe_data_table 的 columns[].name。搜索不完整时不是全量名单。')
 
-        projection = [field(item, f'/columns/{index}') for index, item in enumerate(columns)] if columns is not None else list(available.values())
+        projection = [field(item, f'/columns/{index}') for index, item in enumerate(columns)] if columns is not None else list(types)
         if not projection or len(projection) != len(set(projection)):
             raise ValueError('Select distinct source fields')
-        types = {c['name']: c['data_type'] for c in definition['columns']}
         conditions, parameters = [], []
         temporal_identity = None
         for field_name, raw in (filters or {}).items():
@@ -189,10 +201,10 @@ class DatabaseBackend:
             problem = None
             for index, item in enumerate(order_by):
                 if isinstance(item, str) and item.casefold() in available:
-                    example.append(available[item.casefold()])
+                    example.append(field(item, f'/order_by/{index}'))
                     continue
                 if isinstance(item, str) and item.startswith('-') and item[1:].casefold() in available:
-                    example.append(available[item[1:].casefold()])
+                    example.append(field(item[1:], f'/order_by/{index}'))
                     problem = problem or (index, item, 'descending')
                     continue
                 problem = problem or (index, item, 'unknown')
