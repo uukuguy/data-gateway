@@ -449,10 +449,22 @@ class DamengSchemaTests(unittest.TestCase):
         ):
             session.return_value.__enter__.return_value.read.side_effect = read
             first = service.prepare_data_query(request)["data"]
+            original = service.describe_data_table("DEMO.READINGS")
+            self.assertEqual(original["data"]["columns"][0]["scale"], 2)
             column["DATA_SCALE"] = 4
+            refreshed = service.describe_data_table("DEMO.READINGS")
+            self.assertEqual(refreshed["data"]["columns"][0]["scale"], 4)
+            self.assertEqual(original["data"]["columns"][0]["scale"], 2)
             denied = service.execute_data_query(request, first["query_ref"])
             self.assertEqual(denied["error"]["scope"]["path"], "/expected_query_ref")
             metadata.clear()
+            for include_keys in (False, True):
+                missing = service.describe_data_table(
+                    "DEMO.READINGS", include_foreign_keys=include_keys
+                )
+                self.assertEqual(missing["error"]["reason"], "schema_unavailable")
+                self.assertEqual(missing["data"], {})
+                self.assertFalse(missing["error"]["scope"]["executed"])
             unavailable = service.prepare_data_query(
                 dict(
                     table="DEMO.READINGS",

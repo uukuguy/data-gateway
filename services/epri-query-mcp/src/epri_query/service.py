@@ -36,12 +36,20 @@ class QueryService(BaseService):
             expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
             expected_source_revision: ExpectedRevision=None) -> Result:
         """Describe columns, primary key and indexes. include_foreign_keys requests visible outgoing references to authorized primary keys. Use all ordered pairs and foreign_key_direction on joins. Empty or unavailable metadata never proves no relationship."""
-        if not include_foreign_keys:
-            return self.backend.describe_table(table)
-        if self.backend.driver.name == "dameng":
+        # A stable Dameng connection does not identify a schema revision.
+        # Rediscovery after a rejected plan must see the current definition.
+        unversioned = self.backend.driver.name == "dameng"
+        if unversioned:
             self.backend.refresh_query_tables([table])
+        if not unversioned and not include_foreign_keys:
+            return self.backend.describe_table(table)
         source = self.backend.require_physical_table(table)
         data = self.backend.describe_table(source.key, refresh=True)
+        if unversioned and not data["columns"]:
+            raise SourceError("schema_unavailable", "No visible column definitions. Rediscover the table.",
+                              path="/table", executed=False)
+        if not include_foreign_keys:
+            return data
         data.pop("source_schema", None)
         keys = outgoing(self.backend, source, {c["name"] for c in data["columns"]})
         return dict(data, foreign_keys=keys or [], foreign_key_scope=(

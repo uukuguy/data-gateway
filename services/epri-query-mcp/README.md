@@ -126,6 +126,8 @@ Makefile 默认只显示帮助，不启动服务、不连接内网。`run` 必�
 
 #### 从授权元数据核对外键
 
+达梦连接没有可核对的数据版本。每次调用 `describe_data_table` 都会重新核对表或视图的可见性并读取列定义和主键，无需等待目录缓存过期。若列定义已不可见，返回 `schema_unavailable`，应重新发现授权表。结构刷新不提供数据快照，旧计划被拒绝后仍需重新预检。
+
 在 `describe_data_table` 中显式传入 `include_foreign_keys=true`，仅按当前表向外查找指向已授权、可读表完整主键的声明。该操作不查询业务记录。每项 `foreign_keys` 给出 `target_table` 和按外键声明顺序排列的 `pairs`，每对含 `source_column` 与 `target_column`。按原顺序使用全部配对，不能分别按列名或目标主键顺序排序。
 
 - 若原表声明外键指向待关联表，在该条 `joins` 中指定 `foreign_key_direction="left_to_right"`。若新表声明外键指向已有表，则用 `right_to_left` 并交换每对字段的左右方向。首对填入 `left` 和 `right`，其余依次放入 `additional_pairs`。不指定方向时仍允许自行核实的显式关联。

@@ -70,11 +70,31 @@ class TableResolutionTests(unittest.TestCase):
             self.assertEqual(search(query=ref, exact_table=True)["status"], "error")
         self.describe.assert_not_called()
 
+    def test_description_rechecks_visibility_and_short_name_before_cache_expiry(self):
+        self.tables[:] = [Table("A", "T", "")]
+        describe = self.service.describe_data_table
+        self.assertEqual(describe("A.T")["status"], "ok")
+        self.tables.append(Table("B", "T", ""))
+        ambiguous = describe("T")
+        self.assertEqual(ambiguous["error"]["scope"]["example"], ["A.T", "B.T"])
+        self.tables.pop(0)
+        with patch.object(self.service.backend.driver, "session") as session:
+            read = session.return_value.__enter__.return_value.read
+            read.side_effect = [[], []]
+            removed = describe("A.T")
+            self.assertEqual(read.call_count, 2)
+        self.assertEqual(removed["status"], "error")
+        self.assertEqual(removed["data"], {})
+        self.describe.assert_called_once()
+
     def test_exact_qualified_spelling_resolves_case_collision(self):
         self.tables.append(Table("A", "t", ""))
-        for name in ["A.T", "A.t"]:
-            reply = self.service.describe_data_table(name)
-            self.assertEqual(reply["data"]["table_ref"], name)
+        with patch.object(self.service.backend.driver, "session") as session:
+            read = session.return_value.__enter__.return_value.read
+            read.side_effect = [[{"OWNER": "A", "TABLE_NAME": "t"}], []]
+            for name in ["A.T", "A.t"]:
+                reply = self.service.describe_data_table(name)
+                self.assertEqual(reply["data"]["table_ref"], name)
         self.assertEqual(self.service.describe_data_table("a.t")["status"], "error")
 
     def test_typo_never_suggests_switching_schema_or_unreadable_table(self):
