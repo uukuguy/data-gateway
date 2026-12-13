@@ -18,6 +18,7 @@ FILES = {
         for name in (
             "capstone_compare",
             "capstone_task_compare",
+            "capstone_task_display",
             "capstone_field_errors",
             "capstone_field_terms",
             "capstone_metadata",

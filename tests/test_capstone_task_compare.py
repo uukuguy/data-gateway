@@ -27,6 +27,7 @@ def test_offline_task_metric_rechecks_original_task_and_private_reference(
     from scripts.check_capstone_native_grants import run, PROVIDER, PREPARE, EXECUTE
 
     output = tmp_path / "task"
+    fmt = "html" if counted else "markdown"
     window = ["2025-01-01", "2025-01-02"]
     rows = [[window[0], 1], [window[0], None]]
     ref = dict(
@@ -94,16 +95,18 @@ def test_offline_task_metric_rechecks_original_task_and_private_reference(
                 "submit_report",
                 dict(
                     title="核验",
-                    summary="{{value}}",
+                    summary="汇总 {{value}}，变化 {{derived}}",
                     sections=[
-                        dict(heading="结论", body="汇总"),
+                        dict(heading="结论", body="汇总 {{value}}"),
                         dict(heading="依据与局限", body="合成"),
                     ],
                     citations=["e0003"],
                     metrics=[
                         dict(
                             id="value",
-                            label="汇总",
+                            label="汇总 & 统计",
+                            unit="MWh",
+                            decimals=3,
                             ref=dict(
                                 evidence_id="e0003", pointer="/data/rows/0/answer"
                             ),
@@ -143,10 +146,11 @@ def test_offline_task_metric_rechecks_original_task_and_private_reference(
                 "核验",
                 resolve_requirements(
                     {
+                        "delivery": {"format": fmt},
                         "data": {
                             "allow_synthetic": True,
                             "expected_data_environment": "synthetic",
-                        }
+                        },
                     }
                 ),
                 None,
@@ -173,7 +177,12 @@ def test_offline_task_metric_rechecks_original_task_and_private_reference(
     build(app)
     reference = tmp_path / "reference.json"
 
-    def check(reason=None, baseline=ref, metric="value"):
+    def check(reason=None, baseline=ref, metric="value", display=None):
+        options = []
+        if display is not None:
+            spec = tmp_path / "approved.json"
+            spec.write_text(json.dumps(display))
+            options = ["--display-reference", spec]
         reference.write_text(json.dumps(baseline))
         proc = subprocess.run(
             [
@@ -188,6 +197,7 @@ def test_offline_task_metric_rechecks_original_task_and_private_reference(
                 reference,
                 "--metric-id",
                 metric,
+                *options,
             ],
             capture_output=True,
             text=True,
@@ -197,8 +207,11 @@ def test_offline_task_metric_rechecks_original_task_and_private_reference(
         assert proc.returncode == (2 if reason else 0), proc.stdout
         report = json.loads(proc.stdout)
         assert report["stop_reason"] == reason
-        assert report["task_metric_matched"] is (reason is None)
-        assert report["window_counts_matched"] is (counted and reason is None)
+        matched = reason is None or display is not None
+        assert report["task_metric_matched"] is matched
+        assert report["window_counts_matched"] is (counted and matched)
+        assert report["display_checked"] is (display is not None)
+        assert report["display_matched"] is (display is not None and reason is None)
         assert not any(
             report[k]
             for k in (
@@ -216,6 +229,34 @@ def test_offline_task_metric_rechecks_original_task_and_private_reference(
     change_ref = dict(operation="percent_change", inputs=[ref, previous])
     scaled = dict(operation="scale", factor=0.01, inputs=[change_ref])
     check(None, scaled, "derived")
+    spec = dict(id="value", label="汇总 & 统计", unit="MWh", decimals=3)
+    check(display=spec)
+    check(
+        None, scaled, "derived", dict(id="derived", label="变化", unit="", decimals=2)
+    )
+    check("display_definition_mismatch", display=dict(spec, unit="kWh"))
+    check("display_definition_mismatch", display=dict(spec, decimals=2))
+    check("invalid_display_reference", display=dict(spec, decimals=True))
+    report = output / ("report.html" if fmt == "html" else "report.md")
+    rendered = report.read_text()
+    assert "1.000 MWh" in rendered
+    report.write_text(rendered.replace("1.000 MWh", "1.001 MWh", 1))
+    check("display_artifact_mismatch", display=spec)
+    if fmt == "html":
+        report.write_text(
+            rendered.replace('class="number">1.000', 'class="number">1.002')
+        )
+        check("display_artifact_mismatch", display=spec)
+    else:
+        path = output / "document.json"
+        original = path.read_bytes()
+        doc = json.loads(original)
+        doc["summary"] = "无占位"
+        doc["sections"][0]["body"] = "仅正文"
+        path.write_text(json.dumps(doc))
+        check("metric_not_displayed", display=spec)
+        path.write_bytes(original)
+    report.write_text(rendered)
     check("calculation_context_mismatch", dict(scaled, factor=0.1), "derived")
     reversed_order = dict(change_ref, inputs=[previous, ref])
     check("metric_context_mismatch", dict(scaled, inputs=[reversed_order]), "derived")

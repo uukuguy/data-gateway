@@ -11,6 +11,7 @@ import re
 from data_gateway.agent_environment import EvidenceInvalidated, TaskEnvironment
 from scripts.capstone_compare import check_counts, number, recompute, valid_reference
 from scripts.capstone_field_errors import read_receipt
+from scripts.capstone_task_display import verify_display
 from scripts.check_capstone_catalog import fingerprint
 from scripts.check_capstone_schema import aggregate_request
 from scripts.check_capstone_sources import ENVIRONMENTS
@@ -22,6 +23,10 @@ class TaskSnapshot:
     citations: set
     environment: str
     tools: list
+    document: dict
+    format: str
+    delivery: dict
+    artifact: str
 
 
 def load_metric(root, metric_id):
@@ -31,10 +36,12 @@ def load_metric(root, metric_id):
     state = read("run.json")
     if state["status"] != "complete" or state.get("evidence_usable", True) is not True:
         raise ValueError
-    metrics = read("document.json")["metrics"]
+    document = read("document.json")
+    metrics = document["metrics"]
     [metric] = [item for item in metrics if item["id"] == metric_id]
     ref = metric["ref"]
-    requirements = read("effective-requirements.json")["data"]
+    effective = read("effective-requirements.json")
+    requirements = effective["data"]
     env = requirements["expected_data_environment"]
     if (
         env in ("synthetic", "recorded_sample")
@@ -47,7 +54,16 @@ def load_metric(root, metric_id):
     citations = state["delivery"]["citations"]
     if not isinstance(citations, list):
         raise ValueError
-    return TaskSnapshot(read("evidence.json"), set(citations), env, tools), ref
+    return TaskSnapshot(
+        read("evidence.json"),
+        set(citations),
+        env,
+        tools,
+        document,
+        effective.get("delivery", {}).get("format"),
+        state["delivery"],
+        state.get("artifact"),
+    ), ref
 
 
 def cited_chain(task, ref):
@@ -231,8 +247,7 @@ def calculate(operation, values, factor):
     raise ValueError
 
 
-def compare_task(root, metric_id, ref):
-    task, pointer = load_metric(root, metric_id)
+def compare_task(task, pointer, ref):
     revisions = {}
     counted = True
 
@@ -301,8 +316,8 @@ def compare_task(root, metric_id, ref):
             return "calculation_mismatch", None, set()
         return None, value, sources
 
-    reason, _, _ = visit(pointer, ref)
-    return reason, reason is None and counted
+    reason, value, _ = visit(pointer, ref)
+    return reason, reason is None and counted, value
 
 
 def main(argv):
@@ -312,14 +327,27 @@ def main(argv):
     parser.add_argument("--task-dir", required=True, type=Path)
     parser.add_argument("--metric-id", required=True)
     parser.add_argument("--reference", required=True, type=Path)
+    parser.add_argument(
+        "--display-reference",
+        type=Path,
+        help="Check the delivered HTML or Markdown against approved metric id, label, unit and decimals.",
+    )
     args = parser.parse_args(argv)
+    matched = counts = False
     try:
-        reason, counts = compare_task(
-            args.task_dir,
-            args.metric_id,
+        task, pointer = load_metric(args.task_dir, args.metric_id)
+        reason, counts, value = compare_task(
+            task,
+            pointer,
             read_receipt(args.reference, exact_decimals=True),
         )
+        matched = reason is None
+        if matched and args.display_reference is not None:
+            reason = verify_display(
+                args.task_dir, task, args.metric_id, value, args.display_reference
+            )
     except (
+        OSError,
         KeyError,
         TypeError,
         ValueError,
@@ -329,13 +357,15 @@ def main(argv):
         RecursionError,
         EvidenceInvalidated,
     ):
-        reason, counts = "invalid_task_evidence", False
+        reason = "invalid_display_input" if matched else "invalid_task_evidence"
     print(
         json.dumps(
             dict(
                 scope="offline_task_metric",
                 stop_reason=reason,
-                task_metric_matched=reason is None,
+                task_metric_matched=matched,
+                display_checked=args.display_reference is not None and matched,
+                display_matched=args.display_reference is not None and reason is None,
                 window_counts_matched=counts,
                 gateway_contacted=False,
                 query_executed_by_checker=False,
