@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import os
+from threading import Lock
 
 from starlette.responses import JSONResponse
 
@@ -12,42 +13,40 @@ class BearerMiddleware:
     def __init__(self, app, token, management_token=None, *, grants=None):
         self.app, self.token, self.management_token = app, token, management_token
         self.grant_path = os.getenv('DATA_GATEWAY_ACCESS_FILE') if grants is None else None
-        self._grant_stat = None
+        self._grant_lock = Lock()
         self._grant_cache = None
-        if grants is not None:
-            self.grants = parse_grants(grants)
-        else:
-            self.grants = self._load_and_cache_grants()
+        self.grants = parse_grants(grants) if grants is not None else {}
+        if self.grant_path:
+            self._current_grants()
         if token in self.grants or management_token in self.grants:
             raise ValueError('Scoped tokens must differ from instance and management tokens')
 
-    def _load_and_cache_grants(self):
-        grants = load_grants(self.grant_path)
-        if self.grant_path:
-            stat = os.stat(self.grant_path)
-            self._grant_stat = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
-            self._grant_cache = grants
-        return grants
+    def _grant_version(self):
+        stat = os.stat(self.grant_path)
+        return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
 
     def _current_grants(self):
         if not self.grant_path:
             return self.grants
-        try:
-            stat = os.stat(self.grant_path)
-            stat_key = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
-            if self._grant_stat == stat_key and self._grant_cache is not None:
-                return self._grant_cache
-            grants = load_grants(self.grant_path)
-            if self.token in grants or self.management_token in grants:
-                raise ValueError('Access grant conflicts with an instance credential')
-            self._grant_stat = stat_key
-            self._grant_cache = grants
-            self.grants = grants
-            return grants
-        except (OSError, ValueError):
-            self._grant_stat = None
-            self._grant_cache = None
-            raise
+        # Request handlers and background validation share one versioned cache.
+        with self._grant_lock:
+            try:
+                for _ in range(2):
+                    version = self._grant_version()
+                    if self._grant_cache is not None and self._grant_cache[0] == version:
+                        return self._grant_cache[1]
+                    grants = load_grants(self.grant_path)
+                    if self._grant_version() != version:
+                        continue
+                    if self.token in grants or self.management_token in grants:
+                        raise ValueError('Access grant conflicts with an instance credential')
+                    self._grant_cache = (version, grants)
+                    self.grants = grants
+                    return grants
+                raise ValueError('Access configuration changed while loading')
+            except (OSError, ValueError):
+                self._grant_cache = None
+                raise
 
     async def __call__(self, scope, receive, send):
         grant = None

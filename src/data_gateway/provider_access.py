@@ -45,7 +45,18 @@ def access_scope(grant, *, principal=None, validate=None):
 
 
 def load_grants(path):
-    return parse_grants(json.loads(Path(path).read_text())) if path else {}
+    if not path:
+        return {}
+
+    def unique_fields(items):
+        fields = {}
+        for key, value in items:
+            if key in fields:
+                raise ValueError('Duplicate access configuration key')
+            fields[key] = value
+        return fields
+
+    return parse_grants(json.loads(Path(path).read_text(), object_pairs_hook=unique_fields))
 
 
 def parse_grants(document):
