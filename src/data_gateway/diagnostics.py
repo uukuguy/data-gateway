@@ -69,6 +69,7 @@ _NATIVE_REASONS = frozenset({
     'source_instance_mismatch', 'service_instance_mismatch',
     'data_environment_mismatch', 'data_environment_unknown',
     'query_ref_required', 'invalid_request', 'service_busy', 'source_error', 'source_response_limit',
+    'source_revision_mismatch', 'source_revision_unavailable', 'schema_unavailable', 'schema_recheck_failed',
     'source_changed', 'source_not_connected', 'query_timeout', 'source_timeout',
     'database_read_error', 'request_cancelled', 'snapshot_incomplete', 'snapshot_mismatch',
     'object_not_found', 'metric_object_binding_unverified', 'relation_field_missing',
@@ -78,14 +79,26 @@ _NATIVE_REASONS = frozenset({
 })
 
 
+_DISCARDED_QUERY_CODES = {
+    'source_changed': 'query_rows_discarded_source_changed',
+    'schema_recheck_failed': 'query_rows_discarded_schema_unverified',
+}
+
+
 def business_error_code(packet):
     gaps = packet.get('gaps')
     if isinstance(gaps, list) and gaps and isinstance(gaps[0], dict):
-        return identifier(gaps[0].get('reason'))
+        code = identifier(gaps[0].get('reason'))
+        # A free-form gap alone cannot establish a completed query.
+        return None if code in _DISCARDED_QUERY_CODES.values() else code
     error = packet.get('error')
     if packet.get('status') == 'error' and isinstance(error, dict):
         reason = identifier(error.get('reason'))
         scope = error.get('scope')
+        if (reason in _DISCARDED_QUERY_CODES and packet.get('data') == {}
+                and isinstance(scope, dict) and scope.get('executed') is True
+                and scope.get('rows_discarded') is True and scope.get('source_accessed') is not False):
+            return _DISCARDED_QUERY_CODES[reason]
         if (reason == 'invalid_request' and isinstance(scope, dict)
                 and scope.get('path') == '/expected_query_ref'
                 and scope.get('executed') is False

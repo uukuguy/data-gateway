@@ -52,6 +52,27 @@ from data_gateway.toolset_runtime import record_business_status
                 ({"next_action": "secret"}, "invalid_request"),
             ]
         ],
+        *[
+            (
+                {"status": "error", "data": data, "error": {"reason": reason,
+                 "message": "secret", "scope": scope}},
+                code,
+            )
+            for reason, derived in [
+                ("source_changed", "query_rows_discarded_source_changed"),
+                ("schema_recheck_failed", "query_rows_discarded_schema_unverified"),
+            ]
+            for scope, data, code in [
+                (dict(executed=True, rows_discarded=True), {}, derived),
+                (dict(executed=True, rows_discarded=True), {"rows": ["secret"]}, reason),
+                (dict(executed=True, rows_discarded=True, source_accessed=False), {}, reason),
+                (dict(executed=True), {}, reason),
+                (dict(executed=1, rows_discarded=True), {}, reason),
+                (dict(executed=False, rows_discarded=True), {}, reason),
+                (dict(executed=True, rows_discarded="true"), {}, reason),
+            ]
+        ],
+        ({"status": "error", "gaps": [{"reason": "query_rows_discarded_source_changed"}]}, None),
         ({"status": "error", "error": {"reason": "secret"}}, None),
         ({"status": "error", "error": {"reason": ["secret"]}}, None),
         ({"status": "ok", "error": {"reason": "invalid_request"}}, None),

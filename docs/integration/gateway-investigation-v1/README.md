@@ -42,7 +42,12 @@ Capstone 后端校验当前工作空间、Thread 和调查归属，再提交账�
 | `unknown` 且无原因码 | 可能仍在排队或执行，也可能终态未写入。保留原编号继续查证。 |
 | `observed` 且状态为 `ok` | 网关已观测成功。即使客户端未收到响应，回执也只提供执行信息，无法恢复业务正文。 |
 | `unknown` 且原因为 `mcp_execution_unknown` | 已进入上游调用，网关无法确认结果。即使记录了耗时，`observed_status` 仍为空。按上游凭据查证，避免重放。 |
+| `observed/error` 且原因为 `query_ref_mismatch` | 提供方在执行前拒绝了旧预检引用。核对请求与来源后重新预检。 |
+| `observed/error` 且原因为 `query_rows_discarded_source_changed` | 提供方报告查询已执行，因来源或结构变化丢弃了结果。核对同批证据，停止使用旧计划，不自动重发。 |
+| `observed/error` 且原因为 `query_rows_discarded_schema_unverified` | 提供方报告查询已执行，但无法完成结构复核，已丢弃结果。先排查元数据访问和请求预算，不自动重发。 |
 | `observed` 且状态为 `failed`，原因为 `mcp_session_lost_before_dispatch` 或 `mcp_connect_failed` | 本次原生工具未派发。待连接恢复，重新发现并预检后，使用新编号发起请求。 |
+
+两种结果丢弃码要求原生错误同时包含空的 `data` 对象、`error.scope.executed=true` 和 `error.scope.rows_discarded=true`，且未声明 `source_accessed=false`。单独的 `source_changed` 或 `schema_recheck_failed` 不足以确定是否执行。脱敏导出仅保留 `source_unavailable` 分类。
 
 同一绑定内的重复提交只返回原登记回执。绑定关闭后不再接收新的业务调用，原有授权和有效期内仍可查回。
 
