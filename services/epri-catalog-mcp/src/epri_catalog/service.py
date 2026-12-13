@@ -5,6 +5,31 @@ from .region_members import RegionMembers
 from .regions import discover_region_scopes, resolve_region_scope
 from .errors import SourceError
 
+
+def _code(value):
+    if type(value) is int:
+        return str(value)
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _verify_metrics(rows, filters):
+    for row in rows:
+        if not _code(row.get('MEAS_ID')) or not _code(row.get('OBJ_ID')):
+            raise SourceError('metric_identity_invalid', 'Metric definition lacks a reusable identity')
+        if any(_code(row.get(key)) != _code(value) for key, value in filters.items()):
+            raise SourceError('metric_identity_mismatch', 'Database equality matched a different metric identity')
+
+
+def _unit_table(backend, schema):
+    key = (schema + '.SG_DIC_MEASTYPE').casefold()
+    matches = [t for t in backend._catalog() if t.key.casefold() == key]
+    if len(matches) != 1 or not matches[0].available:
+        return None
+    table = matches[0].key
+    fields = {c['name'] for c in backend.describe_table(table)['columns']}
+    return table if {'CODE', 'DIMENSION'} <= fields else None
+
+
 class CatalogService(BaseService):
     service_name='电科院目录 MCP'
     tools=('describe_service','discover_business_objects','find_business_objects','get_business_object',
@@ -83,7 +108,7 @@ class CatalogService(BaseService):
         if kind in identities:
             code, name = identities[kind]
             defs=self.backend.query_records(schema+'.SG_META_OBJECT',columns=['CODE','NAME_ENG','EFFECT_FLAG'],filters={'CODE':code},limit=2)['rows']
-            if len(defs)!=1 or defs[0]['NAME_ENG']!=name or defs[0]['EFFECT_FLAG']!='Y':
+            if len(defs)!=1 or _code(defs[0].get('CODE')) != code or defs[0].get('NAME_ENG')!=name or defs[0].get('EFFECT_FLAG')!='Y':
                 raise SourceError('metric_object_binding_unverified','Object type binding differs from approved source mapping')
             # Generator table names are also present on grid definitions.
             if kind == 'generator':
@@ -94,14 +119,22 @@ class CatalogService(BaseService):
         name=schema+'.SG_SYS_MEAS_B'
         allowed={'MEAS_ID','OBJ_ID','TABLE_NAME_ENG','NAME_CHN','DESCR','MEAS_TYPE'}
         columns=[c['name'] for c in self.backend.describe_table(name)['columns'] if c['name'] in allowed]
+        if not {'OBJ_ID', 'MEAS_ID', *filters} <= set(columns):
+            raise SourceError('metric_schema_not_supported', 'Metric definition lacks required identity or binding columns')
         page=self.backend.query_records(name,columns=columns,filters=filters,query=query,limit=limit,offset=offset)
-        metrics=[]
-        for r in page['rows']:
-            unit=None
-            unit_table=schema+'.SG_DIC_MEASTYPE'
-            if any(t.key==unit_table for t in self.backend._catalog()):
-                units=self.backend.query_records(unit_table,columns=['CODE','DIMENSION'],filters={'CODE':str(r['MEAS_TYPE'])},limit=2)['rows']
-                if len(units)==1:unit=units[0]['DIMENSION']
+        _verify_metrics(page['rows'], filters)
+        codes = [_code(row.get('MEAS_TYPE')) for row in page['rows']]
+        unit_table = _unit_table(self.backend, schema) if any(codes) else None
+        units = {}
+        metrics = []
+        for r, code in zip(page['rows'], codes):
+            if unit_table and code and code not in units:
+                matches = self.backend.query_records(
+                    unit_table, columns=['CODE', 'DIMENSION'], filters={'CODE': code}, limit=2
+                )['rows']
+                units[code] = (matches[0]['DIMENSION'] if len(matches) == 1
+                               and _code(matches[0]['CODE']) == code else None)
+            unit = units.get(code)
             metrics.append({'measurement_id':r['MEAS_ID'],'measurement_object_type':r['OBJ_ID'],
                 'name':r.get('NAME_CHN') or r.get('DESCR'),'definition':r.get('DESCR'),'unit':unit,
                 'obsolete':any('作废' in str(r.get(k) or '') for k in ('NAME_CHN','DESCR')),

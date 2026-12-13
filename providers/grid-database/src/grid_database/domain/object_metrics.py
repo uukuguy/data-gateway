@@ -5,6 +5,30 @@ from grid_database.domain.coverage_index import check_source_revision, source_re
 from data_gateway.source_errors import SourceError
 
 
+def _code(value):
+    if type(value) is int:
+        return str(value)
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _verify_metrics(rows, filters):
+    for row in rows:
+        if not _code(row.get('MEAS_ID')) or not _code(row.get('OBJ_ID')):
+            raise SourceError('metric_identity_invalid', 'Metric definition lacks a reusable identity')
+        if any(_code(row.get(key)) != _code(value) for key, value in filters.items()):
+            raise SourceError('metric_identity_mismatch', 'Database equality matched a different metric identity')
+
+
+def _unit_table(backend, schema):
+    key = (schema + '.SG_DIC_MEASTYPE').casefold()
+    matches = [t for t in backend._catalog() if t.key.casefold() == key]
+    if len(matches) != 1 or not matches[0].available:
+        return None
+    table = matches[0].key
+    fields = {c['name'] for c in backend.describe_table(table)['columns']}
+    return table if {'CODE', 'DIMENSION'} <= fields else None
+
+
 class ObjectMetrics:
     def __init__(self, gateway, schema='SG_DATACENTER'):
         self.gateway, self.schema = gateway, schema
@@ -30,7 +54,7 @@ class ObjectMetrics:
         if object_ref['object_type'] in explicit_identities:
             code, name = explicit_identities[object_ref['object_type']]
             definitions = self.metadata.query_records(self.schema+'.SG_META_OBJECT', filters={'CODE':code},limit=2)['rows']
-            if len(definitions)!=1 or definitions[0].get('NAME_ENG')!=name or definitions[0].get('EFFECT_FLAG')!='Y':
+            if len(definitions)!=1 or _code(definitions[0].get('CODE')) != code or definitions[0].get('NAME_ENG')!=name or definitions[0].get('EFFECT_FLAG')!='Y':
                 raise SourceError('metric_object_binding_unverified','Source object type differs from the approved adapter')
             filters = {'OBJ_ID':code}
             # Generator table names are also present on grid definitions.
@@ -40,15 +64,19 @@ class ObjectMetrics:
             filters = {'TABLE_NAME_ENG': table.rsplit('.', 1)[-1]}
         if measurement_id is not None:
             filters['MEAS_ID'] = measurement_id
-        page = self.metadata.query_records(self.schema + '.SG_SYS_MEAS_B', filters=filters, query=query, limit=limit, offset=offset)
+        metric_table = self.schema + '.SG_SYS_MEAS_B'
+        fields = {c['name'] for c in self.metadata.describe_table(metric_table)['columns']}
+        if not {'OBJ_ID', 'MEAS_ID', *filters} <= fields:
+            raise SourceError('metric_schema_not_supported', 'Metric definition lacks required identity or binding columns')
+        page = self.metadata.query_records(metric_table, filters=filters, query=query, limit=limit, offset=offset)
+        _verify_metrics(page['rows'], filters)
         same_identity_domain = bool(self.gateway.database and self.gateway.database.source_id == self.metadata.source_id)
         metrics = []
-        unit_table = self.schema + '.SG_DIC_MEASTYPE'
-        unit_available = any(t.key.casefold() == unit_table.casefold() and t.available for t in self.metadata._catalog())
+        codes = list(dict.fromkeys(code for row in page['rows'] if (code := _code(row.get('MEAS_TYPE')))))
+        unit_table = _unit_table(self.metadata, self.schema) if codes else None
         unit_cache = {}
-        if unit_available and page['rows']:
+        if unit_table:
             from grid_database.database.drivers import quote
-            codes = list(dict.fromkeys(str(row['MEAS_TYPE']) for row in page['rows']))
             source_table = self.metadata.require_physical_table(unit_table)
             definition = self.metadata.describe_table(unit_table)
             columns = {col['name']: col['data_type'] for col in definition['columns']}
@@ -70,21 +98,19 @@ class ObjectMetrics:
                     # bounded per-code lookup to classify ambiguity.
                     for code in chunk:
                         found = self.metadata.query_records(unit_table, filters={'CODE': code}, limit=2)['rows']
-                        unit_cache[code] = found[0].get('DIMENSION') if len(found) == 1 else None
+                        unit_cache[code] = (found[0].get('DIMENSION') if len(found) == 1
+                                            and _code(found[0].get('CODE')) == code else None)
                     continue
                 grouped = {code: [] for code in chunk}
                 for unit in units:
-                    grouped.get(str(unit['CODE']), []).append(unit.get('DIMENSION'))
+                    grouped.get(_code(unit['CODE']), []).append(unit.get('DIMENSION'))
                 unit_cache.update({code: values[0] if len(values) == 1 else None
                                    for code, values in grouped.items()})
         data_catalog = self.gateway.database._catalog() if same_identity_domain else ()
         for row in page['rows']:
             label = row.get('NAME_CHN') or row.get('DESCR')
             obsolete = any('作废' in str(row.get(k) or '') for k in ['NAME_CHN', 'DESCR'])
-            unit = None
-            if unit_available:
-                code = str(row['MEAS_TYPE'])
-                unit = unit_cache.get(code)
+            unit = unit_cache.get(_code(row.get('MEAS_TYPE')))
             options = []
             if same_identity_domain and not obsolete:
                 for mapping in self.gateway.catalog.settings.database_series:

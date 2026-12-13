@@ -28,6 +28,60 @@ class ObjectMetricTests(unittest.TestCase):
         self.service=ObjectMetrics(self.gateway,schema='main')
         self.ref={'source_instance':'fixture','object_type':'grid','object_id':'01'}
 
+    def test_missing_metric_key_column_rejects_page(self):
+        with sqlite3.connect(self.gateway.database.driver.data_path) as db:
+            db.execute("ALTER TABLE SG_SYS_MEAS_B RENAME COLUMN MEAS_ID TO OTHER")
+        with self.assertRaises(SourceError) as failure:
+            self.service.list(self.ref)
+        self.assertEqual(failure.exception.reason, "metric_schema_not_supported")
+
+    def test_blank_metric_identity_rejects_page(self):
+        with sqlite3.connect(self.gateway.database.driver.data_path) as db:
+            db.execute("UPDATE SG_SYS_MEAS_B SET MEAS_ID=' ' WHERE MEAS_ID='P'")
+        with self.assertRaises(SourceError) as failure:
+            self.service.list(self.ref)
+        self.assertEqual(failure.exception.reason, "metric_identity_invalid")
+
+    def test_missing_optional_unit_metadata_preserves_definitions(self):
+        with sqlite3.connect(self.gateway.database.driver.data_path) as db:
+            db.execute("ALTER TABLE SG_SYS_MEAS_B DROP COLUMN MEAS_TYPE")
+        metrics = self.service.list(self.ref)["metrics"]
+        self.assertTrue(metrics)
+        for metric in metrics:
+            self.assertIsNone(metric["unit"])
+            self.assertIn("unit_not_confirmed", metric["gaps"])
+
+    def test_incomplete_unit_dictionary_preserves_definitions(self):
+        with sqlite3.connect(self.gateway.database.driver.data_path) as db:
+            db.execute("ALTER TABLE SG_DIC_MEASTYPE RENAME COLUMN DIMENSION TO OTHER")
+        metrics = self.service.list(self.ref)["metrics"]
+        self.assertTrue(metrics)
+        self.assertTrue(all("unit_not_confirmed" in m["gaps"] for m in metrics))
+
+    def test_coerced_metric_filter_is_not_an_exact_match(self):
+        with sqlite3.connect(self.gateway.database.driver.data_path) as db:
+            db.executescript("""
+                ALTER TABLE SG_SYS_MEAS_B RENAME TO OLD_DEFS;
+                CREATE TABLE SG_SYS_MEAS_B(OBJ_ID TEXT, MEAS_ID TEXT COLLATE NOCASE,
+                                           TABLE_NAME_ENG TEXT, MEAS_TYPE TEXT);
+                INSERT INTO SG_SYS_MEAS_B SELECT OBJ_ID,MEAS_ID,TABLE_NAME_ENG,MEAS_TYPE FROM OLD_DEFS;
+            """)
+        with self.assertRaises(SourceError) as failure:
+            self.service.list(self.ref, measurement_id="p")
+        self.assertEqual(failure.exception.reason, "metric_identity_mismatch")
+
+    def test_unit_dictionary_requires_exact_code(self):
+        with sqlite3.connect(self.gateway.database.driver.data_path) as db:
+            db.executescript("""
+                DROP TABLE SG_DIC_MEASTYPE;
+                CREATE TABLE SG_DIC_MEASTYPE(CODE TEXT COLLATE NOCASE, DIMENSION TEXT);
+                INSERT INTO SG_DIC_MEASTYPE VALUES ('X','wrong');
+                UPDATE SG_SYS_MEAS_B SET MEAS_TYPE='x';
+            """)
+        metrics = self.service.list(self.ref)["metrics"]
+        self.assertTrue(metrics)
+        self.assertTrue(all(m["unit"] is None for m in metrics))
+
     def test_generator_requires_active_identity_and_matching_table(self):
         path = self.gateway.database.driver.data_path
         with sqlite3.connect(path) as db:

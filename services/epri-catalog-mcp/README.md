@@ -74,6 +74,8 @@ make run CONFIG=/etc/epri/catalog.json HOST=0.0.0.0
 
 对象详情只读取身份、名称和明确目录关系字段。关键词搜索只查公开投影字段。指标保留源 ID、定义、单位和废弃标志，不提供事实量测、不推断缩放或可加性。对象/指标存在不代表总线在指定窗口有数。
 
+`list_object_metrics` 要求定义表具备 `OBJ_ID`、`MEAS_ID` 和当前映射所需的筛选字段。缺列时返回 `metric_schema_not_supported`，编码为空或无法复用时返回 `metric_identity_invalid`。数据库比较命中但返回编码与筛选条件不一致时返回 `metric_identity_mismatch`。这些情况均不返回部分结果，请核对当前授权目录、对象映射和原始编码后重新查询。缺少 `MEAS_TYPE`、单位字典结构不完整或字典编码无法唯一核实时，保留定义，返回 `unit=null` 和 `unit_not_confirmed`，不可据此换算。
+
 区域引用绑定服务实例与数据环境。升级或切换环境后须从第一页重新获取引用。列表按 `next_offset` 分页，检查 `stable_ordering`。区域成员使用有界电网层级解析（最多50000个电网目录节点），不扫描百万设备表；分页使用 `expected_scope_ref` 检测成员改变。总调用预算60秒、单SQL20秒、返回最多2MB。元数据缓存默认300秒，仅结构元数据，不构建设备镜像；表搜索 `refresh=true` 可刷新结构。
 
 ## 测试与打包
