@@ -33,6 +33,10 @@ from test_capstone_pair import fixture
         ("no_term_search", "unsupported_contract", 0),
         ("field_disappeared", "required_columns_missing", 3),
         ("missing_refresh", "unsupported_contract", 0),
+        ("clue_unsupported", "unsupported_contract", 0),
+        ("clue_dameng", None, 4),
+        ("clue_changed", "field_evidence_changed", 4),
+        ("clue_bad_origin", "invalid_field_evidence", 3),
     ],
 )
 def test_metadata_only(case, reason, calls):
@@ -63,6 +67,9 @@ def test_metadata_only(case, reason, calls):
             annotations=deepcopy(catalog["tools"][key]["annotations"]),
             inputSchema=dict(type="object", properties=dict.fromkeys(fields, {})),
         )
+    using_clue = case.startswith("clue_")
+    if using_clue and case != "clue_unsupported":
+        contracts[keys[2]]["inputSchema"]["properties"]["numeric_terms"] = {}
     columns = ["gone"] if case in ("old_search", "field_disappeared") else None
     if case == "field_disappeared":
         contracts[keys[1]]["inputSchema"]["properties"]["required_columns"] = {}
@@ -98,7 +105,9 @@ def test_metadata_only(case, reason, calls):
                 ),
             )
         elif key == keys[1]:
-            search = dict(guards, query="demo", refresh=True, limit=2)
+            search = dict(
+                guards, query="demo", refresh=True, limit=5 if using_clue else 2
+            )
             if exact:
                 search.update(query=exact, exact_table=True)
             if columns:
@@ -129,6 +138,23 @@ def test_metadata_only(case, reason, calls):
                 ],
                 primary_key=["missing" if case == "missing_key" else "private_id"],
             )
+            if using_clue:
+                expected["numeric_terms"] = ["private-term"]
+                data["columns"][0]["data_type"] = "VARCHAR"
+                data["columns"][1]["data_type"] = "NUMBER"
+                hit = dict(
+                    status="unique",
+                    count=1,
+                    column="other",
+                    matched_on=[
+                        "column_name" if case == "clue_bad_origin" else "column_comment"
+                    ],
+                )
+                if case == "clue_changed" and client.call.await_count == 4:
+                    hit = dict(status="none", count=0)
+                data["field_matches"] = dict(
+                    numeric=hit, business_semantics_verified=False, missing_type_count=0
+                )
             if case == "foreign_claims":
                 data.update(
                     field_bindings={"numeric": "private_id"},
@@ -146,7 +172,7 @@ def test_metadata_only(case, reason, calls):
         return dict(structuredContent=dict(status="ok", provenance=origin, data=data))
 
     client = SimpleNamespace(
-        prepare=AsyncMock(side_effect=[catalog, after]),
+        prepare=AsyncMock(side_effect=[catalog, after, after]),
         exact_contracts=AsyncMock(return_value=contracts),
         call=AsyncMock(side_effect=call),
     )
@@ -161,6 +187,7 @@ def test_metadata_only(case, reason, calls):
                 driver,
                 "" if exact or case == "no_term_search" else "demo",
                 numeric_field="amount" if case == "no_term_search" else None,
+                numeric_terms=["private-term"] if using_clue else None,
                 exact_table=exact,
                 required_columns=columns,
             )
@@ -755,6 +782,10 @@ def test_field_conflicts_only_block_viable_tables(reverse, dtype, stamp, expecte
             "preflight": "avg",
         },
         {"preflight": "sum"},
+        {"numeric_terms": []},
+        {"numeric_terms": ["one", " ONE "]},
+        {"calendar_terms": ["d"], "unique_time_field": True},
+        {"numeric_terms": ["a"], "numeric_field": "a"},
         {"numeric_field": "amount", "unique_numeric_field": True},
         {"unique_time_field": True, "exact_time_field": "when"},
         {"unique_numeric_field": True, "unique_time_field": True, "preflight": "avg"},
@@ -1679,3 +1710,36 @@ def test_native_hints_agree_with_independent_field_selection(types, keys):
             }[status]
         )
         assert hints[role].get("column") == (fields and fields[kind])
+
+
+@pytest.mark.parametrize(
+    "terms,driver,change",
+    [
+        (["x"], "sqlite", {}),
+        (["x"], "dameng", {}),
+        (["x1"], "sqlite", {"count": True}),
+        (["x1"], "sqlite", {"column": "x2"}),
+        (["x1"], "dameng", {"matched_on": ["column_comment"]}),
+        (["x1", "extra"], "sqlite", {"matched_on": ["column_name", "column_comment"]}),
+        (["extra"], "dameng", {"column": "label", "matched_on": ["column_comment"]}),
+        (["extra"], "dameng", {"column": "key", "matched_on": ["column_comment"]}),
+    ],
+)
+def test_reject_unsubstantiated_unique_hint(terms, driver, change):
+    from scripts.capstone_field_terms import verified_hints
+
+    hit = dict(status="unique", count=1, column="x1", matched_on=["column_name"])
+    hit.update(change)
+    schema = dict(
+        columns=[
+            dict(name="x1", data_type="REAL"),
+            dict(name="x2", data_type="INTEGER"),
+            dict(name="key", data_type="INT"),
+            dict(name="label", data_type="TEXT"),
+        ],
+        primary_key=["key"],
+        field_matches=dict(
+            numeric=hit, missing_type_count=0, business_semantics_verified=False
+        ),
+    )
+    assert verified_hints(schema, {"numeric": terms}, driver) is None

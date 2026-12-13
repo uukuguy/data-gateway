@@ -7,6 +7,7 @@ from pathlib import Path
 
 from grid_database.database.declared_types import numeric_type, temporal_kind
 from scripts.capstone_field_errors import failure_receipt, read_receipt
+from scripts import capstone_field_terms as clues
 from scripts.capstone_metadata import EvidenceRevision, local_time_key, object_mapping
 from scripts.capstone_query_plan import check_plan
 from scripts.capstone_role_routes import (
@@ -118,6 +119,8 @@ async def discover(
     exact_time_field=None,
     unique_numeric_field=False,
     unique_time_field=False,
+    numeric_terms=None,
+    calendar_terms=None,
     preflight=None,
     window=None,
     verify_synthetic=False,
@@ -252,6 +255,7 @@ async def discover(
         raise ValueError(
             "Recomputation requires synthetic SQLite, a preflight and a time window"
         )
+    options = clues.field_options(numeric_terms, calendar_terms)
     inferred = set()
     exact_fields = {}
     for kind, enabled, fragment, name in (
@@ -260,22 +264,28 @@ async def discover(
     ):
         if type(enabled) is not bool:
             raise ValueError("Expected a boolean type-only field selection")
-        if sum((enabled, fragment is not None, name is not None)) > 1:
+        if sum((enabled, fragment is not None, name is not None, kind in options)) > 1:
             raise ValueError("Choose one field selection method per type")
         if enabled:
             inferred.add(kind)
         if name is not None:
             exact_fields[kind] = name
-    if inferred and verify_synthetic:
-        raise ValueError("Type-only selection supports metadata and preflight only")
+    if (inferred or options) and verify_synthetic:
+        raise ValueError(
+            "Inferred field selection supports metadata and preflight only"
+        )
     numeric_field = exact_fields.get("numeric", numeric_field)
     time_field = exact_fields.get("time", time_field)
     if preflight is not None:
         if preflight not in ("sum", "avg", "min", "max") or (
-            numeric_field is None and not unique_numeric_field
+            numeric_field is None
+            and not unique_numeric_field
+            and "numeric" not in options
         ):
             raise ValueError("Aggregate preflight requires a numeric field")
-        if (time_field is None and not unique_time_field) != (window is None):
+        if (time_field is None and not unique_time_field and "time" not in options) != (
+            window is None
+        ):
             raise ValueError(
                 "Supply both a time field and an explicit half-open window"
             )
@@ -309,11 +319,19 @@ async def discover(
         and required_columns is None
         and not exact_fields
         and metadata_terms is None
-        and requirements
+        and (requirements or options)
     ):
         # Reuse the authorized metadata index before pagination. A name or
         # comment hit is only a lead. match_fields still checks actual columns.
-        metadata_terms = list(dict.fromkeys(requirements.values()))
+        names = [
+            *requirements.values(),
+            *(term for terms in options.values() for term in terms),
+        ]
+        metadata_terms = list({term.casefold(): term for term in names}.values())
+        if len(metadata_terms) > 5:
+            raise ValueError(
+                "Use a narrower table search for more than five column clues"
+            )
         if any(len(term) > 64 for term in metadata_terms):
             raise ValueError(
                 "Field-only search requires fragments up to 64 characters or another search criterion"
@@ -365,7 +383,7 @@ async def discover(
         )
     # Only named criteria may initiate a catalog search. A type is a local
     # constraint over the complete candidate set, never a wildcard search.
-    requirements.update(dict.fromkeys(sorted(inferred)))
+    requirements.update(dict.fromkeys(sorted(inferred | options.keys())))
     if exact_fields and object_type is None and exact_table is None:
         # Narrow broad searches before pagination. Always check names and types
         # again against the selected table definition, including mapped objects.
@@ -423,6 +441,7 @@ async def discover(
         arguments[0].add("expected_source_revision")
     if preflight or join_check:
         arguments.append({"request"} | (fields - {"table"}))
+    fields.update(clues.arguments(options))
     if join_check:
         fields.add("include_foreign_keys")
     if verify_synthetic:
@@ -558,16 +577,30 @@ async def discover(
     ):
         return "table_mismatch", None
     candidates = []
+    reviewed_definitions = {}
     seen = set()
     for table in tables:
         ref = table.get("table_ref")
         if isinstance(ref, str) and ref.casefold() in seen:
             return "duplicate_candidate", None
         status, schema = await read_schema(
-            read, describe, table, query, required_columns, metadata_terms, driver
+            read,
+            describe,
+            table,
+            query,
+            required_columns,
+            metadata_terms,
+            driver,
+            options,
         )
         if schema is None:
             return status, None
+        if options and pin is None:
+            reviewed_definitions[ref] = (
+                schema["columns"],
+                schema["primary_key"],
+                schema["verified_hints"],
+            )
         seen.add(schema["table_ref"].casefold())
         if requirements:
             status, bindings = match_fields(
@@ -745,6 +778,24 @@ async def discover(
                 catalog_receipt(await client.prepare()), baseline
             ):
                 return reason, None
+    if reviewed_definitions:
+        for ref, before in reviewed_definitions.items():
+            status, current = await read_definition(
+                read, describe, ref, **clues.arguments(options)
+            )
+            if current is None:
+                return status, None
+            after = (
+                current["columns"],
+                current["primary_key"],
+                clues.verified_hints(current, options, driver),
+            )
+            if before != after:
+                return "field_evidence_changed", None
+        if reason := catalog_mismatch(
+            catalog_receipt(await client.prepare()), baseline
+        ):
+            return reason, None
     return "ok", dict(chosen, evidence_binding=binding)
 
 
@@ -906,6 +957,17 @@ def match_fields(schema, requirements, *, exact_kinds=(), calendar_window=False)
     bindings = {}
     unresolved_type = False
     for kind, fragment in requirements.items():
+        hint = schema.get("verified_hints", {}).get(kind)
+        if hint is not None:
+            if hint["status"] == "none":
+                return "no_matching_fields", None
+            if hint["status"] == "incomplete_types":
+                unresolved_type = True
+            if hint["status"] == "primary_key":
+                return "numeric_identity_requires_review", None
+            if hint["status"] == "unique":
+                bindings[kind] = hint["column"]
+            continue
         matches = []
         missing_type = False
         for column in schema["columns"]:
@@ -971,7 +1033,7 @@ async def read_definition(read, describe, ref, **options):
 
 
 async def read_schema(
-    read, describe, table, query, required_columns, metadata_terms, driver
+    read, describe, table, query, required_columns, metadata_terms, driver, options
 ):
     ref = table.get("table_ref")
     if (
@@ -982,9 +1044,15 @@ async def read_schema(
         return "table_mismatch", None
     if table.get("readable") is not True:
         return "table_unreadable", None
-    status, schema = await read_definition(read, describe, ref)
+    status, schema = await read_definition(
+        read, describe, ref, **clues.arguments(options)
+    )
     if schema is None:
         return status, None
+    if options:
+        hints = clues.verified_hints(schema, options, driver)
+        if hints is None:
+            return "invalid_field_evidence", None
     names = [field["name"] for field in schema["columns"]]
     if required_columns and not set(required_columns).issubset(names):
         return "required_columns_missing", None
@@ -1002,6 +1070,8 @@ async def read_schema(
         )
         if key in schema
     }
+    if options:
+        schema.update(verified_hints=hints, field_terms_sha256=fingerprint(options))
     if metadata_terms:
         if not verified_matches(table, schema, metadata_terms, driver):
             return "metadata_match_mismatch", None
@@ -1052,6 +1122,8 @@ def receipt(
         "table_not_unique": "Use --exact-table with a reviewed qualified reference or narrow the field requirements.",
         "exact_table_unsupported": "Check the published search contract for boolean exact_table support.",
         "numeric_identity_requires_review": "The only numeric column is part of the primary key. Confirm the measure and supply its exact name.",
+        "invalid_field_evidence": "Review the field matches against the authorized column definitions.",
+        "field_evidence_changed": "Discard the selection and rediscover column definitions and comment matches.",
         "field_not_unique": "Review the declared columns and specify --exact-numeric-field or --exact-time-field.",
         "field_type_unavailable": "Obtain the declared field type before choosing a table.",
         "no_unique_object_type": "Select an exact object type from the current directory.",
@@ -1110,6 +1182,14 @@ def receipt(
                     kind: names.index(schema["field_bindings"][kind])
                     for kind in schema["inferred_field_types"]
                 }
+        if "verified_hints" in schema:
+            report.update(
+                field_terms_sha256=schema["field_terms_sha256"],
+                field_match_sources={
+                    kind: item["matched_on"]
+                    for kind, item in schema["verified_hints"].items()
+                },
+            )
         if "metadata_matches" in schema:
             report.update(
                 match_sources=[hit["matched_on"] for hit in schema["metadata_matches"]],
@@ -1190,6 +1270,11 @@ def main(*, allow_synthetic=True):
     )
     for kind in ("numeric", "time"):
         group = parser.add_mutually_exclusive_group()
+        group.add_argument(
+            "--" + clues.ROLES[kind] + "-term",
+            action="append",
+            help="Require all terms on one typed column name or Dameng column comment (repeat up to 5 times)",
+        )
         group.add_argument(
             f"--{kind}-field",
             help=f"Require a unique {kind} column matching this name fragment. Used alone, searches metadata first (max 64 characters).",
@@ -1279,6 +1364,8 @@ def main(*, allow_synthetic=True):
                     exact_time_field=args.exact_time_field,
                     unique_numeric_field=args.unique_numeric_field,
                     unique_time_field=args.unique_time_field,
+                    numeric_terms=args.numeric_term,
+                    calendar_terms=args.calendar_term,
                     preflight=args.preflight,
                     window=args.window,
                     verify_synthetic=args.verify_synthetic,

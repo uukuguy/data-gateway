@@ -29,6 +29,7 @@ def test_field_payload_is_reproducible_and_excludes_runtime_inputs(tmp_path):
             "declared_types.py",
             "capstone_compare.py",
             "capstone_field_errors.py",
+            "capstone_field_terms.py",
             "capstone_metadata.py",
             "capstone_query_plan.py",
             "capstone_role_routes.py",
@@ -73,7 +74,9 @@ def test_field_cli_over_isolated_http(tmp_path):
             stderr=asyncio.subprocess.PIPE,
         )
         stdout, stderr = await proc.communicate()
-        assert proc.returncode == code, stderr.decode()[-400:]
+        assert proc.returncode == code, stderr.decode()[-400:] or json.loads(
+            stdout
+        ).get("stop_reason")
         if code and not stdout:
             assert b"unrecognized arguments" in stderr
             return
@@ -440,6 +443,46 @@ def test_field_cli_over_isolated_http(tmp_path):
         )
         assert not reads
 
+        role_args = (
+            *paired,
+            "--numeric-term",
+            "amount",
+            "--numeric-term",
+            "total",
+            "--calendar-term",
+            "stamp",
+            "--calendar-term",
+            "end",
+        )
+        clues = await cli("schema", *role_args)
+        assert clues["field_match_sources"] == {
+            "numeric": ["column_name"] * 2,
+            "time": ["column_name"] * 2,
+        }
+        assert clues["field_bindings_sha256"] == fingerprint(
+            dict(numeric="amount_total", time="stamp_end")
+        )
+        assert "total" not in json.dumps(clues) and "stamp_end" not in json.dumps(clues)
+        clue_path = tmp_path / "clue.json"
+        clue_path.write_text(json.dumps(clues))
+        args_for_plan = (
+            "--schema-receipt",
+            clue_path,
+            "--preflight",
+            "avg",
+            "--window",
+            "2024-01-01",
+            "2024-02-01",
+        )
+        planned = await cli("schema", *role_args, *args_for_plan)
+        assert planned["query_executed"] is False and not reads
+        changed = await cli(
+            "schema",
+            *(("tota" if v == "total" else v) for v in role_args),
+            *args_for_plan,
+            code=2,
+        )
+        assert changed["stop_reason"] == "schema_receipt_mismatch" and not reads
         # Revoke the isolated reader after successful discovery. No stale evidence
         # or raw gateway diagnostics should be returned on any of the three paths.
         from scripts.check_capstone_native_grants import write_grants

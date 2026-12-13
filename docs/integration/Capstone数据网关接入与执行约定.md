@@ -306,6 +306,18 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 仅在 `field_matches` 中对应角色的 `status` 为 `unique` 时取 `column`。按 `matched_on` 核对各词的匹配依据，`column_comment` 仅代表服务报告注释命中。再用授权列定义复核名称、类型和主键，按业务要求确认单位及时间口径。可把确认的原始列名交给现场工具的精确字段选项。若服务缺少新参数，则从当前可见列定义人工核对。遇到 `schema_changed` 时丢弃旧候选，重新发现。
 
+现场包支持同样的按列核对。下例从主题、指标和日期口径出发，无需预设表名、列名。
+
+```sh
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --term "$SUBJECT" --numeric-term "$MEASURE" --calendar-term "$DATE_ROLE" > "$SCHEMA_RECEIPT"
+```
+
+`--numeric-term` 和 `--calendar-term` 各可重复 1 至 5 次，同一角色不能同时指定名称、片段或类型唯一选项。若没有提供其他表搜索条件，工具用两组词和字段片段去重后检索目录，合计超过 5 个词时需补充表搜索条件。服务缺少所需参数时返回 `unsupported_contract`，不自动降级。此模式只允许元数据和预检。
+
+回执的 `field_match_sources` 用 `numeric` 和 `time` 记录各词命中依据，`field_terms_sha256` 绑定按角色分组且去除首尾空白的原始词序。回执不输出关键词、列名或注释。确认后沿用原命令并追加 `--schema-receipt "$SCHEMA_RECEIPT" --preflight avg --window "$START" "$END"`。即使仍选中相同字段，换词后也需重新审阅。
+
+SQLite 依据全部列名复核命中数和类型。达梦允许列注释补充命中，工具会在返回前重查本轮已比较的表，发现结构或命中证据变化时以 `field_evidence_changed` 停止。若注释改写后仍命中相同关键词且匹配依据不变，客户端无法辨别。错误的列名、类型、计数或匹配依据会触发 `invalid_field_evidence`。这些核对均不能独立证明业务语义。
+
 当任务明确要求数值字段或时间字段时，可在上述搜索条件上追加 `--numeric-field "$VALUE_FRAGMENT"` 或 `--time-field "$TIME_FRAGMENT"`，也可同时使用。两者按字段名片段匹配，忽略大小写。这个模式最多比较 5 张候选表的结构，全部候选须在同一页返回。每种要求须在同一张表内唯一匹配，数值类型与求和、平均预检共用识别规则，时间类型限 DATE、TIME、DATETIME、TIMESTAMP，后三者可带 0 至 9 位精度声明。不会把文本列自动转换为时间或数值。
 
 只有业务主题、没有表名和列名时，可以用 `--term` 缩小范围，再按声明类型寻找唯一候选。下例只读授权元数据。
