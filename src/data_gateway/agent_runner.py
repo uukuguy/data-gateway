@@ -8,7 +8,7 @@ import time
 from jsonschema import validate, ValidationError
 
 from .agent_documents import Document, EvidenceStore, Reference, pointer, render_document
-from .agent_environment import TaskEnvironment, description_provider
+from .agent_environment import EvidenceInvalidated, TaskEnvironment, description_provider
 from .client import LocalMCPClient, connect, parse_json
 from .llm import ToolCallingModel
 
@@ -182,6 +182,11 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                                     reply = {'status':'complete','artifact':delivery['file'],'checks':delivery['checks']}
                             else:
                                 raise ValueError('Unknown tool '+name)
+                        except EvidenceInvalidated:
+                            state.update(reason='evidence_invalidated', evidence_usable=False)
+                            append(output/'events.jsonl', {'turn':turn+1, 'tool':name,
+                                'reply':{'error':'evidence_invalidated', 'repairable':False}})
+                            raise
                         except (ValueError,KeyError,TypeError,IndexError,ZeroDivisionError,ValidationError) as error:
                             reply = {'error':type(error).__name__, 'message':str(error)[:1500], 'repairable':True}
                         if state['status'] != 'complete':

@@ -297,6 +297,8 @@ uv run --locked python scripts/render_agent_report.py --evidence-dir tmp/agent-r
 
 指定环境后，验证客户端按当前授权目录识别各提供方唯一的只读服务自述入口。业务工具须支持环境、来源指纹和服务指纹三项约束。客户端在调用前核对服务自述并补齐约束，返回后再次核对实际来源。自述不匹配时不发起该服务的业务读取，返回来源变化时丢弃该结果并要求重新发现。只有本地历史副本时，生产任务应报告数据缺口。环境声明不能证明时效或覆盖。此设置只影响本次验证任务，不变更网关发布、授权或其他客户端的行为。
 
+指定环境时，客户端将同一 SQLite 来源首次读取返回的版本用于后续目录与查询请求，不受工具改名或重复服务发现影响。服务自述和静态区域定义不读取文件数据。来源版本变化、缺失或不可核验时，任务停止并在 `run.json` 标记 `reason=evidence_invalidated` 和 `evidence_usable=false`。保留的调用记录只用于排查，重新核验需新建任务。文件版本一致不能证明事务快照一致，达梦不使用 SQLite 版本约束。
+
 ```bash
 # 先在进程环境配置模型凭据；不会写入任务文件或发送到浏览器。
 # GRID_AGENT_LLM_PROVIDER=deepseek，GRID_AGENT_LLM_MODEL=deepseek-flash

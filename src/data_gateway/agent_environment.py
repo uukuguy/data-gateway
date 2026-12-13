@@ -3,13 +3,34 @@
 import hashlib
 import json
 
-from .capability_summary import DISCOVERY_ROLE, SOURCE_DESCRIPTION, discovery_entry
+from .capability_summary import (
+    DISCOVERY_ROLE,
+    OPERATION_ROLE,
+    SOURCE_DESCRIPTION,
+    discovery_entry,
+)
+from .evidence_revision import EvidenceRevision
 
 GUARDS = {
     "expected_data_environment",
     "expected_source_sha256",
     "expected_service_sha256",
 }
+
+
+REVISION = "expected_source_revision"
+MANAGED = GUARDS | {REVISION}
+STATIC_ROLES = ("region-scopes/1", "region-resolution/1")
+REVISION_ERRORS = (
+    "source_changed",
+    "region_source_changed",
+    "source_revision_mismatch",
+    "source_revision_unavailable",
+)
+
+
+class EvidenceInvalidated(RuntimeError):
+    """Stop the task before a subsequent model turn can reuse earlier evidence."""
 
 
 def description_provider(tool):
@@ -62,6 +83,11 @@ class TaskEnvironment:
         self.descriptions = {}
         self.readers = {}
         self.reviewed = {}
+        self.versioned = set()
+        self.static = set()
+        self.pins = {}
+        self.bindings = {}
+        self.source_modes = {}
         self.platform = {
             tool["name"]
             for tool in tools
@@ -86,6 +112,10 @@ class TaskEnvironment:
                 and GUARDS.issubset(tool["inputSchema"].get("properties", {}))
             ):
                 self.readers[tool["name"]] = provider
+                if REVISION in tool["inputSchema"]["properties"]:
+                    self.versioned.add(tool["name"])
+                elif meta.get(OPERATION_ROLE) in STATIC_ROLES:
+                    self.static.add(tool["name"])
 
     def permits(self, name):
         return (
@@ -102,12 +132,12 @@ class TaskEnvironment:
             "properties": {
                 key: field
                 for key, field in schema["properties"].items()
-                if key not in GUARDS
+                if key not in MANAGED
             },
         }
         if "required" in schema:
             visible["required"] = [
-                key for key in schema["required"] if key not in GUARDS
+                key for key in schema["required"] if key not in MANAGED
             ]
         return visible
 
@@ -128,6 +158,13 @@ class TaskEnvironment:
                 f"Review {entry} for the required environment before reading"
             )
         guards = self.reviewed[provider]
+        source = guards["expected_source_sha256"]
+        if source in self.pins and name not in self.static:
+            if name not in self.versioned:
+                raise ValueError("This tool cannot enforce the source revision")
+            guards = {**guards, **self.pins[source].guard()}
+        if REVISION in args and REVISION not in guards:
+            raise ValueError("Only the task can supply the source revision")
         if any(key in args and args[key] != value for key, value in guards.items()):
             raise ValueError("Arguments conflict with the reviewed source")
         return {**args, **guards}
@@ -149,8 +186,14 @@ class TaskEnvironment:
                 == guards
                 == data.get("read_constraints")
             ):
-                self.reviewed[provider] = guards
-                return result
+                if self._bind_source(
+                    provider,
+                    guards,
+                    result["provenance"].get("driver"),
+                    data.get("source_revision_mode"),
+                ):
+                    self.reviewed[provider] = guards
+                    return result
         else:
             provider = self.readers[name]
             if (
@@ -158,6 +201,9 @@ class TaskEnvironment:
                 and guards == self.reviewed.get(provider)
                 and consistent_provenance(result, self.environment, guards)
             ):
+                self._check_read(
+                    name, provider, guards["expected_source_sha256"], result
+                )
                 return result
         self.reviewed.pop(provider, None)
         return {
@@ -166,3 +212,37 @@ class TaskEnvironment:
                 f"Source identity or environment not verified for {self.environment}. Rediscover a matching service."
             ],
         }
+
+    def _bind_source(self, provider, guards, driver, mode):
+        source = guards["expected_source_sha256"]
+        binding = (guards, driver, mode)
+        if provider in self.bindings and self.bindings[provider] != binding:
+            raise EvidenceInvalidated("服务来源或版本策略已变化，请重新开始任务。")
+        if source in self.source_modes and self.source_modes[source] != (driver, mode):
+            raise EvidenceInvalidated("同一来源的版本策略不一致，请重新核对服务。")
+        if (driver == "sqlite") != (mode == "sqlite-v1"):
+            return False
+        if driver == "sqlite":
+            self.pins.setdefault(source, EvidenceRevision())
+        self.source_modes[source] = (driver, mode)
+        self.bindings[provider] = binding
+        return True
+
+    def _check_read(self, name, provider, source, result):
+        if result["provenance"].get("driver") != self.bindings[provider][1]:
+            raise EvidenceInvalidated("服务驱动已变化，请重新开始任务。")
+        if source not in self.pins or name in self.static:
+            return
+        error = result.get("error")
+        if isinstance(error, dict) and error.get("reason") in REVISION_ERRORS:
+            raise EvidenceInvalidated(
+                "来源版本变化或不可核验，本次任务已停止，请重新取证。"
+            )
+        if result.get("status") == "ok":
+            data = result.get("data")
+            try:
+                self.pins[source].observe(data if isinstance(data, dict) else {})
+            except ValueError as exc:
+                raise EvidenceInvalidated(
+                    "来源版本变化或缺失，本次任务已停止，请重新取证。"
+                ) from exc

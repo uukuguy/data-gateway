@@ -6,7 +6,7 @@ import json
 import pytest
 
 from data_gateway import agent_runner
-from data_gateway.agent_environment import GUARDS, TaskEnvironment
+from data_gateway.agent_environment import GUARDS, EvidenceInvalidated, TaskEnvironment
 from data_gateway.task_requirements import resolve_requirements
 
 
@@ -204,3 +204,187 @@ def test_task_only_dispatches_authorized_reads_and_checks_actual_output(
         else ["changedNameInfo"]
     )
     assert "wrong-source" not in (tmp_path / "evidence.json").read_text()
+
+
+def versioned(prefix):
+    tools = provider(prefix)
+    tools[1]["inputSchema"]["properties"]["expected_source_revision"] = {
+        "type": "string"
+    }
+    info = description(prefix)
+    info["data"]["source_revision_mode"] = "sqlite-v1"
+    info["provenance"]["driver"] = "sqlite"
+    return tools, info
+
+
+def read_result(info, revision):
+    return dict(
+        status="ok", provenance=info["provenance"], data=dict(source_revision=revision)
+    )
+
+
+FIRST = "sqlite-v1:" + "a" * 64
+SECOND = "sqlite-v1:" + "b" * 64
+
+
+def test_version_guard_survives_rediscovery_and_crosses_providers():
+    tools, a = versioned("a")
+    others, b = versioned("b")
+    static = provider("a")[1]
+    static["name"] = "static"
+    static["meta"]["data-gateway/operation-role"] = "region-resolution/1"
+    policy = TaskEnvironment("historical_copy", tools + others + [static])
+    policy.accept("aInfo", a)
+    assert "expected_source_revision" not in policy.model_schema(tools[1])["properties"]
+    with pytest.raises(ValueError, match="Only the task"):
+        policy.prepare("aRead", {"expected_source_revision": FIRST})
+    assert "expected_source_revision" not in policy.prepare("aRead", {})
+    policy.accept("aRead", read_result(a, FIRST))
+    policy.prepare("aInfo", {})
+    policy.accept("aInfo", a)
+    policy.accept("bInfo", b)
+    assert "expected_source_revision" not in policy.prepare("static", {})
+    policy.accept("static", dict(status="ok", provenance=a["provenance"], data={}))
+    for name in ("aRead", "bRead"):
+        assert policy.prepare(name, {})["expected_source_revision"] == FIRST
+        with pytest.raises(ValueError, match="conflict"):
+            policy.prepare(name, {"expected_source_revision": SECOND})
+    policy.accept("bRead", read_result(b, FIRST))
+    with pytest.raises(EvidenceInvalidated):
+        policy.accept("bRead", read_result(b, SECOND))
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "source_changed",
+        "region_source_changed",
+        "source_revision_mismatch",
+        "source_revision_unavailable",
+        None,
+    ],
+)
+def test_version_failure_stops_task(reason):
+    tools, info = versioned("a")
+    policy = TaskEnvironment("historical_copy", tools)
+    policy.accept("aInfo", info)
+    response = read_result(info, None)
+    if reason:
+        response.update(status="error", error=dict(reason=reason))
+    with pytest.raises(EvidenceInvalidated):
+        policy.accept("aRead", response)
+
+
+def test_version_support_must_match_service_and_contract():
+    tools, info = versioned("a")
+    policy = TaskEnvironment("historical_copy", provider("a"))
+    policy.accept("aInfo", info)
+    with pytest.raises(ValueError, match="cannot enforce"):
+        policy.prepare("aRead", {})
+    info["data"]["source_revision_mode"] = "unavailable"
+    with pytest.raises(EvidenceInvalidated):
+        policy.accept("aInfo", info)
+    fresh = TaskEnvironment("historical_copy", tools)
+    assert fresh.accept("aInfo", info)["status"] == "unavailable"
+    info["provenance"]["driver"] = "dameng"
+    fresh.accept("aInfo", info)
+    assert "expected_source_revision" not in fresh.prepare("aRead", {})
+    assert (
+        fresh.accept(
+            "aRead", dict(status="ok", provenance=info["provenance"], data={})
+        )["status"]
+        == "ok"
+    )
+
+
+def test_task_stops_before_report_when_real_sqlite_file_changes(tmp_path, monkeypatch):
+    from contextlib import closing
+    import sqlite3
+
+    query = pytest.importorskip("epri_query.service")
+    path = tmp_path / "isolated.db"
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("CREATE TABLE probe (id INTEGER)")
+    service = query.QueryService(
+        dict(
+            driver="sqlite",
+            data_path=str(path),
+            source_id="isolated",
+            instance_id="service",
+            data_environment="synthetic",
+            schemas=["main"],
+            allowed_tables=["main.probe"],
+        )
+    )
+    tools, _ = versioned("p")
+    schema = tools[1]["inputSchema"]
+    schema["required"].remove("term")
+    del schema["properties"]["term"]
+    revisions = []
+
+    @asynccontextmanager
+    async def connect(*args):
+        yield None
+
+    class Client:
+        def __init__(self, *args):
+            pass
+
+        async def request(self, method, params=None):
+            if method == "tools/list":
+                return {"tools": tools}
+            if params["name"] == "pInfo":
+                return {"structuredContent": service.describe_service()}
+            args = params["arguments"]
+            if revisions:
+                assert args["expected_source_revision"] == revisions[0]
+                with closing(sqlite3.connect(path)) as db:
+                    db.execute("ALTER TABLE probe ADD COLUMN changed TEXT")
+            else:
+                assert "expected_source_revision" not in args
+            packet = service.search_data_catalog(**args)
+            if not revisions:
+                revisions.append(packet["data"]["source_revision"])
+            else:
+                revisions.append(packet["error"]["reason"])
+            return {"structuredContent": packet}
+
+    class Stub:
+        kind = model = "fixed"
+        calls = 0
+
+        async def complete(self, messages, definitions):
+            self.calls += 1
+            return dict(
+                role="assistant",
+                tool_calls=[
+                    dict(
+                        id=str(index),
+                        type="function",
+                        function=dict(name=name, arguments="{}"),
+                    )
+                    for index, name in enumerate(
+                        ("pInfo", "pRead", "pRead", "submit_report")
+                    )
+                ],
+            ), {}
+
+    monkeypatch.setattr(agent_runner, "connect", connect)
+    monkeypatch.setattr(agent_runner, "LocalMCPClient", Client)
+    req = resolve_requirements(
+        {"data": {"allow_synthetic": True, "expected_data_environment": "synthetic"}}
+    )
+    stub = Stub()
+    state = asyncio.run(
+        agent_runner.run_task("检查版本", req, None, tmp_path, model=stub, max_turns=2)
+    )
+    assert revisions[1:] == ["source_revision_mismatch"]
+    assert stub.calls == 1 and state["status"] == "failed"
+    assert state["error"]["type"] == "EvidenceInvalidated"
+    assert state["tool_calls"] == 3 and state["artifact"] is None
+    assert (
+        state["reason"] == "evidence_invalidated" and state["evidence_usable"] is False
+    )
+    last = json.loads((tmp_path / "events.jsonl").read_text().splitlines()[-1])
+    assert last["reply"] == {"error": "evidence_invalidated", "repairable": False}
+    assert not (tmp_path / "report.html").exists()
