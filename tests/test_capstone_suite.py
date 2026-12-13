@@ -66,6 +66,7 @@ def test_missing_baseline_and_timeout_do_not_skip_other_cases(tmp_path, monkeypa
 
     monkeypatch.setattr(subprocess, "run", timeout)
     report = suite.suite(tmp_path / "packages/capstone-agent/src")
+    assert_fixed_script_scope(report)
     assert report["failed"] == 19 and report["passed"] == 0
     assert report["cases"][0]["status"] == "timeout"
     assert report["cases"][-1]["status"] == "invalid_baseline"
@@ -73,6 +74,7 @@ def test_missing_baseline_and_timeout_do_not_skip_other_cases(tmp_path, monkeypa
 
 def test_published_suite_matches_each_sanitized_receipt():
     summary = json.loads((suite.BASELINES / "capstone-suite.json").read_bytes())
+    assert_fixed_script_scope(summary)
     cases = list(suite.scenarios())
     assert summary["passed"] == len(cases) and summary["failed"] == 0
     for case, entry in zip(cases, summary["cases"], strict=True):
@@ -81,3 +83,28 @@ def test_published_suite_matches_each_sanitized_receipt():
         receipt = suite.BASELINES / f"capstone-{case.receipt}.json"
         digest = hashlib.sha256(suite.canonical(receipt.read_bytes())).hexdigest()
         assert entry["receipt_sha256"] == digest, case.name
+
+
+def assert_fixed_script_scope(report):
+    assert report["scope"] == "isolated_capstone_http"
+    assert report["driver"] == "fixed_script"
+    for key in (
+        "model_evaluated",
+        "autonomous_planning_verified",
+        "business_answer_verified",
+        "production_verified",
+    ):
+        assert report[key] is False
+
+
+def test_discovery_replay_checks_counts_without_claiming_coverage():
+    receipt = json.loads(
+        (suite.BASELINES / "capstone-discovery-replay.json").read_bytes()
+    )
+    assert receipt["counted_field_context_verified"] is True
+    assert receipt["offline_window_counts_matched"] is True
+    assert receipt["equal_sum_missing_null_stopped"] is True
+    assert receipt["coverage_verified"] is False
+    assert receipt["independent_source_verified"] is False
+    audit = receipt["execution"]
+    assert audit["matched_events"] == 6 * audit["matched_calls"]

@@ -536,6 +536,7 @@ async def verify_adapter_recovery(
         renamed_schema_read=True,
         withdrawn_search_blocked=True,
         corrected_key_count_verified=True,
+        guarded_field_rediscovery=True,
         stale_hint_blocked=True,
         offline_source_reads=0,
         rediscovered=True,

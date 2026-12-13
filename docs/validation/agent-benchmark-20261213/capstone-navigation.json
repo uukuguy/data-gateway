@@ -19,6 +19,7 @@
     "renamed_schema_read": true,
     "withdrawn_search_blocked": true,
     "corrected_key_count_verified": true,
+    "guarded_field_rediscovery": true,
     "stale_hint_blocked": true,
     "offline_source_reads": 0,
     "rediscovered": true

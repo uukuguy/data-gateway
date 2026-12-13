@@ -9,11 +9,16 @@
   "same_sum_substitution_stopped": true,
   "stale_schema_stopped": true,
   "ambiguous_field_stopped": true,
-  "native_query_calls": 3,
+  "counted_field_context_verified": true,
+  "offline_window_counts_matched": true,
+  "equal_sum_missing_null_stopped": true,
+  "coverage_verified": false,
+  "autonomous_planning_verified": false,
+  "native_query_calls": 4,
   "overlapping_providers_verified": true,
   "execution": {
-    "matched_calls": 31,
-    "matched_events": 186,
+    "matched_calls": 39,
+    "matched_events": 234,
     "business_rejections": 0
   },
   "production_verified": false

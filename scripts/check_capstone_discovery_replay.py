@@ -5,15 +5,69 @@ from contextlib import closing
 import json
 from secrets import token_hex
 import sqlite3
+import sys
 
 import pytest
 
+from scripts.build_capstone_field_check import build
 from scripts.capstone_sqlite_evidence import watch_sqlite
 from scripts.check_capstone_catalog import fingerprint
 from scripts.check_capstone_native_grants import first_query, run
 from scripts.check_capstone_pair import resolve_pair
 from scripts.check_capstone_schema import discover, receipt
 from scripts.check_capstone_sources import check_sources
+
+
+async def compare_offline(root, preflight, packet, reference):
+    """Run the shipped archive on private files inside this disposable fixture."""
+    app = root / "check.pyz"
+    build(app)
+    args = []
+    for key, body in (
+        ("preflight", preflight),
+        ("result", packet),
+        ("reference", reference),
+    ):
+        target = root / (key + ".json")
+        target.write_text(json.dumps(body, allow_nan=False))
+        args.extend(["--" + key, target])
+
+    async def check(expected):
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-I",
+            "-S",
+            app,
+            "compare",
+            *args,
+            cwd=root,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout, stderr = await proc.communicate()
+        assert not stderr and proc.returncode == (2 if expected else 0)
+        report = json.loads(stdout)
+        assert report["stop_reason"] == expected and report["aggregate_matched"] is (
+            expected is None
+        )
+        assert report["window_counts_matched"] is (expected is None)
+        for flag in (
+            "production_verified",
+            "coverage_verified",
+            "business_semantics_verified",
+            "gateway_contacted",
+            "query_executed_by_checker",
+            "independent_source_verified",
+        ):
+            assert report[flag] is False
+
+    await check(None)
+    # Removing a NULL preserves the sum and the non-null count.
+    reduced = dict(
+        reference, rows=[row for row in reference["rows"] if row[1] is not None]
+    )
+    (root / "reference.json").write_text(json.dumps(reduced))
+    await check("record_count_mismatch")
 
 
 async def verify(root, token, client, path, gate, reads):
@@ -42,14 +96,14 @@ async def verify(root, token, client, path, gate, reads):
         expected_driver="sqlite",
     )
     assert status == "ok", status
-    directory, (_, source, service, _) = pair
+    directory, (route, source, service, constraints) = pair
     assert all(row["require_read_constraints"] for row in baseline["descriptions"])
     assert any(row.get("require_query_ref") is True for row in baseline["descriptions"])
 
     # The oracle knows the physical names. The discovery request knows only
     # fragments; no database identifier is taken from a local business fixture.
     table = "probe_" + token_hex(6)
-    numeric, stamp = "value_" + token_hex(4), "time_" + token_hex(4)
+    numeric, stamp = "value_actual_" + token_hex(4), "time_observed_" + token_hex(4)
     bounds = ["2024-01-01", "2024-02-01"]
     rows = [[bounds[0], 2], [bounds[0], 2], ["2024-01-03", None], ["2024-01-04", -4]]
     with closing(sqlite3.connect(path)) as db, db:
@@ -142,9 +196,83 @@ async def verify(root, token, client, path, gate, reads):
     assert stale["stop_reason"] == "schema_receipt_mismatch" and len(reads) == 3
     with closing(sqlite3.connect(path)) as db, db:
         db.execute(f"ALTER TABLE {table} ADD COLUMN value_other REAL")
+        db.execute(f"ALTER TABLE {table} ADD COLUMN time_other TIMESTAMP")
     ambiguous = await probe(**options, reference=reference)
     assert ambiguous["stop_reason"] == "field_not_unique" and len(reads) == 3
-    for report in (reviewed, result, mismatch, stale, ambiguous):
+    # Re-discover by separate clues after both roles became ambiguous. Reuse
+    # the original private oracle rows, but check the new physical revision.
+    with watch_sqlite(source, path) as local:
+        guards = dict(constraints, **local.guard())
+        current_reference = dict(
+            reference,
+            source_revision=guards["expected_source_revision"],
+            data_environment="synthetic",
+        )
+
+        async def select(**options):
+            return await discover(
+                client,
+                baseline,
+                "synthetic",
+                source_id,
+                service_id,
+                "sqlite",
+                numeric_terms=["value_", "actual"],
+                calendar_terms=["time_", "observed"],
+                **options,
+            )
+
+        reviewed_clues = receipt(*await select())
+        assert (
+            reviewed_clues["stop_reason"] is None
+            and reviewed_clues["field_bindings_sha256"]
+            == reviewed["field_bindings_sha256"]
+        )
+        status, chosen = await select(
+            preflight="sum",
+            window=bounds,
+            with_counts=True,
+            schema_receipt=reviewed_clues,
+        )
+        assert status == "ok" and len(reads) == 3
+        checked = receipt(status, chosen)
+        assert checked["window_counts_requested"] and checked["query_executed"] is False
+        assert checked["evidence_binding"]["schema_receipt_sha256"] == fingerprint(
+            reviewed_clues
+        )
+        assert checked["evidence_binding"]["revision_sha256"] == fingerprint(
+            current_reference["source_revision"]
+        )
+        request = chosen["prepared_request"]
+        plan = chosen["prepared_plan"]
+        assert (
+            request["table"] == reference["table"]
+            and request["expected_field_context_sha256"]
+            == reviewed_clues["field_context_sha256"]
+        )
+        assert plan["outputs"] == ["metric", "records", "observed", "distinct_times"]
+        assert plan["aggregate_review"]["count_status"] == "ready"
+        response = await client.call(
+            route[4],
+            dict(request=request, expected_query_ref=plan["query_ref"], **guards),
+            catalog,
+        )
+        packet = response["structuredContent"]
+        assert packet["status"] == "ok" and len(reads) == 4
+        assert packet["data"]["rows"] == [
+            dict(metric=0, records=4, observed=3, distinct_times=3)
+        ]
+        await compare_offline(root, checked, packet, current_reference)
+        assert len(reads) == 4
+    for report in (
+        reviewed,
+        result,
+        mismatch,
+        stale,
+        ambiguous,
+        reviewed_clues,
+        checked,
+    ):
         assert (
             not report["production_verified"] and not report["business_data_verified"]
         )
@@ -162,6 +290,11 @@ async def verify(root, token, client, path, gate, reads):
         same_sum_substitution_stopped=True,
         stale_schema_stopped=True,
         ambiguous_field_stopped=True,
+        counted_field_context_verified=True,
+        offline_window_counts_matched=True,
+        equal_sum_missing_null_stopped=True,
+        coverage_verified=False,
+        autonomous_planning_verified=False,
         native_query_calls=len(reads),
         overlapping_providers_verified=True,
         execution=audit.verify_file(root / "calls.jsonl"),
