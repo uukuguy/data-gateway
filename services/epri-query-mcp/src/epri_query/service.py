@@ -5,6 +5,7 @@ from pydantic import Field
 from .common import BaseService, ExpectedEnvironment, ExpectedRevision, ExpectedService, ExpectedSource, Result, operation
 from .database.exploration import Exploration
 from .database.foreign_keys import outgoing
+from .database.field_candidates import field_candidates
 from .errors import SourceError
 from .query_types import QueryRequest, query_dict
 
@@ -35,19 +36,21 @@ class QueryService(BaseService):
     def describe_data_table(self, table: str, *, include_foreign_keys: bool=False, expected_data_environment: ExpectedEnvironment=None,
             expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
             expected_source_revision: ExpectedRevision=None) -> Result:
-        """Describe columns, primary key and indexes. include_foreign_keys requests visible outgoing references to authorized primary keys. Use all ordered pairs and foreign_key_direction on joins. Empty or unavailable metadata never proves no relationship."""
+        """Describe columns, primary key and indexes. field_candidates summarizes declared numeric and calendar (DATE/DATETIME/TIMESTAMP) columns. Only unique has a column name. Review multiple, primary_key or incomplete_types against the schema. Confirm meaning and units before planning. include_foreign_keys requests visible outgoing references to authorized primary keys. Use all ordered pairs and foreign_key_direction on joins. Empty or unavailable metadata never proves no relationship."""
         # A stable Dameng connection does not identify a schema revision.
         # Rediscovery after a rejected plan must see the current definition.
         unversioned = self.backend.driver.name == "dameng"
         if unversioned:
             self.backend.refresh_query_tables([table])
         if not unversioned and not include_foreign_keys:
-            return self.backend.describe_table(table)
-        source = self.backend.require_physical_table(table)
-        data = self.backend.describe_table(source.key, refresh=True)
+            data = self.backend.describe_table(table)
+        else:
+            source = self.backend.require_physical_table(table)
+            data = self.backend.describe_table(source.key, refresh=True)
         if unversioned and not data["columns"]:
             raise SourceError("schema_unavailable", "No visible column definitions. Rediscover the table.",
                               path="/table", executed=False)
+        data["field_candidates"] = field_candidates(data)
         if not include_foreign_keys:
             return data
         data.pop("source_schema", None)

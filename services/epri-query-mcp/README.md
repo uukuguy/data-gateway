@@ -50,6 +50,18 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 
    `metadata_terms` 接收 1 至 5 个关键词，每词最多 64 字符。去除首尾空白后按不区分大小写的字面子串匹配，所有词必须命中同一张授权表。SQLite 查表名和字段名。达梦还查 `ALL_TAB_COMMENTS` 与 `ALL_COL_COMMENTS`，依赖对应目录权限。每词返回一处依据，不返回注释原文。字段命中附带字段名。候选仅用于继续查证，`business_semantics_verified` 固定为假。可同时用 `query` 和 `required_columns` 限定范围，减少读取元数据的开销。
    没有表名时可传 `required_columns`，指定 1 至 8 个不重复的字段名，每个最多 128 字符，区分大小写。服务在授权范围内先筛选同时包含所有字段的表，再分页。可叠加 `query` 表名片段以减少元数据访问。SQLite 快照使用声明字段，仍须核对 `readable`。达梦按模式分批查列目录。搜索不读业务行，返回条数限制不限制元数据检索量。
+
+   `describe_data_table` 同时返回 `field_candidates`。它只检查本次授权列定义，不另查业务记录。`numeric` 统计声明为数值类型的列，`calendar` 统计 DATE、DATETIME 和 TIMESTAMP 列，不计只含时刻的 TIME。每项的 `count` 记录已识别的列数，只有 `status=unique` 才返回原始列名 `column`。
+
+   | 状态 | 智能体下一步 |
+   |---|---|
+   | `unique` | 结合任务核对字段含义、单位和时间粒度，再决定是否预检 |
+   | `multiple`、`primary_key` | 有多个候选或唯一数值列参与主键。查阅字段定义和业务口径，不按列顺序选取 |
+   | `incomplete_types`、`ambiguous_names` | 按 `missing_type_count` 核对缺失声明，或核查忽略大小写后重名的列 |
+   | `unavailable`、`none` | 检查表的可读性和类型声明，必要时重新发现其他授权表 |
+
+   不同表要分别核对。即使类型唯一也可能是非主键编码，`business_semantics_verified` 保持为假。旧服务缺少此字段时可读取 `columns` 与 `primary_key` 独立核对。
+
 3. `prepare_data_query` 预检，保留 `query_ref`。
    SQLite 快照中以文本保存的 NUMBER、DECIMAL、NUMERIC（含精度和小数位声明）按数值筛选、排序、分组、去重及比较极值。精确边界请传十进制字符串。返回值保留源文本，等值分组可能返回任一等价写法。升级后涉及这些字段的旧查询需重新预检。SUM、AVG 仍受引擎运算精度限制。
 

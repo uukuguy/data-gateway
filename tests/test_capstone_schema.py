@@ -1597,3 +1597,35 @@ def test_selection_by_declared_type(types, keys, reason):
     status, fields = match_fields(schema, dict(numeric=None, time=None))
     assert status == reason
     assert fields == ({"numeric": "x0", "time": "x1"} if reason == "ok" else None)
+
+
+@pytest.mark.parametrize(
+    "types,keys",
+    [
+        (["NUMBER(18,2)", "TIMESTAMP(9)", "TIME"], []),
+        (["BIGINT", "DATE"], ["x0"]),
+        (["REAL", "FLOAT", "DATE", "DATETIME"], []),
+        (["TEXT", "TIME(3)"], []),
+        (["DECIMAL", "TIMESTAMP", ""], []),
+    ],
+)
+def test_native_hints_agree_with_independent_field_selection(types, keys):
+    native = pytest.importorskip("epri_query.database.field_candidates")
+    from scripts.check_capstone_schema import match_fields
+
+    schema = dict(
+        columns=[dict(name=f"x{i}", data_type=t) for i, t in enumerate(types)],
+        primary_key=keys,
+        readable=True,
+    )
+    hints = native.field_candidates(schema)
+    for kind, role in (("numeric", "numeric"), ("time", "calendar")):
+        status, fields = match_fields(schema, {kind: None})
+        assert hints[role]["status"] == {
+            "ok": "unique",
+            "field_type_unavailable": "incomplete_types",
+            "no_matching_fields": "none",
+            "field_not_unique": "multiple",
+            "numeric_identity_requires_review": "primary_key",
+        }[status]
+        assert hints[role].get("column") == (fields and fields[kind])

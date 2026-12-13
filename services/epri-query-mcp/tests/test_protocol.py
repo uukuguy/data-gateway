@@ -89,6 +89,14 @@ class ProtocolTests(unittest.TestCase):
                 async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://127.0.0.1') as client:
                     self.assertEqual((await client.post('/mcp',json={})).status_code,401)
                     self.assertEqual((await client.get('/health')).status_code,200)
+                description = next(t for t in definitions if t.name == 'describe_data_table')
+                self.assertIn('field_candidates', description.description)
+                result = (await server.call_tool('describe_data_table', {'table': 'main.example'}))[1]
+                Draft202012Validator(description.outputSchema).validate(result)
+                hints = result['data']['field_candidates']
+                self.assertEqual(hints['numeric'], {'status': 'primary_key', 'count': 1})
+                self.assertEqual(hints['calendar'], {'status': 'none', 'count': 0})
+                self.assertFalse(hints['business_semantics_verified'])
                 response=await server.call_tool('execute_data_query',{'request':{'table':'main.example','columns':['t.ID']}})
                 structured=response[1]
                 self.assertEqual(structured['status'],'ok',structured)
