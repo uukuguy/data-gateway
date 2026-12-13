@@ -182,6 +182,13 @@ def test_runner_uses_real_guarded_http_and_rejects_unreviewed_execution(
             index = 0
 
             async def complete(self, messages, definitions):
+                functions = {t["function"]["name"]: t["function"] for t in definitions}
+                description = functions[EXECUTE]["description"]
+                hints = json.loads(description.split("服务声明（选用参考）")[-1])
+                assert hints["source_description"] == PROVIDER + "__describe_service"
+                assert PREPARE in hints["companion_tools"]
+                assert hints["applicable_questions"]
+                assert "discover_measurement_services" not in messages[0]["content"]
                 schema = next(
                     t["function"]["parameters"]
                     for t in definitions

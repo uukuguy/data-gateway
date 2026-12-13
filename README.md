@@ -293,6 +293,8 @@ uv run --locked python scripts/render_agent_report.py --evidence-dir tmp/agent-r
 
 正式业务智能体由 capstone 负责；此入口用于验证 MCP 数据能否支持模型自主拆解、分析和交付。设计见 [任务要求入口与自主验证客户端设计](docs/任务要求入口与自主验证客户端设计.md)。
 
+验证客户端在每次任务开始时读取授权目录，按任务环境筛选工具。对明确声明只读且无破坏性的工具，客户端在原描述后附上服务提供的适用问题、别名、前置条件和范围限制等选用提示。配套工具只列出当前任务可见的同一提供方只读工具，服务自述入口唯一时才标注。提示有长度限制，实际调用仍须遵守参数契约。工作台调整发布或授权后，新任务重新发现，运行中的任务不会自动刷新提示。可在任务目录的 `instructions.json` 核对模型收到的工具定义。
+
 任务需要限定来源时，可在工作台任务要求 JSON 的 `data` 中设置 `expected_data_environment`，或在 `run` 命令追加 `--set data.expected_data_environment=live_production`。也可用 `data-gateway-client requirements --set data.expected_data_environment=live_production` 查看生效配置，此命令不调用模型。可选值为 `live_production`、`historical_copy`、`historical`、`synthetic`、`recorded_sample`，后两项还需 `data.allow_synthetic=true`。默认 `null` 沿用原任务模式。问题文字不会自动启用此限制。
 
 指定环境后，验证客户端按当前授权目录识别各提供方唯一的只读服务自述入口。业务工具须支持环境、来源指纹和服务指纹三项约束。客户端在调用前核对服务自述并补齐约束，返回后再次核对实际来源。自述不匹配时不发起该服务的业务读取，返回来源变化时丢弃该结果并要求重新发现。只有本地历史副本时，生产任务应报告数据缺口。环境声明不能证明时效或覆盖。此设置只影响本次验证任务，不变更网关发布、授权或其他客户端的行为。
