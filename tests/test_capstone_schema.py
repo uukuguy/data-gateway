@@ -1162,6 +1162,10 @@ def test_directory_receipt_rejected_before_any_dispatch(case):
         ("missing", "preflight_evidence_mismatch"),
         ("remap", "directory_mapping_changed"),
         ("legacy_relation", None),
+        ("column_drift", "mapped_schema_changed"),
+        ("target_drift", "mapped_schema_changed"),
+        ("target_stable", None),
+        ("late_revocation", "access_view_mismatch"),
         ("service", "target_identity_changed"),
         ("revoked", "access_view_mismatch"),
     ],
@@ -1199,6 +1203,8 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
         }.items()
     }
     table = "private.demo"
+    external = change in ("target_drift", "target_stable")
+    related = external or change == "legacy_relation"
     columns = [dict(name="id"), dict(name="value", data_type="NUMBER")]
     events = []
 
@@ -1224,13 +1230,22 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
                     )
                 ]
             )
-            if change == "legacy_relation":
+            if external:
+                data["object_types"].append(
+                    dict(
+                        object_type="other",
+                        queryable=True,
+                        identity_fields=["id"],
+                        exploration=dict(table="private.other"),
+                    )
+                )
+            if related:
                 data["object_types"][0]["direct_relations"] = [
                     dict(
                         relation="self",
                         source_field="id",
                         source_field_present=True,
-                        target_object_types=["entry"],
+                        target_object_types=["other" if external else "entry"],
                         unavailable_target_types=[],
                         schema_status="schema_ready",
                     )
@@ -1242,7 +1257,19 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
                 total=1, next_offset=None, tables=[dict(table_ref=table, readable=True)]
             )
         elif key == "describe":
-            data = dict(table_ref=table, readable=True, columns=columns, primary_key=[])
+            final = events.count("directory") == 2
+            data = dict(
+                table_ref=args["table"], readable=True, columns=columns, primary_key=[]
+            )
+            if final and change == "column_drift":
+                data["columns"] = [
+                    dict(name="id"),
+                    dict(name="value", data_type="TEXT"),
+                ]
+            if final and change == "target_drift" and args["table"] == "private.other":
+                data["primary_key"] = ["id"]
+            if final and change == "late_revocation":
+                current["progressive"]["access_view_id"] = "changed"
         else:
             assert key == "plan"
             data = dict(
@@ -1290,7 +1317,7 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
                 "dameng",
                 from_pair=True,
                 object_type="entry",
-                relation="self" if change == "legacy_relation" else None,
+                relation="self" if related else None,
                 **options,
             )
         )
@@ -1315,12 +1342,18 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
     )
     report = receipt(status, schema, preflight=bool(preflight))
     expected_events = ["directory", "search", "describe"]
+    if external:
+        expected_events.append("describe")
     if preflight:
         expected_events.append("plan")
     if preflight and change in ("denied", "missing"):
         assert report["next_action"]
     else:
         expected_events.append("directory")
+        if change not in ("remap", "service", "revoked"):
+            expected_events.append("describe")
+            if external:
+                expected_events.append("describe")
     assert events == expected_events
     assert report["stop_reason"] == reason
     assert "private" not in json.dumps(report)
@@ -1332,6 +1365,7 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
             assert binding["target_field_checked"] is False
             assert binding["relationship_verified"] is False
         assert binding["directory_mapping_rechecked"] is True
+        assert binding["mapped_schemas_rechecked"] is True
         assert binding["source_revision_bound"] is False
 
 

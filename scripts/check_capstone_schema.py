@@ -616,6 +616,8 @@ async def discover(
             binding["directory_receipt_sha256"] = fingerprint(directory_receipt)
         binding["directory_mapping_sha256"] = mapping_digest
         binding["directory_mapping_rechecked"] = pin is None
+        if pin is None:
+            binding["mapped_schemas_rechecked"] = True
         binding["object_type_sha256"] = fingerprint(object_type)
         binding["mapping_fields_sha256"] = fingerprint(required_columns)
         if relation is not None:
@@ -698,6 +700,26 @@ async def discover(
             return reason, None
         if fingerprint(final_directory.get("object_types")) != mapping_digest:
             return "directory_mapping_changed", None
+        # A stable mapping does not pin the physical definitions on the query
+        # service. The FK path already checks both ends against the prepared join.
+        if not join_check:
+            status, current = await read_definition(read, describe, chosen["table_ref"])
+            if current is None:
+                return status, None
+            if any(current[k] != chosen[k] for k in ("columns", "primary_key")):
+                return "mapped_schema_changed", None
+            if relation is not None:
+                status, digest = await check_relation_targets(
+                    read, describe, current, target_mappings
+                )
+                if status != "ok":
+                    return status, None
+                if digest != target_digest:
+                    return "mapped_schema_changed", None
+            if reason := catalog_mismatch(
+                catalog_receipt(await client.prepare()), baseline
+            ):
+                return reason, None
     return "ok", dict(chosen, evidence_binding=binding)
 
 
@@ -974,6 +996,7 @@ def receipt(
     if join_check:
         report["scope"] = "authorized_foreign_key_preflight_only"
     guidance = {
+        "mapped_schema_changed": "Discard the mapping evidence and repeat discovery against the current source and target definitions.",
         "preflight_contract_mismatch": "Refresh the execution contract to match the reviewed query reference policy.",
         "preflight_policy_changed": "Review the changed preflight policy and obtain a fresh source baseline.",
         "read_constraint_contract_mismatch": "Review the service policy and refresh published tool contracts before rediscovery.",

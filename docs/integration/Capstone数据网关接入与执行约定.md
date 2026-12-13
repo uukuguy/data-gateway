@@ -246,7 +246,11 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 只核对身份字段时省略 `--relation`。对象映射替代 `--query`、`--exact-table`、`--column` 和 `--term`。查询服务声明布尔参数 `exact_table` 时，工具用它精确定位目录指定的表，避免同名前缀的归档表干扰。旧服务仍要求搜索结果唯一且表名完全一致。工具从目录服务读取映射，向同来源的查询服务搜索完整表名并检查 `identity_fields` 和指定关系的 `source_field`。表名不一致或搜索结果不唯一时停止。SQLite 将目录映射返回的版本约束带到查询服务，达梦仅复核双方声明与当前可见结构。
 
-使用 `--object-type` 时，回执中的 `directory_mapping_sha256` 记录本轮目录映射指纹。达梦缺少可比的数据版本，工具会在结构检查或聚合预检结束后再次读取目录并复核授权。若映射发生变化，返回 `directory_mapping_changed` 并丢弃本次结果。重新运行 `pair --list-objects` 并审阅映射后再继续。成功时 `directory_mapping_rechecked=true` 仅表示两次返回的映射一致，`source_revision_bound` 仍为 `false`。旧版目录服务可能返回缓存，请同步更新目录服务。SQLite 继续使用版本约束，不额外读取目录。
+使用 `--object-type` 时，回执中的 `directory_mapping_sha256` 记录本轮目录映射指纹。达梦缺少可比的数据版本，工具会在结构检查或聚合预检结束后再次读取目录并复核授权。若映射发生变化，返回 `directory_mapping_changed` 并丢弃本次结果。重新运行 `pair --list-objects` 并审阅映射后再继续。成功时 `directory_mapping_rechecked=true` 仅表示两次返回的映射一致。
+
+达梦对象映射检查还会复核查询服务中源表和所选关系各目标表的列定义与主键。普通结构检查与聚合预检在复读目录后复核这些表，每张表在复核阶段只读一次。外键预检沿用预检前后的双端结构与外键检查。结构变更时普通映射返回 `mapped_schema_changed`，外键预检返回 `preflight_schema_mismatch`。请丢弃本次证据并重新发现。若表已不可见或身份字段缺失，按相应的读取或字段错误处理。复核后还要检查当前授权视图。
+
+`mapped_schemas_rechecked=true` 仅表示两次读取的映射表结构一致，无法排除期间的短暂变化或记录变化，`source_revision_bound` 仍为 `false`。旧版服务可能返回缓存，请同步更新目录和查询服务，并重新生成达梦对象结构回执。SQLite 继续使用版本约束，不额外读取目录和映射表结构。
 
 `schema_ready` 表示目录中的源字段和所有候选目标类型结构齐备。现场工具还在查询服务逐一核对源表关联字段和每个候选目标的身份字段，单次检查最多接受 5 个目标类型。自关联复用源表结构，多个类型共用同一张表时只读一次结构，分别检查各类型声明的身份字段。检查期间沿用同一来源、查询服务和可用的版本约束。
 
