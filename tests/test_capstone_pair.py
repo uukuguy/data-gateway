@@ -348,6 +348,9 @@ def test_directory_options_do_not_leak_partial_or_physical_metadata(case, reason
         assert result is None
     else:
         assert len(result["object_types"]) == (0 if case == "hidden" else 1)
+        assert result["unavailable_type_counts"] == (
+            {"object_type_unavailable": 1} if case == "hidden" else {}
+        )
         assert result["evidence_binding"]["source_revision_bound"] == (
             driver == "sqlite"
         )
@@ -569,3 +572,38 @@ def test_implicit_pair_rejects_duplicate_identity_even_without_matching_roles():
     assert report["stop_reason"] == "ambiguous_service_identity"
     client.call.assert_not_called()
     client.exact_contracts.assert_not_called()
+
+
+def test_directory_gaps_only_expose_reviewed_reason_counts():
+    from scripts.check_capstone_pair import directory_report
+
+    _, baseline = fixture()
+    pair = [([], "source", "catalog", {}), ([], "source", "query", {})]
+    reasons = [
+        "source_table_not_discovered",
+        "source_table_not_discovered",
+        "source_table_ambiguous",
+        "source_not_connected",
+        "object_schema_not_supported",
+        "private_failure",
+        {"text": "private_failure"},
+    ]
+    types = [
+        dict(
+            object_type=f"private_{i}", label="private", queryable=False, reason=reason
+        )
+        for i, reason in enumerate(reasons)
+    ]
+    status, report = directory_report(
+        dict(object_types=types), pair, baseline, "synthetic", "dameng"
+    )
+    assert status == "ok" and report["object_types"] == []
+    assert report["unavailable_type_counts"] == {
+        "source_table_not_discovered": 2,
+        "source_table_ambiguous": 1,
+        "source_not_connected": 1,
+        "object_schema_not_supported": 1,
+        "object_type_unavailable": 2,
+    }
+    assert "private" not in json.dumps(report)
+    assert not report["business_data_verified"]

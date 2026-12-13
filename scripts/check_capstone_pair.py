@@ -8,7 +8,11 @@ import re
 from pathlib import Path
 
 from scripts.capstone_field_errors import failure_receipt
-from scripts.capstone_metadata import EvidenceRevision, object_mapping
+from scripts.capstone_metadata import (
+    EvidenceRevision,
+    object_mapping,
+    unavailable_reason,
+)
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 from scripts.capstone_role_routes import (
     QUERY_FIELDS,
@@ -351,6 +355,13 @@ def directory_report(data, pair, baseline, expected, driver):
         production_verified=False,
         directory_mapping_sha256=fingerprint(data["object_types"]),
         object_types=options,
+        unavailable_type_counts=dict(
+            Counter(
+                unavailable_reason(item)
+                for item in data["object_types"]
+                if not item["queryable"]
+            )
+        ),
         evidence_binding=binding,
         query_schema_checked=False,
         relationship_verified=False,
@@ -453,7 +464,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--list-objects",
         action="store_true",
-        help="List directory type identifiers, labels and relation schema status without reading records",
+        help="List queryable types, relation status and counts by unavailability reason without reading records",
     )
     args = parser.parse_args()
     if args.list_objects and not args.expect_driver:

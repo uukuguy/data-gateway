@@ -224,6 +224,18 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 普通 `pair` 只读服务说明。加上 `--list-objects` 后，工具还会调用目录服务的 `object-types/1` 并复核授权视图。先检查退出码和 `stop_reason`，配对成功后目录读取仍可能失败。成功时 `object_types` 仅列出目录可查的类型标识、显示名称和关系状态，不含表名、字段名或对象记录。空列表不代表现场没有业务对象。
 
+`unavailable_type_counts` 按原因统计当前目录声明为不可查的类型数，不列出这些类型的名称、物理表或上游错误原文。统计只覆盖本次授权目录返回的条目。若已从任务中获知类型标识，`schema --from-pair --object-type` 会对该类型返回相应的 `stop_reason` 和 `next_action`，不会继续查表或取数。
+
+| 原因 | 核查方向 |
+|---|---|
+| `source_table_not_discovered` | 当前可见目录未发现映射表。核对授权范围、模式名和对象映射，无法仅据此区分未授权和缺表。 |
+| `source_table_ambiguous` | 多个表名与映射相符。核对完整名称和大小写。 |
+| `source_not_connected` | 已登记来源尚不可读。检查数据源连接。 |
+| `object_schema_not_supported` | 当前结构缺少映射要求的身份字段。重新核对列定义。 |
+| `object_type_unavailable` | 服务未提供可识别的原因。先核实目录声明和来源。 |
+
+旧版回执缺少原因统计，升级后重新运行 `pair --list-objects` 再使用 `--directory-receipt`。若服务同时声明可查和不可用原因，工具以 `invalid_object_mapping` 停止。
+
 根据任务核对 `label`，用同一项的 `object_type` 设置 `OBJECT_TYPE`，按需从 `relations` 选择状态为 `schema_ready` 的关系名设置 `RELATION`。目录声明尚未核对查询侧授权，`query_schema_checked` 和 `relationship_verified` 均为 `false`。下例通过查询服务继续核对结构。提供 `--directory-receipt` 后，工具会在搜索物理表之前重新读取对象目录，自动核对已审阅的清单。
 
 ```sh

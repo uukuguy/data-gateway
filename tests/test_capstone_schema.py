@@ -925,6 +925,7 @@ def test_paired_dameng_metadata_never_claims_a_snapshot(change, reason):
         ("no_fields", "invalid_object_mapping"),
         ("offline", "object_type_unavailable"),
         ("duplicate_type", "no_unique_object_type"),
+        ("contradiction", "invalid_object_mapping"),
     ],
 )
 def test_object_mapping_requires_consistent_directory_evidence(case, reason):
@@ -966,6 +967,8 @@ def test_object_mapping_requires_consistent_directory_evidence(case, reason):
         item["queryable"] = False
     elif case == "duplicate_type":
         types.append(item)
+    elif case == "contradiction":
+        item["reason"] = "source_not_connected"
     status, mapping = object_mapping(dict(object_types=types), "source", "edge")
     assert status == reason
     if case == "ok":
@@ -1396,3 +1399,29 @@ def test_unversioned_foreign_key_recheck(change, reason):
         assert "d.y" not in json.dumps(proof) and "query_ref" not in proof
     else:
         assert proof is None
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "source_table_not_discovered",
+        "source_table_ambiguous",
+        "source_not_connected",
+        "object_schema_not_supported",
+        "private_driver_message",
+    ],
+)
+def test_unavailable_object_preserves_safe_recovery_guidance(reason):
+    from scripts.capstone_metadata import object_mapping
+
+    data = dict(
+        object_types=[dict(object_type="entry", queryable=False, reason=reason)]
+    )
+    status, mapping = object_mapping(data, "entry", None)
+    assert mapping is None
+    assert status == (
+        "object_type_unavailable" if reason.startswith("private") else reason
+    )
+    report = receipt(status, mapping)
+    assert report["next_action"] and "private" not in json.dumps(report)
+    assert "table_sha256" not in report

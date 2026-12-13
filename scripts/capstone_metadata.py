@@ -59,6 +59,19 @@ class EvidenceRevision:
         self._revision = revision
 
 
+def unavailable_reason(item):
+    """Only export known directory codes, never arbitrary upstream messages."""
+    reason = item.get("reason")
+    if reason in (
+        "source_table_not_discovered",
+        "source_table_ambiguous",
+        "source_not_connected",
+        "object_schema_not_supported",
+    ):
+        return reason
+    return "object_type_unavailable"
+
+
 def object_mapping(data, object_type, relation):
     """Require an exact published directory mapping, never a guessed physical name."""
     types = data.get("object_types")
@@ -68,8 +81,10 @@ def object_mapping(data, object_type, relation):
     if len(matches) != 1:
         return "no_unique_object_type", None
     item = matches[0]
-    if item.get("queryable") is not True:
-        return "object_type_unavailable", None
+    if item.get("queryable") is False:
+        return unavailable_reason(item), None
+    if item.get("queryable") is not True or item.get("reason") is not None:
+        return "invalid_object_mapping", None
     exploration = item.get("exploration")
     table = exploration.get("table") if isinstance(exploration, dict) else None
     fields = item.get("identity_fields")

@@ -167,6 +167,13 @@ def test_field_cli_over_isolated_http(tmp_path):
             and not directory["relationship_verified"]
         )
         assert set(choices) == {"grid", "plant", "line", "substation"}
+        assert directory["unavailable_type_counts"]["source_table_not_discovered"] > 0
+        hidden = await cli("schema", *paired, "--object-type", "generator", code=2)
+        assert (
+            hidden["stop_reason"] == "source_table_not_discovered"
+            and hidden["next_action"]
+        )
+        assert "SG_DEV_" not in json.dumps(hidden) and not reads
         assert choices["line"]["relations"] == {
             "start_station": "schema_ready",
             "end_station": "relation_field_missing",
