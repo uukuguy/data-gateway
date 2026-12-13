@@ -3,6 +3,7 @@
 import hashlib
 import json
 
+from .agent_query import REFERENCE, TaskQueries
 from .capability_summary import (
     DISCOVERY_ROLE,
     OPERATION_ROLE,
@@ -19,7 +20,7 @@ GUARDS = {
 
 
 REVISION = "expected_source_revision"
-MANAGED = GUARDS | {REVISION}
+MANAGED = GUARDS | {REVISION, REFERENCE}
 STATIC_ROLES = ("region-scopes/1", "region-resolution/1")
 REVISION_ERRORS = (
     "source_changed",
@@ -117,7 +118,11 @@ class TaskEnvironment:
                 elif meta.get(OPERATION_ROLE) in STATIC_ROLES:
                     self.static.add(tool["name"])
 
+        self.queries = TaskQueries(tools, self.readers)
+
     def permits(self, name):
+        if name in self.queries.executions:
+            return self.queries.executions[name] is not None
         return (
             name in self.descriptions or name in self.readers or name in self.platform
         )
@@ -141,8 +146,9 @@ class TaskEnvironment:
             ]
         return visible
 
-    def prepare(self, name, args):
+    def prepare(self, name, args, *, turn=0):
         if name in self.descriptions:
+            self.queries.forget(self.descriptions[name])
             self.reviewed.pop(self.descriptions[name], None)
             return args
         if name in self.platform:
@@ -167,9 +173,9 @@ class TaskEnvironment:
             raise ValueError("Only the task can supply the source revision")
         if any(key in args and args[key] != value for key, value in guards.items()):
             raise ValueError("Arguments conflict with the reviewed source")
-        return {**args, **guards}
+        return self.queries.prepare(name, {**args, **guards}, turn)
 
-    def accept(self, name, result):
+    def accept(self, name, result, *, args=None, turn=0):
         if name in self.platform:
             return result
         guards = identity(result.get("provenance"), self.environment)
@@ -204,7 +210,14 @@ class TaskEnvironment:
                 self._check_read(
                     name, provider, guards["expected_source_sha256"], result
                 )
+                try:
+                    self.queries.verify(name, args or {}, result, turn)
+                except ValueError as exc:
+                    raise EvidenceInvalidated(
+                        "查询结果与预检依据不符，任务已停止。"
+                    ) from exc
                 return result
+        self.queries.forget(provider)
         self.reviewed.pop(provider, None)
         return {
             "status": "unavailable",

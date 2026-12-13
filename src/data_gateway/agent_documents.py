@@ -275,6 +275,10 @@ def render_document(document, store, requirements, output):
         if identifier not in store.items:
             raise ValueError('Report cites an unknown evidence id')
         item = store.items[identifier]
+        preflight = item.get('preflight_evidence_id')
+        if preflight and preflight not in used:
+            used.add(preflight)
+            pending.append(preflight)
         if item['tool'] == 'calculate':
             for source in item['arguments']['inputs']:
                 if source['evidence_id'] not in used:
