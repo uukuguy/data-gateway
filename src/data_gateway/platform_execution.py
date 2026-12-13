@@ -10,7 +10,7 @@ import anyio
 from .contracts import gap, result
 from .diagnostics import span
 from .execution_budget import checkpoint, remaining_timeout, request_budget
-from .provider_access import current_grant
+from .provider_access import current_grant, grant_still_valid
 from .source_errors import SourceError
 from .toolset_runtime import as_result, response_value
 
@@ -48,6 +48,8 @@ class Execution:
             self.reject(error.reason)
         if self.failure:
             self.reject(self.failure)
+        if not grant_still_valid():
+            self.reject("authorization_view_changed")
         if self.runtime is not self.latest() or self.grant != current_grant.get():
             self.reject("publication_changed")
         if name is not None and (name not in self.runtime.published or

@@ -122,3 +122,44 @@ def test_child_concurrency_is_bounded_and_ordered():
         return i
     assert asyncio.run(bounded_map(list(range(12)), read)) == list(range(12))
     assert peak == 4
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_live_grant_revoked_after_first_read(tmp_path, monkeypatch, retry):
+    from data_gateway.http_middleware import BearerMiddleware
+
+    grants = tmp_path / "grants.json"
+    grants.write_text('{"reader":{"providers":["p"]}}')
+    monkeypatch.setenv("DATA_GATEWAY_ACCESS_FILE", str(grants))
+    calls = []
+
+    async def read(name, arguments):
+        calls.append(name)
+        source_read()
+        return as_result({"status": "ok", "data": {"rows": [1]}})
+
+    runtime = SimpleNamespace(max_seconds=10, published={"read"}, call=read, tools={
+        "read": SimpleNamespace(provider_metadata={"provider_id": "p"})})
+
+    async def platform(name, arguments):
+        first = await invoke_registered(lambda: runtime, "read", {})
+        grants.write_text('{}')
+        if retry:
+            return await invoke_registered(lambda: runtime, "read", {})
+        return first
+
+    packets = []
+
+    async def app(scope, receive, send):
+        response = await dispatch(SimpleNamespace(call_tool=platform), runtime, lambda: runtime, "view", {}, {})
+        packets.append(response.structuredContent)
+
+    middleware = BearerMiddleware(app, "owner")
+    scope = {"type": "http", "path": "/mcp", "headers": [(b"authorization", b"Bearer reader")]}
+    asyncio.run(middleware(scope, None, None))
+    packet, = packets
+    assert calls == ["read"]
+    assert packet["status"] == "partial"
+    assert packet["gaps"][0]["reason"] == "authorization_view_changed"
+    assert "rows" not in packet["data"]
+    assert packet["data"]["usage"]["source_calls"] == 1

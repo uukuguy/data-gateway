@@ -19,7 +19,7 @@ from .diagnostic_mcp import DiagnosticFastMCP as FastMCP
 from .http_middleware import BearerMiddleware
 from .instance_context import InstanceContext
 from .mcp_session_pool import POOL, DispatchRejected, publication_valid
-from .provider_access import current_grant, visible_runtime
+from .provider_access import current_grant, grant_still_valid, visible_runtime
 from .registered_contracts import RegisteredContracts
 from .toolset_runtime import as_result
 
@@ -93,6 +93,9 @@ class RegisteredToolManager:
         bound_runtime = self.runtime
         from .investigation import dispatch_expected, error_packet
 
+        from .progressive_discovery import EXTENSION, ProtocolError
+        if not grant_still_valid():
+            return _not_dispatched(ProtocolError('authorization_view_changed', 'Refresh authorized publication'))
         expected = dispatch_expected.get()
         if expected is not None and self.investigation_tool(name) != expected:
             from mcp.types import CallToolResult, TextContent
@@ -105,7 +108,6 @@ class RegisteredToolManager:
             request_meta = getattr(getattr(context, 'request_context', None), 'meta', None)
         except (ValueError, LookupError):
             request_meta = None
-        from .progressive_discovery import EXTENSION, ProtocolError
         metadata = request_meta.model_dump() if hasattr(request_meta, 'model_dump') else (request_meta or {})
         if EXTENSION in metadata:
             try:

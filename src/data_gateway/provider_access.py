@@ -25,6 +25,12 @@ current_principal = ContextVar('gateway_principal', default=None)
 current_grant = ContextVar('gateway_provider_grant', default=None)
 
 
+def grant_still_valid():
+    """Recheck the request credential against the live grant configuration."""
+    validate = grant_valid.get()
+    return validate is None or validate()
+
+
 @contextmanager
 def access_scope(grant, *, principal=None, validate=None):
     check = grant_valid.set(validate)

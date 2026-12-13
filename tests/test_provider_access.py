@@ -16,6 +16,34 @@ class ProviderAccessTests(unittest.TestCase):
         environment.start()
         self.addCleanup(environment.stop)
 
+    def test_offline_spelling_hint_uses_only_authorized_publication(self):
+        from data_gateway.provider_access import ProviderGrant, access_scope
+        from data_gateway.server import create_server
+        from data_gateway.toolset_runtime import ToolNotAvailable
+
+        server = create_server(self.gateway)
+        runtime = server.toolset_runtime
+        offline = 'query_source_record'
+        runtime.tools[offline] = runtime.tools['discover_measurement_services']
+        for providers, suggest in [({'epri-service-bus'}, False), ({'epri-service-bus', 'grid-default'}, True)]:
+            with access_scope(ProviderGrant(frozenset(providers))):
+                with self.assertRaises(ToolNotAvailable) as denied:
+                    asyncio.run(server._tool_manager.call_tool(offline, {}))
+                self.assertEqual('query_source_records' in str(denied.exception), suggest)
+
+    def test_revoked_request_stops_before_local_dispatch(self):
+        from data_gateway.provider_access import ProviderGrant, access_scope
+        from data_gateway.server import create_server
+
+        server = create_server(self.gateway)
+        with access_scope(ProviderGrant(frozenset({'grid-default'})), validate=lambda: False):
+            with patch.object(server.toolset_runtime, 'call', side_effect=AssertionError('must not dispatch')):
+                for name in ('query_source_records', 'discover_gateway'):
+                    result = asyncio.run(server._tool_manager.call_tool(name, {}))
+                    self.assertTrue(result.isError)
+                    self.assertIs(result.structuredContent['executed'], False)
+                    self.assertEqual(result.structuredContent['error']['code'], 'authorization_view_changed')
+
     def test_scope_filters_contracts_and_blocks_known_database_tool(self):
         from data_gateway.provider_access import ProviderGrant, access_scope
         from data_gateway.server import create_server

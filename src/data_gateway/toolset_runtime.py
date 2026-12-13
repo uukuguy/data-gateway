@@ -564,7 +564,13 @@ class ToolsetRuntime:
     async def call(self, name, arguments, *, include_unpublished=False):
         from .contracts import unique_near_name
         if name not in self.tools or (name not in self.published and not include_unpublished):
-            suggestion = unique_near_name(name, sorted(self.published if not include_unpublished else self.tools))
+            from .provider_access import current_grant
+            grant = current_grant.get()
+            candidates = self.tools if include_unpublished else self.published
+            suggestion = unique_near_name(name, sorted(
+                candidate for candidate in candidates
+                if grant is None or grant.allows(self.tools[candidate])
+            ))
             message = 'Unknown tool: ' + str(name) + '。本调用未执行。合法工具名来自 discover_gateway 的 tools[].name。'
             if suggestion:
                 message += f' 未改写请求。唯一接近的已发布工具是 {suggestion}。'
