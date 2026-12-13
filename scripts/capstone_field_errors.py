@@ -16,6 +16,16 @@ class SourceDescriptionUnavailable(ValueError):
 def read_receipt(path, *, exact_decimals=False):
     """Reject ambiguous JSON before resolving any service."""
 
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        raise InvalidReceipt() from None
+    return parse_receipt(raw, exact_decimals=exact_decimals)
+
+
+def parse_receipt(raw, *, exact_decimals=False):
+    """Parse the same bytes used to check a result citation."""
+
     def unique(items):
         result = dict(items)
         if len(result) != len(items):
@@ -33,7 +43,7 @@ def read_receipt(path, *, exact_decimals=False):
 
     try:
         value = json.loads(
-            path.read_text(encoding="utf-8"),
+            raw.decode("utf-8"),
             object_pairs_hook=unique,
             parse_constant=invalid,
             parse_float=finite,

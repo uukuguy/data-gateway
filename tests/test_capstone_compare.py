@@ -1,6 +1,7 @@
 """Exercise the offline archive with real disposable query service responses."""
 
 from contextlib import closing
+import hashlib
 import json
 import sqlite3
 import subprocess
@@ -84,7 +85,7 @@ def run(tmp_path, evidence):
     app = tmp_path / "check.pyz"
     build(app)
 
-    def invoke(reason=None, raw=None):
+    def invoke(reason=None, raw=None, *, claim=None):
         args = [sys.executable, "-I", "-S", app, "compare"]
         for name, obj in zip(
             ("preflight", "result", "reference"), evidence, strict=True
@@ -92,14 +93,26 @@ def run(tmp_path, evidence):
             path = tmp_path / name
             path.write_text(raw if name == "reference" and raw else json.dumps(obj))
             args.extend(["--" + name, path])
+        extra = {}
+        if claim is not None:
+            path = tmp_path / "claim"
+            path.write_text(claim if isinstance(claim, str) else json.dumps(claim))
+            args.extend(["--claim", path])
+            extra.update(
+                structured_claim_matched=reason is None, business_answer_verified=False
+            )
         proc = subprocess.run(args, cwd=tmp_path, text=True, capture_output=True)
         assert not proc.stderr, proc.stderr
         assert proc.returncode == (2 if reason else 0), proc.stdout
+        matched = (
+            reason is None or reason == "invalid_claim" or reason.startswith("claim_")
+        )
         assert json.loads(proc.stdout) == dict(
+            **extra,
             scope="offline_aggregate_comparison",
             stop_reason=reason,
-            aggregate_matched=reason is None,
-            window_counts_matched=reason is None
+            aggregate_matched=matched,
+            window_counts_matched=matched
             and evidence[0].get("window_counts_requested") is True,
             gateway_contacted=False,
             query_executed_by_checker=False,
@@ -243,3 +256,67 @@ def test_counted_empty_all_null_and_zero(run, evidence):
     run("aggregate_mismatch")
     row.update(metric=0, observed=1)
     run()
+
+
+@pytest.fixture
+def claim(evidence):
+    _, packet, ref = evidence
+    return dict(
+        table=ref["table"],
+        time_field=ref["time_field"],
+        numeric_field=ref["numeric_field"],
+        op=ref["op"],
+        window=ref["window"],
+        result_sha256=hashlib.sha256(json.dumps(packet).encode()).hexdigest(),
+        state="value",
+        metric="1.00",
+    )
+
+
+def test_claim_requires_verified_counts(run, claim):
+    run("claim_requires_counts", claim=claim)
+
+
+@pytest.mark.parametrize("evidence", [{"with_counts": True}], indirect=True)
+def test_check_cited_answer(run, evidence, claim):
+    run(claim=claim)
+    for key, value, reason in (
+        ("result_sha256", "a" * 64, "claim_citation_mismatch"),
+        ("window", list(reversed(claim["window"])), "claim_context_mismatch"),
+        ("op", "max", "claim_context_mismatch"),
+        ("numeric_field", "other", "claim_context_mismatch"),
+        ("state", "all_null", "claim_state_mismatch"),
+        ("metric", "1.00000000000000001", "claim_metric_mismatch"),
+        ("metric", None, "claim_metric_mismatch"),
+        ("metric", True, "invalid_claim"),
+        ("unit", "private", "invalid_claim"),
+    ):
+        run(reason, claim={**claim, key: value})
+    run("invalid_claim", claim='{"metric":1,"metric":1}')
+    evidence[2]["rows"].pop()
+    run("record_count_mismatch", claim=claim)
+
+
+@pytest.mark.parametrize("evidence", [{"with_counts": True}], indirect=True)
+def test_claim_distinguishes_empty_null_and_zero(run, evidence, claim):
+    _, packet, ref = evidence
+    for values, state, metric in (
+        ([], "no_rows", None),
+        ([None], "all_null", None),
+        ([0], "value", 0),
+    ):
+        ref["rows"] = [[ref["window"][0], value] for value in values]
+        packet["data"]["rows"][0].update(
+            metric=metric,
+            records=len(values),
+            observed=int(metric is not None),
+            distinct_times=len(values),
+        )
+        claim.update(
+            result_sha256=hashlib.sha256(json.dumps(packet).encode()).hexdigest(),
+            state=state,
+            metric=metric,
+        )
+        run(claim=claim)
+        wrong = "all_null" if state == "no_rows" else "no_rows"
+        run("claim_state_mismatch", claim=dict(claim, state=wrong))

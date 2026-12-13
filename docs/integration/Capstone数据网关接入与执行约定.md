@@ -427,6 +427,25 @@ SQLite 依据全部列名复核命中数和类型。达梦允许列注释补充�
 
 返回码 0 表示已请求的核对全部通过，2 表示输入不合格或结果不一致。输出仅包含结论和停止原因。相同汇总可能对应不同明细，基准独立性、覆盖、单位、业务语义和生产验收仍由现场核准。
 
+#### 核对智能体回答引用的单个聚合结论
+
+如果需要验收回答中的数字，先用 `--with-counts` 预检。客户端保存原始结果文件，在回答生成时同步保存一份结构化结论。客户端负责在引用时计算文件摘要，智能体负责给出实际使用的字段、窗口、聚合操作、数据状态和数值。核验阶段不要从基准或查询结果反填回答。
+
+```sh
+"$CAPSTONE_PYTHON" -I -S data-gateway-check.pyz compare \
+  --preflight "$PREFLIGHT" --result "$RESULT" --reference "$REFERENCE" --claim "$CLAIM"
+```
+
+`$CLAIM` 指向现场私有 JSON 文件，只接受以下八个字段。
+
+| 字段 | 核验要求 |
+|---|---|
+| `result_sha256` | 所引用的 `$RESULT` 文件原始字节的 SHA-256 小写十六进制摘要。重排 JSON 或改变换行会使引用失效 |
+| `table`、`numeric_field`、`time_field`、`op`、`window` | 与基准中的表、列、聚合和窗口逐项相同 |
+| `state`、`metric` | 无记录用 `no_rows` 和 `null`，有记录但全部为空用 `all_null` 和 `null`，有非空值用 `value` 和未舍入的数值，零也归入 `value` |
+
+先核对原始证据和基准，再核对结论。缺少计数时返回 `claim_requires_counts`。引用、上下文、状态、数值不符时分别返回 `claim_citation_mismatch`、`claim_context_mismatch`、`claim_state_mismatch`、`claim_metric_mismatch`。结论文件格式错误会返回 `invalid_claim`。即使 `aggregate_matched` 为真，仍须检查退出码为 0 且 `structured_claim_matched` 为真。该步骤不解析自然语言或判断业务口径，`business_answer_verified` 保持为假。
+
 #### 合成环境中的同源复算
 
 仅在隔离的 SQLite 合成环境中使用 `--verify-synthetic`。使用该环境新生成的授权回执和对应指纹。下例会读取时间窗内的合成明细并执行聚合。

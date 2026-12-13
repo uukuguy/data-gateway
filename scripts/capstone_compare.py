@@ -3,11 +3,12 @@
 import argparse
 from decimal import Decimal
 from fractions import Fraction
+import hashlib
 import json
 from pathlib import Path
 import re
 
-from scripts.capstone_field_errors import read_receipt
+from scripts.capstone_field_errors import parse_receipt, read_receipt
 from scripts.capstone_metadata import local_time_key
 from scripts.check_capstone_catalog import fingerprint
 from scripts.check_capstone_schema import aggregate_request
@@ -207,39 +208,77 @@ def compare(plan, packet, ref):
     return None
 
 
+def check_claim(claim, result_bytes, ref, row):
+    """Check one structured answer against evidence already verified with counts."""
+    context = ("table", "numeric_field", "time_field", "window", "op")
+    if set(claim) != {*context, "result_sha256", "state", "metric"}:
+        return "invalid_claim"
+    if claim["result_sha256"] != hashlib.sha256(result_bytes).hexdigest():
+        return "claim_citation_mismatch"
+    if any(claim[key] != ref[key] for key in context):
+        return "claim_context_mismatch"
+    if not ref["rows"]:
+        state = "no_rows"
+    elif row["metric"] is None:
+        state = "all_null"
+    else:
+        state = "value"
+    if claim["state"] != state:
+        return "claim_state_mismatch"
+    value = claim["metric"]
+    if value is None or row["metric"] is None:
+        if value is not row["metric"]:
+            return "claim_metric_mismatch"
+    elif number(value) != number(row["metric"]):
+        return "claim_metric_mismatch"
+    return None
+
+
 def main(argv):
     parser = argparse.ArgumentParser(
         prog="data-gateway-check.pyz compare", description=__doc__
     )
     for name in ("preflight", "result", "reference"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument(
+        "--claim",
+        type=Path,
+        help="Check a structured answer citing the exact result file (requires --with-counts preflight).",
+    )
     args = parser.parse_args(argv)
-    plan = {}
+    matched = counted = False
     try:
         plan = read_receipt(args.preflight, exact_decimals=True)
-        reason = compare(
-            plan,
-            read_receipt(args.result, exact_decimals=True),
-            read_receipt(args.reference, exact_decimals=True),
-        )
-    except (KeyError, ValueError, TypeError, ArithmeticError, RecursionError):
-        reason = "invalid_input"
-    print(
-        json.dumps(
-            dict(
-                scope="offline_aggregate_comparison",
-                stop_reason=reason,
-                aggregate_matched=reason is None,
-                window_counts_matched=reason is None
-                and plan.get("window_counts_requested") is True,
-                gateway_contacted=False,
-                query_executed_by_checker=False,
-                production_verified=False,
-                independent_source_verified=False,
-                coverage_verified=False,
-                business_semantics_verified=False,
-            )
-        )
+        raw = args.result.read_bytes()
+        packet = parse_receipt(raw, exact_decimals=True)
+        ref = read_receipt(args.reference, exact_decimals=True)
+        reason = compare(plan, packet, ref)
+        matched = reason is None
+        counted = matched and plan.get("window_counts_requested") is True
+        if matched and args.claim is not None:
+            if not counted:
+                reason = "claim_requires_counts"
+            else:
+                claim = read_receipt(args.claim, exact_decimals=True)
+                reason = check_claim(claim, raw, ref, packet["data"]["rows"][0])
+    except (OSError, KeyError, ValueError, TypeError, ArithmeticError, RecursionError):
+        reason = "invalid_claim" if matched else "invalid_input"
+    report = dict(
+        scope="offline_aggregate_comparison",
+        stop_reason=reason,
+        aggregate_matched=matched,
+        window_counts_matched=counted,
+        gateway_contacted=False,
+        query_executed_by_checker=False,
+        production_verified=False,
+        independent_source_verified=False,
+        coverage_verified=False,
+        business_semantics_verified=False,
     )
+    if args.claim is not None:
+        report.update(
+            structured_claim_matched=reason is None, business_answer_verified=False
+        )
+    print(json.dumps(report))
     if reason:
         raise SystemExit(2)
