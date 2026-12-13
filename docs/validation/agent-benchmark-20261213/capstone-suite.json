@@ -1,6 +1,6 @@
 {
   "scope": "isolated_capstone_http",
-  "passed": 18,
+  "passed": 19,
   "failed": 0,
   "model_evaluated": false,
   "production_verified": false,
@@ -10,6 +10,12 @@
       "catalog_cache_seconds": 0,
       "status": "passed",
       "receipt_sha256": "5154fadb910f7d92aab390e6bc70d1f26560eb75ad9bbd008dd65bcdb8e14a31"
+    },
+    {
+      "name": "discovery-replay",
+      "catalog_cache_seconds": 0,
+      "status": "passed",
+      "receipt_sha256": "1c85021757f18acba5bb1a14c804299e0a656ed12b5ffd5e27ec721d67b56364"
     },
     {
       "name": "native-grants",

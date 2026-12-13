@@ -29,6 +29,7 @@ PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m sc
 | 验证范围 | 场景数 | 主要判断 |
 |---|---:|---|
 | 陌生目录导航 | 1 | 随机名称、查询结果、正确停止和恢复 |
+| 从字段片段到汇总复算 | 1 | 双重约束、预检、同总量明细替换、结构过期及歧义停止 |
 | 授权和发布切换 | 6 | 空闲、执行中、队列中分别撤权或下线 |
 | 共享会话与丢响应 | 4 | 分别关闭目录缓存和使用 120 秒缓存，核对主体隔离、终态及重复派发 |
 | 查询复算与来源变化 | 2 | 环境拒绝、零与空值、独立复算、跨版本停止 |
@@ -38,7 +39,15 @@ PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src" .venv/bin/python -m sc
 
 各场景在独立进程运行，单项上限 180 秒。标准错误显示进度，标准输出为 JSON 汇总。仅在驱动成功退出且整份回执与已保存的脱敏基准一致时判为通过。比较保留字段类型和数组顺序，忽略对象键顺序及缩进。任何一项失败均使总命令非零退出。失败时按本文复验命令单独运行对应驱动检查差异，不自动更新基准。汇总不包含子进程日志、业务行或凭据。
 
-2026-12-13 使用 Capstone `b318786b` 运行，18 项全部通过。[汇总回执](agent-benchmark-20261213/capstone-suite.json)保留逐项摘要。本组只核验固定驱动的网关能力。模型自主业务拆解、本机历史副本和生产现场各自验收。
+2026-12-13 使用 Capstone `b318786b` 复跑原有 18 项并另行核对新增场景，合计 19 项通过。[汇总回执](agent-benchmark-20261213/capstone-suite.json)保留逐项摘要。本组只核验固定驱动的网关能力。模型自主业务拆解、本机历史副本和生产现场各自验收。
+
+### 从字段片段到复算
+
+单独运行 `PYTHONPATH="$PWD/../capstone/packages/capstone-agent/src:$PWD/services/epri-query-mcp/src:$PWD/services/epri-catalog-mcp/src:$PWD/providers/grid-database/src:$PWD/src" .venv/bin/python -m scripts.check_capstone_discovery_replay`。核对[脱敏回执](agent-benchmark-20261213/capstone-discovery-replay.json)。
+
+两个临时服务要求环境、来源及服务身份，查询服务还要求预检引用。驱动通过授权角色选择服务，搜索只传入数值与时间列名片段。临时表和列的完整名称每次随机生成，测试预期由建库端独立提供。目录包含六张无关表和一张时间类型不符合条件的表。核对结构回执之后，明细和汇总各执行一次，验证重复记录、空值、零合计和排除窗口右端点。
+
+将基准中两条相同时间的值由 `2、2` 换成 `1、3`，行数与总和保持不变。驱动在第三次原生查询取得明细后停止，未继续汇总。再改变表结构、增加同片段数值字段，分别得到 `schema_receipt_mismatch` 和 `field_not_unique`，原生查询次数保持为三。该场景验证合成输入与同源结果的一致性，未核实独立业务来源。
 
 ## 适用范围与换环境检查
 

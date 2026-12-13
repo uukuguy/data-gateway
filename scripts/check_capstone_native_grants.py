@@ -493,6 +493,7 @@ async def run(
     second_query_source=None,
     metadata_only=False,
     require_read_constraints=False,
+    require_query_ref=False,
     extra_query_tables=(),
     extra_catalog_tables=(),
 ):
@@ -537,6 +538,7 @@ async def run(
             if with_catalog
             else ["main.stations"],
             instance_id="fixture-query",
+            require_query_ref=require_query_ref,
             require_read_constraints=require_read_constraints,
             data_environment="synthetic",
         )

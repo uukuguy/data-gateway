@@ -9,7 +9,7 @@ from scripts import check_capstone_suite as suite
 
 def test_suite_includes_only_disposable_scenarios():
     cases = list(suite.scenarios())
-    assert len(cases) == len({case.name for case in cases}) == 18
+    assert len(cases) == len({case.name for case in cases}) == 19
     assert {case.receipt for case in cases if case.cache_seconds == 120} == {
         "receipt-loss",
         "shared-session",
@@ -66,7 +66,7 @@ def test_missing_baseline_and_timeout_do_not_skip_other_cases(tmp_path, monkeypa
 
     monkeypatch.setattr(subprocess, "run", timeout)
     report = suite.suite(tmp_path / "packages/capstone-agent/src")
-    assert report["failed"] == 18 and report["passed"] == 0
+    assert report["failed"] == 19 and report["passed"] == 0
     assert report["cases"][0]["status"] == "timeout"
     assert report["cases"][-1]["status"] == "invalid_baseline"
 

@@ -27,6 +27,7 @@ class Scenario:
 
 def scenarios():
     yield Scenario("navigation", "navigation")
+    yield Scenario("discovery-replay", "discovery_replay")
     for publication, normal, prefix in (
         ((), "native-grants", "grants"),
         (("--publication",), "provider-publication", "publication"),
@@ -78,6 +79,7 @@ def check(case, source):
                 str,
                 (
                     source,
+                    ROOT / "providers/grid-database/src",
                     ROOT / "services/epri-query-mcp/src",
                     ROOT / "services/epri-catalog-mcp/src",
                     ROOT / "src",
