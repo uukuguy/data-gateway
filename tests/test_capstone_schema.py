@@ -421,6 +421,48 @@ def test_schema_refresh_over_capstone_http():
         assert precise["stop_reason"] is None, precise
         assert precise["records"] == 1
         assert precise["table_sha256"] == fingerprint("main.window_calendar")
+
+        # Follow the advertised checks over the real MCP adapter, preserving the
+        # exact nanosecond window, without assuming any sampling cadence.
+        from scripts.check_capstone_native_grants import PREPARE, EXECUTE
+
+        status, selected = await discover(
+            client,
+            base,
+            "synthetic",
+            row["source_sha256"],
+            row["service_sha256"],
+            "sqlite",
+            "window_",
+            **requirements,
+            preflight="sum",
+            window=["2024-01-01T00:00:00.123456781", "2024-01-01T00:00:00.123456783"],
+        )
+        assert status == "ok"
+        first = selected["prepared_plan"]
+        request = deepcopy(selected["prepared_request"])
+        request["aggregates"].extend(first["aggregate_review"]["append_counts"])
+        catalog = await client.prepare()
+        keys = {v["name"]: k for k, v in catalog["tools"].items()}
+        args = dict(
+            request=request,
+            expected_data_environment="synthetic",
+            expected_source_revision=first["source_revision"],
+            expected_source_sha256=row["source_sha256"],
+            expected_service_sha256=row["service_sha256"],
+        )
+        updated = await client.call(keys[PREPARE], args, catalog)
+        ref = updated["structuredContent"]["data"]["query_ref"]
+        assert ref != first["query_ref"]
+        reply = await client.call(
+            keys[EXECUTE], dict(args, expected_query_ref=ref), catalog
+        )
+        result = reply["structuredContent"]["data"]
+        review = result["aggregate_review"]
+        (window,) = review["time_windows"]
+        assert window["status"] == "observed" and window["repeated_time_rows"] == 0
+        assert result["rows"][0][window["distinct_count_output"]] == 2
+        assert review["coverage_verified"] is False
         assert (await probe("candidate", numeric_field="meas"))[
             "stop_reason"
         ] == "table_not_unique"

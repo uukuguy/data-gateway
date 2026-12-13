@@ -15,18 +15,24 @@ def count_value(value):
     return value if type(value) is int and value >= 0 else None
 
 
-def aggregate_review(aggregates, groups):
-    fields, counts = {}, {}
+def aggregate_review(aggregates, groups, windows=None):
+    windows = windows or {}
+    fields, counts, distinct = {}, {}, {}
     for item in aggregates:
         field = item["field"]
         if item["op"] == "count":
             counts.setdefault(field, item["as"])
+        elif item["op"] == "count_distinct":
+            distinct.setdefault(field, item["as"])
         elif item["op"] in ("sum", "avg", "min", "max"):
             fields.setdefault(field, []).append(item["as"])
-    if not fields:
+    if not aggregates or not (fields or windows):
         return None
 
-    missing = [field for field in ("*", *fields) if field not in counts]
+    missing = [("count", field) for field in ("*", *fields) if field not in counts]
+    missing.extend(
+        ("count_distinct", field) for field in windows if field not in distinct
+    )
     fits = len(groups) + len(aggregates) + len(missing) <= 40
     suggestions = []
     if fits:
@@ -34,8 +40,8 @@ def aggregate_review(aggregates, groups):
         aliases = (
             f"dg_count_{i}" for i in range(1, 41) if f"dg_count_{i}" not in taken
         )
-        for field in missing:
-            suggestions.append({"op": "count", "field": field, "as": next(aliases)})
+        for op, field in missing:
+            suggestions.append({"op": op, "field": field, "as": next(aliases)})
 
     status = "ready"
     action = "Compare row and non-null counts in each result row."
@@ -46,7 +52,7 @@ def aggregate_review(aggregates, groups):
             if fits
             else "Reduce projected outputs and preflight again to make room for row and non-null counts."
         )
-    return {
+    review = {
         "grouped": bool(groups),
         "row_count_output": counts.get("*"),
         "fields": [
@@ -66,6 +72,48 @@ def aggregate_review(aggregates, groups):
             "time coverage, units and additivity remain unverified. Never replace NULL with zero."
         ),
     }
+
+    if windows:
+        review["time_windows"] = [
+            dict(
+                field=field,
+                filter_indexes=window["indexes"],
+                temporal_kind=window["kind"],
+                distinct_count_output=distinct.get(field),
+            )
+            for field, window in windows.items()
+        ]
+        review["guidance"] += (
+            " DISTINCT may scan the entire input. Repeated times within a group can reflect "
+            "different objects or join multiplicity. Check keys and expected sampling times "
+            "before inferring gaps or removing records."
+        )
+    return review
+
+
+def _observe_times(window, rows, total_key, grouped):
+    # A range predicate excludes NULL timestamps. Each group has its own time set.
+    key = window["distinct_count_output"]
+    if total_key is None or key is None:
+        return {"status": "unknown"}
+    repeated = groups_with_repeats = 0
+    for row in rows:
+        total, distinct = count_value(row.get(total_key)), count_value(row.get(key))
+        if (
+            total is None
+            or distinct is None
+            or distinct > total
+            or bool(total) != bool(distinct)
+            or (grouped and not total)
+        ):
+            return {"status": "inconsistent"}
+        repeated += total - distinct
+        groups_with_repeats += int(total > distinct)
+    return dict(
+        status="observed",
+        repeated_time_rows=repeated,
+        result_rows_with_repeats=groups_with_repeats,
+    )
 
 
 def _input_state(row, total_key, field, grouped):
@@ -94,6 +142,8 @@ def observe_aggregates(review, rows, truncated):
         review["scope"] = "invalid_scalar_result"
         return
     review["scope"] = "returned_groups_only" if truncated else "complete_result"
+    for window in review.get("time_windows", []):
+        window.update(_observe_times(window, rows, review["row_count_output"], grouped))
     for field in review["fields"]:
         states = Counter(
             _input_state(row, review["row_count_output"], field, grouped)

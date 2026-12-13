@@ -32,6 +32,12 @@ class QueryTests(unittest.TestCase):
             request = dict(table='main.moments', columns=[field], filters=[predicate])
             ref = exploration.prepare(request)['query_ref']
             self.assertEqual(len(exploration.query(request, expected_query_ref=ref)['rows']), 1)
+            for bounds in ([valid[0], valid[0]], valid[::-1]):
+                predicate['value'] = bounds
+                with self.assertRaises(ValueError) as unordered:
+                    exploration.prepare(request)
+                self.assertEqual(unordered.exception.scope['path'], '/request/filters/0/value')
+                self.assertIs(unordered.exception.scope['executed'], False)
             predicate['value'] = [valid[0], invalid[1]]
             with self.assertRaises(ValueError) as caught:
                 exploration.prepare(request)

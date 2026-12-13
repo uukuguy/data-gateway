@@ -40,7 +40,7 @@ def scalar(value):
     return str(value)
 
 
-def _time_key(value):
+def _time_parts(value):
     # Compare source-local ISO timestamps without dropping fractional-second precision.
     fraction = re.search(r'(?<=:\d{2})\.(\d+)(?=Z|[+-]\d{2}:\d{2}|$)', value)
     subsecond = Decimal('0.' + fraction.group(1)) if fraction else Decimal(0)
@@ -48,9 +48,22 @@ def _time_key(value):
     if re.match(r'^\d{2}:\d{2}', whole):
         whole = '1970-01-01T' + whole
     stamp = datetime.fromisoformat(whole.replace('Z', '+00:00'))
+    return stamp, subsecond
+
+
+def _time_key(value):
+    stamp, subsecond = _time_parts(value)
     if stamp.tzinfo is None:
         stamp = stamp.replace(tzinfo=ZoneInfo('Asia/Shanghai'))
     return Decimal(int(stamp.timestamp())) + subsecond
+
+
+def range_key(value, driver):
+    """Match the SQLite comparator. Keep unzoned Dameng bounds in local calendar order."""
+    if driver == 'sqlite':
+        return False, _time_key(value)
+    stamp, fraction = _time_parts(value)
+    return stamp.tzinfo is not None, (stamp, fraction)
 
 
 def _compare_time(a, b):

@@ -6,7 +6,7 @@ import time
 from .declared_types import numeric_type, temporal_kind, valid_temporal_bound
 from .aggregate_review import aggregate_review, observe_aggregates
 from .join_review import composite_counts, composite_keys, join_review, observe_keys
-from .drivers import quote
+from .drivers import quote, range_key
 from ..errors import SourceError
 from ..errors import ArgumentRejection
 
@@ -128,6 +128,7 @@ class Exploration:
             source += ' ' + join['kind'].upper() + ' JOIN ' + target + ' ON ' + left + '=' + right
         parameters, conditions = [], []
         precision_time_filter = False
+        windows = {}
         filters = request.get('filters', [])
         if not isinstance(filters, list) or len(filters) > 30:
             raise ValueError('At most 30 filters')
@@ -159,6 +160,19 @@ class Exploration:
                             raise ArgumentRejection(
                                 'TIME requires clock bounds. DATE, DATETIME and TIMESTAMP require calendar bounds.',
                                 path=f'/request/filters/{filter_index}/value/{bound}', correctable=False)
+                    zoned, start = range_key(value[0], self.backend.driver.name)
+                    end_zoned, end = range_key(value[1], self.backend.driver.name)
+                    window = windows.setdefault(f['field'], {'kind': temporal, 'indexes': [], 'zoned': zoned,
+                                                            'start': start, 'end': end})
+                    if zoned != end_zoned or zoned != window['zoned']:
+                        raise ArgumentRejection('Use consistent timezone conventions for each time field.',
+                                                path=f'/request/filters/{filter_index}/value', correctable=False)
+                    window['start'] = max(start, window['start'])
+                    window['end'] = min(end, window['end'])
+                    if window['start'] >= window['end']:
+                        raise ArgumentRejection('Time ranges on the same field must have a nonempty intersection.',
+                                                path=f'/request/filters/{filter_index}/value', correctable=False)
+                    window['indexes'].append(filter_index)
                 for symbol, v in zip(['>=', '<'], value):
                     conditions.append(self.backend.driver.comparison(col, symbol, dtype))
                     parameters.append(self.backend._value(v))
@@ -241,10 +255,11 @@ class Exploration:
         plan={'query_ref':ref, 'request_sha256':_fingerprint(request), 'tables':tables, 'outputs':names, 'limit':limit,
             'warnings':warnings, 'cost_estimate_kind':'catalog_counts_only', 'filtered_rows_estimate':None,
             'business_semantics_verified':False, 'query_executed':False}
-        if review := aggregate_review(aggregates, groups):
-            plan['aggregate_review'] = review
         if joins:
             plan['join_review'] = join_review(request, tables, types)
+        if not plan.get('join_review', {}).get('is_key_check'):
+            if review := aggregate_review(aggregates, groups, windows):
+                plan['aggregate_review'] = review
         if self.backend.driver.name == 'sqlite':
             # Request-independent comparison only. A connection identity on
             # other drivers cannot establish a revision of their data.
