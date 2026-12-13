@@ -30,7 +30,7 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 
 ## 查询流程
 
-服务配置 `require_query_ref` 只接受布尔值，默认 `false`，可从 `describe_service` 查看当前值。启用后，`execute_data_query` 缺少 `expected_query_ref`、传入空值或空白字符串时返回 `query_ref_required`，在编译查询和访问数据源前停止。调用方应先预检，再传入同一请求及返回的引用。非空引用仍须匹配当前计划。关闭该配置时允许直接执行，传入的引用仍会校验。
+服务配置 `require_query_ref` 只接受布尔值，默认 `false`，可从 `describe_service` 查看当前值。启用后，`execute_data_query` 的 MCP 契约将 `expected_query_ref` 声明为必填的非空字符串。漏传、空值或空串可在客户端或 MCP 参数校验时被拒绝。进入服务方法的缺失、空值或空白引用返回 `query_ref_required`，在编译查询和访问数据源前停止。策略切换后须重新发布工具契约并刷新来源回执。调用方应先预检，再传入同一请求及返回的引用。非空引用仍须匹配当前计划。关闭该配置时允许直接执行，传入的引用仍会校验。
 
 达梦在预检、执行前和读取结束后核对主表及关联表的对象类型、列定义和主键。已有精确完整表名时按名称核对表或视图，短名需要重新检查授权目录中的同名项。表结构参与 `query_ref` 计算，即使未选择的列发生变化，旧引用也会失效。
 

@@ -305,15 +305,18 @@ async def verify_reference(url, token, provider, source_digest, change_source):
         assert refused["error"]["reason"] == "source_revision_mismatch"
         assert refused["error"]["scope"]["next_action"] == "restart_evidence"
         assert refused["error"]["scope"]["executed"] is False
-        missing = await client.call(
-            path[-1],
-            dict(
-                request=dict(
-                    table=table, aggregates=[{"op": "count", "field": "*", "as": "n"}]
-                ),
-                **packet["data"]["read_constraints"],
+        from jsonschema.exceptions import ValidationError
+
+        args = dict(
+            request=dict(
+                table=table, aggregates=[{"op": "count", "field": "*", "as": "n"}]
             ),
+            **packet["data"]["read_constraints"],
         )
+        with pytest.raises(ValidationError, match="expected_query_ref"):
+            await client.call(path[-1], args)
+        assert methods.count("tools/call") == 7
+        missing = await client.call(path[-1], dict(args, expected_query_ref=" "))
         assert not missing.isError
         rejected = missing.structuredContent
         assert rejected["status"] == "error" and rejected["data"] == {}
@@ -446,7 +449,9 @@ async def verify_adapter_recovery(
     before = len(reads)
     opened = len(sessions)
     missing_args = dict(request=corrected, **guards)
-    missing = await client.call(execute, missing_args, catalog)
+    missing = await client.call(
+        execute, dict(missing_args, expected_query_ref=" "), catalog
+    )
     assert missing["structuredContent"]["error"]["reason"] == "query_ref_required"
     assert missing["_meta"]["data-gateway/recovery-tool"] == dict(
         name=preflight_name, operation_role="query-preflight/1"
@@ -466,7 +471,9 @@ async def verify_adapter_recovery(
             )
             is None
         )
-        offline = await client.call(execute, missing_args, withdrawn)
+        offline = await client.call(
+            execute, dict(missing_args, expected_query_ref=" "), withdrawn
+        )
         assert offline["structuredContent"]["error"]["reason"] == "query_ref_required"
         assert "data-gateway/recovery-tool" not in (offline.get("_meta") or {})
         assert (await query_route(client, withdrawn, provider))[1] is None

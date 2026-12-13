@@ -605,6 +605,36 @@ def test_guard_policy_applies_to_each_selected_business_contract(step, strict):
     )
 
 
+@pytest.mark.parametrize("strict", [False, True])
+def test_execution_policy_checked_only_on_execution_path(strict):
+    from scripts.capstone_role_routes import (
+        READ_GUARDS,
+        QUERY_FIELDS,
+        validate_contracts,
+    )
+
+    tools = chain("source")
+    route = list(tools)
+    contracts = {}
+    for index, key in enumerate(route):
+        names = set() if not index else READ_GUARDS | QUERY_FIELDS[index - 1]
+        contracts[key] = dict(
+            inputSchema=dict(type="object", properties=dict.fromkeys(names, {})),
+            annotations=tools[key]["annotations"],
+        )
+    execute = contracts[route[-1]]["inputSchema"]
+    execute["required"] = ["expected_query_ref"] if strict else []
+    assert validate_contracts(
+        contracts, route, QUERY_FIELDS, query_ref_policy=strict
+    ) == ("ok", route)
+    assert validate_contracts(
+        contracts, route, QUERY_FIELDS, query_ref_policy=not strict
+    ) == ("preflight_contract_mismatch", None)
+    assert validate_contracts(
+        contracts, route[:-1], QUERY_FIELDS[:-1], query_ref_policy=not strict
+    ) == ("ok", route[:-1])
+
+
 def test_native_count_rejects_substituted_preflight_before_execution(monkeypatch):
     pytest.importorskip("capstone_agent.data_gateway_mcp")
     pytest.importorskip("epri_query.server")

@@ -7,11 +7,15 @@ READ_GUARDS = frozenset(
 )
 
 
-def reviewed_guard_policy(catalog, route, baseline):
+def reviewed_contract_policies(catalog, route, baseline):
     if baseline is None:
-        return None
+        return {}
     provider = catalog["tools"][route[0]]["progressive"]["provider_id"]
-    return reviewed_description(baseline, provider).get("require_read_constraints")
+    row = reviewed_description(baseline, provider)
+    return dict(
+        guard_policy=row.get("require_read_constraints"),
+        query_ref_policy=row.get("require_query_ref"),
+    )
 
 
 QUERY_ROLES = (
@@ -89,11 +93,13 @@ async def validate_route(client, catalog, route, arguments, *, baseline=None):
         contracts,
         route,
         arguments,
-        guard_policy=reviewed_guard_policy(catalog, route, baseline),
+        **reviewed_contract_policies(catalog, route, baseline),
     )
 
 
-def validate_contracts(contracts, route, arguments, *, guard_policy=None):
+def validate_contracts(
+    contracts, route, arguments, *, guard_policy=None, query_ref_policy=None
+):
     for key, fields in zip(route, (None, *arguments), strict=True):
         tool = contracts[key]
         effects = tool["annotations"]
@@ -107,6 +113,10 @@ def validate_contracts(contracts, route, arguments, *, guard_policy=None):
         supplied = set(fields or ())
         if fields is not None:
             supplied.update(READ_GUARDS)
+            if query_ref_policy is not None and "expected_query_ref" in supplied:
+                required_ref = "expected_query_ref" in schema.get("required", [])
+                if required_ref != query_ref_policy:
+                    return "preflight_contract_mismatch", None
             if guard_policy is not None:
                 required = READ_GUARDS.intersection(schema.get("required", []))
                 expected = READ_GUARDS if guard_policy else frozenset()

@@ -281,6 +281,15 @@ def test_reviewed_preflight_policy_cannot_disappear_or_change(new):
     assert client.calls == ["renamed-1"]
 
 
+def test_preflight_enforcement_requires_review_even_for_older_baselines():
+    client = Client()
+    baseline = accepted(client)
+    assert "require_query_ref" not in baseline["descriptions"][0]
+    client.responses["renamed-1"]["data"]["require_query_ref"] = True
+    result = asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert result["stop_reason"] == "preflight_policy_changed"
+
+
 def test_invalid_preflight_policy_is_not_coerced():
     client = Client()
     client.responses["renamed-1"]["data"]["require_query_ref"] = "false"

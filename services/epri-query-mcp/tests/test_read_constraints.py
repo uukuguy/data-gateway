@@ -109,3 +109,37 @@ class ReadConstraintTests(unittest.TestCase):
                         self.assertFalse(validator.is_valid(bad))
                     self.assertNotIn(key, optional[name].get("required", []))
         self.assertEqual(strict, asyncio.run(schemas(True)))
+
+    def test_query_reference_policy_is_independent_of_read_guards(self):
+        from epri_query.server import create_app
+        from jsonschema import Draft202012Validator
+
+        async def verify():
+            for guards in (True, False):
+                for required in (True, False):
+                    config = dict(
+                        self.config,
+                        require_read_constraints=guards,
+                        require_query_ref=required,
+                    )
+                    _, server = create_app(config, "a" * 32)
+                    for tool in await server.list_tools():
+                        schema = tool.inputSchema
+                        names = set(schema.get("required", []))
+                        self.assertEqual(
+                            "expected_data_environment" in names,
+                            guards and tool.name != "describe_service",
+                        )
+                        self.assertEqual(
+                            "expected_query_ref" in names,
+                            required and tool.name == "execute_data_query",
+                        )
+                        if required and tool.name == "execute_data_query":
+                            field = Draft202012Validator(
+                                schema["properties"]["expected_query_ref"]
+                            )
+                            self.assertTrue(field.is_valid("a" * 64))
+                            self.assertFalse(field.is_valid(None))
+                            self.assertFalse(field.is_valid(""))
+
+        asyncio.run(verify())

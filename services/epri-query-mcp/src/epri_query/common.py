@@ -41,11 +41,16 @@ _REQUIRED_GUARDS = {
 }
 
 
-def guarded_signature(method):
+def guarded_signature(method, *, read_constraints, query_ref):
     """Give only this instance's MCP wrapper a strict, non-null input contract."""
     sig = signature(method)
     params = dict(sig.parameters)
-    for key, annotation in _REQUIRED_GUARDS.items():
+    required = dict(_REQUIRED_GUARDS) if read_constraints else {}
+    if query_ref:
+        required["expected_query_ref"] = Annotated[str, Field(
+            min_length=1, description="Required nonblank query_ref from prepare_data_query for the same request."
+        )]
+    for key, annotation in required.items():
         params[key] = params[key].replace(annotation=annotation, default=Parameter.empty)
     return sig.replace(parameters=params.values())
 

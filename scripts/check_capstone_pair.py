@@ -397,6 +397,8 @@ async def check(
     )
 
     if reason in (
+        "preflight_contract_mismatch",
+        "preflight_policy_changed",
         "read_constraint_contract_mismatch",
         "read_constraint_policy_changed",
     ):

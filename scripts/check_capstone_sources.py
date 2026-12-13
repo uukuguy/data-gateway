@@ -190,9 +190,8 @@ def policy_mismatch(baseline, provider, reply):
     ):
         return "read_constraint_policy_changed"
     if (
-        "require_query_ref" in row
-        and data.get("require_query_ref") is not row["require_query_ref"]
-    ):
+        "require_query_ref" in row or data.get("require_query_ref") is True
+    ) and data.get("require_query_ref") is not row.get("require_query_ref"):
         return "preflight_policy_changed"
     if (
         "source_revision_mode" in row

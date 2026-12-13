@@ -60,8 +60,10 @@ def create_app(config, token, host='127.0.0.1', port=8000):
             with request_budget(service.settings.request_timeout_seconds):
                 with anyio.fail_after(service.settings.request_timeout_seconds):
                     return await anyio.to_thread.run_sync(partial(method,*args,**kwargs),limiter=limiter)
-        if service.settings.require_read_constraints and method.__name__ != 'describe_service':
-            invoke.__signature__ = guarded_signature(method)
+        guards = service.settings.require_read_constraints and method.__name__ != 'describe_service'
+        ref = service.settings.require_query_ref and method.__name__ == 'execute_data_query'
+        if guards or ref:
+            invoke.__signature__ = guarded_signature(method, read_constraints=guards, query_ref=ref)
         return invoke
     for name in service.tools:
         group = next(group for group,names in GROUPS.items() if name in names)

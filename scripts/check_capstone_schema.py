@@ -13,7 +13,7 @@ from scripts.capstone_role_routes import (
     QUERY_ROLES,
     path_from_catalog,
     validate_contracts,
-    reviewed_guard_policy,
+    reviewed_contract_policies,
 )
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 from scripts.check_capstone_pair import (
@@ -415,9 +415,11 @@ async def discover(
         contracts,
         route,
         arguments,
-        guard_policy=reviewed_guard_policy(catalog, route, baseline)
-        if not from_pair
-        else None,
+        **(
+            reviewed_contract_policies(catalog, route, baseline)
+            if not from_pair
+            else {}
+        ),
     )
     if not checked:
         return status, None
@@ -981,6 +983,8 @@ def receipt(
     if join_check:
         report["scope"] = "authorized_foreign_key_preflight_only"
     guidance = {
+        "preflight_contract_mismatch": "Refresh the execution contract to match the reviewed query reference policy.",
+        "preflight_policy_changed": "Review the changed preflight policy and obtain a fresh source baseline.",
         "read_constraint_contract_mismatch": "Review the service policy and refresh published tool contracts before rediscovery.",
         "read_constraint_policy_changed": "Review the new read policy and obtain a fresh source baseline.",
         "source_selection_required": "Review pair --list-objects candidates by source, then specify --source-sha256.",
