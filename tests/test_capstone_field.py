@@ -27,6 +27,7 @@ def test_field_payload_is_reproducible_and_excludes_runtime_inputs(tmp_path):
             "__main__.py",
             "capability_summary.py",
             "declared_types.py",
+            "capstone_compare.py",
             "capstone_field_errors.py",
             "capstone_metadata.py",
             "capstone_query_plan.py",

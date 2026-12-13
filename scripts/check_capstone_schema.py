@@ -1072,6 +1072,7 @@ def receipt(
                 scan_risk=plan["scan_risk"],
                 query_executed=False,
                 request_sha256=plan["request_sha256"],
+                plan_sha256=fingerprint(plan["query_ref"]),
             )
         if "field_bindings" in schema:
             report.update(

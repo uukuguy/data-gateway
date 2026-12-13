@@ -8,12 +8,16 @@ import sys
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["doctor", "sources", "pair", "schema"])
+    parser.add_argument("command", choices=["doctor", "sources", "pair", "schema", "compare"])
     args = parser.parse_args(sys.argv[1:2])
     if args.command == "doctor" and len(sys.argv) > 2:
         parser.error("doctor accepts no connection or other options")
     if sys.version_info < (3, 12):
         raise SystemExit("Python 3.12 or later is required")
+    if args.command == "compare":
+        from scripts.capstone_compare import main as compare
+
+        return compare(sys.argv[2:])
     try:
         from capstone_agent.data_gateway_mcp import DataGatewayMcp
         from mcp.client.streamable_http import streamable_http_client
