@@ -93,4 +93,49 @@ class RelationDiscoveryTests(unittest.TestCase):
             types, _ = self.discover()
             self.assertFalse(types["line"]["queryable"])
             self.assertEqual(types["line"]["reason"], "source_table_ambiguous")
+            self.assertEqual(self.service.semantic.search(types["line"]["label"])["tables"], [])
             self.assertTrue(types["substation"]["queryable"])
+
+    def test_semantic_search_and_links_follow_configured_object_schema(self):
+        backend = self.service.backend
+        types, revision = self.discover()
+        line = types["line"]
+        table = line["exploration"]["table"]
+        catalog = backend._catalog()
+        physical = next(t for t in catalog if t.key == table)
+        other = replace(physical, schema="SG_DATACENTER", name=physical.name.upper())
+        with patch.object(backend, "_catalog", return_value=[*catalog, other]), patch.object(
+            backend, "query_records", side_effect=AssertionError("row access")
+        ):
+            results = self.service.search_data_catalog(
+                query=line["label"], expected_source_revision=revision
+            )["data"]["tables"]
+            self.assertEqual([item["table_ref"] for item in results], [table])
+            detail = self.service.describe_data_table(
+                table=table, expected_source_revision=revision
+            )["data"]
+            self.assertEqual(detail["registered_business_objects"], results[0]["registered_business_objects"])
+            self.assertEqual(detail["registered_business_objects"][0]["object_type"], "line")
+            start = next(c for c in detail["columns"] if c["name"] == "START_ST_ID")
+            edge, = start["gateway_relations"]
+            self.assertEqual(edge["relation"], "start_station")
+            self.assertEqual(edge["target_object_types"], line["direct_relations"][0]["target_object_types"])
+            self.assertTrue(all(t.startswith("main.") for t in edge["target_tables"]))
+            self.assertFalse(edge["cardinality_verified"])
+            self.assertFalse(detail["business_semantics_verified"])
+
+    def test_evidence_preserves_physical_spelling_across_object_reads(self):
+        self.db.execute("INSERT INTO sg_dev_acline_b VALUES ('a','A','b')")
+        self.db.execute("INSERT INTO SG_CON_SUBSTATION_B VALUES ('b','B',NULL)")
+        table = self.discover()[0]["line"]["exploration"]["table"]
+        found, = self.service.find_business_objects("line")["data"]["objects"]
+        detail = self.service.get_business_object(found["object_ref"])["data"]
+        edge, = detail["relations"]
+        reverse = self.service.find_related_objects(
+            edge["targets"][0]["object_ref"], "line", "start_station"
+        )["data"]
+        for item in (found, detail["object"], reverse["objects"][0]):
+            self.assertEqual(item["exploration"]["table"], table)
+            self.assertEqual(item["source_evidence"]["table"], table)
+        for link in (edge, reverse):
+            self.assertEqual(link["source_evidence"]["table"], table)

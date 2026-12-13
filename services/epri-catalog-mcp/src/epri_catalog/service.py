@@ -17,7 +17,7 @@ class CatalogService(BaseService):
         self.regions = RegionMembers(self.backend, self.settings.catalog_schema,
                                      service_instance=self.settings.instance_id,
                                      data_environment=self.settings.data_environment)
-        self.semantic=SemanticCatalog(self.backend,published_tools=self.tools)
+        self.semantic=SemanticCatalog(self.backend, published_tools=self.tools, objects=self.objects)
 
     @operation
     def discover_business_objects(self, *, expected_data_environment: ExpectedEnvironment=None,

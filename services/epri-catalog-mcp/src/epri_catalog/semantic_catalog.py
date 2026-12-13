@@ -3,7 +3,7 @@ import re
 from collections import defaultdict
 from fnmatch import fnmatchcase
 from .database.drivers import Table
-from .business import OBJECTS
+from .business import BusinessObjects, OBJECTS
 
 
 def _index_use(indexes):
@@ -20,7 +20,8 @@ def _index_use(indexes):
 
 
 class SemanticCatalog:
-    def __init__(self, backend, mappings=(), published_tools=None):
+    def __init__(self, backend, mappings=(), published_tools=None, *, objects=None):
+        self.objects = objects if objects is not None else BusinessObjects(backend)
         self.backend, self.mappings = backend, mappings
         self.published_tools=None if published_tools is None else set(published_tools)
 
@@ -61,11 +62,11 @@ class SemanticCatalog:
             return 'ambiguous'
         return 'declared' if active and complete else 'unresolved'
 
-    def _summary(self, table, definitions, complete):
+    def _summary(self, table, definitions, complete, bindings):
         active = [r for r in definitions if r.get('EFFECT_FLAG') == 'Y']
         registered = [{'object_type': kind, 'name': label, 'find_tool': 'find_business_objects', 'detail_tool': 'get_business_object'}
-                      for kind, (label, name, _) in OBJECTS.items()
-                      if table.schema == 'SG_DATACENTER' and table.name == name]
+                      for kind, (label, _, _) in OBJECTS.items()
+                      if bindings.get(kind) == table.key]
         mappings = [m.id for m in self.mappings if
                     m.object_table == table.key or
                     re.fullmatch(re.escape(m.table_pattern).replace(r'\{year\}', r'\d{4}'), table.key)]
@@ -86,6 +87,7 @@ class SemanticCatalog:
         if not isinstance(query, str) or len(query) > 256 or type(readable_only) is not bool:
             raise ValueError('query must be at most 256 characters; readable_only must be boolean')
         catalog = self.backend._catalog()
+        bindings = self.objects.registered_tables(catalog)
         definitions_by_key, properties_by_key = defaultdict(list), defaultdict(list)
         gaps = {}
         for schema in sorted({t.schema for t in catalog}):
@@ -109,7 +111,7 @@ class SemanticCatalog:
         for key,t in tables.items():
             if readable_only and not t.available:continue
             definitions=definitions_by_key[key]
-            item = self._summary(t, definitions, t.schema + '.SG_META_TABLE' not in gaps)
+            item = self._summary(t, definitions, t.schema + '.SG_META_TABLE' not in gaps, bindings)
             text=' '.join([t.key]+[str(r.get(k) or '') for r in definitions for k in ['TABLE_NAME_CHN','NOTES']]+
                           [r['name'] for r in item['registered_business_objects']])
             props=properties_by_key[key]
@@ -179,7 +181,8 @@ class SemanticCatalog:
         definitions, table_gap = self._metadata(source.schema, 'SG_META_TABLE', {'TABLE_NAME_ENG': source.name})
         properties, prop_gap = self._metadata(source.schema, 'SG_META_PROPERTY', {'TABLE_NAME_ENG': source.name})
         links, link_gap = self._metadata(source.schema, 'SG_META_PROPERTY_DIC', {'TABLE_NAME': source.name})
-        result = self._summary(source, definitions, table_gap is None)
+        bindings = self.objects.registered_tables(self.backend._catalog())
+        result = self._summary(source, definitions, table_gap is None, bindings)
         if not registered:
             names=sorted({r['PROPERTY_NAME_ENG'] for r in properties if r.get('PROPERTY_NAME_ENG')})
             description['columns']=[{'name':name,'data_type':None,'nullable':None} for name in names]
@@ -222,11 +225,11 @@ class SemanticCatalog:
                 'semantic_status': self._semantic_status(active, prop_gap is None),
                 'declared_links': declared, 'gateway_relations': [
                     {'relation':relation, 'target_object_types':list(targets),
-                     'target_tables':[source.schema+'.'+OBJECTS[t][1] for t in targets],
+                     'target_tables':[bindings.get(t, self.objects._table(t)) for t in targets],
                      'source_evidence':{'kind':'registered_business_rule','object_type':kind,'field':field},
                      'cardinality_verified':False}
-                    for kind, (_, table_name, relations) in OBJECTS.items()
-                    if source.schema=='SG_DATACENTER' and source.name==table_name
+                    for kind, (_, _, relations) in OBJECTS.items()
+                    if bindings.get(kind) == source.key
                     for relation,field,targets in relations if field==column['name']], 'unit': None, 'unit_status': 'not_normalized',
                 'source_evidence': {'table': source.schema + '.SG_META_PROPERTY',
                                     'key': {'TABLE_NAME_ENG': source.name, 'PROPERTY_NAME_ENG': column['name']}}})

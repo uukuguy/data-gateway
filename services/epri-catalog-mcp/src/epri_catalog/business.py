@@ -49,6 +49,15 @@ class BusinessObjects:
     def _table(self, kind):
         return self.schema + '.' + self._definition(kind)[1]
 
+    def registered_tables(self, catalog):
+        """Resolve declared rules to unique visible table names without reading rows."""
+        by_key = {}
+        for table in catalog:
+            key = table.key.casefold()
+            by_key[key] = table.key if key not in by_key else None
+        return {kind: actual for kind in OBJECTS
+                if (actual := by_key.get(self._table(kind).casefold())) is not None}
+
     def _mapping(self, kind, catalog):
         key = self._table(kind).casefold()
         matches = [table for table in catalog if table.key.casefold() == key]
@@ -105,29 +114,33 @@ class BusinessObjects:
         return {'object_types': types, 'measurement_availability_verified': False,
                 'limitations': ['Directory identities and declared relations only; not electrical connectivity']}
 
-    def _object(self, kind, row):
+    def _require_table(self, kind):
+        mapping = self._mapping(kind, self.backend._catalog())
+        if mapping.reason:
+            raise SourceError(mapping.reason, 'Business object source is not available')
+        return mapping.table
+
+    def _object(self, kind, row, table):
         return {'object_ref': {'source_instance': self.backend.source_id, 'object_type': kind, 'object_id': row['ID']},
                 'name': row['NAME'], 'object_type_label': self._definition(kind)[0],
-                'source_evidence': {'table': self._table(kind), 'key': {'ID': row['ID']}},
+                'source_evidence': {'table': table, 'key': {'ID': row['ID']}},
                 'detail_tool': 'get_business_object',
-                'exploration': {'tool':'describe_data_table','table':self._table(kind),
+                'exploration': {'tool':'describe_data_table','table':table,
                                 'record_filter':{'ID':row['ID']}}}
 
     def find(self, object_type, name=None, object_id=None, limit=20, offset=0, query=''):
         self._definition(object_type)
         self.backend._page_limits(limit, offset)
-        available, reason = self._availability(object_type)
-        if not available:
-            raise SourceError(reason, 'Business object source is not available')
+        table = self._require_table(object_type)
         filters = {}
         for key, value in [('NAME', name), ('ID', object_id)]:
             if value is not None:
                 if not isinstance(value, str) or not value or len(value) > 256:
                     raise ValueError('Object name and identifier must be nonempty strings up to 256 characters')
                 filters[key] = value
-        page = self.backend.query_records(self._table(object_type), columns=['ID', 'NAME'], filters=filters, query=query,
+        page = self.backend.query_records(table, columns=['ID', 'NAME'], filters=filters, query=query,
                                           limit=limit, offset=offset)
-        return {'objects': [self._object(object_type, r) for r in page['rows']],
+        return {'objects': [self._object(object_type, r, table) for r in page['rows']],
                 'next_offset': page['next_offset'], 'stable_ordering': page['stable_ordering'],
                 'auto_selected': False, 'search_mode': 'literal_source_field_candidates' if query else 'exact_filters', 'name_match': 'exact', 'limitations': page['limitations']}
 
@@ -140,12 +153,10 @@ class BusinessObjects:
         if not isinstance(kind, str) or not isinstance(identifier, str) or not identifier or len(identifier) > 256:
             raise ValueError('Invalid object reference')
         self._definition(kind)
-        available, reason = self._availability(kind)
-        if not available:
-            raise SourceError(reason, 'Business object source is not available')
+        table = self._require_table(kind)
         allowed = {'ID', 'NAME', 'ST_ID', 'PG_ID', 'CONNECTIVE_PG_ID', 'PARENT_ID', 'VOLTAGE_TYPE'} | {r[1] for r in self._definition(kind)[2]}
-        columns = [c['name'] for c in self.backend.describe_table(self._table(kind))['columns'] if c['name'] in allowed]
-        rows = self.backend.query_records(self._table(kind), columns=columns, filters={'ID': identifier}, limit=2)['rows']
+        columns = [c['name'] for c in self.backend.describe_table(table)['columns'] if c['name'] in allowed]
+        rows = self.backend.query_records(table, columns=columns, filters={'ID': identifier}, limit=2)['rows']
         if len(rows) != 1:
             return {'object': None, 'relations': [], 'gaps': [{'reason': 'object_not_found' if not rows else 'object_identity_ambiguous',
                     'message': 'Exact source object identity did not resolve to one record'}]}
@@ -170,10 +181,10 @@ class BusinessObjects:
                       'resolved' if len(targets) == 1 else 'unresolved')
             relations.append({'relation': relation, 'status': status, 'targets': targets,
                               'unavailable_target_types': unavailable,
-                              'source_evidence': {'table': self._table(kind), 'field': field, 'value': value}})
+                              'source_evidence': {'table': table, 'field': field, 'value': value}})
             if status != 'resolved':
                 gaps.append({'reason': 'relation_' + status, 'message': relation, 'field': field})
-        return {'object': self._object(kind, row), 'source_attributes': row,
+        return {'object': self._object(kind, row, table), 'source_attributes': row,
                 'relations': relations, 'gaps': gaps, 'electrical_topology_verified': False,
                 'scope': 'Direct source relationships; no recursive region or as-of reconstruction'}
 
@@ -186,10 +197,7 @@ class BusinessObjects:
         if len(candidates) != 1:
             raise ValueError('Choose a registered relation pointing to the target object type')
         _, field, target_types = candidates[0]
-        ready, reason = self._availability(source_type)
-        if not ready:
-            raise SourceError(reason, 'Reverse relation source is not available')
-        table = self._table(source_type)
+        table = self._require_table(source_type)
         fields = {c['name'] for c in self.backend.describe_table(table)['columns']}
         if field not in fields:
             raise SourceError('relation_field_missing', 'Registered reverse relation field is absent')
@@ -203,7 +211,7 @@ class BusinessObjects:
         unique = len(matches) == 1 and not unavailable
         page = self.backend.query_records(table, columns=['ID','NAME',field],
                     filters={field:object_ref['object_id']}, limit=limit, offset=offset)
-        return {'object':target['object'], 'objects':[self._object(source_type,r) for r in page['rows']],
+        return {'object':target['object'], 'objects':[self._object(source_type, r, table) for r in page['rows']],
                 'relation':relation, 'source_evidence':{'table':table,'field':field,'value':object_ref['object_id']},
                 'next_offset':page['next_offset'], 'stable_ordering':page['stable_ordering'],
                 'target_identity_unambiguous':unique, 'target_candidates':matches,
