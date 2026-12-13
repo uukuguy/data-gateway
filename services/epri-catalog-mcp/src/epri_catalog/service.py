@@ -72,7 +72,8 @@ class CatalogService(BaseService):
             expected_source_revision: ExpectedRevision=None) -> Result:
         """List source metric definitions and units for an exact object. Source codes are retained; existence does not imply bus window availability, scale or additivity."""
         detail=self.objects.get(object_ref)
-        if detail['object'] is None:raise SourceError('object_not_found','Object must resolve before metric discovery')
+        if detail['object'] is None:
+            raise SourceError(detail['gaps'][0]['reason'], 'Object must resolve uniquely before metric discovery')
         schema=self.settings.catalog_schema
         kind=object_ref['object_type']
         table=self.objects._table(kind).rsplit('.',1)[-1]

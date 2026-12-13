@@ -40,6 +40,16 @@ class _Mapping:
     columns: set[str] | None = None
 
 
+def _identifier(raw, expected=None):
+    """Keep text verbatim. Integer keys have a lossless decimal wire form."""
+    value = str(raw) if type(raw) is int else raw
+    if not isinstance(value, str) or not value.strip() or len(value) > 256:
+        raise SourceError('object_identity_invalid', 'Source identifier cannot form a reusable object reference')
+    if expected is not None and value != expected:
+        raise SourceError('object_identity_mismatch', 'Database equality matched a different object identifier')
+    return value
+
+
 class BusinessObjects:
     def __init__(self, backend, schema='SG_DATACENTER'):
         self.backend, self.schema = backend, schema
@@ -124,8 +134,8 @@ class BusinessObjects:
             raise SourceError(mapping.reason, 'Business object source is not available')
         return mapping.table
 
-    def _object(self, kind, row, table):
-        return {'object_ref': {'source_instance': self.backend.source_id, 'object_type': kind, 'object_id': row['ID']},
+    def _object(self, kind, row, table, expected=None):
+        return {'object_ref': {'source_instance': self.backend.source_id, 'object_type': kind, 'object_id': _identifier(row['ID'], expected)},
                 'name': row['NAME'], 'object_type_label': self._definition(kind)[0],
                 'source_evidence': {'table': table, 'key': {'ID': row['ID']}},
                 'detail_tool': 'get_business_object',
@@ -144,7 +154,7 @@ class BusinessObjects:
                 filters[key] = value
         page = self.backend.query_records(table, columns=['ID', 'NAME'], filters=filters, query=query,
                                           limit=limit, offset=offset)
-        return {'objects': [self._object(object_type, r, table) for r in page['rows']],
+        return {'objects': [self._object(object_type, r, table, object_id) for r in page['rows']],
                 'next_offset': page['next_offset'], 'stable_ordering': page['stable_ordering'],
                 'auto_selected': False, 'search_mode': 'literal_source_field_candidates' if query else 'exact_filters', 'name_match': 'exact', 'limitations': page['limitations']}
 
@@ -165,6 +175,7 @@ class BusinessObjects:
             return {'object': None, 'relations': [], 'gaps': [{'reason': 'object_not_found' if not rows else 'object_identity_ambiguous',
                     'message': 'Exact source object identity did not resolve to one record'}]}
         row = rows[0]
+        current = self._object(kind, row, table, identifier)
         relations, gaps = [], []
         for relation, field, target_types in self._definition(kind)[2]:
             if field not in row:
@@ -175,12 +186,20 @@ class BusinessObjects:
                 gaps.append({'reason': 'relation_not_provided', 'message': relation, 'field': field})
                 continue
             targets, unavailable = [], []
-            for target in target_types:
-                ready, why = self._availability(target)
-                if not ready:
-                    unavailable.append({'object_type': target, 'reason': why})
-                    continue
-                targets.extend(self.find(target, object_id=value, limit=2)['objects'])
+            try:
+                target_id = _identifier(value)
+                for target in target_types:
+                    ready, why = self._availability(target)
+                    if not ready:
+                        unavailable.append({'object_type': target, 'reason': why})
+                        continue
+                    targets.extend(self.find(target, object_id=target_id, limit=2)['objects'])
+            except SourceError as exc:
+                if exc.reason not in ('object_identity_invalid', 'object_identity_mismatch'):
+                    raise
+                gaps.append({'reason': exc.reason.replace('object_', 'relation_'),
+                             'message': relation, 'field': field})
+                continue
             status = ('ambiguous' if len(targets) > 1 else 'incomplete' if unavailable else
                       'resolved' if len(targets) == 1 else 'unresolved')
             relations.append({'relation': relation, 'status': status, 'targets': targets,
@@ -188,7 +207,7 @@ class BusinessObjects:
                               'source_evidence': {'table': table, 'field': field, 'value': value}})
             if status != 'resolved':
                 gaps.append({'reason': 'relation_' + status, 'message': relation, 'field': field})
-        return {'object': self._object(kind, row, table), 'source_attributes': row,
+        return {'object': current, 'source_attributes': row,
                 'relations': relations, 'gaps': gaps, 'electrical_topology_verified': False,
                 'scope': 'Direct source relationships; no recursive region or as-of reconstruction'}
 
@@ -215,6 +234,8 @@ class BusinessObjects:
         unique = len(matches) == 1 and not unavailable
         page = self.backend.query_records(table, columns=['ID','NAME',field],
                     filters={field:object_ref['object_id']}, limit=limit, offset=offset)
+        for row in page['rows']:
+            _identifier(row[field], object_ref['object_id'])
         return {'object':target['object'], 'objects':[self._object(source_type, r, table) for r in page['rows']],
                 'relation':relation, 'source_evidence':{'table':table,'field':field,'value':object_ref['object_id']},
                 'next_offset':page['next_offset'], 'stable_ordering':page['stable_ordering'],

@@ -1,6 +1,7 @@
 """SQLite-backed directory responses carry comparable source evidence."""
 
 from pathlib import Path
+import asyncio
 import sqlite3
 import tempfile
 import unittest
@@ -38,6 +39,99 @@ class CatalogRevisionTests(unittest.TestCase):
         before = self.path.stat()
         self.writer.execute("UPDATE SG_CON_PWRGRID_B SET NAME='East' WHERE ID='g2'")
         self.assertEqual(before.st_mtime_ns, self.path.stat().st_mtime_ns)
+
+    def test_integer_refs_round_trip_without_accepting_numeric_aliases(self):
+        self.writer.executescript("""
+            DROP TABLE SG_CON_PWRGRID_B;
+            CREATE TABLE SG_CON_PWRGRID_B(ID INTEGER PRIMARY KEY, NAME TEXT, PARENT_ID INTEGER);
+            INSERT INTO SG_CON_PWRGRID_B VALUES(7,'a',NULL),(9007199254740993,'b',7);
+        """)
+        from epri_catalog.server import create_app
+
+        async def round_trip():
+            _, server = create_app(self.service.settings.model_dump(), "a" * 32)
+            _, page = await server.call_tool(
+                "find_business_objects", {"object_type": "grid", "name": "b"}
+            )
+            ref = page["data"]["objects"][0]["object_ref"]
+            _, detail = await server.call_tool(
+                "get_business_object",
+                {
+                    "object_ref": ref,
+                    "expected_source_revision": page["data"]["source_revision"],
+                },
+            )
+            self.assertEqual(detail["data"]["object"]["object_ref"], ref)
+            return page
+
+        result = asyncio.run(round_trip())
+        (item,) = result["data"]["objects"]
+        ref = item["object_ref"]
+        self.assertEqual(ref["object_id"], "9007199254740993")
+        detail = self.service.get_business_object(ref)["data"]
+        self.assertEqual(detail["object"]["object_ref"], ref)
+        (link,) = detail["relations"]
+        self.assertEqual(link["status"], "resolved")
+        parent = link["targets"][0]["object_ref"]
+        self.assertEqual(parent["object_id"], "7")
+        reverse = self.service.find_related_objects(parent, "grid", "parent_grid")
+        self.assertEqual(reverse["data"]["objects"][0]["object_ref"], ref)
+        for reply in (
+            self.service.find_business_objects("grid", object_id="007"),
+            self.service.get_business_object(dict(parent, object_id="007")),
+        ):
+            self.assertEqual(reply["data"], {})
+            self.assertEqual(reply["error"]["reason"], "object_identity_mismatch")
+
+    def test_text_ids_preserve_padding_and_reject_collation_aliases(self):
+        self.writer.executescript("""
+            DROP TABLE SG_CON_PWRGRID_B;
+            CREATE TABLE SG_CON_PWRGRID_B(ID TEXT COLLATE NOCASE, NAME TEXT, PARENT_ID TEXT COLLATE NOCASE);
+            INSERT INTO SG_CON_PWRGRID_B VALUES('007','a',NULL),('Ab','b',NULL),('c','c','ab');
+        """)
+        find = self.service.find_business_objects
+        (item,) = find("grid", name="a")["data"]["objects"]
+        self.assertEqual(item["object_ref"]["object_id"], "007")
+        self.assertEqual(
+            find("grid", object_id="ab")["error"]["reason"], "object_identity_mismatch"
+        )
+        (child,) = find("grid", name="c")["data"]["objects"]
+        detail = self.service.get_business_object(child["object_ref"])["data"]
+        self.assertEqual(detail["object"], child)
+        self.assertEqual(detail["relations"], [])
+        self.assertEqual(detail["gaps"][0]["reason"], "relation_identity_mismatch")
+        (parent,) = find("grid", name="b")["data"]["objects"]
+        reverse = self.service.find_related_objects(
+            parent["object_ref"], "grid", "parent_grid"
+        )
+        self.assertEqual(reverse["error"]["reason"], "object_identity_mismatch")
+        self.assertEqual(reverse["data"], {})
+
+    def test_invalid_source_id_never_emits_unusable_reference(self):
+        self.writer.executescript("""
+            DROP TABLE SG_CON_PWRGRID_B;
+            CREATE TABLE SG_CON_PWRGRID_B(ID, NAME TEXT, PARENT_ID);
+        """)
+        for value in (None, "", "   ", "x" * 257, 1.5):
+            with self.subTest(value=value):
+                self.writer.execute("DELETE FROM SG_CON_PWRGRID_B")
+                self.writer.execute(
+                    "INSERT INTO SG_CON_PWRGRID_B VALUES(?, 'a', NULL)", (value,)
+                )
+                result = self.service.find_business_objects("grid")
+                self.assertEqual(result["data"], {})
+                self.assertEqual(result["error"]["reason"], "object_identity_invalid")
+
+    def test_metric_discovery_preserves_duplicate_identity_reason(self):
+        self.writer.executescript("""
+            DROP TABLE SG_CON_PWRGRID_B;
+            CREATE TABLE SG_CON_PWRGRID_B(ID TEXT, NAME TEXT, PARENT_ID TEXT);
+            INSERT INTO SG_CON_PWRGRID_B VALUES('x','a',NULL),('x','b',NULL);
+        """)
+        result = self.service.list_object_metrics(
+            dict(source_instance="fixture", object_type="grid", object_id="x")
+        )
+        self.assertEqual(result["error"]["reason"], "object_identity_ambiguous")
 
     def test_wal_invalidates_object_and_table_evidence(self):
         first = self.service.find_business_objects("grid")["data"]

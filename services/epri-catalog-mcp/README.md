@@ -18,6 +18,12 @@
 
 服务在访问数据源前核对传入的各项约束。收到 `source_instance_mismatch` 或 `service_instance_mismatch` 时停止并核对原基准，勿去掉约束重试。默认模式下未传的字段不参与核对。身份取自服务配置，若更换了实际数据库却复用相同标识，身份检查无法识别。仍须核对数据版本和覆盖范围。
 
+## 对象引用与身份核对
+
+将 `find_business_objects` 返回的完整 `object_ref` 原样传给详情、反向关联及量测定义工具。`object_id` 是字符串，文本保留大小写和前导零，整数按十进制无损表示。不要把引用转成浮点数或根据显示名称重建。原始键保留在 `source_evidence` 中。
+
+如果源 ID 为空、全空白、超过 256 个字符或不是字符串或整数，返回 `object_identity_invalid`。若数据库的数值转换或排序规则命中与请求不完全相同的标识，返回 `object_identity_mismatch`，不返回该页候选。详情中的关联遇到此类问题时保留已核对的源对象，仅报告 `relation_identity_invalid` 或 `relation_identity_mismatch` 缺口。量测发现遇到重复对象 ID 时返回 `object_identity_ambiguous`，需要先核实来源标识的唯一性。
+
 ## 发现对象和关系的结构缺口
 
 `discover_business_objects` 只读取授权元数据。`queryable` 表示对象身份字段 `identity_fields` 可读。每条 `direct_relations` 的 `source_field` 和 `target_field` 分别声明源表引用字段和目标对象查找字段，后者与按对象标识查询使用同一列。字段级 `gateway_relations` 也返回相同的目标字段。这些映射来自已注册业务规则，数据库是否声明了相同的外键需另行核对。每条关系独立给出 `source_field_present`、`unavailable_target_types` 及 `schema_status`。
