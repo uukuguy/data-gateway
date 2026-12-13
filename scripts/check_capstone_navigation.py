@@ -514,6 +514,7 @@ async def verify_adapter_recovery(
 
 async def run(root, patch):
     from capstone_agent import data_gateway_mcp as adapter
+    from scripts.check_capstone_services import NativeCallAudit
     from epri_query.server import create_app
     from epri_query.database.backend import DatabaseBackend
     from epri_query.database.drivers import SQLiteDriver
@@ -560,6 +561,7 @@ async def run(root, patch):
         registrations = []
         targets = []
         published_names = set()
+        bindings = {}
         providers = []
         for index in range(2):
             name = f"native{index}"
@@ -596,6 +598,9 @@ async def run(root, patch):
             tools = await discover(connection)
             aliases = {n: "entry_" + token_hex(8) for n in tools}
             published_names.update(aliases.values())
+            bindings.update(
+                {(provider_id, alias): native for native, alias in aliases.items()}
+            )
             doc = draft(
                 tools,
                 connection_id=name,
@@ -628,14 +633,14 @@ async def run(root, patch):
         ) as connect:
             client = connect("reader.json", token)
             business_calls = []
-            dispatch = client.call
+            audit = NativeCallAudit(client.call, bindings)
 
             async def observe(key, arguments, catalog):
                 if key not in description_keys(catalog).values():
                     business_calls.append(
                         catalog["tools"][key]["progressive"]["provider_id"]
                     )
-                return await dispatch(key, arguments, catalog)
+                return await audit.call(key, arguments, catalog)
 
             patch.setattr(client, "call", observe)
             endpoint = json.loads((root / "reader.json").read_text())[
@@ -728,6 +733,7 @@ async def run(root, patch):
             assert count == initial_counts + 1
     return dict(
         scope="synthetic_randomized_navigation",
+        execution=audit.verify_file(root / "events.jsonl"),
         reference_client=reference,
         adapter_recovery=recovery,
         model_called=False,

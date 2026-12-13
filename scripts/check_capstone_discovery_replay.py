@@ -15,7 +15,21 @@ from scripts.check_capstone_sources import check_sources
 
 
 async def verify(root, token, client, path, gate, reads):
+    from epri_query.service import QueryService
+    from epri_catalog.service import CatalogService
+    from scripts.check_capstone_services import NativeCallAudit
+
     gate.release.set()
+    bindings = {
+        (provider, provider + "__" + native): native
+        for provider, service_class in (
+            ("epri-query", QueryService),
+            ("epri-catalog", CatalogService),
+        )
+        for native in service_class.tools
+    }
+    audit = NativeCallAudit(client.call, bindings)
+    client.call = audit.call
     baseline = await check_sources(client, "synthetic")
     status, pair = await resolve_pair(
         client,
@@ -138,6 +152,7 @@ async def verify(root, token, client, path, gate, reads):
         stale_schema_stopped=True,
         ambiguous_field_stopped=True,
         native_query_calls=len(reads),
+        execution=audit.verify_file(root / "calls.jsonl"),
         production_verified=False,
     )
 

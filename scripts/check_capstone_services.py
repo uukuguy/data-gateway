@@ -26,6 +26,48 @@ def check_origin(packet, source, instance, *, environment):
         raise ValueError("unexpected source evidence")
 
 
+class NativeCallAudit:
+    """Correlate sequential calls with the independently registered native targets."""
+
+    def __init__(self, dispatch, bindings):
+        from capstone_agent.gateway_diagnostics import attempt_diagnostics
+
+        self.context = attempt_diagnostics(uuid4().hex)
+        self.dispatch = dispatch
+        self.bindings = dict(bindings)
+        self.calls = []
+
+    async def call(self, key, arguments, catalog):
+        tool = catalog["tools"][key]
+        published = tool["name"]
+        provider = tool["progressive"]["provider_id"]
+        native = self.bindings.get((provider, published))
+        if not native:
+            raise ValueError("Unreviewed native binding")
+        call_id = uuid4().hex
+        reply = await self.dispatch(
+            key,
+            arguments,
+            catalog,
+            diagnostics=dict(self.context, client_call_id=call_id),
+        )
+        packet = reply["structuredContent"]
+        if reply.get("isError") or packet.get("status") not in ("ok", "error"):
+            raise ValueError("Missing native business outcome")
+        reason = (packet.get("error") or {}).get("reason")
+        if bool(reason) != (packet["status"] == "error"):
+            raise ValueError("Contradictory native business outcome")
+        self.calls.append((call_id, provider, published, native, reason))
+        return reply
+
+    def verify_file(self, path):
+        from scripts.agent_execution_audit import run_events
+
+        return verify_routes(
+            run_events(path, self.context["run_id"]), self.context, self.calls
+        )
+
+
 def verify_routes(rows, context, calls):
     """Each sequential call has one request, one tool span and one upstream span."""
     events = [
@@ -38,7 +80,11 @@ def verify_routes(rows, context, calls):
         raise ValueError("incomplete or extra dispatch")
     spans = set()
     requests = set()
-    for i, (client_id, provider, native, reason) in enumerate(calls):
+    clients = set()
+    for i, (client_id, provider, published, native, reason) in enumerate(calls):
+        if not client_id or client_id in clients:
+            raise ValueError("missing or repeated client call identity")
+        clients.add(client_id)
         batch = events[i * 6 : i * 6 + 6]
         ids = [r["span_id"] for r in batch[:3]]
         request = batch[0]["request_id"]
@@ -56,7 +102,7 @@ def verify_routes(rows, context, calls):
             expected = dict(
                 context,
                 client_call_id=client_id,
-                tool=provider + "__" + native,
+                tool=published,
                 request_id=request,
                 chain_scope="task_correlated",
                 span_id=ids[level],
@@ -268,7 +314,7 @@ async def _evaluate(
                 "resolve_region_scope",
             }:
                 evidence.observe(packet["data"])
-        calls.append((call_id, provider, native, reject))
+        calls.append((call_id, provider, tool, native, reject))
         return packet["data"]
 
     entries = {catalog["tools"][key]["name"] for key in catalog["entry_tools"]}

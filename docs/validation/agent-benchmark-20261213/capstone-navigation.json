@@ -1,5 +1,10 @@
 {
   "scope": "synthetic_randomized_navigation",
+  "execution": {
+    "matched_calls": 23,
+    "matched_events": 138,
+    "business_rejections": 0
+  },
   "reference_client": {
     "renamed_table_recovery": true,
     "stale_revision_stopped": true,

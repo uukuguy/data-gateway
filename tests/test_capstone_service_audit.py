@@ -6,6 +6,7 @@ import pytest
 from scripts.capstone_sqlite_evidence import EvidenceRevision
 from scripts.check_capstone_services import (
     CATALOG,
+    NativeCallAudit,
     business_check,
     check_origin,
     verify_routes,
@@ -22,7 +23,7 @@ def route():
         client_call_id="call",
         request_id="request",
         span_id="root",
-        tool="epri-catalog__get_business_object",
+        tool="renamed_entry",
         chain_scope="task_correlated",
     )
     tool = dict(root, stage="tool.execute", parent_span_id="root", span_id="tool")
@@ -41,7 +42,7 @@ def route():
     return (
         events,
         context,
-        [("call", CATALOG, "get_business_object", "invalid_request")],
+        [("call", CATALOG, "renamed_entry", "get_business_object", "invalid_request")],
     )
 
 
@@ -56,6 +57,7 @@ def test_transport_success_with_business_refusal(route):
     [
         (0, "client_call_id"),
         (1, "tool"),
+        (2, "tool"),
         (2, "parent_span_id"),
         (3, "native_tool"),
         (3, "request_id"),
@@ -68,6 +70,53 @@ def test_wrong_route_or_missing_rejection_is_not_evidence(route, index, key):
     route[0][index][key] = "wrong"
     with pytest.raises(ValueError):
         verify_routes(*route)
+
+
+@pytest.mark.parametrize("change", ["provider", "alias"])
+def test_unreviewed_route_is_rejected_before_dispatch(change):
+    pytest.importorskip("capstone_agent.gateway_diagnostics")
+    dispatch = AsyncMock()
+    audit = NativeCallAudit(dispatch, {(CATALOG, "entry"): "get_business_object"})
+    item = dict(
+        name="entry" if change == "provider" else "different",
+        progressive=dict(provider_id=CATALOG if change == "alias" else "other"),
+    )
+    with pytest.raises(ValueError, match="Unreviewed native binding"):
+        asyncio.run(audit.call("key", {}, {"tools": {"key": item}}))
+    dispatch.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "status, reason", [("error", None), ("ok", "invalid_request"), ("unknown", None)]
+)
+def test_unconfirmed_business_outcome_cannot_supply_receipt(status, reason):
+    pytest.importorskip("capstone_agent.gateway_diagnostics")
+    dispatch = AsyncMock(
+        return_value={
+            "structuredContent": {"status": status, "error": {"reason": reason}}
+        }
+    )
+    audit = NativeCallAudit(dispatch, {(CATALOG, "entry"): "get_business_object"})
+    item = dict(name="entry", progressive=dict(provider_id=CATALOG))
+    with pytest.raises(ValueError, match="business outcome"):
+        asyncio.run(audit.call("key", {}, {"tools": {"key": item}}))
+    assert not audit.calls
+
+
+def test_distinct_requests_cannot_reuse_client_call_identity(route):
+    events, context, calls = route
+    replacements = {
+        "request": "second",
+        "root": "root2",
+        "tool": "tool2",
+        "native": "native2",
+    }
+    duplicate = [
+        {key: replacements.get(value, value) for key, value in row.items()}
+        for row in events
+    ]
+    with pytest.raises(ValueError, match="client call identity"):
+        verify_routes(events + duplicate, context, calls + calls)
 
 
 def test_unexpected_retry_is_not_evidence(route):

@@ -9,13 +9,13 @@
       "name": "navigation",
       "catalog_cache_seconds": 0,
       "status": "passed",
-      "receipt_sha256": "5154fadb910f7d92aab390e6bc70d1f26560eb75ad9bbd008dd65bcdb8e14a31"
+      "receipt_sha256": "5dc18168b604b5f88cc5539d7e263d530e0df85a3052d9baa8346a1aea9cb095"
     },
     {
       "name": "discovery-replay",
       "catalog_cache_seconds": 0,
       "status": "passed",
-      "receipt_sha256": "1c85021757f18acba5bb1a14c804299e0a656ed12b5ffd5e27ec721d67b56364"
+      "receipt_sha256": "5ff4f84851eb819979f174240cef6226dc5c6957a7c0f162493e98ef01bf1892"
     },
     {
       "name": "native-grants",

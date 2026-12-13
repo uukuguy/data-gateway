@@ -10,5 +10,10 @@
   "stale_schema_stopped": true,
   "ambiguous_field_stopped": true,
   "native_query_calls": 3,
+  "execution": {
+    "matched_calls": 30,
+    "matched_events": 180,
+    "business_rejections": 0
+  },
   "production_verified": false
 }
