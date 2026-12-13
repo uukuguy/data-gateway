@@ -110,20 +110,27 @@ def test_no_declarations_or_unknown_stops():
     )
 
 
-@pytest.mark.parametrize("change", ["provenance", "source", "view"])
+@pytest.mark.parametrize("change", ["provenance", "source", "view", "publication"])
 def test_discard_partial_evidence_on_conflict_or_reauthorization(change):
     client = Client()
     packet = client.responses["renamed-2"]
-    if change == "view":
+    if change in ("view", "publication"):
         original = client.prepare
 
         async def prepare():
             result = await original()
             if client.calls:
-                result["progressive"]["access_view_id"] = "new"
+                field = "access_view_id" if change == "view" else "publication_revision"
+                result["progressive"][field] = "new"
             return result
 
         client.prepare = prepare
+        result = asyncio.run(check_sources(client, "historical_copy"))
+        assert result["stop_reason"] == (
+            "access_view_mismatch" if change == "view" else "publication_mismatch"
+        )
+        assert "descriptions" not in result and not result["baseline_matched"]
+        return
     else:
         packet["data"]["data_environment"] = "synthetic"
         if change == "source":
@@ -136,7 +143,9 @@ def accepted(client):
     return asyncio.run(check_sources(client, "historical_copy"))
 
 
-@pytest.mark.parametrize("field", ["instance", "access_view", "contracts", "providers"])
+@pytest.mark.parametrize(
+    "field", ["instance", "access_view", "contracts", "publication", "providers"]
+)
 def test_baseline_rejects_wrong_target_before_source_dispatch(field):
     client = Client()
     baseline = accepted(client)
@@ -145,6 +154,8 @@ def test_baseline_rejects_wrong_target_before_source_dispatch(field):
         client.catalog["instance"]["instance_id"] = "other"
     elif field == "access_view":
         client.catalog["progressive"]["access_view_id"] = "other"
+    elif field == "publication":
+        client.catalog["progressive"]["publication_revision"] = "private-new"
     elif field == "contracts":
         client.catalog["tools"]["private-tool"]["progressive"][
             "tool_contract_revision"
@@ -173,7 +184,8 @@ def test_same_environment_cannot_hide_replaced_source_or_service(field):
 
 
 @pytest.mark.parametrize(
-    "change", ["failed", "missing", "duplicate", "environment", "empty"]
+    "change",
+    ["failed", "missing", "legacy_publication", "duplicate", "environment", "empty"],
 )
 def test_rejects_unusable_baseline_without_source_calls(change):
     client = Client()
@@ -183,6 +195,8 @@ def test_rejects_unusable_baseline_without_source_calls(change):
         baseline["stop_reason"] = "environment_unknown"
     elif change == "missing":
         del baseline["instance_sha256"]
+    elif change == "legacy_publication":
+        del baseline["publication_sha256"]
     elif change == "duplicate":
         baseline["descriptions"] *= 2
     elif change == "environment":

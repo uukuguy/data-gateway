@@ -426,6 +426,7 @@ async def check(
     )
 
     if reason in (
+        "publication_mismatch",
         "preflight_contract_mismatch",
         "preflight_policy_changed",
         "read_constraint_contract_mismatch",

@@ -24,7 +24,9 @@ def fixture(extra=False):
     catalog = dict(
         tools=tools,
         instance=dict(instance_id="private"),
-        progressive=dict(access_view_id="view"),
+        progressive=dict(
+            publication_revision="private-publication", access_view_id="view"
+        ),
     )
     baseline = catalog_receipt(catalog)
     baseline.update(
@@ -52,6 +54,7 @@ def fixture(extra=False):
         ("different", "source_selection_required"),
         ("shared", "same_service"),
         ("unpublished", "contracts_mismatch"),
+        ("republished", "publication_mismatch"),
         ("revoked", "access_view_mismatch"),
         ("ambiguous", "no_unique_pair"),
         ("unrelated", "no_unique_pair"),
@@ -64,6 +67,8 @@ def test_no_dispatch_without_one_matching_pair(case, reason):
         first["source_sha256"] = fingerprint("other")
     elif case == "shared":
         first["service_sha256"] = second["service_sha256"]
+    elif case == "republished":
+        catalog["progressive"]["publication_revision"] = "new"
     elif case == "unpublished":
         catalog["tools"].pop("key-private-search-4")
     elif case == "revoked":

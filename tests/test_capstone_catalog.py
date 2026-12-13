@@ -8,7 +8,9 @@ from scripts.check_capstone_catalog import catalog_receipt
 def catalog():
     return dict(
         instance=dict(instance_id="private-instance"),
-        progressive=dict(access_view_id="private-view"),
+        progressive=dict(
+            publication_revision="private-publication", access_view_id="private-view"
+        ),
         tools={
             name: dict(
                 name=name,
@@ -49,3 +51,21 @@ def test_ambiguous_identity_is_rejected():
     data["tools"]["other"]["name"] = "private-tool"
     with pytest.raises(ValueError):
         catalog_receipt(data)
+
+
+def test_publication_rules_are_bound_separately_from_tool_contracts():
+    view = catalog()
+    before = catalog_receipt(view)
+    view["progressive"]["publication_revision"] = "private-revised-rules"
+    after = catalog_receipt(view)
+    assert before["contracts_sha256"] == after["contracts_sha256"]
+    assert before["publication_sha256"] != after["publication_sha256"]
+    assert "private" not in json.dumps(after)
+
+
+@pytest.mark.parametrize("revision", [None, "", " ", 42, {}])
+def test_unusable_publication_revision_rejected(revision):
+    view = catalog()
+    view["progressive"]["publication_revision"] = revision
+    with pytest.raises(ValueError):
+        catalog_receipt(view)

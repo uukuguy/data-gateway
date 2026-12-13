@@ -1008,6 +1008,7 @@ def receipt(
     if join_check:
         report["scope"] = "authorized_foreign_key_preflight_only"
     guidance = {
+        "publication_mismatch": "Review the current gateway publication and regenerate the source baseline before rediscovery.",
         "mapped_schema_changed": "Discard the mapping evidence and repeat discovery against the current source and target definitions.",
         "preflight_contract_mismatch": "Refresh the execution contract to match the reviewed query reference policy.",
         "preflight_policy_changed": "Review the changed preflight policy and obtain a fresh source baseline.",

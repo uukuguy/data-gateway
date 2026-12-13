@@ -108,7 +108,7 @@ def identity(reply):
     return data["source_instance"], data["service_instance"], label
 
 
-CATALOG_FIELDS = ("instance", "access_view", "contracts")
+CATALOG_FIELDS = ("instance", "access_view", "contracts", "publication")
 
 
 def baseline_sources(baseline, expected):
@@ -309,8 +309,10 @@ async def check_sources(client, expected, baseline=None):
                 },
             )
         )
-    if selected and catalog_receipt(await client.prepare()) != report:
-        raise ValueError("Authorized catalog changed during discovery")
+    if selected:
+        current = catalog_receipt(await client.prepare())
+        if mismatch := catalog_mismatch(current, report):
+            return stop(mismatch)
     reason = None
     if not observations:
         reason = "no_source_description"

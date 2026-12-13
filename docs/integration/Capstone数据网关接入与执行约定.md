@@ -107,6 +107,8 @@ sha256sum -c data-gateway-check.pyz.sha256
 "$CAPSTONE_PYTHON" -I data-gateway-check.pyz sources --connection "$CONNECTION" --expect live_production > "$RECEIPT"
 ```
 
+来源回执通过 `publication_sha256` 绑定网关当前授权目录的 `publication_revision`，与实例、授权视图及工具契约指纹分别核对。即使工具名称和单工具契约相同，发布规则变化也可能使回执失效。仅发布版本变化时，使用旧基线会返回 `publication_mismatch`，在调用数据服务前停止。若在读取服务说明期间发生变化，工具丢弃本次说明。请重新生成并审阅来源回执，再核对配对和结构。旧版回执缺少该指纹，升级时需重新生成。发布版本反映当前目录内容，不能证明服务持续在线，也不代表数据快照版本。
+
 校验失败时停止。macOS 使用 `shasum -a 256 -c data-gateway-check.pyz.sha256`。自检只检查客户端导入与所需接口，不访问网关。检查来源回执中的环境、服务和来源指纹，确认 `stop_reason` 为空后，用现场任务提供的 `TERM` 探查授权目录。
 
 ```sh
