@@ -15,6 +15,7 @@ from test_capstone_pair import fixture
     "case,reason,calls",
     [
         ("dameng", None, 3),
+        ("foreign_claims", None, 3),
         ("sqlite", None, 3),
         ("ambiguous", "table_not_unique", 2),
         ("exact_unsupported", "exact_table_unsupported", 0),
@@ -127,6 +128,14 @@ def test_metadata_only(case, reason, calls):
                 ],
                 primary_key=["missing" if case == "missing_key" else "private_id"],
             )
+            if case == "foreign_claims":
+                data.update(
+                    field_bindings={"numeric": "private_id"},
+                    exact_field_types=["numeric"],
+                    candidates_checked=1,
+                    foreign_key_preflight={"production_verified": True},
+                    recomputation={"same_source_recomputed": True, "raw": "private"},
+                )
             if driver == "sqlite":
                 expected.update(expected_source_revision=revision)
                 data["source_revision"] = (
@@ -156,6 +165,13 @@ def test_metadata_only(case, reason, calls):
         )
     )
     assert result["stop_reason"] == reason
+    if case == "foreign_claims":
+        assert result["scope"] == "authorized_table_metadata_only"
+        assert not {
+            "matched_field_types",
+            "field_bindings_sha256",
+            "query_executed",
+        }.intersection(result)
     assert client.call.await_count == calls
     assert "private" not in json.dumps(result)
     assert not result["business_data_verified"] and not result["production_verified"]
@@ -491,6 +507,33 @@ def test_schema_refresh_over_capstone_http():
             "stop_reason"
         ] == "candidate_set_incomplete"
 
+        narrowed = await probe(
+            columns=["measure2"],
+            exact_numeric_field="measure2",
+            exact_time_field="stamp",
+        )
+        assert narrowed["stop_reason"] is None
+        assert narrowed["table_sha256"] == fingerprint("main.candidate_c")
+        assert narrowed["candidates_checked"] == 1
+        assert narrowed["field_bindings_sha256"] == fingerprint(
+            dict(numeric="measure2", time="stamp")
+        )
+        assert (
+            await probe(exact_table="main.candidate_c", exact_numeric_field="MEASURE")
+        )["stop_reason"] == "no_matching_fields"
+        assert (await probe(exact_table="main.candidate_b", exact_time_field="stamp"))[
+            "stop_reason"
+        ] == "no_matching_fields"
+        mixed = await probe(
+            exact_table="main.candidate_c",
+            exact_numeric_field="measure",
+            time_field="TAM",
+        )
+        assert mixed["exact_field_types"] == ["numeric"]
+        assert mixed["field_bindings_sha256"] == fingerprint(
+            dict(numeric="measure", time="stamp")
+        )
+
     asyncio.run(
         run(
             evidence_check=verify,
@@ -608,6 +651,12 @@ def test_reject_unbound_plan(fault):
             "preflight": "avg",
         },
         {"preflight": "sum"},
+        {"numeric_field": "amount", "exact_numeric_field": "amount"},
+        {"time_field": "stamp", "exact_time_field": "stamp"},
+        {"exact_numeric_field": "value", "exact_time_field": "value"},
+        {"exact_numeric_field": ""},
+        {"exact_time_field": "x" * 129},
+        {"exact_numeric_field": "a", "required_columns": list("bcdefghi")},
         {"preflight": "avg", "numeric_field": "a", "time_field": "t"},
         {
             "preflight": "avg",

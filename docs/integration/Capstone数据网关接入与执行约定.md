@@ -259,11 +259,19 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 当任务明确要求数值字段或时间字段时，可在上述搜索条件上追加 `--numeric-field "$VALUE_FRAGMENT"` 或 `--time-field "$TIME_FRAGMENT"`，也可同时使用。两者按字段名片段匹配，忽略大小写。这个模式最多比较 5 张候选表的结构，全部候选须在同一页返回。每种要求须在同一张表内唯一匹配，数值类型与求和、平均预检共用识别规则，时间类型限 DATE、TIME、DATETIME、TIMESTAMP，后三者可带 0 至 9 位精度声明。不会把文本列自动转换为时间或数值。
 
-若返回 `candidate_set_incomplete`，需缩小目录搜索范围。若返回 `field_not_unique`，需给出更具体的字段片段。若返回 `table_not_unique`，需补充可区分表的条件。成功回执记录比较表数及匹配的字段类型，不输出字段原名。唯一结构匹配仍须核实单位、时间口径和统计粒度。
+有已核准的列名时，使用 `--exact-numeric-field` 和 `--exact-time-field`。两者逐字匹配，保留大小写并复核声明类型。每种类型可独立选择精确名称或片段，不能同时指定两种方式。未指定完整表名或目录对象时，精确字段会与 `--column` 去重后一起送入授权目录，在分页前筛选，最多 8 个不同列名。已指定完整表名或对象时，工具直接核对该表的结构。
+
+若返回 `candidate_set_incomplete`，需缩小目录搜索范围。若返回 `field_not_unique`，应查阅授权结构并给出精确字段名。若返回 `table_not_unique`，需补充可区分表的条件。成功回执记录比较表数及匹配的字段类型。`exact_field_types` 列出采用精确匹配的字段类型，`field_bindings_sha256` 对实际选定的字段映射按键排序、紧凑 JSON、ASCII 转义后计算 SHA-256。映射键为 `numeric` 和/或 `time`，值为列名。回执不输出字段原名。唯一结构匹配仍须核实单位、时间口径和统计粒度。
 
 #### 从唯一候选生成聚合预检
 
-需要核对查询能否编译时，显式指定 `--preflight` 和 `--numeric-field`。下例按现场任务提供的时间范围预检平均值。只请求授权路径上的服务说明、目录、表结构和查询预检，不调用查询执行。
+需要核对查询能否编译时，显式指定 `--preflight` 和一个数值字段。已核准表与列时可直接使用下列命令。
+
+```sh
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --exact-table "$TABLE_REF" --exact-numeric-field "$VALUE_COLUMN" --exact-time-field "$TIME_COLUMN" --window "$START" "$END" --preflight avg
+```
+
+下例按现场任务提供的时间范围预检平均值。只请求授权路径上的服务说明、目录、表结构和查询预检，不调用查询执行。
 
 ```sh
 .venv/bin/python -m scripts.check_capstone_schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --source-sha256 "$SOURCE" --service-sha256 "$SERVICE" --term "$SUBJECT" --numeric-field "$VALUE_FRAGMENT" --time-field "$TIME_FRAGMENT" --window "$START" "$END" --preflight avg

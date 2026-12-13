@@ -98,6 +98,8 @@ async def discover(
     metadata_terms=None,
     numeric_field=None,
     time_field=None,
+    exact_numeric_field=None,
+    exact_time_field=None,
     preflight=None,
     window=None,
     verify_synthetic=False,
@@ -208,6 +210,19 @@ async def discover(
         raise ValueError(
             "Recomputation requires synthetic SQLite, a preflight and a time window"
         )
+    exact_fields = {}
+    for kind, fragment, name in (
+        ("numeric", numeric_field, exact_numeric_field),
+        ("time", time_field, exact_time_field),
+    ):
+        if name is not None:
+            if fragment is not None:
+                raise ValueError(
+                    "Select either an exact name or a fragment for each field"
+                )
+            exact_fields[kind] = name
+    numeric_field = exact_fields.get("numeric", numeric_field)
+    time_field = exact_fields.get("time", time_field)
     if preflight is not None:
         if preflight not in ("sum", "avg", "min", "max") or numeric_field is None:
             raise ValueError("Aggregate preflight requires a numeric field")
@@ -222,7 +237,7 @@ async def discover(
         if start >= end:
             raise ValueError("Expected increasing source-local bounds without offsets")
     requirements = {
-        kind: fragment.strip().casefold()
+        kind: fragment if kind in exact_fields else fragment.strip().casefold()
         for kind, fragment in (("numeric", numeric_field), ("time", time_field))
         if isinstance(fragment, str)
     }
@@ -236,13 +251,16 @@ async def discover(
         )
         for value in (numeric_field, time_field)
     ):
-        raise ValueError("Invalid field fragment")
+        raise ValueError("Invalid field name or fragment")
+    if len(set(exact_fields.values())) != len(exact_fields):
+        raise ValueError("Numeric and time fields must be distinct")
     if (
         driver not in ("sqlite", "dameng")
         or not isinstance(query, str)
         or (
             not query.strip()
             and not required_columns
+            and not exact_fields
             and not metadata_terms
             and object_type is None
         )
@@ -281,6 +299,16 @@ async def discover(
         raise ValueError(
             "Supply a driver and a table search or column names or keywords"
         )
+    if exact_fields and object_type is None and exact_table is None:
+        # Narrow broad searches before pagination. Always check names and types
+        # again against the selected table definition, including mapped objects.
+        required_columns = list(
+            dict.fromkeys([*(required_columns or []), *exact_fields.values()])
+        )
+        if len(required_columns) > 8:
+            raise ValueError(
+                "At most eight distinct exact search columns are supported"
+            )
     catalog = await client.prepare()
     roles = (
         QUERY_ROLES
@@ -477,7 +505,10 @@ async def discover(
         seen.add(schema["table_ref"].casefold())
         if requirements:
             status, bindings = match_fields(
-                schema, requirements, calendar_window=window is not None
+                schema,
+                requirements,
+                exact_kinds=exact_fields.keys(),
+                calendar_window=window is not None,
             )
             if status == "no_matching_fields":
                 continue
@@ -486,6 +517,7 @@ async def discover(
             schema = dict(
                 schema,
                 field_bindings=bindings,
+                exact_field_types=sorted(exact_fields),
                 candidates_checked=len(tables),
                 business_semantics_verified=False,
             )
@@ -815,13 +847,16 @@ def check_plan(schema, request, plan, *, target=None):
     return None
 
 
-def match_fields(schema, requirements, *, calendar_window=False):
-    """Use explicit column-name fragments and declared types, never sample values."""
+def match_fields(schema, requirements, *, exact_kinds=(), calendar_window=False):
+    """Match exact names or fragments against declared types without sampling values."""
     bindings = {}
     for kind, fragment in requirements.items():
         matches = []
         for column in schema["columns"]:
-            if fragment not in column["name"].casefold():
+            if kind in exact_kinds:
+                if column["name"] != fragment:
+                    continue
+            elif fragment not in column["name"].casefold():
                 continue
             dtype = column.get("data_type")
             if not isinstance(dtype, str) or not dtype.strip():
@@ -882,6 +917,20 @@ async def read_schema(
     names = [field["name"] for field in schema["columns"]]
     if required_columns and not set(required_columns).issubset(names):
         return "required_columns_missing", None
+    # Local evidence and plan fields must never originate in a table description.
+    schema = {
+        key: schema[key]
+        for key in (
+            "table_ref",
+            "table",
+            "schema",
+            "columns",
+            "primary_key",
+            "readable",
+            "source_revision",
+        )
+        if key in schema
+    }
     if metadata_terms:
         if not verified_matches(table, schema, metadata_terms, driver):
             return "metadata_match_mismatch", None
@@ -923,7 +972,7 @@ def receipt(
         "candidate_set_incomplete": "Narrow the search by table, column or metadata terms before comparing schemas.",
         "table_not_unique": "Use --exact-table with a reviewed qualified reference or narrow the field requirements.",
         "exact_table_unsupported": "Check the published search contract for boolean exact_table support.",
-        "field_not_unique": "Use a more specific numeric or time column name fragment.",
+        "field_not_unique": "Review the declared columns and specify --exact-numeric-field or --exact-time-field.",
         "field_type_unavailable": "Obtain the declared field type before choosing a table.",
         "no_unique_object_type": "Select an exact object type from the current directory.",
         "object_type_unavailable": "Review the authorized directory mapping and connection.",
@@ -965,6 +1014,8 @@ def receipt(
             report.update(
                 candidates_checked=schema["candidates_checked"],
                 matched_field_types=sorted(schema["field_bindings"]),
+                exact_field_types=schema["exact_field_types"],
+                field_bindings_sha256=fingerprint(schema["field_bindings"]),
                 business_semantics_verified=False,
             )
         if "metadata_matches" in schema:
@@ -1040,13 +1091,16 @@ def main(*, allow_synthetic=True):
     parser.add_argument(
         "--term", action="append", help="Literal metadata keyword, repeat up to 5 times"
     )
-    parser.add_argument(
-        "--numeric-field",
-        help="Require a unique numeric column matching this name fragment",
-    )
-    parser.add_argument(
-        "--time-field", help="Require a unique time column matching this name fragment"
-    )
+    for kind in ("numeric", "time"):
+        group = parser.add_mutually_exclusive_group()
+        group.add_argument(
+            f"--{kind}-field",
+            help=f"Require a unique {kind} column matching this name fragment",
+        )
+        group.add_argument(
+            f"--exact-{kind}-field",
+            help=f"Require this exact case-sensitive {kind} column name",
+        )
     parser.add_argument(
         "--preflight",
         choices=("sum", "avg", "min", "max"),
@@ -1104,6 +1158,8 @@ def main(*, allow_synthetic=True):
                     metadata_terms=args.term,
                     numeric_field=args.numeric_field,
                     time_field=args.time_field,
+                    exact_numeric_field=args.exact_numeric_field,
+                    exact_time_field=args.exact_time_field,
                     preflight=args.preflight,
                     window=args.window,
                     verify_synthetic=args.verify_synthetic,

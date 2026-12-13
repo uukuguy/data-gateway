@@ -280,6 +280,45 @@ def test_field_cli_over_isolated_http(tmp_path):
         receipt.write_text(json.dumps(fresh))
         assert (await cli("schema", *selection))["stop_reason"] is None
 
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("ALTER TABLE test_window ADD COLUMN amount_total REAL")
+            db.execute("ALTER TABLE test_window ADD COLUMN stamp_end TIMESTAMP")
+        ambiguous = await cli("schema", *args, code=2)
+        assert ambiguous["stop_reason"] == "field_not_unique"
+        assert "request_sha256" not in ambiguous
+        bounds = ["2024-01-01", "2024-02-01"]
+        plan = await cli(
+            "schema",
+            *paired,
+            "--exact-table",
+            "main.test_window",
+            "--exact-numeric-field",
+            "amount",
+            "--exact-time-field",
+            "stamp",
+            "--preflight",
+            "avg",
+            "--window",
+            *bounds,
+        )
+        assert plan["stop_reason"] is None and not plan["query_executed"]
+        assert plan["exact_field_types"] == ["numeric", "time"]
+        assert plan["field_bindings_sha256"] == fingerprint(
+            dict(numeric="amount", time="stamp")
+        )
+        assert plan["request_sha256"] == fingerprint(
+            dict(
+                table="main.test_window",
+                limit=1,
+                aggregates=[{"op": "avg", "field": "t.amount", "as": "metric"}],
+                filters=[dict(field="t.stamp", op="range", value=bounds)],
+            )
+        )
+        assert all(
+            name not in json.dumps(plan) for name in ("amount", "stamp", "test_window")
+        )
+        assert not reads
+
         # Revoke the isolated reader after successful discovery. No stale evidence
         # or raw gateway diagnostics should be returned on any of the three paths.
         from scripts.check_capstone_native_grants import write_grants
