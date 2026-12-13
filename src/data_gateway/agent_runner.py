@@ -9,6 +9,7 @@ from jsonschema import validate, ValidationError
 
 from .agent_documents import Document, EvidenceStore, Reference, pointer, render_document
 from .agent_environment import EvidenceInvalidated, TaskEnvironment, description_provider
+from .agent_publication import TaskPublication, invalidation_cause
 from .agent_tool_guidance import model_descriptions
 from .client import LocalMCPClient, connect, parse_json
 from .llm import ToolCallingModel
@@ -102,6 +103,9 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                 while listing.get('nextCursor'):
                     listing = await client.request('tools/list', {'cursor': listing['nextCursor']})
                     tools.extend(listing['tools'])
+                publication = await TaskPublication.discover(session, tools)
+                if publication:
+                    state.update(publication_revision=publication.revision, access_view_id=publication.view)
                 save(output/'discovery.json', {'tools': tools})
                 target = requirements.data.expected_data_environment
                 policy = TaskEnvironment(target, tools) if target else None
@@ -133,6 +137,8 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                 for turn in range(max_turns):
                     state['turns'] = turn+1
                     progress('planning', f'模型正在分析任务和数据结果（第{turn+1}轮）', 'waiting_model')
+                    if publication:
+                        await publication.check()
                     message, usage = await model.complete(messages, definitions)
                     messages.append(message)
                     visible = {k:v for k,v in message.items() if k in {'role','content','tool_calls'}}
@@ -166,7 +172,10 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                                     if args.get('cache_mode', requirements.data.cache_mode) != requirements.data.cache_mode:
                                         raise ValueError('cache_mode must match task requirement '+requirements.data.cache_mode)
                                     args['cache_mode'] = requirements.data.cache_mode
-                                returned = await client.request('tools/call', {'name':name,'arguments':args})
+                                if publication:
+                                    returned = await publication.call(client, name, args)
+                                else:
+                                    returned = await client.request('tools/call', {'name':name,'arguments':args})
                                 result = returned.get('structuredContent') or {'status':'error','message':'No structured MCP result','tool_error':returned.get('isError')}
                                 if policy:
                                     result = policy.accept(name, result if isinstance(result, dict) and not returned.get('isError') else {}, args=args, turn=turn)
@@ -195,6 +204,8 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                                     identifier = store.add(name,args,result)
                                     reply = model_view(identifier,result)
                                 else:
+                                    if publication:
+                                        await publication.check()
                                     delivery = render_document(args,store,requirements,output)
                                     state.update(status='complete',artifact=delivery['file'],delivery=delivery)
                                     reply = {'status':'complete','artifact':delivery['file'],'checks':delivery['checks']}
@@ -230,6 +241,9 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
         state.update(status='interrupted', reason='runner_stopped')
         raise
     except Exception as error:
+        if cause := invalidation_cause(error):
+            state.update(reason='evidence_invalidated', evidence_usable=False)
+            error = cause
         state.update(status='failed',error={'type':type(error).__name__,'message':str(error)[:1000]})
     finally:
         final_messages = {'complete':'分析完成，报告已生成', 'failed':'分析失败，请查看错误信息',
