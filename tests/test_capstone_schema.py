@@ -909,3 +909,114 @@ def test_directory_receipt_rejected_before_any_dispatch(case):
         )
     ) == ("directory_receipt_mismatch", None)
     client.prepare.assert_not_called()
+
+
+@pytest.mark.parametrize("preflight", [None, "max"])
+@pytest.mark.parametrize(
+    "change,reason",
+    [
+        ("stable", None),
+        ("remap", "directory_mapping_changed"),
+        ("service", "target_identity_changed"),
+        ("revoked", "access_view_mismatch"),
+    ],
+)
+def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reason):
+    from scripts import check_capstone_schema as checker
+
+    catalog, baseline = fixture()
+    guards = {"expected_data_environment": "synthetic"}
+    pair = [
+        (["info", "directory"], "source", "directory-service", guards),
+        (["info", "search", "describe", "plan"], "source", "query-service", guards),
+    ]
+    monkeypatch.setattr(checker, "resolve_pair", AsyncMock(return_value=("ok", pair)))
+    monkeypatch.setattr(checker, "validate_route", AsyncMock(return_value=("ok", True)))
+    table = "private.demo"
+    columns = [dict(name="id"), dict(name="value", data_type="NUMBER")]
+    events = []
+
+    async def call(key, args, current):
+        assert args["expected_data_environment"] == "synthetic"
+        events.append(key)
+        service = "query-service"
+        if key == "directory":
+            service = "directory-service"
+            second = len(events) > 1
+            if second and change == "service":
+                service = "other"
+            if second and change == "revoked":
+                current["progressive"]["access_view_id"] = "changed"
+            ref = "private.other" if second and change == "remap" else table
+            data = dict(
+                object_types=[
+                    dict(
+                        object_type="entry",
+                        queryable=True,
+                        identity_fields=["id"],
+                        exploration=dict(table=ref),
+                    )
+                ]
+            )
+        elif key == "search":
+            assert args["query"] == table and args["refresh"]
+            data = dict(
+                total=1, next_offset=None, tables=[dict(table_ref=table, readable=True)]
+            )
+        elif key == "describe":
+            data = dict(table_ref=table, readable=True, columns=columns, primary_key=[])
+        else:
+            assert key == "plan"
+            data = dict(
+                query_executed=False,
+                execution_plan=dict(data_query_executed=False),
+                business_semantics_verified=False,
+                request_sha256=fingerprint(args["request"]),
+                outputs=["metric"],
+                limit=1,
+                scan_risk="unknown",
+                query_ref="0" * 64,
+                tables=[
+                    dict(
+                        alias="t",
+                        table_ref=table,
+                        primary_key=[],
+                        schema_sha256=fingerprint([columns, []]),
+                    )
+                ],
+            )
+        origin = dict(
+            source_instance="source",
+            service_instance=service,
+            data_environment="synthetic",
+            driver="dameng",
+        )
+        return dict(structuredContent=dict(status="ok", provenance=origin, data=data))
+
+    client = SimpleNamespace(prepare=AsyncMock(return_value=catalog), call=call)
+    status, schema = asyncio.run(
+        discover(
+            client,
+            baseline,
+            "synthetic",
+            None,
+            None,
+            "dameng",
+            from_pair=True,
+            object_type="entry",
+            preflight=preflight,
+            numeric_field="value" if preflight else None,
+        )
+    )
+    report = receipt(status, schema, preflight=bool(preflight))
+    assert events == ["directory", "search", "describe"] + (
+        ["plan"] if preflight else []
+    ) + ["directory"]
+    assert report["stop_reason"] == reason
+    assert "private" not in json.dumps(report)
+    if reason:
+        assert schema is None and "request_sha256" not in report
+    else:
+        binding = report["evidence_binding"]
+        assert binding["directory_mapping_rechecked"] is True
+        assert binding["source_revision_bound"] is False

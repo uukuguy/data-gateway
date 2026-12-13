@@ -100,7 +100,8 @@ class BusinessObjects:
 
     def discover(self):
         # Check each mapping once. A readable identity need not have usable links.
-        catalog = self.backend._catalog()
+        # A Dameng connection identity does not change when the schema changes.
+        catalog = self.backend._catalog(refresh=self.backend.driver.name == 'dameng')
         mappings = {kind: self._mapping(kind, catalog) for kind in OBJECTS}
         types = []
         for kind, (label, _, relations) in OBJECTS.items():

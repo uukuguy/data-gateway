@@ -146,6 +146,8 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 只核对身份字段时省略 `--relation`。对象映射替代 `--query`、`--column` 和 `--term`。工具从目录服务读取映射，向同来源的查询服务搜索完整表名并检查 `identity_fields` 和指定关系的 `source_field`。表名不一致或搜索结果不唯一时停止。SQLite 将目录映射返回的版本约束带到查询服务，达梦仅复核双方声明与当前可见结构。
 
+使用 `--object-type` 时，回执中的 `directory_mapping_sha256` 记录本轮目录映射指纹。达梦缺少可比的数据版本，工具会在结构检查或聚合预检结束后再次读取目录并复核授权。若映射发生变化，返回 `directory_mapping_changed` 并丢弃本次结果。重新运行 `pair --list-objects` 并审阅映射后再继续。成功时 `directory_mapping_rechecked=true` 仅表示两次返回的映射一致，`source_revision_bound` 仍为 `false`。旧版目录服务可能返回缓存，请同步更新目录服务。SQLite 继续使用版本约束，不额外读取目录。
+
 `schema_ready` 表示目录中的源字段和所有候选目标类型结构齐备。现场工具还在查询服务逐一核对源表关联字段和每个候选目标的身份字段，单次检查最多接受 5 个目标类型。自关联复用源表结构，多个类型共用同一张表时只读一次结构，分别检查各类型声明的身份字段。检查期间沿用同一来源、查询服务和可用的版本约束。
 
 若查询服务无法读取某个目标表或返回的表名不符，检查以 `relation_target_unavailable` 停止。目标缺少身份字段时返回 `relation_target_fields_missing`。失败时不保留部分核对结果，也不继续聚合预检。成功回执中的 `target_types_checked` 统计目标类型数，`target_schemas_sha256` 绑定每个目标类型的表名、身份字段、列定义和主键。工具未查具体记录，不能证明目标唯一、关系成立、历史归属或电气连通。旧版目录缺少结构声明时请先更新目录服务。

@@ -335,6 +335,7 @@ async def discover(
         status, mapping = object_mapping(data, object_type, relation)
         if mapping is None:
             return status, None
+        mapping_digest = fingerprint(data["object_types"])
         query, required_columns, target_mappings = mapping
         search_args["query"] = query
     status, page = await read(search, **search_args)
@@ -451,6 +452,15 @@ async def discover(
             if proof is None:
                 return status, None
             chosen["recomputation"] = proof
+    if object_type is not None and pin is None:
+        # The gateway publication may stay unchanged while the directory is remapped.
+        status, final_directory = await read(directory[0][1], directory_read=True)
+        if final_directory is None:
+            return status, None
+        if reason := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
+            return reason, None
+        if fingerprint(final_directory.get("object_types")) != mapping_digest:
+            return "directory_mapping_changed", None
     binding = dict(
         baseline_sha256=fingerprint(baseline),
         source_sha256=source_digest,
@@ -468,6 +478,8 @@ async def discover(
     if object_type is not None:
         if directory_receipt is not None:
             binding["directory_receipt_sha256"] = fingerprint(directory_receipt)
+        binding["directory_mapping_sha256"] = mapping_digest
+        binding["directory_mapping_rechecked"] = pin is None
         binding["object_type_sha256"] = fingerprint(object_type)
         binding["mapping_fields_sha256"] = fingerprint(required_columns)
         if relation is not None:
@@ -629,6 +641,7 @@ def receipt(status, schema, *, preflight=False, verify_synthetic=False):
         "field_type_unavailable": "Obtain the declared field type before choosing a table.",
         "no_unique_object_type": "Select an exact object type from the current directory.",
         "object_type_unavailable": "Review the authorized directory mapping and connection.",
+        "directory_mapping_changed": "Discard this check and review a fresh pair --list-objects receipt.",
         "directory_receipt_mismatch": "Discard the old object list and review a fresh pair --list-objects receipt.",
         "invalid_object_mapping": "Check the directory identity and schema declarations.",
         "no_unique_relation": "Select an exact direct relation declared for this object type.",

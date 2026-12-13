@@ -139,3 +139,22 @@ class RelationDiscoveryTests(unittest.TestCase):
             self.assertEqual(item["source_evidence"]["table"], table)
         for link in (edge, reverse):
             self.assertEqual(link["source_evidence"]["table"], table)
+
+    def test_unversioned_discovery_refreshes_cached_columns(self):
+        driver = self.service.backend.driver
+        # Model a driver whose cache identity names a connection, not a snapshot.
+        with patch.object(driver, "name", "dameng"), patch.object(
+            driver, "cache_identity", return_value={"server": "fixture"}
+        ):
+            def status():
+                packet = self.service.discover_business_objects()
+                self.assertEqual(packet["status"], "ok", packet["error"])
+                self.assertNotIn("source_revision", packet["data"])
+                types = {t["object_type"]: t for t in packet["data"]["object_types"]}
+                return types["substation"]["direct_relations"][0]["schema_status"]
+
+            self.assertEqual(status(), "targets_unavailable")
+            self.db.execute("ALTER TABLE SG_CON_PWRGRID_B ADD COLUMN NAME TEXT")
+            self.assertEqual(status(), "schema_ready")
+            self.db.execute("DROP TABLE SG_CON_PWRGRID_B")
+            self.assertEqual(status(), "targets_unavailable")
