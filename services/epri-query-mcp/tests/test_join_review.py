@@ -191,6 +191,16 @@ class JoinReviewTests(unittest.TestCase):
         self.assertIsNone(review["key_check_projection"])
         self.assertEqual(review["unchecked_aliases"], ["t", "other"])
         hint = review["base_count_check"]
+        self.assertEqual(hint["scope"], "composite_base_key")
+        self.assertEqual(hint["projection"]["base_key_check"], ["t.seq", "t.lang"])
+        self.assertFalse(review["is_key_check"])
+
+    def test_missing_key_limits_baseline_to_rows(self):
+        with sqlite3.connect(self.service.backend.driver.data_path) as db:
+            db.execute("CREATE TABLE unkeyed (k TEXT)")
+        request = dict(table="main.unkeyed", joins=self.request["joins"])
+        review = self.prepare(request)["join_review"]
+        hint = review["base_count_check"]
         self.assertEqual(hint["scope"], "row_count_only")
         self.assertEqual(hint["projection"]["aggregates"], [
             {"op": "count", "field": "*", "as": "base_rows"}
@@ -222,6 +232,26 @@ class JoinReviewTests(unittest.TestCase):
             ],
         )
         review = self.prepare(request)["join_review"]
+        hint = review["base_count_check"]
+        base = dict(hint["projection"], table=hint["table"], filters=[])
+        before = self.prepare(base)
+        self.assertEqual(before["request_sha256"], hint["request_sha256"])
+        result = self.service.execute_data_query(base, before["query_ref"])["data"]
+        self.assertEqual(result["rows"], [dict(base_rows=4, base_nonnull=3, base_distinct=3)])
+        for value, expected in [("a", (3, 2, 2)), ("missing", (0, 0, 0))]:
+            scoped = dict(base, filters=[dict(field="t.seq", op="eq", value=value)])
+            ref = self.prepare(scoped)["query_ref"]
+            self.assertNotEqual(before["query_ref"], ref)
+            rows = self.service.execute_data_query(scoped, ref)["data"]["rows"]
+            self.assertEqual(rows, [dict(zip(("base_rows", "base_nonnull", "base_distinct"), expected))])
+        for invalid in (
+            dict(joins=request["joins"]), dict(join_key_check=base["base_key_check"]),
+            dict(base_key_check=["t.lang", "t.seq"]), dict(columns=["t.seq"]),
+            dict(group_by=["t.seq"]), dict(aggregates=[dict(op="count", field="*", **{"as":"n"})]),
+        ):
+            error = self.service.prepare_data_query({**base, **invalid})["error"]
+            self.assertEqual(error["scope"]["path"], "/request/base_key_check")
+            self.assertFalse(error["scope"]["executed"])
         projection = review["composite_key_projections"]["other"]
         self.assertEqual(projection["join_key_check"], ["other.seq", "other.lang"])
         probe = {**request, **projection}

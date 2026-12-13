@@ -47,7 +47,7 @@ class Exploration:
 
     def _compile(self, request, expected_revision=None):
         revision = self.backend.read_identity(expected_revision)
-        allowed = {'table', 'join_key_check', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
+        allowed = {'table', 'join_key_check', 'base_key_check', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
         if not isinstance(request, dict):
             raise ArgumentRejection('request must be an object. 本调用未执行。', path='/request', value=request)
         unknown = sorted(set(request) - allowed)
@@ -201,14 +201,19 @@ class Exploration:
                 raise ValueError('Unsupported filter operator')
         groups = request.get('group_by', [])
         aggregates = request.get('aggregates', [])
-        check = request.get('join_key_check')
+        baseline = request.get('base_key_check') is not None
+        check_name = 'base_key_check' if baseline else 'join_key_check'
+        check = request.get(check_name)
         if check is not None:
             alias = next((alias for alias, key in composite_keys(tables, types).items() if key == check), None)
-            if (not joins or alias is None or request.get('columns', []) != []
-                    or groups != [] or aggregates != []):
-                raise ArgumentRejection('Use one complete ordered composite primary key with joins and no other projection.',
-                    path='/request/join_key_check', correctable=False,
-                    legal_value_source='join_review.composite_key_projections', next_action='prepare_again')
+            wrong_scope = (bool(joins) or request.get('join_key_check') is not None) if baseline else not joins
+            if wrong_scope or alias is None or request.get('columns', []) != [] or groups or aggregates:
+                raise ArgumentRejection(
+                    'Use one complete ordered composite primary key and no other projection. '
+                    'base_key_check requires an unjoined base table. join_key_check requires joins.',
+                    path='/request/' + check_name, correctable=False,
+                    legal_value_source='join_review.base_count_check' if baseline else 'join_review.composite_key_projections',
+                    next_action='prepare_again')
         columns = request.get('columns', groups if aggregates or check is not None else ['t.' + x for x in types['t']][:20])
         if not all(isinstance(x, list) for x in [groups, aggregates, columns]) or len(columns)+len(aggregates)>40:
             raise ValueError('Select at most 40 outputs')
@@ -237,8 +242,8 @@ class Exploration:
             projections.append(expression+' AS '+quote(name)); names.append(name)
         if check is not None:
             groups = check
-            fields = [field(ref, f'/request/join_key_check/{i}')[0] for i, ref in enumerate(check)]
-            names, inner, outer = composite_counts(fields, alias, quote)
+            fields = [field(ref, f'/request/{check_name}/{i}')[0] for i, ref in enumerate(check)]
+            names, inner, outer = composite_counts(fields, alias, quote, baseline=baseline)
             projections = [inner]
         if not names or len(names) != len(set(names)):
             raise ValueError('Select nonempty unique output names')
@@ -263,6 +268,8 @@ class Exploration:
                     'Ordering is not a unique identity; no stable pagination promise']
         if schema_bindings:
             warnings.append('Query reference checks column definitions and primary keys. It does not pin data or view contents.')
+        if baseline:
+            warnings.append('Grouped base key counts may scan the entire filtered table. Any null component makes a key incomplete.')
         if joins: warnings.append('Joins may multiply rows; validate key cardinality before aggregation')
         if uses_decimal_text:
             warnings.append('SQLite compares text-backed decimals numerically. Use decimal strings for exact bounds. '

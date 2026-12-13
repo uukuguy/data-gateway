@@ -228,6 +228,14 @@ async def verify(client, path):
         plan = await call(PREPARE, request, review=True)
         review = plan["join_review"]
         assert review["key_check_projection"] is None
+        hint = review["base_count_check"]
+        assert hint["scope"] == "composite_base_key"
+        base = dict(hint["projection"], table=hint["table"], filters=[])
+        before = await call(PREPARE, base, review=True)
+        assert before["request_sha256"] == hint["request_sha256"]
+        assert before["tables"][0]["schema_sha256"] == plan["tables"][0]["schema_sha256"]
+        baseline = await call(EXECUTE, base, before["query_ref"], review=True)
+        assert baseline["rows"] == [dict(base_rows=4, base_nonnull=3, base_distinct=3)]
         probe = {**request, **review["composite_key_projections"]["t"]}
         checked = await call(PREPARE, probe, review=True)
         result = await call(EXECUTE, probe, checked["query_ref"], review=True)

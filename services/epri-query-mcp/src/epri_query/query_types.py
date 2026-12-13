@@ -26,6 +26,8 @@ class QueryRequest(StrictModel):
     joins: list[Join] = Field(default_factory=list,max_length=2)
     join_key_check: list[str] | None = Field(default=None, min_length=2, max_length=40,
         description='Optional separate joined key count. Copy one join_review.composite_key_projections entry over the original request. Keep joins and filters, clear columns, group_by and aggregates, and preflight again.')
+    base_key_check: list[str] | None = Field(default=None, min_length=2, max_length=40,
+        description='Separate pre-join composite key count. Use join_review.base_count_check with only the retained base filters and no joins, columns, grouping or aggregates. Preflight separately.')
     group_by: list[str] = Field(default_factory=list,max_length=40)
     aggregates: list[Aggregate] = Field(default_factory=list,max_length=40)
     limit: int = Field(default=100,strict=True,ge=1,le=1000)

@@ -13,9 +13,11 @@ def composite_keys(tables, types):
     }
 
 
-def composite_counts(fields, alias, quote):
+def composite_counts(fields, alias, quote, *, baseline=False):
     """Group by physical columns, never concatenate components or return key values."""
     names = ["joined_rows", alias + "_nonnull", alias + "_distinct"]
+    if baseline:
+        names = ["base_rows", "base_nonnull", "base_distinct"]
     missing = " OR ".join(f"{field} IS NULL" for field in fields)
     inner = f'COUNT(*) AS "n", CASE WHEN {missing} THEN 0 ELSE 1 END AS "present"'
     outer = [
@@ -29,7 +31,7 @@ def composite_counts(fields, alias, quote):
     return names, inner, projection
 
 
-def base_count_check(request, table, key, fingerprint):
+def base_count_check(request, table, key, composite, fingerprint):
     """Bind a separate baseline without returning predicates or scheduling a read."""
     filters = request.get("filters", [])
     keep, omit = [], []
@@ -42,9 +44,13 @@ def base_count_check(request, table, key, fingerprint):
             {"op": "count_distinct", "field": key, "as": "base_distinct"},
         ])
     projection = {"columns": [], "aggregates": counts, "limit": 1}
+    scope = "single_base_key" if key else "row_count_only"
+    if composite:
+        scope = "composite_base_key"
+        projection = {"columns": [], "base_key_check": composite, "limit": 1}
     baseline = dict(projection, table=table, filters=[filters[i] for i in keep])
     return {
-        "scope": "single_base_key" if key else "row_count_only",
+        "scope": scope,
         "table": table,
         "projection": projection,
         "keep_filter_indexes": keep,
@@ -53,8 +59,8 @@ def base_count_check(request, table, key, fingerprint):
         "guidance": [
             "Optional separate preflight. Review omitted predicates and scan cost first. Build a fresh request from projection, table and filters at keep_filter_indexes (use [] when empty). Verify request_sha256 and base schema before execution.",
             "Compare only complete counts on the same source version. Equal row totals can hide both lost and repeated keys. A difference can be intentional after filtering.",
-            "For a single base key compare base_distinct with joined t_distinct. Check base_rows = base_nonnull = base_distinct before interpreting lost keys as lost rows."
-            if key else "Row counts alone cannot establish key coverage.",
+            "Compare base_distinct with t_distinct from the matching joined key check. Check base_rows = base_nonnull = base_distinct before interpreting lost keys as lost rows."
+            if key or composite else "Row counts alone cannot establish key coverage.",
         ],
     }
 
@@ -119,7 +125,7 @@ def join_review(request, tables, types, fingerprint):
     return {
         "edges": edges,
         "base_count_check": base_count_check(
-            request, tables[0]["table_ref"], fields.get("t"), fingerprint
+            request, tables[0]["table_ref"], fields.get("t"), composites.get("t"), fingerprint
         ),
         "cardinality_verified": False,
         "duplicate_sensitive_outputs": [

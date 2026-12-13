@@ -130,8 +130,9 @@ baseline = dict(hint["projection"], table=hint["table"],
 
 单独预检，核对返回的 `request_sha256` 与提示一致、主表结构与原预检一致，再按同一来源约束和新引用执行。只比较来源版本一致且完整的结果。来源版本无法确认时保留不确定性。
 
-- `single_base_key` 下，先确认 `base_rows = base_nonnull = base_distinct`。此时 `base_distinct - t_distinct` 表示关联及过滤后减少的主表键数。关联条件可能有意排除部分对象，需再核对业务口径。负数或计数矛盾时停止推断。
-- `row_count_only` 仅比较行数，主表缺少可见单列主键时无法据此判断键覆盖。复合键仍需单独核查。
+- `single_base_key` 和 `composite_base_key` 下，先确认 `base_rows = base_nonnull = base_distinct`。此时 `base_distinct - t_distinct` 表示关联及过滤后减少的主表键数。关联条件可能有意排除部分对象，需再核对业务口径。负数或计数矛盾时停止推断。
+- `composite_base_key` 的投影使用 `base_key_check`，按声明顺序核对主表完整复合主键（2 至 40 列）。不得与关联、`join_key_check`、其他输出列、分组或聚合混用。任一分量为空都不计入 `base_nonnull` 和 `base_distinct`。关联后须使用同一主表的 `composite_key_projections["t"]` 核查。两次核查都可能扫描全部输入。
+- `row_count_only` 仅比较行数，主表缺少可核查的完整主键时无法据此判断键覆盖。
 
 复合主键请从原预检的 `join_review.composite_key_projections` 选择一个表别名，将该项的全部字段覆盖到原请求，再单独预检。例如 `probe = {**request, **review["composite_key_projections"]["t"]}`。只接受同一别名下按声明顺序排列的完整主键（2 至 40 列）。不能只选前缀、混用不同别名、同时提交其他列、分组或聚合。逐个别名核查时都从原请求开始，保留相同来源版本。
 
