@@ -109,6 +109,7 @@ async def discover(
     object_type=None,
     relation=None,
     directory_receipt=None,
+    schema_receipt=None,
     foreign_key_target=None,
     require_relation_fk=False,
     pair_services=None,
@@ -151,6 +152,32 @@ async def discover(
         raise ValueError(
             "Use one fully qualified foreign key target without aggregation or directory relation"
         )
+    if schema_receipt is not None:
+        if not preflight:
+            raise ValueError("A reviewed schema requires aggregate preflight")
+        if (
+            not isinstance(schema_receipt, dict)
+            or schema_receipt.get("scope") != "authorized_table_metadata_only"
+            or schema_receipt.get("stop_reason", False) is not None
+            or not isinstance(schema_receipt.get("evidence_binding"), dict)
+        ):
+            return "schema_receipt_mismatch", None
+        reviewed = schema_receipt["evidence_binding"]
+        if (
+            reviewed.get("baseline_sha256") != fingerprint(baseline)
+            or reviewed.get("data_environment") != expected
+            or reviewed.get("driver") != driver
+            or (
+                source_sha256 is not None
+                and reviewed.get("source_sha256") != source_sha256
+            )
+            or (
+                service_sha256 is not None
+                and reviewed.get("service_sha256") != service_sha256
+            )
+            or ("directory_service_sha256" in reviewed) != from_pair
+        ):
+            return "schema_receipt_mismatch", None
     if directory_receipt is not None:
         if not from_pair or object_type is None:
             raise ValueError("Directory receipts require paired object discovery")
@@ -578,6 +605,40 @@ async def discover(
         if require_relation_fk:
             target_digest = evidence.pop("target_schemas_sha256")
         chosen = dict(chosen, foreign_key_preflight=evidence)
+    binding = dict(
+        baseline_sha256=fingerprint(baseline),
+        source_sha256=source_digest,
+        service_sha256=service_digest,
+        data_environment=expected,
+        driver=driver,
+        source_revision_bound=pin is not None,
+    )
+    if pin:
+        binding["revision_sha256"] = fingerprint(
+            pin.guard()["expected_source_revision"]
+        )
+    if from_pair:
+        binding["directory_service_sha256"] = fingerprint(directory[2])
+    if object_type is not None:
+        if directory_receipt is not None:
+            binding["directory_receipt_sha256"] = fingerprint(directory_receipt)
+        binding["directory_mapping_sha256"] = mapping_digest
+        binding["directory_mapping_rechecked"] = pin is None
+        binding["object_type_sha256"] = fingerprint(object_type)
+        binding["mapping_fields_sha256"] = fingerprint(required_columns)
+        if relation is not None:
+            binding["relation_sha256"] = fingerprint(relation)
+            binding["target_types_checked"] = len(target_mappings)
+            binding["target_schemas_sha256"] = target_digest
+            binding["relationship_verified"] = False
+            if require_relation_fk:
+                binding["directory_foreign_key_matched"] = True
+    if schema_receipt is not None:
+        current = receipt("ok", dict(chosen, evidence_binding=binding))
+        digest = fingerprint(schema_receipt)
+        if fingerprint(current) != digest:
+            return "schema_receipt_mismatch", None
+        binding["schema_receipt_sha256"] = digest
     if preflight:
         request = aggregate_request(chosen, preflight, window)
         if verify_synthetic:
@@ -644,34 +705,6 @@ async def discover(
             return reason, None
         if fingerprint(final_directory.get("object_types")) != mapping_digest:
             return "directory_mapping_changed", None
-    binding = dict(
-        baseline_sha256=fingerprint(baseline),
-        source_sha256=source_digest,
-        service_sha256=service_digest,
-        data_environment=expected,
-        driver=driver,
-        source_revision_bound=pin is not None,
-    )
-    if pin:
-        binding["revision_sha256"] = fingerprint(
-            pin.guard()["expected_source_revision"]
-        )
-    if from_pair:
-        binding["directory_service_sha256"] = fingerprint(directory[2])
-    if object_type is not None:
-        if directory_receipt is not None:
-            binding["directory_receipt_sha256"] = fingerprint(directory_receipt)
-        binding["directory_mapping_sha256"] = mapping_digest
-        binding["directory_mapping_rechecked"] = pin is None
-        binding["object_type_sha256"] = fingerprint(object_type)
-        binding["mapping_fields_sha256"] = fingerprint(required_columns)
-        if relation is not None:
-            binding["relation_sha256"] = fingerprint(relation)
-            binding["target_types_checked"] = len(target_mappings)
-            binding["target_schemas_sha256"] = target_digest
-            binding["relationship_verified"] = False
-            if require_relation_fk:
-                binding["directory_foreign_key_matched"] = True
     return "ok", dict(chosen, evidence_binding=binding)
 
 
@@ -971,6 +1004,7 @@ def receipt(
         "no_unique_object_type": "Select an exact object type from the current directory.",
         "object_type_unavailable": "Review the authorized directory mapping and connection.",
         "directory_mapping_changed": "Discard this check and review a fresh pair --list-objects receipt.",
+        "schema_receipt_mismatch": "Review a fresh metadata-only schema receipt with the same source and field selection before replanning.",
         "directory_receipt_mismatch": "Discard the old object list and review a fresh pair --list-objects receipt.",
         "invalid_object_mapping": "Check the directory identity and schema declarations.",
         "no_unique_relation": "Select an exact direct relation declared for this object type.",
@@ -1061,6 +1095,11 @@ def main(*, allow_synthetic=True):
         help="Preflight one declared outgoing join to this exact schema.table without reading records",
     )
     parser.add_argument(
+        "--schema-receipt",
+        type=Path,
+        help="Require a fresh match to reviewed table and field metadata before aggregate preflight",
+    )
+    parser.add_argument(
         "--directory-receipt",
         type=Path,
         help="Reuse the reviewed service pair and recheck its directory before querying table metadata",
@@ -1125,6 +1164,8 @@ def main(*, allow_synthetic=True):
         parser.error("--service-sha256 requires --source-sha256")
     if args.from_pair and (args.verify_synthetic or args.reference is not None):
         parser.error("--from-pair permits metadata and preflight only")
+    if args.schema_receipt is not None and not args.preflight:
+        parser.error("--schema-receipt requires --preflight")
     if args.directory_receipt is not None and (
         not args.from_pair or not args.object_type
     ):
@@ -1134,6 +1175,11 @@ def main(*, allow_synthetic=True):
         directory_receipt = (
             read_receipt(args.directory_receipt)
             if args.directory_receipt is not None
+            else None
+        )
+        schema_receipt = (
+            read_receipt(args.schema_receipt)
+            if args.schema_receipt is not None
             else None
         )
         reference = read_receipt(args.reference) if args.reference is not None else None
@@ -1162,6 +1208,7 @@ def main(*, allow_synthetic=True):
                     object_type=args.object_type,
                     relation=args.relation,
                     directory_receipt=directory_receipt,
+                    schema_receipt=schema_receipt,
                     foreign_key_target=args.foreign_key_target,
                     require_relation_fk=args.require_relation_fk,
                     pair_services=args.pair_services,

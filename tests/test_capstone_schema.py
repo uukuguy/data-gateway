@@ -1246,19 +1246,39 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
         call=call,
         exact_contracts=AsyncMock(return_value=contracts),
     )
-    status, schema = asyncio.run(
-        discover(
-            client,
-            baseline,
-            "synthetic",
-            None,
-            None,
-            "dameng",
-            from_pair=True,
-            object_type="entry",
-            preflight=preflight,
-            numeric_field="value" if preflight else None,
+
+    def discover_entry(**options):
+        return asyncio.run(
+            discover(
+                client,
+                baseline,
+                "synthetic",
+                None,
+                None,
+                "dameng",
+                from_pair=True,
+                object_type="entry",
+                **options,
+            )
         )
+
+    reviewed = None
+    if preflight and change == "stable":
+        reviewed = receipt(*discover_entry(numeric_field="value"))
+        assert reviewed["stop_reason"] is None
+        original = table
+        table = "private.replacement"
+        events.clear()
+        assert discover_entry(
+            preflight=preflight, numeric_field="value", schema_receipt=reviewed
+        ) == ("schema_receipt_mismatch", None)
+        assert events == ["directory", "search", "describe"]
+        table = original
+        events.clear()
+    status, schema = discover_entry(
+        preflight=preflight,
+        numeric_field="value" if preflight else None,
+        schema_receipt=reviewed,
     )
     report = receipt(status, schema, preflight=bool(preflight))
     expected_events = ["directory", "search", "describe"]

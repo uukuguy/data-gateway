@@ -193,18 +193,23 @@ def test_field_cli_over_isolated_http(tmp_path):
         assert "test_window" not in json.dumps(result)
         # The authorized catalog has more than five tables. No table hint,
         # exact field name or explicit metadata keyword is supplied.
-        inferred = await cli(
-            "schema",
-            *paired,
-            "--numeric-field",
-            "MOU",
-            "--time-field",
-            "tam",
+        search_fields = (*paired, "--numeric-field", "MOU", "--time-field", "tam")
+        reviewed_schema = await cli("schema", *search_fields)
+        schema_path = tmp_path / "schema.json"
+        schema_path.write_text(json.dumps(reviewed_schema))
+        guarded = (
+            *search_fields,
+            "--schema-receipt",
+            schema_path,
             "--preflight",
             "avg",
             "--window",
             "2024-01-01",
             "2024-02-01",
+        )
+        inferred = await cli("schema", *guarded)
+        assert inferred["evidence_binding"]["schema_receipt_sha256"] == fingerprint(
+            reviewed_schema
         )
         assert inferred["stop_reason"] is None and inferred["query_executed"] is False
         assert inferred["match_sources"] == ["column_name", "column_name"]
@@ -318,6 +323,18 @@ def test_field_cli_over_isolated_http(tmp_path):
 
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("ALTER TABLE test_window ADD COLUMN changed TEXT")
+        from epri_query.database.exploration import Exploration
+
+        with patch.object(
+            Exploration, "prepare", side_effect=AssertionError("stale schema")
+        ) as prepare:
+            stale_schema = await cli("schema", *guarded, code=2)
+            assert stale_schema["stop_reason"] == "schema_receipt_mismatch"
+            assert (
+                "request_sha256" not in stale_schema
+                and "evidence_binding" not in stale_schema
+            )
+            prepare.assert_not_called()
         with patch.object(
             DatabaseBackend,
             "list_tables",
