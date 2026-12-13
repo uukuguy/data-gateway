@@ -380,3 +380,36 @@ def test_directory_report_detects_mapping_changes_even_without_file_revision():
     assert status == "ok" and first["object_types"] == second["object_types"]
     assert "private" not in json.dumps(second)
     assert first["directory_mapping_sha256"] != second["directory_mapping_sha256"]
+
+
+@pytest.mark.parametrize("depth", [2, 3])
+def test_metadata_paths_are_independent_of_unrequested_record_roles(depth):
+    catalog, baseline = fixture()
+    tools = catalog["tools"]
+    del tools["key-private-directory-2"]
+    for index in range(depth + 1, 5):
+        del tools[f"key-private-search-{index}"]
+    # The directory's own table browser must not masquerade as the second service.
+    for index in (1, 2):
+        item = deepcopy(tools[f"key-private-search-{index}"])
+        item["name"] = f"browser-{index}"
+        item["progressive"]["provider_id"] = "private-directory"
+        item["progressive"]["capability"]["semantics"]["companion_tools"] = (
+            ["browser-2"] if index == 1 else []
+        )
+        tools[f"browser-{index}"] = item
+    tools["key-private-directory-0"]["progressive"]["capability"]["semantics"][
+        "companion_tools"
+    ].append("browser-1")
+    baseline.update({k: v for k, v in catalog_receipt(catalog).items() if k != "scope"})
+    status, (directory, query) = select_pair(
+        catalog, baseline, "synthetic", purpose="metadata"
+    )
+    assert status == "ok" and directory[0][-1] == "key-private-directory-1"
+    assert query[0][-1] == "key-private-search-2"
+    status, result = select_pair(catalog, baseline, "synthetic", purpose="preflight")
+    if depth == 3:
+        assert status == "ok" and result[1][0][-1] == "key-private-search-3"
+    else:
+        assert (status, result) == ("no_unique_pair", None)
+    assert select_pair(catalog, baseline, "synthetic") == ("no_unique_pair", None)

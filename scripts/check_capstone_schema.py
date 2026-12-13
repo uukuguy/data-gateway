@@ -249,6 +249,7 @@ async def discover(
             source_sha256,
             expected_driver=driver,
             require_source_revision=driver == "sqlite",
+            purpose="preflight" if preflight or join_check else "metadata",
         )
         if not pair:
             return reason, None

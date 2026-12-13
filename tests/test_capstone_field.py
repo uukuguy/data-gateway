@@ -276,3 +276,51 @@ def test_field_cli_over_isolated_http(tmp_path):
             ),
         )
     )
+
+
+def test_metadata_only_pair_without_structured_query_publication():
+    pytest.importorskip("capstone_agent.data_gateway_mcp")
+    pytest.importorskip("epri_query.server")
+    pytest.importorskip("epri_catalog.server")
+    from scripts.check_capstone_native_grants import run
+    from scripts.check_capstone_sources import check_sources
+    from scripts.check_capstone_pair import check
+    from scripts.check_capstone_schema import discover
+
+    async def verify(root, token, client, path, gate, reads):
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute(
+                "CREATE TABLE SG_CON_PWRGRID_B(ID TEXT, NAME TEXT, PARENT_ID TEXT)"
+            )
+        baseline = await check_sources(client, "synthetic")
+        full = await check(client, baseline, "synthetic")
+        assert full["stop_reason"] == "no_unique_pair" and not full["pair_found"]
+        directory = await check(
+            client, baseline, "synthetic", list_objects=True, expected_driver="sqlite"
+        )
+        assert directory["scope"] == "authorized_directory_metadata_only"
+        (kind,) = directory["object_types"]
+        args = dict(
+            from_pair=True, object_type=kind["object_type"], directory_receipt=directory
+        )
+        status, schema = await discover(
+            client, baseline, "synthetic", None, None, "sqlite", **args
+        )
+        assert status == "ok" and schema["evidence_binding"]["source_revision_bound"]
+        assert "prepared_plan" not in schema
+        status, plan = await discover(
+            client,
+            baseline,
+            "synthetic",
+            None,
+            None,
+            "sqlite",
+            preflight="sum",
+            numeric_field="amount",
+            **args,
+        )
+        assert (status, plan) == ("no_unique_pair", None)
+        assert not reads
+        return {}
+
+    asyncio.run(run(shared_check=verify, with_catalog=True, metadata_only=True))

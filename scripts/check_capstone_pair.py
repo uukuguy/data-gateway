@@ -10,6 +10,7 @@ from scripts.capstone_metadata import EvidenceRevision, object_mapping
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 from scripts.capstone_role_routes import (
     QUERY_FIELDS,
+    QUERY_ROLES,
     path_from_catalog,
     validate_route,
 )
@@ -26,7 +27,10 @@ DIRECTORY_ROLES = ("object-types/1", "object-search/1")
 DIRECTORY_FIELDS = (set(), {"object_type", "object_id"})
 
 
-def select_pair(catalog, baseline, expected, source_sha256=None):
+def select_pair(catalog, baseline, expected, source_sha256=None, *, purpose="full"):
+    """Select a unique role path for the requested operation, never fall back on failure."""
+    if purpose not in ("full", "metadata", "preflight"):
+        raise ValueError("Unknown pair purpose")
     pinned = baseline_sources(baseline, expected)
     reason = catalog_mismatch(catalog_receipt(catalog), baseline)
     if reason:
@@ -44,9 +48,18 @@ def select_pair(catalog, baseline, expected, source_sha256=None):
         for k, (service, source) in pinned.items()
         if source == source_sha256
     }
-    directory = path_from_catalog(catalog, roles=DIRECTORY_ROLES, eligible=eligible)
-    query = path_from_catalog(catalog, eligible=eligible)
-    if not directory or not query:
+    directory_roles = DIRECTORY_ROLES if purpose == "full" else DIRECTORY_ROLES[:1]
+    directory = path_from_catalog(catalog, roles=directory_roles, eligible=eligible)
+    if not directory:
+        return "no_unique_pair", None
+    # A directory may expose its own schema tools. Never use them as an
+    # independent query provider for the same source.
+    candidates = set(eligible)
+    if purpose != "full":
+        candidates.remove(catalog["tools"][directory[0]]["progressive"]["provider_id"])
+    depth = {"metadata": 2, "preflight": 3, "full": 4}[purpose]
+    query = path_from_catalog(catalog, roles=QUERY_ROLES[:depth], eligible=candidates)
+    if not query:
         return "no_unique_pair", None
 
     def bind(route):
@@ -68,13 +81,17 @@ async def resolve_pair(
     *,
     require_source_revision=False,
     expected_driver=None,
+    purpose="full",
 ):
-    reason, pair = select_pair(catalog, baseline, expected, source_sha256)
+    reason, pair = select_pair(
+        catalog, baseline, expected, source_sha256, purpose=purpose
+    )
     if not pair:
         return reason, None
     for (route, _, _), fields in zip(
         pair, (DIRECTORY_FIELDS, QUERY_FIELDS), strict=True
     ):
+        fields = fields[: len(route) - 1]
         if require_source_revision:
             fields = tuple(field | {"expected_source_revision"} for field in fields)
         status, checked = await validate_route(client, catalog, route, fields)
@@ -260,6 +277,7 @@ async def check(
         source_sha256,
         require_source_revision=require_source_revision,
         expected_driver=expected_driver,
+        purpose="metadata" if list_objects else "full",
     )
     report = dict(
         scope="declared_service_pair_only",

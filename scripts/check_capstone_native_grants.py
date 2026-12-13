@@ -490,6 +490,7 @@ async def run(
     evidence_check=None,
     shared_check=None,
     with_catalog=False,
+    metadata_only=False,
     extra_query_tables=(),
     extra_catalog_tables=(),
 ):
@@ -617,6 +618,19 @@ async def run(
                         ),
                     )
                     response.raise_for_status()
+                    if metadata_only:
+                        response = await http.post(
+                            "/admin/toolsets",
+                            json=dict(
+                                action="set_activation",
+                                toolset_id="epri-query__structured_query",
+                                enabled=False,
+                            ),
+                        )
+                        response.raise_for_status()
+                        assert not {PREPARE, EXECUTE}.intersection(
+                            response.json()["published_tools"]
+                        )
             if shared_check:
                 patch.setenv(
                     "DATA_GATEWAY_INVESTIGATION_EVIDENCE_EXPORT", "allow_sanitized"
