@@ -117,20 +117,10 @@ def check_counts(row, rows):
     return None
 
 
-def compare(plan, packet, ref):
-    if not (
-        plan["scope"] == "authorized_aggregate_preflight_only"
-        and plan["stop_reason"] is None
-        and plan["query_executed"] is False
-        and plan["matched_field_types"] == ["numeric", "time"]
-        and plan["business_semantics_verified"] is False
-        and plan["business_data_verified"] is False
-        and plan["production_verified"] is False
-    ):
-        return "invalid_preflight"
-    if (
+def valid_reference(ref):
+    return (
         set(ref)
-        != {
+        == {
             "source_sha256",
             "service_sha256",
             "data_environment",
@@ -142,9 +132,23 @@ def compare(plan, packet, ref):
             "op",
             "rows",
         }
-        or ref["op"] not in ("sum", "avg", "min", "max")
-        or not isinstance(ref["window"], list)
+        and ref["op"] in ("sum", "avg", "min", "max")
+        and isinstance(ref["window"], list)
+    )
+
+
+def compare(plan, packet, ref):
+    if not (
+        plan["scope"] == "authorized_aggregate_preflight_only"
+        and plan["stop_reason"] is None
+        and plan["query_executed"] is False
+        and plan["matched_field_types"] == ["numeric", "time"]
+        and plan["business_semantics_verified"] is False
+        and plan["business_data_verified"] is False
+        and plan["production_verified"] is False
     ):
+        return "invalid_preflight"
+    if not valid_reference(ref):
         return "invalid_reference"
     if packet["status"] != "ok" or packet.get("error") is not None:
         return "invalid_result"

@@ -8,6 +8,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 FILES = {
     "__main__.py": "scripts/capstone_field.py",
+    "data_gateway/agent_environment.py": "src/data_gateway/agent_environment.py",
+    "data_gateway/agent_query.py": "src/data_gateway/agent_query.py",
     "data_gateway/evidence_revision.py": "src/data_gateway/evidence_revision.py",
     "data_gateway/capability_summary.py": "src/data_gateway/capability_summary.py",
     "grid_database/database/declared_types.py": "providers/grid-database/src/grid_database/database/declared_types.py",
@@ -15,6 +17,7 @@ FILES = {
         f"scripts/{name}.py": f"scripts/{name}.py"
         for name in (
             "capstone_compare",
+            "capstone_task_compare",
             "capstone_field_errors",
             "capstone_field_terms",
             "capstone_metadata",
