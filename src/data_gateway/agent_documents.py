@@ -62,6 +62,28 @@ def pointer(value, path):
     return value
 
 
+SOURCE_KEYS = ('data_environment', 'source_instance', 'service_instance')
+SAMPLE_ORIGINS = {'synthetic', 'recorded_sample'}
+ENVIRONMENTS = SAMPLE_ORIGINS | {'historical_copy', 'historical', 'live_production', 'unknown'}
+
+
+def evidence_origins(value, *, include_legacy=True):
+    """Read service provenance, including nested packets, without treating row fields as environments."""
+    if isinstance(value, dict):
+        provenance = value.get('provenance')
+        if isinstance(provenance, dict) and 'data_environment' in provenance:
+            label = provenance['data_environment']
+            yield label if isinstance(label, str) and label in ENVIRONMENTS else 'unknown'
+        origin = value.get('origin')
+        if include_legacy and isinstance(origin, str) and origin in ('source', 'synthetic', 'recorded_sample'):
+            yield origin
+        for child in value.values():
+            yield from evidence_origins(child, include_legacy=include_legacy)
+    elif isinstance(value, list):
+        for child in value:
+            yield from evidence_origins(child, include_legacy=include_legacy)
+
+
 class EvidenceStore:
     def __init__(self, allow_synthetic=False):
         self.items = {}
@@ -69,6 +91,14 @@ class EvidenceStore:
 
     def add(self, tool, arguments, result):
         identifier = f'e{len(self.items)+1:04d}'
+        # The legacy discovery catalog lists origins of available references.
+        # A service packet's own environment still applies to the entire response.
+        if not self.allow_synthetic and any(
+            tag in SAMPLE_ORIGINS for tag in evidence_origins(result, include_legacy=tool != 'find_operation_data')
+        ):
+            result = {'status': 'unavailable', 'gaps': [
+                'Task forbids synthetic/sample data. Report the gap without using these values.'
+            ]}
         self.items[identifier] = {'tool': tool, 'arguments': arguments, 'result': result}
         return identifier
 
@@ -97,6 +127,14 @@ class EvidenceStore:
         origins = [p.get('provenance', {}).get('origin') for p in lineage if isinstance(p.get('provenance'), dict)]
         if not self.allow_synthetic and item['tool'] != 'find_operation_data' and any(o in {'synthetic', 'recorded_sample'} for o in origins):
             raise ValueError('Task does not allow synthetic/sample data')
+        # Nested result status can be more specific than the enclosing service provenance.
+        context = {}
+        for node in lineage:
+            provenance = node.get('provenance')
+            if isinstance(provenance, dict):
+                context.update({key: provenance[key] for key in SOURCE_KEYS if key in provenance})
+        if context:
+            parent = {**parent, 'provenance': {**(parent.get('provenance') or {}), **context}}
         return value, parent
 
     def number(self, ref, require_complete=True):
@@ -113,10 +151,14 @@ class EvidenceStore:
             raise ValueError('At least one input reference is required')
         if operation in {'difference', 'ratio', 'percent_change'} and len(values) != 2:
             raise ValueError('This operation requires two inputs in current, baseline order')
+        traces = [p[1].get('provenance') or {} for p in pairs]
+        contexts = [{key: trace[key] for key in SOURCE_KEYS if key in trace} for trace in traces]
+        mixed = any(p[1].get('mixed_sources') is True for p in pairs) or any(c != contexts[0] for c in contexts)
         if operation == 'percent_change':
-            traces = [p[1].get('provenance') or {} for p in pairs]
-            if any(traces[0].get(k) != traces[1].get(k) for k in ('data_ref', 'object_name', 'indicator', 'unit', 'origin')):
-                raise ValueError('Percent change requires matching object, indicator, unit and origin')
+            if mixed or any(traces[0].get(k) != traces[1].get(k) for k in (
+                'data_ref', 'object_name', 'indicator', 'unit', 'origin',
+            )):
+                raise ValueError('Percent change requires matching object, indicator, unit, origin and source environment')
         operations = {'sum': lambda: math.fsum(values), 'mean': lambda: math.fsum(values)/len(values),
                       'min': lambda: min(values), 'max': lambda: max(values),
                       'difference': lambda: values[0]-values[1], 'ratio': lambda: values[0]/values[1],
@@ -129,7 +171,8 @@ class EvidenceStore:
         value = operations[operation]()
         if not math.isfinite(value):
             raise ValueError('Calculation is not finite')
-        return {'status': 'partial' if any(p[1].get('status') == 'partial' for p in pairs) else 'ok',
+        source = {'mixed_sources': True} if mixed else {'provenance': contexts[0]} if contexts[0] else {}
+        return {**source, 'status': 'partial' if any(p[1].get('status') == 'partial' for p in pairs) else 'ok',
                 'value': value, 'operation': operation, 'inputs': args['inputs'], 'factor': args.get('factor'),
                 'unit': '%' if operation == 'percent_change' else args.get('unit', ''),
                 'note': 'Computed locally from referenced MCP values; no topic-specific calculation.'}
@@ -245,8 +288,6 @@ def render_document(document, store, requirements, output):
     gaps = []
     def collect(value):
         if isinstance(value, dict):
-            if value.get('origin') in {'source', 'synthetic', 'recorded_sample'}:
-                origins.add(value['origin'])
             if isinstance(value.get('gaps'), list):
                 gaps.extend(value['gaps'])
             for v in value.values():
@@ -255,7 +296,9 @@ def render_document(document, store, requirements, output):
             for v in value:
                 collect(v)
     for identifier in used:
-        collect(store.items[identifier]['result'])
+        result = store.items[identifier]['result']
+        origins.update(evidence_origins(result))
+        collect(result)
     synthetic = bool(origins.intersection({'synthetic', 'recorded_sample'}))
     if synthetic and not requirements.data.allow_synthetic and (doc.metrics or doc.charts):
         raise ValueError('Task does not permit synthetic/sample data in metrics or charts')
@@ -267,6 +310,12 @@ def render_document(document, store, requirements, output):
     output.mkdir(parents=True, exist_ok=True)
     (output/'document.json').write_text(doc.model_dump_json(indent=2), encoding='utf-8')
     badge = '合成/样本数据演练；不能作为真实业务事实' if synthetic else '基于MCP实际返回；缺口以来源为准'
+    if 'historical_copy' in origins:
+        badge += ' · 引用了历史副本，不能据此判断当前生产状态'
+    if 'historical' in origins:
+        badge += ' · 引用了历史数据，需核对有效时段'
+    if 'unknown' in origins:
+        badge += ' · 部分来源的数据环境未确认'
     if requirements.delivery.format == 'markdown':
         lines = ['# '+doc.title, '', '> '+badge, '', text(doc.summary), '']
         for h, body in sections:
