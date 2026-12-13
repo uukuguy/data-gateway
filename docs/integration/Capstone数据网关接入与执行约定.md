@@ -146,6 +146,18 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 这两步只调用服务说明并核对授权目录和契约。即使配对成功，也不能证明两端连接同一物理库、快照一致或业务数据正确。达梦尚不支持 SQLite 文件版本校验，要求该保障的任务仍须停止。
 
+#### 同一来源有多组服务时选择实例
+
+普通 `pair` 或 `pair --list-objects` 返回 `no_unique_pair` 时，查看 `candidate_services.directory` 和 `candidate_services.query`。这两组指纹只表示授权目录中存在相应的角色路径。此时工具尚未核实候选服务的精确契约和当前来源声明。列表为空也可能表示缺少所需角色。不能按排列顺序选取实例。
+
+将指纹与已核准来源回执中同一 `source_sha256` 下的 `descriptions[].service_sha256` 及现场服务配置核对。确认用途后，按目录服务在前、查询服务在后的顺序指定两个服务指纹。多个来源时仍须指定来源指纹。下例沿用前文的生产环境参数。
+
+```sh
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz pair --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --source-sha256 "$SOURCE" --pair-services "$DIRECTORY_SERVICE" "$QUERY_SERVICE"
+```
+
+`pair --list-objects` 和 `schema --from-pair` 均可沿用相同的 `--pair-services`。若同时传入 `--directory-receipt`，两个服务指纹必须与已审阅的目录回执一致。选择只缩小本次查找范围。若同一指纹对应多个提供方、任一服务已不可见、来源不同或授权视图变更，检查停止，不自动切换到其他实例。
+
 #### 用已核准的双服务回执直接探查
 
 现场有成对的目录和查询服务时，可以在审阅来源回执后用 `--from-pair` 合并配对和表结构核查，省去手工复制查询服务指纹。下面的 `TERM` 来自现场任务。
@@ -154,7 +166,7 @@ sha256sum -c data-gateway-check.pyz.sha256
 .venv/bin/python -m scripts.check_capstone_schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --query "$TERM"
 ```
 
-同一来源必须有唯一的目录和查询路径，且服务实例不同。工具按当前授权目录复核两端角色链、精确契约、驱动、来源和读取约束。回执中有多个来源时须补充 `--source-sha256 "$SOURCE"`。同一来源仍有多条可选路径时停止。当目录服务未授权时，可按下节显式指定经核准的查询服务。
+同一来源必须有唯一的目录和查询路径，且服务实例不同。工具按当前授权目录复核两端角色链、精确契约、驱动、来源和读取约束。回执中有多个来源时须补充 `--source-sha256 "$SOURCE"`。在选定范围内仍有多条可选路径时停止。当目录服务未授权时，可按下节显式指定经核准的查询服务。
 
 工具按本次操作核对可见角色。下表省略两端都需要的来源说明角色。
 

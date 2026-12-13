@@ -161,6 +161,18 @@ def test_field_cli_over_isolated_http(tmp_path):
             "--relation",
             edge,
         )
+        reviewed = directory["evidence_binding"]
+        pair_ids = (reviewed["directory_service_sha256"], reviewed["service_sha256"])
+        pinned = await cli("pair", *common, "--pair-services", *pair_ids)
+        assert pinned["selected_services"] == dict(
+            directory=pair_ids[0], query=pair_ids[1]
+        )
+        wrong = await cli(
+            "schema", *selection, "--pair-services", *reversed(pair_ids), code=2
+        )
+        assert wrong["stop_reason"] == "directory_receipt_mismatch"
+        assert "evidence_binding" not in wrong
+        selection = (*selection, "--pair-services", *pair_ids)
         mapped = await cli("schema", *selection)
         assert mapped["stop_reason"] is None, mapped
         binding = mapped["evidence_binding"]

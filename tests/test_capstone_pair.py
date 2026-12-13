@@ -413,3 +413,91 @@ def test_metadata_paths_are_independent_of_unrequested_record_roles(depth):
     else:
         assert (status, result) == ("no_unique_pair", None)
     assert select_pair(catalog, baseline, "synthetic") == ("no_unique_pair", None)
+
+
+def test_ambiguous_service_hints_are_bound_to_the_reviewed_catalog():
+    catalog, baseline = fixture(extra=True)
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value=catalog),
+        exact_contracts=AsyncMock(),
+        call=AsyncMock(),
+    )
+    report = asyncio.run(check(client, baseline, "synthetic"))
+    assert report["stop_reason"] == "no_unique_pair" and not report["pair_found"]
+    assert "private" not in json.dumps(report)
+    directory = fingerprint("private-directory-service")
+    query = fingerprint("private-search-service")
+    other = fingerprint("private-alternative-service")
+    assert report["candidate_services"] == dict(
+        directory=[directory], query=sorted([query, other])
+    )
+    for purpose, depth in (("metadata", 2), ("preflight", 3), ("full", 4)):
+        for digest, provider in [(query, "search"), (other, "alternative")]:
+            status, pair = select_pair(
+                catalog,
+                baseline,
+                "synthetic",
+                purpose=purpose,
+                pair_services=[directory, digest],
+            )
+            assert status == "ok"
+            assert pair[1][0][-1] == f"key-private-{provider}-{depth}"
+    catalog["progressive"]["access_view_id"] = "changed"
+    refused = asyncio.run(
+        check(client, baseline, "synthetic", pair_services=[directory, query])
+    )
+    assert refused["stop_reason"] == "access_view_mismatch"
+    assert "candidate_services" not in refused and "selected_services" not in refused
+    client.call.assert_not_called()
+    client.exact_contracts.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "fault,reason",
+    [
+        ("cross_source", "pair_selection_mismatch"),
+        ("unknown", "pair_selection_mismatch"),
+        ("same", "same_service"),
+        ("swapped", "no_unique_pair"),
+        ("malformed", "invalid_pair_selection"),
+        ("duplicate", "ambiguous_service_identity"),
+    ],
+)
+def test_explicit_selection_never_falls_back_to_another_provider(fault, reason):
+    catalog, baseline = fixture(extra=True)
+    selected = [
+        fingerprint("private-directory-service"),
+        fingerprint("private-search-service"),
+    ]
+    if fault == "cross_source":
+        next(r for r in baseline["descriptions"] if r["service_sha256"] == selected[1])[
+            "source_sha256"
+        ] = fingerprint("other")
+    if fault == "unknown":
+        selected[1] = fingerprint("missing")
+    if fault == "same":
+        selected[1] = selected[0]
+    if fault == "swapped":
+        selected.reverse()
+    if fault == "malformed":
+        selected.pop()
+    if fault == "duplicate":
+        baseline["descriptions"][0]["service_sha256"] = selected[1]
+    client = SimpleNamespace(
+        prepare=AsyncMock(return_value=catalog),
+        call=AsyncMock(),
+        exact_contracts=AsyncMock(),
+    )
+    report = asyncio.run(
+        check(
+            client,
+            baseline,
+            "synthetic",
+            fingerprint("private-source"),
+            pair_services=selected,
+        )
+    )
+    assert report["stop_reason"] == reason and not report["pair_found"]
+    assert "candidate_services" not in report and "selected_services" not in report
+    client.call.assert_not_called()
+    client.exact_contracts.assert_not_called()

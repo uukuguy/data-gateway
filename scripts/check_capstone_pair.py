@@ -27,10 +27,16 @@ DIRECTORY_ROLES = ("object-types/1", "object-search/1")
 DIRECTORY_FIELDS = (set(), {"object_type", "object_id"})
 
 
-def select_pair(catalog, baseline, expected, source_sha256=None, *, purpose="full"):
-    """Select a unique role path for the requested operation, never fall back on failure."""
-    if purpose not in ("full", "metadata", "preflight"):
-        raise ValueError("Unknown pair purpose")
+def add_pair_selection(parser):
+    parser.add_argument(
+        "--pair-services",
+        nargs=2,
+        metavar=("DIRECTORY_SHA256", "QUERY_SHA256"),
+        help="Restrict selection to two reviewed service fingerprints on the same source, directory first",
+    )
+
+
+def reviewed_providers(catalog, baseline, expected, source_sha256):
     pinned = baseline_sources(baseline, expected)
     reason = catalog_mismatch(catalog_receipt(catalog), baseline)
     if reason:
@@ -48,17 +54,75 @@ def select_pair(catalog, baseline, expected, source_sha256=None, *, purpose="ful
         for k, (service, source) in pinned.items()
         if source == source_sha256
     }
-    directory_roles = DIRECTORY_ROLES if purpose == "full" else DIRECTORY_ROLES[:1]
-    directory = path_from_catalog(catalog, roles=directory_roles, eligible=eligible)
+    return "ok", eligible
+
+
+def role_paths(purpose):
+    if purpose not in ("full", "metadata", "preflight"):
+        raise ValueError("Unknown pair purpose")
+    directory = DIRECTORY_ROLES if purpose == "full" else DIRECTORY_ROLES[:1]
+    depth = {"metadata": 2, "preflight": 3, "full": 4}[purpose]
+    return directory, QUERY_ROLES[:depth]
+
+
+def candidate_services(catalog, eligible, purpose):
+    """Role hints only. No service calls or proof of matching contracts."""
+    result = {}
+    for label, roles in zip(("directory", "query"), role_paths(purpose), strict=True):
+        result[label] = sorted(
+            {
+                service
+                for provider, (service, _) in eligible.items()
+                if path_from_catalog(catalog, provider_id=provider, roles=roles)
+            }
+        )
+    return result
+
+
+def select_pair(
+    catalog,
+    baseline,
+    expected,
+    source_sha256=None,
+    *,
+    purpose="full",
+    pair_services=None,
+):
+    """Select a unique role path for the requested operation, never fall back on failure."""
+    directory_roles, query_roles = role_paths(purpose)
+    reason, eligible = reviewed_providers(catalog, baseline, expected, source_sha256)
+    if eligible is None:
+        return reason, None
+    directories = candidates = set(eligible)
+    if pair_services is not None:
+        if (
+            not isinstance(pair_services, (tuple, list))
+            or len(pair_services) != 2
+            or not all(
+                isinstance(s, str) and re.fullmatch("[0-9a-f]{64}", s)
+                for s in pair_services
+            )
+        ):
+            return "invalid_pair_selection", None
+        if pair_services[0] == pair_services[1]:
+            return "same_service", None
+        directories, candidates = (
+            {p for p, (service, _) in eligible.items() if service == selected}
+            for selected in pair_services
+        )
+        if not directories or not candidates:
+            return "pair_selection_mismatch", None
+        if len(directories) != 1 or len(candidates) != 1:
+            return "ambiguous_service_identity", None
+    directory = path_from_catalog(catalog, roles=directory_roles, eligible=directories)
     if not directory:
         return "no_unique_pair", None
-    # A directory may expose its own schema tools. Never use them as an
-    # independent query provider for the same source.
-    candidates = set(eligible)
+    # Directory schema tools cannot stand in for a second provider.
     if purpose != "full":
-        candidates.remove(catalog["tools"][directory[0]]["progressive"]["provider_id"])
-    depth = {"metadata": 2, "preflight": 3, "full": 4}[purpose]
-    query = path_from_catalog(catalog, roles=QUERY_ROLES[:depth], eligible=candidates)
+        candidates = candidates - {
+            catalog["tools"][directory[0]]["progressive"]["provider_id"]
+        }
+    query = path_from_catalog(catalog, roles=query_roles, eligible=candidates)
     if not query:
         return "no_unique_pair", None
 
@@ -82,9 +146,15 @@ async def resolve_pair(
     require_source_revision=False,
     expected_driver=None,
     purpose="full",
+    pair_services=None,
 ):
     reason, pair = select_pair(
-        catalog, baseline, expected, source_sha256, purpose=purpose
+        catalog,
+        baseline,
+        expected,
+        source_sha256,
+        purpose=purpose,
+        pair_services=pair_services,
     )
     if not pair:
         return reason, None
@@ -263,12 +333,14 @@ async def check(
     require_source_revision=False,
     expected_driver=None,
     list_objects=False,
+    pair_services=None,
 ):
     if list_objects:
         if expected_driver not in ("sqlite", "dameng"):
             raise ValueError("Listing objects requires an explicit driver")
         require_source_revision = require_source_revision or expected_driver == "sqlite"
     catalog = await client.prepare()
+    purpose = "metadata" if list_objects else "full"
     reason, pair = await resolve_pair(
         client,
         catalog,
@@ -277,7 +349,8 @@ async def check(
         source_sha256,
         require_source_revision=require_source_revision,
         expected_driver=expected_driver,
-        purpose="metadata" if list_objects else "full",
+        purpose=purpose,
+        pair_services=pair_services,
     )
     report = dict(
         scope="declared_service_pair_only",
@@ -290,6 +363,16 @@ async def check(
         production_verified=False,
     )
 
+    if reason == "no_unique_pair" and pair_services is None:
+        _, eligible = reviewed_providers(catalog, baseline, expected, source_sha256)
+        if eligible:
+            report["candidate_services"] = candidate_services(
+                catalog, eligible, purpose
+            )
+    if pair and pair_services is not None:
+        report["selected_services"] = dict(
+            directory=fingerprint(pair[0][2]), query=fingerprint(pair[1][2])
+        )
     if list_objects and pair:
         status, options = await directory_options(
             client, catalog, pair, baseline, expected, expected_driver
@@ -309,6 +392,7 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--expect", required=True, choices=ENVIRONMENTS)
     parser.add_argument("--source-sha256")
+    add_pair_selection(parser)
     parser.add_argument("--expect-driver", choices=("sqlite", "dameng"))
     parser.add_argument(
         "--require-source-revision",
@@ -333,6 +417,7 @@ if __name__ == "__main__":
                 require_source_revision=args.require_source_revision,
                 expected_driver=args.expect_driver,
                 list_objects=args.list_objects,
+                pair_services=args.pair_services,
             )
         )
     except Exception:

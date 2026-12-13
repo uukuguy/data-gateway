@@ -10,7 +10,11 @@ from grid_database.database.declared_types import numeric_type, temporal_kind
 from scripts.capstone_metadata import EvidenceRevision, local_time_key, object_mapping
 from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
-from scripts.check_capstone_pair import directory_report, resolve_pair
+from scripts.check_capstone_pair import (
+    add_pair_selection,
+    directory_report,
+    resolve_pair,
+)
 from scripts.check_capstone_sources import (
     ENVIRONMENTS,
     catalog_mismatch,
@@ -97,8 +101,11 @@ async def discover(
     directory_receipt=None,
     foreign_key_target=None,
     require_relation_fk=False,
+    pair_services=None,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
+    if pair_services is not None and not from_pair:
+        raise ValueError("Service pair selection requires paired discovery")
     join_check = foreign_key_target is not None or require_relation_fk
     if require_relation_fk and (
         relation is None
@@ -133,6 +140,12 @@ async def discover(
             or not isinstance(directory_receipt.get("evidence_binding"), dict)
             or directory_receipt["evidence_binding"].get("baseline_sha256")
             != fingerprint(baseline)
+        ):
+            return "directory_receipt_mismatch", None
+        binding = directory_receipt["evidence_binding"]
+        if pair_services is not None and tuple(pair_services) != (
+            binding.get("directory_service_sha256"),
+            binding.get("service_sha256"),
         ):
             return "directory_receipt_mismatch", None
     if relation is not None and object_type is None:
@@ -250,6 +263,7 @@ async def discover(
             expected_driver=driver,
             require_source_revision=driver == "sqlite",
             purpose="preflight" if preflight or join_check else "metadata",
+            pair_services=pair_services,
         )
         if not pair:
             return reason, None
@@ -934,6 +948,7 @@ def main(*, allow_synthetic=True):
     parser.add_argument("--expect", choices=ENVIRONMENTS, required=True)
     parser.add_argument("--expect-driver", choices=("sqlite", "dameng"), required=True)
     parser.add_argument("--source-sha256")
+    add_pair_selection(parser)
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--service-sha256")
     selection.add_argument(
@@ -1002,6 +1017,8 @@ def main(*, allow_synthetic=True):
             help="Private expected synthetic rows bound to the selected service, source version and request",
         )
     args = parser.parse_args()
+    if args.pair_services and not args.from_pair:
+        parser.error("--pair-services requires --from-pair")
     if not args.from_pair and not args.source_sha256:
         parser.error("--service-sha256 requires --source-sha256")
     if args.from_pair and (args.verify_synthetic or args.reference is not None):
@@ -1047,6 +1064,7 @@ def main(*, allow_synthetic=True):
                     directory_receipt=directory_receipt,
                     foreign_key_target=args.foreign_key_target,
                     require_relation_fk=args.require_relation_fk,
+                    pair_services=args.pair_services,
                 )
             ),
             preflight=args.preflight is not None,
