@@ -30,6 +30,7 @@ from test_capstone_pair import fixture
         ("collision", "invalid_schema", 3),
         ("unsafe", "unsafe_tool", 0),
         ("old_search", "unsupported_contract", 0),
+        ("no_term_search", "unsupported_contract", 0),
         ("field_disappeared", "required_columns_missing", 3),
         ("missing_refresh", "unsupported_contract", 0),
     ],
@@ -158,7 +159,8 @@ def test_metadata_only(case, reason, calls):
                 fingerprint(source),
                 fingerprint(service),
                 driver,
-                "" if exact else "demo",
+                "" if exact or case == "no_term_search" else "demo",
+                numeric_field="amount" if case == "no_term_search" else None,
                 exact_table=exact,
                 required_columns=columns,
             )
@@ -271,6 +273,12 @@ def test_schema_refresh_over_capstone_http():
         chosen = await probe("candidate", **requirements)
         assert chosen["table_sha256"] == fingerprint("main.candidate_c")
         assert chosen["candidates_checked"] == 3
+        # Both requirements use the same folded keyword. A table-name match
+        # cannot stand in for either declared column.
+        duplicate = await probe(numeric_field="CANDIDATE", time_field="candidate")
+        assert duplicate["stop_reason"] == "no_matching_fields"
+        with pytest.raises(ValueError, match="64 characters"):
+            await probe(numeric_field="a" * 65)
         assert chosen["matched_field_types"] == ["numeric", "time"]
         assert "measure" not in json.dumps(chosen)
         from unittest.mock import patch

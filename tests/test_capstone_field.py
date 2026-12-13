@@ -130,6 +130,8 @@ def test_field_cli_over_isolated_http(tmp_path):
         common = (*conn, "--baseline", baseline, "--expect-driver", "sqlite")
         assert (await cli("pair", *common, "--require-source-revision"))["pair_found"]
         grid_ref = "main.SG_CON_PWRGRID_B"
+        from scripts.check_capstone_catalog import fingerprint
+
         paired = (*common, "--from-pair")
         ambiguous = await cli("schema", *paired, "--query", grid_ref, code=2)
         assert ambiguous["stop_reason"] == "table_not_unique"
@@ -189,6 +191,33 @@ def test_field_cli_over_isolated_http(tmp_path):
         assert result["stop_reason"] is None and result["query_executed"] is False
         assert result["evidence_binding"]["source_revision_bound"]
         assert "test_window" not in json.dumps(result)
+        # The authorized catalog has more than five tables. No table hint,
+        # exact field name or explicit metadata keyword is supplied.
+        inferred = await cli(
+            "schema",
+            *paired,
+            "--numeric-field",
+            "MOU",
+            "--time-field",
+            "tam",
+            "--preflight",
+            "avg",
+            "--window",
+            "2024-01-01",
+            "2024-02-01",
+        )
+        assert inferred["stop_reason"] is None and inferred["query_executed"] is False
+        assert inferred["match_sources"] == ["column_name", "column_name"]
+        assert inferred["candidates_checked"] == 1
+        assert inferred["table_sha256"] == result["table_sha256"]
+        assert inferred["field_bindings_sha256"] == fingerprint(
+            dict(numeric="amount", time="stamp")
+        )
+        assert all(
+            name not in json.dumps(inferred)
+            for name in ("test_window", "amount", "stamp")
+        )
+        assert not reads
         await cli("schema", *args, "--verify-synthetic", code=2)
         receipt = tmp_path / "directory.json"
         receipt.write_text(json.dumps(directory))
@@ -217,8 +246,6 @@ def test_field_cli_over_isolated_http(tmp_path):
         mapped = await cli("schema", *selection)
         assert mapped["stop_reason"] is None, mapped
         binding = mapped["evidence_binding"]
-        from scripts.check_capstone_catalog import fingerprint
-
         assert binding["directory_receipt_sha256"] == fingerprint(directory)
         assert binding["relationship_verified"] is False
         assert all(

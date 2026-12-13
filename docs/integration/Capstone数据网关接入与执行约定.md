@@ -270,6 +270,14 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 有已核准的列名时，使用 `--exact-numeric-field` 和 `--exact-time-field`。两者逐字匹配，保留大小写并复核声明类型。每种类型可独立选择精确名称或片段，不能同时指定两种方式。未指定完整表名或目录对象时，精确字段会与 `--column` 去重后一起送入授权目录，在分页前筛选，最多 8 个不同列名。已指定完整表名或对象时，工具直接核对该表的结构。
 
+只知道列名片段时，可以直接从字段开始。下例不需要提供表名或完整列名。
+
+```sh
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --numeric-field "$VALUE_FRAGMENT" --time-field "$TIME_FRAGMENT"
+```
+
+仅提供字段片段作为搜索条件时，工具依次数值、时间取词，去除首尾空白、忽略大小写并去重，再用 `metadata_terms` 在分页前筛选。每个片段限 64 个字符。服务未发布该参数时以 `unsupported_contract` 停止。表名或注释命中仍须复核真实列名与声明类型。若提供了其他搜索条件，则沿用这些条件检索，再按字段片段核对结构。
+
 核对多个字段时，先排除明确缺少任一必需字段或其类型不符合要求的表。例如，要求时间戳时，只有文本时间列的表即使包含多个数值候选，也不会阻断其他表的选择。其余表若有候选列类型未知，检查以 `field_type_unavailable` 停止。
 
 若返回 `candidate_set_incomplete`，需缩小目录搜索范围。若返回 `field_not_unique`，应查阅授权结构并给出精确字段名。若返回 `table_not_unique`，需补充可区分表的条件。成功回执记录比较表数及匹配的字段类型。`exact_field_types` 列出采用精确匹配的字段类型，`field_bindings_sha256` 对实际选定的字段映射按键排序、紧凑 JSON、ASCII 转义后计算 SHA-256。映射键为 `numeric` 和/或 `time`，值为列名。回执不输出字段原名。唯一结构匹配仍须核实单位、时间口径和统计粒度。

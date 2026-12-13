@@ -256,6 +256,21 @@ async def discover(
     if len(set(exact_fields.values())) != len(exact_fields):
         raise ValueError("Numeric and time fields must be distinct")
     if (
+        query == ""
+        and object_type is None
+        and required_columns is None
+        and not exact_fields
+        and metadata_terms is None
+        and requirements
+    ):
+        # Reuse the authorized metadata index before pagination. A name or
+        # comment hit is only a lead. match_fields still checks actual columns.
+        metadata_terms = list(dict.fromkeys(requirements.values()))
+        if any(len(term) > 64 for term in metadata_terms):
+            raise ValueError(
+                "Field-only search requires fragments up to 64 characters or another search criterion"
+            )
+    if (
         driver not in ("sqlite", "dameng")
         or not isinstance(query, str)
         or (
@@ -1074,7 +1089,7 @@ def main(*, allow_synthetic=True):
         group = parser.add_mutually_exclusive_group()
         group.add_argument(
             f"--{kind}-field",
-            help=f"Require a unique {kind} column matching this name fragment",
+            help=f"Require a unique {kind} column matching this name fragment. Used alone, searches metadata first (max 64 characters).",
         )
         group.add_argument(
             f"--exact-{kind}-field",
