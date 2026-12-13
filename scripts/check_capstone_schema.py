@@ -771,7 +771,6 @@ async def preflight_foreign_key(
         or edges[0].get("confirmed_foreign_key_direction") != "left_to_right"
         or edges[0].get("key_coverage", {}).get("right", {}).get("match") != "full"
         or review.get("cardinality_verified") is not False
-        or plan.get("execution_allowed") is not True
     ):
         return "preflight_evidence_mismatch", None
     if recheck:
@@ -935,6 +934,7 @@ def receipt(
         "foreign_key_unavailable": "Check whether this source exposes a visible outgoing reference to the exact target primary key.",
         "foreign_key_ambiguous": "Multiple references match. Review their meanings before choosing a mapping.",
         "foreign_key_mismatch": "Rediscover both table definitions and the complete ordered foreign key.",
+        "execution_risk": "Stop and review the service execution policy and scan risk before replanning.",
         "preflight_schema_mismatch": "Discard the plan and rediscover the authorized schema.",
         "preflight_evidence_mismatch": "Verify the preflight contract and request binding before proceeding.",
         "source_revision_invalid": "Discard this evidence set and rediscover the source.",

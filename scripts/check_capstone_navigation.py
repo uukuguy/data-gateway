@@ -182,7 +182,7 @@ async def count_keys(
         plan = await call(prepare, request=request)
         if reason := check_plan(schema, request, plan):
             return reason, None
-        if plan.get("execution_allowed") is not True or plan["scan_risk"] == "high":
+        if plan["scan_risk"] == "high":
             return "execution_risk", None
         await check_view()
         result = await call(

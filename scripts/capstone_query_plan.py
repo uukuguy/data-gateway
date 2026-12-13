@@ -22,6 +22,7 @@ def check_plan(schema, request, plan, *, target=None):
         )
         or type(plan.get("limit")) is not int
         or plan.get("limit") != request["limit"]
+        or type(plan.get("execution_allowed")) is not bool
         or plan.get("scan_risk") not in ("unknown", "high", "bounded_or_indexed")
         or not isinstance(plan.get("query_ref"), str)
         or not re.fullmatch("[0-9a-f]{64}", plan["query_ref"])
@@ -46,4 +47,6 @@ def check_plan(schema, request, plan, *, target=None):
             != fingerprint([definition["columns"], definition["primary_key"]])
         ):
             return "preflight_schema_mismatch"
+    if not plan["execution_allowed"]:
+        return "execution_risk"
     return None

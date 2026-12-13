@@ -580,6 +580,8 @@ def test_provider_match_evidence(kind, driver, column, term, ok):
         "ref",
         "outputs",
         "risk",
+        "missing_permission",
+        "numeric_permission",
     ],
 )
 def test_reject_unbound_plan(fault):
@@ -604,6 +606,7 @@ def test_reject_unbound_plan(fault):
         request_sha256=fingerprint(request),
         outputs=["metric"],
         limit=1,
+        execution_allowed=True,
         scan_risk="unknown",
         query_ref="0" * 64,
         tables=[table],
@@ -621,6 +624,10 @@ def test_reject_unbound_plan(fault):
         plan["execution_plan"] = {}
     elif fault == "ref":
         del plan["query_ref"]
+    elif fault == "missing_permission":
+        del plan["execution_allowed"]
+    elif fault == "numeric_permission":
+        plan["execution_allowed"] = 1
     elif fault == "outputs":
         plan["outputs"] = ["different"]
     else:
@@ -1094,6 +1101,8 @@ def test_directory_receipt_rejected_before_any_dispatch(case):
     "change,reason",
     [
         ("stable", None),
+        ("denied", "execution_risk"),
+        ("missing", "preflight_evidence_mismatch"),
         ("remap", "directory_mapping_changed"),
         ("service", "target_identity_changed"),
         ("revoked", "access_view_mismatch"),
@@ -1102,6 +1111,8 @@ def test_directory_receipt_rejected_before_any_dispatch(case):
 def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reason):
     from scripts import check_capstone_schema as checker
 
+    if not preflight and change in ("denied", "missing"):
+        reason = None
     catalog, baseline = fixture()
     guards = {"expected_data_environment": "synthetic"}
     pair = [
@@ -1183,6 +1194,8 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
                     )
                 ],
             )
+            if change != "missing":
+                data["execution_allowed"] = change != "denied"
         origin = dict(
             source_instance="source",
             service_instance=service,
@@ -1211,9 +1224,14 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
         )
     )
     report = receipt(status, schema, preflight=bool(preflight))
-    assert events == ["directory", "search", "describe"] + (
-        ["plan"] if preflight else []
-    ) + ["directory"]
+    expected_events = ["directory", "search", "describe"]
+    if preflight:
+        expected_events.append("plan")
+    if preflight and change in ("denied", "missing"):
+        assert report["next_action"]
+    else:
+        expected_events.append("directory")
+    assert events == expected_events
     assert report["stop_reason"] == reason
     assert "private" not in json.dumps(report)
     if reason:
