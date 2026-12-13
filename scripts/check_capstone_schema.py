@@ -816,8 +816,10 @@ def aggregate_request(schema, op, window):
 def match_fields(schema, requirements, *, exact_kinds=(), calendar_window=False):
     """Match exact names or fragments against declared types without sampling values."""
     bindings = {}
+    unresolved_type = False
     for kind, fragment in requirements.items():
         matches = []
+        missing_type = False
         for column in schema["columns"]:
             if kind in exact_kinds:
                 if column["name"] != fragment:
@@ -826,7 +828,8 @@ def match_fields(schema, requirements, *, exact_kinds=(), calendar_window=False)
                 continue
             dtype = column.get("data_type")
             if not isinstance(dtype, str) or not dtype.strip():
-                return "field_type_unavailable", None
+                missing_type = True
+                continue
             if kind == "numeric":
                 accepted = numeric_type(dtype)
             else:
@@ -836,11 +839,17 @@ def match_fields(schema, requirements, *, exact_kinds=(), calendar_window=False)
                 )
             if accepted:
                 matches.append(column["name"])
-        if not matches:
+        # A different required field can still rule out this table entirely.
+        if missing_type:
+            unresolved_type = True
+        elif not matches:
             return "no_matching_fields", None
-        if len(matches) > 1:
-            return "field_not_unique", None
-        bindings[kind] = matches[0]
+        elif len(matches) == 1:
+            bindings[kind] = matches[0]
+    if unresolved_type:
+        return "field_type_unavailable", None
+    if len(bindings) != len(requirements):
+        return "field_not_unique", None
     return "ok", bindings
 
 
@@ -939,6 +948,7 @@ def receipt(
         "preflight_evidence_mismatch": "Verify the preflight contract and request binding before proceeding.",
         "source_revision_invalid": "Discard this evidence set and rediscover the source.",
         "candidate_set_incomplete": "Narrow the search by table, column or metadata terms before comparing schemas.",
+        "table_not_found": "Check source visibility and spelling, then review restrictive table and column filters.",
         "table_not_unique": "Use --exact-table with a reviewed qualified reference or narrow the field requirements.",
         "exact_table_unsupported": "Check the published search contract for boolean exact_table support.",
         "field_not_unique": "Review the declared columns and specify --exact-numeric-field or --exact-time-field.",

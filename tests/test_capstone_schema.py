@@ -217,7 +217,8 @@ def test_schema_refresh_over_capstone_http():
 
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY)")
-        assert (await probe("absent"))["stop_reason"] == "table_not_found"
+        absent = await probe("absent")
+        assert absent["stop_reason"] == "table_not_found" and absent["next_action"]
         assert (await probe(columns=["ID", "extra"]))[
             "stop_reason"
         ] == "table_not_found"
@@ -263,7 +264,7 @@ def test_schema_refresh_over_capstone_http():
         with closing(sqlite3.connect(path)) as db, db:
             db.executescript("""
                 CREATE TABLE candidate_a(measure POINT, stamp TIMESTAMP);
-                CREATE TABLE candidate_b(measure DECIMAL(12,2), stamp TEXT);
+                CREATE TABLE candidate_b(measure DECIMAL(12,2), measurement REAL, stamp TEXT);
                 CREATE TABLE candidate_c(measure REAL, stamp DATETIME);
             """)
         requirements = dict(numeric_field="meas", time_field="STAMP")
@@ -489,7 +490,11 @@ def test_schema_refresh_over_capstone_http():
         assert window["status"] == "observed" and window["repeated_time_rows"] == 0
         assert result["rows"][0][window["distinct_count_output"]] == 2
         assert review["coverage_verified"] is False
+        # Without a time requirement, both numeric fields in candidate_b matter.
         assert (await probe("candidate", numeric_field="meas"))[
+            "stop_reason"
+        ] == "field_not_unique"
+        assert (await probe("candidate", exact_numeric_field="measure"))[
             "stop_reason"
         ] == "table_not_unique"
         assert (await probe("candidate", time_field="absent"))[
@@ -637,6 +642,30 @@ def test_reject_unbound_plan(fault):
         if fault in ("columns", "primary_key")
         else "preflight_evidence_mismatch"
     )
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    "dtype,stamp,expected",
+    [
+        ("REAL", "TEXT", "no_matching_fields"),
+        (None, "TEXT", "no_matching_fields"),
+        ("REAL", "TIMESTAMP", "field_not_unique"),
+        (None, "TIMESTAMP", "field_type_unavailable"),
+    ],
+)
+def test_field_conflicts_only_block_viable_tables(reverse, dtype, stamp, expected):
+    from scripts.check_capstone_schema import match_fields
+
+    columns = [
+        dict(name="value", data_type="REAL"),
+        dict(name="value_alt", data_type=dtype),
+        dict(name="stamp", data_type=stamp),
+    ]
+    requirements = [("numeric", "val"), ("time", "stamp")]
+    if reverse:
+        requirements.reverse()
+    assert match_fields({"columns": columns}, dict(requirements)) == (expected, None)
 
 
 @pytest.mark.parametrize(
