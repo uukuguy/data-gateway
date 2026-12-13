@@ -226,10 +226,14 @@ def test_background_revocation_does_not_commit_late_input(fixture):
                 await asyncio.sleep(0.05)
                 assert (await run(server, ref, "status"))["status"] == "error"
                 allowed = True
-                state = (await run(server, ref, "status"))["data"]["task"]
-                assert (
-                    state["progress"]["completed"] == 0 and state["state"] == "failed"
-                )
+                status = (await run(server, ref, "status"))["data"]
+                assert status["reason"] == "analysis_authorization_changed"
+                assert status["task"]["recovery"] == "new_task"
+                assert status["task"]["terminal"] is True
+                state = status["task"]
+                assert state["progress"]["completed"] == 0 and state["state"] == "failed"
+                retry = await run(server, ref, "retry")
+                assert retry["data"]["task"]["state"] == "failed"
                 assert len(calls) == 1
 
     asyncio.run(scenario())

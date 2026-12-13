@@ -655,7 +655,14 @@ class Analysis:
                     try:
                         if not await self.read(job, seq):
                             break
-                    except (SourceError, asyncio.CancelledError):
+                    except SourceError as exc:
+                        # The platform rechecks grants before returning a child response.
+                        if exc.reason == "authorization_view_changed":
+                            self.store.mark(ref, "failed", "analysis_authorization_changed")
+                        else:
+                            self.store.mark(ref, "interrupted", "analysis_outcome_unknown")
+                        raise
+                    except asyncio.CancelledError:
                         self.store.mark(ref, "interrupted", "analysis_outcome_unknown")
                         raise
                     except ValueError as exc:
@@ -842,14 +849,15 @@ class Analysis:
             info["next_action"] = _action(ref, "status")
         if job["state"] != "succeeded" or action in ("status", "cancel"):
             reason = job["reason"]
+            message = (
+                "授权已变更，本次分片未写入。请重新核对授权范围并新建计划。"
+                if reason == "analysis_authorization_changed"
+                else "读取未完成。结果未知时仅允许显式重试。"
+            )
             return result(
                 "partial" if reason else "ok",
                 info,
-                gaps=(
-                    [gap(reason, "读取未完成。结果未知时仅允许显式重试。")]
-                    if reason
-                    else []
-                ),
+                gaps=[gap(reason, message)] if reason else [],
             )
         if action == "replay":
             info.pop("next_action", None)
