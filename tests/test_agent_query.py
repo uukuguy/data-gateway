@@ -221,7 +221,15 @@ def test_runner_uses_real_guarded_http_and_rejects_unreviewed_execution(
             max_turns=5,
         )
         assert state["status"] == "complete", state.get("error")
-        assert state["delivery"]["citations"] == ["e0002", "e0003"]
+        assert state["delivery"]["citations"] == ["e0001", "e0002", "e0003"]
+        assert state["delivery"]["source_groups"] == [
+            dict(
+                group=1,
+                descriptions=["e0001"],
+                calls=["e0002", "e0003"],
+                service_count=1,
+            )
+        ]
         assert state["delivery"]["has_gaps"] is truncated
         assert ("查询已截断" in (output / "report.html").read_text()) is truncated
         events = [
@@ -239,6 +247,8 @@ def test_runner_uses_real_guarded_http_and_rejects_unreviewed_execution(
         assert len(reads) == 1
         plan = evidence["e0002"]["result"]["data"]
         execution = evidence["e0003"]
+        assert execution["source_description_id"] == "e0001"
+        assert evidence["e0002"]["source_description_id"] == "e0001"
         assert execution["preflight_evidence_id"] == "e0002"
         assert execution["arguments"]["expected_query_ref"] == plan["query_ref"]
         assert (

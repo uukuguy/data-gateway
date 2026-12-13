@@ -388,3 +388,81 @@ def test_task_stops_before_report_when_real_sqlite_file_changes(tmp_path, monkey
     last = json.loads((tmp_path / "events.jsonl").read_text().splitlines()[-1])
     assert last["reply"] == {"error": "evidence_invalidated", "repairable": False}
     assert not (tmp_path / "report.html").exists()
+
+
+@pytest.mark.parametrize("fmt", ["html", "markdown"])
+@pytest.mark.parametrize("same_source", [True, False])
+def test_report_tracks_each_service_review_and_only_cited_sources(
+    tmp_path, fmt, same_source
+):
+    from data_gateway.agent_documents import EvidenceStore, render_document
+
+    policy = TaskEnvironment(
+        "historical_copy", provider("a") + provider("b") + provider("c")
+    )
+    store = EvidenceStore()
+    store.discovery_tools.update(policy.descriptions)
+
+    def record(name, packet):
+        args = policy.prepare(name, {} if name.endswith("Info") else {"term": "q"})
+        accepted = policy.accept(name, packet)
+        key = store.add(name, args, accepted)
+        links = policy.link_evidence(key, store.items[key])
+        return key, links
+
+    def review(prefix):
+        packet = description(prefix)
+        if prefix == "b" and not same_source:
+            packet["data"]["source_instance"] = packet["provenance"][
+                "source_instance"
+            ] = "other"
+            packet["data"]["read_constraints"]["expected_source_sha256"] = (
+                hashlib.sha256(json.dumps("other").encode()).hexdigest()
+            )
+        key, links = record(prefix + "Info", packet)
+        return (
+            key,
+            links,
+            dict(status="ok", provenance=packet["provenance"], data={"value": 1}),
+        )
+
+    first, _, a = review("a")
+    a1, link = record("aRead", a)
+    assert link == dict(source_group=1, source_description_id=first)
+    second, _, a = review("a")
+    a2, link = record("aRead", a)
+    assert link["source_description_id"] == second
+    b_info, links, b = review("b")
+    assert links["source_group"] == (1 if same_source else 2)
+    b1, _ = record("bRead", b)
+    unused, _, _ = review("c")
+    args = dict(
+        operation="sum",
+        inputs=[dict(evidence_id=key, pointer="/data/value") for key in (a1, a2, b1)],
+    )
+    total = store.add("calculate", args, store.calculate(args))
+    doc = dict(
+        title="引用核验",
+        summary="核对服务声明",
+        sections=[
+            dict(heading="结论", body="仅核对来源"),
+            dict(heading="依据与局限", body="独立性待核验"),
+        ],
+        citations=[total],
+    )
+    requirements = resolve_requirements(dict(delivery=dict(format=fmt)))
+    delivery = render_document(doc, store, requirements, tmp_path)
+    assert delivery["citations"] == [first, a1, second, a2, b_info, b1, total]
+    assert delivery["independent_source_verified"] is False
+    assert [g["service_count"] for g in delivery["source_groups"]] == (
+        [2] if same_source else [1, 1]
+    )
+    body = (tmp_path / delivery["file"]).read_text()
+    assert unused not in body
+    for entry, read in ((first, a1), (second, a2), (b_info, b1)):
+        assert f"自述 {entry} · 调用 {read}" in body
+    assert ("多个服务声明同一来源" in body) is same_source
+    assert "未验证来源之间的独立性" in body
+    store.items[b1]["source_description_id"] = first
+    with pytest.raises(ValueError, match="Evidence"):
+        render_document(doc, store, requirements, tmp_path)

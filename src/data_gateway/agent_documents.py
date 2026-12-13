@@ -250,6 +250,42 @@ def svg_chart(chart, store):
     return notice+legend+''.join(parts)+table
 
 
+def source_summary(items, used):
+    """Only task-managed links count. Grouping self-declarations never proves independence."""
+    groups = {}
+    for key in sorted(used):
+        item = items[key]
+        group = item.get('source_group')
+        if group is None:
+            continue
+        row = groups.setdefault(group, {'descriptions': [], 'calls': []})
+        description = item.get('source_description_id')
+        if description is None:
+            row['descriptions'].append(key)
+        else:
+            if (description not in used or items[description].get('source_group') != group
+                    or 'source_description_id' in items[description]):
+                raise ValueError('Evidence does not match its source description')
+            declared = items[description]['result']['provenance']
+            actual = item['result']['provenance']
+            if any(declared.get(field) != actual.get(field) for field in SOURCE_KEYS):
+                raise ValueError('Evidence identity differs from the reviewed service')
+            row['calls'].append(key)
+    lines = []
+    shared = False
+    for group, row in sorted(groups.items()):
+        services = {items[key]['result']['provenance']['service_instance'] for key in row['descriptions']}
+        row['service_count'] = len(services)
+        shared |= len(services) > 1
+        lines.append(f"来源组 {group} · {len(services)} 个服务实例")
+        for description in row['descriptions']:
+            calls = [key for key in row['calls'] if items[key]['source_description_id'] == description]
+            lines.append(f'自述 {description}' + (' · 调用 ' + '、'.join(calls) if calls else ''))
+    if lines:
+        lines.append('分组依据为服务声明，未验证来源之间的独立性。')
+    return groups, lines, shared
+
+
 def render_document(document, store, requirements, output):
     doc = Document.model_validate(document)
     ids = [m.id for m in doc.metrics]
@@ -286,20 +322,20 @@ def render_document(document, store, requirements, output):
         if identifier not in store.items:
             raise ValueError('Report cites an unknown evidence id')
         item = store.items[identifier]
-        preflight = item.get('preflight_evidence_id')
-        if preflight and preflight not in used:
-            used.add(preflight)
-            pending.append(preflight)
+        dependencies = [item.get('preflight_evidence_id'), item.get('source_description_id')]
         if item['tool'] == 'calculate':
-            for source in item['arguments']['inputs']:
-                if source['evidence_id'] not in used:
-                    used.add(source['evidence_id'])
-                    pending.append(source['evidence_id'])
+            dependencies.extend(source['evidence_id'] for source in item['arguments']['inputs'])
+        for dependency in dependencies:
+            if dependency is not None and dependency not in used:
+                used.add(dependency)
+                pending.append(dependency)
     if not used <= store.items.keys():
         raise ValueError('Report cites an unknown evidence id')
     if not any(item['tool'] in store.discovery_tools or item['tool'] in {'find_operation_data', 'list_source_tables', 'query_source_metadata', 'discover_measurement_services', 'discover_data_capabilities', 'discover_business_services', 'search_data_catalog', 'describe_data_table', 'list_object_metrics', 'discover_metric_sources'}
                for item in store.items.values()):
         raise ValueError('Discover data through MCP before submitting a report')
+    groups, source_lines, shared = source_summary(store.items, used)
+    references = [', '.join(sorted(used)), *source_lines]
     origins = set()
     gaps = []
     def collect(value):
@@ -330,6 +366,8 @@ def render_document(document, store, requirements, output):
     output.mkdir(parents=True, exist_ok=True)
     (output/'document.json').write_text(doc.model_dump_json(indent=2), encoding='utf-8')
     badge = '合成/样本数据演练；不能作为真实业务事实' if synthetic else '基于MCP实际返回；缺口以来源为准'
+    if shared:
+        badge += ' · 多个服务声明同一来源，不能作为独立佐证'
     if truncated:
         badge += ' · 查询已截断，仅展示部分记录（' + '、'.join(truncated) + '）'
     if 'historical_copy' in origins:
@@ -344,7 +382,7 @@ def render_document(document, store, requirements, output):
             lines += ['## '+h, '', body, '']
         for title, graphic in rendered_charts:
             lines += ['## '+title, '', graphic, '']
-        lines += ['## 来源记录', '', ', '.join(sorted(used)), '']
+        lines += ['## 来源记录', '', '\n\n'.join(references), '']
         filename, rendered = 'report.md', '\n'.join(lines)
     else:
         css = (Path(__file__).parent/'assets/report.css').read_text(encoding='utf-8')
@@ -356,8 +394,10 @@ def render_document(document, store, requirements, output):
         evidence = json.dumps({key:store.items[key] for key in sorted(used)}, ensure_ascii=False).replace('<','\\u003c')
         gap_html = '<details><summary>查看实际数据缺口</summary><pre>'+escape(json.dumps(gaps,ensure_ascii=False,indent=2))+'</pre></details>' if gaps else ''
         filename = 'report.html'
-        rendered = ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(doc.title)+'</title><style>'+css+'header:after{content:none}.number{font-size:27px}.chart-note{overflow-wrap:anywhere}.cards{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}@media(max-width:600px){svg text{font-size:17px}.panel{overflow:hidden}}</style></head><body><main><header><span class="badge">自主模型运行 · '+escape(badge)+'</span><h1>'+escape(doc.title)+'</h1></header><div class="notice">'+escape(badge)+'</div><section class="summary" style="margin-top:22px">'+escape(text(doc.summary))+'</section><div class="cards">'+cards+'</div>'+body+charts+gap_html+'<details><summary>来源与调用引用</summary><pre>'+escape(', '.join(sorted(used)))+'</pre></details><footer class="foot">内容、数据请求及图表选择由模型生成；客户端执行标准MCP、引用计算与渲染。正式capstone及真实业务验收另行完成。</footer><script type="application/json" id="evidence">'+evidence+'</script></main></body></html>')
+        rendered = ('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(doc.title)+'</title><style>'+css+'header:after{content:none}.number{font-size:27px}.chart-note{overflow-wrap:anywhere}.cards{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}@media(max-width:600px){svg text{font-size:17px}.panel{overflow:hidden}}</style></head><body><main><header><span class="badge">自主模型运行 · '+escape(badge)+'</span><h1>'+escape(doc.title)+'</h1></header><div class="notice">'+escape(badge)+'</div><section class="summary" style="margin-top:22px">'+escape(text(doc.summary))+'</section><div class="cards">'+cards+'</div>'+body+charts+gap_html+'<details><summary>来源与调用引用</summary><pre>'+escape('\n'.join(references))+'</pre></details><footer class="foot">内容、数据请求及图表选择由模型生成；客户端执行标准MCP、引用计算与渲染。正式capstone及真实业务验收另行完成。</footer><script type="application/json" id="evidence">'+evidence+'</script></main></body></html>')
     (output/filename).write_text(rendered, encoding='utf-8')
     return {'file': filename, 'checks': {'required_sections': True, 'references_valid': True, 'length': True,
                                        'format': requirements.delivery.format, 'charts': len(doc.charts)},
+            'source_groups': [{'group': group, **row} for group, row in sorted(groups.items())],
+            'independent_source_verified': False,
             'origins': sorted(origins), 'has_gaps': bool(gaps), 'citations': sorted(used)}

@@ -114,6 +114,7 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                     instructions += ('\n本任务限定数据环境 ' + target + '。仅可使用已列出的工具。先分别调用服务自述入口 '
                                      + json.dumps(sorted(descriptions)) + '。客户端按服务自动绑定环境和来源，'
                                      '无法核对时报告缺口，不改用其他环境。'
+                                     'source_group 相同表示同一声明来源，不能当作独立佐证。不同分组也不能单凭标识认定独立。'
                                      '结构化查询先预检，检查扫描风险和口径后在下一轮提交同一 request。'
                                      '客户端自动绑定同一服务同一请求的最新预检引用，每次执行后需重新预检。')
                     for execute, preflight in policy.queries.executions.items():
@@ -169,12 +170,14 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                                     result = policy.accept(name, result if isinstance(result, dict) and not returned.get('isError') else {}, args=args, turn=turn)
                                 identifier = store.add(name,args,result)
                                 if policy:
-                                    policy.queries.link_evidence(identifier, store.items[identifier])
+                                    links = policy.link_evidence(identifier, store.items[identifier])
                                 result = store.items[identifier]['result']
                                 state['data_queries'] += int(name not in descriptions and name not in {'find_operation_data','list_source_tables','query_source_metadata','discover_measurement_services','discover_gateway','discover_data_capabilities','discover_business_services','discover_object_catalog','discover_data_inventory','search_data_catalog','describe_data_table','list_object_metrics','discover_metric_sources'})
                                 if name == 'find_operation_data':
                                     save(output/'data-discovery.json',result)
                                 reply = model_view(identifier, result, query_truncated=store.items[identifier].get('query_truncated', False))
+                                if policy:
+                                    reply.update(links)
                             elif name in extra_by_name:
                                 validate(args,extra_by_name[name]['parameters'])
                                 if name == 'inspect_result':

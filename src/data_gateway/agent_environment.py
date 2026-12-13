@@ -84,6 +84,8 @@ class TaskEnvironment:
         self.descriptions = {}
         self.readers = {}
         self.reviewed = {}
+        self.description_ids = {}
+        self.source_groups = {}
         self.versioned = set()
         self.static = set()
         self.pins = {}
@@ -148,6 +150,7 @@ class TaskEnvironment:
 
     def prepare(self, name, args, *, turn=0):
         if name in self.descriptions:
+            self.description_ids.pop(self.descriptions[name], None)
             self.queries.forget(self.descriptions[name])
             self.reviewed.pop(self.descriptions[name], None)
             return args
@@ -225,6 +228,34 @@ class TaskEnvironment:
                 f"Source identity or environment not verified for {self.environment}. Rediscover a matching service."
             ],
         }
+
+    def link_evidence(self, identifier, item):
+        """Link accepted evidence to the precise description reviewed before dispatch."""
+        self.queries.link_evidence(identifier, item)
+        name = item["tool"]
+        if name in self.platform:
+            return {}
+        described = name in self.descriptions
+        provider = self.descriptions[name] if described else self.readers[name]
+        if item["result"].get("status") != "ok":
+            if described:
+                self.reviewed.pop(provider, None)
+                self.description_ids.pop(provider, None)
+            return {}
+        guards = self.reviewed.get(provider)
+        if not guards:
+            raise EvidenceInvalidated("缺少已核对的服务自述。")
+        source = guards["expected_source_sha256"]
+        group = self.source_groups.setdefault(source, len(self.source_groups) + 1)
+        links = {"source_group": group}
+        if described:
+            self.description_ids[provider] = identifier
+        else:
+            if provider not in self.description_ids:
+                raise EvidenceInvalidated("未保存本次读取对应的服务自述。")
+            links["source_description_id"] = self.description_ids[provider]
+        item.update(links)
+        return links
 
     def _bind_source(self, provider, guards, driver, mode):
         source = guards["expected_source_sha256"]
