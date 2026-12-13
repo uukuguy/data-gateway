@@ -17,7 +17,7 @@ from starlette.responses import JSONResponse
 
 from .contracts import StrictModel
 from .diagnostics import identifier
-from .provider_access import current_grant
+from .provider_access import current_grant, grant_still_valid
 
 VERSION = "gateway-investigation/1"
 META_KEY = "gateway/investigation"
@@ -289,6 +289,12 @@ async def control_request(request: Request, ledger, diagnostic_path, allowed_pro
         providers = grant.providers & allowed_providers()
         if not providers:
             raise InvestigationError("receipt_not_visible", 404)
+
+        def require_current_scope():
+            # The request body and ledger/log reads can outlive their original grant.
+            if not grant_still_valid() or not providers.issubset(allowed_providers()):
+                raise InvestigationError("receipt_not_visible", 404)
+
         operation = request.url.path.removeprefix(BASE + "/")
         if request.method == "GET" and operation in {"contract", "log-contract", "evidence-contract"}:
             body = {"contract": contract, "log-contract": log_contract, "evidence-contract": evidence_contract}[operation]()
@@ -304,6 +310,7 @@ async def control_request(request: Request, ledger, diagnostic_path, allowed_pro
                 chunks.extend(chunk)
                 if len(chunks) > 16384:
                     raise InvestigationError("invalid_investigation_request", 413)
+            require_current_scope()
             payload = models[operation].model_validate_json(chunks)
             owner = (payload.workspace_id, payload.investigation_id)
             subject = grant.investigation_subject
@@ -320,6 +327,7 @@ async def control_request(request: Request, ledger, diagnostic_path, allowed_pro
             else:
                 body = await to_thread(ledger.read, subject, payload.binding_handle, providers,
                                        client_call_id=payload.client_call_id, request_id=payload.request_id, owner=owner)
+                require_current_scope()
                 if operation == "logs":
                     options = payload.model_dump(include={"component", "severity", "start_time", "end_time",
                                                           "limit", "cursor", "around_record_ref"})
@@ -329,8 +337,11 @@ async def control_request(request: Request, ledger, diagnostic_path, allowed_pro
                     if not export_approved():
                         raise InvestigationError("evidence_export_undeclared", 403)
                     body = await to_thread(project_evidence, diagnostic_path, body)
+                    if not export_approved():
+                        raise InvestigationError("evidence_export_undeclared", 403)
                 elif body["request_id"]:
                     body.update(await to_thread(read_request_stages, diagnostic_path, body["request_id"]))
+        require_current_scope()
     except ValidationError:
         status, body = 400, error_packet("invalid_investigation_request")
     except InvestigationError as exc:

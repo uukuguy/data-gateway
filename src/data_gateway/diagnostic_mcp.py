@@ -30,7 +30,7 @@ class DiagnosticFastMCP(FastMCP):
             metadata = {}
         started = time.monotonic()
         from .investigation import CallMetadata, InvestigationError, META_KEY, dispatch_expected, error_packet
-        from .provider_access import current_grant
+        from .provider_access import current_grant, grant_still_valid
 
         def no_dispatch(code, receipt=None):
             from mcp.types import CallToolResult, TextContent
@@ -49,7 +49,7 @@ class DiagnosticFastMCP(FastMCP):
             binding = None
             if META_KEY in supplied:
                 grant = current_grant.get()
-                if grant is None or grant.investigation_subject is None:
+                if grant is None or grant.investigation_subject is None or not grant_still_valid():
                     return no_dispatch("receipt_not_visible")
                 try:
                     binding = CallMetadata.model_validate(supplied[META_KEY])
@@ -65,6 +65,9 @@ class DiagnosticFastMCP(FastMCP):
                         owner=(binding.workspace_id, binding.investigation_id), request_id=trace["request_id"],
                     )
                     if existing is not None:
+                        # Duplicate calls bypass the normal dispatch authorization check.
+                        if not grant_still_valid() or self.investigation_tool(name) != tool:
+                            return no_dispatch("receipt_not_visible")
                         return no_dispatch("call_already_registered", existing)
                 except InvestigationError as exc:
                     return no_dispatch(exc.code)
