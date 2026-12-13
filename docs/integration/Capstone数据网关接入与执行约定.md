@@ -109,6 +109,19 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 `sources`、`pair`、`schema` 分别对应下文三个同名源码检查命令。只需单独核对配对时使用 `pair`。需要聚合预检时给 `schema` 增加下文的字段、窗口和 `--preflight` 参数。此包不提供合成数据执行与复算选项。退出码 2 表示参数有误或检查未通过，结合标准错误或回执中的 `stop_reason` 处理。不要把空结果解释为业务不存在。
 
+#### 现场命令异常停止
+
+命令解析成功后，若检查因异常中止，标准输出提供 `scope=field_check_stopped` 的 JSON 回执，退出码为 2。先读 `command`、`stop_reason` 和 `next_action`。回执不含异常原文或部分发现结果，不能用作下一步的来源或目录基准。`automatic_retry_allowed=false` 表示停止自动重试。若 `result_unknown=true`，先核对原调用结果。缺少这一标志也不能推断调用未发生。
+
+| 停止原因 | 处理方式 |
+| --- | --- |
+| `invalid_receipt` | 核对输入文件、环境与基准。拒绝重复 JSON 键，重新获取完整回执。 |
+| `gateway_connection_config_invalid`、`gateway_authentication_failed` | 分别检查连接文件和权限，或核对凭据与授权。 |
+| `gateway_timeout`、`gateway_transport_failed`、`gateway_connection_failed` | 核对网关连接和服务状态。保留原任务停止状态。 |
+| `source_description_unavailable` | 检查服务说明是否可用以及当前授权。该原因不能单独证明服务离线。 |
+| `gateway_publication_changed`、`gateway_tool_not_admitted` | 重新审阅授权目录和来源，丢弃旧基准。 |
+| `field_check_failed` | 未分类异常。在现场检查诊断信息，不向外传递错误原文。 |
+
 #### 仅预检外键关联
 
 将 `SOURCE_TERM` 设为能定位唯一源表的授权目录检索词，`TARGET_REF` 设为已核对的完整目标表名（含模式名）。源表须声明指向目标表完整主键的外键。

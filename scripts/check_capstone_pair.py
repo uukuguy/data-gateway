@@ -7,6 +7,7 @@ import json
 import re
 from pathlib import Path
 
+from scripts.capstone_field_errors import failure_receipt
 from scripts.capstone_metadata import EvidenceRevision, object_mapping
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 from scripts.capstone_role_routes import (
@@ -17,6 +18,7 @@ from scripts.capstone_role_routes import (
 )
 from scripts.check_capstone_sources import (
     ENVIRONMENTS,
+    read_baseline,
     baseline_sources,
     catalog_mismatch,
     description_keys,
@@ -446,10 +448,11 @@ if __name__ == "__main__":
     if args.list_objects and not args.expect_driver:
         parser.error("--list-objects requires --expect-driver")
     try:
+        baseline = read_baseline(args.baseline, args.expect)
         result = asyncio.run(
             check(
                 DataGatewayMcp(args.connection, POLICY),
-                json.loads(args.baseline.read_text(encoding="utf-8")),
+                baseline,
                 args.expect,
                 args.source_sha256,
                 require_source_revision=args.require_source_revision,
@@ -458,10 +461,8 @@ if __name__ == "__main__":
                 pair_services=args.pair_services,
             )
         )
-    except Exception:
-        raise SystemExit(
-            "Pair check failed. Discard partial evidence and rediscover."
-        ) from None
+    except Exception as error:
+        result = failure_receipt("pair", error)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     if result["stop_reason"]:
         raise SystemExit(2)

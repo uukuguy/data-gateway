@@ -7,6 +7,12 @@ import re
 from pathlib import Path
 
 from data_gateway.capability_summary import SOURCE_DESCRIPTION
+from scripts.capstone_field_errors import (
+    InvalidReceipt,
+    SourceDescriptionUnavailable,
+    failure_receipt,
+    read_receipt,
+)
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
 
 REVISION_MODES = ("sqlite-v1", "unavailable")
@@ -47,9 +53,13 @@ def description_keys(catalog):
 
 
 def identity(reply):
-    packet = reply["structuredContent"]
-    if reply.get("isError") or packet.get("status") != "ok":
-        raise ValueError("Source description unavailable")
+    packet = reply.get("structuredContent")
+    if (
+        reply.get("isError")
+        or not isinstance(packet, dict)
+        or packet.get("status") != "ok"
+    ):
+        raise SourceDescriptionUnavailable("Source description unavailable")
     data, origin = packet["data"], packet["provenance"]
     for field in ("source_instance", "service_instance", "data_environment"):
         value = data.get(field)
@@ -131,6 +141,15 @@ def baseline_sources(baseline, expected):
             raise ValueError("Duplicate baseline provider")
         sources[provider] = (digest(row, "service"), digest(row, "source"))
     return sources
+
+
+def read_baseline(path, expected):
+    baseline = read_receipt(path)
+    try:
+        baseline_sources(baseline, expected)
+    except ValueError:
+        raise InvalidReceipt() from None
+    return baseline
 
 
 def policy_mismatch(baseline, provider, reply):
@@ -301,20 +320,18 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     try:
-        baseline = None
-        if args.baseline is not None:
-            baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
-            if not isinstance(baseline, dict):
-                raise ValueError("Invalid baseline")
+        baseline = (
+            read_baseline(args.baseline, args.expect)
+            if args.baseline is not None
+            else None
+        )
         result = asyncio.run(
             check_sources(
                 DataGatewayMcp(args.connection, POLICY), args.expect, baseline
             )
         )
-    except Exception:
-        raise SystemExit(
-            "Source discovery failed. Discard partial evidence and rediscover."
-        ) from None
+    except Exception as error:
+        result = failure_receipt("sources", error)
     print(json.dumps(result, indent=2))
     if result["stop_reason"]:
         raise SystemExit(2)

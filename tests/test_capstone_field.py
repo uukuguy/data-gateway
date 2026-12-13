@@ -27,6 +27,7 @@ def test_field_payload_is_reproducible_and_excludes_runtime_inputs(tmp_path):
             "__main__.py",
             "capability_summary.py",
             "declared_types.py",
+            "capstone_field_errors.py",
             "capstone_metadata.py",
             "capstone_role_routes.py",
             "check_capstone_sources.py",
@@ -267,6 +268,28 @@ def test_field_cli_over_isolated_http(tmp_path):
         )
         receipt.write_text(json.dumps(fresh))
         assert (await cli("schema", *selection))["stop_reason"] is None
+
+        # Revoke the isolated reader after successful discovery. No stale evidence
+        # or raw gateway diagnostics should be returned on any of the three paths.
+        from scripts.check_capstone_native_grants import write_grants
+
+        write_grants(root, {})
+        for command, arguments in (
+            ("sources", conn),
+            ("pair", common),
+            ("schema", selection),
+        ):
+            stopped = await cli(command, *arguments, code=2)
+            assert stopped["scope"] == "field_check_stopped", stopped
+            assert stopped["command"] == command
+            assert stopped["stop_reason"] == "gateway_authentication_failed"
+            assert not stopped["automatic_retry_allowed"]
+            assert not {
+                "descriptions",
+                "object_types",
+                "evidence_binding",
+            }.intersection(stopped)
+            assert token not in json.dumps(stopped)
         assert not reads
 
     asyncio.run(
@@ -336,3 +359,53 @@ def test_metadata_only_pair_without_structured_query_publication():
         return {}
 
     asyncio.run(run(shared_check=verify, with_catalog=True, metadata_only=True))
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"key": 1, "key": 2}',
+        '{"keys":{"a":0,"a":1}}',
+        "[]",
+        '{"key":NaN}',
+        '{"key":Infinity}',
+        '{"key":1e999}',
+        "not-json",
+    ],
+)
+def test_reject_ambiguous_receipt_files(tmp_path, raw):
+    from scripts.capstone_field_errors import InvalidReceipt, read_receipt
+
+    path = tmp_path / "receipt.json"
+    path.write_text(raw)
+    with pytest.raises(InvalidReceipt):
+        read_receipt(path)
+
+
+def test_stopped_receipt_exposes_only_reviewed_codes():
+    adapter = pytest.importorskip("capstone_agent.data_gateway_mcp")
+    from scripts.capstone_field_errors import failure_receipt
+    from scripts.check_capstone_sources import identity
+
+    for error, expected in (
+        (
+            adapter.GatewayError("gateway_timeout", result_unknown=True),
+            "gateway_timeout",
+        ),
+        (
+            adapter.GatewayError("gateway_publication_changed"),
+            "gateway_publication_changed",
+        ),
+        (adapter.GatewayError("private-message"), "field_check_failed"),
+        (ValueError("gateway_timeout"), "field_check_failed"),
+    ):
+        stopped = failure_receipt("sources", error)
+        assert stopped["stop_reason"] == expected
+        assert stopped.get("result_unknown", False) == (expected == "gateway_timeout")
+        assert not stopped["automatic_retry_allowed"]
+        assert "private" not in json.dumps(stopped)
+    with pytest.raises(ValueError) as caught:
+        identity({"isError": True, "content": "private-message"})
+    stopped = failure_receipt("pair", caught.value)
+    assert stopped["stop_reason"] == "source_description_unavailable"
+    assert "private" not in json.dumps(stopped)

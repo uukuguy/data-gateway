@@ -13,6 +13,7 @@ FILES = {
     **{
         f"scripts/{name}.py": f"scripts/{name}.py"
         for name in (
+            "capstone_field_errors",
             "capstone_metadata",
             "capstone_role_routes",
             "check_capstone_catalog",

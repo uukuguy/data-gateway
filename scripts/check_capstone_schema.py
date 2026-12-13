@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from grid_database.database.declared_types import numeric_type, temporal_kind
+from scripts.capstone_field_errors import failure_receipt, read_receipt
 from scripts.capstone_metadata import EvidenceRevision, local_time_key, object_mapping
 from scripts.capstone_role_routes import QUERY_ROLES, path_from_catalog, validate_route
 from scripts.check_capstone_catalog import POLICY, catalog_receipt, fingerprint
@@ -17,6 +18,7 @@ from scripts.check_capstone_pair import (
 )
 from scripts.check_capstone_sources import (
     ENVIRONMENTS,
+    read_baseline,
     baseline_sources,
     catalog_mismatch,
     identity,
@@ -1045,23 +1047,18 @@ def main(*, allow_synthetic=True):
     ):
         parser.error("--directory-receipt requires --from-pair and --object-type")
     try:
-        directory_receipt = None
-        if args.directory_receipt is not None:
-            directory_receipt = json.loads(
-                args.directory_receipt.read_text(encoding="utf-8")
-            )
-            if not isinstance(directory_receipt, dict):
-                raise ValueError("Invalid directory receipt")
-        reference = None
-        if args.reference is not None:
-            reference = json.loads(args.reference.read_text(encoding="utf-8"))
-            if not isinstance(reference, dict):
-                raise ValueError("Invalid reference")
+        baseline = read_baseline(args.baseline, args.expect)
+        directory_receipt = (
+            read_receipt(args.directory_receipt)
+            if args.directory_receipt is not None
+            else None
+        )
+        reference = read_receipt(args.reference) if args.reference is not None else None
         result = receipt(
             *asyncio.run(
                 discover(
                     DataGatewayMcp(args.connection, POLICY),
-                    json.loads(args.baseline.read_text(encoding="utf-8")),
+                    baseline,
                     args.expect,
                     args.source_sha256,
                     args.service_sha256,
@@ -1088,10 +1085,8 @@ def main(*, allow_synthetic=True):
             join_check=args.foreign_key_target is not None or args.require_relation_fk,
             verify_synthetic=args.verify_synthetic,
         )
-    except Exception:
-        raise SystemExit(
-            "Metadata discovery failed. Discard partial evidence and rediscover."
-        ) from None
+    except Exception as error:
+        result = failure_receipt("schema", error)
     print(json.dumps(result, indent=2))
     if result["stop_reason"]:
         raise SystemExit(2)
