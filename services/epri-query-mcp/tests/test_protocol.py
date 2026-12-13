@@ -32,7 +32,7 @@ class ProtocolTests(unittest.TestCase):
         from epri_query.server import create_app
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/'data.sqlite'
-            with sqlite3.connect(path) as db:db.execute('CREATE TABLE example(ID INTEGER PRIMARY KEY)')
+            with sqlite3.connect(path) as db:db.execute('CREATE TABLE example(ID INTEGER PRIMARY KEY, start_date DATE, end_date TIMESTAMP)')
             config={'driver':'sqlite','data_path':str(path),'source_id':'synthetic','schemas':['main'],'allowed_tables':['main.example']}
             app,server=create_app(config,'a'*32)
             async def check():
@@ -95,7 +95,14 @@ class ProtocolTests(unittest.TestCase):
                 Draft202012Validator(description.outputSchema).validate(result)
                 hints = result['data']['field_candidates']
                 self.assertEqual(hints['numeric'], {'status': 'primary_key', 'count': 1})
-                self.assertEqual(hints['calendar'], {'status': 'none', 'count': 0})
+                self.assertEqual(hints['calendar'], {'status': 'multiple', 'count': 2})
+                self.assertNotIn('field_matches', result['data'])
+                self.assertIn('numeric_terms', description.inputSchema['properties'])
+                args = {'table': 'main.example', 'calendar_terms': ['End', 'date'], 'include_foreign_keys': True}
+                refined = (await server.call_tool('describe_data_table', args))[1]
+                self.assertIn('foreign_keys', refined['data'])
+                self.assertEqual(refined['data']['field_matches']['calendar'], dict(
+                    status='unique', count=1, column='end_date', matched_on=['column_name', 'column_name']))
                 self.assertFalse(hints['business_semantics_verified'])
                 response=await server.call_tool('execute_data_query',{'request':{'table':'main.example','columns':['t.ID']}})
                 structured=response[1]

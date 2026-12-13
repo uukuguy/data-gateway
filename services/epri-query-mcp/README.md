@@ -62,6 +62,10 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 
    不同表要分别核对。即使类型唯一也可能是非主键编码，`business_semantics_verified` 保持为假。旧服务缺少此字段时可读取 `columns` 与 `primary_key` 独立核对。
 
+   多列均符合类型时，可在 `describe_data_table` 传入 `numeric_terms` 和/或 `calendar_terms`。每组 1 至 5 个字面词，每词最多 64 字符，去除首尾空白后不区分大小写，组内不重复。每组所有词都要命中同一候选列。SQLite 只查列名，达梦同时查该授权表的列注释，需要访问 `ALL_COL_COMMENTS`。表名、表注释、其他列和业务记录均不参与。达梦读取注释时会复核列名、顺序和类型，发现变化以 `schema_changed` 停止，需重新发现结构。这项核对不提供事务快照。
+
+   原始 `field_candidates` 保持完整，`field_matches` 仅列出指定角色的筛选结果。仅当状态为 `unique` 时返回 `column` 和按输入顺序排列的 `matched_on`。同一个词同时命中列名和注释时优先报告 `column_name`，仅注释命中时报告 `column_comment`，不输出注释原文。空结果仅表示本次可见元数据未命中。多个命中应补充有区分度的词或明确列名，不能默认采用首项。
+
 3. `prepare_data_query` 预检，保留 `query_ref`。
    SQLite 快照中以文本保存的 NUMBER、DECIMAL、NUMERIC（含精度和小数位声明）按数值筛选、排序、分组、去重及比较极值。精确边界请传十进制字符串。返回值保留源文本，等值分组可能返回任一等价写法。升级后涉及这些字段的旧查询需重新预检。SUM、AVG 仍受引擎运算精度限制。
 

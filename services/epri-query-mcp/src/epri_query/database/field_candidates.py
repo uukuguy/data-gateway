@@ -1,9 +1,49 @@
 """Structural hints from a single authorized table description, without data reads."""
 
+from ..errors import SourceError
 from .declared_types import numeric_type, temporal_kind
 
 
-def field_candidates(description):
+def column_comments(driver, description):
+    """Check the authorized table again while matching comments, without exporting text."""
+    if driver.name == "sqlite" or not description["readable"]:
+        return {}
+    if driver.name != "dameng":
+        raise ValueError("Column comments unavailable for this driver")
+    with driver.session() as session:
+        rows = session.read(
+            "SELECT C.COLUMN_NAME,C.DATA_TYPE,D.COMMENTS FROM ALL_TAB_COLUMNS C "
+            "LEFT JOIN ALL_COL_COMMENTS D ON C.OWNER=D.OWNER AND C.TABLE_NAME=D.TABLE_NAME "
+            "AND C.COLUMN_NAME=D.COLUMN_NAME WHERE C.OWNER=? AND C.TABLE_NAME=? "
+            "ORDER BY C.COLUMN_ID",
+            [description["schema"], description["table"]],
+            max_rows=5000,
+        )
+    if [(r["COLUMN_NAME"], r["DATA_TYPE"]) for r in rows] != [
+        (c["name"], c["data_type"]) for c in description["columns"]
+    ]:
+        raise SourceError(
+            "schema_changed",
+            "Column definitions changed. Rediscover the table.",
+            executed=False,
+            path="/table",
+        )
+    return {r["COLUMN_NAME"]: r["COMMENTS"] or "" for r in rows}
+
+
+def _match(name, comment, terms):
+    sources = []
+    for term in terms:
+        if term in name.casefold():
+            sources.append("column_name")
+        elif term in comment.casefold():
+            sources.append("column_comment")
+        else:
+            return None
+    return sources
+
+
+def field_candidates(description, *, terms=None, comments=None):
     columns = description["columns"]
     primary = description["primary_key"]
     numeric = []
@@ -38,9 +78,21 @@ def field_candidates(description):
             return dict(status="unique", count=1, column=matches[0])
         return dict(status=status, count=len(matches))
 
-    return dict(
-        numeric=summarize(numeric, measure=True),
-        calendar=summarize(calendar),
+    result = dict(
         missing_type_count=missing,
         business_semantics_verified=False,
     )
+    for role, candidates in (("numeric", numeric), ("calendar", calendar)):
+        if terms is None:
+            result[role] = summarize(candidates, measure=role == "numeric")
+        elif role in terms:
+            matches = {}
+            for name in candidates:
+                evidence = _match(name, comments.get(name, ""), terms[role])
+                if evidence:
+                    matches[name] = evidence
+            item = summarize(list(matches), measure=role == "numeric")
+            if item["status"] == "unique":
+                item["matched_on"] = matches[item["column"]]
+            result[role] = item
+    return result

@@ -526,6 +526,53 @@ def test_schema_refresh_over_capstone_http():
         assert (await probe("candidate", **requirements))[
             "stop_reason"
         ] == "field_not_unique"
+        # Resolve ambiguity with role-specific terms, then corroborate the
+        # suggested names against an independent exact schema selection.
+        from scripts.capstone_role_routes import path_from_catalog, QUERY_ROLES
+
+        provider = catalog["tools"][keys[PREPARE]]["progressive"]["provider_id"]
+        _, search, describe = path_from_catalog(catalog, provider, QUERY_ROLES[:2])
+        contracts = await client.exact_contracts([search, describe], catalog)
+        assert {"numeric_terms", "calendar_terms"} <= contracts[describe][
+            "inputSchema"
+        ]["properties"].keys()
+        guards = {
+            k: v
+            for k, v in args.items()
+            if k.startswith("expected_") and k != "expected_source_revision"
+        }
+        found = await client.call(
+            search, dict(guards, metadata_terms=["measure2"], refresh=True), catalog
+        )
+        page = found["structuredContent"]["data"]
+        (table,) = page["tables"]
+        description = await client.call(
+            describe,
+            dict(
+                guards,
+                table=table["table_ref"],
+                expected_source_revision=page["source_revision"],
+                numeric_terms=["meas", "2"],
+                calendar_terms=["sta"],
+            ),
+            catalog,
+        )
+        definition = description["structuredContent"]["data"]
+        assert definition["field_candidates"]["numeric"]["status"] == "multiple"
+        clues = definition["field_matches"]
+        assert clues["numeric"]["matched_on"] == ["column_name", "column_name"]
+        assert clues["calendar"]["matched_on"] == ["column_name"]
+        verified_fields = await probe(
+            exact_table=table["table_ref"],
+            exact_numeric_field=clues["numeric"]["column"],
+            exact_time_field=clues["calendar"]["column"],
+        )
+        assert verified_fields["field_bindings_sha256"] == fingerprint(
+            dict(numeric="measure2", time="stamp")
+        )
+        assert verified_fields["evidence_binding"]["revision_sha256"] == fingerprint(
+            page["source_revision"]
+        )
         with closing(sqlite3.connect(path)) as db, db:
             for i in range(3):
                 db.execute(f"CREATE TABLE candidate_{i}(measure REAL, stamp TIMESTAMP)")
@@ -1621,11 +1668,14 @@ def test_native_hints_agree_with_independent_field_selection(types, keys):
     hints = native.field_candidates(schema)
     for kind, role in (("numeric", "numeric"), ("time", "calendar")):
         status, fields = match_fields(schema, {kind: None})
-        assert hints[role]["status"] == {
-            "ok": "unique",
-            "field_type_unavailable": "incomplete_types",
-            "no_matching_fields": "none",
-            "field_not_unique": "multiple",
-            "numeric_identity_requires_review": "primary_key",
-        }[status]
+        assert (
+            hints[role]["status"]
+            == {
+                "ok": "unique",
+                "field_type_unavailable": "incomplete_types",
+                "no_matching_fields": "none",
+                "field_not_unique": "multiple",
+                "numeric_identity_requires_review": "primary_key",
+            }[status]
+        )
         assert hints[role].get("column") == (fields and fields[kind])

@@ -5,7 +5,8 @@ from pydantic import Field
 from .common import BaseService, ExpectedEnvironment, ExpectedRevision, ExpectedService, ExpectedSource, Result, operation
 from .database.exploration import Exploration
 from .database.foreign_keys import outgoing
-from .database.field_candidates import field_candidates
+from .database.column_search import normalized_terms
+from .database.field_candidates import column_comments, field_candidates
 from .errors import SourceError
 from .query_types import QueryRequest, query_dict
 
@@ -33,10 +34,17 @@ class QueryService(BaseService):
         return self.backend.list_tables(query=query,limit=limit,offset=offset,refresh=refresh,exact_table=exact_table,required_columns=required_columns,metadata_terms=metadata_terms)
 
     @operation
-    def describe_data_table(self, table: str, *, include_foreign_keys: bool=False, expected_data_environment: ExpectedEnvironment=None,
+    def describe_data_table(self, table: str, *, include_foreign_keys: bool=False,
+            numeric_terms: MetadataTerms | None=None, calendar_terms: MetadataTerms | None=None,
+            expected_data_environment: ExpectedEnvironment=None,
             expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
             expected_source_revision: ExpectedRevision=None) -> Result:
-        """Describe columns, primary key and indexes. field_candidates summarizes declared numeric and calendar (DATE/DATETIME/TIMESTAMP) columns. Only unique has a column name. Review multiple, primary_key or incomplete_types against the schema. Confirm meaning and units before planning. include_foreign_keys requests visible outgoing references to authorized primary keys. Use all ordered pairs and foreign_key_direction on joins. Empty or unavailable metadata never proves no relationship."""
+        """Describe columns, primary key and indexes. field_candidates summarizes declared numeric and calendar (DATE/DATETIME/TIMESTAMP) columns. Only unique has a column name. Review multiple, primary_key or incomplete_types against the schema. To narrow multiple candidates, pass numeric_terms or calendar_terms (1..5 literal keywords per role). In field_matches all terms for a role must match the same column name or Dameng column comment, ignoring case. matched_on follows input order. Confirm meaning and units before planning. include_foreign_keys requests visible outgoing references to authorized primary keys. Use all ordered pairs and foreign_key_direction on joins. Empty or unavailable metadata never proves no relationship."""
+        terms = {
+            role: normalized_terms(values)
+            for role, values in (("numeric", numeric_terms), ("calendar", calendar_terms))
+            if values is not None
+        }
         # A stable Dameng connection does not identify a schema revision.
         # Rediscovery after a rejected plan must see the current definition.
         unversioned = self.backend.driver.name == "dameng"
@@ -51,6 +59,10 @@ class QueryService(BaseService):
             raise SourceError("schema_unavailable", "No visible column definitions. Rediscover the table.",
                               path="/table", executed=False)
         data["field_candidates"] = field_candidates(data)
+        if terms:
+            data["field_matches"] = field_candidates(
+                data, terms=terms, comments=column_comments(self.backend.driver, data)
+            )
         if not include_foreign_keys:
             return data
         data.pop("source_schema", None)

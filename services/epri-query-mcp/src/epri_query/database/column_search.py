@@ -109,8 +109,7 @@ def _dameng_metadata(session, tables):
                 offset += len(rows)
 
 
-def match_terms(driver, tables, terms):
-    """Keep one bounded, auditable match per term, never a business interpretation."""
+def normalized_terms(terms):
     if (
         not isinstance(terms, list)
         or not 1 <= len(terms) <= 5
@@ -123,6 +122,12 @@ def match_terms(driver, tables, terms):
     needles = [t.strip().casefold() for t in terms]
     if len(set(needles)) != len(needles):
         raise ValueError("Duplicate metadata term")
+    return needles
+
+
+def match_terms(driver, tables, terms):
+    """Keep one bounded, auditable match per term, never a business interpretation."""
+    needles = normalized_terms(terms)
     found = {(t.schema, t.name): {} for t in tables}
 
     def record(key, kind, text, column=None):

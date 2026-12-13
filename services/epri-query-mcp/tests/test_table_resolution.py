@@ -145,3 +145,121 @@ class TableResolutionTests(unittest.TestCase):
             self.assertEqual(read.call_count, 2)
         self.assertEqual(reply["error"]["scope"]["path"], "/expected_query_ref")
         self.assertIs(reply["error"]["scope"]["executed"], False)
+
+
+class ColumnClueTests(unittest.TestCase):
+    def setUp(self):
+        self.service = QueryService(
+            dict(
+                driver="dameng",
+                source_id="synthetic",
+                credentials_file="unused",
+                schemas=["A", "B"],
+                allowed_tables=["A.T"],
+            )
+        )
+        driver = self.service.backend.driver
+        self.enterContext(patch.object(driver, "cache_identity", return_value="test"))
+        self.enterContext(patch.object(driver, "catalog_matches", return_value=True))
+        self.tables = self.enterContext(
+            patch.object(
+                driver,
+                "tables",
+                return_value=[Table("A", "T", ""), Table("B", "T", "")],
+            )
+        )
+        self.rows = [
+            dict(COLUMN_NAME=name, DATA_TYPE=dtype, COMMENTS=comment)
+            for name, dtype, comment in [
+                ("ID", "INT", "编号"),
+                ("X1", "NUMBER", "期末 数量 私有原文"),
+                ("X2", "REAL", "期初 数量 私有原文"),
+                ("D1", "DATE", "入库 时间"),
+                ("D2", "TIMESTAMP", "出库 时间"),
+                ("X3", "TEXT", "期末 数量"),
+            ]
+        ]
+        self.enterContext(
+            patch.object(
+                driver,
+                "describe",
+                return_value={
+                    "columns": [
+                        dict(name=r["COLUMN_NAME"], data_type=r["DATA_TYPE"])
+                        for r in self.rows
+                    ],
+                    "primary_key": ["ID"],
+                },
+            )
+        )
+        self.session = self.enterContext(patch.object(driver, "session"))
+        self.read = self.session.return_value.__enter__.return_value.read
+        self.read.return_value = self.rows
+
+    def test_column_and_comment_clues_per_role(self):
+        describe = self.service.describe_data_table
+        plain = describe("A.T")["data"]
+        self.assertNotIn("field_matches", plain)
+        self.session.assert_not_called()
+        result = describe(
+            "A.T", numeric_terms=[" x1 ", "数量"], calendar_terms=["时间", "入库"]
+        )
+        self.assertEqual(result["status"], "ok", result)
+        self.read.assert_called_once()
+        sql, params = self.read.call_args.args
+        self.assertEqual(params, ["A", "T"])
+        self.assertIn("ALL_COL_COMMENTS", sql)
+        self.assertNotIn("数量", sql)
+        self.assertNotIn("私有原文", str(result))
+        self.assertEqual(plain["field_candidates"], result["data"]["field_candidates"])
+        matches = result["data"]["field_matches"]
+        self.assertEqual(
+            matches["numeric"],
+            dict(
+                status="unique",
+                count=1,
+                column="X1",
+                matched_on=["column_name", "column_comment"],
+            ),
+        )
+        self.assertEqual(
+            matches["calendar"],
+            dict(
+                status="unique",
+                count=1,
+                column="D1",
+                matched_on=["column_comment", "column_comment"],
+            ),
+        )
+        self.assertFalse(matches["business_semantics_verified"])
+
+    def test_no_first_match_or_cross_column_inference(self):
+        for terms, status, count in [
+            (["期初", "期末"], "none", 0),
+            (["数量"], "multiple", 2),
+            (["编号"], "primary_key", 1),
+            (["%"], "none", 0),
+        ]:
+            result = self.service.describe_data_table("A.T", numeric_terms=terms)
+            matches = result["data"]["field_matches"]
+            self.assertNotIn("calendar", matches)
+            self.assertEqual(matches["numeric"], dict(count=count, status=status))
+
+    def test_invalid_or_invisible_table_never_reads_comments(self):
+        for terms in ([], ["a", " A "], [" "], ["n" * 65], list("abcdef")):
+            self.assertEqual(
+                self.service.describe_data_table("A.T", numeric_terms=terms)["status"],
+                "error",
+            )
+        self.tables.assert_not_called()
+        self.assertEqual(
+            self.service.describe_data_table("B.T", calendar_terms=["d"])["status"],
+            "error",
+        )
+        self.session.assert_not_called()
+
+    def test_reject_mixed_schema(self):
+        self.rows[1]["DATA_TYPE"] = "TEXT"
+        reply = self.service.describe_data_table("A.T", numeric_terms=["期末"])
+        self.assertEqual(reply["error"]["reason"], "schema_changed")
+        self.assertEqual(reply["data"], {})

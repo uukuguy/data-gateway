@@ -40,7 +40,7 @@ SEARCH_HINTS = {
 SELECTION_CONDITIONS = {
     'describe_service': ('核对目标服务、来源和环境。后续调用逐次传入本服务的 read_constraints，缺失或不符时停止。', '声明不能证明数据新鲜度、覆盖或跨服务快照一致。'),
     'search_data_catalog': ('先核对来源。未知表名可用 metadata_terms 查名称和达梦注释，已知字段可用 required_columns。', '命中只提供候选。估算行数不等于实际记录数，空结果不能证明业务不存在。'),
-    'describe_data_table': ('使用授权搜索返回的完整 table_ref。核对 readable、字段类型和主键。field_candidates 仅在类型候选唯一且通过结构检查时给出列名。', '字段名和类型不能证明业务含义、单位或统计粒度。'),
+    'describe_data_table': ('使用授权搜索返回的完整 table_ref。核对 readable、字段类型和主键。field_candidates 多选时用 numeric_terms 或 calendar_terms 按列名和达梦列注释缩小范围。', '字段名和类型不能证明业务含义、单位或统计粒度。'),
     'prepare_data_query': ('使用已查证的表和字段。核对请求与结构指纹、扫描风险及关联基数。', '预检不执行取数。输出行数上限不限制扫描量，也不证明聚合口径正确。'),
     'execute_data_query': ('原样提交预检请求，将 query_ref 传给 expected_query_ref。支持版本校验时传 expected_source_revision，变化后重新发现。', '结果截断时不能按全量解释。未收到终态先查回执，不自动重发。'),
 }
