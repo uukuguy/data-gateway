@@ -23,6 +23,7 @@ from scripts.capstone_role_routes import (
     path_from_catalog,
     query_route,
     table_recovery_call,
+    field_recovery_call,
     preflight_recovery_call,
 )
 from scripts.capstone_aggregate_check import complete_rows
@@ -388,6 +389,35 @@ async def verify_adapter_recovery(
     assert len(reads) == before + 1 and reads[-1] == source and sessions
     corrected = key_count_request(data)
     assert corrected is not None and corrected != old_request
+    # Exercise a rejected field binding against a randomized provider. The
+    # only recovery step is a metadata read with the original local clues.
+    stale = dict(corrected, expected_field_context_sha256="0" * 64)
+    terms = [data["primary_key"][0]]
+    stale_reply = await client.call(prepare, dict(request=stale, **guards), catalog)
+    assert (
+        stale_reply["structuredContent"]["error"]["reason"] == "field_context_changed"
+    )
+    retry = field_recovery_call(
+        catalog, route, stale_reply, request=stale, guards=guards, numeric_terms=terms
+    )
+    assert retry == (describe, dict(table=table, numeric_terms=terms, **guards))
+    assert (
+        field_recovery_call(catalog, route, stale_reply, request=stale, guards=guards)
+        is None
+    )
+    assert (
+        preflight_recovery_call(
+            catalog, route, stale_reply, request=stale, guards=guards
+        )
+        is None
+    )
+    fresh = await read(*retry)
+    assert (
+        fresh["table_ref"] == table
+        and fresh["field_context_sha256"] != stale["expected_field_context_sha256"]
+    )
+    assert fresh["field_matches"]["numeric"]["status"] == "primary_key"
+    # Continue the independent key-count check, never an inferred measure.
     plan = await read(prepare, dict(request=corrected, **guards))
     assert check_plan(data, corrected, plan) is None
     assert plan["execution_allowed"] is True and plan["scan_risk"] != "high"

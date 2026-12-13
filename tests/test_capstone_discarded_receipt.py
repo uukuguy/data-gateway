@@ -90,6 +90,49 @@ def test_query_discard_survives_lost_http_response():
                     "private failure",
                 ):
                     assert value not in json.dumps([receipt, logs, evidence])
+            stale = dict(
+                args,
+                request=dict(args["request"], expected_field_context_sha256="f" * 64),
+            )
+
+            async def lose_rejection(response):
+                await response.aread()
+                result = response.json()["result"]
+                error = result["structuredContent"]["error"]
+                assert (
+                    error["reason"] == "field_context_changed"
+                    and error["scope"]["executed"] is False
+                )
+                # This grant publishes structured_query only. A receipt must
+                # survive even though the metadata recovery tool is offline.
+                assert "data-gateway/recovery-tool" not in (result.get("_meta") or {})
+                raise httpx.ReadError("lost rejection", request=response.request)
+
+            async with connection(
+                root, token, event_hooks={"response": [lose_rejection]}
+            ) as lossy:
+                with pytest.raises(httpx.ReadError, match="lost rejection"):
+                    await execute(lossy, scope, stale, "field-change")
+            query = dict(**scope, client_call_id="field-change")
+            receipt = await control(http, "read", query)
+            assert (
+                receipt["observed_status"] == "error"
+                and receipt["error_code"] == "field_context_changed"
+            )
+            await duplicate(http, scope, stale, "field-change", receipt)
+            assert len(reads) == 3
+            logs = await control(http, "logs", query)
+            assert any(
+                "原关键词" in r["message"] and "未执行" in r["message"]
+                for r in logs["records"]
+            )
+            evidence = await control(http, "evidence", query)
+            assert (
+                evidence["first_confirmed_anomaly"]["error_category"]
+                == "source_unavailable"
+            )
+            for value in ("main.stations", "f" * 64, args["expected_query_ref"]):
+                assert value not in json.dumps([receipt, logs, evidence])
             await control(http, "close", scope)
 
     asyncio.run(run(shared_check=exercise))

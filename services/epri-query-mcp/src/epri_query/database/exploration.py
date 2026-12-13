@@ -96,7 +96,8 @@ class Exploration:
                 comments = column_comments(self.backend.driver, definition)
                 if field_context(definition, comments) != request['expected_field_context_sha256']:
                     raise SourceError('field_context_changed', 'Rediscover base columns and review field matches again.',
-                                      path='/request/expected_field_context_sha256', executed=False)
+                                      path='/request/expected_field_context_sha256', executed=False,
+                                      next_action={'tool': 'describe_data_table', 'arguments': {'table': name}})
             aliases[alias] = table
             decimal_text.update((alias, key) for key in decimal_text_columns(self.backend.driver.name, desc['columns']))
             types[alias] = {c['name']: c['data_type'] for c in desc['columns']}

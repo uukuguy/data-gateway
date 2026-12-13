@@ -1,6 +1,7 @@
 """Explicit reviewed MCP output adaptation; native contract drift still stops calls."""
 from copy import deepcopy
 import json
+import re
 
 from mcp.server.fastmcp.exceptions import ToolError
 
@@ -123,6 +124,7 @@ def _query_recovery(runtime, source, arguments, packet):
     if not isinstance(error, dict) or error.get("reason") not in (
         "invalid_request",
         "query_ref_required",
+        "field_context_changed",
     ):
         return None
     scope = error.get("scope")
@@ -130,6 +132,19 @@ def _query_recovery(runtime, source, arguments, packet):
         return None
     action = scope.get("next_action")
     request = arguments.get("request")
+    if error["reason"] == "field_context_changed":
+        # The context digest covers only the base table. Never redirect a stale
+        # context to a join, catalog expansion or a new execution.
+        if (
+            source_role == "table-description/1"
+            or not isinstance(request, dict)
+            or scope.get("path") != "/request/expected_field_context_sha256"
+            or not isinstance(request.get("expected_field_context_sha256"), str)
+            or not re.fullmatch("[0-9a-f]{64}", request["expected_field_context_sha256"])
+            or not isinstance(action, dict)
+            or action.get("arguments") != {"table": request.get("table")}
+        ):
+            return None
     if action == "prepare_again":
         if (
             source_role != "query-execution/1"
@@ -156,7 +171,7 @@ def _query_recovery(runtime, source, arguments, packet):
         role = "query-preflight/1"
         inputs = {"request": request}
     else:
-        if error["reason"] != "invalid_request" or not isinstance(action, dict):
+        if error["reason"] not in ("invalid_request", "field_context_changed") or not isinstance(action, dict):
             return None
         params = action.get("arguments")
         if not isinstance(params, dict):

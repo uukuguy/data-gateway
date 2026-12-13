@@ -302,3 +302,48 @@ def test_catalog_recovery_is_bound_to_rejected_table(case):
         expected[RECOVERY_HINT] = dict(name="renamed", operation_role="table-search/1")
     assert result.meta == expected
     assert result.structuredContent == response.structuredContent
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "ok",
+        "joined",
+        "wrong_path",
+        "missing_digest",
+        "already_executed",
+        "replay",
+        "foreign",
+        "offline",
+    ],
+)
+def test_field_recovery_can_only_describe_the_bound_base_table(change):
+    runtime, source, target, args, response = fixture()
+    args["request"]["expected_field_context_sha256"] = "a" * 64
+    error = response.structuredContent["error"]
+    error["reason"] = "field_context_changed"
+    scope = error["scope"]
+    scope["path"] = "/request/expected_field_context_sha256"
+    if change != "joined":
+        scope["next_action"]["arguments"] = {"table": "main.base"}
+    if change == "wrong_path":
+        scope["path"] = "/expected_query_ref"
+    elif change == "missing_digest":
+        del args["request"]["expected_field_context_sha256"]
+    elif change == "already_executed":
+        scope["executed"] = True
+    elif change == "replay":
+        scope["next_action"] = "prepare_again"
+    elif change == "foreign":
+        runtime.tools["renamed"] = tool(
+            "renamed", "describe", "table-description/1", "other"
+        )
+    elif change == "offline":
+        runtime.published.remove("renamed")
+    out = published_recovery(response, runtime, source, args)
+    if change == "ok":
+        assert out.meta[RECOVERY_HINT] == dict(
+            name="renamed", operation_role="table-description/1"
+        )
+    else:
+        assert RECOVERY_HINT not in out.meta

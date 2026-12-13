@@ -89,6 +89,14 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 执行请求到达服务后若引用为空白或已失效，网关可在错误响应的 `_meta["data-gateway/recovery-tool"]` 中提示当前授权的预检工具。参考客户端 `preflight_recovery_call` 复核当前目录、执行与预检的关联、来源及未执行状态，只用调用方原请求和来源约束构造预检参数。校验失败即停止，不自动重放执行请求。
 
+#### 主表字段依据变化后的查证
+
+收到 `field_context_changed` 时，先核对原请求的 `expected_field_context_sha256` 和错误路径 `/request/expected_field_context_sha256`。只有 `executed=false` 且结果为空，才能按执行前拒绝处理。网关可通过 `_meta["data-gateway/recovery-tool"]` 提示同一提供方、连接和环境下当前获授权的 `table-description/1`。原生工具名可能与网关发布名不同，不自行拼接名称。
+
+参考客户端的 `field_recovery_call` 从调用方保留的主表、列关键词及来源约束构造一次表描述参数。调用前复核当前授权路径和表描述的精确输入契约。不要从错误文本猜测关键词、改用关联表、删除版本约束或自动重发原查询。重新查证后仍须审阅字段含义，取得新摘要并重新预检。工具不可见、原关键词丢失或来源变化时停止。
+
+若调用响应丢失，在原调查绑定下查回执行回执。只有明确记录 `field_context_changed` 时按上述方式复核。脱敏日志不保留表名、关键词或摘要，不能用于复原请求。若为 `query_rows_discarded_schema_unverified` 或 `query_rows_discarded_source_changed`，查询已经执行，结果已丢弃。状态未知时也不要自动重发。
+
 #### 外部 MCP 的中文搜索提示
 
 提供方可在工具的 `_meta["data-gateway/capability"].semantics` 下声明 `search_aliases` 和 `applicable_questions`。每个字段接受 1 至 6 条非空可打印文本，单条上限分别为 48、128 字符。网关导入时按字段检查、去除首尾空白并去重。无效字段整组忽略，刷新时撤回已删除的提示。授权目录只展示已发布且可见工具的提示。提示仅用于候选检索，不能授予权限、指定执行路径或替代操作角色、来源说明与精确契约。

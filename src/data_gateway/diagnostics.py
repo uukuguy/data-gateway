@@ -90,7 +90,7 @@ def business_error_code(packet):
     if isinstance(gaps, list) and gaps and isinstance(gaps[0], dict):
         code = identifier(gaps[0].get('reason'))
         # A free-form gap alone cannot establish a completed query.
-        return None if code in _DISCARDED_QUERY_CODES.values() else code
+        return None if code in _DISCARDED_QUERY_CODES.values() or code == "field_context_changed" else code
     error = packet.get('error')
     if packet.get('status') == 'error' and isinstance(error, dict):
         reason = identifier(error.get('reason'))
@@ -99,6 +99,10 @@ def business_error_code(packet):
                 and isinstance(scope, dict) and scope.get('executed') is True
                 and scope.get('rows_discarded') is True and scope.get('source_accessed') is not False):
             return _DISCARDED_QUERY_CODES[reason]
+        if (reason == 'field_context_changed' and packet.get('data') == {}
+                and isinstance(scope, dict) and scope.get('executed') is False
+                and scope.get('path') == '/request/expected_field_context_sha256'):
+            return reason
         if (reason == 'invalid_request' and isinstance(scope, dict)
                 and scope.get('path') == '/expected_query_ref'
                 and scope.get('executed') is False

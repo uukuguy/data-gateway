@@ -198,6 +198,43 @@ def table_recovery_call(catalog, route, reply, *, table, guards):
     return route[2], dict(table=table, **guards)
 
 
+def field_recovery_call(
+    catalog, route, reply, *, request, guards, numeric_terms=None, calendar_terms=None
+):
+    """Use only the caller's original column clues and constraints for rediscovery."""
+    import re
+    from scripts.capstone_field_terms import arguments, field_options
+
+    error = _recovery_error(catalog, route, reply, guards, 2)
+    if (
+        not error
+        or error.get("reason") != "field_context_changed"
+        or not isinstance(request, dict)
+    ):
+        return None
+    scope = error["scope"]
+    action = scope.get("next_action")
+    table = request.get("table")
+    context = request.get("expected_field_context_sha256")
+    if (
+        not isinstance(table, str)
+        or not table.strip()
+        or not isinstance(context, str)
+        or not re.fullmatch("[0-9a-f]{64}", context)
+        or scope.get("path") != "/request/expected_field_context_sha256"
+        or not isinstance(action, dict)
+        or action.get("arguments") != {"table": table}
+    ):
+        return None
+    try:
+        options = field_options(numeric_terms, calendar_terms)
+    except ValueError:
+        return None
+    if not options:
+        return None
+    return route[2], dict(table=table, **guards, **arguments(options))
+
+
 def preflight_recovery_call(catalog, route, reply, *, request, guards):
     """Build a preflight only, using the caller's own request and verified guards."""
     if not isinstance(request, dict) or not request:

@@ -31,6 +31,7 @@ _MESSAGES = {
     "mcp_connect_failed": "重连后仍无法完成上游连接或发现，工具未派发",
     "read_constraints_required": "请先核对服务说明，按原目标补齐环境、来源和服务实例约束",
     "query_ref_required": "提供方要求预检引用，请先预检同一请求，再携带引用执行",
+    "field_context_changed": "提供方报告主表字段依据变化，查询未执行。请保留来源约束，按原关键词重新查证列定义和注释，再复核预检",
     "query_ref_mismatch": "提供方报告预检引用不匹配，查询未执行，请核对请求与来源后重新预检",
     "query_rows_discarded_source_changed": "提供方报告查询已执行，来源或结构变化，结果已丢弃。请核对原请求，勿自动重发",
     "query_rows_discarded_schema_unverified": "提供方报告查询已执行，结构复核失败，结果已丢弃。请核对原请求，勿自动重发",

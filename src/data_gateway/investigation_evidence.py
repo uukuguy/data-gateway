@@ -28,6 +28,7 @@ _ERRORS = {
     "data_environment_mismatch": "source_unavailable", "data_environment_unknown": "source_unavailable",
     "read_constraints_required": "input_validation",
     "query_ref_required": "input_validation",
+    "field_context_changed": "source_unavailable",
     "query_ref_mismatch": "input_validation",
     "query_rows_discarded_source_changed": "source_unavailable",
     "query_rows_discarded_schema_unverified": "source_unavailable",
