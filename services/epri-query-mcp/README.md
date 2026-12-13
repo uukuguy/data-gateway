@@ -66,6 +66,10 @@ make run CONFIG=/etc/epri/query.json HOST=0.0.0.0
 
    原始 `field_candidates` 保持完整，`field_matches` 仅列出指定角色的筛选结果。仅当状态为 `unique` 时返回 `column` 和按输入顺序排列的 `matched_on`。同一个词同时命中列名和注释时优先报告 `column_name`，仅注释命中时报告 `column_comment`，不输出注释原文。空结果仅表示本次可见元数据未命中。多个命中应补充有区分度的词或明确列名，不能默认采用首项。
 
+   按列关键词选择主表字段时，将表描述返回的 `field_context_sha256` 复制到 `request.expected_field_context_sha256`，预检和执行使用同一请求，并在执行时提供 `expected_query_ref`。摘要覆盖主表完整引用、列定义、主键及达梦所有可见列注释，包含其他可能成为候选的列。SQLite 不读注释，仍需按来源版本约束请求。
+
+   预检或执行前摘要变化时以 `field_context_changed` 拒绝，重新发现并核准字段。达梦执行后还会复核，失败时丢弃结果，`executed=true` 表明查询已运行，不要自动重放。未指定该参数时沿用原查询策略。该约束只覆盖主表，不包括联接目标的注释、业务数据版本或事务一致性。
+
 3. `prepare_data_query` 预检，保留 `query_ref`。
    SQLite 快照中以文本保存的 NUMBER、DECIMAL、NUMERIC（含精度和小数位声明）按数值筛选、排序、分组、去重及比较极值。精确边界请传十进制字符串。返回值保留源文本，等值分组可能返回任一等价写法。升级后涉及这些字段的旧查询需重新预检。SUM、AVG 仍受引擎运算精度限制。
 

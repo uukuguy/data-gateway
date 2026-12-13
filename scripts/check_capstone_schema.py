@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import re
 from pathlib import Path
 
 from grid_database.database.declared_types import numeric_type, temporal_kind
@@ -447,6 +448,16 @@ async def discover(
     if verify_synthetic:
         arguments.append({"request", "expected_source_revision", "expected_query_ref"})
     contracts = await client.exact_contracts(route, catalog)
+    if options and (preflight or join_check):
+        contract = contracts[route[3]]["inputSchema"]
+        request_schema = contract.get("properties", {}).get("request", {})
+        ref = request_schema.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#/$defs/"):
+            request_schema = contract.get("$defs", {}).get(
+                ref.removeprefix("#/$defs/"), {}
+            )
+        if "expected_field_context_sha256" not in request_schema.get("properties", {}):
+            return "unsupported_contract", None
     if object_type is not None or exact_table is not None:
         properties = contracts[route[1]]["inputSchema"].get("properties", {})
         if properties.get("exact_table", {}).get("type") == "boolean":
@@ -513,6 +524,8 @@ async def discover(
         ):
             return "target_identity_changed", None
         if response.get("isError") or packet.get("status") != "ok":
+            if (packet.get("error") or {}).get("reason") == "field_context_changed":
+                return "field_evidence_changed", None
             if (packet.get("error") or {}).get("reason") in (
                 "source_revision_mismatch",
                 "source_changed",
@@ -600,6 +613,7 @@ async def discover(
                 schema["columns"],
                 schema["primary_key"],
                 schema["verified_hints"],
+                schema["field_context_sha256"],
             )
         seen.add(schema["table_ref"].casefold())
         if requirements:
@@ -789,6 +803,7 @@ async def discover(
                 current["columns"],
                 current["primary_key"],
                 clues.verified_hints(current, options, driver),
+                current.get("field_context_sha256"),
             )
             if before != after:
                 return "field_evidence_changed", None
@@ -897,6 +912,8 @@ async def preflight_foreign_key(
         limit=1,
         aggregates=[{"op": "count", "field": "*", "as": "joined_rows"}],
     )
+    if "field_context_sha256" in source:
+        request["expected_field_context_sha256"] = source["field_context_sha256"]
     status, plan = await read(prepare, request=request)
     if plan is None:
         return status, None
@@ -945,6 +962,8 @@ def aggregate_request(schema, op, window):
         limit=1,
         aggregates=[{"op": op, "field": "t." + fields["numeric"], "as": "metric"}],
     )
+    if "field_context_sha256" in schema:
+        request["expected_field_context_sha256"] = schema["field_context_sha256"]
     if window is not None:
         request["filters"] = [
             dict(field="t." + fields["time"], op="range", value=window)
@@ -1051,7 +1070,16 @@ async def read_schema(
         return status, None
     if options:
         hints = clues.verified_hints(schema, options, driver)
-        if hints is None:
+        context = schema.get("field_context_sha256")
+        if (
+            hints is None
+            or not isinstance(context, str)
+            or not re.fullmatch("[0-9a-f]{64}", context)
+        ):
+            return "invalid_field_evidence", None
+        if driver == "sqlite" and context != fingerprint(
+            [ref, schema["columns"], schema["primary_key"], {}]
+        ):
             return "invalid_field_evidence", None
     names = [field["name"] for field in schema["columns"]]
     if required_columns and not set(required_columns).issubset(names):
@@ -1071,7 +1099,11 @@ async def read_schema(
         if key in schema
     }
     if options:
-        schema.update(verified_hints=hints, field_terms_sha256=fingerprint(options))
+        schema.update(
+            verified_hints=hints,
+            field_terms_sha256=fingerprint(options),
+            field_context_sha256=context,
+        )
     if metadata_terms:
         if not verified_matches(table, schema, metadata_terms, driver):
             return "metadata_match_mismatch", None
@@ -1185,6 +1217,7 @@ def receipt(
         if "verified_hints" in schema:
             report.update(
                 field_terms_sha256=schema["field_terms_sha256"],
+                field_context_sha256=schema["field_context_sha256"],
                 field_match_sources={
                     kind: item["matched_on"]
                     for kind, item in schema["verified_hints"].items()

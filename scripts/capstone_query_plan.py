@@ -14,6 +14,10 @@ def check_plan(schema, request, plan, *, target=None):
         or plan.get("execution_plan", {}).get("data_query_executed") is not False
         or plan.get("business_semantics_verified") is not False
         or plan.get("request_sha256") != fingerprint(request)
+        or plan.get("field_context_sha256")
+        != request.get("expected_field_context_sha256")
+        or schema.get("field_context_sha256")
+        != request.get("expected_field_context_sha256")
         or plan.get("outputs")
         != (
             request["columns"]

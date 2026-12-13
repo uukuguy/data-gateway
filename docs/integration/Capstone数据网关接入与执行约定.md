@@ -316,7 +316,9 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 回执的 `field_match_sources` 用 `numeric` 和 `time` 记录各词命中依据，`field_terms_sha256` 绑定按角色分组且去除首尾空白的原始词序。回执不输出关键词、列名或注释。确认后沿用原命令并追加 `--schema-receipt "$SCHEMA_RECEIPT" --preflight avg --window "$START" "$END"`。即使仍选中相同字段，换词后也需重新审阅。
 
-SQLite 依据全部列名复核命中数和类型。达梦允许列注释补充命中，工具会在返回前重查本轮已比较的表，发现结构或命中证据变化时以 `field_evidence_changed` 停止。若注释改写后仍命中相同关键词且匹配依据不变，客户端无法辨别。错误的列名、类型、计数或匹配依据会触发 `invalid_field_evidence`。这些核对均不能独立证明业务语义。
+SQLite 依据全部列名复核命中数和类型。达梦允许列注释补充命中，工具会在返回前重查本轮已比较的表，发现结构或命中证据变化时以 `field_evidence_changed` 停止。即使关键词仍命中相同列，达梦可见列注释改写也会改变摘要。错误的列名、类型、计数或匹配依据会触发 `invalid_field_evidence`。这些核对均不能独立证明业务语义。
+
+按列关键词选择后，现场包会在预检请求的 `expected_field_context_sha256` 中传入表描述的 `field_context_sha256`。原生客户端须保留该值并在执行时传入同一请求和预检引用。服务会核对主表引用、全部列定义、主键和达梦可见列注释。发现 `field_context_changed` 时重新发现结构，勿删除约束后重试。执行后复核失败时丢弃结果，不自动重放。离线 `compare` 也会核对回执和结果中的同一摘要。该摘要不能证明业务数据未变化，也不覆盖关联表的注释。
 
 当任务明确要求数值字段或时间字段时，可在上述搜索条件上追加 `--numeric-field "$VALUE_FRAGMENT"` 或 `--time-field "$TIME_FRAGMENT"`，也可同时使用。两者按字段名片段匹配，忽略大小写。这个模式最多比较 5 张候选表的结构，全部候选须在同一页返回。每种要求须在同一张表内唯一匹配，数值类型与求和、平均预检共用识别规则，时间类型限 DATE、TIME、DATETIME、TIMESTAMP，后三者可带 0 至 9 位精度声明。不会把文本列自动转换为时间或数值。
 

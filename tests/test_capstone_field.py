@@ -475,6 +475,7 @@ def test_field_cli_over_isolated_http(tmp_path):
             "2024-02-01",
         )
         planned = await cli("schema", *role_args, *args_for_plan)
+        assert planned["field_context_sha256"] == clues["field_context_sha256"]
         assert planned["query_executed"] is False and not reads
         changed = await cli(
             "schema",

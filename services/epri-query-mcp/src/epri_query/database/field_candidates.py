@@ -1,5 +1,8 @@
 """Structural hints from a single authorized table description, without data reads."""
 
+import hashlib
+import json
+
 from ..errors import SourceError
 from .declared_types import numeric_type, temporal_kind
 
@@ -29,6 +32,19 @@ def column_comments(driver, description):
             path="/table",
         )
     return {r["COLUMN_NAME"]: r["COMMENTS"] or "" for r in rows}
+
+
+def field_context(description, comments):
+    """Bind the entire base definition, including possible competing columns."""
+    evidence = [
+        description["table_ref"],
+        description["columns"],
+        description["primary_key"],
+        comments,
+    ]
+    return hashlib.sha256(
+        json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
 def _match(name, comment, terms):

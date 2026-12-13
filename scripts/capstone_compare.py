@@ -128,8 +128,14 @@ def compare(plan, packet, ref):
     request = aggregate_request(
         dict(table_ref=ref["table"], field_bindings=fields), ref["op"], ref["window"]
     )
+    if "field_terms_sha256" in plan or "field_context_sha256" in plan:
+        context = plan.get("field_context_sha256")
+        if not isinstance(context, str) or not re.fullmatch("[0-9a-f]{64}", context):
+            return "plan_mismatch"
+        request["expected_field_context_sha256"] = context
     if not (
-        fingerprint(fields) == plan["field_bindings_sha256"]
+        plan.get("field_context_sha256") == result.get("field_context_sha256")
+        and fingerprint(fields) == plan["field_bindings_sha256"]
         and fingerprint(ref["table"]) == plan["table_sha256"]
         and fingerprint(request) == plan["request_sha256"] == result["request_sha256"]
         and re.fullmatch("[0-9a-f]{64}", result["query_ref"])

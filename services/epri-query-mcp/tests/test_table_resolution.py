@@ -263,3 +263,53 @@ class ColumnClueTests(unittest.TestCase):
         reply = self.service.describe_data_table("A.T", numeric_terms=["期末"])
         self.assertEqual(reply["error"]["reason"], "schema_changed")
         self.assertEqual(reply["data"], {})
+
+    def test_comment_rewrite_rejects_old_plan_even_with_same_keyword(self):
+        service = self.service
+        args = dict(numeric_terms=["期末"])
+        evidence = service.describe_data_table("A.T", **args)["data"]
+        context = evidence["field_context_sha256"]
+        request = dict(
+            table="A.T", columns=["t.X1"], expected_field_context_sha256=context
+        )
+        plan = service.prepare_data_query(request)["data"]
+        self.assertEqual(plan["field_context_sha256"], context)
+        self.assertNotIn("私有原文", str(plan))
+        self.rows[1]["COMMENTS"] = "期末 数量 不同单位"
+        revised = service.describe_data_table("A.T", **args)["data"]
+        self.assertEqual(evidence["field_matches"], revised["field_matches"])
+        self.assertNotEqual(context, revised["field_context_sha256"])
+        for reply in (
+            service.prepare_data_query(request),
+            service.execute_data_query(request, plan["query_ref"]),
+        ):
+            self.assertEqual(reply["error"]["reason"], "field_context_changed")
+            self.assertFalse(reply["error"]["scope"]["executed"])
+        self.assertTrue(
+            all("ALL_COL_COMMENTS" in c.args[0] for c in self.read.call_args_list)
+        )
+
+    def test_change_after_dispatch_discards_rows_without_repeating(self):
+        service = self.service
+        desc = service.describe_data_table("A.T", numeric_terms=["期末"])["data"]
+        request = dict(
+            table="A.T",
+            columns=["t.X1"],
+            expected_field_context_sha256=desc["field_context_sha256"],
+        )
+        ref = service.prepare_data_query(request)["data"]["query_ref"]
+        queries = []
+
+        def read(sql, *args, **kwargs):
+            if "ALL_COL_COMMENTS" in sql:
+                return self.rows
+            queries.append(sql)
+            self.rows[2]["COMMENTS"] = "期末 数量"
+            return [{"t.X1": 3}]
+
+        self.read.side_effect = read
+        result = service.execute_data_query(request, ref)
+        self.assertEqual(len(queries), 1)
+        self.assertEqual(result["data"], {})
+        self.assertTrue(result["error"]["scope"]["rows_discarded"])
+        self.assertTrue(result["error"]["scope"]["executed"])

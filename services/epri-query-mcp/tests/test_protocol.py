@@ -104,6 +104,14 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(refined['data']['field_matches']['calendar'], dict(
                     status='unique', count=1, column='end_date', matched_on=['column_name', 'column_name']))
                 self.assertFalse(hints['business_semantics_verified'])
+                context = refined['data']['field_context_sha256']
+                guarded = dict(table='main.example', columns=['t.end_date'], expected_field_context_sha256=context)
+                plan = (await server.call_tool('prepare_data_query', {'request':guarded}))[1]['data']
+                self.assertEqual(plan['field_context_sha256'],context)
+                refused = (await server.call_tool('execute_data_query', {'request': guarded}))[1]
+                self.assertEqual(refused['error']['reason'],'query_ref_required')
+                checked = (await server.call_tool('execute_data_query', {'request': guarded,'expected_query_ref':plan['query_ref']}))[1]
+                self.assertEqual(checked['data']['field_context_sha256'],context)
                 response=await server.call_tool('execute_data_query',{'request':{'table':'main.example','columns':['t.ID']}})
                 structured=response[1]
                 self.assertEqual(structured['status'],'ok',structured)

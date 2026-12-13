@@ -6,7 +6,7 @@ from .common import BaseService, ExpectedEnvironment, ExpectedRevision, Expected
 from .database.exploration import Exploration
 from .database.foreign_keys import outgoing
 from .database.column_search import normalized_terms
-from .database.field_candidates import column_comments, field_candidates
+from .database.field_candidates import column_comments, field_candidates, field_context
 from .errors import SourceError
 from .query_types import QueryRequest, query_dict
 
@@ -39,7 +39,7 @@ class QueryService(BaseService):
             expected_data_environment: ExpectedEnvironment=None,
             expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
             expected_source_revision: ExpectedRevision=None) -> Result:
-        """Describe columns, primary key and indexes. field_candidates summarizes declared numeric and calendar (DATE/DATETIME/TIMESTAMP) columns. Only unique has a column name. Review multiple, primary_key or incomplete_types against the schema. To narrow multiple candidates, pass numeric_terms or calendar_terms (1..5 literal keywords per role). In field_matches all terms for a role must match the same column name or Dameng column comment, ignoring case. matched_on follows input order. Confirm meaning and units before planning. include_foreign_keys requests visible outgoing references to authorized primary keys. Use all ordered pairs and foreign_key_direction on joins. Empty or unavailable metadata never proves no relationship."""
+        """Describe columns, primary key and indexes. field_candidates summarizes declared numeric and calendar (DATE/DATETIME/TIMESTAMP) columns. Only unique has a column name. Review multiple, primary_key or incomplete_types against the schema. To narrow multiple candidates, pass numeric_terms or calendar_terms (1..5 literal keywords per role). In field_matches all terms for a role must match the same column name or Dameng column comment, ignoring case. matched_on follows input order. Copy field_context_sha256 to request.expected_field_context_sha256 when using these base table clues. Confirm meaning and units before planning. include_foreign_keys requests visible outgoing references to authorized primary keys. Use all ordered pairs and foreign_key_direction on joins. Empty or unavailable metadata never proves no relationship."""
         terms = {
             role: normalized_terms(values)
             for role, values in (("numeric", numeric_terms), ("calendar", calendar_terms))
@@ -60,9 +60,9 @@ class QueryService(BaseService):
                               path="/table", executed=False)
         data["field_candidates"] = field_candidates(data)
         if terms:
-            data["field_matches"] = field_candidates(
-                data, terms=terms, comments=column_comments(self.backend.driver, data)
-            )
+            comments = column_comments(self.backend.driver, data)
+            data["field_matches"] = field_candidates(data, terms=terms, comments=comments)
+            data["field_context_sha256"] = field_context(data, comments)
         if not include_foreign_keys:
             return data
         data.pop("source_schema", None)
@@ -83,9 +83,11 @@ class QueryService(BaseService):
             expected_source_sha256: ExpectedSource=None, expected_service_sha256: ExpectedService=None,
             expected_source_revision: ExpectedRevision=None) -> Result:
         """Execute the same request as prepare_data_query; Pass expected_query_ref from preflight to reject a change in request, source, service instance or environment. Prepare again on change. Read-only, bound values, <=1000 rows/2 MB. truncated/whole_result_returned describe result completeness, not business completeness. No raw SQL or automatic cache. Timeout is terminal for this attempt: narrow indexed predicates/time window instead of retrying unchanged."""
-        paired = (request.get('join_coverage_check') if isinstance(request, dict)
-                  else request.join_coverage_check if isinstance(request, QueryRequest) else None)
-        if (self.settings.require_query_ref or paired is not None) and not (isinstance(expected_query_ref, str) and expected_query_ref.strip()):
+        protected = any(
+            (request.get(key) if isinstance(request, dict) else getattr(request, key, None)) is not None
+            for key in ("join_coverage_check", "expected_field_context_sha256")
+        )
+        if (self.settings.require_query_ref or protected) and not (isinstance(expected_query_ref, str) and expected_query_ref.strip()):
             raise SourceError('query_ref_required', 'Prepare this request and supply its query_ref.',
                               path='/expected_query_ref', executed=False, source_accessed=False,
                               next_action='prepare_again')

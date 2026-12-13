@@ -36,6 +36,8 @@ from test_capstone_pair import fixture
         ("clue_unsupported", "unsupported_contract", 0),
         ("clue_dameng", None, 4),
         ("clue_changed", "field_evidence_changed", 4),
+        ("clue_reworded", "field_evidence_changed", 4),
+        ("clue_missing_context", "invalid_field_evidence", 3),
         ("clue_bad_origin", "invalid_field_evidence", 3),
     ],
 )
@@ -152,6 +154,10 @@ def test_metadata_only(case, reason, calls):
                 )
                 if case == "clue_changed" and client.call.await_count == 4:
                     hit = dict(status="none", count=0)
+                if case != "clue_missing_context":
+                    data["field_context_sha256"] = fingerprint(
+                        case == "clue_reworded" and client.call.await_count == 4
+                    )
                 data["field_matches"] = dict(
                     numeric=hit, business_semantics_verified=False, missing_type_count=0
                 )

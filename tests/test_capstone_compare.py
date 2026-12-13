@@ -14,7 +14,7 @@ from scripts.check_capstone_schema import aggregate_request, receipt
 
 
 @pytest.fixture
-def evidence(tmp_path):
+def evidence(tmp_path, request):
     service = pytest.importorskip("epri_query.service")
     path = tmp_path / "test.db"
     with closing(sqlite3.connect(path)) as db:
@@ -34,16 +34,22 @@ def evidence(tmp_path):
             allowed_tables=["main.private_table"],
         )
     )
-    schema = client.describe_data_table("main.private_table")["data"]
+    options = getattr(request, "param", {})
+    schema = client.describe_data_table("main.private_table", **options)["data"]
+    if options:
+        schema.update(
+            verified_hints={"numeric": schema["field_matches"]["numeric"]},
+            field_terms_sha256=fingerprint({"numeric": options["numeric_terms"]}),
+        )
     schema.update(
         field_bindings=dict(numeric="amount", time="stamp"),
         candidates_checked=1,
         exact_field_types=[],
     )
     window = ["2025-01-01", "2025-01-02"]
-    request = aggregate_request(schema, "sum", window)
-    plan = client.prepare_data_query(request)["data"]
-    packet = client.execute_data_query(request, plan["query_ref"])
+    query = aggregate_request(schema, "sum", window)
+    plan = client.prepare_data_query(query)["data"]
+    packet = client.execute_data_query(query, plan["query_ref"])
     source = dict(
         source_sha256=fingerprint("private_source"),
         service_sha256=fingerprint("private_service"),
@@ -177,3 +183,16 @@ def test_exact_operators(op, expected):
     window = ["2025-03-01", "2025-03-02"]
     rows = [["2025-03-01T23:59:59.999999999", v] for v in (1, 2, None, 3)]
     assert recompute(rows, op, window) == expected
+
+
+@pytest.mark.parametrize("evidence", [{"numeric_terms": ["amount"]}], indirect=True)
+def test_offline_compare_requires_same_field_context(run, evidence):
+    plan, packet, _ = evidence
+    run()
+    assert packet["data"]["field_context_sha256"] == plan["field_context_sha256"]
+    packet["data"]["field_context_sha256"] = "b" * 64
+    run("plan_mismatch")
+    del packet["data"]["field_context_sha256"]
+    run("plan_mismatch")
+    del plan["field_context_sha256"]
+    run("plan_mismatch")

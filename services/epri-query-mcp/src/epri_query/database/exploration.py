@@ -7,6 +7,7 @@ from .declared_types import decimal_text_columns, numeric_type, temporal_kind, v
 from .aggregate_review import aggregate_review, observe_aggregates
 from .join_review import key_counts_sql, composite_keys, join_review, observe_keys
 from .drivers import quote, range_key
+from .field_candidates import column_comments, field_context
 from .foreign_keys import require_declared_join
 from ..errors import SourceError
 from ..errors import ArgumentRejection
@@ -48,7 +49,7 @@ class Exploration:
 
     def _compile(self, request, expected_revision=None):
         revision = self.backend.read_identity(expected_revision)
-        allowed = {'table', 'join_coverage_check', 'join_key_check', 'base_key_check', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
+        allowed = {'table', 'expected_field_context_sha256', 'join_coverage_check', 'join_key_check', 'base_key_check', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
         if not isinstance(request, dict):
             raise ArgumentRejection('request must be an object. 本调用未执行。', path='/request', value=request)
         unknown = sorted(set(request) - allowed)
@@ -90,6 +91,12 @@ class Exploration:
                 desc = schema_bindings[table.key]
             else:
                 desc = self.backend.describe_table(table.key)
+            if alias == 't' and request.get('expected_field_context_sha256') is not None:
+                definition = current if self.backend.driver.name == 'dameng' else desc
+                comments = column_comments(self.backend.driver, definition)
+                if field_context(definition, comments) != request['expected_field_context_sha256']:
+                    raise SourceError('field_context_changed', 'Rediscover base columns and review field matches again.',
+                                      path='/request/expected_field_context_sha256', executed=False)
             aliases[alias] = table
             decimal_text.update((alias, key) for key in decimal_text_columns(self.backend.driver.name, desc['columns']))
             types[alias] = {c['name']: c['data_type'] for c in desc['columns']}
@@ -320,6 +327,8 @@ class Exploration:
         plan={'query_ref':ref, 'request_sha256':_fingerprint(request), 'tables':tables, 'outputs':names, 'limit':limit,
             'warnings':warnings, 'cost_estimate_kind':'catalog_counts_only', 'filtered_rows_estimate':None,
             'business_semantics_verified':False, 'query_executed':False}
+        if request.get('expected_field_context_sha256') is not None:
+            plan['field_context_sha256'] = request['expected_field_context_sha256']
         if joins:
             plan['join_review'] = join_review(request, tables, types, _fingerprint)
         if not plan.get('join_review', {}).get('is_key_check'):

@@ -25,6 +25,8 @@ class Aggregate(StrictModel):
     field: str = Field(description='alias.field; * is allowed only for count')
     output: str = Field(alias='as',pattern='^[A-Za-z][A-Za-z0-9_]{0,31}$')
 class QueryRequest(StrictModel):
+    expected_field_context_sha256: str | None = Field(default=None, pattern="^[0-9a-f]{64}$",
+        description="Copy field_context_sha256 from the base table description after column keyword selection. Rechecks base columns, primary key and visible Dameng column comments before and after execution. Requires expected_query_ref.")
     table: str
     columns: list[str] | None = Field(default=None,max_length=40)
     filters: list[Filter] = Field(default_factory=list,max_length=30)
