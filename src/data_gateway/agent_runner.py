@@ -11,6 +11,8 @@ from .agent_documents import Document, EvidenceStore, Reference, pointer, render
 from .agent_environment import EvidenceInvalidated, TaskEnvironment, description_provider
 from .agent_publication import TaskPublication, invalidation_cause
 from .agent_tool_guidance import model_descriptions
+from .agent_tool_menu import GUIDE, PAGE, SELECT, SELECTOR, ToolMenu
+from .capability_summary import DISCOVERY_ENTRY, discovery_entry
 from .client import LocalMCPClient, connect, parse_json
 from .llm import ToolCallingModel
 
@@ -115,37 +117,46 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                 if policy:
                     tools = [tool for tool in tools if policy.permits(tool['name'])]
                 descriptions = {tool['name'] for tool in tools if description_provider(tool)}
-                store.discovery_tools.update(descriptions)
-                instructions = SYSTEM
+                store.discovery_tools.update(tool['name'] for tool in tools if discovery_entry(
+                    (tool.get('meta') or {}).get(DISCOVERY_ENTRY), tool.get('annotations')))
+                guidance = model_descriptions(tools)
+                extra = local_tools()
+                definitions = [function(t['name'],guidance[t['name']],policy.model_schema(t) if policy else t['inputSchema']) for t in tools]
+                menu = ToolMenu(tools, definitions, extra, descriptions)
+                instructions = SYSTEM + (GUIDE if menu.enabled else '')
                 if policy:
                     store.discovery_tools.update(policy.platform)
-                    instructions += ('\n本任务限定数据环境 ' + target + '。仅可使用已列出的工具。先分别调用服务自述入口 '
-                                     + json.dumps(sorted(descriptions)) + '。客户端按服务自动绑定环境和来源，'
+                    instructions += ('\n本任务限定数据环境 ' + target + '。仅可使用已列出的工具。先调用相关服务自述入口 '
+                                     + json.dumps(sorted(descriptions)[:PAGE] if menu.enabled else sorted(descriptions)) + '。客户端按服务自动绑定环境和来源，'
                                      '无法核对时报告缺口，不改用其他环境。'
                                      'source_group 相同表示同一声明来源，不能当作独立佐证。不同分组也不能单凭标识认定独立。'
                                      '结构化查询先预检，检查扫描风险和口径后在下一轮提交同一 request。'
                                      '客户端自动绑定同一服务同一请求的最新预检引用，每次执行后需重新预检。')
                     for execute, preflight in policy.queries.executions.items():
                         if preflight:
-                            instructions += f'\n执行工具 {execute} 对应的预检工具为 {preflight}。'
+                            hint = f'\n执行工具 {execute} 对应的预检工具为 {preflight}。'
+                            if menu.enabled:
+                                menu.entries[execute]['function']['description'] += hint
+                            else:
+                                instructions += hint
                 tools_by_name = {t['name']:t for t in tools}
-                extra = local_tools()
                 extra_by_name = {t['function']['name']:t['function'] for t in extra}
                 if set(tools_by_name).intersection(extra_by_name):
                     raise ValueError('MCP tool name collides with local evidence tool')
-                guidance = model_descriptions(tools)
-                definitions = [function(t['name'],guidance[t['name']],policy.model_schema(t) if policy else t['inputSchema']) for t in tools]+extra
-                save(output/'instructions.json', {'system': instructions, 'tools': definitions})
+                save(output/'instructions.json', {'system': instructions, 'tools': menu.definitions()})
                 messages = [{'role':'system','content': instructions}, {'role':'user','content':json.dumps({'question':question, 'effective_requirements':requirements.model_dump(mode='json'), 'today':datetime.now().astimezone().isoformat()},ensure_ascii=False)}]
                 for turn in range(max_turns):
                     state['turns'] = turn+1
                     progress('planning', f'模型正在分析任务和数据结果（第{turn+1}轮）', 'waiting_model')
                     if publication:
                         await publication.check()
-                    message, usage = await model.complete(messages, definitions)
+                    active = menu.definitions()
+                    active_names = [d['function']['name'] for d in active]
+                    selected = False
+                    message, usage = await model.complete(messages, active)
                     messages.append(message)
                     visible = {k:v for k,v in message.items() if k in {'role','content','tool_calls'}}
-                    append(output/'model-trace.jsonl', {'turn':turn+1,'message':visible,'usage':usage})
+                    append(output/'model-trace.jsonl', {'turn':turn+1,'message':visible,'usage':usage,'active_tools':active_names})
                     for key,value in usage.items():
                         if type(value) in {int,float}:
                             state['usage'][key] = state['usage'].get(key,0)+value
@@ -156,7 +167,7 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                         name = call['function']['name']
                         raw = call['function']['arguments']
                         args = None
-                        phase = ('discovery' if name in descriptions or name in {'find_operation_data','list_source_tables','query_source_metadata','discover_measurement_services','discover_gateway','discover_data_capabilities','discover_business_services','discover_object_catalog','discover_data_inventory','search_data_catalog','describe_data_table','list_object_metrics','discover_metric_sources'} else
+                        phase = ('discovery' if (menu.enabled and name == SELECT) or name in store.discovery_tools or name in {'find_operation_data','list_source_tables','query_source_metadata','discover_measurement_services','discover_gateway','discover_data_capabilities','discover_business_services','discover_object_catalog','discover_data_inventory','search_data_catalog','describe_data_table','list_object_metrics','discover_metric_sources'} else
                                  'querying' if name in tools_by_name else
                                  'generating' if name == 'submit_report' else 'analyzing')
                         labels = {'discovery':'正在查找相关对象、指标及可用数据',
@@ -167,7 +178,15 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                         try:
                             args = parse_json(raw)
                             state['tool_calls'] += 1
-                            if name in tools_by_name:
+                            if menu.enabled and name == SELECT:
+                                validate(args, SELECTOR['function']['parameters'])
+                                if selected:
+                                    raise ValueError('每轮只能选择一次工具。')
+                                reply = menu.select(args)
+                                selected = True
+                            elif name in tools_by_name:
+                                if name not in active_names:
+                                    raise ValueError('请用 select_task_tools 加载工具，下一轮按参数定义调用。')
                                 if policy and isinstance(args, dict):
                                     args = policy.prepare(name, args, turn=turn)
                                 validate(args, tools_by_name[name]['inputSchema'])
@@ -189,7 +208,7 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                                 if policy:
                                     links = policy.link_evidence(identifier, store.items[identifier])
                                 result = store.items[identifier]['result']
-                                state['data_queries'] += int(name not in descriptions and name not in {'find_operation_data','list_source_tables','query_source_metadata','discover_measurement_services','discover_gateway','discover_data_capabilities','discover_business_services','discover_object_catalog','discover_data_inventory','search_data_catalog','describe_data_table','list_object_metrics','discover_metric_sources'})
+                                state['data_queries'] += int(name not in store.discovery_tools and name not in {'find_operation_data','list_source_tables','query_source_metadata','discover_measurement_services','discover_gateway','discover_data_capabilities','discover_business_services','discover_object_catalog','discover_data_inventory','search_data_catalog','describe_data_table','list_object_metrics','discover_metric_sources'})
                                 if name == 'find_operation_data':
                                     save(output/'data-discovery.json',result)
                                 reply = model_view(identifier, result, query_truncated=store.items[identifier].get('query_truncated', False))
