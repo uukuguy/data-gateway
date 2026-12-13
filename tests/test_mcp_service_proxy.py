@@ -10,6 +10,9 @@ class Registry:
     revision = 1
     enabled = True
 
+    def revision_guard(self, service_id, revision):
+        return lambda: self.enabled and self.revision == revision
+
     def resolve(self, service_id):
         return {'url': 'http://upstream/mcp', 'headers': {'X-Secret': 'server'},
                 'revision': self.revision, 'enabled': self.enabled}

@@ -7,6 +7,8 @@ from collections import OrderedDict
 
 import httpx
 
+from .provider_access import grant_still_valid
+
 
 class MCPServiceProxy:
     def __init__(self, app, registry, authorize, *, client=None, session_ttl=3600, max_sessions=4096):
@@ -30,7 +32,7 @@ class MCPServiceProxy:
             return await error(400, 'Query strings are not supported')
         if scope['method'] not in ('POST', 'GET', 'DELETE'):
             return await error(405, 'Method not allowed')
-        if not self.authorize(scope, service_id):
+        if not grant_still_valid() or not self.authorize(scope, service_id):
             return await error(403, 'Forbidden')
         try:
             service = self.registry.resolve(service_id)
@@ -44,7 +46,8 @@ class MCPServiceProxy:
         headers = [(k.lower(), v) for k, v in scope.get('headers', [])]
         credential = b'\0'.join(v for k, v in headers if k == b'authorization')
         fingerprint = hashlib.sha256(credential).digest()
-        revision = service.get('contract_revision', service.get('revision'))
+        revision = service['revision']
+        current_service = self.registry.revision_guard(service_id, revision)
         now = time.monotonic()
         for key, value in list(self.sessions.items()):
             if now - value[4] > self.session_ttl:
@@ -60,6 +63,17 @@ class MCPServiceProxy:
             upstream_session = entry[3]
             self.sessions[session] = (*entry[:4], now)
             self.sessions.move_to_end(session)
+        def rejection():
+            if not grant_still_valid() or not self.authorize(scope, service_id):
+                denied = (403, 'Forbidden')
+            elif not current_service():
+                denied = (404, 'Service not found')
+            else:
+                return None
+            if session:
+                self.sessions.pop(session, None)
+            return denied
+
         body = bytearray()
         while True:
             event = await receive()
@@ -70,6 +84,8 @@ class MCPServiceProxy:
                 return await error(413, 'Request body too large')
             if not event.get('more_body', False):
                 break
+        if denied := rejection():
+            return await error(*denied)
         allowed = {b'accept', b'content-type', b'mcp-protocol-version', b'last-event-id'}
         outgoing = [(k.decode('latin1'), v.decode('latin1')) for k, v in headers if k in allowed]
         outgoing.extend(service.get('headers', {}).items())
@@ -86,16 +102,26 @@ class MCPServiceProxy:
 
         try:
             request = client.build_request(scope['method'], service['url'], headers=outgoing, content=bytes(body), timeout=httpx.Timeout(30, read=None))
+            async def dispatch():
+                nonlocal response
+                if denied := rejection():
+                    return denied
+                response = await client.send(request, stream=True, follow_redirects=False)
+                return None
+
             disconnect_task = asyncio.create_task(disconnect())
-            send_task = asyncio.create_task(client.send(request, stream=True, follow_redirects=False))
+            send_task = asyncio.create_task(dispatch())
             done, _ = await asyncio.wait((send_task, disconnect_task), return_when=asyncio.FIRST_COMPLETED)
             if disconnect_task in done:
-                if send_task in done and not send_task.cancelled() and send_task.exception() is None:
-                    response = send_task.result()
                 return
-            response = await send_task
+            if denied := await send_task:
+                return await error(*denied)
+            if denied := rejection():
+                return await error(*denied)
             response_headers = []
             forbidden = {b'connection', b'keep-alive', b'proxy-authenticate', b'proxy-authorization', b'te', b'trailer', b'transfer-encoding', b'upgrade', b'location', b'set-cookie', b'mcp-session-id'}
+            # A scoped stream can end early. Let ASGI frame the bytes actually sent.
+            forbidden.add(b'content-length')
             for value in response.headers.get_list('connection'):
                 forbidden.update(part.strip().lower().encode('latin1') for part in value.split(','))
             for k, v in response.headers.raw:
@@ -114,10 +140,15 @@ class MCPServiceProxy:
                 self.sessions.pop(session, None)
             await send({'type': 'http.response.start', 'status': response.status_code, 'headers': response_headers})
             async def stream():
+                # Response headers are already committed. Stop delivery without
+                # adding an error payload to the upstream protocol stream.
                 if response.is_stream_consumed:
-                    await send({'type': 'http.response.body', 'body': response.content, 'more_body': True})
+                    if not rejection():
+                        await send({'type': 'http.response.body', 'body': response.content, 'more_body': True})
                 else:
                     async for chunk in response.aiter_raw():
+                        if rejection():
+                            break
                         await send({'type': 'http.response.body', 'body': chunk, 'more_body': True})
                 await send({'type': 'http.response.body', 'body': b'', 'more_body': False})
 

@@ -99,6 +99,25 @@ class Registry:
                 raise KeyError(service_id)
             return {k: copy.deepcopy(item[k]) for k in ('url', 'headers', 'revision')}
 
+    def revision_guard(self, service_id, revision):
+        """Check each streamed chunk without decoding the registry on every read."""
+        checked = None
+
+        def current():
+            nonlocal checked
+            try:
+                stat = self.path.stat()
+                version = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+                if checked != version:
+                    if self.resolve(service_id)['revision'] != revision:
+                        return False
+                    checked = version
+                return True
+            except (KeyError, OSError, ValueError):
+                return False
+
+        return current
+
     async def manage(self, payload):
         action = payload.get('action')
         if action == 'list':
