@@ -397,6 +397,14 @@ class DamengSchemaTests(unittest.TestCase):
             coverage = result["join_review"]["base_key_coverage"]
             self.assertEqual(coverage["missing_base_rows"], 1)
             self.assertFalse(coverage["transaction_snapshot_verified"])
+            probe["joins"][0]["additional_pairs"] = [dict(left="t.B", right="p.B")]
+            denied = service.execute_data_query(probe, plan["query_ref"])
+            self.assertFalse(denied["error"]["scope"]["executed"])
+            self.assertEqual(len(statements), 1)
+            sql, bound, updated, _ = service.exploration._compile(probe)
+            self.assertIn(' ON "t"."A"="p"."A" AND "t"."B"="p"."B" WHERE ', sql)
+            self.assertEqual(bound, [1,5,1])
+            self.assertEqual(updated["join_review"]["edges"][0]["key_coverage"]["right"]["match"], "full")
 
     def test_changed_precision_and_missing_metadata_stop_before_data_sql(self):
         service = QueryService(

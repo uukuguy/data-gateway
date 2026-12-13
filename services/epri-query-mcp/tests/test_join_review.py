@@ -75,6 +75,48 @@ class JoinReviewTests(unittest.TestCase):
         self.assertFalse(result["join_review"]["cardinality_verified"])
         return review, result["join_review"]["observed_key_counts"]
 
+    def test_complete_pairs_remove_multiplication_and_bind_preflight(self):
+        edge = dict(table="main.labels", alias="r", left="t.seq", right="r.seq", kind="left")
+        request = dict(table="main.labels", joins=[edge], columns=["t.seq","t.lang","r.lang"])
+        partial = self.prepare(request)
+        coverage = partial["join_review"]["edges"][0]["key_coverage"]
+        self.assertEqual(coverage["right"], dict(match="partial", missing_fields=["r.lang"]))
+        self.assertEqual(len(self.service.execute_data_query(request,partial["query_ref"])["data"]["rows"]),5)
+        edge["additional_pairs"] = [dict(left="t.lang",right="r.lang")]
+        stale = self.service.execute_data_query(request, partial["query_ref"])
+        self.assertFalse(stale["error"]["scope"]["executed"])
+        full = self.prepare(request)
+        review = full["join_review"]
+        self.assertFalse(review["cardinality_verified"])
+        for side in ("left", "right"):
+            self.assertEqual(review["edges"][0]["key_coverage"][side],dict(match="full",missing_fields=[]))
+        rows = self.service.execute_data_query(request, full["query_ref"])["data"]["rows"]
+        self.assertEqual(len(rows),3)
+        self.assertTrue(all(row["t.lang"] == row["r.lang"] for row in rows))
+
+    def test_additional_pairs_preserve_unmatched_left_rows(self):
+        request = dict(table="main.labels", columns=["t.seq","r.seq"], joins=[
+            dict(table="main.labels", alias="r", left="t.seq", right="r.lang", kind="left",
+                 additional_pairs=[dict(left="t.lang", right="r.seq")])
+        ])
+        plan = self.prepare(request)
+        rows = self.service.execute_data_query(request,plan["query_ref"])["data"]["rows"]
+        self.assertEqual(len(rows),3)
+        self.assertTrue(all(row["r.seq"] is None for row in rows))
+        self.assertFalse(plan["join_review"]["cardinality_verified"])
+
+    def test_extra_pair_cannot_change_endpoints_repeat_fields_or_inject_expressions(self):
+        for left, right, side in [
+            ("t.k","c.seq","left"), ("t.amount","c.p","right"),
+            ("c.seq","c.tag","left"), ("t.amount","t.k","right"),
+            ("t.missing","c.tag","left"), ("t.amount","c.seq OR 1=1","right"),
+        ]:
+            with self.subTest(left=left, right=right):
+                self.request["joins"][0]["additional_pairs"] = [dict(left=left,right=right)]
+                error = self.service.prepare_data_query(self.request)["error"]["scope"]
+                self.assertFalse(error["executed"])
+                self.assertEqual(error["path"],"/request/joins/0/additional_pairs/0/"+side)
+
     def test_coverage_uses_only_base_predicates_for_baseline(self):
         self.request["filters"] = [
             dict(field="c.tag", op="eq", value="include"),

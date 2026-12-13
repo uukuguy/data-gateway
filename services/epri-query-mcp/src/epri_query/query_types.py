@@ -9,12 +9,15 @@ class Filter(StrictModel):
     field: str = Field(description='Discovered alias.field; base alias is t')
     op: Literal['eq','ne','gt','gte','lt','lte','range','in']
     value: Scalar | list[Scalar]
-class Join(StrictModel):
-    table: str
-    alias: str = Field(pattern='^[a-z][a-z0-9_]{0,15}$')
+class JoinPair(StrictModel):
     left: str
     right: str
+class Join(JoinPair):
+    table: str
+    alias: str = Field(pattern='^[a-z][a-z0-9_]{0,15}$')
     kind: Literal['inner','left']
+    additional_pairs: list[JoinPair] = Field(default_factory=list, max_length=39,
+        description='Extra equality pairs combined with AND in this same ON clause. Use distinct fields from the original left and right aliases. Verify mappings from metadata, never infer them from names.')
 class Aggregate(StrictModel):
     op: Literal['count','count_distinct','min','max','sum','avg']
     field: str = Field(description='alias.field; * is allowed only for count')

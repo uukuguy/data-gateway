@@ -116,6 +116,20 @@ Makefile 默认只显示帮助，不启动服务、不连接内网。`run` 必�
 
 带 `joins` 的预检返回 `data.join_review`。其中 `edges` 逐项列出字段类型、主键匹配范围及右表过滤条件在原请求中的下标。主键匹配 `full` 只表示字段覆盖声明的完整主键，`partial` 表示只覆盖复合主键的一部分。没有主键证据时为 `unknown`，有主键但该字段不属于主键时为 `none`。内关联和关联后的过滤可能减少行数。`duplicate_sensitive_outputs` 提示重复行可能影响哪些计数、合计和平均值。
 
+#### 多字段等值关联
+
+若当前工具契约中的 `joins` 支持 `additional_pairs`，可在同一个关联中提交多对字段。原有 `left` 和 `right` 是第一对，最多再加 39 对。各对在同一条 `ON` 内用 `AND` 连接。所有左字段属于第一对的左别名，所有右字段属于新表别名，每一侧字段不可重复。下例字段名仅说明请求格式。
+
+```json
+{"table":"schema.target","alias":"r","kind":"left",
+ "left":"t.A","right":"r.X",
+ "additional_pairs":[{"left":"t.B","right":"r.Y"}]}
+```
+
+预检的 `edges[].key_coverage.left` 和 `right` 分别报告全部字段合起来覆盖的主键范围。`missing_fields` 给出缺少的主键字段，主键未知时为 null。单个字段的 `primary_key_match` 仍按该字段单独判断。任一对的声明类型不同，整条关联的 `declared_types_differ` 为 true。
+
+只有现场关系定义或其他可核实依据才能确定字段配对。即使两边均为 `full`，仍可能配错字段。服务不会自动补键或把空值当成相等。增加或调整配对后必须重新预检，原引用失效。
+
 #### 一条语句同时核查主表及关联结果
 
 若无法取得可比较的数据版本，优先使用 `join_review.coverage_projection`。仅在主表有可见的完整主键（1 至 40 列）时提供。先审核 `base_count_check.omit_filter_indexes` 和扫描成本，主表计数分支只保留主表条件，可能扩大扫描范围。关联分支保留原查询全部关联及筛选条件。两边都可能扫描全部匹配行。

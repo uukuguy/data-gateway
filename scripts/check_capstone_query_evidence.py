@@ -253,6 +253,22 @@ async def verify(client, path):
             "t": dict(null_key_rows=1, repeated_nonnull_rows=2)
         }
 
+        # The second equality belongs in ON, preserving the left row with a null component.
+        edge = review["edges"][0]
+        assert edge["key_coverage"]["right"]["missing_fields"] == ["peer.B"]
+        full = dict(request, joins=[dict(request["joins"][0], additional_pairs=[
+            dict(left="t.B", right="peer.B")
+        ])])
+        full_plan = await call(PREPARE, full, review=True)
+        assert full_plan["query_ref"] != plan["query_ref"]
+        full_review = full_plan["join_review"]
+        assert full_review["edges"][0]["key_coverage"]["right"]["match"] == "full"
+        assert not full_review["cardinality_verified"]
+        _, full_result, full_proof = await check_join(full, full_plan)
+        assert full_result["rows"] == [dict(joined_rows=4, t_nonnull=3, t_distinct=3)]
+        assert full_proof["repeated_joined_key_rows"] == 0
+        assert full_proof["missing_base_rows"] is None
+
     return dict(
         composite_key_check_verified=True,
         join_key_check_verified=True,

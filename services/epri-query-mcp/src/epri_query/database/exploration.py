@@ -128,17 +128,34 @@ class Exploration:
         paired = request.get('join_coverage_check') is not None
         base_conditions, base_parameters = [], []
         for join_index, join in enumerate(joins):
-            if set(join) != {'table', 'alias', 'left', 'right', 'kind'} or join['kind'] not in {'inner', 'left'}:
+            if set(join) - {'additional_pairs'} != {'table', 'alias', 'left', 'right', 'kind'} or join['kind'] not in {'inner', 'left'}:
                 raise ValueError('Join requires table, alias, left, right, kind=inner|left')
-            left, left_type = field(join['left'], f'/request/joins/{join_index}/left')
-            left = self.backend.driver.ordering(left, left_type)
-            target = add(join['table'], join['alias'], f'/request/joins/{join_index}/table')
-            right, _ = field(join['right'], f'/request/joins/{join_index}/right')
-            if join['right'].split('.')[0] != join['alias']:
-                raise ArgumentRejection('Right key must belong to the new join table',
-                    path=f'/request/joins/{join_index}/right', correctable=False,
-                    legal_value_source=f'/request/joins/{join_index}/alias', next_action='review_aliases')
-            source += ' ' + join['kind'].upper() + ' JOIN ' + target + ' ON ' + left + '=' + right
+            extra = join.get('additional_pairs', [])
+            if not isinstance(extra, list) or len(extra) > 39:
+                raise ValueError('At most 40 equality pairs per join')
+            path = f'/request/joins/{join_index}'
+            left, left_type = field(join['left'], path + '/left')
+            target = add(join['table'], join['alias'], path + '/table')
+            left_alias = join['left'].partition('.')[0]
+            seen = {'left': set(), 'right': set()}
+            predicates = []
+            for index, pair in enumerate([join, *extra]):
+                if index and (not isinstance(pair, dict) or set(pair) != {'left', 'right'}):
+                    raise ValueError('Each additional join pair requires left and right')
+                pair_path = path if not index else f'{path}/additional_pairs/{index - 1}'
+                for side, required in (('left', left_alias), ('right', join['alias'])):
+                    ref = pair[side]
+                    if not isinstance(ref, str) or ref.partition('.')[0] != required or ref in seen[side]:
+                        raise ArgumentRejection(
+                            'Use distinct fields from the same two aliases in each equality pair.',
+                            path=pair_path + '/' + side, correctable=False,
+                            legal_value_source=required, next_action='review_aliases')
+                    seen[side].add(ref)
+                if index:
+                    left, left_type = field(pair['left'], pair_path + '/left')
+                right, _ = field(pair['right'], pair_path + '/right')
+                predicates.append(self.backend.driver.ordering(left, left_type) + '=' + right)
+            source += ' ' + join['kind'].upper() + ' JOIN ' + target + ' ON ' + ' AND '.join(predicates)
         parameters, conditions = [], []
         precision_time_filter = False
         windows = {}

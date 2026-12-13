@@ -85,15 +85,33 @@ def join_review(request, tables, types, fingerprint):
             "primary_key_match": match,
         }
 
+    def key_coverage(pairs, side):
+        alias = pairs[0][side]["field"].split(".", 1)[0]
+        key = keys[alias]
+        if not key or not all(name in types[alias] for name in key):
+            return {"match": "unknown", "missing_fields": None}
+        used = {pair[side]["field"] for pair in pairs}
+        missing = [f"{alias}.{name}" for name in key if f"{alias}.{name}" not in used]
+        match = "full" if not missing else "none" if len(missing) == len(key) else "partial"
+        return {"match": match, "missing_fields": missing}
+
     edges = []
     for join in request["joins"]:
-        left, right = endpoint(join["left"]), endpoint(join["right"])
+        pairs = []
+        for pair in [join, *join.get("additional_pairs", [])]:
+            left, right = endpoint(pair["left"]), endpoint(pair["right"])
+            pairs.append({
+                "left": left, "right": right,
+                "declared_types_differ": left["data_type"] != right["data_type"],
+            })
         edges.append(
             {
                 "kind": join["kind"],
-                "left": left,
-                "right": right,
-                "declared_types_differ": left["data_type"] != right["data_type"],
+                "left": pairs[0]["left"],
+                "right": pairs[0]["right"],
+                "additional_pairs": pairs[1:],
+                "declared_types_differ": any(p["declared_types_differ"] for p in pairs),
+                "key_coverage": {side: key_coverage(pairs, side) for side in ("left", "right")},
                 "right_filter_indexes": [
                     i
                     for i, item in enumerate(request.get("filters", []))
@@ -163,6 +181,7 @@ def join_review(request, tables, types, fingerprint):
         ),
         "guidance": [
             "For one statement use coverage_projection with the original joins and filters. Review base_count_check.omit_filter_indexes first. Only the base branch drops those predicates. Both branches may scan all matching rows. No snapshot guarantee.",
+            "key_coverage evaluates all equality pairs together. Missing key fields are not suggested mappings. Verify any additional_pairs against relationship metadata.",
             "A primary key declaration alone does not establish join multiplicity. Inner joins and right-side filters can remove rows.",
             "For an optional separate check replace only these projection fields, retain joins and filters, then preflight again. DISTINCT and GROUP BY may scan the full input.",
             "Check one composite key at a time. Any missing component counts as a null key. Counts cover the filtered join before business grouping. Repetition does not identify the responsible edge or justify deduplication.",
