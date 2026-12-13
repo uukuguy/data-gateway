@@ -92,6 +92,15 @@ make image                  # 默认 linux/amd64，依赖下载需要网络
 
 Makefile 默认只显示帮助，不启动服务、不连接内网。`run` 必须显式指定 CONFIG；`test` 使用临时 SQLite 和合成夹具，不读取部署凭据。可用 `make -C 项目目录 ...` 从其他目录调用。
 
+### 聚合结果的空值核查
+
+`sum`、`avg`、`min`、`max` 的预检和执行结果包含 `data.aggregate_review`。通过 `count(*)` 取得筛选及关联后的输入行数，通过 `count(字段)` 取得非空行数。多个聚合使用同一字段时共用计数。去重计数不能替代非空计数。
+
+- `count_status=append_counts` 时，可把 `append_counts` 中的项追加至原 `request.aggregates`，保留筛选、关联、分组及来源约束，重新预检并使用新的 `query_ref`。服务不会自动改写请求或补查。
+- `output_limit` 表示一次补齐会超过 40 个输出，先减少投影。`ready` 表示已包含所需计数。
+- 执行后，`fields[].result_rows_by_input_state` 按字段统计各状态的**结果行数**。无分组时通常只有一行，分组时每行代表一个组。输入无记录为 `empty_input`，全部为空为 `all_null`，部分为空为 `some_null`，没有空值为 `no_null`。缺少计数为 `unknown`，计数与输出矛盾为 `inconsistent`。若没有返回任何组，统计为空。
+- `scope=returned_groups_only` 仅覆盖已返回的组。`invalid_scalar_result` 表示未取得完整的单行聚合结果。即使 `complete_result` 也不能证明时间覆盖完整、关联无重复或业务口径正确。数值 0 是非空值，不能用来替代缺失记录或空值。
+
 ### 关联查询的重复键核查
 
 带 `joins` 的预检返回 `data.join_review`。其中 `edges` 逐项列出字段类型、主键匹配范围及右表过滤条件在原请求中的下标。主键匹配 `full` 只表示字段覆盖声明的完整主键，`partial` 表示只覆盖复合主键的一部分。没有主键证据时为 `unknown`，有主键但该字段不属于主键时为 `none`。内关联和关联后的过滤可能减少行数。`duplicate_sensitive_outputs` 提示重复行可能影响哪些计数、合计和平均值。

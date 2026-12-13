@@ -4,6 +4,7 @@ import json
 import re
 import time
 from .declared_types import numeric_type, temporal_kind, valid_temporal_bound
+from .aggregate_review import aggregate_review, observe_aggregates
 from .join_review import composite_counts, composite_keys, join_review, observe_keys
 from .drivers import quote
 from ..errors import SourceError
@@ -240,6 +241,8 @@ class Exploration:
         plan={'query_ref':ref, 'request_sha256':_fingerprint(request), 'tables':tables, 'outputs':names, 'limit':limit,
             'warnings':warnings, 'cost_estimate_kind':'catalog_counts_only', 'filtered_rows_estimate':None,
             'business_semantics_verified':False, 'query_executed':False}
+        if review := aggregate_review(aggregates, groups):
+            plan['aggregate_review'] = review
         if joins:
             plan['join_review'] = join_review(request, tables, types)
         if self.backend.driver.name == 'sqlite':
@@ -424,6 +427,8 @@ class Exploration:
         rows = rows[:plan['limit']]
         if len(json.dumps(rows, ensure_ascii=False, default=str).encode()) > 2_000_000:
             raise SourceError('source_response_limit', 'Result exceeds 2 MB; select fewer fields or rows')
+        if 'aggregate_review' in plan:
+            observe_aggregates(plan['aggregate_review'], rows, truncated)
         if 'join_review' in plan:
             observe_keys(plan['join_review'], rows, truncated)
         return {**plan, 'query_executed':True, 'rows':rows, 'truncated':truncated,

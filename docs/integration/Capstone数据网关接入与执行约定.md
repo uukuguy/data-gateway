@@ -47,6 +47,10 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 达梦查询若返回 `error.scope.rows_discarded=true` 和 `executed=true`，业务查询已经执行。核对 `source_changed` 或 `schema_recheck_failed` 的原因，停止使用旧计划，不自动重发。成功时 `data.schema_rechecked=true` 表示执行前后结构核对一致，仍不能据此认定跨查询快照一致。
 
+#### 聚合中的空值与零值
+
+预检包含 `aggregate_review` 时，检查 `count_status`。若要判断输入是否为空，将建议的 `append_counts` 追加到原聚合列表，再预检并使用新引用。执行后按[字段空值核查](../../services/epri-query-mcp/README.md#聚合结果的空值核查)区分没有记录、记录全为空、部分为空及非空数值。若缺少计数或核查结果矛盾，保留不确定性。分组统计只解释本次返回的组，无法说明缺失时段、单位或关联重复情况。
+
 #### 关联统计的执行前核查
 
 带关联的查询先检查 `join_review.duplicate_sensitive_outputs` 及关联字段对应的主键范围。若需要按原对象统计，且重复情况不明，可按[查询服务说明](../../services/epri-query-mcp/README.md#关联查询的重复键核查)单独预检并执行核查。保留原来的身份和来源约束。缺少有效键、核查不完整或出现未解释的重复时，暂缓给出按对象汇总的结论。保留原始关联结果与核查范围，不能用金额去重代替对象去重。

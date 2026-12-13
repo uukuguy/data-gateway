@@ -85,9 +85,13 @@ async def verify(client, path):
         assert {row["t.ID"]: row["t.VALUE"] for row in rows} == expected
         values = [r["t.VALUE"] for r in rows if r["t.VALUE"] is not None]
         assert len(rows) == len(expected) and len(values) == 2
-        assert await call(EXECUTE, summary, total_ref) == [
+        result = await call(EXECUTE, summary, total_ref, review=True)
+        assert result["rows"] == [
             dict(records=len(rows), observed=len(values), total=sum(values))
         ]
+        counts = result["aggregate_review"]
+        assert counts["count_status"] == "ready" and not counts["coverage_verified"]
+        assert counts["fields"][0]["result_rows_by_input_state"] == {"some_null": 1}
         return raw_ref, total_ref
 
     with closing(sqlite3.connect(path, isolation_level=None)) as writer:
@@ -160,6 +164,10 @@ async def verify(client, path):
             aggregates=[{"op": "sum", "field": "t.VALUE", "as": "total"}],
         )
         plan = await call(PREPARE, joined, review=True)
+        coverage = plan["aggregate_review"]
+        assert coverage["count_status"] == "append_counts"
+        assert [c["field"] for c in coverage["append_counts"]] == ["*", "t.VALUE"]
+        assert plan["outputs"] == ["total"]
         risk = plan["join_review"]
         assert (
             risk["duplicate_sensitive_outputs"] == ["total"]

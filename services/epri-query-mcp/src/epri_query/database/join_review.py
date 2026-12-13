@@ -1,5 +1,7 @@
 """Describe join risks without touching records or changing the requested query."""
 
+from .aggregate_review import count_value
+
 
 def composite_keys(tables, types):
     """Only whole, ordered, visible keys can be proposed or accepted."""
@@ -124,15 +126,7 @@ def observe_keys(review, rows, truncated):
         return
 
     def count(key):
-        value = rows[0].get(key)
-        if (
-            isinstance(value, str)
-            and value.isascii()
-            and value.isdigit()
-            and len(value) <= 38
-        ):
-            value = int(value)
-        return value if type(value) is int and value >= 0 else None
+        return count_value(rows[0].get(key))
 
     total = count("joined_rows")
     observations = {}
