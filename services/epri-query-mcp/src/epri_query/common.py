@@ -58,6 +58,13 @@ def operation(function):
         # Queueing is bounded and does not leave an abandoned database thread.
         acquired = False
         try:
+            if self.settings.require_read_constraints and function.__name__ != 'describe_service':
+                missing = [key for key in ('expected_data_environment', 'expected_source_sha256',
+                                           'expected_service_sha256') if kwargs.get(key) is None]
+                if missing:
+                    raise SourceError('read_constraints_required',
+                                      'Check describe_service against the reviewed target and supply all read_constraints.',
+                                      executed=False, source_accessed=False, missing=missing)
             expected = kwargs.pop('expected_data_environment', None)
             actual = self.settings.data_environment
             if expected is not None and (actual == 'unknown' or expected != actual):
@@ -132,6 +139,7 @@ class BaseService:
             'source_instance':self.backend.source_id, 'service_instance':self.settings.instance_id,
             'data_environment':self.settings.data_environment,
             'source_revision_mode': 'sqlite-v1' if self.backend.driver.name == 'sqlite' else 'unavailable',
+            'require_read_constraints': self.settings.require_read_constraints,
             'read_constraints': constraints, 'require_query_ref': self.settings.require_query_ref,
             'environment_basis':'not_declared' if self.settings.data_environment == 'unknown' else 'service_configuration',
             'coverage_verified':False, 'freshness_verified':False,

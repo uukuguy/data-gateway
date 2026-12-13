@@ -16,6 +16,7 @@ class Settings(BaseModel):
     instance_id: str = 'development'
     provider_id: str = Field(default='epri-query', pattern=r'^[A-Za-z0-9_-]{1,64}$')
     data_environment: DataEnvironment = 'unknown'
+    require_read_constraints: bool = Field(default=False, strict=True)
     require_query_ref: bool = Field(default=False, strict=True)
     schemas: list[str] = Field(min_length=1)
     allowed_tables: list[str] = Field(min_length=1)
@@ -32,6 +33,10 @@ class Settings(BaseModel):
 
     @model_validator(mode='after')
     def paths(self):
+        if self.require_read_constraints and (
+                self.data_environment == 'unknown' or not self.source_id.strip()
+                or not self.instance_id.strip() or 'instance_id' not in self.model_fields_set):
+            raise ValueError('Required read constraints need a declared environment, source and explicit instance_id')
         if self.driver == 'sqlite' and not (self.data_path or self.metadata_path):
             raise ValueError('SQLite requires data_path or metadata_path')
         if self.driver == 'dameng' and not self.credentials_file:

@@ -26,6 +26,7 @@ _STAGES = {
 _ERRORS = {
     "source_instance_mismatch": "source_unavailable", "service_instance_mismatch": "source_unavailable",
     "data_environment_mismatch": "source_unavailable", "data_environment_unknown": "source_unavailable",
+    "read_constraints_required": "input_validation",
     "query_ref_required": "input_validation",
     "query_ref_mismatch": "input_validation",
     "query_rows_discarded_source_changed": "source_unavailable",

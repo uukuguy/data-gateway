@@ -79,6 +79,14 @@ def identity(reply):
     basis = "not_declared" if label == "unknown" else "service_configuration"
     if data.get("environment_basis") != basis:
         raise ValueError("Unknown environment basis")
+    if "require_read_constraints" in data and (
+        type(data["require_read_constraints"]) is not bool
+        or (
+            data["require_read_constraints"]
+            and (label == "unknown" or "read_constraints" not in data)
+        )
+    ):
+        raise ValueError("Invalid read constraint policy")
     if "require_query_ref" in data and type(data["require_query_ref"]) is not bool:
         raise ValueError("Invalid query preflight policy")
     if "source_revision_mode" in data:
@@ -127,6 +135,11 @@ def baseline_sources(baseline, expected):
     for row in baseline["descriptions"]:
         if not isinstance(row, dict) or row.get("data_environment") != expected:
             raise ValueError("Invalid baseline environment")
+        if (
+            "require_read_constraints" in row
+            and type(row["require_read_constraints"]) is not bool
+        ):
+            raise ValueError("Invalid baseline read constraint policy")
         if "require_query_ref" in row and type(row["require_query_ref"]) is not bool:
             raise ValueError("Invalid baseline preflight policy")
         if (
@@ -165,6 +178,11 @@ def policy_mismatch(baseline, provider, reply):
         or fingerprint(packet["provenance"]["driver"]) != row["driver_sha256"]
     ):
         return "driver_changed"
+    if (
+        "require_read_constraints" in row
+        and data.get("require_read_constraints") is not row["require_read_constraints"]
+    ):
+        return "read_constraint_policy_changed"
     if (
         "require_query_ref" in row
         and data.get("require_query_ref") is not row["require_query_ref"]
@@ -277,7 +295,11 @@ async def check_sources(client, expected, baseline=None):
                 ),
                 **{
                     key: data[key]
-                    for key in ("require_query_ref", "source_revision_mode")
+                    for key in (
+                        "require_query_ref",
+                        "require_read_constraints",
+                        "source_revision_mode",
+                    )
                     if key in data
                 },
             )

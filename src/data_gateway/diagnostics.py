@@ -68,7 +68,7 @@ def identifier(value):
 _NATIVE_REASONS = frozenset({
     'source_instance_mismatch', 'service_instance_mismatch',
     'data_environment_mismatch', 'data_environment_unknown',
-    'query_ref_required', 'invalid_request', 'service_busy', 'source_error', 'source_response_limit',
+    'read_constraints_required', 'query_ref_required', 'invalid_request', 'service_busy', 'source_error', 'source_response_limit',
     'source_revision_mismatch', 'source_revision_unavailable', 'schema_unavailable', 'schema_recheck_failed',
     'source_changed', 'source_not_connected', 'query_timeout', 'source_timeout',
     'database_read_error', 'request_cancelled', 'snapshot_incomplete', 'snapshot_mismatch',

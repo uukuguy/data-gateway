@@ -342,3 +342,36 @@ def test_invalid_driver_digest_rejected_before_discovery_calls():
     with pytest.raises(ValueError, match="fingerprint"):
         asyncio.run(check_sources(client, "historical_copy", baseline))
     assert not client.calls
+
+
+@pytest.mark.parametrize("new", [False, None])
+def test_mandatory_read_policy_cannot_disappear_or_change(new):
+    from scripts.check_capstone_catalog import fingerprint
+
+    client = Client()
+    data = client.responses["renamed-1"]["data"]
+    data["require_read_constraints"] = True
+    data["read_constraints"] = dict(
+        expected_data_environment=data["data_environment"],
+        expected_source_sha256=fingerprint(data["source_instance"]),
+        expected_service_sha256=fingerprint(data["service_instance"]),
+    )
+    baseline = accepted(client)
+    assert baseline["descriptions"][0]["require_read_constraints"] is True
+    client.calls.clear()
+    if new is None:
+        del data["require_read_constraints"]
+    else:
+        data["require_read_constraints"] = new
+    result = asyncio.run(check_sources(client, "historical_copy", baseline))
+    assert result["stop_reason"] == "read_constraint_policy_changed"
+    assert client.calls == ["renamed-1"]
+    assert "descriptions" not in result
+
+
+@pytest.mark.parametrize("invalid", [True, "true", 1, None])
+def test_reject_required_policy_without_valid_guards(invalid):
+    client = Client()
+    client.responses["renamed-1"]["data"]["require_read_constraints"] = invalid
+    with pytest.raises(ValueError, match="read constraint policy"):
+        accepted(client)

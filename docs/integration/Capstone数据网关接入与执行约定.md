@@ -22,13 +22,17 @@ Capstone负责用户目标、研究范围、候选解释、基线、分支、复
 
 两个独立服务的 `describe_service` 返回 `data_environment`、声明依据 `environment_basis` 和本次核验范围。未配置时为 `unknown`，旧服务缺少该字段时也按未知处理。`coverage_verified=false` 和 `freshness_verified=false` 表示自述没有核实覆盖或时效。后续每次读取均核对 `provenance` 中的来源、服务实例和数据环境。如果声明变化或冲突，停止合并并重新发现。生产来源要求不能由历史副本或未知标签满足。
 
-有明确环境要求时，在每次业务调用的顶层传 `expected_data_environment`，包括预检、执行及续页。先检查当前工具的输入契约，缺少该字段时不要假设服务支持执行前校验。两个独立 MCP 在访问数据源前按本服务配置精确匹配。未声明返回 `data_environment_unknown`，不匹配返回 `data_environment_mismatch`，两者均不返回业务数据。此时重新发现可用来源，不得去掉约束重试。省略或传 `null` 保留原有调用方式。`describe_service` 无需参数。该校验只核对配置声明，不证明数据时效和实际覆盖。
+有明确环境要求时，在每次业务调用的顶层传 `expected_data_environment`，包括预检、执行及续页。先检查当前工具的输入契约，缺少该字段时不要假设服务支持执行前校验。两个独立 MCP 在访问数据源前按本服务配置精确匹配。未声明返回 `data_environment_unknown`，不匹配返回 `data_environment_mismatch`，两者均不返回业务数据。此时重新发现可用来源，不得去掉约束重试。默认配置允许省略约束或传 `null`。`describe_service` 无需参数。该校验只核对配置声明，不证明数据时效和实际覆盖。
+
+需要防止直调漏传约束时，可在各服务的 JSON 配置中独立设置 `require_read_constraints` 为布尔值 `true`，默认为 `false`。启用前须明确配置 `instance_id`、`source_id` 和已知的 `data_environment`。先确认客户端对所有业务调用均传递约束，再按实例启用。该策略独立于查询预检引用及版本检查。
+
+服务说明中的 `data.require_read_constraints` 为真时，除无参 `describe_service` 外，所有工具均要求传入下述三项约束。任何一项缺失或为 `null` 都会在访问数据源前返回 `read_constraints_required`，`error.scope.missing` 只列缺失参数名。应按原任务核对目标，不能直接接受意外变化的新身份。这些声明不授予访问权限。
 
 智能体先读取当前服务的 `describe_service`。已声明环境时，`data.read_constraints` 给出下次业务请求可复用的三个顶层参数。先将其与任务要求、来源证据和已有接入基准核对，确认字段恰为下述三项，再逐项复制到本服务的请求中。不要把整个对象嵌入请求，也不要覆盖原有约束。环境未知时该值为 `null`。缺少约束或发现冲突时，依赖身份校验的自动流程应停止。切换服务时重新获取并核对。
 
 若需固定来源，在每次业务请求顶层同时传入 `expected_source_sha256`、`expected_service_sha256` 和环境要求。使用已核对的对应提供方回执中的 `source_sha256` 与 `service_sha256`。两者分别对 `source_instance` 和 `service_instance` 按 Python 的 `hashlib.sha256(json.dumps(value, ensure_ascii=True).encode("utf-8")).hexdigest()` 计算，字符串引号参与计算。跨服务时分别核对服务身份，即便来源相同也不要沿用另一个服务的指纹。
 
-服务在访问数据源前核对传入的各项约束。收到 `source_instance_mismatch` 或 `service_instance_mismatch` 时停止并核对原基准，勿去掉约束重试。未传的字段不参与核对。身份取自服务配置，若更换了实际数据库却复用相同标识，身份检查无法识别。仍须核对数据版本和覆盖范围。
+服务在访问数据源前核对传入的各项约束。收到 `source_instance_mismatch` 或 `service_instance_mismatch` 时停止并核对原基准，勿去掉约束重试。默认模式下未传的字段不参与核对。身份取自服务配置，若更换了实际数据库却复用相同标识，身份检查无法识别。仍须核对数据版本和覆盖范围。
 
 若携带调查绑定的调用丢失响应，按原调用编号查回回执。环境不匹配或未声明时，现场回执保留 `observed/error` 和对应错误码。脱敏证据将两者归入 `source_unavailable`，表示所需环境当前不可用。仅凭这个宽泛分类无法判定环境冲突、源端离线或实际执行情况。不要据此自动重发请求。
 
@@ -154,6 +158,8 @@ sha256sum -c data-gateway-check.pyz.sha256
 .venv/bin/python -m scripts.check_capstone_sources --connection "$CONNECTION" --expect live_production > "$RECEIPT"
 .venv/bin/python -m scripts.check_capstone_pair --connection "$CONNECTION" --expect live_production --baseline "$RECEIPT" --expect-driver dameng
 ```
+
+来源回执会保留服务声明的 `require_read_constraints`。复核时若策略改变或消失，则返回 `read_constraint_policy_changed` 并停止。未记录此字段的旧回执无法核对历史策略。服务端缺参拒绝在调查证据中归类为 `input_validation`。
 
 来源回执对已声明的驱动保存 `driver_sha256`。后续声明改变或消失时返回 `driver_changed`。旧回执缺少该指纹时无法追溯驱动变化，现场应重新生成。配对时指定的驱动必须由两端分别声明，缺失或不符时分别返回 `driver_unavailable` 或 `driver_mismatch`。未指定驱动时，两端声明不一致也会停止，两端均未声明时只做兼容性配对。
 

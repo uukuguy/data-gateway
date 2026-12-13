@@ -1,5 +1,6 @@
 {
   "driver": "dameng",
+  "require_read_constraints": false,
   "data_environment": "unknown",
   "source_id": "epri-intranet",
   "instance_id": "epri-catalog-development",

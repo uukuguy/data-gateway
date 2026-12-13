@@ -492,6 +492,7 @@ async def run(
     with_catalog=False,
     second_query_source=None,
     metadata_only=False,
+    require_read_constraints=False,
     extra_query_tables=(),
     extra_catalog_tables=(),
 ):
@@ -536,6 +537,7 @@ async def run(
             if with_catalog
             else ["main.stations"],
             instance_id="fixture-query",
+            require_read_constraints=require_read_constraints,
             data_environment="synthetic",
         )
         native, _ = create_app(query_config, secret)
@@ -586,6 +588,7 @@ async def run(
                         data_path=str(path),
                         source_id="synthetic",
                         instance_id="fixture-catalog",
+                        require_read_constraints=require_read_constraints,
                         data_environment="synthetic",
                         schemas=["main"],
                         catalog_schema="main",

@@ -76,3 +76,19 @@ def test_required_environment_unavailable_is_sanitized(tmp_path):
         assert wording in logs["records"][0]["message"]
         assert "private" not in json.dumps([evidence, logs])
         assert code not in json.dumps(evidence)
+
+
+def test_required_read_constraints_are_input_validation(tmp_path):
+    from data_gateway.investigation_logs import read_logs
+
+    path = tmp_path / "calls.jsonl"
+    path.write_text(json.dumps(dict(
+        at="2026-12-13T01:00:00Z", request_id="request", event="finished",
+        stage="tool.execute", status="error", error_code="read_constraints_required",
+        message="private", scope={"missing": ["private"]},
+    )))
+    evidence = project_evidence(path, {"request_id": "request", "observed_status": "error"})
+    logs = read_logs(path, "request", "binding")
+    assert evidence["first_confirmed_anomaly"]["error_category"] == "input_validation"
+    assert "补齐环境" in logs["records"][0]["message"]
+    assert "private" not in json.dumps([logs, evidence])

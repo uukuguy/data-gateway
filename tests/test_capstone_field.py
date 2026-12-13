@@ -97,7 +97,24 @@ def test_field_cli_over_isolated_http(tmp_path):
         assert not (await cli("doctor"))["gateway_contacted"]
         conn = ("--connection", client.connection_path, "--expect", "synthetic")
         baseline = tmp_path / "baseline.json"
-        baseline.write_text(json.dumps(await cli("sources", *conn)))
+        available = await cli("sources", *conn)
+        assert len(available["descriptions"]) == 2
+        assert all(
+            row["require_read_constraints"] is True for row in available["descriptions"]
+        )
+        baseline.write_text(json.dumps(available))
+        catalog = await client.prepare()
+        for name in (
+            "epri-query__search_data_catalog",
+            "epri-catalog__discover_business_objects",
+        ):
+            (key,) = [
+                k for k, value in catalog["tools"].items() if value["name"] == name
+            ]
+            denied = (await client.call(key, {}, catalog))["structuredContent"]
+            assert denied["error"]["reason"] == "read_constraints_required"
+            assert denied["error"]["scope"]["source_accessed"] is False
+            assert not denied["data"]
         common = (*conn, "--baseline", baseline, "--expect-driver", "sqlite")
         assert (await cli("pair", *common, "--require-source-revision"))["pair_found"]
         grid_ref = "main.SG_CON_PWRGRID_B"
@@ -346,6 +363,7 @@ def test_field_cli_over_isolated_http(tmp_path):
         run(
             shared_check=check,
             with_catalog=True,
+            require_read_constraints=True,
             extra_query_tables=(
                 "main.SG_CON_PWRGRID_B_ARCHIVE",
                 "main.test_window",

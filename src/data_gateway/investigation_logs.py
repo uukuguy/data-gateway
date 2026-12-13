@@ -29,6 +29,7 @@ _MESSAGES = {
     "mcp_execution_unknown": "已进入上游调用，执行结果未知，请查证原请求，避免重复执行",
     "mcp_session_lost_before_dispatch": "上游会话在工具派发前中断",
     "mcp_connect_failed": "重连后仍无法完成上游连接或发现，工具未派发",
+    "read_constraints_required": "请先核对服务说明，按原目标补齐环境、来源和服务实例约束",
     "query_ref_required": "提供方要求预检引用，请先预检同一请求，再携带引用执行",
     "query_ref_mismatch": "提供方报告预检引用不匹配，查询未执行，请核对请求与来源后重新预检",
     "query_rows_discarded_source_changed": "提供方报告查询已执行，来源或结构变化，结果已丢弃。请核对原请求，勿自动重发",
