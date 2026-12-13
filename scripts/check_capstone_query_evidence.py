@@ -62,6 +62,15 @@ async def verify(client, path):
         baseline = await call(EXECUTE, base, before["query_ref"], review=True)
         result = await call(EXECUTE, probe, checked["query_ref"], review=True)
         evidence = compare_join_counts(request, plan, before, checked, baseline, result)
+        paired = {**request, **plan["join_review"]["coverage_projection"]}
+        combined = await call(PREPARE, paired, review=True)
+        assert combined["join_review"]["single_statement_counts"]
+        counted = await call(EXECUTE, paired, combined["query_ref"], review=True)
+        comparison = counted["join_review"]
+        assert comparison["count_status"] == "compared"
+        for key in ("missing_base_rows", "missing_nonnull_keys", "base_null_key_rows"):
+            assert comparison["base_key_coverage"][key] == evidence[key]
+        assert comparison["observed_key_counts"]["t"] == result["join_review"]["observed_key_counts"]["t"]
         return baseline, result, evidence
 
     raw = dict(table="main.stations", columns=["t.ID", "t.VALUE"], limit=4)

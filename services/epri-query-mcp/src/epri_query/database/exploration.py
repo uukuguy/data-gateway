@@ -5,7 +5,7 @@ import re
 import time
 from .declared_types import decimal_text_columns, numeric_type, temporal_kind, valid_temporal_bound
 from .aggregate_review import aggregate_review, observe_aggregates
-from .join_review import composite_counts, composite_keys, join_review, observe_keys
+from .join_review import key_counts_sql, composite_keys, join_review, observe_keys
 from .drivers import quote, range_key
 from ..errors import SourceError
 from ..errors import ArgumentRejection
@@ -47,7 +47,7 @@ class Exploration:
 
     def _compile(self, request, expected_revision=None):
         revision = self.backend.read_identity(expected_revision)
-        allowed = {'table', 'join_key_check', 'base_key_check', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
+        allowed = {'table', 'join_coverage_check', 'join_key_check', 'base_key_check', 'columns', 'filters', 'joins', 'group_by', 'aggregates', 'limit'}
         if not isinstance(request, dict):
             raise ArgumentRejection('request must be an object. 本调用未执行。', path='/request', value=request)
         unknown = sorted(set(request) - allowed)
@@ -124,7 +124,9 @@ class Exploration:
         base = request.get('table')
         if self.backend.driver.name == 'dameng' and isinstance(base, str) and base:
             self.backend.refresh_query_tables([base] + [j.get('table') for j in joins if isinstance(j, dict)])
-        source = add(base, 't', '/request/table')
+        base_source = source = add(base, 't', '/request/table')
+        paired = request.get('join_coverage_check') is not None
+        base_conditions, base_parameters = [], []
         for join_index, join in enumerate(joins):
             if set(join) != {'table', 'alias', 'left', 'right', 'kind'} or join['kind'] not in {'inner', 'left'}:
                 raise ValueError('Join requires table, alias, left, right, kind=inner|left')
@@ -148,6 +150,7 @@ class Exploration:
             if set(f) != {'field', 'op', 'value'}:
                 raise ValueError('Filter requires field, op, value')
             col, dtype = field(f['field'], f'/request/filters/{filter_index}/field')
+            start_condition, start_param = len(conditions), len(parameters)
             op, value = f['op'], f['value']
             temporal = temporal_kind(dtype)
             if temporal and dtype.upper() not in {'DATE', 'TIMESTAMP', 'DATETIME', 'TIME'}:
@@ -199,12 +202,28 @@ class Exploration:
                     parameters.append(value)
             else:
                 raise ValueError('Unsupported filter operator')
+            if paired and f['field'].startswith('t.'):
+                base_conditions.extend(conditions[start_condition:])
+                base_parameters.extend(parameters[start_param:])
         groups = request.get('group_by', [])
         aggregates = request.get('aggregates', [])
         baseline = request.get('base_key_check') is not None
         check_name = 'base_key_check' if baseline else 'join_key_check'
         check = request.get(check_name)
-        if check is not None:
+        if paired:
+            check_name = 'join_coverage_check'
+            check = request[check_name]
+            alias = 't'
+            key = tables[0]['primary_key'] or []
+            if (not joins or baseline or request.get('join_key_check') is not None
+                    or request.get('columns', []) != [] or groups or aggregates
+                    or not 1 <= len(key) <= 40 or any(k not in types['t'] for k in key)
+                    or check != ['t.' + k for k in key]):
+                raise ArgumentRejection(
+                    'Keep joins and filters, use the complete base primary key and no other projection.',
+                    path='/request/join_coverage_check', correctable=False,
+                    legal_value_source='join_review.coverage_projection', next_action='prepare_again')
+        elif check is not None:
             alias = next((alias for alias, key in composite_keys(tables, types).items() if key == check), None)
             wrong_scope = (bool(joins) or request.get('join_key_check') is not None) if baseline else not joins
             if wrong_scope or alias is None or request.get('columns', []) != [] or groups or aggregates:
@@ -241,17 +260,19 @@ class Exploration:
             expression = 'COUNT(DISTINCT '+expr+')' if a['op']=='count_distinct' else a['op'].upper()+'('+expr+')'
             projections.append(expression+' AS '+quote(name)); names.append(name)
         if check is not None:
-            groups = check
-            fields = [field(ref, f'/request/{check_name}/{i}')[0] for i, ref in enumerate(check)]
-            names, inner, outer = composite_counts(fields, alias, quote, baseline=baseline)
-            projections = [inner]
-        if not names or len(names) != len(set(names)):
-            raise ValueError('Select nonempty unique output names')
-        sql = 'SELECT '+','.join(projections)+' FROM '+source
-        if conditions: sql += ' WHERE '+' AND '.join(conditions)
-        if groups: sql += ' GROUP BY '+','.join(field(x, f'/request/group_by/{i}', projected=True)[0] for i, x in enumerate(groups))
-        if check is not None:
-            sql = 'SELECT ' + outer + ' FROM (' + sql + ') "dg_key_groups"'
+            fields = [field(ref, f'/request/{check_name}/{i}', projected=True)[0] for i, ref in enumerate(check)]
+            names, sql = key_counts_sql(fields, alias, quote, source, conditions, baseline=baseline)
+            if paired:
+                base_names, base_sql = key_counts_sql(fields, alias, quote, base_source, base_conditions, baseline=True)
+                names = base_names + names
+                sql = f'SELECT * FROM ({base_sql}) "dg_base" CROSS JOIN ({sql}) "dg_joined"'
+                parameters = base_parameters + parameters
+        else:
+            if not names or len(names) != len(set(names)):
+                raise ValueError('Select nonempty unique output names')
+            sql = 'SELECT '+','.join(projections)+' FROM '+source
+            if conditions: sql += ' WHERE '+' AND '.join(conditions)
+            if groups: sql += ' GROUP BY '+','.join(field(x, f'/request/group_by/{i}', projected=True)[0] for i, x in enumerate(groups))
         # Ordering by all selected values is deterministic for distinct values, not a unique row identity.
         sql += ' ORDER BY '+','.join(str(i+1) for i in range(len(names)))
         identity = {'request':request, 'source':self.backend.source_id, 'revision':revision,
@@ -270,6 +291,8 @@ class Exploration:
             warnings.append('Query reference checks column definitions and primary keys. It does not pin data or view contents.')
         if baseline:
             warnings.append('Grouped base key counts may scan the entire filtered table. Any null component makes a key incomplete.')
+        if paired:
+            warnings.append('One statement scans base and joined rows separately. Only base filters apply to base counts. Review omitted predicates and scan cost before execution.')
         if joins: warnings.append('Joins may multiply rows; validate key cardinality before aggregation')
         if uses_decimal_text:
             warnings.append('SQLite compares text-backed decimals numerically. Use decimal strings for exact bounds. '

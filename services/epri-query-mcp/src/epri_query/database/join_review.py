@@ -13,7 +13,7 @@ def composite_keys(tables, types):
     }
 
 
-def composite_counts(fields, alias, quote, *, baseline=False):
+def key_counts_sql(fields, alias, quote, source, conditions, *, baseline=False):
     """Group by physical columns, never concatenate components or return key values."""
     names = ["joined_rows", alias + "_nonnull", alias + "_distinct"]
     if baseline:
@@ -28,7 +28,9 @@ def composite_counts(fields, alias, quote, *, baseline=False):
     projection = ",".join(
         f"{expr} AS {quote(name)}" for expr, name in zip(outer, names)
     )
-    return names, inner, projection
+    where = " WHERE " + " AND ".join(conditions) if conditions else ""
+    groups = f'SELECT {inner} FROM {source}{where} GROUP BY ' + ",".join(fields)
+    return names, f'SELECT {projection} FROM ({groups}) "dg_key_groups"'
 
 
 def base_count_check(request, table, key, composite, fingerprint):
@@ -121,9 +123,17 @@ def join_review(request, tables, types, fingerprint):
         None,
     )
     checking = bool(fields) and not request.get("group_by") and aggregates == counts
-    covered = {active} if active else set(fields)
+    paired = request.get("join_coverage_check") is not None
+    base_key = composites.get("t") or ([fields["t"]] if "t" in fields else None)
+    covered = {"t"} if paired else {active} if active else set(fields)
+    checking = checking or paired
     return {
         "edges": edges,
+        "single_statement_counts": paired,
+        "coverage_projection": {
+            "columns": [], "group_by": [], "aggregates": [], "limit": 1,
+            "join_coverage_check": base_key,
+        } if base_key and not checking and not active else None,
         "base_count_check": base_count_check(
             request, tables[0]["table_ref"], fields.get("t"), composites.get("t"), fingerprint
         ),
@@ -152,6 +162,7 @@ def join_review(request, tables, types, fingerprint):
             else None
         ),
         "guidance": [
+            "For one statement use coverage_projection with the original joins and filters. Review base_count_check.omit_filter_indexes first. Only the base branch drops those predicates. Both branches may scan all matching rows. No snapshot guarantee.",
             "A primary key declaration alone does not establish join multiplicity. Inner joins and right-side filters can remove rows.",
             "For an optional separate check replace only these projection fields, retain joins and filters, then preflight again. DISTINCT and GROUP BY may scan the full input.",
             "Check one composite key at a time. Any missing component counts as a null key. Counts cover the filtered join before business grouping. Repetition does not identify the responsible edge or justify deduplication.",
@@ -161,16 +172,22 @@ def join_review(request, tables, types, fingerprint):
 
 def observe_keys(review, rows, truncated):
     """Only interpret a complete scalar count returned by an explicit check."""
+    if review.get("single_statement_counts"):
+        review["count_status"] = "incomplete"
     if not review["is_key_check"] or truncated or len(rows) != 1:
         return
 
     def count(key):
         return count_value(rows[0].get(key))
 
+    if review.get("single_statement_counts"):
+        review["count_status"] = "inconsistent"
     total = count("joined_rows")
     observations = {}
     active = review.get("composite_key_alias")
-    for alias in ([active] if active else review["single_key_fields"]):
+    paired = review.get("single_statement_counts")
+    aliases = ["t"] if paired else [active] if active else review["single_key_fields"]
+    for alias in aliases:
         present, distinct = count(f"{alias}_nonnull"), count(f"{alias}_distinct")
         if None in (total, present, distinct) or not 0 <= distinct <= present <= total:
             return
@@ -180,4 +197,19 @@ def observe_keys(review, rows, truncated):
             "null_key_rows": total - present,
             "repeated_nonnull_rows": present - distinct,
         }
+    if paired:
+        base, complete, unique = (count(k) for k in ("base_rows", "base_nonnull", "base_distinct"))
+        preserves = all(edge["kind"] == "left" and not edge["right_filter_indexes"] for edge in review["edges"])
+        if (None in (base, complete, unique) or not distinct <= unique <= complete <= base
+                or bool(complete) != bool(unique) or (complete == base and present != total)
+                or (preserves and (distinct != unique or present < complete or total - present < base - complete))):
+            return
+        review["base_key_coverage"] = {
+            "missing_nonnull_keys": unique - distinct,
+            "missing_base_rows": base - distinct if base == unique else None,
+            "base_null_key_rows": base - complete,
+            "base_repeated_nonnull_rows": complete - unique,
+            "transaction_snapshot_verified": False,
+        }
+        review["count_status"] = "compared"
     review["observed_key_counts"] = observations

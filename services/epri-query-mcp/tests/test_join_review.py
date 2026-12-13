@@ -75,6 +75,62 @@ class JoinReviewTests(unittest.TestCase):
         self.assertFalse(result["join_review"]["cardinality_verified"])
         return review, result["join_review"]["observed_key_counts"]
 
+    def test_coverage_uses_only_base_predicates_for_baseline(self):
+        self.request["filters"] = [
+            dict(field="c.tag", op="eq", value="include"),
+            dict(field="t.k", op="in", value=[1,2,3]),
+            dict(field="c.seq", op="ne", value=None),
+            dict(field="t.amount", op="range", value=[20,40]),
+        ]
+        review = self.prepare(self.request)["join_review"]
+        self.assertEqual(review["base_count_check"]["omit_filter_indexes"], [0,2])
+        probe = {**self.request, **review["coverage_projection"]}
+        plan = self.prepare(probe)
+        self.assertNotIn("base_key_coverage", plan["join_review"])
+        result = self.service.execute_data_query(probe, plan["query_ref"])["data"]
+        self.assertEqual(result["rows"], [dict(base_rows=2, base_nonnull=2, base_distinct=2,
+                                                joined_rows=2, t_nonnull=2, t_distinct=1)])
+        report = result["join_review"]
+        self.assertEqual(report["base_key_coverage"]["missing_base_rows"], 1)
+        self.assertEqual(report["observed_key_counts"]["t"]["repeated_nonnull_rows"], 1)
+        self.assertEqual(report["unchecked_aliases"], ["c"])
+        self.assertEqual(report["count_status"], "compared")
+        self.assertIsNone(report["coverage_projection"])
+        self.assertFalse(report["cardinality_verified"])
+        probe["filters"][0]["value"] = "other"
+        denied = self.service.execute_data_query(probe, plan["query_ref"])
+        self.assertFalse(denied["error"]["scope"]["executed"])
+
+    def test_one_statement_empty_branch_preserves_zero_counts(self):
+        for field, expected in (("t.k", 0), ("c.seq", 3)):
+            request = dict(self.request, filters=[dict(field=field, op="lt", value=0)])
+            hint = self.prepare(request)["join_review"]["coverage_projection"]
+            probe = {**request, **hint}
+            result = self.service.execute_data_query(probe, self.prepare(probe)["query_ref"])["data"]
+            self.assertEqual(result["rows"], [dict(
+                base_rows=expected, base_nonnull=expected, base_distinct=expected,
+                joined_rows=0, t_nonnull=0, t_distinct=0,
+            )])
+            self.assertEqual(result["join_review"]["base_key_coverage"]["missing_base_rows"], expected)
+
+    def test_coverage_rejects_wrong_key_or_mixed_projection(self):
+        hint = self.prepare(self.request)["join_review"]["coverage_projection"]
+        for changes in (dict(joins=[]), dict(join_coverage_check=["c.seq"]),
+                        dict(join_coverage_check=["t.amount"]), dict(columns=["t.k"]),
+                        dict(base_key_check=["t.k","t.amount"]), dict(join_key_check=["t.k","t.amount"])):
+            error = self.service.prepare_data_query({**self.request, **hint, **changes})["error"]
+            self.assertFalse(error["scope"]["executed"])
+            self.assertEqual(error["scope"]["path"], "/request/join_coverage_check")
+
+    def test_impossible_left_join_loss_is_not_evidence(self):
+        hint = self.prepare(self.request)["join_review"]["coverage_projection"]
+        report = self.prepare({**self.request, **hint})["join_review"]
+        observe_keys(report, [dict(base_rows=2, base_nonnull=2, base_distinct=2,
+                                    joined_rows=2, t_nonnull=2, t_distinct=1)], False)
+        self.assertEqual(report["count_status"], "inconsistent")
+        self.assertNotIn("base_key_coverage", report)
+        self.assertNotIn("observed_key_counts", report)
+
     def test_equal_row_totals_hide_a_lost_and_a_repeated_base_key(self):
         self.request["joins"][0]["kind"] = "inner"
         self.request["filters"] = [
@@ -201,6 +257,7 @@ class JoinReviewTests(unittest.TestCase):
         request = dict(table="main.unkeyed", joins=self.request["joins"])
         review = self.prepare(request)["join_review"]
         hint = review["base_count_check"]
+        self.assertIsNone(review["coverage_projection"])
         self.assertEqual(hint["scope"], "row_count_only")
         self.assertEqual(hint["projection"]["aggregates"], [
             {"op": "count", "field": "*", "as": "base_rows"}

@@ -355,6 +355,49 @@ class RevisionTests(unittest.TestCase):
 
 
 class DamengSchemaTests(unittest.TestCase):
+    def test_one_statement_join_check_without_source_revision(self):
+        service = QueryService(dict(
+            driver="dameng", source_id="synthetic", credentials_file="unused",
+            schemas=["DEMO"], allowed_tables=["DEMO.X"], require_query_ref=False,
+        ))
+        request = dict(table="DEMO.X", joins=[
+            dict(table="DEMO.X", alias="p", left="t.A", right="p.A", kind="inner")
+        ], filters=[dict(field="p.B", op="eq", value=5), dict(field="t.A", op="gt", value=1)])
+        driver = service.backend.driver
+        statements = []
+
+        def read(sql, params, max_rows):
+            if "FROM ALL_TABLES" in sql:
+                return [dict(OWNER="DEMO", TABLE_NAME="X", NUM_ROWS=30)]
+            if "FROM ALL_VIEWS" in sql:
+                return []
+            if "FROM ALL_TAB_COLUMNS" in sql:
+                return [dict(COLUMN_NAME=k, DATA_TYPE="NUMBER", NULLABLE="N") for k in "AB"]
+            if "FROM ALL_CONSTRAINTS" in sql:
+                return [dict(COLUMN_NAME=k) for k in "AB"]
+            statements.append((sql, params))
+            return [dict(base_rows="3", base_nonnull="3", base_distinct="3",
+                         joined_rows="4", t_nonnull="4", t_distinct="2")]
+
+        with (patch.object(driver, "_load_credentials", return_value=dict(server="fixture",port=1234,user="reader")),
+              patch.object(driver, "session") as session):
+            session.return_value.__enter__.return_value.read.side_effect = read
+            hint = service.prepare_data_query(request)["data"]["join_review"]["coverage_projection"]
+            probe = {**request, **hint}
+            self.assertEqual(service.execute_data_query(probe)["error"]["reason"], "query_ref_required")
+            plan = service.prepare_data_query(probe)["data"]
+            self.assertNotIn("source_revision", plan)
+            self.assertEqual(statements, [])
+            result = service.execute_data_query(probe, plan["query_ref"])["data"]
+            self.assertEqual(len(statements), 1)
+            sql, params = statements[0]
+            self.assertIn(" CROSS JOIN ", sql)
+            self.assertEqual(sql.count('GROUP BY "t"."A","t"."B"'), 2)
+            self.assertEqual(params, [1,5,1,0,2])
+            coverage = result["join_review"]["base_key_coverage"]
+            self.assertEqual(coverage["missing_base_rows"], 1)
+            self.assertFalse(coverage["transaction_snapshot_verified"])
+
     def test_changed_precision_and_missing_metadata_stop_before_data_sql(self):
         service = QueryService(
             dict(
