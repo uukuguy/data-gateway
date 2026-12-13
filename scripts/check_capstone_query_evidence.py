@@ -173,6 +173,15 @@ async def verify(client, path):
             risk["duplicate_sensitive_outputs"] == ["total"]
             and not risk["cardinality_verified"]
         )
+        hint = risk["base_count_check"]
+        assert hint["scope"] == "single_base_key"
+        assert not hint["keep_filter_indexes"] and not hint["omit_filter_indexes"]
+        base = dict(hint["projection"], table=hint["table"], filters=[])
+        before = await call(PREPARE, base, review=True)
+        assert before["request_sha256"] == hint["request_sha256"]
+        assert before["tables"][0]["schema_sha256"] == plan["tables"][0]["schema_sha256"]
+        baseline = await call(EXECUTE, base, before["query_ref"], review=True)
+        assert baseline["rows"] == [dict(base_rows=3, base_nonnull=3, base_distinct=3)]
         probe = {**joined, **risk["key_check_projection"]}
         checked = await call(PREPARE, probe, review=True)
         assert checked["query_ref"] != plan["query_ref"]
@@ -181,6 +190,14 @@ async def verify(client, path):
             "t": {"null_key_rows": 0, "repeated_nonnull_rows": 2},
             "peer": {"null_key_rows": 1, "repeated_nonnull_rows": 2},
         }
+        assert result["rows"][0]["t_distinct"] == baseline["rows"][0]["base_distinct"]
+        # An inner join drops one base key even though the total row count increases.
+        inner = dict(probe, joins=[dict(joined["joins"][0], kind="inner")])
+        inner_plan = await call(PREPARE, inner, review=True)
+        assert inner_plan["join_review"]["base_count_check"] == hint
+        inner_result = await call(EXECUTE, inner, inner_plan["query_ref"], review=True)
+        row = inner_result["rows"][0]
+        assert row["joined_rows"] == 4 and row["t_distinct"] == 2
         # Independently confirm why the business sum must not be accepted.
         original, inflated = writer.execute("""
             SELECT (SELECT SUM(VALUE) FROM stations), SUM(t.VALUE)

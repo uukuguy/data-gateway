@@ -29,7 +29,37 @@ def composite_counts(fields, alias, quote):
     return names, inner, projection
 
 
-def join_review(request, tables, types):
+def base_count_check(request, table, key, fingerprint):
+    """Bind a separate baseline without returning predicates or scheduling a read."""
+    filters = request.get("filters", [])
+    keep, omit = [], []
+    for index, item in enumerate(filters):
+        (keep if item["field"].startswith("t.") else omit).append(index)
+    counts = [{"op": "count", "field": "*", "as": "base_rows"}]
+    if key:
+        counts.extend([
+            {"op": "count", "field": key, "as": "base_nonnull"},
+            {"op": "count_distinct", "field": key, "as": "base_distinct"},
+        ])
+    projection = {"columns": [], "aggregates": counts, "limit": 1}
+    baseline = dict(projection, table=table, filters=[filters[i] for i in keep])
+    return {
+        "scope": "single_base_key" if key else "row_count_only",
+        "table": table,
+        "projection": projection,
+        "keep_filter_indexes": keep,
+        "omit_filter_indexes": omit,
+        "request_sha256": fingerprint(baseline),
+        "guidance": [
+            "Optional separate preflight. Review omitted predicates and scan cost first. Build a fresh request from projection, table and filters at keep_filter_indexes (use [] when empty). Verify request_sha256 and base schema before execution.",
+            "Compare only complete counts on the same source version. Equal row totals can hide both lost and repeated keys. A difference can be intentional after filtering.",
+            "For a single base key compare base_distinct with joined t_distinct. Check base_rows = base_nonnull = base_distinct before interpreting lost keys as lost rows."
+            if key else "Row counts alone cannot establish key coverage.",
+        ],
+    }
+
+
+def join_review(request, tables, types, fingerprint):
     keys = {item["alias"]: item["primary_key"] for item in tables}
 
     def endpoint(ref):
@@ -88,6 +118,9 @@ def join_review(request, tables, types):
     covered = {active} if active else set(fields)
     return {
         "edges": edges,
+        "base_count_check": base_count_check(
+            request, tables[0]["table_ref"], fields.get("t"), fingerprint
+        ),
         "cardinality_verified": False,
         "duplicate_sensitive_outputs": [
             a["as"] for a in aggregates if a["op"] in ("count", "sum", "avg")

@@ -272,7 +272,7 @@ class Exploration:
             'warnings':warnings, 'cost_estimate_kind':'catalog_counts_only', 'filtered_rows_estimate':None,
             'business_semantics_verified':False, 'query_executed':False}
         if joins:
-            plan['join_review'] = join_review(request, tables, types)
+            plan['join_review'] = join_review(request, tables, types, _fingerprint)
         if not plan.get('join_review', {}).get('is_key_check'):
             if review := aggregate_review(aggregates, groups, windows):
                 plan['aggregate_review'] = review

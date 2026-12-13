@@ -112,13 +112,26 @@ Makefile 默认只显示帮助，不启动服务、不连接内网。`run` 必�
 - `status=observed` 时，每组用 `count(*) - count_distinct(时间字段)` 计算同一时刻多出的行数。返回组的合计为 `repeated_time_rows`，出现重复的组数为 `result_rows_with_repeats`。未分组时按一组计算。
 - 缺少计数时返回 `unknown`，计数冲突时返回 `inconsistent`。截断时只核对返回组。重复时刻可能来自不同对象、来源或关联展开，不能自动删行。无重复也不能证明采样完整，仍需逐一核对业务键、采样周期、预期时间点和数据质量。
 
-### 关联查询的重复键核查
+### 关联查询的漏行和重复键核查
 
 带 `joins` 的预检返回 `data.join_review`。其中 `edges` 逐项列出字段类型、主键匹配范围及右表过滤条件在原请求中的下标。主键匹配 `full` 只表示字段覆盖声明的完整主键，`partial` 表示只覆盖复合主键的一部分。没有主键证据时为 `unknown`，有主键但该字段不属于主键时为 `none`。内关联和关联后的过滤可能减少行数。`duplicate_sensitive_outputs` 提示重复行可能影响哪些计数、合计和平均值。
 
 如需核查，单列主键可在原请求上覆盖 `key_check_projection` 中的四项，保留表、关联和过滤条件。核查按过滤后的完整关联结果统计，取消原分组。该对象为空时不要自行选取复合主键中的一列。新请求须另行预检、评估扫描成本并用新引用执行，仍需携带原来源约束。即使只返回一行，去重统计也可能扫描整个输入。
 
 执行成功后，`observed_key_counts` 按别名报告空键行数和重复的非空键行数。后者等于非空键计数减去非空键去重计数。单列核查仅覆盖 `single_key_fields` 中的键，`unchecked_aliases` 未核查。缺少结果不能当成零。空键可能来自左关联未匹配或源字段为空。重复键不能定位是哪一步引入重复，零重复也不能证明未丢行、关系正确或跨调用快照一致。应按业务统计对象决定能否聚合，服务不自动去重。
+
+若要判断关联后减少了多少主表键，仅比较总行数可能漏掉同时发生的丢行和重复。可用 `join_review.base_count_check` 单独统计关联前的主表。先审核 `omit_filter_indexes` 中的关联表条件，去掉这些条件可能扩大扫描范围。服务不会自动执行。按下例构造全新请求，只保留主表过滤条件。
+
+```python
+hint = review["base_count_check"]
+baseline = dict(hint["projection"], table=hint["table"],
+                filters=[request["filters"][i] for i in hint["keep_filter_indexes"]])
+```
+
+单独预检，核对返回的 `request_sha256` 与提示一致、主表结构与原预检一致，再按同一来源约束和新引用执行。只比较来源版本一致且完整的结果。来源版本无法确认时保留不确定性。
+
+- `single_base_key` 下，先确认 `base_rows = base_nonnull = base_distinct`。此时 `base_distinct - t_distinct` 表示关联及过滤后减少的主表键数。关联条件可能有意排除部分对象，需再核对业务口径。负数或计数矛盾时停止推断。
+- `row_count_only` 仅比较行数，主表缺少可见单列主键时无法据此判断键覆盖。复合键仍需单独核查。
 
 复合主键请从原预检的 `join_review.composite_key_projections` 选择一个表别名，将该项的全部字段覆盖到原请求，再单独预检。例如 `probe = {**request, **review["composite_key_projections"]["t"]}`。只接受同一别名下按声明顺序排列的完整主键（2 至 40 列）。不能只选前缀、混用不同别名、同时提交其他列、分组或聚合。逐个别名核查时都从原请求开始，保留相同来源版本。
 

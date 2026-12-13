@@ -75,6 +75,41 @@ class JoinReviewTests(unittest.TestCase):
         self.assertFalse(result["join_review"]["cardinality_verified"])
         return review, result["join_review"]["observed_key_counts"]
 
+    def test_equal_row_totals_hide_a_lost_and_a_repeated_base_key(self):
+        self.request["joins"][0]["kind"] = "inner"
+        self.request["filters"] = [
+            dict(field="t.amount", op="gte", value=20),
+            dict(field="c.tag", op="ne", value="private"),
+            dict(field="t.k", op="lt", value=4),
+        ]
+        plan = self.prepare(self.request)
+        review = plan["join_review"]
+        hint = review["base_count_check"]
+        self.assertEqual(hint["scope"], "single_base_key")
+        self.assertEqual(hint["keep_filter_indexes"], [0, 2])
+        self.assertEqual(hint["omit_filter_indexes"], [1])
+        self.assertNotIn("private", str(review))
+        base = dict(hint["projection"], table=hint["table"],
+                    filters=[self.request["filters"][i] for i in hint["keep_filter_indexes"]])
+        before = self.prepare(base)
+        self.assertEqual(before["request_sha256"], hint["request_sha256"])
+        self.assertNotEqual(self.prepare(dict(base, filters=[]))["request_sha256"], hint["request_sha256"])
+
+        def read(request, ref):
+            data = self.service.execute_data_query(
+                request, ref, expected_source_revision=plan["source_revision"]
+            )["data"]
+            self.assertTrue(data["whole_result_returned"])
+            return data["rows"][0]
+
+        counts = read(base, before["query_ref"])
+        self.assertEqual(counts, dict(base_rows=3, base_nonnull=3, base_distinct=3))
+        probe = {**self.request, **review["key_check_projection"]}
+        joined = read(probe, self.prepare(probe)["query_ref"])
+        self.assertEqual(counts["base_rows"], joined["joined_rows"])
+        self.assertEqual(counts["base_distinct"] - joined["t_distinct"], 1)
+        self.assertEqual(joined["t_nonnull"] - joined["t_distinct"], 1)
+
     def test_one_to_many_repeats_parent_and_left_join_has_missing_child(self):
         with patch.object(
             self.service.exploration, "query", side_effect=AssertionError
@@ -155,6 +190,11 @@ class JoinReviewTests(unittest.TestCase):
         review = self.prepare(request)["join_review"]
         self.assertIsNone(review["key_check_projection"])
         self.assertEqual(review["unchecked_aliases"], ["t", "other"])
+        hint = review["base_count_check"]
+        self.assertEqual(hint["scope"], "row_count_only")
+        self.assertEqual(hint["projection"]["aggregates"], [
+            {"op": "count", "field": "*", "as": "base_rows"}
+        ])
         self.assertFalse(review["is_key_check"])
 
     def test_no_matches_do_not_invent_null_keys(self):
