@@ -267,6 +267,7 @@ def test_field_cli_over_isolated_http(tmp_path):
         assert binding["source_revision_bound"] and "relation_sha256" in binding
         assert "PARENT_ID" not in json.dumps(mapped)
         assert "SG_CON_PWRGRID_B" not in json.dumps(mapped)
+        assert binding["target_field_checked"] is True
         assert binding["target_types_checked"] == 1
         assert len(binding["target_schemas_sha256"]) == 64
         verified = await cli("schema", *selection, "--require-relation-fk")

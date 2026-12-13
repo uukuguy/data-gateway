@@ -920,6 +920,10 @@ def test_paired_dameng_metadata_never_claims_a_snapshot(change, reason):
         ("ok", "ok"),
         ("partial", "relation_schema_unavailable"),
         ("bad_target", "relation_schema_unavailable"),
+        ("wrong_key", "relation_key_unavailable"),
+        ("null_key", "relation_key_unavailable"),
+        ("partial_key", "relation_key_unavailable"),
+        ("shared_key", "ok"),
         ("missing", "relation_schema_unavailable"),
         ("duplicate", "no_unique_relation"),
         ("no_fields", "invalid_object_mapping"),
@@ -957,6 +961,15 @@ def test_object_mapping_requires_consistent_directory_evidence(case, reason):
         edge["schema_status"] = "targets_incomplete"
     elif case == "bad_target":
         target["queryable"] = False
+    elif case == "wrong_key":
+        edge["target_field"] = "CODE"
+    elif case == "null_key":
+        edge["target_field"] = None
+    elif case == "partial_key":
+        edge["target_field"] = "code"
+        edge["target_object_types"].append("source")
+    elif case == "shared_key":
+        edge.update(source_field="key", target_field="code")
     elif case == "missing":
         edge["source_field_present"] = False
     elif case == "duplicate":
@@ -976,7 +989,11 @@ def test_object_mapping_requires_consistent_directory_evidence(case, reason):
             "dynamic.DATA",
             ["key", "label", "FK"],
             {"target": ("dynamic.OTHER", ["code"])},
+            None,
         )
+    elif case == "shared_key":
+        assert mapping[1] == ["key", "label"]
+        assert mapping[3] == dict(source_column="key", target_column="code")
     else:
         assert mapping is None
 
@@ -1144,6 +1161,7 @@ def test_directory_receipt_rejected_before_any_dispatch(case):
         ("denied", "execution_risk"),
         ("missing", "preflight_evidence_mismatch"),
         ("remap", "directory_mapping_changed"),
+        ("legacy_relation", None),
         ("service", "target_identity_changed"),
         ("revoked", "access_view_mismatch"),
     ],
@@ -1206,6 +1224,17 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
                     )
                 ]
             )
+            if change == "legacy_relation":
+                data["object_types"][0]["direct_relations"] = [
+                    dict(
+                        relation="self",
+                        source_field="id",
+                        source_field_present=True,
+                        target_object_types=["entry"],
+                        unavailable_target_types=[],
+                        schema_status="schema_ready",
+                    )
+                ]
         elif key == "search":
             assert args["query"] == table and args["refresh"]
             assert "exact_table" not in args
@@ -1261,6 +1290,7 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
                 "dameng",
                 from_pair=True,
                 object_type="entry",
+                relation="self" if change == "legacy_relation" else None,
                 **options,
             )
         )
@@ -1298,6 +1328,9 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
         assert schema is None and "request_sha256" not in report
     else:
         binding = report["evidence_binding"]
+        if change == "legacy_relation":
+            assert binding["target_field_checked"] is False
+            assert binding["relationship_verified"] is False
         assert binding["directory_mapping_rechecked"] is True
         assert binding["source_revision_bound"] is False
 

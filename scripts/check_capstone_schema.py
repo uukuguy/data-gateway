@@ -503,23 +503,13 @@ async def discover(
         if mapping is None:
             return status, None
         mapping_digest = fingerprint(data["object_types"])
-        query, required_columns, target_mappings = mapping
+        query, required_columns, target_mappings, declared = mapping
         if require_relation_fk:
             if len(target_mappings) != 1:
                 return "relation_target_ambiguous", None
-            # object_mapping already validated uniqueness of the type and relation.
-            item = next(
-                x for x in data["object_types"] if x["object_type"] == object_type
-            )
-            edge = next(
-                e for e in item["direct_relations"] if e["relation"] == relation
-            )
-            foreign_key_target, target_fields = next(iter(target_mappings.values()))
-            if edge.get("target_field") not in target_fields:
+            if declared is None:
                 return "relation_key_unavailable", None
-            declared = dict(
-                source_column=edge["source_field"], target_column=edge["target_field"]
-            )
+            foreign_key_target, _ = next(iter(target_mappings.values()))
         search_args["query"] = query
     status, page = await read(search, **search_args)
     if page is None:
@@ -630,6 +620,7 @@ async def discover(
         binding["mapping_fields_sha256"] = fingerprint(required_columns)
         if relation is not None:
             binding["relation_sha256"] = fingerprint(relation)
+            binding["target_field_checked"] = declared is not None
             binding["target_types_checked"] = len(target_mappings)
             binding["target_schemas_sha256"] = target_digest
             binding["relationship_verified"] = False

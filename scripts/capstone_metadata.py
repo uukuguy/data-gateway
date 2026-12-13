@@ -99,6 +99,7 @@ def object_mapping(data, object_type, relation):
     ):
         return "invalid_object_mapping", None
     target_mappings = {}
+    declared = None
     if relation is not None:
         edges = item.get("direct_relations")
         if not isinstance(edges, list) or not all(
@@ -123,11 +124,16 @@ def object_mapping(data, object_type, relation):
             or not field.strip()
         ):
             return "relation_schema_unavailable", None
-        fields = [*fields, field]
+        if field not in fields:
+            fields = [*fields, field]
+        if "target_field" in edge:
+            declared = dict(source_column=field, target_column=edge["target_field"])
         for target in targets:
             status, target_mapping = object_mapping(data, target, None)
             if status != "ok":
                 return "relation_schema_unavailable", None
-            target_table, identity_fields, _ = target_mapping
+            target_table, identity_fields, _, _ = target_mapping
+            if declared and declared["target_column"] not in identity_fields:
+                return "relation_key_unavailable", None
             target_mappings[target] = (target_table, identity_fields)
-    return "ok", (table, fields, target_mappings)
+    return "ok", (table, fields, target_mappings, declared)
