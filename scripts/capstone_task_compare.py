@@ -12,6 +12,7 @@ from data_gateway.agent_environment import EvidenceInvalidated, TaskEnvironment
 from scripts.capstone_compare import check_counts, number, recompute, valid_reference
 from scripts.capstone_field_errors import read_receipt
 from scripts.capstone_task_display import verify_display
+from scripts.capstone_task_trace import check_trace
 from scripts.check_capstone_catalog import fingerprint
 from scripts.check_capstone_schema import aggregate_request
 from scripts.check_capstone_sources import ENVIRONMENTS
@@ -27,6 +28,9 @@ class TaskSnapshot:
     format: str
     delivery: dict
     artifact: str
+    state: dict
+    contracts: dict | None
+    chain_ids: set
 
 
 def load_metric(root, metric_id):
@@ -48,7 +52,8 @@ def load_metric(root, metric_id):
         and requirements["allow_synthetic"] is not True
     ):
         raise ValueError
-    tools = read("discovery.json")["tools"]
+    discovery = read("discovery.json")
+    tools = discovery["tools"]
     if env not in ENVIRONMENTS or len({tool["name"] for tool in tools}) != len(tools):
         raise ValueError
     citations = state["delivery"]["citations"]
@@ -63,6 +68,9 @@ def load_metric(root, metric_id):
         effective.get("delivery", {}).get("format"),
         state["delivery"],
         state.get("artifact"),
+        state,
+        discovery.get("tool_contract_revisions"),
+        set(),
     ), ref
 
 
@@ -91,6 +99,7 @@ def cited_chain(task, ref):
         and all(entry["result"]["status"] == "ok" for entry in (info, plan, item))
     ):
         raise ValueError
+    task.chain_ids.update(ids)
     return TaskEnvironment(task.environment, task.tools), info, plan, item, match[1]
 
 
@@ -332,8 +341,13 @@ def main(argv):
         type=Path,
         help="Check the delivered HTML or Markdown against approved metric id, label, unit and decimals.",
     )
+    parser.add_argument(
+        "--require-trace",
+        action="store_true",
+        help="Require a complete version-bound MCP trace, including for legacy tasks.",
+    )
     args = parser.parse_args(argv)
-    matched = counts = False
+    matched = counts = trace_matched = checking_trace = False
     try:
         task, pointer = load_metric(args.task_dir, args.metric_id)
         reason, counts, value = compare_task(
@@ -341,6 +355,23 @@ def main(argv):
             pointer,
             read_receipt(args.reference, exact_decimals=True),
         )
+        if reason is None and (
+            args.require_trace
+            or task.contracts is not None
+            or {
+                "mcp_session_id",
+                "mcp_trace_length",
+                "publication_revision",
+                "access_view_id",
+            }
+            & task.state.keys()
+            or any("mcp_sequence" in task.evidence[k] for k in task.chain_ids)
+        ):
+            checking_trace = True
+            if not check_trace(args.task_dir, task):
+                raise ValueError
+            trace_matched = True
+            checking_trace = False
         matched = reason is None
         if matched and args.display_reference is not None:
             reason = verify_display(
@@ -358,12 +389,16 @@ def main(argv):
         EvidenceInvalidated,
     ):
         reason = "invalid_display_input" if matched else "invalid_task_evidence"
+        if checking_trace:
+            reason = "invalid_task_trace"
+            counts = False
     print(
         json.dumps(
             dict(
                 scope="offline_task_metric",
                 stop_reason=reason,
                 task_metric_matched=matched,
+                publication_trace_matched=trace_matched,
                 display_checked=args.display_reference is not None and matched,
                 display_matched=args.display_reference is not None and reason is None,
                 window_counts_matched=counts,

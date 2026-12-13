@@ -104,9 +104,12 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                     listing = await client.request('tools/list', {'cursor': listing['nextCursor']})
                     tools.extend(listing['tools'])
                 publication = await TaskPublication.discover(session, tools)
+                discovery = {'tools': tools}
                 if publication:
-                    state.update(publication_revision=publication.revision, access_view_id=publication.view)
-                save(output/'discovery.json', {'tools': tools})
+                    state.update(publication_revision=publication.revision, access_view_id=publication.view,
+                                 mcp_session_id=client.session_id)
+                    discovery['tool_contract_revisions'] = publication.contracts
+                save(output/'discovery.json', discovery)
                 target = requirements.data.expected_data_environment
                 policy = TaskEnvironment(target, tools) if target else None
                 if policy:
@@ -173,6 +176,7 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                                         raise ValueError('cache_mode must match task requirement '+requirements.data.cache_mode)
                                     args['cache_mode'] = requirements.data.cache_mode
                                 if publication:
+                                    sequence = client.sequence
                                     returned = await publication.call(client, name, args)
                                 else:
                                     returned = await client.request('tools/call', {'name':name,'arguments':args})
@@ -180,6 +184,8 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                                 if policy:
                                     result = policy.accept(name, result if isinstance(result, dict) and not returned.get('isError') else {}, args=args, turn=turn)
                                 identifier = store.add(name,args,result)
+                                if publication:
+                                    store.items[identifier]['mcp_sequence'] = sequence
                                 if policy:
                                     links = policy.link_evidence(identifier, store.items[identifier])
                                 result = store.items[identifier]['result']
@@ -206,6 +212,7 @@ async def run_task(question, requirements, gateway_config, output, model=None, m
                                 else:
                                     if publication:
                                         await publication.check()
+                                        state['mcp_trace_length'] = client.sequence
                                     delivery = render_document(args,store,requirements,output)
                                     state.update(status='complete',artifact=delivery['file'],delivery=delivery)
                                     reply = {'status':'complete','artifact':delivery['file'],'checks':delivery['checks']}

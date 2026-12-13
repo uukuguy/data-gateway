@@ -177,12 +177,20 @@ def test_offline_task_metric_rechecks_original_task_and_private_reference(
     build(app)
     reference = tmp_path / "reference.json"
 
-    def check(reason=None, baseline=ref, metric="value", display=None):
-        options = []
+    def check(
+        reason=None,
+        baseline=ref,
+        metric="value",
+        display=None,
+        *,
+        strict=False,
+        legacy=False,
+    ):
+        options = ["--require-trace"] if strict else []
         if display is not None:
             spec = tmp_path / "approved.json"
             spec.write_text(json.dumps(display))
-            options = ["--display-reference", spec]
+            options.extend(["--display-reference", spec])
         reference.write_text(json.dumps(baseline))
         proc = subprocess.run(
             [
@@ -209,6 +217,7 @@ def test_offline_task_metric_rechecks_original_task_and_private_reference(
         assert report["stop_reason"] == reason
         matched = reason is None or display is not None
         assert report["task_metric_matched"] is matched
+        assert report["publication_trace_matched"] is (matched and not legacy)
         assert report["window_counts_matched"] is (counted and matched)
         assert report["display_checked"] is (display is not None)
         assert report["display_matched"] is (display is not None and reason is None)
@@ -225,7 +234,80 @@ def test_offline_task_metric_rechecks_original_task_and_private_reference(
         )
         assert "probe" not in proc.stdout and "fixture-query" not in proc.stdout
 
-    check()
+    check(strict=True)
+    if counted:
+        trace = output / "mcp-trace.jsonl"
+        original_trace = trace.read_bytes()
+        events = [json.loads(line) for line in original_trace.splitlines()]
+        trace.unlink()
+        check("invalid_task_trace")
+        for field, value in [
+            (["session_id"], "another-session"),
+            (["sequence"], 0),
+            (
+                [
+                    "params",
+                    "meta",
+                    "data-gateway/progressive-discovery",
+                    "access_view_id",
+                ],
+                "a" * 64,
+            ),
+            (
+                [
+                    "params",
+                    "meta",
+                    "data-gateway/progressive-discovery",
+                    "expected_tool_contract_revision",
+                ],
+                "a" * 64,
+            ),
+            (
+                [
+                    "params",
+                    "meta",
+                    "data-gateway/progressive-discovery",
+                    "expected_publication_revision",
+                ],
+                "a" * 64,
+            ),
+            (["params", "arguments", "expected_query_ref"], "b" * 64),
+            (["result", "structuredContent", "data", "rows", 0, "answer"], True),
+        ]:
+            changed = deepcopy(events)
+            item = next(e for e in changed if e["params"].get("name") == EXECUTE)
+            for key in field[:-1]:
+                item = item[key]
+            item[field[-1]] = value
+            trace.write_text("".join(json.dumps(e) + "\n" for e in changed))
+            check("invalid_task_trace")
+        trace.write_bytes(b"".join(original_trace.splitlines(keepends=True)[:-1]))
+        check("invalid_task_trace")
+        trace.write_bytes(original_trace)
+        saved = {
+            output / name: (output / name).read_bytes()
+            for name in ("run.json", "discovery.json", "evidence.json")
+        }
+        for file, raw in saved.items():
+            payload = json.loads(raw)
+            if file.name == "run.json":
+                for key in (
+                    "publication_revision",
+                    "access_view_id",
+                    "mcp_session_id",
+                    "mcp_trace_length",
+                ):
+                    del payload[key]
+            elif file.name == "discovery.json":
+                del payload["tool_contract_revisions"]
+            else:
+                for item in payload.values():
+                    item.pop("mcp_sequence", None)
+            file.write_text(json.dumps(payload))
+        check(legacy=True)
+        check("invalid_task_trace", strict=True)
+        for file, raw in saved.items():
+            file.write_bytes(raw)
     change_ref = dict(operation="percent_change", inputs=[ref, previous])
     scaled = dict(operation="scale", factor=0.01, inputs=[change_ref])
     check(None, scaled, "derived")

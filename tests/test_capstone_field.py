@@ -31,6 +31,7 @@ def test_field_payload_is_reproducible_and_excludes_runtime_inputs(tmp_path):
             "capstone_compare.py",
             "capstone_task_compare.py",
             "capstone_task_display.py",
+            "capstone_task_trace.py",
             "agent_environment.py",
             "agent_query.py",
             "capstone_field_errors.py",

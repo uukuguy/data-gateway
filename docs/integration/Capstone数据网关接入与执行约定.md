@@ -433,10 +433,12 @@ SQLite 依据全部列名复核命中数和类型。达梦允许列注释补充�
 
 ```sh
 "$CAPSTONE_PYTHON" -I -S data-gateway-check.pyz compare-task \
-  --task-dir "$TASK_DIR" --metric-id "$METRIC_ID" --reference "$REFERENCE"
+  --task-dir "$TASK_DIR" --metric-id "$METRIC_ID" --reference "$REFERENCE" --require-trace
 ```
 
-保留同一次运行的 `run.json`、`document.json`、`effective-requirements.json`、`discovery.json` 和 `evidence.json`。工具按指标指针定位执行结果，核对服务自述、来源与版本、预检、实际请求和输出，再按基准行复算。任务失败、证据失效、结果截断、引用错位或来源不符时停止。输出仅包含核验状态和原因。原始文件须留在受控目录，工具无法鉴别整套文件是否被伪造。
+保留同一次运行的 `run.json`、`document.json`、`effective-requirements.json`、`discovery.json`、`evidence.json` 和 `mcp-trace.jsonl`。工具按指标指针定位执行结果，核对服务自述、来源与版本、预检、实际请求和输出，再按基准行复算。任务失败、证据失效、结果截断、引用错位或来源不符时停止。输出仅包含核验状态和原因。原始文件须留在受控目录，工具无法鉴别整套文件是否被伪造。
+
+现场验收使用 `--require-trace`。工具核对客户端会话、连续序号、记录数量、分页目录及各次调用的授权范围、发布版本和工具契约版本，再将所选指标涉及的服务自述、预检和执行证据逐条与原始调用参数及结构化响应比对。通过时 `publication_trace_matched=true`。这只证明留存文件相互一致，不能证明当前仍有授权。记录缺失或不一致时返回 `invalid_task_trace`。带版本绑定的任务默认执行该检查。对未记录版本的旧任务，可省略该选项单独复算，结果中 `publication_trace_matched=false`。
 
 支持直接引用单表单窗口聚合的数值指标，指针须形如 `/data/rows/0/输出别名`，不支持关联查询或额外筛选。允许单独返回一个汇总，或在同次查询中附带总行数、非空值数和不同时间点数。列别名和顺序可变。成功时退出码为 0，`task_metric_matched=true` 表示原始数值与复算相符。只有三项计数也通过时才有 `window_counts_matched=true`。未带计数的查询可能漏掉空值行而汇总不变。默认仅核对结构化数值，不判断正文、模型自主性或生产覆盖。
 
