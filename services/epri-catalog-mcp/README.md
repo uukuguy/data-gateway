@@ -8,9 +8,9 @@
 
 有明确环境要求时，在每次业务调用的顶层传 `expected_data_environment`，包括预检、执行及续页。先检查当前工具的输入契约，缺少该字段时不要假设服务支持执行前校验。两个独立 MCP 在访问数据源前按本服务配置精确匹配。未声明返回 `data_environment_unknown`，不匹配返回 `data_environment_mismatch`，两者均不返回业务数据。此时重新发现可用来源，不得去掉约束重试。默认配置允许省略约束或传 `null`。`describe_service` 无需参数。该校验只核对配置声明，不证明数据时效和实际覆盖。
 
-需要防止直调漏传约束时，可在各服务的 JSON 配置中独立设置 `require_read_constraints` 为布尔值 `true`，默认为 `false`。启用前须明确配置 `instance_id`、`source_id` 和已知的 `data_environment`。先确认客户端对所有业务调用均传递约束，再按实例启用。该策略独立于查询预检引用及版本检查。
+需要防止直调漏传约束时，可在各服务的 JSON 配置中独立设置 `require_read_constraints` 为布尔值 `true`，默认为 `false`。启用前须明确配置 `instance_id`、`source_id` 和已知的 `data_environment`。先确认客户端对所有业务调用均传递约束，再按实例启用。该策略独立于查询预检引用及版本检查。切换策略后须重启对应服务，并在工作台预览和应用工具契约刷新。客户端重新发现当前授权目录并核对来源。
 
-服务说明中的 `data.require_read_constraints` 为真时，除无参 `describe_service` 外，所有工具均要求传入下述三项约束。任何一项缺失或为 `null` 都会在访问数据源前返回 `read_constraints_required`，`error.scope.missing` 只列缺失参数名。应按原任务核对目标，不能直接接受意外变化的新身份。这些声明不授予访问权限。
+服务说明中的 `data.require_read_constraints` 为真时，除无参 `describe_service` 外，所有工具均要求传入下述三项约束。MCP 输入契约将三项列为必填，环境须为已知枚举值，两个指纹均须为 64 位小写十六进制字符串。缺参、空值或格式错误会被客户端或网关提前拒绝。若跳过协议校验直接调用服务方法，缺参或空值会在访问数据源前返回 `read_constraints_required`，`error.scope.missing` 只列缺失参数名。应按原任务核对目标，不能直接接受意外变化的新身份。这些声明不授予访问权限。
 
 智能体先读取当前服务的 `describe_service`。已声明环境时，`data.read_constraints` 给出下次业务请求可复用的三个顶层参数。先将其与任务要求、来源证据和已有接入基准核对，确认字段恰为下述三项，再逐项复制到本服务的请求中。不要把整个对象嵌入请求，也不要覆盖原有约束。环境未知时该值为 `null`。缺少约束或发现冲突时，依赖身份校验的自动流程应停止。切换服务时重新获取并核对。
 

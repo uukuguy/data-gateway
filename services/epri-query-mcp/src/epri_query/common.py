@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from functools import wraps
 from hashlib import sha256
+from inspect import Parameter, signature
 import json
 import logging
 import threading
@@ -28,6 +29,25 @@ ExpectedSource = Annotated[str | None, Field(
 ExpectedService = Annotated[str | None, Field(
     description='Require service_sha256 from the reviewed source receipt before access. SHA-256 of the ASCII-escaped JSON string for service_instance, lowercase hex.'
 )]
+
+
+_REQUIRED_GUARDS = {
+    'expected_data_environment': Annotated[KnownEnvironment, Field(
+        description='Required environment from the reviewed target. Verify against describe_service before reading.')],
+    'expected_source_sha256': Annotated[str, Field(pattern=r'^[0-9a-f]{64}$',
+        description='Required source fingerprint from the reviewed read_constraints.')],
+    'expected_service_sha256': Annotated[str, Field(pattern=r'^[0-9a-f]{64}$',
+        description='Required service fingerprint from the reviewed read_constraints.')],
+}
+
+
+def guarded_signature(method):
+    """Give only this instance's MCP wrapper a strict, non-null input contract."""
+    sig = signature(method)
+    params = dict(sig.parameters)
+    for key, annotation in _REQUIRED_GUARDS.items():
+        params[key] = params[key].replace(annotation=annotation, default=Parameter.empty)
+    return sig.replace(parameters=params.values())
 
 
 def _fingerprint(value):
@@ -59,8 +79,7 @@ def operation(function):
         acquired = False
         try:
             if self.settings.require_read_constraints and function.__name__ != 'describe_service':
-                missing = [key for key in ('expected_data_environment', 'expected_source_sha256',
-                                           'expected_service_sha256') if kwargs.get(key) is None]
+                missing = [key for key in _REQUIRED_GUARDS if kwargs.get(key) is None]
                 if missing:
                     raise SourceError('read_constraints_required',
                                       'Check describe_service against the reviewed target and supply all read_constraints.',

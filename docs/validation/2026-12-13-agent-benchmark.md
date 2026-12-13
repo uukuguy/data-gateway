@@ -109,7 +109,7 @@ receipt_dir=$(mktemp -d)
 
 两个独立服务共 14 个业务工具支持顶层 `expected_data_environment`、`expected_source_sha256` 和 `expected_service_sha256`。合成场景分别在目录查找、查询预检和执行中替换来源或服务指纹，六次均在源访问前停止。两个无参来源说明入口保留。隔离[跨服务回执](agent-benchmark-20261213/capstone-cross-service-revision.json)覆盖目录、预检和执行三次生产环境要求被合成来源拒绝，随后指定合成环境完成双服务核对。本机对两个服务的 `search_data_catalog` 均传 `live_production`，两次都返回 `data_environment_mismatch`，`executed` 和 `source_accessed` 均为假。指定 `historical_copy` 后原有单对象回执一致。仅在调用方传入要求时生效。
 
-可选的 `require_read_constraints` 模式在[目录服务](../../services/epri-catalog-mcp/tests/test_read_constraints.py)和[查询服务](../../services/epri-query-mcp/tests/test_read_constraints.py)逐项检查 14 个业务入口。分别删除或置空三个约束中的一项，84 种组合均在申请数据源访问锁之前拒绝。[隔离 HTTP 联调](../../tests/test_capstone_field.py)启用两端策略，用空参数直调目录发现和表搜索时均得到 `read_constraints_required`。同一授权下，现场工具先核对服务说明，携带三项约束完成目录和查询预检。策略改变或消失时，旧来源基准停止使用。未改变常驻联调的默认策略。
+可选的 `require_read_constraints` 模式在[目录服务](../../services/epri-catalog-mcp/tests/test_read_constraints.py)和[查询服务](../../services/epri-query-mcp/tests/test_read_constraints.py)逐项检查 14 个业务入口。分别删除或置空三个约束中的一项，84 种组合均在申请数据源访问锁之前拒绝。[隔离 HTTP 联调](../../tests/test_capstone_field.py)启用两端策略，当前授权契约中三项约束均为必填。用空参数调用目录发现和表搜索，Capstone 在发送调用前报告 `gateway_arguments_invalid`。另用不执行客户端参数校验的协议请求验证，网关拒绝两次调用，原生处理函数调用次数为零。同一授权下，现场工具先核对服务说明，携带三项约束完成目录和查询预检。策略改变或消失时，旧来源基准停止使用。未改变常驻联调的默认策略。
 
 ### 不依赖固定名称的查询路径验证
 

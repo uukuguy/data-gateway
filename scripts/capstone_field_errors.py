@@ -60,6 +60,7 @@ _ACTIONS = {
     "gateway_publication_changed": _REDISCOVER,
     "contract_publication_unavailable": _REDISCOVER,
     "gateway_tool_not_admitted": _REDISCOVER,
+    "gateway_arguments_invalid": "Review the current input contract and required source constraints before submitting a corrected request.",
     "gateway_output_invalid": "Check the current output contract and service response before rediscovery.",
     "source_description_unavailable": "Check service availability and authorization for source descriptions.",
     "invalid_receipt": "Review the input receipt file and regenerate it if incomplete or ambiguous.",

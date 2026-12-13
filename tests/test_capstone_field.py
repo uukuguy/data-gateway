@@ -103,6 +103,9 @@ def test_field_cli_over_isolated_http(tmp_path):
             row["require_read_constraints"] is True for row in available["descriptions"]
         )
         baseline.write_text(json.dumps(available))
+        from capstone_agent.data_gateway_mcp import GatewayError
+        from unittest.mock import patch
+
         catalog = await client.prepare()
         for name in (
             "epri-query__search_data_catalog",
@@ -111,10 +114,18 @@ def test_field_cli_over_isolated_http(tmp_path):
             (key,) = [
                 k for k, value in catalog["tools"].items() if value["name"] == name
             ]
-            denied = (await client.call(key, {}, catalog))["structuredContent"]
-            assert denied["error"]["reason"] == "read_constraints_required"
-            assert denied["error"]["scope"]["source_accessed"] is False
-            assert not denied["data"]
+            contract = (await client.exact_contracts([key], catalog))[key][
+                "inputSchema"
+            ]
+            assert set(contract["required"]) == {
+                "expected_data_environment",
+                "expected_source_sha256",
+                "expected_service_sha256",
+            }
+            with patch.object(client, "_progressive_call") as dispatch:
+                with pytest.raises(GatewayError, match="gateway_arguments_invalid"):
+                    await client.call(key, {}, catalog)
+                dispatch.assert_not_called()
         common = (*conn, "--baseline", baseline, "--expect-driver", "sqlite")
         assert (await cli("pair", *common, "--require-source-revision"))["pair_found"]
         grid_ref = "main.SG_CON_PWRGRID_B"
@@ -275,7 +286,6 @@ def test_field_cli_over_isolated_http(tmp_path):
             station["evidence_binding"]["target_schemas_sha256"]
             == binding["target_schemas_sha256"]
         )
-        from unittest.mock import patch
         from epri_query.database.backend import DatabaseBackend
 
         with closing(sqlite3.connect(path)) as db, db:
@@ -478,3 +488,41 @@ def test_stopped_receipt_exposes_only_reviewed_codes():
     stopped = failure_receipt("pair", caught.value)
     assert stopped["stop_reason"] == "source_description_unavailable"
     assert "private" not in json.dumps(stopped)
+
+
+def test_gateway_rejects_missing_read_constraints_before_native_dispatch():
+    """A client without local validation still cannot start a native read."""
+    pytest.importorskip("capstone_agent.data_gateway_mcp")
+    pytest.importorskip("epri_query.server")
+    pytest.importorskip("epri_catalog.server")
+    from unittest.mock import patch
+    from scripts.check_capstone_native_grants import run
+
+    async def verify(root, token, client, path, gate, reads):
+        catalog = await client.prepare()
+        keys = [
+            key
+            for key, tool in catalog["tools"].items()
+            if tool["name"]
+            in {
+                "epri-query__search_data_catalog",
+                "epri-catalog__discover_business_objects",
+            }
+        ]
+        assert len(keys) == 2
+        contracts = await client.exact_contracts(keys, catalog)
+        async with client.connect() as connection:
+            with patch("data_gateway.toolset_runtime.invoke") as dispatch:
+                for key in keys:
+                    result = await client._progressive_call(
+                        connection, catalog, contracts[key], {}, {}
+                    )
+                    assert result.isError
+                    assert "expected_" in result.content[0].text
+                dispatch.assert_not_called()
+        assert not reads
+        return {}
+
+    asyncio.run(
+        run(shared_check=verify, with_catalog=True, require_read_constraints=True)
+    )

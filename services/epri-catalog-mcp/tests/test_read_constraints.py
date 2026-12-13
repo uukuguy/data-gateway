@@ -1,3 +1,4 @@
+import asyncio
 import sqlite3
 import tempfile
 import unittest
@@ -72,3 +73,39 @@ class ReadConstraintTests(unittest.TestCase):
         rejected = other.search_data_catalog(**guards)
         self.assertEqual(rejected["error"]["reason"], "service_instance_mismatch")
         self.assertFalse(rejected["error"]["scope"]["source_accessed"])
+
+    def test_published_inputs_follow_each_instance_policy(self):
+        from epri_catalog.server import create_app
+        from jsonschema import Draft202012Validator
+
+        async def schemas(strict):
+            _, server = create_app(
+                dict(self.config, require_read_constraints=strict), "a" * 32
+            )
+            return {tool.name: tool.inputSchema for tool in await server.list_tools()}
+
+        strict = asyncio.run(schemas(True))
+        optional = asyncio.run(schemas(False))
+        self.assertEqual(strict.keys(), optional.keys())
+        guards = CatalogService(self.config).describe_service()["data"][
+            "read_constraints"
+        ]
+        for name, schema in strict.items():
+            with self.subTest(name=name):
+                if name == "describe_service":
+                    self.assertEqual(schema, optional[name])
+                    self.assertFalse(schema["properties"])
+                    continue
+                self.assertEqual(
+                    set(schema["required"]),
+                    set(optional[name].get("required", [])) | set(guards),
+                )
+                for key, value in guards.items():
+                    field = schema["properties"][key]
+                    self.assertNotIn("default", field)
+                    validator = Draft202012Validator(field)
+                    self.assertTrue(validator.is_valid(value))
+                    for bad in (None, "", "unknown", "X" * 64):
+                        self.assertFalse(validator.is_valid(bad))
+                    self.assertNotIn(key, optional[name].get("required", []))
+        self.assertEqual(strict, asyncio.run(schemas(True)))
