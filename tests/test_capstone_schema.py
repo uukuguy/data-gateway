@@ -1062,3 +1062,102 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
         binding = report["evidence_binding"]
         assert binding["directory_mapping_rechecked"] is True
         assert binding["source_revision_bound"] is False
+
+
+@pytest.mark.parametrize(
+    "change,reason",
+    [
+        ("stable", "ok"),
+        ("direction", "preflight_evidence_mismatch"),
+        ("changed_target", "preflight_schema_mismatch"),
+        ("changed_mapping", "foreign_key_mismatch"),
+        ("duplicate", "foreign_key_ambiguous"),
+        ("unbound", "preflight_schema_mismatch"),
+    ],
+)
+def test_unversioned_foreign_key_recheck(change, reason):
+    from scripts.check_capstone_schema import preflight_foreign_key
+
+    source = dict(
+        table_ref="d.x",
+        columns=[dict(name="a"), dict(name="b")],
+        primary_key=[],
+        readable=True,
+    )
+    target = dict(
+        table_ref="d.y", columns=[dict(name="z")], primary_key=["z"], readable=True
+    )
+    calls = []
+
+    async def read(tool, **kw):
+        calls.append(tool)
+        if tool == "describe":
+            if kw["table"] == "d.x":
+                assert kw["include_foreign_keys"]
+                name = "b" if change == "changed_mapping" and len(calls) > 3 else "a"
+                relation = dict(
+                    target_table="d.y",
+                    pairs=[dict(source_column=name, target_column="z")],
+                )
+                return "ok", dict(
+                    source,
+                    foreign_key_scope="visible_outgoing_primary_keys",
+                    foreign_keys=[relation]
+                    * (2 if change == "duplicate" and len(calls) > 3 else 1),
+                )
+            assert kw["table"] == "d.y"
+            if change == "changed_target" and len(calls) > 3:
+                return "ok", dict(target, columns=[dict(name="z", data_type="VARCHAR")])
+            return "ok", target
+        assert tool == "prepare"
+        (join,) = kw["request"]["joins"]
+        assert (
+            join["left"] == "t.a"
+            and join["right"] == "r.z"
+            and "additional_pairs" not in join
+        )
+        tables = [
+            dict(
+                alias=a,
+                table_ref=t["table_ref"],
+                primary_key=t["primary_key"],
+                schema_sha256=fingerprint([t["columns"], t["primary_key"]]),
+            )
+            for a, t in (("t", source), ("r", target))
+        ]
+        if change == "unbound":
+            tables[1]["schema_sha256"] = "0" * 64
+        return "ok", dict(
+            request_sha256=fingerprint(kw["request"]),
+            query_executed=False,
+            execution_plan=dict(data_query_executed=False),
+            execution_allowed=True,
+            outputs=["joined_rows"],
+            business_semantics_verified=False,
+            limit=1,
+            scan_risk="unknown",
+            query_ref="1" * 64,
+            tables=tables,
+            join_review=dict(
+                cardinality_verified=False,
+                edges=[
+                    dict(
+                        confirmed_foreign_key_direction=None
+                        if change == "direction"
+                        else "left_to_right",
+                        key_coverage=dict(right=dict(match="full")),
+                    )
+                ],
+            ),
+        )
+
+    status, proof = asyncio.run(
+        preflight_foreign_key(read, "describe", "prepare", source, "d.y", recheck=True)
+    )
+    assert status == reason
+    if reason == "ok":
+        assert proof["mapping_rechecked"] and proof["field_pairs"] == 1
+        assert calls == ["describe", "describe", "prepare", "describe", "describe"]
+        assert "d.y" not in json.dumps(proof) and "query_ref" not in proof
+    else:
+        assert proof is None

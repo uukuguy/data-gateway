@@ -95,8 +95,22 @@ async def discover(
     object_type=None,
     relation=None,
     directory_receipt=None,
+    foreign_key_target=None,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
+    join_check = foreign_key_target is not None
+    if join_check and (
+        not isinstance(foreign_key_target, str)
+        or not all(foreign_key_target.partition(".")[::2])
+        or "\x00" in foreign_key_target
+        or len(foreign_key_target) > 512
+        or preflight is not None
+        or relation is not None
+        or verify_synthetic
+    ):
+        raise ValueError(
+            "Use one fully qualified foreign key target without aggregation or directory relation"
+        )
     if directory_receipt is not None:
         if not from_pair or object_type is None:
             raise ValueError("Directory receipts require paired object discovery")
@@ -211,7 +225,11 @@ async def discover(
             "Supply a driver and a table search or column names or keywords"
         )
     catalog = await client.prepare()
-    roles = QUERY_ROLES if verify_synthetic else QUERY_ROLES[: 3 if preflight else 2]
+    roles = (
+        QUERY_ROLES
+        if verify_synthetic
+        else QUERY_ROLES[: 3 if preflight or join_check else 2]
+    )
     if from_pair:
         reason, pair = await resolve_pair(
             client,
@@ -249,8 +267,10 @@ async def discover(
     arguments = [set(search_args), fields]
     if object_type is not None and driver == "sqlite":
         arguments[0].add("expected_source_revision")
-    if preflight:
+    if preflight or join_check:
         arguments.append({"request"} | (fields - {"table"}))
+    if join_check:
+        fields.add("include_foreign_keys")
     if verify_synthetic:
         arguments.append({"request", "expected_source_revision", "expected_query_ref"})
     status, checked = await validate_route(client, catalog, route, arguments)
@@ -309,7 +329,7 @@ async def discover(
                 "source_revision_unavailable",
             ):
                 return "source_revision_invalid", None
-            if preflight and key == route[3]:
+            if (preflight or join_check) and key == route[3]:
                 return "preflight_failed", None
             if verify_synthetic and key == route[4]:
                 return "execution_failed", None
@@ -396,6 +416,17 @@ async def discover(
     if len(candidates) != 1:
         return "table_not_unique", None
     chosen = candidates[0]
+    if join_check:
+        status, evidence = await preflight_foreign_key(
+            read, describe, route[3], chosen, foreign_key_target, recheck=pin is None
+        )
+        if evidence is None:
+            return status, None
+        if reason := catalog_mismatch(
+            catalog_receipt(await client.prepare()), baseline
+        ):
+            return reason, None
+        chosen = dict(chosen, foreign_key_preflight=evidence)
     if preflight:
         request = aggregate_request(chosen, preflight, window)
         if verify_synthetic:
@@ -420,7 +451,6 @@ async def discover(
             return reason, None
         chosen = dict(chosen, prepared_request=request, prepared_plan=plan)
         if verify_synthetic:
-
             from scripts.capstone_aggregate_check import (
                 reference_rows,
                 verify_aggregate,
@@ -457,7 +487,9 @@ async def discover(
         status, final_directory = await read(directory[0][1], directory_read=True)
         if final_directory is None:
             return status, None
-        if reason := catalog_mismatch(catalog_receipt(await client.prepare()), baseline):
+        if reason := catalog_mismatch(
+            catalog_receipt(await client.prepare()), baseline
+        ):
             return reason, None
         if fingerprint(final_directory.get("object_types")) != mapping_digest:
             return "directory_mapping_changed", None
@@ -490,6 +522,124 @@ async def discover(
     return "ok", dict(chosen, evidence_binding=binding)
 
 
+async def preflight_foreign_key(
+    read, describe, prepare, source, target_ref, *, recheck
+):
+    """Resolve only an exact declared mapping. Never send a data execution request."""
+
+    async def mapping():
+        status, current = await read_definition(
+            read, describe, source["table_ref"], include_foreign_keys=True
+        )
+        if current is None:
+            return status, None
+        if any(current[k] != source[k] for k in ("columns", "primary_key")):
+            return "preflight_schema_mismatch", None
+        keys = current.get("foreign_keys")
+        if current.get(
+            "foreign_key_scope"
+        ) != "visible_outgoing_primary_keys" or not isinstance(keys, list):
+            return "foreign_key_unavailable", None
+        if any(
+            not isinstance(k, dict) or not isinstance(k.get("target_table"), str)
+            for k in keys
+        ):
+            return "foreign_key_mismatch", None
+        matches = [k for k in keys if k["target_table"] == target_ref]
+        if not matches:
+            return "foreign_key_unavailable", None
+        if len(matches) != 1:
+            return "foreign_key_ambiguous", None
+        return "ok", matches[0]
+
+    status, relation = await mapping()
+    if relation is None:
+        return status, None
+    status, target = await read_definition(read, describe, target_ref)
+    if target is None:
+        return status, None
+    pairs = relation.get("pairs")
+    if (
+        not isinstance(pairs, list)
+        or not 1 <= len(pairs) <= 40
+        or not all(
+            isinstance(p, dict)
+            and all(
+                isinstance(p.get(k), str) for k in ("source_column", "target_column")
+            )
+            for p in pairs
+        )
+    ):
+        return "foreign_key_mismatch", None
+    local = {p["source_column"] for p in pairs}
+    remote = {p["target_column"] for p in pairs}
+    if (
+        len(local) != len(pairs)
+        or len(remote) != len(pairs)
+        or not local <= {c["name"] for c in source["columns"]}
+        or remote != set(target["primary_key"])
+    ):
+        return "foreign_key_mismatch", None
+    fields = [
+        dict(left="t." + p["source_column"], right="r." + p["target_column"])
+        for p in pairs
+    ]
+    edge = dict(
+        table=target_ref,
+        alias="r",
+        kind="left",
+        foreign_key_direction="left_to_right",
+        **fields[0],
+    )
+    if len(fields) > 1:
+        edge["additional_pairs"] = fields[1:]
+    request = dict(
+        table=source["table_ref"],
+        joins=[edge],
+        limit=1,
+        aggregates=[{"op": "count", "field": "*", "as": "joined_rows"}],
+    )
+    status, plan = await read(prepare, request=request)
+    if plan is None:
+        return status, None
+    if reason := check_plan(source, request, plan, target=target):
+        return reason, None
+    review = plan.get("join_review") or {}
+    edges = review.get("edges")
+    if (
+        not isinstance(edges, list)
+        or len(edges) != 1
+        or edges[0].get("confirmed_foreign_key_direction") != "left_to_right"
+        or edges[0].get("key_coverage", {}).get("right", {}).get("match") != "full"
+        or review.get("cardinality_verified") is not False
+        or plan.get("execution_allowed") is not True
+    ):
+        return "preflight_evidence_mismatch", None
+    if recheck:
+        status, final = await mapping()
+        if final is None:
+            return status, None
+        if final != relation:
+            return "foreign_key_mismatch", None
+        status, final_target = await read_definition(read, describe, target_ref)
+        if final_target is None:
+            return status, None
+        if any(final_target[k] != target[k] for k in ("columns", "primary_key")):
+            return "preflight_schema_mismatch", None
+    return "ok", dict(
+        target_table_sha256=fingerprint(target_ref),
+        target_schema_sha256=fingerprint([target["columns"], target["primary_key"]]),
+        foreign_key_sha256=fingerprint(pairs),
+        field_pairs=len(pairs),
+        mapping_rechecked=recheck,
+        request_sha256=plan["request_sha256"],
+        scan_risk=plan["scan_risk"],
+        query_executed=False,
+        cardinality_verified=False,
+        business_semantics_verified=False,
+    )
+
+
 def aggregate_request(schema, op, window):
     fields = schema["field_bindings"]
     request = dict(
@@ -504,7 +654,7 @@ def aggregate_request(schema, op, window):
     return request
 
 
-def check_plan(schema, request, plan):
+def check_plan(schema, request, plan, *, target=None):
     """Do not export or execute a mismatched, stale or ambiguous plan."""
     if (
         plan.get("query_executed") is not False
@@ -524,21 +674,24 @@ def check_plan(schema, request, plan):
     ):
         return "preflight_evidence_mismatch"
     tables = plan.get("tables")
+    expected = [("t", schema)]
+    if target is not None:
+        expected.append(("r", target))
     if (
         not isinstance(tables, list)
-        or len(tables) != 1
-        or not isinstance(tables[0], dict)
+        or len(tables) != len(expected)
+        or not all(isinstance(t, dict) for t in tables)
     ):
         return "preflight_evidence_mismatch"
-    table = tables[0]
-    if (
-        table.get("alias") != "t"
-        or table.get("table_ref") != schema["table_ref"]
-        or table.get("primary_key") != schema["primary_key"]
-        or table.get("schema_sha256")
-        != fingerprint([schema["columns"], schema["primary_key"]])
-    ):
-        return "preflight_schema_mismatch"
+    for table, (alias, definition) in zip(tables, expected):
+        if (
+            table.get("alias") != alias
+            or table.get("table_ref") != definition["table_ref"]
+            or table.get("primary_key") != definition["primary_key"]
+            or table.get("schema_sha256")
+            != fingerprint([definition["columns"], definition["primary_key"]])
+        ):
+            return "preflight_schema_mismatch"
     return None
 
 
@@ -570,9 +723,9 @@ def match_fields(schema, requirements, *, calendar_window=False):
     return "ok", bindings
 
 
-async def read_definition(read, describe, ref):
+async def read_definition(read, describe, ref, **options):
     """Describe only the exact table declared by the authorized service."""
-    status, schema = await read(describe, table=ref)
+    status, schema = await read(describe, table=ref, **options)
     if schema is None:
         return status, None
     if schema.get("table_ref") != ref or schema.get("readable") is not True:
@@ -620,7 +773,9 @@ async def read_schema(
     return "ok", schema
 
 
-def receipt(status, schema, *, preflight=False, verify_synthetic=False):
+def receipt(
+    status, schema, *, preflight=False, verify_synthetic=False, join_check=False
+):
     report = dict(
         scope=(
             "authorized_aggregate_preflight_only"
@@ -631,7 +786,12 @@ def receipt(status, schema, *, preflight=False, verify_synthetic=False):
         business_data_verified=False,
         production_verified=False,
     )
+    if join_check:
+        report["scope"] = "authorized_foreign_key_preflight_only"
     guidance = {
+        "foreign_key_unavailable": "Check whether this source exposes a visible outgoing reference to the exact target primary key.",
+        "foreign_key_ambiguous": "Multiple references match. Review their meanings before choosing a mapping.",
+        "foreign_key_mismatch": "Rediscover both table definitions and the complete ordered foreign key.",
         "preflight_schema_mismatch": "Discard the plan and rediscover the authorized schema.",
         "preflight_evidence_mismatch": "Verify the preflight contract and request binding before proceeding.",
         "source_revision_invalid": "Discard this evidence set and rediscover the source.",
@@ -662,6 +822,11 @@ def receipt(status, schema, *, preflight=False, verify_synthetic=False):
         )
         if "evidence_binding" in schema:
             report["evidence_binding"] = schema["evidence_binding"]
+        if "foreign_key_preflight" in schema:
+            report.update(
+                scope="authorized_foreign_key_preflight_only",
+                **schema["foreign_key_preflight"],
+            )
         if "prepared_plan" in schema:
             plan = schema["prepared_plan"]
             report.update(
@@ -697,7 +862,7 @@ def main(*, allow_synthetic=True):
         description=(
             __doc__
             if allow_synthetic
-            else "Check authorized table metadata or preflight an aggregate without executing it."
+            else "Check authorized table metadata or preflight an aggregate or declared join without executing it."
         ),
         allow_abbrev=False,
     )
@@ -714,6 +879,10 @@ def main(*, allow_synthetic=True):
         help="Use the unique reviewed directory/query pair for metadata or preflight only",
     )
     parser.add_argument("--query", default="")
+    parser.add_argument(
+        "--foreign-key-target",
+        help="Preflight one declared outgoing join to this exact schema.table without reading records",
+    )
     parser.add_argument(
         "--directory-receipt",
         type=Path,
@@ -808,9 +977,11 @@ def main(*, allow_synthetic=True):
                     object_type=args.object_type,
                     relation=args.relation,
                     directory_receipt=directory_receipt,
+                    foreign_key_target=args.foreign_key_target,
                 )
             ),
             preflight=args.preflight is not None,
+            join_check=args.foreign_key_target is not None,
             verify_synthetic=args.verify_synthetic,
         )
     except Exception:

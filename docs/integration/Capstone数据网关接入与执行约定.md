@@ -109,6 +109,18 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 `sources`、`pair`、`schema` 分别对应下文三个同名源码检查命令。只需单独核对配对时使用 `pair`。需要聚合预检时给 `schema` 增加下文的字段、窗口和 `--preflight` 参数。此包不提供合成数据执行与复算选项。退出码 2 表示参数有误或检查未通过，结合标准错误或回执中的 `stop_reason` 处理。不要把空结果解释为业务不存在。
 
+#### 仅预检外键关联
+
+将 `SOURCE_TERM` 设为能定位唯一源表的授权目录检索词，`TARGET_REF` 设为已核对的完整目标表名（含模式名）。源表须声明指向目标表完整主键的外键。
+
+```sh
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --term "$SOURCE_TERM" --foreign-key-target "$TARGET_REF"
+```
+
+工具按外键声明顺序预检左关联计数，核对请求指纹、两张表的结构及关联方向。没有来源版本号时，预检后再次读取外键及目标结构。此选项与聚合预检和目录关系核查分开使用。返回 `foreign_key_ambiguous` 表示同一目标有多条候选映射，需先核实业务含义。`foreign_key_unavailable` 表示当前授权元数据无法确认外键，映射快照也可能出现此结果。
+
+成功回执的范围为 `authorized_foreign_key_preflight_only`。回执包含字段对数、指纹、扫描风险和复查状态，不带表名、列名或可执行的查询引用。全程不执行数据查询，不能据此确认关联基数或业务数据正确。
+
 #### 现场核对数据库驱动
 
 在已能导入 Capstone 客户端的网关项目环境中，指定现场连接文件 `CONNECTION` 和本次新建的回执路径 `RECEIPT`。以下示例适用于现场明确要求达梦且环境声明为 `live_production` 的场景。先核对来源回执，再执行配对。若有多个来源，配对时用 `--source-sha256` 指定已核准的来源指纹。

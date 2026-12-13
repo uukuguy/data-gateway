@@ -83,6 +83,10 @@ def test_field_cli_over_isolated_http(tmp_path):
                 "CREATE TABLE SG_CON_PWRGRID_B(ID TEXT, NAME TEXT, PARENT_ID TEXT)"
             )
             db.executescript("""
+                CREATE TABLE ref_key (a TEXT,b TEXT,PRIMARY KEY(a,b));
+                CREATE TABLE fk_source (x TEXT,y TEXT,FOREIGN KEY(x,y) REFERENCES ref_key(b,a));
+                CREATE TABLE fk_dual (x TEXT,y TEXT,FOREIGN KEY(x,y) REFERENCES ref_key(a,b),
+                    FOREIGN KEY(x,y) REFERENCES ref_key(b,a));
                 CREATE TABLE SG_DEV_ACLINE_B(ID TEXT, NAME TEXT, START_ST_ID TEXT);
                 CREATE TABLE SG_CON_PLANT_B(ID TEXT, NAME TEXT);
                 CREATE TABLE SG_CON_SUBSTATION_B(ID TEXT, NAME TEXT, PG_ID TEXT);
@@ -93,6 +97,24 @@ def test_field_cli_over_isolated_http(tmp_path):
         baseline.write_text(json.dumps(await cli("sources", *conn)))
         common = (*conn, "--baseline", baseline, "--expect-driver", "sqlite")
         assert (await cli("pair", *common, "--require-source-revision"))["pair_found"]
+        fk = (*common, "--from-pair", "--foreign-key-target", "main.ref_key", "--query")
+        checked = await cli("schema", *fk, "fk_source")
+        assert checked["scope"] == "authorized_foreign_key_preflight_only"
+        assert checked["field_pairs"] == 2 and not checked["query_executed"]
+        assert (
+            not checked["cardinality_verified"]
+            and not checked["business_semantics_verified"]
+        )
+        assert "ref_key" not in json.dumps(checked) and "fk_source" not in json.dumps(
+            checked
+        )
+        assert (await cli("schema", *fk, "fk_dual", code=2))[
+            "stop_reason"
+        ] == "foreign_key_ambiguous"
+        assert (await cli("schema", *fk, "test_window", code=2))[
+            "stop_reason"
+        ] == "foreign_key_unavailable"
+        assert not reads
         directory = await cli("pair", *common, "--list-objects")
         choices = {item["object_type"]: item for item in directory["object_types"]}
         assert directory["scope"] == "authorized_directory_metadata_only"
@@ -211,6 +233,9 @@ def test_field_cli_over_isolated_http(tmp_path):
             with_catalog=True,
             extra_query_tables=(
                 "main.test_window",
+                "main.ref_key",
+                "main.fk_source",
+                "main.fk_dual",
                 "main.SG_DEV_ACLINE_B",
                 "main.SG_CON_SUBSTATION_B",
             ),
