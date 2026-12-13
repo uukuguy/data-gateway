@@ -121,6 +121,18 @@ sha256sum -c data-gateway-check.pyz.sha256
 
 成功回执的范围为 `authorized_foreign_key_preflight_only`。回执包含字段对数、指纹、扫描风险和复查状态，不带表名、列名或可执行的查询引用。全程不执行数据查询，不能据此确认关联基数或业务数据正确。
 
+#### 按业务目录声明核对外键
+
+已从 `pair --list-objects` 取得目录回执时，可以直接用对象类型和关系标识核对，无需提供物理表名。将 `DIRECTORY` 指向该回执，使用其中的 `OBJECT_TYPE` 和 `RELATION`。
+
+```sh
+"$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --directory-receipt "$DIRECTORY" --object-type "$OBJECT_TYPE" --relation "$RELATION" --require-relation-fk
+```
+
+此模式要求关系只指向一个对象类型，且目录明确声明源字段和目标身份字段。即使多条外键指向同一张表，也仅接受与目录两端字段完全一致的唯一声明。当前目录定义单字段关系，复合键请使用上节的独立外键预检。旧目录缺少目标字段时返回 `relation_key_unavailable`，多目标时返回 `relation_target_ambiguous`，配对不符时返回 `relation_foreign_key_mismatch`。不能同时指定 `--foreign-key-target` 或聚合预检。
+
+成功回执中 `evidence_binding.directory_foreign_key_matched=true` 表示两项元数据声明相符。`relationship_verified` 仍为 false，全程不读取业务行。未指定此选项时，原有 `--relation` 继续只核对字段和目标结构。
+
 #### 现场核对数据库驱动
 
 在已能导入 Capstone 客户端的网关项目环境中，指定现场连接文件 `CONNECTION` 和本次新建的回执路径 `RECEIPT`。以下示例适用于现场明确要求达梦且环境声明为 `live_production` 的场景。先核对来源回执，再执行配对。若有多个来源，配对时用 `--source-sha256` 指定已核准的来源指纹。

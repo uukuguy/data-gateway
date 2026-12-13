@@ -3,7 +3,7 @@ import re
 from collections import defaultdict
 from fnmatch import fnmatchcase
 from .database.drivers import Table
-from .business import BusinessObjects, OBJECTS
+from .business import BusinessObjects, OBJECTS, OBJECT_ID_FIELD
 
 
 def _index_use(indexes):
@@ -224,7 +224,7 @@ class SemanticCatalog:
                 'definitions_complete': prop_gap is None,
                 'semantic_status': self._semantic_status(active, prop_gap is None),
                 'declared_links': declared, 'gateway_relations': [
-                    {'relation':relation, 'target_object_types':list(targets),
+                    {'relation':relation, 'target_field':OBJECT_ID_FIELD, 'target_object_types':list(targets),
                      'target_tables':[bindings.get(t, self.objects._table(t)) for t in targets],
                      'source_evidence':{'kind':'registered_business_rule','object_type':kind,'field':field},
                      'cardinality_verified':False}

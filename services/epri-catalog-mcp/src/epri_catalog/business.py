@@ -3,6 +3,9 @@ from dataclasses import dataclass
 
 from .errors import SourceError
 
+# The same column is used by find(object_id=...) for all registered targets.
+OBJECT_ID_FIELD = 'ID'
+
 # Explicit source mappings, never inferred from names or identifier prefixes.
 OBJECTS = {
     'weather_station': ('气象站', 'SG_COM_WEATHERSTATION_B', [('declared_near_station', 'NEAR_STATION', ('common_station',))]),
@@ -94,7 +97,7 @@ class BusinessObjects:
             status = 'targets_incomplete'
         else:
             status = 'schema_ready'
-        return {'relation': name, 'source_field': field, 'target_object_types': list(targets),
+        return {'relation': name, 'source_field': field, 'target_field': OBJECT_ID_FIELD, 'target_object_types': list(targets),
                 'schema_status': status, 'source_field_present': present,
                 'unavailable_target_types': unavailable, 'relationship_verified': False}
 
@@ -108,7 +111,7 @@ class BusinessObjects:
             reason = mappings[kind].reason
             available = reason is None
             types.append({'object_type': kind, 'label': label, 'queryable': available,
-                          'identity_fields': ['ID', 'NAME'], 'reason': reason, 'direct_relation_types': [r[0] for r in relations],
+                          'identity_fields': [OBJECT_ID_FIELD, 'NAME'], 'reason': reason, 'direct_relation_types': [r[0] for r in relations],
                           'direct_relations': [self._relation_schema(kind, r, mappings) for r in relations],
                           'find_tool': 'find_business_objects', 'detail_tool': 'get_business_object',
                           'exploration': {'tool':'describe_data_table','table':mappings[kind].table}})
@@ -134,7 +137,7 @@ class BusinessObjects:
         self.backend._page_limits(limit, offset)
         table = self._require_table(object_type)
         filters = {}
-        for key, value in [('NAME', name), ('ID', object_id)]:
+        for key, value in [('NAME', name), (OBJECT_ID_FIELD, object_id)]:
             if value is not None:
                 if not isinstance(value, str) or not value or len(value) > 256:
                     raise ValueError('Object name and identifier must be nonempty strings up to 256 characters')

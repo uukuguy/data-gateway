@@ -80,7 +80,8 @@ def test_field_cli_over_isolated_http(tmp_path):
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("CREATE TABLE test_window(amount REAL, stamp TIMESTAMP(6))")
             db.execute(
-                "CREATE TABLE SG_CON_PWRGRID_B(ID TEXT, NAME TEXT, PARENT_ID TEXT)"
+                "CREATE TABLE SG_CON_PWRGRID_B(ID TEXT PRIMARY KEY, NAME TEXT REFERENCES SG_CON_PWRGRID_B(ID), "
+                "PARENT_ID TEXT REFERENCES SG_CON_PWRGRID_B(ID))"
             )
             db.executescript("""
                 CREATE TABLE ref_key (a TEXT,b TEXT,PRIMARY KEY(a,b));
@@ -89,7 +90,7 @@ def test_field_cli_over_isolated_http(tmp_path):
                     FOREIGN KEY(x,y) REFERENCES ref_key(b,a));
                 CREATE TABLE SG_DEV_ACLINE_B(ID TEXT, NAME TEXT, START_ST_ID TEXT);
                 CREATE TABLE SG_CON_PLANT_B(ID TEXT, NAME TEXT);
-                CREATE TABLE SG_CON_SUBSTATION_B(ID TEXT, NAME TEXT, PG_ID TEXT);
+                CREATE TABLE SG_CON_SUBSTATION_B(ID TEXT, NAME TEXT REFERENCES SG_CON_PWRGRID_B(ID), PG_ID TEXT);
             """)
         assert not (await cli("doctor"))["gateway_contacted"]
         conn = ("--connection", client.connection_path, "--expect", "synthetic")
@@ -176,6 +177,35 @@ def test_field_cli_over_isolated_http(tmp_path):
         assert "SG_CON_PWRGRID_B" not in json.dumps(mapped)
         assert binding["target_types_checked"] == 1
         assert len(binding["target_schemas_sha256"]) == 64
+        verified = await cli("schema", *selection, "--require-relation-fk")
+        assert verified["stop_reason"] is None and not verified["query_executed"]
+        assert verified["evidence_binding"]["directory_foreign_key_matched"] is True
+        assert verified["evidence_binding"]["relationship_verified"] is False
+        assert (
+            verified["evidence_binding"]["target_schemas_sha256"]
+            == binding["target_schemas_sha256"]
+        )
+        assert "PARENT_ID" not in json.dumps(verified) and "SG_CON_" not in json.dumps(
+            verified
+        )
+        for kind, relation, reason in [
+            ("line", "start_station", "relation_target_ambiguous"),
+            ("substation", "grid", "relation_foreign_key_mismatch"),
+        ]:
+            rejected = await cli(
+                "schema",
+                *common,
+                "--from-pair",
+                "--object-type",
+                kind,
+                "--relation",
+                relation,
+                "--require-relation-fk",
+                code=2,
+            )
+            assert rejected["stop_reason"] == reason
+            assert "evidence_binding" not in rejected
+        assert not reads
         # Both targets are mapped in the directory. Only one is authorized for query.
         refused = await cli(
             "schema",

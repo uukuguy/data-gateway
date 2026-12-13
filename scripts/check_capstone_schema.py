@@ -96,10 +96,20 @@ async def discover(
     relation=None,
     directory_receipt=None,
     foreign_key_target=None,
+    require_relation_fk=False,
 ):
     """Return a schema to the caller only after rechecking the authorized view."""
-    join_check = foreign_key_target is not None
-    if join_check and (
+    join_check = foreign_key_target is not None or require_relation_fk
+    if require_relation_fk and (
+        relation is None
+        or foreign_key_target is not None
+        or preflight is not None
+        or verify_synthetic
+    ):
+        raise ValueError(
+            "Relation FK preflight requires one directory relation and no target override or aggregate"
+        )
+    if foreign_key_target is not None and (
         not isinstance(foreign_key_target, str)
         or not all(foreign_key_target.partition(".")[::2])
         or "\x00" in foreign_key_target
@@ -357,6 +367,22 @@ async def discover(
             return status, None
         mapping_digest = fingerprint(data["object_types"])
         query, required_columns, target_mappings = mapping
+        if require_relation_fk:
+            if len(target_mappings) != 1:
+                return "relation_target_ambiguous", None
+            # object_mapping already validated uniqueness of the type and relation.
+            item = next(
+                x for x in data["object_types"] if x["object_type"] == object_type
+            )
+            edge = next(
+                e for e in item["direct_relations"] if e["relation"] == relation
+            )
+            foreign_key_target, target_fields = next(iter(target_mappings.values()))
+            if edge.get("target_field") not in target_fields:
+                return "relation_key_unavailable", None
+            declared = dict(
+                source_column=edge["source_field"], target_column=edge["target_field"]
+            )
         search_args["query"] = query
     status, page = await read(search, **search_args)
     if page is None:
@@ -403,7 +429,7 @@ async def discover(
                 business_semantics_verified=False,
             )
         candidates.append(schema)
-    if relation is not None and len(candidates) == 1:
+    if relation is not None and len(candidates) == 1 and not require_relation_fk:
         status, target_digest = await check_relation_targets(
             read, describe, candidates[0], target_mappings
         )
@@ -418,7 +444,14 @@ async def discover(
     chosen = candidates[0]
     if join_check:
         status, evidence = await preflight_foreign_key(
-            read, describe, route[3], chosen, foreign_key_target, recheck=pin is None
+            read,
+            describe,
+            route[3],
+            chosen,
+            foreign_key_target,
+            recheck=pin is None,
+            declared=declared if require_relation_fk else None,
+            target_mappings=target_mappings if require_relation_fk else None,
         )
         if evidence is None:
             return status, None
@@ -426,6 +459,8 @@ async def discover(
             catalog_receipt(await client.prepare()), baseline
         ):
             return reason, None
+        if require_relation_fk:
+            target_digest = evidence.pop("target_schemas_sha256")
         chosen = dict(chosen, foreign_key_preflight=evidence)
     if preflight:
         request = aggregate_request(chosen, preflight, window)
@@ -519,11 +554,21 @@ async def discover(
             binding["target_types_checked"] = len(target_mappings)
             binding["target_schemas_sha256"] = target_digest
             binding["relationship_verified"] = False
+            if require_relation_fk:
+                binding["directory_foreign_key_matched"] = True
     return "ok", dict(chosen, evidence_binding=binding)
 
 
 async def preflight_foreign_key(
-    read, describe, prepare, source, target_ref, *, recheck
+    read,
+    describe,
+    prepare,
+    source,
+    target_ref,
+    *,
+    recheck,
+    declared=None,
+    target_mappings=None,
 ):
     """Resolve only an exact declared mapping. Never send a data execution request."""
 
@@ -548,6 +593,10 @@ async def preflight_foreign_key(
         matches = [k for k in keys if k["target_table"] == target_ref]
         if not matches:
             return "foreign_key_unavailable", None
+        if declared is not None:
+            matches = [key for key in matches if key.get("pairs") == [declared]]
+            if not matches:
+                return "relation_foreign_key_mismatch", None
         if len(matches) != 1:
             return "foreign_key_ambiguous", None
         return "ok", matches[0]
@@ -558,6 +607,15 @@ async def preflight_foreign_key(
     status, target = await read_definition(read, describe, target_ref)
     if target is None:
         return status, None
+    extra = {}
+    if target_mappings is not None:
+        # Reuse the exact target definition being bound to this plan.
+        status, digest = await check_relation_targets(
+            read, describe, target, target_mappings
+        )
+        if status != "ok":
+            return status, None
+        extra["target_schemas_sha256"] = digest
     pairs = relation.get("pairs")
     if (
         not isinstance(pairs, list)
@@ -627,6 +685,7 @@ async def preflight_foreign_key(
         if any(final_target[k] != target[k] for k in ("columns", "primary_key")):
             return "preflight_schema_mismatch", None
     return "ok", dict(
+        **extra,
         target_table_sha256=fingerprint(target_ref),
         target_schema_sha256=fingerprint([target["columns"], target["primary_key"]]),
         foreign_key_sha256=fingerprint(pairs),
@@ -789,6 +848,9 @@ def receipt(
     if join_check:
         report["scope"] = "authorized_foreign_key_preflight_only"
     guidance = {
+        "relation_key_unavailable": "Review the published target field. Do not infer it from identity field order.",
+        "relation_target_ambiguous": "Review all declared target types before choosing a relationship.",
+        "relation_foreign_key_mismatch": "Directory columns do not match the declared foreign key. Review both mappings.",
         "foreign_key_unavailable": "Check whether this source exposes a visible outgoing reference to the exact target primary key.",
         "foreign_key_ambiguous": "Multiple references match. Review their meanings before choosing a mapping.",
         "foreign_key_mismatch": "Rediscover both table definitions and the complete ordered foreign key.",
@@ -896,6 +958,11 @@ def main(*, allow_synthetic=True):
         help="Require a declared relation with all target schemas available",
     )
     parser.add_argument(
+        "--require-relation-fk",
+        action="store_true",
+        help="Preflight the directory relation only when its field mapping matches a declared foreign key",
+    )
+    parser.add_argument(
         "--column",
         action="append",
         help="Require an exact column name, repeat up to 8 times",
@@ -978,10 +1045,11 @@ def main(*, allow_synthetic=True):
                     relation=args.relation,
                     directory_receipt=directory_receipt,
                     foreign_key_target=args.foreign_key_target,
+                    require_relation_fk=args.require_relation_fk,
                 )
             ),
             preflight=args.preflight is not None,
-            join_check=args.foreign_key_target is not None,
+            join_check=args.foreign_key_target is not None or args.require_relation_fk,
             verify_synthetic=args.verify_synthetic,
         )
     except Exception:

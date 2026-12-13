@@ -582,6 +582,21 @@ def test_reject_unbound_plan(fault):
 @pytest.mark.parametrize(
     "opts",
     [
+        {"require_relation_fk": True},
+        {
+            "require_relation_fk": True,
+            "relation": "r",
+            "object_type": "o",
+            "from_pair": True,
+            "foreign_key_target": "a.b",
+        },
+        {
+            "require_relation_fk": True,
+            "relation": "r",
+            "object_type": "o",
+            "from_pair": True,
+            "preflight": "avg",
+        },
         {"preflight": "sum"},
         {"preflight": "avg", "numeric_field": "a", "time_field": "t"},
         {

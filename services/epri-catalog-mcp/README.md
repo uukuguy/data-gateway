@@ -14,7 +14,7 @@
 
 ## 发现对象和关系的结构缺口
 
-`discover_business_objects` 只读取授权元数据。`queryable` 表示对象身份字段 `identity_fields` 可读。每条 `direct_relations` 独立给出 `source_field_present`、`unavailable_target_types` 及 `schema_status`。
+`discover_business_objects` 只读取授权元数据。`queryable` 表示对象身份字段 `identity_fields` 可读。每条 `direct_relations` 的 `source_field` 和 `target_field` 分别声明源表引用字段和目标对象查找字段，后者与按对象标识查询使用同一列。字段级 `gateway_relations` 也返回相同的目标字段。这些映射来自已注册业务规则，数据库是否声明了相同的外键需另行核对。每条关系独立给出 `source_field_present`、`unavailable_target_types` 及 `schema_status`。
 
 | 状态 | 含义 |
 | --- | --- |

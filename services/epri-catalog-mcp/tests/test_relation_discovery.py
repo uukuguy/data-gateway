@@ -56,6 +56,7 @@ class RelationDiscoveryTests(unittest.TestCase):
         self.assertTrue(types["line"]["queryable"])
         self.assertEqual(types["line"]["exploration"]["table"], "main.sg_dev_acline_b")
         start, end = types["line"]["direct_relations"]
+        self.assertEqual(start["target_field"], "ID")
         self.assertEqual(start["schema_status"], "targets_incomplete")
         self.assertEqual(
             start["unavailable_target_types"],
@@ -119,6 +120,7 @@ class RelationDiscoveryTests(unittest.TestCase):
             start = next(c for c in detail["columns"] if c["name"] == "START_ST_ID")
             edge, = start["gateway_relations"]
             self.assertEqual(edge["relation"], "start_station")
+            self.assertEqual(edge["target_field"], line["direct_relations"][0]["target_field"])
             self.assertEqual(edge["target_object_types"], line["direct_relations"][0]["target_object_types"])
             self.assertTrue(all(t.startswith("main.") for t in edge["target_tables"]))
             self.assertFalse(edge["cardinality_verified"])
