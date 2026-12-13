@@ -16,7 +16,7 @@ def test_same_source_query_routing(monkeypatch, cache_seconds):
     from scripts.check_capstone_catalog import fingerprint
     from scripts.check_capstone_native_grants import authorize, run
     from scripts.check_capstone_pair import check
-    from scripts.check_capstone_schema import discover
+    from scripts.check_capstone_schema import discover, receipt
     from scripts.check_capstone_sources import check_sources
 
     monkeypatch.setenv("DATA_GATEWAY_UPSTREAM_CATALOG_CACHE_SECONDS", cache_seconds)
@@ -38,7 +38,7 @@ def test_same_source_query_routing(monkeypatch, cache_seconds):
     async def verify(root, token, client, path, gate, reads):
         with closing(sqlite3.connect(path)) as db, db:
             db.execute(
-                "CREATE TABLE SG_CON_PWRGRID_B(ID TEXT, NAME TEXT, PARENT_ID TEXT)"
+                "CREATE TABLE SG_CON_PWRGRID_B(ID TEXT, NAME TEXT, PARENT_ID TEXT, amount INTEGER)"
             )
         baseline = await check_sources(client, "synthetic")
         events.clear()
@@ -77,6 +77,41 @@ def test_same_source_query_routing(monkeypatch, cache_seconds):
             ]
             events.clear()
 
+        async def numeric(**options):
+            return await discover(
+                client,
+                baseline,
+                "synthetic",
+                None,
+                None,
+                "sqlite",
+                from_pair=True,
+                exact_table="main.SG_CON_PWRGRID_B",
+                numeric_field="amount",
+                **options,
+            )
+
+        def pair_for(instance):
+            return fingerprint("fixture-catalog"), fingerprint(instance)
+
+        reviewed = receipt(*await numeric(pair_services=pair_for(instances[1])))
+        assert reviewed["stop_reason"] is None
+        events.clear()
+        assert await numeric(
+            preflight="max",
+            schema_receipt=reviewed,
+            pair_services=pair_for(instances[0]),
+        ) == ("schema_receipt_mismatch", None)
+        assert not events
+        status, planned = await numeric(preflight="max", schema_receipt=reviewed)
+        assert status == "ok"
+        assert planned["evidence_binding"]["schema_receipt_sha256"] == fingerprint(
+            reviewed
+        )
+        assert {instance for instance, _ in events} == {instances[1]}
+        assert events[-1][1] == "prepare_data_query" and not reads
+        events.clear()
+
         directory = await check(
             client,
             baseline,
@@ -114,6 +149,7 @@ def test_same_source_query_routing(monkeypatch, cache_seconds):
         assert status in ("access_view_mismatch", "contracts_mismatch")
         assert schema is None and not events and not reads
         assert await resume() == (status, None)
+        assert await numeric(preflight="max", schema_receipt=reviewed) == (status, None)
         assert not events and not reads
         return {}
 

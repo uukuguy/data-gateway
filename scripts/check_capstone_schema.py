@@ -86,6 +86,21 @@ async def check_relation_targets(read, describe, source_schema, targets):
     return "ok", fingerprint(checked)
 
 
+def reviewed_services(binding, baseline, expected, source_sha256, pair_services):
+    """Pin both instances before dispatch, without selecting among multiple sources."""
+    source = binding.get("source_sha256")
+    services = (binding.get("directory_service_sha256"), binding.get("service_sha256"))
+    pinned = baseline_sources(baseline, expected).values()
+    if (
+        (source_sha256 is not None and source_sha256 != source)
+        or (pair_services is not None and tuple(pair_services) != services)
+        or services[0] == services[1]
+        or any((service, source) not in pinned for service in services)
+    ):
+        return None
+    return services
+
+
 async def discover(
     client,
     baseline,
@@ -178,6 +193,12 @@ async def discover(
             or ("directory_service_sha256" in reviewed) != from_pair
         ):
             return "schema_receipt_mismatch", None
+        if from_pair:
+            pair_services = reviewed_services(
+                reviewed, baseline, expected, source_sha256, pair_services
+            )
+            if pair_services is None:
+                return "schema_receipt_mismatch", None
     if directory_receipt is not None:
         if not from_pair or object_type is None:
             raise ValueError("Directory receipts require paired object discovery")
@@ -193,25 +214,16 @@ async def discover(
         ):
             return "directory_receipt_mismatch", None
         binding = directory_receipt["evidence_binding"]
-        reviewed_pair = (
-            binding.get("directory_service_sha256"),
-            binding.get("service_sha256"),
-        )
-        reviewed_source = binding.get("source_sha256")
-        pinned = baseline_sources(baseline, expected).values()
         if (
             binding.get("data_environment") != expected
             or binding.get("driver") != driver
-            or (source_sha256 is not None and source_sha256 != reviewed_source)
-            or (pair_services is not None and tuple(pair_services) != reviewed_pair)
-            or reviewed_pair[0] == reviewed_pair[1]
-            or any(
-                (service, reviewed_source) not in pinned for service in reviewed_pair
-            )
         ):
             return "directory_receipt_mismatch", None
-        # Preserve explicit source selection when the baseline spans several sources.
-        pair_services = reviewed_pair
+        pair_services = reviewed_services(
+            binding, baseline, expected, source_sha256, pair_services
+        )
+        if pair_services is None:
+            return "directory_receipt_mismatch", None
     if relation is not None and object_type is None:
         raise ValueError("A relation requires an object type")
     if object_type is not None and (
@@ -1119,7 +1131,7 @@ def main(*, allow_synthetic=True):
     parser.add_argument(
         "--schema-receipt",
         type=Path,
-        help="Require a fresh match to reviewed table and field metadata before aggregate preflight",
+        help="Reuse the reviewed pair with --from-pair and recheck table and field metadata before aggregate preflight",
     )
     parser.add_argument(
         "--directory-receipt",

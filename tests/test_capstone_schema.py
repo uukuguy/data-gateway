@@ -1069,6 +1069,60 @@ def reviewed_directory(baseline):
     )
 
 
+@pytest.mark.parametrize(
+    "change, reason",
+    [
+        ("unknown_service", "schema_receipt_mismatch"),
+        ("same_service", "schema_receipt_mismatch"),
+        ("split_source", "schema_receipt_mismatch"),
+        ("different_directory_receipt", "directory_receipt_mismatch"),
+        ("multiple_sources", "source_selection_required"),
+    ],
+)
+def test_reviewed_schema_binds_both_services_before_dispatch(change, reason):
+    catalog, baseline = fixture(extra=True)
+    alternative, directory, query = baseline["descriptions"]
+    if change == "split_source":
+        query["source_sha256"] = fingerprint("other")
+    elif change == "multiple_sources":
+        alternative["source_sha256"] = fingerprint("other")
+    saved = reviewed_directory(baseline)
+    binding = deepcopy(saved["evidence_binding"])
+    if change == "unknown_service":
+        binding["service_sha256"] = fingerprint("other")
+    elif change == "same_service":
+        binding["service_sha256"] = directory["service_sha256"]
+    elif change == "different_directory_receipt":
+        saved["evidence_binding"]["service_sha256"] = alternative["service_sha256"]
+    schema = dict(
+        scope="authorized_table_metadata_only",
+        stop_reason=None,
+        evidence_binding=binding,
+    )
+    client = SimpleNamespace(prepare=AsyncMock(return_value=catalog), call=AsyncMock())
+    assert asyncio.run(
+        discover(
+            client,
+            baseline,
+            "synthetic",
+            None,
+            None,
+            "dameng",
+            from_pair=True,
+            object_type="selected",
+            preflight="max",
+            numeric_field="amount",
+            schema_receipt=schema,
+            directory_receipt=saved
+            if change == "different_directory_receipt"
+            else None,
+        )
+    ) == (reason, None)
+    client.call.assert_not_called()
+    if change != "multiple_sources":
+        client.prepare.assert_not_called()
+
+
 def test_directory_receipt_does_not_choose_between_sources():
     catalog, baseline = fixture(extra=True)
     baseline["descriptions"][0]["source_sha256"] = fingerprint("another-source")
@@ -1178,8 +1232,13 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
     catalog, baseline = fixture()
     guards = {"expected_data_environment": "synthetic"}
     pair = [
-        (["info", "directory"], "source", "directory-service", guards),
-        (["info", "search", "describe", "plan"], "source", "query-service", guards),
+        (["info", "directory"], "private-source", "private-directory-service", guards),
+        (
+            ["info", "search", "describe", "plan"],
+            "private-source",
+            "private-search-service",
+            guards,
+        ),
     ]
     monkeypatch.setattr(checker, "resolve_pair", AsyncMock(return_value=("ok", pair)))
     # Older search contracts do not support exact_table. Keep the unique result check.
@@ -1211,9 +1270,9 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
     async def call(key, args, current):
         assert args["expected_data_environment"] == "synthetic"
         events.append(key)
-        service = "query-service"
+        service = "private-search-service"
         if key == "directory":
-            service = "directory-service"
+            service = "private-directory-service"
             second = len(events) > 1
             if second and change == "service":
                 service = "other"
@@ -1293,7 +1352,7 @@ def test_unversioned_mapping_checked_at_end(monkeypatch, preflight, change, reas
             if change != "missing":
                 data["execution_allowed"] = change != "denied"
         origin = dict(
-            source_instance="source",
+            source_instance="private-source",
             service_instance=service,
             data_environment="synthetic",
             driver="dameng",

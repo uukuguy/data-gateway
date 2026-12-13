@@ -329,6 +329,8 @@ sha256sum -c data-gateway-check.pyz.sha256
 "$CAPSTONE_PYTHON" -I data-gateway-check.pyz schema --connection "$CONNECTION" --baseline "$RECEIPT" --expect live_production --expect-driver dameng --from-pair --numeric-field "$VALUE_FRAGMENT" --time-field "$TIME_FRAGMENT" --schema-receipt reviewed-schema.json --window "$START" "$END" --preflight avg
 ```
 
+使用 `--from-pair --schema-receipt` 时，工具会沿用结构回执中的目录和查询服务指纹。即使同一来源有多个查询服务，也无需再次指定 `--pair-services`。若手工指定的服务组合与结构回执不符，调用服务前即返回 `schema_receipt_mismatch`。同时提供的目录回执若指向另一组服务，则返回 `directory_receipt_mismatch`。基线包含多个来源时仍须显式指定 `--source-sha256`。原服务不可用时不会尝试其他服务。
+
 工具重新发现并逐项比对完整结构回执，包括来源基线、表与结构指纹、字段绑定和可用的版本信息。重新发现成功但回执不同，返回 `schema_receipt_mismatch`，不提交预检。匹配成功时在 `evidence_binding.schema_receipt_sha256` 记录所用回执指纹。该核对仅绑定已审阅的元数据结果，无法证明数据内容未变化，也不代表业务口径、窗口或聚合操作已获确认。
 
 下例按现场任务提供的时间范围预检平均值。只请求授权路径上的服务说明、目录、表结构和查询预检，不调用查询执行。
