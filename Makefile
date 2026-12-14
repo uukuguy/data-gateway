@@ -274,7 +274,7 @@ check-p07-integration:
 
 .PHONY: test-bus-access release-bus-access
 test-bus-access:
-	$(UV) run --locked python -m pytest -q tests/test_bus_access_p10_contract.py tests/test_bus_access_p10_governance.py
+	$(UV) run --locked python -m pytest -q tests/test_bus_access_p10_contract.py tests/test_bus_access_p10_governance.py tests/test_bus_access_gateway_integration.py
 
 release-bus-access:
 	$(INSTANCE_PYTHON) scripts/build_bus_access_release.py --verify-isolated

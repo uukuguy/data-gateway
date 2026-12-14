@@ -193,6 +193,28 @@ def test_edge_cases_and_size_boundaries(java_build, tmp_path):
                     )
                 assert exc.value.category == case_obj["expected_error"]["category"]
 
+            # Run the exact same edge-case through the Java client CLI for 1:1 parity.
+            java_edge_tok = issue_delegation_token(
+                srv["delegation_secret"],
+                _scope(descriptor, params, parent_id=f"{parent_id}-java", delegation_id=f"del-{case_name}-java"),
+            )
+            subprocess.run(
+                [
+                    "java", "-cp", str(java_build["client_jar"]), "com.sgai.busaccess.VerifyCli",
+                    "--mode", "remote",
+                    "--url", srv["base_url"],
+                    "--token", srv["service_token"],
+                    "--parent-execution-id", f"{parent_id}-java",
+                    "--delegation", java_edge_tok,
+                    "--descriptor", str(DESCRIPTOR_PATH),
+                    "--fixture", str(FIXTURES_DIR / "edge-cases.json"),
+                    "--case", case_name,
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
         # Exact size boundary: 2,162,688 succeeds on both Python and Java; 2,162,689 fails server-side with zero payload
         base_params = dict(json.loads((FIXTURES_DIR / "success-measure.json").read_text("utf-8"))["params"])
         ok_params = dict(base_params, sg_dev_id="009000000001")
@@ -587,4 +609,185 @@ public class CheckCapture {
         check=True,
     )
     subprocess.run(["java", "-cp", f"{test_dir}:{cp}", "CheckCapture"], check=True)
+
+
+def test_reflection_sdk_invoker_end_to_end_with_fake_sdk_jar(java_build, tmp_path):
+    """Compile a synthetic fake-sdk.jar and test real BusAccessServer --mode sdk over HTTP."""
+    from decimal import Decimal
+    from sgai_bus_access import NonFinite, TypedMapEntries
+
+    sdk_src = tmp_path / "fake-sdk-src"
+    sdk_cls = tmp_path / "fake-sdk-cls"
+    (sdk_src / "dcloud/common/InnerServiceBus").mkdir(parents=True)
+    (sdk_src / "dcloud/common/api").mkdir(parents=True)
+    (sdk_src / "dcloud/common/proxy").mkdir(parents=True)
+    sdk_cls.mkdir()
+
+    (sdk_src / "dcloud/common/api/ServiceHead.java").write_text(
+        """package dcloud.common.api;
+public class ServiceHead {
+    public final String domain, service, extra;
+    public ServiceHead(String d, String s, String e) { this.domain = d; this.service = s; this.extra = e; }
+}
+""",
+        encoding="utf-8",
+    )
+    (sdk_src / "dcloud/common/InnerServiceBus/ServiceBus.java").write_text(
+        """package dcloud.common.InnerServiceBus;
+public class ServiceBus {
+    public void init() {}
+    public Object locateService() { return new Object(); }
+}
+""",
+        encoding="utf-8",
+    )
+    (sdk_src / "dcloud/common/proxy/DCloudOutProxy.java").write_text(
+        """package dcloud.common.proxy;
+import dcloud.common.api.ServiceHead;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.*;
+
+public class DCloudOutProxy {
+    public static final class FakeResp {
+        private final boolean success;
+        private final Object retBody;
+        private final String retCode;
+        public FakeResp(boolean s, Object b, String c) { this.success = s; this.retBody = b; this.retCode = c; }
+        public boolean isIs_success() { return success; }
+        public Object getRet_body() { return retBody; }
+        public String getRet_code() { return retCode; }
+    }
+
+    public static FakeResp invoke(ServiceHead head, String encoded) {
+        if (encoded.contains("008800000001")) {
+            Map<Object, Object> key = new LinkedHashMap<Object, Object>();
+            key.put("sgDevId", "008800000001");
+            Map<Object, Object> body = new LinkedHashMap<Object, Object>();
+            body.put(key, Arrays.asList(
+                new BigDecimal("12.3400"),
+                new BigInteger("987654321098765432109876543210"),
+                Double.valueOf(-0.0d),
+                Float.valueOf(Float.NaN)
+            ));
+            return new FakeResp(true, body, "200");
+        }
+        if (encoded.contains("008800000002")) {
+            return new FakeResp(true, "{\\"completeness_hint\\":\\"complete\\",\\"val\\":99.5000,\\"i64\\":42,\\"big\\":987654321098765432109876543210}", "200");
+        }
+        if (encoded.contains("008800000003")) {
+            return new FakeResp(false, "{\\"code\\":\\"5001\\"}", "5001");
+        }
+        if (encoded.contains("008800000004")) {
+            try { Thread.sleep(1500L); } catch (InterruptedException ignored) {}
+            return new FakeResp(true, "late", "200");
+        }
+        return new FakeResp(false, null, "4003");
+    }
+}
+""",
+        encoding="utf-8",
+    )
+    sdk_sources = [str(p) for p in sdk_src.rglob("*.java")]
+    subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8", "-d", str(sdk_cls), *sdk_sources], check=True)
+    fake_sdk_jar = tmp_path / "fake-sdk.jar"
+    subprocess.run(["jar", "--create", "--file", str(fake_sdk_jar), "-C", str(sdk_cls), "."], check=True)
+
+    descriptor = OperationDescriptor.from_file(DESCRIPTOR_PATH)
+    base_params = json.loads((FIXTURES_DIR / "success-measure.json").read_text("utf-8"))["params"]
+    service_token = "svc-sdk-token-123456"
+    admin_token = "adm-sdk-token-123456"
+    delegation_secret = "del-sdk-secret-key-123456"
+    port_file = tmp_path / "sdk.port"
+    audit_log = tmp_path / "sdk-audit.jsonl"
+
+    cp = f"{java_build['service_classes']}:{java_build['client_classes']}:{fake_sdk_jar}"
+    proc = subprocess.Popen(
+        [
+            "java", "-cp", cp, "com.sgai.busaccess.service.BusAccessServer",
+            "--bind", "127.0.0.1",
+            "--port", "0",
+            "--port-file", str(port_file),
+            "--mode", "sdk",
+            "--descriptor", str(DESCRIPTOR_PATH),
+            "--service-token", service_token,
+            "--admin-token", admin_token,
+            "--delegation-secret", delegation_secret,
+            "--audit-log", str(audit_log),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        deadline = time.time() + 10.0
+        while not port_file.exists():
+            if proc.poll() is not None:
+                raise RuntimeError(f"SDK server exited: {proc.stderr.read()}")
+            assert time.time() < deadline
+            time.sleep(0.05)
+        port = int(port_file.read_text("utf-8").strip())
+        client = BusAccessClient.remote(f"http://127.0.0.1:{port}", service_token, descriptor)
+
+        # Case 1: raw Java Map ret_body -> lossless typed wire response
+        p1 = dict(base_params, sg_dev_id="008800000001")
+        r1 = client.invoke(
+            call_id="sdk-1", parent_execution_id="par-sdk-1",
+            delegation_token=issue_delegation_token(delegation_secret, _scope(descriptor, p1, parent_id="par-sdk-1", delegation_id="del-sdk-1")),
+            remaining_deadline_ms=5000, params=p1,
+        )
+        assert r1.completeness == "unknown"
+        host1 = r1.payload.as_host()
+        assert isinstance(host1, TypedMapEntries)
+        row_vals = host1.entries[0].value.as_host()
+        assert row_vals[0] == Decimal("12.3400") and str(row_vals[0]) == "12.3400"
+        assert row_vals[1] == 987654321098765432109876543210
+        assert row_vals[2].is_negative_zero()
+        assert row_vals[3] is NonFinite.NAN
+
+        # Case 2: JSON String ret_body -> lossless parsed & completeness evaluated
+        p2 = dict(base_params, sg_dev_id="008800000002")
+        r2 = client.invoke(
+            call_id="sdk-2", parent_execution_id="par-sdk-2",
+            delegation_token=issue_delegation_token(delegation_secret, _scope(descriptor, p2, parent_id="par-sdk-2", delegation_id="del-sdk-2")),
+            remaining_deadline_ms=5000, params=p2,
+        )
+        assert r2.completeness == "complete"
+        h2 = {e.key.as_host(): e.value.as_host() for e in r2.payload.as_host().entries}
+        assert h2["val"] == Decimal("99.5000") and str(h2["val"]) == "99.5000"
+        assert h2["i64"] == 42
+        assert h2["big"] == 987654321098765432109876543210
+
+        # Case 3: isIs_success == false with getRet_code == "5001" -> mapped error
+        p3 = dict(base_params, sg_dev_id="008800000003")
+        with pytest.raises(BusAccessError) as err3:
+            client.invoke(
+                call_id="sdk-3", parent_execution_id="par-sdk-3",
+                delegation_token=issue_delegation_token(delegation_secret, _scope(descriptor, p3, parent_id="par-sdk-3", delegation_id="del-sdk-3")),
+                remaining_deadline_ms=5000, params=p3,
+            )
+        assert err3.value.category == "source_exception"
+        assert err3.value.code == "source_measurement_unavailable"
+        assert err3.value.source_code == "5001"
+
+        # Case 4: slow SDK call exceeding delegation deadline_epoch_ms -> server returns execution_unknown and budget stays reserved
+        p4 = dict(base_params, sg_dev_id="008800000004")
+        with pytest.raises(BusAccessError) as err4:
+            client.invoke(
+                call_id="sdk-4a", parent_execution_id="par-sdk-4",
+                delegation_token=issue_delegation_token(delegation_secret, _scope(descriptor, p4, parent_id="par-sdk-4", delegation_id="del-sdk-4a", max_calls=1, deadline_offset_ms=250)),
+                remaining_deadline_ms=3000, params=p4,
+            )
+        assert err4.value.category == "execution_unknown"
+        assert err4.value.code == "sdk_call_timeout_after_send"
+        with pytest.raises(BusAccessError) as err4b:
+            client.invoke(
+                call_id="sdk-4b", parent_execution_id="par-sdk-4",
+                delegation_token=issue_delegation_token(delegation_secret, _scope(descriptor, p4, parent_id="par-sdk-4", delegation_id="del-sdk-4b", max_calls=1)),
+                remaining_deadline_ms=5000, params=p4,
+            )
+        assert err4b.value.code == "budget_exhausted"
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
 

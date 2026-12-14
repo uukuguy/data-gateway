@@ -1,5 +1,11 @@
-"""Evaluate trusted local read adapters against a candidate publication, without I/O."""
+"""Evaluate trusted local read and bus-access adapters against a candidate publication, without I/O."""
 
+from .bus_access_binding import (
+    bus_access_admission_failure,
+    bus_access_binding,
+    is_bus_access_bound,
+    valid_bus_access_tool,
+)
 from .controlled_read import (
     dependency_failure,
     is_composed,
@@ -10,7 +16,33 @@ from .progressive_discovery import Snapshot, fingerprint
 from .registered_contracts import RegisteredContracts
 
 
+def _bus_access_receipt(runtime, name, entries):
+    parent = runtime.tools[name]
+    binding = bus_access_binding(parent)
+    reason = None if valid_bus_access_tool(parent) else "invalid_composition"
+    if reason is None:
+        reason = bus_access_admission_failure(binding, runtime)
+    return {
+        "registration_id": parent.registration_id,
+        "registration_version": runtime.registrations[parent.registration_id].version,
+        "provider_id": (parent.provider_metadata or {}).get("provider_id"),
+        "parent_revision": entries[name]["tool_contract_revision"],
+        "status": "held" if reason else "admitted",
+        "reason": reason,
+        "bus_access": {
+            "operation_id": binding.operation_id,
+            "operation_revision": binding.operation_revision,
+            "descriptor_sha256": binding.descriptor_sha256,
+            "program_sha256": binding.program_sha256,
+            "tool_revision": binding.tool_revision,
+            "service_key": binding.service_key,
+        },
+    }
+
+
 def _receipt(runtime, name, entries):
+    if is_bus_access_bound(runtime.tools[name]):
+        return _bus_access_receipt(runtime, name, entries)
     parent = runtime.tools[name]
     reason = None if valid_parent(parent) else "invalid_composition"
     dependencies = []
@@ -45,7 +77,11 @@ def _receipt(runtime, name, entries):
 
 def admit_reads(runtime):
     """Keep policy intact. Only remove incompatible tools from this runtime generation."""
-    pending = {name for name in runtime.published if is_composed(runtime.tools[name])}
+    pending = {
+        name
+        for name in runtime.published
+        if is_composed(runtime.tools[name]) or is_bus_access_bound(runtime.tools[name])
+    }
     if not pending:
         return {}
     receipts = {}

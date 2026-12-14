@@ -323,6 +323,7 @@ class ToolsetRuntime:
             for attr in ('_default_tool_context', '_native_bus_tool_context', '_bound_dataset_tool_context', '_grid_facade'):
                 gateway.__dict__.pop(attr, None)
         self.environment_id = settings.data_environment
+        self.tool_connections = deepcopy(settings.tool_connections)
         self.data_sources=gateway.data_sources.describe() if hasattr(gateway,'data_sources') else []
         self.registry = ToolsetRegistry()
         self.max_seconds = settings.limits.max_query_seconds

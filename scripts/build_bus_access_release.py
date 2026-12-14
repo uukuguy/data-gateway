@@ -152,6 +152,15 @@ java -jar artifacts/bus-access-service-0.2.0.jar \\
   --admin-token <ADMIN_TOKEN> \\
   --delegation-secret <DELEGATION_SECRET>
 ```
+
+## 4. Managed Lifecycle (Gateway Repository)
+
+```sh
+.venv/bin/python scripts/bus_access_lifecycle.py deploy --bundle . --state /tmp/bus-access-state --mode mock --service-token <SERVICE_TOKEN> --admin-token <ADMIN_TOKEN> --delegation-secret <DELEGATION_SECRET>
+.venv/bin/python scripts/bus_access_lifecycle.py upgrade --bundle <CANDIDATE_DIR> --state /tmp/bus-access-state --matrix compatibility-matrix.json --affected-tools akg.acline_loss
+.venv/bin/python scripts/bus_access_lifecycle.py rollback --state /tmp/bus-access-state --bundle . --matrix compatibility-matrix.json
+.venv/bin/python scripts/bus_access_lifecycle.py stop --state /tmp/bus-access-state
+```
 """,
         encoding="utf-8",
     )

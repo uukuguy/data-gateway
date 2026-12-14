@@ -18,7 +18,15 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Source invocation abstraction with deterministic mock and zero-compile-dep reflective SDK bridge. */
@@ -270,6 +278,16 @@ public interface SourceInvoker {
         private final Method invokeMethod;
         private final AtomicInteger callCount = new AtomicInteger(0);
         private final List<Map<String, Object>> requests = Collections.synchronizedList(new ArrayList<Map<String, Object>>());
+        private final ExecutorService executor = Executors.newCachedThreadPool(new ThreadFactory() {
+            private final AtomicInteger seq = new AtomicInteger(1);
+
+            @Override
+            public Thread newThread(Runnable r) {
+                Thread t = new Thread(r, "bus-access-sdk-" + seq.getAndIncrement());
+                t.setDaemon(true);
+                return t;
+            }
+        });
 
         public ReflectionSdkInvoker() throws Exception {
             Class<?> busType = Class.forName("dcloud.common.InnerServiceBus.ServiceBus");
@@ -302,34 +320,173 @@ public interface SourceInvoker {
         public SourceCallResult invoke(
                 OperationDescriptor descriptor,
                 Map<String, Object> validatedParams,
-                Map<String, Object> wireRequest,
+                final Map<String, Object> wireRequest,
                 long remainingDeadlineMs) {
             int seq = callCount.incrementAndGet();
             requests.add(new LinkedHashMap<String, Object>(wireRequest));
+            Future<Object> future = null;
             try {
-                Object head = headCtor.newInstance("sg", wireRequest.get("service"), null);
-                Object response = invokeMethod.invoke(proxy, head, wireRequest.get("encoded"));
+                final Object head = headCtor.newInstance("sg", wireRequest.get("service"), null);
+                final String encoded = (String) wireRequest.get("encoded");
+                future = executor.submit(new Callable<Object>() {
+                    @Override
+                    public Object call() throws Exception {
+                        return invokeMethod.invoke(proxy, head, encoded);
+                    }
+                });
+                Object response = future.get(Math.max(1L, remainingDeadlineMs), TimeUnit.MILLISECONDS);
                 boolean success = Boolean.TRUE.equals(
                     response.getClass().getMethod("isIs_success").invoke(response));
                 Object rawBody = response.getClass().getMethod("getRet_body").invoke(response);
                 if (!success) {
-                    throw new BusAccessException("source_exception", "source_proxy_error", null, 502, null, false,
+                    String sourceCode = extractSourceCode(response, rawBody);
+                    Map<String, Object> mapped = descriptor.mapSourceError(sourceCode);
+                    throw new BusAccessException(
+                        (String) mapped.get("category"),
+                        (String) mapped.get("code"),
+                        sourceCode,
+                        502,
+                        null,
+                        Boolean.TRUE.equals(mapped.get("retryable")),
                         "Site SDK reported isIs_success=false");
                 }
-                TypedValue payload = captureRawObject(rawBody);
+                TypedValue payload = captureBody(rawBody);
+                Map<String, Object> signals = extractTopLevelSignals(payload);
+                OperationDescriptor.CompletenessDecision decision = descriptor.evaluateCompleteness(signals);
+                String sourceStatus = "partial".equals(decision.completeness) ? "partial" : "ok";
                 return new SourceCallResult(
-                    "ok",
-                    "unknown",
-                    "sdk_protocol_completeness_unverified",
+                    sourceStatus,
+                    decision.completeness,
+                    decision.reason,
                     payload,
                     "sdk://call/" + seq,
                     -1);
             } catch (BusAccessException e) {
                 throw e;
+            } catch (TimeoutException e) {
+                if (future != null) {
+                    future.cancel(true);
+                }
+                throw new BusAccessException("execution_unknown", "sdk_call_timeout_after_send", null, 504, null, false,
+                    "SDK call exceeded remaining deadline");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                if (future != null) {
+                    future.cancel(true);
+                }
+                throw new BusAccessException("execution_unknown", "sdk_call_interrupted", null, 504, null, false,
+                    "Interrupted waiting for SDK call");
+            } catch (ExecutionException e) {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                throw new BusAccessException("source_exception", "sdk_invocation_failed", null, 502, null, false,
+                    cause.getClass().getSimpleName());
             } catch (Exception e) {
                 throw new BusAccessException("source_exception", "sdk_invocation_failed", null, 502, null, false,
                     e.getClass().getSimpleName());
             }
+        }
+
+        private static TypedValue captureBody(Object rawBody) {
+            if (rawBody instanceof String) {
+                String trimmed = ((String) rawBody).trim();
+                if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+                    return captureParsedJson(JsonCodec.parse(trimmed));
+                }
+                return TypedValue.ofString((String) rawBody);
+            }
+            return captureRawObject(rawBody);
+        }
+
+        public static TypedValue captureParsedJson(Object parsed) {
+            if (parsed == null) {
+                return TypedValue.ofNull();
+            }
+            if (parsed instanceof String) {
+                return TypedValue.ofString((String) parsed);
+            }
+            if (parsed instanceof Boolean) {
+                return TypedValue.ofBoolean(((Boolean) parsed).booleanValue());
+            }
+            if (parsed instanceof JsonCodec.JsonNumber) {
+                JsonCodec.JsonNumber num = (JsonCodec.JsonNumber) parsed;
+                if (num.isInteger()) {
+                    try {
+                        return TypedValue.ofInt64(Long.parseLong(num.raw()));
+                    } catch (NumberFormatException overflow) {
+                        return TypedValue.ofBigInt(new BigInteger(num.raw()));
+                    }
+                }
+                return TypedValue.ofDecimalText(num.raw());
+            }
+            if (parsed instanceof List) {
+                List<TypedValue> out = new ArrayList<TypedValue>();
+                for (Object item : (List<?>) parsed) {
+                    out.add(captureParsedJson(item));
+                }
+                return TypedValue.ofArray(out);
+            }
+            if (parsed instanceof Map) {
+                List<TypedValue.TypedMapEntry> entries = new ArrayList<TypedValue.TypedMapEntry>();
+                for (Map.Entry<?, ?> entry : ((Map<?, ?>) parsed).entrySet()) {
+                    entries.add(new TypedValue.TypedMapEntry(
+                        captureParsedJson(entry.getKey()),
+                        captureParsedJson(entry.getValue())));
+                }
+                return TypedValue.ofMapEntries(entries);
+            }
+            throw new BusAccessException("unsupported_type", "unsupported_sdk_json_node", null, 502, null, false,
+                "Unsupported parsed JSON node: " + parsed.getClass().getName());
+        }
+
+        private static String extractSourceCode(Object response, Object rawBody) {
+            try {
+                Method getCode = response.getClass().getMethod("getRet_code");
+                Object codeObj = getCode.invoke(response);
+                if (codeObj != null) {
+                    String s = String.valueOf(codeObj).trim();
+                    if (!s.isEmpty()) {
+                        return s;
+                    }
+                }
+            } catch (Exception ignored) {
+                // Optional SDK method; fall through to rawBody check.
+            }
+            if (rawBody instanceof Map) {
+                Object codeVal = ((Map<?, ?>) rawBody).get("code");
+                if (codeVal != null) {
+                    return String.valueOf(codeVal);
+                }
+            } else if (rawBody instanceof String) {
+                String trimmed = ((String) rawBody).trim();
+                if (trimmed.startsWith("{")) {
+                    try {
+                        Map<String, Object> parsed = JsonCodec.parseObject(trimmed);
+                        Object codeVal = parsed.get("code");
+                        if (codeVal != null) {
+                            return String.valueOf(codeVal);
+                        }
+                    } catch (RuntimeException ignored) {
+                        // Ignore unparseable error body.
+                    }
+                }
+            }
+            return null;
+        }
+
+        private static Map<String, Object> extractTopLevelSignals(TypedValue payload) {
+            if (payload.kind() != TypedValue.Kind.TYPED_MAP_ENTRIES) {
+                return Collections.emptyMap();
+            }
+            Map<String, Object> signals = new LinkedHashMap<String, Object>();
+            for (TypedValue.TypedMapEntry entry : payload.asMapEntries()) {
+                if (entry.key().kind() == TypedValue.Kind.STRING) {
+                    TypedValue.Kind vk = entry.value().kind();
+                    if (vk == TypedValue.Kind.STRING || vk == TypedValue.Kind.BOOLEAN || vk == TypedValue.Kind.NULL) {
+                        signals.put((String) entry.key().toHostValue(), entry.value().toHostValue());
+                    }
+                }
+            }
+            return signals;
         }
 
         public static TypedValue captureRawObject(Object raw) {

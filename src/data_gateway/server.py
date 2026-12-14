@@ -135,6 +135,9 @@ class RegisteredToolManager:
         from .controlled_read import dispatch_composed, is_composed
         if name in bound_runtime.published and is_composed(bound_runtime.tools[name]):
             return await dispatch_composed(self, bound_runtime, name, arguments)
+        from .bus_access_binding import dispatch_bus_access, is_bus_access_bound
+        if name in bound_runtime.published and is_bus_access_bound(bound_runtime.tools[name]):
+            return await dispatch_bus_access(self, bound_runtime, name, arguments)
         try:
             response = await bound_runtime.call(name, arguments)
             tool = bound_runtime.tools[name]

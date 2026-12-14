@@ -88,15 +88,20 @@ def is_composed(tool):
 
 
 def binding_contract(tool):
+    from .bus_access_binding import bus_access_binding_contract
+
+    bus_contract = bus_access_binding_contract(tool)
     bindings = read_bindings(tool)
     if not bindings:
-        return {}
+        return bus_contract
     key = (
         "controlled_reads"
         if hasattr(tool.handler, "controlled_reads")
         else "controlled_read_v1"
     )
-    return {key: {alias: vars(binding).copy() for alias, binding in bindings.items()}}
+    contract = {key: {alias: vars(binding).copy() for alias, binding in bindings.items()}}
+    contract.update(bus_contract)
+    return contract
 
 
 def valid_parent(tool):

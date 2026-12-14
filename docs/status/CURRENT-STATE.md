@@ -38,7 +38,7 @@
 - 历史明细的对象 ID 不是唯一观测键。唯一键未知时按页位置保留全部源返回行，并标明 `row_identity_unverified`。
 - 单个源查询的保护上限是七天。同年长窗口使用显式 `split_long_range`，查询段互不重叠。跨年不猜测表名。
 - 公开源码已覆盖目录、模型、持久结构化查询、源聚合、有界任务、年度批量 CSV 交付（新增交付契约默认关闭）及版本化业务指标缺省映射（`metric_defaults`，示例 `national-metric-defaults-example-v5` 共 33 条，含抽蓄双向有符号 `30022001`/`00002001`、直流输送能力 `00002005`、频率 `00001001` 与断面限额）。`discover_national_bus` 与 `discover_national_measurements` 均可在未传 `business_scope` 时零指标目录请求解析 `metric_defaults`（显式传 `business_scope` 或 `metric_id` 时保留原口径），链路覆盖对象/来源发现、分片、检查点、预算、缺口与下载，并已在 `192.168.72.66:18007` 与隔离真源容器完成 S01–S10 / Q01–Q44 全量核对及有界 1 日交付实测闭环。
-- P10 独立总线访问服务与双语言客户端（`services/national-bus-access/`、`src/data_gateway/bus_access_delegation.py`）与旧 `/call` 桥接物理隔离：提供纯 JDK 8 客户端/访问核心（`ReflectionSdkInvoker` 在转换前无损采集）与纯标准库 Python 3.12 wheel、显式类型标签 JSON、`2,162,688` 字节上限、`complete`/`partial`/`unknown` 三态完整性、HMAC 委托与原子撤销、共享预算与兼容矩阵，首批合成操作 `national_bus.acline_dev_measure.read`（`0.2.0-synthetic.1`）已通过离线契约与隔离治理验证。
+- P10 独立总线访问服务与双语言客户端（`services/national-bus-access/`、`src/data_gateway/bus_access_delegation.py`、`src/data_gateway/bus_access_binding.py`、`scripts/bus_access_lifecycle.py`）与旧 `/call` 桥接物理隔离：提供纯 JDK 8 客户端/访问核心（`ReflectionSdkInvoker` 异步限时并在转换前无损采集原始对象或 JSON 载荷、映射源错误码）与纯标准库 Python 3.12 wheel、显式类型标签 JSON、`2,162,688` 字节上限、`complete`/`partial`/`unknown` 三态完整性、网关发布准入检查与自动短期委托签发、原子撤销、共享预算、兼容矩阵冻结与进程级部署回退，首批合成操作 `national_bus.acline_dev_measure.read`（`0.2.0-synthetic.1`）已通过离线契约与隔离治理验证。
 
 ### 动态切片、调查绑定与调试源码
 
@@ -124,7 +124,7 @@
 - `config/providers/epri-national-dispatch-bus.example.json`、`docs/releases/2026-12-05-sanqu-trial-18007.md`：国调缺省指标映射示例与 66 三区试用 `18007` 部署基线。
 - `src/data_gateway/admin_routes.py`、`src/data_gateway/http_middleware.py`、`src/data_gateway/atomic_files.py`：管理/调查路由、鉴权中间件与原子安全写盘。
 - `src/data_gateway/investigation.py`、`src/data_gateway/investigation_logs.py`、`src/data_gateway/debug_source.py`：调查绑定、脱敏日志与调试源码读取 v1。
-- `services/national-bus-access/README.md`、`src/data_gateway/bus_access_delegation.py`、`scripts/build_bus_access_release.py`：P10 总线访问服务、双语言客户端、短期委托与版本化发行打包。
+- `services/national-bus-access/README.md`、`src/data_gateway/bus_access_delegation.py`、`src/data_gateway/bus_access_binding.py`、`scripts/bus_access_lifecycle.py`、`scripts/build_bus_access_release.py`：P10 总线访问服务、双语言客户端、网关准入与自动委托、进程生命周期与版本化发行打包。
 
 ### BI 研究参考
 
