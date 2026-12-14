@@ -1,23 +1,29 @@
-# Next-Session Handoff
+# Live Session Checkpoint
 
-> Updated: 2026-12-13 11:50（上海时间）。本轮已收口，持续研发目标已暂停。
+> Updated: 2026-12-14 19:16（上海时间）。**Session remains active — not a final handoff.**
+
+## TL;DR
+
+- 已确认 [P10 总线访问服务需求 v0.2](../integration/2026-12-14-bus-access-service-v0.2.md) 并完成 **P10.1（离线契约）** 与 **P10.2（隔离运行）** 的全部实现、验证与打包收口（提交 `5dac501`），旧 `providers/epri-national-dispatch-bus/`（含 `/call`）与全部运行实例保持未改动。
+- 发行包 `runtime/releases/bus-access-p10-v0.2.0/` 已就绪并完成空目录隔离验证（`make release-bus-access`：`source_call_count == 4`；`make test-bus-access`：9 项通过；既有 `test_national*.py` + `test_controlled_read.py` + `test_platform_execution.py`：268 项与 19 子测试通过）。
+- 下一步：可将 `bus-access-p10-v0.2.0` 交付包与校验清单转交 AKG 独立验收；Data Gateway 侧剩余外部工作为 **P10.3**（内网获准 SDK 原生直调对照）、**AKG 联合验收**，以及 **P07**（Capstone 获准实例自主拆解与独立复算）。
 
 ## 当前状态
 
-- 业务数据网关（BUSINESS DATA GATEWAY）处于托管模式。工作清单为 `docs/WORKLIST.md`，P07 保持进行中，当前重点是主线④「智能体协同与业务验证」，沿用 P04 的 Capstone 验收边界。
-- `main` 最新提交为 `058af29`。本机联调运行 `20261213-task-menu`，网关端口 `18001`，工作台端口 `18787`。电科院目录与结构化查询 MCP 均上线，工作台支持人工上下线。部署核对确认配置及发布范围一致，共 34 个工具集、91 个发布工具。
-- 工作区仍有项目状态文件、SGAI 前端及相关文档与测试的未提交改动。恢复时先查看 `git status --short`，保留这些改动。
+- `main` 最新业务提交 `5dac501`；托管工作包清单 `docs/WORKLIST.md` 中 `P07` 保持 `active`（原有优先级不变），`P10` 保持 `active`（P10.1/P10.2 离线验证已收口，待 P10.3 内网实测与 AKG 联合验收）。
+- 本机联调实例 `20261213-tab-title`（`127.0.0.1:18001` / `18787`）与三区试用 `192.168.72.66:18007/18793`（`1.1.0-20261213-sanqu-trial-r2`）均保持原状态未动。
+- 交付产物目录：`runtime/releases/bus-access-p10-v0.2.0/`（含 `bus-access-client-0.2.0.jar`、`bus-access-service-0.2.0.jar`、`sgai_bus_access_client-0.2.0-py3-none-any.whl`、`descriptors/`、`fixtures/`、`compatibility-matrix.json`、`INSTALL-AND-VERIFY.md`、`manifest.json`）。
 
-## 本轮交付
+## 验证与交接命令
 
-| 成果 | 恢复锚点 |
-|---|---|
-| 按授权目录动态发现、按需加载工具。本机固定脚本测得首轮工具定义从约 143 KB 降至 6.9 KB。最新一轮 90 项测试通过。 | `1f83a5e`、`058af29` |
-| 限定任务来源环境，绑定查询预检与执行，识别截断及同源证据。隔离 HTTP 撤权测试覆盖再次调用和报告提交两条路径。 | `a31b386`、`8ceedb5`、`1df13e2`、`1a341c0`、`4569bcc` |
-| 现场复核工具支持沿报告指标回查原始 MCP 调用，核对会话、授权范围、契约版本、参数和返回值，并按独立基准复算数值与核对展示。 | `5e4c14f`、`cba7f56`、`484c04d`、`e56a241` |
+```sh
+make test-bus-access
+make release-bus-access
+.venv/bin/python -m pytest -q tests/test_national*.py tests/test_controlled_read.py tests/test_platform_execution.py
+```
 
-## 恢复后的第一步
-
-收到继续指令后，确认获准验收的 Capstone 客户端、目标实例、授权和独立基准。条件具备时，先从目标实例重新发现服务及契约，再运行一条由 Capstone 自主拆解的任务，留存证据并独立复算。现场复核命令见 `docs/integration/Capstone数据网关接入与执行约定.md` 的「从验证任务目录复算报告指标」一节。
-
-真实模型评测及内网生产业务正确性仍待验收。本地业务样本已收口，保留用于回归。生产环境的业务对象、字段、映射、量测覆盖和缺口按现场数据核对。AKG 协同等待 AKG 项目研发进展。
+- 验收证据报告：[2026-12-14-bus-access-p10.md](../validation/2026-12-14-bus-access-p10.md)
+- 后续外部门槛：
+  1. 向 AKG 交付 `runtime/releases/bus-access-p10-v0.2.0/`（附 `manifest.json` SHA-256 与 `INSTALL-AND-VERIFY.md`），由 AKG 在空目录完成无原应用 JAR / 无 JDK 独立调用方验证。
+  2. 具备内网授权与现场 SDK 后，使用 `BusAccessServer --mode sdk`（`ReflectionSdkInvoker`）执行 **P10.3** 同身份/同窗口原生直调对照并核准生产操作描述。
+  3. **P07** 继续按 `docs/integration/Capstone数据网关接入与执行约定.md` 推进获准 Capstone 实例的自主拆解与独立复算。
