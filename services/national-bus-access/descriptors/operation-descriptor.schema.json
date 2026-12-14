@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sgai.local/schemas/national-bus-access/operation-descriptor-1.0.json",
+  "title": "National Bus Access Operation Descriptor",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "operation_id",
+    "revision",
+    "maturity",
+    "read_only",
+    "source_service",
+    "source_method",
+    "wire_suffix",
+    "sdk_compatibility",
+    "endpoint_semantics",
+    "limits",
+    "request_schema",
+    "response_schema",
+    "completeness_signals",
+    "error_mappings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "operation_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{2,127}$"
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "maturity": {
+      "type": "string",
+      "enum": ["synthetic", "production"]
+    },
+    "read_only": {
+      "const": true
+    },
+    "source_service": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_method": {
+      "type": "string",
+      "minLength": 1
+    },
+    "wire_suffix": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sdk_compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "verified_sdk_versions"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["synthetic_only", "verified"]
+        },
+        "verified_sdk_versions": {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "endpoint_semantics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_window_convention", "response_retention_policy"],
+      "properties": {
+        "request_window_convention": {
+          "type": "string",
+          "minLength": 1
+        },
+        "response_retention_policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_request_bytes",
+        "max_response_bytes",
+        "max_objects",
+        "allowed_data_types",
+        "allowed_intervals",
+        "allowed_time_spaces"
+      ],
+      "properties": {
+        "max_request_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        },
+        "max_response_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2162688
+        },
+        "max_objects": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "allowed_data_types": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "integer"}
+        },
+        "allowed_intervals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "integer"}
+        },
+        "allowed_time_spaces": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "request_schema": {
+      "type": "object"
+    },
+    "response_schema": {
+      "type": "object"
+    },
+    "completeness_signals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "complete_signals",
+        "partial_signals",
+        "unknown_on_conflict_or_absence"
+      ],
+      "properties": {
+        "complete_signals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "equals"],
+            "properties": {
+              "path": {"type": "string", "minLength": 1},
+              "equals": {}
+            }
+          }
+        },
+        "partial_signals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "equals"],
+            "properties": {
+              "path": {"type": "string", "minLength": 1},
+              "equals": {}
+            }
+          }
+        },
+        "unknown_on_conflict_or_absence": {
+          "const": true
+        }
+      }
+    },
+    "error_mappings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_codes", "categories"],
+      "properties": {
+        "source_codes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["category", "code", "retryable"],
+            "properties": {
+              "category": {"type": "string"},
+              "code": {"type": "string"},
+              "retryable": {"type": "boolean"}
+            }
+          }
+        },
+        "categories": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "descriptor_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

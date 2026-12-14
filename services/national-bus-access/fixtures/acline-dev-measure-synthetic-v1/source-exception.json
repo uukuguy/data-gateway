@@ -1,0 +1,46 @@
+{
+  "case_id": "source-exception",
+  "operation_id": "national_bus.acline_dev_measure.read",
+  "operation_revision": "0.2.0-synthetic.1",
+  "descriptor_sha256": "e2ad4f3e02789403070f10633b1edfe1c2d0d7b38697c065289e51b978135a1f",
+  "params": {
+    "sg_dev_id": "009999999999",
+    "meas_type": "11012001",
+    "data_source_id": "DS_SYN_01",
+    "start_time_ms": 1751328000000,
+    "end_time_ms": 1751328900000,
+    "data_type": 0,
+    "interval": 1,
+    "time_space": 5
+  },
+  "expected_wire_request": {
+    "service": "dcloud.bigdata.measure.DevMeasureHis",
+    "method": "AclineDevMeasure",
+    "params": {
+      "ids": [
+        {
+          "sgDevId": "009999999999"
+        }
+      ],
+      "measType": "11012001",
+      "dataSourceId": "DS_SYN_01",
+      "startTime": 1751328000000,
+      "endTime": 1751328900000,
+      "dataType": 0,
+      "interval": 1,
+      "timeSpace": 5
+    },
+    "encoded": "{\"ids\":[{\"sgDevId\":\"009999999999\"}],\"measType\":\"11012001\",\"dataSourceId\":\"DS_SYN_01\",\"startTime\":1751328000000,\"endTime\":1751328900000,\"dataType\":0,\"interval\":1,\"timeSpace\":5}:::AclineDevMeasure"
+  },
+  "mock_source_response": {
+    "sdk_success": false,
+    "source_code": "5001",
+    "source_message": "Upstream DevMeasureHis source unavailable"
+  },
+  "expected_error": {
+    "category": "source_exception",
+    "code": "source_measurement_unavailable",
+    "source_code": "5001",
+    "retryable": false
+  }
+}

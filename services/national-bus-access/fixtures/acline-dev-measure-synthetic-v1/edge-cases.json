@@ -1,0 +1,813 @@
+{
+  "cases": {
+    "empty_complete": {
+      "case_id": "empty_complete",
+      "operation_id": "national_bus.acline_dev_measure.read",
+      "operation_revision": "0.2.0-synthetic.1",
+      "descriptor_sha256": "e2ad4f3e02789403070f10633b1edfe1c2d0d7b38697c065289e51b978135a1f",
+      "params": {
+        "sg_dev_id": "000000000001",
+        "meas_type": "11012001",
+        "data_source_id": "DS_SYN_01",
+        "start_time_ms": 1751328000000,
+        "end_time_ms": 1751328900000,
+        "data_type": 0,
+        "interval": 1,
+        "time_space": 5
+      },
+      "expected_wire_request": {
+        "service": "dcloud.bigdata.measure.DevMeasureHis",
+        "method": "AclineDevMeasure",
+        "params": {
+          "ids": [
+            {
+              "sgDevId": "000000000001"
+            }
+          ],
+          "measType": "11012001",
+          "dataSourceId": "DS_SYN_01",
+          "startTime": 1751328000000,
+          "endTime": 1751328900000,
+          "dataType": 0,
+          "interval": 1,
+          "timeSpace": 5
+        },
+        "encoded": "{\"ids\":[{\"sgDevId\":\"000000000001\"}],\"measType\":\"11012001\",\"dataSourceId\":\"DS_SYN_01\",\"startTime\":1751328000000,\"endTime\":1751328900000,\"dataType\":0,\"interval\":1,\"timeSpace\":5}:::AclineDevMeasure"
+      },
+      "mock_source_response": {
+        "sdk_success": true,
+        "source_code": "200",
+        "completeness_signals": {
+          "completeness_hint": "complete"
+        },
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "completeness_hint",
+              "value": "complete"
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "000000000001"
+                        }
+                      ]
+                    },
+                    "value": []
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expected_response": {
+        "operation_id": "national_bus.acline_dev_measure.read",
+        "operation_revision": "0.2.0-synthetic.1",
+        "source_status": "ok_empty",
+        "completeness": "complete",
+        "completeness_reason": "matched_complete_signal:completeness_hint",
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "completeness_hint",
+              "value": "complete"
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "000000000001"
+                        }
+                      ]
+                    },
+                    "value": []
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "empty_unknown": {
+      "case_id": "empty_unknown",
+      "operation_id": "national_bus.acline_dev_measure.read",
+      "operation_revision": "0.2.0-synthetic.1",
+      "descriptor_sha256": "e2ad4f3e02789403070f10633b1edfe1c2d0d7b38697c065289e51b978135a1f",
+      "params": {
+        "sg_dev_id": "000000000002",
+        "meas_type": "11012001",
+        "data_source_id": "DS_SYN_01",
+        "start_time_ms": 1751328000000,
+        "end_time_ms": 1751328900000,
+        "data_type": 0,
+        "interval": 1,
+        "time_space": 5
+      },
+      "expected_wire_request": {
+        "service": "dcloud.bigdata.measure.DevMeasureHis",
+        "method": "AclineDevMeasure",
+        "params": {
+          "ids": [
+            {
+              "sgDevId": "000000000002"
+            }
+          ],
+          "measType": "11012001",
+          "dataSourceId": "DS_SYN_01",
+          "startTime": 1751328000000,
+          "endTime": 1751328900000,
+          "dataType": 0,
+          "interval": 1,
+          "timeSpace": 5
+        },
+        "encoded": "{\"ids\":[{\"sgDevId\":\"000000000002\"}],\"measType\":\"11012001\",\"dataSourceId\":\"DS_SYN_01\",\"startTime\":1751328000000,\"endTime\":1751328900000,\"dataType\":0,\"interval\":1,\"timeSpace\":5}:::AclineDevMeasure"
+      },
+      "mock_source_response": {
+        "sdk_success": true,
+        "source_code": "200",
+        "completeness_signals": {},
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "000000000002"
+                        }
+                      ]
+                    },
+                    "value": []
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expected_response": {
+        "operation_id": "national_bus.acline_dev_measure.read",
+        "operation_revision": "0.2.0-synthetic.1",
+        "source_status": "ok_empty",
+        "completeness": "unknown",
+        "completeness_reason": "no_completeness_signal",
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "000000000002"
+                        }
+                      ]
+                    },
+                    "value": []
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "partial_truncated": {
+      "case_id": "partial_truncated",
+      "operation_id": "national_bus.acline_dev_measure.read",
+      "operation_revision": "0.2.0-synthetic.1",
+      "descriptor_sha256": "e2ad4f3e02789403070f10633b1edfe1c2d0d7b38697c065289e51b978135a1f",
+      "params": {
+        "sg_dev_id": "000000000003",
+        "meas_type": "11012001",
+        "data_source_id": "DS_SYN_01",
+        "start_time_ms": 1751328000000,
+        "end_time_ms": 1751328900000,
+        "data_type": 0,
+        "interval": 1,
+        "time_space": 5
+      },
+      "expected_wire_request": {
+        "service": "dcloud.bigdata.measure.DevMeasureHis",
+        "method": "AclineDevMeasure",
+        "params": {
+          "ids": [
+            {
+              "sgDevId": "000000000003"
+            }
+          ],
+          "measType": "11012001",
+          "dataSourceId": "DS_SYN_01",
+          "startTime": 1751328000000,
+          "endTime": 1751328900000,
+          "dataType": 0,
+          "interval": 1,
+          "timeSpace": 5
+        },
+        "encoded": "{\"ids\":[{\"sgDevId\":\"000000000003\"}],\"measType\":\"11012001\",\"dataSourceId\":\"DS_SYN_01\",\"startTime\":1751328000000,\"endTime\":1751328900000,\"dataType\":0,\"interval\":1,\"timeSpace\":5}:::AclineDevMeasure"
+      },
+      "mock_source_response": {
+        "sdk_success": true,
+        "source_code": "200",
+        "completeness_signals": {
+          "truncated": true
+        },
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "truncated",
+              "value": true
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "000000000003"
+                        }
+                      ]
+                    },
+                    "value": [
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328000000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": {
+                              "type": "decimal",
+                              "value": "5.00"
+                            }
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "1"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expected_response": {
+        "operation_id": "national_bus.acline_dev_measure.read",
+        "operation_revision": "0.2.0-synthetic.1",
+        "source_status": "partial",
+        "completeness": "partial",
+        "completeness_reason": "matched_partial_signal:truncated",
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "truncated",
+              "value": true
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "000000000003"
+                        }
+                      ]
+                    },
+                    "value": [
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328000000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": {
+                              "type": "decimal",
+                              "value": "5.00"
+                            }
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "1"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "unknown_conflicting_signals": {
+      "case_id": "unknown_conflicting_signals",
+      "operation_id": "national_bus.acline_dev_measure.read",
+      "operation_revision": "0.2.0-synthetic.1",
+      "descriptor_sha256": "e2ad4f3e02789403070f10633b1edfe1c2d0d7b38697c065289e51b978135a1f",
+      "params": {
+        "sg_dev_id": "000000000004",
+        "meas_type": "11012001",
+        "data_source_id": "DS_SYN_01",
+        "start_time_ms": 1751328000000,
+        "end_time_ms": 1751328900000,
+        "data_type": 0,
+        "interval": 1,
+        "time_space": 5
+      },
+      "expected_wire_request": {
+        "service": "dcloud.bigdata.measure.DevMeasureHis",
+        "method": "AclineDevMeasure",
+        "params": {
+          "ids": [
+            {
+              "sgDevId": "000000000004"
+            }
+          ],
+          "measType": "11012001",
+          "dataSourceId": "DS_SYN_01",
+          "startTime": 1751328000000,
+          "endTime": 1751328900000,
+          "dataType": 0,
+          "interval": 1,
+          "timeSpace": 5
+        },
+        "encoded": "{\"ids\":[{\"sgDevId\":\"000000000004\"}],\"measType\":\"11012001\",\"dataSourceId\":\"DS_SYN_01\",\"startTime\":1751328000000,\"endTime\":1751328900000,\"dataType\":0,\"interval\":1,\"timeSpace\":5}:::AclineDevMeasure"
+      },
+      "mock_source_response": {
+        "sdk_success": true,
+        "source_code": "200",
+        "completeness_signals": {
+          "completeness_hint": "complete",
+          "has_more": true
+        },
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "completeness_hint",
+              "value": "complete"
+            },
+            {
+              "key": "has_more",
+              "value": true
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "000000000004"
+                        }
+                      ]
+                    },
+                    "value": [
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328000000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": {
+                              "type": "decimal",
+                              "value": "6.00"
+                            }
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "1"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expected_response": {
+        "operation_id": "national_bus.acline_dev_measure.read",
+        "operation_revision": "0.2.0-synthetic.1",
+        "source_status": "ok",
+        "completeness": "unknown",
+        "completeness_reason": "conflicting_completeness_signals",
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "completeness_hint",
+              "value": "complete"
+            },
+            {
+              "key": "has_more",
+              "value": true
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "000000000004"
+                        }
+                      ]
+                    },
+                    "value": [
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328000000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": {
+                              "type": "decimal",
+                              "value": "6.00"
+                            }
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "1"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "quality_anomaly_preserved": {
+      "case_id": "quality_anomaly_preserved",
+      "operation_id": "national_bus.acline_dev_measure.read",
+      "operation_revision": "0.2.0-synthetic.1",
+      "descriptor_sha256": "e2ad4f3e02789403070f10633b1edfe1c2d0d7b38697c065289e51b978135a1f",
+      "params": {
+        "sg_dev_id": "000000000005",
+        "meas_type": "11012001",
+        "data_source_id": "DS_SYN_01",
+        "start_time_ms": 1751328000000,
+        "end_time_ms": 1751328900000,
+        "data_type": 0,
+        "interval": 1,
+        "time_space": 5
+      },
+      "expected_wire_request": {
+        "service": "dcloud.bigdata.measure.DevMeasureHis",
+        "method": "AclineDevMeasure",
+        "params": {
+          "ids": [
+            {
+              "sgDevId": "000000000005"
+            }
+          ],
+          "measType": "11012001",
+          "dataSourceId": "DS_SYN_01",
+          "startTime": 1751328000000,
+          "endTime": 1751328900000,
+          "dataType": 0,
+          "interval": 1,
+          "timeSpace": 5
+        },
+        "encoded": "{\"ids\":[{\"sgDevId\":\"000000000005\"}],\"measType\":\"11012001\",\"dataSourceId\":\"DS_SYN_01\",\"startTime\":1751328000000,\"endTime\":1751328900000,\"dataType\":0,\"interval\":1,\"timeSpace\":5}:::AclineDevMeasure"
+      },
+      "mock_source_response": {
+        "sdk_success": true,
+        "source_code": "200",
+        "completeness_signals": {
+          "completeness_hint": "complete"
+        },
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "completeness_hint",
+              "value": "complete"
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "000000000005"
+                        }
+                      ]
+                    },
+                    "value": [
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328000000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": {
+                              "type": "decimal",
+                              "value": "0.00"
+                            }
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "1"
+                            }
+                          },
+                          {
+                            "key": "qualityCode",
+                            "value": {
+                              "type": "int64",
+                              "value": "999"
+                            }
+                          },
+                          {
+                            "key": "qualityFlag",
+                            "value": "BAD_SENSOR_HOLD"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expected_response": {
+        "operation_id": "national_bus.acline_dev_measure.read",
+        "operation_revision": "0.2.0-synthetic.1",
+        "source_status": "ok",
+        "completeness": "complete",
+        "completeness_reason": "matched_complete_signal:completeness_hint",
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "completeness_hint",
+              "value": "complete"
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "000000000005"
+                        }
+                      ]
+                    },
+                    "value": [
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328000000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": {
+                              "type": "decimal",
+                              "value": "0.00"
+                            }
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "1"
+                            }
+                          },
+                          {
+                            "key": "qualityCode",
+                            "value": {
+                              "type": "int64",
+                              "value": "999"
+                            }
+                          },
+                          {
+                            "key": "qualityFlag",
+                            "value": "BAD_SENSOR_HOLD"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "unsupported_type_rejected": {
+      "case_id": "unsupported_type_rejected",
+      "operation_id": "national_bus.acline_dev_measure.read",
+      "operation_revision": "0.2.0-synthetic.1",
+      "descriptor_sha256": "e2ad4f3e02789403070f10633b1edfe1c2d0d7b38697c065289e51b978135a1f",
+      "params": {
+        "sg_dev_id": "000000000006",
+        "meas_type": "11012001",
+        "data_source_id": "DS_SYN_01",
+        "start_time_ms": 1751328000000,
+        "end_time_ms": 1751328900000,
+        "data_type": 0,
+        "interval": 1,
+        "time_space": 5
+      },
+      "expected_wire_request": {
+        "service": "dcloud.bigdata.measure.DevMeasureHis",
+        "method": "AclineDevMeasure",
+        "params": {
+          "ids": [
+            {
+              "sgDevId": "000000000006"
+            }
+          ],
+          "measType": "11012001",
+          "dataSourceId": "DS_SYN_01",
+          "startTime": 1751328000000,
+          "endTime": 1751328900000,
+          "dataType": 0,
+          "interval": 1,
+          "timeSpace": 5
+        },
+        "encoded": "{\"ids\":[{\"sgDevId\":\"000000000006\"}],\"measType\":\"11012001\",\"dataSourceId\":\"DS_SYN_01\",\"startTime\":1751328000000,\"endTime\":1751328900000,\"dataType\":0,\"interval\":1,\"timeSpace\":5}:::AclineDevMeasure"
+      },
+      "mock_source_response": {
+        "sdk_success": true,
+        "source_code": "200",
+        "completeness_signals": {
+          "completeness_hint": "complete"
+        },
+        "payload": {
+          "type": "custom_vendor_blob",
+          "value": "raw"
+        }
+      },
+      "expected_error": {
+        "category": "unsupported_type",
+        "code": "unsupported_typed_value",
+        "retryable": false
+      }
+    }
+  }
+}

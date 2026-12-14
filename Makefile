@@ -272,6 +272,13 @@ check-p07-integration:
 	$(MAKE) evaluate-capstone
 	$(MAKE) offline-check
 
+.PHONY: test-bus-access release-bus-access
+test-bus-access:
+	$(UV) run --locked python -m pytest -q tests/test_bus_access_p10_contract.py tests/test_bus_access_p10_governance.py
+
+release-bus-access:
+	$(INSTANCE_PYTHON) scripts/build_bus_access_release.py --verify-isolated
+
 
 # Model-in-the-loop checks are explicit. The fast suite verifies scoring without inference.
 AGENT_RUN := $(or $(AGENT_RUN),runtime/validation/agent-$(shell date +%Y%m%d-%H%M%S))

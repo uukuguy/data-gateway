@@ -238,6 +238,7 @@ P04/P06网关侧完成两省独立220kV视图及主分类成员/15分钟量测�
 | P07 | 网关提供者身份、业务适配边界、能力/覆盖、工具演进与诊断接缝 | active：身份/记录及映射时序绑定完成，完整适配层未完成 | 独立合成中单条业务跨实现契约一致；现用服务不变 |
 | P08 | 电科院MCP持续协作接入 | recorded：待工具与访问条件 | 小业务切片+Capstone验证，不要求全量适配、不涉对方内部数据库 |
 | P09 | 华东服务总线内网接入及独立AI研发程序 | recorded：待运行条件细化 | 内网dsv4flash；不改对方接口；原生封装独立运行、证据可复现、可持续迭代 |
+| P10 | [国调总线访问服务与双语言客户端](integration/2026-12-14-bus-access-service-v0.2.md) | active（P10.1 离线契约与 P10.2 隔离运行已离线验证收口；待 P10.3 内网实测与 AKG 联合验收；P07 原位保留） | 先验单个只读量测操作的 Java 与 Python 离线一致性，再验旧 Provider 兼容、权限预算和内网原生对照。AKG 另验业务等值性 |
 
 依据：[网关准备与外部接入工作记录](superpowers/specs/2026-10-28-gateway-readiness-and-collaboration.md)。现有工具是演进基础，不是强制标准；历史条目中的工具数量代表当时发布版本。当前新代码统一65工具只在独立合成验收，现用研发/联调仍原SQLite版本55工具。
 
@@ -646,3 +647,7 @@ R3续进：国调exports.MeasurementExports复用analysis_store与file_artifacts
 2. 长时压测后置。分别核对内网和 Capstone `local-dev` 实际配置、连接目标、授权、工具集、缓存及源限额，再按各自基线安排。若共用同一上游，合并核算源预算、错峰运行。两组分别记录冷暖路径、并发、限流及恢复、任务积压、内存、文件描述符、磁盘和缓存回收。合成测试及本机联调实例均不计入这两组验收。
 
 66 现场核验和 AKG S07 仍按各自前置条件推进。
+
+### P10.1 / P10.2 离线交付与隔离运行收口（2026-12-14）
+
+依据[总线访问服务需求 v0.2](integration/2026-12-14-bus-access-service-v0.2.md)，`services/national-bus-access/` 与 `src/data_gateway/bus_access_delegation.py` 已交付单操作（`national_bus.acline_dev_measure.read`，`maturity=synthetic`）的纯 JDK 8 Java 客户端/独立访问服务、纯标准库 Python 3.12 wheel、HMAC 短期委托与原子撤销、共享预算、三态完整性、2,162,688 字节上限与兼容矩阵，并通过 `make test-bus-access`（9 项）、`make release-bus-access`（空目录隔离验证 `source_call_count == 4`）及既有 `test_national*.py`/`test_controlled_read.py`/`test_platform_execution.py`（268 项与 19 子测试）回归。证据见[P10 离线验收记录](validation/2026-12-14-bus-access-p10.md)。`P10.3` 内网 SDK 对照与 AKG 联合验收保持开放，既有运行实例与旧 `/call` 桥接未改动。

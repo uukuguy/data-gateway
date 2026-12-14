@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sgai-bus-access-client"
+version = "0.2.0"
+description = "Standalone Python client and offline replay/mock tools for SGAI National Bus Access Service"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+sgai-bus-access-verify = "sgai_bus_access.cli:verify_main"
+sgai-bus-access-mock = "sgai_bus_access.cli:mock_main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sgai_bus_access"]

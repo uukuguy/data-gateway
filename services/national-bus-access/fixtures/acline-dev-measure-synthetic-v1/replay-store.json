@@ -1,0 +1,289 @@
+{
+  "schema_version": "1.0",
+  "operation_id": "national_bus.acline_dev_measure.read",
+  "operation_revision": "0.2.0-synthetic.1",
+  "descriptor_sha256": "e2ad4f3e02789403070f10633b1edfe1c2d0d7b38697c065289e51b978135a1f",
+  "entries": {
+    "e36e2d7295dc8b05f7110dfa641187e5cde52dbb633376ae0470ed3b32671aee": {
+      "kind": "response",
+      "case_id": "success-measure",
+      "response": {
+        "operation_id": "national_bus.acline_dev_measure.read",
+        "operation_revision": "0.2.0-synthetic.1",
+        "execution_mode": "replay",
+        "source_status": "ok",
+        "completeness": "complete",
+        "completeness_reason": "matched_complete_signal:completeness_hint",
+        "payload": {
+          "type": "typed_map_entries",
+          "entries": [
+            {
+              "key": "code",
+              "value": "200"
+            },
+            {
+              "key": "completeness_hint",
+              "value": "complete"
+            },
+            {
+              "key": "result",
+              "value": {
+                "type": "typed_map_entries",
+                "entries": [
+                  {
+                    "key": {
+                      "type": "typed_map_entries",
+                      "entries": [
+                        {
+                          "key": "sgDevId",
+                          "value": "001234567890"
+                        }
+                      ]
+                    },
+                    "value": [
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328000000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": {
+                              "type": "decimal",
+                              "value": "12.3400"
+                            }
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "1"
+                            }
+                          },
+                          {
+                            "key": "qualityCode",
+                            "value": {
+                              "type": "int64",
+                              "value": "0"
+                            }
+                          },
+                          {
+                            "key": "collectTime",
+                            "value": "2025-07-01T08:00:05+08:00"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328000000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": {
+                              "type": "int64",
+                              "value": "9223372036854775807"
+                            }
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "1"
+                            }
+                          },
+                          {
+                            "key": "qualityCode",
+                            "value": {
+                              "type": "int64",
+                              "value": "0"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328300000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": {
+                              "type": "bigint",
+                              "value": "987654321098765432109876543210"
+                            }
+                          },
+                          {
+                            "key": "altMin",
+                            "value": {
+                              "type": "int64",
+                              "value": "-9223372036854775808"
+                            }
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "1"
+                            }
+                          },
+                          {
+                            "key": "qualityCode",
+                            "value": {
+                              "type": "int64",
+                              "value": "192"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328600000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": {
+                              "type": "float64",
+                              "bits_hex": "8000000000000000"
+                            }
+                          },
+                          {
+                            "key": "f32NegZero",
+                            "value": {
+                              "type": "float32",
+                              "bits_hex": "80000000"
+                            }
+                          },
+                          {
+                            "key": "nfNan",
+                            "value": {
+                              "type": "non_finite",
+                              "value": "NaN",
+                              "float_type": "float64"
+                            }
+                          },
+                          {
+                            "key": "nfPosInf",
+                            "value": {
+                              "type": "non_finite",
+                              "value": "+Infinity",
+                              "float_type": "float64"
+                            }
+                          },
+                          {
+                            "key": "nfNegInf",
+                            "value": {
+                              "type": "non_finite",
+                              "value": "-Infinity",
+                              "float_type": "float32"
+                            }
+                          },
+                          {
+                            "key": "literalNanText",
+                            "value": "NaN"
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "1"
+                            }
+                          },
+                          {
+                            "key": "qualityCode",
+                            "value": {
+                              "type": "int64",
+                              "value": "0"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "typed_map_entries",
+                        "entries": [
+                          {
+                            "key": "time",
+                            "value": {
+                              "type": "int64",
+                              "value": "1751328900000"
+                            }
+                          },
+                          {
+                            "key": "value",
+                            "value": null
+                          },
+                          {
+                            "key": "isNull",
+                            "value": {
+                              "type": "int64",
+                              "value": "0"
+                            }
+                          },
+                          {
+                            "key": "qualityCode",
+                            "value": {
+                              "type": "int64",
+                              "value": "255"
+                            }
+                          },
+                          {
+                            "key": "legacyTag",
+                            "value": {
+                              "type": "unrecoverable",
+                              "source_type": "java.lang.Object",
+                              "reason": "pre_stringified_in_legacy_sdk"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "evidence_ref": "replay://acline-dev-measure-synthetic-v1/success-measure",
+        "usage": {
+          "source_calls": 0,
+          "response_bytes": 0,
+          "queue_ms": 0,
+          "source_ms": 0,
+          "total_ms": 0
+        }
+      }
+    },
+    "d90efe1cfd52db7c6b4d8ca69e84979c0085e920d0bea9d762d4f10959f85a12": {
+      "kind": "error",
+      "case_id": "source-exception",
+      "error": {
+        "category": "source_exception",
+        "code": "source_measurement_unavailable",
+        "source_code": "5001",
+        "message": "Upstream DevMeasureHis source unavailable",
+        "retryable": false
+      }
+    }
+  }
+}

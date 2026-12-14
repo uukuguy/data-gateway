@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "updated": "2026-12-14",
+  "bundles": [
+    {
+      "bundle_id": "bus-access-p10-v0.2.0",
+      "status": "approved",
+      "maturity": "synthetic",
+      "operation_id": "national_bus.acline_dev_measure.read",
+      "operation_revision": "0.2.0-synthetic.1",
+      "descriptor_sha256": "e2ad4f3e02789403070f10633b1edfe1c2d0d7b38697c065289e51b978135a1f",
+      "client_python_version": "0.2.0",
+      "client_java_version": "0.2.0",
+      "service_java_version": "0.2.0",
+      "sdk_versions": ["synthetic_only"],
+      "akg_tool_revisions": []
+    }
+  ]
+}
