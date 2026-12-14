@@ -4,7 +4,9 @@
  try{
   const response=await fetch('/api/config');if(!response.ok)throw Error('无法读取实例信息');
   const c=await response.json();
-  el('deployment-environment').textContent=c.environment?.label||'环境未标明';
+  const label=c.environment?.label||'环境未标明';
+  el('deployment-environment').textContent=label;
+  document.title='业务数据网关 · '+label;
   el('deployment-offline').hidden=!c.offline;
   el('deployment-version').textContent='工作台 '+(c.build?.display||'版本未知');
   el('connection-text').textContent='目标网关身份未知';

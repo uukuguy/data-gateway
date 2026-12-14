@@ -39,7 +39,8 @@ def check_resources(package_root=None):
     from .registration_contract import validate_contract
     root = Path(package_root) if package_root is not None else Path(__file__).parent
     for relative in ('assets/toolsets/registration.schema.json', 'assets/toolsets/manifest.schema.json', 'assets/database-catalog.html',
-                     'assets/monitor.html', 'assets/monitor.js', 'assets/workbench.html', 'assets/workbench-layout.js'):
+                     'assets/monitor.html', 'assets/monitor.js', 'assets/workbench.html', 'assets/workbench-layout.js',
+                     'assets/mark.svg', 'assets/sgai-tokens.css', 'assets/sgai-shell.css', 'assets/sgai-shell.js'):
         if not (root / relative).is_file():
             raise RuntimeError('Installed resource missing: ' + relative)
     paths = sorted((root / 'assets/toolsets/defaults').glob('*.json'))

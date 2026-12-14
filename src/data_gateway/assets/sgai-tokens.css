@@ -1,0 +1,163 @@
+/* =========================================================
+   SGAI Family Unified Design Tokens — Precision Grid Instrument
+   Product Profile: Data-Gateway (Harbor Teal #136B73)
+   ========================================================= */
+
+:root {
+  color-scheme: light;
+
+  /* 1. Editorial Warm Archival Paper Surfaces */
+  --sg-bg-canvas: #f4f3ed;
+  --sg-bg-stage: #f6f5ef;
+  --sg-bg-surface: #fffef9;
+  --sg-bg-subtle: #f6f7f2;
+  --sg-bg-sunken: #eceee6;
+  --sg-bg-hover: #eff2ea;
+  --sg-bg-topbar: rgba(253, 253, 249, 0.94);
+
+  /* 2. Harmonized Slate-Teal Anchor Rail */
+  --sg-rail-bg: #101e26;
+  --sg-rail-bg-hover: #182c37;
+  --sg-rail-bg-active: #1f3947;
+  --sg-rail-border: rgba(255, 255, 255, 0.12);
+  --sg-rail-ink: #d7e4e8;
+  --sg-rail-ink-muted: #93aab4;
+  --sg-rail-ink-strong: #f3f7f5;
+  --sg-brand-pulse: #6ad7c3;
+
+  /* 3. Editorial Ink & Hairline Border Hierarchy */
+  --sg-ink: #15251e;
+  --sg-ink-secondary: #374a42;
+  --sg-ink-muted: #5d6a62;
+  --sg-border: #d6dcd0;
+  --sg-border-strong: #c2cbc0;
+
+  /* 4. Data-Gateway Calibrated Accent (Harbor Teal) */
+  --sg-accent: #136b73;
+  --sg-accent-hover: #0d535a;
+  --sg-accent-soft: #e8f4f5;
+  --sg-accent-border: #a8d4d8;
+  --sg-accent-ring: rgba(19, 107, 115, 0.22);
+  --sg-on-accent: #fffef9;
+
+  /* 5. Epistemic & Trust 5-State Grammar */
+  --sg-verified-ink: #0f6f52;
+  --sg-verified-bg: #e7f6f0;
+  --sg-verified-bd: #a6dec9;
+
+  --sg-knowledge-ink: #254b94;
+  --sg-knowledge-bg: #edf2fd;
+  --sg-knowledge-bd: #c3d4f5;
+
+  --sg-synthetic-ink: #5d40a4;
+  --sg-synthetic-bg: #f3effc;
+  --sg-synthetic-bd: #d5c7f4;
+
+  --sg-gap-ink: #94560a;
+  --sg-gap-bg: #fef4e2;
+  --sg-gap-bd: #eccb90;
+
+  --sg-blocked-ink: #b0312b;
+  --sg-blocked-bg: #fdeceb;
+  --sg-blocked-bd: #f0bab7;
+
+  /* 6. Typography, Radii, Elevation & Motion */
+  --sg-font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+  --sg-font-mono:
+    "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sg-radius-sm: 6px;
+  --sg-radius-md: 10px;
+  --sg-radius-lg: 12px;
+  --sg-shadow-sm: 0 1px 2px rgba(16, 30, 38, 0.04);
+  --sg-shadow-md: 0 4px 14px rgba(16, 30, 38, 0.06);
+  --sg-shadow-lg: 0 18px 48px rgba(16, 30, 38, 0.16);
+  --sg-ease: cubic-bezier(0.2, 0, 0, 1);
+  --sg-dur-fast: 140ms;
+  --sg-dur-base: 200ms;
+
+  /* 7. Unified Shell Geometry */
+  --sg-rail-w: 224px;
+  --sg-rail-compact-w: 56px;
+  --sg-topbar-h: 48px;
+  --sg-space: clamp(16px, 2vw, 28px);
+
+  /* 8. Legacy Data-Gateway Aliases (dynamic per theme) */
+  --nav: var(--sg-rail-bg);
+  --bg: var(--sg-bg-canvas);
+  --card: var(--sg-bg-surface);
+  --text: var(--sg-ink);
+  --muted: var(--sg-ink-muted);
+  --border: var(--sg-border);
+  --accent: var(--sg-accent);
+  --blue: var(--sg-knowledge-ink);
+  --soft: var(--sg-accent-soft);
+  --warn: var(--sg-gap-ink);
+  --bad: var(--sg-blocked-ink);
+  --radius: var(--sg-radius-lg);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --sg-bg-canvas: #0a1418;
+  --sg-bg-stage: #0c181d;
+  --sg-bg-surface: #102026;
+  --sg-bg-subtle: #14272e;
+  --sg-bg-sunken: #0c191e;
+  --sg-bg-hover: #182f37;
+  --sg-bg-topbar: rgba(12, 24, 29, 0.92);
+
+  --sg-rail-bg: #0b151b;
+  --sg-rail-bg-hover: #13242e;
+  --sg-rail-bg-active: #1a313e;
+  --sg-rail-border: rgba(215, 228, 232, 0.12);
+  --sg-rail-ink: #c7d6dc;
+  --sg-rail-ink-muted: #7f97a2;
+  --sg-rail-ink-strong: #eef5f7;
+
+  --sg-ink: #eaf0ee;
+  --sg-ink-secondary: #a4b6be;
+  --sg-ink-muted: #7b919b;
+  --sg-border: #20363e;
+  --sg-border-strong: #2f4c56;
+
+  --sg-accent: #55c4cf;
+  --sg-accent-hover: #76d4dd;
+  --sg-accent-soft: rgba(85, 196, 207, 0.16);
+  --sg-accent-border: rgba(85, 196, 207, 0.36);
+  --sg-accent-ring: rgba(106, 215, 195, 0.3);
+  --sg-on-accent: #07191c;
+
+  --sg-verified-ink: #6ce0b8;
+  --sg-verified-bg: rgba(15, 111, 82, 0.32);
+  --sg-verified-bd: rgba(108, 224, 184, 0.34);
+
+  --sg-knowledge-ink: #97bce8;
+  --sg-knowledge-bg: rgba(37, 75, 148, 0.36);
+  --sg-knowledge-bd: rgba(151, 188, 232, 0.34);
+
+  --sg-synthetic-ink: #c3b3ea;
+  --sg-synthetic-bg: rgba(93, 64, 164, 0.34);
+  --sg-synthetic-bd: rgba(195, 179, 234, 0.34);
+
+  --sg-gap-ink: #eab86c;
+  --sg-gap-bg: rgba(148, 86, 10, 0.32);
+  --sg-gap-bd: rgba(234, 184, 108, 0.34);
+
+  --sg-blocked-ink: #f09e99;
+  --sg-blocked-bg: rgba(176, 49, 43, 0.34);
+  --sg-blocked-bd: rgba(240, 158, 153, 0.34);
+
+  --sg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --sg-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.34);
+  --sg-shadow-lg: 0 22px 52px rgba(0, 0, 0, 0.54);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sg-dur-fast: 0ms;
+    --sg-dur-base: 0ms;
+  }
+}

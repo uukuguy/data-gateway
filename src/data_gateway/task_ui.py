@@ -105,11 +105,8 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
 
     async def home(request):
         assets=Path(__file__).parent/'assets'
-        from .workbench_layout import inject_provider_view
-        html=inject_provider_view((assets/'workbench.html').read_text())
-        for name in ('workbench-parameters.js','workbench-contracts.js'):
-            version=hashlib.sha256((assets/name).read_bytes()).hexdigest()[:16]
-            html=html.replace('/assets/'+name, '/assets/'+name+'?v='+version)
+        from .workbench_layout import apply_page_title, inject_provider_view, version_assets
+        html=apply_page_title(version_assets(inject_provider_view((assets/'workbench.html').read_text())))
         return HTMLResponse(html,headers={'Cache-Control':'no-store'})
 
     # Only read this deployment's explicitly configured local diagnostic store.
@@ -215,7 +212,20 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
         return JSONResponse(report,headers={'Cache-Control':'no-store'})
 
     async def analysis(request):
-        return HTMLResponse((Path(__file__).parent/'assets/task-ui.html').read_text())
+        from .workbench_layout import apply_page_title, version_assets
+        return HTMLResponse(apply_page_title(version_assets((Path(__file__).parent/'assets/task-ui.html').read_text())),headers={'Cache-Control':'no-store'})
+
+    async def mark_asset(request):
+        return FileResponse(Path(__file__).parent/'assets/mark.svg', media_type='image/svg+xml', headers={'Cache-Control':'no-store'})
+
+    async def tokens_asset(request):
+        return FileResponse(Path(__file__).parent/'assets/sgai-tokens.css', media_type='text/css', headers={'Cache-Control':'no-store'})
+
+    async def shell_css_asset(request):
+        return FileResponse(Path(__file__).parent/'assets/sgai-shell.css', media_type='text/css', headers={'Cache-Control':'no-store'})
+
+    async def shell_js_asset(request):
+        return FileResponse(Path(__file__).parent/'assets/sgai-shell.js', media_type='text/javascript', headers={'Cache-Control':'no-store'})
 
     async def parameter_asset(request):
         return FileResponse(Path(__file__).parent/'assets/workbench-parameters.js', media_type='text/javascript',headers={'Cache-Control':'no-store'})
@@ -489,7 +499,7 @@ def create_task_app(gateway_config, mcp_url, runs_dir, presets_dir, runner=run_t
     async def workbench_health(request):
         return JSONResponse({'status': 'ok', 'service': 'data-gateway-workbench'})
 
-    app = Starlette(routes=[*monitor.routes, Route('/', home), Route('/health', workbench_health), Route('/cache', aggregate_page), Route('/bus-catalog',bus_catalog_page), Route('/database-catalog', database_catalog_page), Route('/api/database-bindings', database_bindings, methods=['GET', 'POST']), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
+    app = Starlette(routes=[*monitor.routes, Route('/', home), Route('/health', workbench_health), Route('/cache', aggregate_page), Route('/bus-catalog',bus_catalog_page), Route('/database-catalog', database_catalog_page), Route('/api/database-bindings', database_bindings, methods=['GET', 'POST']), Route('/toolsets', toolset_management_page), Route('/assets/toolset-management.js',toolset_management_asset), Route('/diagnostics', diagnostics_page), Route('/api/diagnostics', diagnostics_data), Route('/assets/mark.svg', mark_asset), Route('/assets/sgai-tokens.css', tokens_asset), Route('/assets/sgai-shell.css', shell_css_asset), Route('/assets/sgai-shell.js', shell_js_asset), Route('/assets/workbench-parameters.js', parameter_asset), Route('/assets/workbench-contracts.js', contract_asset), Route('/analysis', analysis), Route('/api/mcp/cases', validation_cases, methods=['GET','POST']), Route('/api/config', config),
         Route('/api/toolsets/manage', manage_toolsets, methods=['POST']),
         Route('/mcp-services',mcp_services_page), Route('/assets/mcp-services.js',mcp_services_asset),
         Route('/api/mcp-services/manage',manage_mcp_services,methods=['POST']),
