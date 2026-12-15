@@ -1676,3 +1676,4 @@ TDD新测试证明无名单和旧名单之外表均可准备，122 provider、14
 
 - 14:00 完成 P10.3 内网 66 现场 SDK 签名核查、Fastjson 非严格对象键与 getErr_info(4004) 适配及原生直调 vs Java/Python 访问服务三方对拍，13 项 P10 测试与 272 项既有回归通过 [a4eb69d]。
 - 14:25 登记 AKG P10 工程链路联合复验通过（MCP 自动委托、去原 JAR 独立执行与 66 留存回放一致），并在 66 同级补充归档新版 manifest.json，保留原始取证目录未动。
+- 14:55 全量回归验证（test-fast/test-bus-access/test-wheel/offline-check）通过，本机联调更新至 20261215-p10-bus-access（91 工具）、三区试用 18007/18793 更新至 1.1.0-20261215-sanqu-trial（39 工具），并完成 /monitor 与 debug-source 核对。
