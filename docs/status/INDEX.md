@@ -19,6 +19,7 @@
 
 - [总线访问服务需求 v0.1](../integration/2026-12-14-bus-access-service.md)与[v0.2 评审确认](../integration/2026-12-14-bus-access-service-v0.2.md)记录 P10 / AKG A03.5 的跨仓离线契约与分步验收口径。
 - [P10 国调总线访问服务离线验收记录](../validation/2026-12-14-bus-access-p10.md)记录 P10.1 与 P10.2 的双语言一致性、隔离治理验证及制品 SHA-256 清单。
+- [P10.3 内网国调 SDK 实测对照记录](../validation/2026-12-15-bus-access-p10-3-intranet.md)记录 `192.168.72.66` 真实 SDK 签名、Fastjson 非严格对象键与 `getErr_info()` 适配，以及直调与双语言访问服务对拍结论。
 - [国调总线待补充接入清单](../integration/2026-12-08-国调总线待补充接入清单.md)记录国调模型与量测待补接口范围。
 
 - [本机联调验收](../releases/2026-12-12-local-integration-p07.md)记录 `4368e1b` 的部署、运行对照及回退边界。

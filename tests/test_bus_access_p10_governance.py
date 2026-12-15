@@ -621,7 +621,35 @@ def test_reflection_sdk_invoker_end_to_end_with_fake_sdk_jar(java_build, tmp_pat
     (sdk_src / "dcloud/common/InnerServiceBus").mkdir(parents=True)
     (sdk_src / "dcloud/common/api").mkdir(parents=True)
     (sdk_src / "dcloud/common/proxy").mkdir(parents=True)
+    (sdk_src / "com/alibaba/fastjson/parser").mkdir(parents=True)
     sdk_cls.mkdir()
+
+    (sdk_src / "com/alibaba/fastjson/parser/Feature.java").write_text(
+        """package com.alibaba.fastjson.parser;
+public enum Feature { OrderedField }
+""",
+        encoding="utf-8",
+    )
+    (sdk_src / "com/alibaba/fastjson/JSON.java").write_text(
+        """package com.alibaba.fastjson;
+import com.alibaba.fastjson.parser.Feature;
+import java.util.*;
+public class JSON {
+    public static Object parse(String text, Feature... features) {
+        Map<Object, Object> devKey = new LinkedHashMap<Object, Object>();
+        devKey.put("sgDevId", "008800000005");
+        Map<Object, Object> result = new LinkedHashMap<Object, Object>();
+        result.put(devKey, Collections.emptyList());
+        Map<String, Object> root = new LinkedHashMap<String, Object>();
+        root.put("result", result);
+        root.put("code", Integer.valueOf(200));
+        root.put("message", "success");
+        return root;
+    }
+}
+""",
+        encoding="utf-8",
+    )
 
     (sdk_src / "dcloud/common/api/ServiceHead.java").write_text(
         """package dcloud.common.api;
@@ -653,10 +681,13 @@ public class DCloudOutProxy {
         private final boolean success;
         private final Object retBody;
         private final String retCode;
-        public FakeResp(boolean s, Object b, String c) { this.success = s; this.retBody = b; this.retCode = c; }
+        private final String errInfo;
+        public FakeResp(boolean s, Object b, String c) { this(s, b, c, null); }
+        public FakeResp(boolean s, Object b, String c, String e) { this.success = s; this.retBody = b; this.retCode = c; this.errInfo = e; }
         public boolean isIs_success() { return success; }
         public Object getRet_body() { return retBody; }
         public String getRet_code() { return retCode; }
+        public String getErr_info() { return errInfo; }
     }
 
     public static FakeResp invoke(ServiceHead head, String encoded) {
@@ -681,6 +712,15 @@ public class DCloudOutProxy {
         if (encoded.contains("008800000004")) {
             try { Thread.sleep(1500L); } catch (InterruptedException ignored) {}
             return new FakeResp(true, "late", "200");
+        }
+        if (encoded.contains("008800000005")) {
+            return new FakeResp(true, "{\\"result\\":{ {\\"sgDevId\\":\\"008800000005\\"}:[]},\\"code\\":200,\\"message\\":\\"success\\"}", null);
+        }
+        if (encoded.contains("008800000006")) {
+            return new FakeResp(false, null, null, "4004:com.alibaba.dubbo.rpc.service.GenericException: NPE");
+        }
+        if (encoded.contains("008800000007")) {
+            return new FakeResp(true, "{\\"code\\":5001,\\"message\\":\\"err\\"}", null);
         }
         return new FakeResp(false, null, "4003");
     }
@@ -787,6 +827,39 @@ public class DCloudOutProxy {
                 remaining_deadline_ms=5000, params=p4,
             )
         assert err4b.value.code == "budget_exhausted"
+
+        # Case 5: Fastjson non-strict JSONObject-as-key string -> ok_empty + unknown completeness
+        p5 = dict(base_params, sg_dev_id="008800000005")
+        r5 = client.invoke(
+            call_id="sdk-5", parent_execution_id="par-sdk-5",
+            delegation_token=issue_delegation_token(delegation_secret, _scope(descriptor, p5, parent_id="par-sdk-5", delegation_id="del-sdk-5")),
+            remaining_deadline_ms=5000, params=p5,
+        )
+        assert r5.source_status == "ok_empty"
+        assert r5.completeness == "unknown"
+
+        # Case 6: ServiceResponse.getErr_info() prefix "4004:..." extracted when getRet_code() is null
+        p6 = dict(base_params, sg_dev_id="008800000006")
+        with pytest.raises(BusAccessError) as err6:
+            client.invoke(
+                call_id="sdk-6", parent_execution_id="par-sdk-6",
+                delegation_token=issue_delegation_token(delegation_secret, _scope(descriptor, p6, parent_id="par-sdk-6", delegation_id="del-sdk-6")),
+                remaining_deadline_ms=5000, params=p6,
+            )
+        assert err6.value.category == "source_exception"
+        assert err6.value.source_code == "4004"
+
+        # Case 7: Inner non-200 JSON code inside isIs_success=true mapped to source_exception
+        p7 = dict(base_params, sg_dev_id="008800000007")
+        with pytest.raises(BusAccessError) as err7:
+            client.invoke(
+                call_id="sdk-7", parent_execution_id="par-sdk-7",
+                delegation_token=issue_delegation_token(delegation_secret, _scope(descriptor, p7, parent_id="par-sdk-7", delegation_id="del-sdk-7")),
+                remaining_deadline_ms=5000, params=p7,
+            )
+        assert err7.value.category == "source_exception"
+        assert err7.value.code == "source_measurement_unavailable"
+        assert err7.value.source_code == "5001"
     finally:
         proc.terminate()
         proc.wait(timeout=5)

@@ -238,7 +238,7 @@ P04/P06网关侧完成两省独立220kV视图及主分类成员/15分钟量测�
 | P07 | 网关提供者身份、业务适配边界、能力/覆盖、工具演进与诊断接缝 | active：身份/记录及映射时序绑定完成，完整适配层未完成 | 独立合成中单条业务跨实现契约一致；现用服务不变 |
 | P08 | 电科院MCP持续协作接入 | recorded：待工具与访问条件 | 小业务切片+Capstone验证，不要求全量适配、不涉对方内部数据库 |
 | P09 | 华东服务总线内网接入及独立AI研发程序 | recorded：待运行条件细化 | 内网dsv4flash；不改对方接口；原生封装独立运行、证据可复现、可持续迭代 |
-| P10 | [国调总线访问服务与双语言客户端](integration/2026-12-14-bus-access-service-v0.2.md) | active（P10.1 离线契约与 P10.2 隔离运行已离线验证收口；待 P10.3 内网实测与 AKG 联合验收；P07 原位保留） | 先验单个只读量测操作的 Java 与 Python 离线一致性，再验旧 Provider 兼容、权限预算和内网原生对照。AKG 另验业务等值性 |
+| P10 | [国调总线访问服务与双语言客户端](integration/2026-12-14-bus-access-service-v0.2.md) | active（P10.1/P10.2 离线收口；P10.3 已完成 66 现场 SDK 签名与双语言直调对照，待非空生效样本冻结生产描述及 AKG 联合验收；P07 原位保留） | 先验单个只读量测操作的 Java 与 Python 离线一致性，再验旧 Provider 兼容、权限预算和内网原生对照。AKG 另验业务等值性 |
 
 依据：[网关准备与外部接入工作记录](superpowers/specs/2026-10-28-gateway-readiness-and-collaboration.md)。现有工具是演进基础，不是强制标准；历史条目中的工具数量代表当时发布版本。当前新代码统一65工具只在独立合成验收，现用研发/联调仍原SQLite版本55工具。
 
@@ -650,4 +650,4 @@ R3续进：国调exports.MeasurementExports复用analysis_store与file_artifacts
 
 ### P10.1 / P10.2 离线交付与隔离运行收口（2026-12-14）
 
-依据[总线访问服务需求 v0.2](integration/2026-12-14-bus-access-service-v0.2.md)，`services/national-bus-access/`、`src/data_gateway/bus_access_delegation.py`、`src/data_gateway/bus_access_binding.py` 与 `scripts/bus_access_lifecycle.py` 已交付单操作（`national_bus.acline_dev_measure.read`，`maturity=synthetic`）的纯 JDK 8 Java 客户端/独立访问服务、纯标准库 Python 3.12 wheel、网关发布前准入检查与 MCP 自动短期委托签发、进程级部署/不兼容冻结/回退演练、合成 `fake-sdk.jar` 端到端反射 SDK 验证及 Java/Python 双端全量边界对拍，并通过 `make test-bus-access`（13 项）、`make release-bus-access`（空目录隔离验证 `source_call_count == 4`）及既有 `test_national*.py`/`test_controlled_read.py`/`test_platform_execution.py`/`test_publication_transaction.py`（272 项与 19 子测试）回归。证据见[P10 离线验收记录](validation/2026-12-14-bus-access-p10.md)。`P10.3` 内网 SDK 对照与 AKG 联合验收保持开放，既有运行实例与旧 `/call` 桥接未改动。
+依据[总线访问服务需求 v0.2](integration/2026-12-14-bus-access-service-v0.2.md)，`services/national-bus-access/`、`src/data_gateway/bus_access_delegation.py`、`src/data_gateway/bus_access_binding.py` 与 `scripts/bus_access_lifecycle.py` 已交付单操作（`national_bus.acline_dev_measure.read`，`maturity=synthetic`）的纯 JDK 8 Java 客户端/独立访问服务、纯标准库 Python 3.12 wheel、网关发布前准入检查与 MCP 自动短期委托签发、进程级部署/不兼容冻结/回退演练、合成 `fake-sdk.jar` 端到端反射 SDK 验证及 Java/Python 双端全量边界对拍，并通过 `make test-bus-access`（13 项）、`make release-bus-access`（空目录隔离验证 `source_call_count == 4`）及既有 `test_national*.py`/`test_controlled_read.py`/`test_platform_execution.py`/`test_publication_transaction.py`（272 项与 19 子测试）回归。证据见[P10 离线验收记录](validation/2026-12-14-bus-access-p10.md)与[P10.3 内网 SDK 对照记录](validation/2026-12-15-bus-access-p10-3-intranet.md)。2026-12-15 已在 `192.168.72.66` 完成真实国调 SDK（`measure-data-service.jar`）签名核查、`dataType=99` 错误码 `4004` 实测、Fastjson 非严格对象键字符串修复，以及原生直调 vs `BusAccessServer --mode sdk`（Java 与 Python 客户端）双用例三方对拍（规范 SHA-256 完全一致、`completeness=unknown`）；非空生效应用样本冻结生产描述与 AKG 联合验收仍保持开放，既有运行实例与旧 `/call` 桥接未改动。

@@ -6,6 +6,7 @@ import com.sgai.busaccess.OperationDescriptor;
 import com.sgai.busaccess.TypedValue;
 
 import java.io.IOException;
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
@@ -351,9 +352,26 @@ public interface SourceInvoker {
                         "Site SDK reported isIs_success=false");
                 }
                 TypedValue payload = captureBody(rawBody);
+                String innerCode = extractInnerCode(payload);
+                if (innerCode != null && !"200".equals(innerCode)) {
+                    Map<String, Object> mapped = descriptor.mapSourceError(innerCode);
+                    throw new BusAccessException(
+                        (String) mapped.get("category"),
+                        (String) mapped.get("code"),
+                        innerCode,
+                        502,
+                        null,
+                        Boolean.TRUE.equals(mapped.get("retryable")),
+                        "Site SDK returned non-200 inner code: " + innerCode);
+                }
                 Map<String, Object> signals = extractTopLevelSignals(payload);
                 OperationDescriptor.CompletenessDecision decision = descriptor.evaluateCompleteness(signals);
-                String sourceStatus = "partial".equals(decision.completeness) ? "partial" : "ok";
+                String sourceStatus = "ok";
+                if ("partial".equals(decision.completeness)) {
+                    sourceStatus = "partial";
+                } else if (MockSourceInvoker.isEmptyResult(payload)) {
+                    sourceStatus = "ok_empty";
+                }
                 return new SourceCallResult(
                     sourceStatus,
                     decision.completeness,
@@ -390,11 +408,52 @@ public interface SourceInvoker {
             if (rawBody instanceof String) {
                 String trimmed = ((String) rawBody).trim();
                 if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-                    return captureParsedJson(JsonCodec.parse(trimmed));
+                    try {
+                        return captureParsedJson(JsonCodec.parse(trimmed));
+                    } catch (JsonCodec.JsonSyntaxException strictErr) {
+                        Object fastjsonParsed = tryParseFastjson(trimmed);
+                        if (fastjsonParsed != null) {
+                            return captureRawObject(fastjsonParsed);
+                        }
+                        throw new BusAccessException("unsupported_type", "non_strict_sdk_json", null, 502, null, false,
+                            strictErr.getMessage());
+                    }
                 }
                 return TypedValue.ofString((String) rawBody);
             }
             return captureRawObject(rawBody);
+        }
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        private static Object tryParseFastjson(String text) {
+            try {
+                Class<?> jsonCls = Class.forName("com.alibaba.fastjson.JSON");
+                try {
+                    Class<?> featureCls = Class.forName("com.alibaba.fastjson.parser.Feature");
+                    Object orderedField = Enum.valueOf((Class) featureCls, "OrderedField");
+                    Object featureArr = Array.newInstance(featureCls, 1);
+                    Array.set(featureArr, 0, orderedField);
+                    Method parseWithFeatures = jsonCls.getMethod("parse", String.class, featureArr.getClass());
+                    return parseWithFeatures.invoke(null, text, featureArr);
+                } catch (ClassNotFoundException noFeatures) {
+                    return jsonCls.getMethod("parse", String.class).invoke(null, text);
+                }
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+
+        private static String extractInnerCode(TypedValue payload) {
+            if (payload.kind() != TypedValue.Kind.TYPED_MAP_ENTRIES) {
+                return null;
+            }
+            for (TypedValue.TypedMapEntry entry : payload.asMapEntries()) {
+                if ("code".equals(entry.key().toHostValue())) {
+                    Object v = entry.value().toHostValue();
+                    return v == null ? null : String.valueOf(v);
+                }
+            }
+            return null;
         }
 
         public static TypedValue captureParsedJson(Object parsed) {
@@ -446,6 +505,20 @@ public interface SourceInvoker {
                     String s = String.valueOf(codeObj).trim();
                     if (!s.isEmpty()) {
                         return s;
+                    }
+                }
+            } catch (Exception ignored) {
+                // Optional SDK method; fall through to getErr_info / rawBody check.
+            }
+            try {
+                Method getErrInfo = response.getClass().getMethod("getErr_info");
+                Object errObj = getErrInfo.invoke(response);
+                if (errObj != null) {
+                    String errText = String.valueOf(errObj).trim();
+                    int colon = errText.indexOf(':');
+                    String prefix = (colon > 0 ? errText.substring(0, colon) : errText).trim();
+                    if (!prefix.isEmpty() && prefix.length() <= 32 && prefix.matches("^[A-Za-z0-9_.-]+$")) {
+                        return prefix;
                     }
                 }
             } catch (Exception ignored) {
