@@ -45,3 +45,16 @@
 
 1. **生产操作描述冻结**：本次实测的 `SG_DEV_ACLINE_B` 样本与未映射反例在所测 15 分钟窗内均返回空集（与先前 [指标台账](../integration/2026-12-02-capstone-metric-audit-checklist.md#2026-12-06-国调全量实测核对与-54-项逐项回填s01s10--q01q44) 记录一致）。待取得 AKG 选定生效业务程序的真实调用样本及非空对象/窗口后，再核准 `dataType`/`interval`/`timeSpace` 合法组合、非空返回点结构、`4004` 等现场错误映射，并冻结 `maturity="production"` 操作描述。
 2. **AKG 联合验收**：待 AKG 基于交付包移除原应用 JAR 完成独立业务对拍、盲测、权限等价与 S07 签认。
+
+## 五、AKG 联合复验反馈与 66 清单补充归档（2026-12-15）
+
+1. **AKG 本轮联合复验已打通合成工程链路**：
+   - AKG 核对 `bus-access-p10-v0.2.0` 11 项文件大小及 SHA-256 全部一致；Python、Java 独立客户端各完成 3 个回放与 8 个模拟场景验证。
+   - 基于增强版 GOAS 五个 JAR（保留全部原类，新增 `LineReport.window -> LineAnalysis.returned -> LineRepository.records -> LineReader.read -> DevMeasureHis.AclineDevMeasure` 调用链，业务入口由 10 增至 11），在移除原应用及厂商 JAR 后通过独立客户端与 Data Gateway MCP 完成“线路窗口返回记录数”调用链验证：正常调用自动签发委托并返回 5 条合成记录，越权与运行中撤权均拒绝且零新增源调用。
+   - 对 66 现场留存的两组 8 参数样本回放一致，均返回 0 条且 `completeness="unknown"`。
+2. **明确保留的未关闭边界（生产等值性仍待非空样本）**：
+   - 增强 GOAS 业务逻辑复用合成应用源码且适配器由实验代码实现，**尚未验证 AKG 从任意业务 JAR 自动转写的能力**。
+   - 当前最大缺口仍为**非空真实业务样本**（两轮空返回无法确认量测点结构、窗口端点语义与实际业务计算）。操作描述继续保持 `synthetic`；待取得真实业务应用及非空窗口后，再执行原应用同窗对拍、盲测、授权审计等价验证与 S07 签认。
+3. **66 现场新版清单补充归档（保留原取证目录不动）**：
+   - 响应 AKG 反馈，原始取证目录 `/opt/data-gateway/validation/p10.3-20261215/`（及其内首次上传预构建 `manifest.json`，SHA-256 `7150859093d885e080a6003ec0fb052636977d1f693a9ba5b97394070744b4fa`）保持原样未修改。
+   - 已在 `192.168.72.66` 同级新增受保护补充目录 `/opt/data-gateway/validation/p10.3-20261215-manifest-supplement/`（`0700`/`0600`），写入新版 `manifest.json`（SHA-256 `9ec7c9b0feee4b8e1347c7a808e41eb1e4c890ace6604ab0ae8079948c1e9323`）及 `README.txt`，并已逐项校验原目录内全部 11 份实际留存交付物与新版 `manifest.json` `11/11 MATCHED`。
