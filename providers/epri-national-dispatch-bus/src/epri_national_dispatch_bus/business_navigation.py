@@ -28,7 +28,7 @@ def action(tool,arguments,purpose,missing,alternative='business_access'):
          'addresses_missing_inputs':missing,'alternative_group':alternative}
 
 
-def resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1):
+def resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None):
  if not isinstance(business_goal,str) or not business_goal.strip() or len(business_goal)>128:raise ValueError('Bounded business metric name required')
  if object_type not in OBJECTS:raise ValueError('Unsupported object type')
  if business_scope is not None and business_scope not in {*LOAD_NAMES,'全口径优先'}:raise ValueError('Unsupported business scope')
@@ -45,7 +45,7 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
       'analysis_constraints':['unit_not_verified','business_quality_unknown','directory_definition_is_not_numeric_coverage']}
  if not object_name:out['missing_inputs'].append('object_name')
  else:
-  model=bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':object_name},page_size=20)
+  model=preloaded_model if preloaded_model is not None else bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':object_name},page_size=20)
   out['object_candidates']=model['rows'];out['object_read_from']=model.get('read_from','source')
   if model['reported_count']!=1 or len(model['rows'])!=1 or model.get('next_page'):
    out['state']='needs_object_disambiguation';out['missing_inputs'].append('unique_object_identity')
@@ -122,3 +122,51 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
  out['state']='ready_for_binding_lookup'
  out['next_actions']=[action('discover_national_measurements',{'method':method,'object_ids':[out['object']['id']],'metric_id':str(matches[0]['MEAS_ID']),'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,'lookup_source':True},'核实准确对象/指标的数据源绑定；多个源分别列出，不能混算',['data_source_binding'])]
  return out
+
+
+def resolve_business_queries(bus,business_goals,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1):
+ if not isinstance(business_goals,list) or not 1<=len(business_goals)<=6 or any(not isinstance(g,str) or not g.strip() or len(g)>128 for g in business_goals):
+  raise ValueError('Select 1–6 nonempty bounded business goals')
+ if object_type not in OBJECTS:raise ValueError('Unsupported object type')
+ if object_name is not None and (not isinstance(object_name,str) or not object_name.strip() or len(object_name)>128):
+  raise ValueError('Bounded object name required')
+ domain,table,_=OBJECTS[object_type]
+ preloaded_model=bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':object_name},page_size=20) if object_name else None
+ resolutions=[];grouped_meas={};other_actions=[];missing=[];states={}
+ for goal in business_goals:
+  resolved=resolve_business_query(
+   bus,goal,object_type=object_type,object_name=object_name,
+   start_time=start_time,end_time=end_time,business_scope=business_scope,
+   sample_minutes=sample_minutes,preloaded_model=preloaded_model,
+  )
+  resolutions.append(resolved)
+  states[resolved['business_goal']]=resolved['state']
+  for m in resolved.get('missing_inputs',[]):
+   if m not in missing:missing.append(m)
+  for act in resolved.get('next_actions',[]):
+   if act.get('tool')=='discover_national_measurements':
+    args=act['arguments']
+    gkey=(args['method'],tuple(args['object_ids']),args.get('start_time'),args.get('end_time'),args.get('sample_minutes',1))
+    grouped_meas.setdefault(gkey,[]).append(args['metric_id'])
+   else:
+    other_actions.append(act)
+ next_actions=[]
+ for (method,obj_tuple,st,et,sm),mids in grouped_meas.items():
+  unique_mids=list(dict.fromkeys(mids))
+  args={'method':method,'object_ids':list(obj_tuple),'start_time':st,'end_time':et,'sample_minutes':sm,'lookup_source':True}
+  if len(unique_mids)==1:
+   args['metric_id']=unique_mids[0]
+   purpose='核实准确对象/指标的数据源绑定；多个源分别列出，不能混算'
+  else:
+   args['metric_ids']=unique_mids
+   purpose='单次批量核实同对象多个指标的数据源绑定与声明状态，减少多轮发现调用'
+  next_actions.append(action('discover_national_measurements',args,purpose,['data_source_binding']))
+ next_actions.extend(other_actions)
+ ready_count=sum(1 for r in resolutions if r['state']=='ready_for_binding_lookup')
+ return {
+  'resolutions':resolutions,
+  'next_actions':next_actions,
+  'missing_inputs':missing,
+  'states':states,
+  'summary':{'total':len(resolutions),'ready_for_binding_lookup':ready_count,'unresolved':len(resolutions)-ready_count},
+ }

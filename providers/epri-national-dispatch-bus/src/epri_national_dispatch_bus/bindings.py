@@ -53,7 +53,7 @@ def observed_bindings(service,method,object_ids,metric_id):
                     complete=False;continue
                 cached=bindings_by_shard.get((job_id,index))
                 expected_id=committed['evidence_id'] or str(index)
-                if committed['evidence_sha256'] and cached is not None and cached['evidence_id']==expected_id and cached['evidence_sha256']==digest:
+                if cached is not None and cached['evidence_id']==expected_id and cached['evidence_sha256']==digest:
                     observed=set(json.loads(cached['observed_objects'])) & wanted
                 else:
                     page=json.loads(raw)
@@ -61,8 +61,7 @@ def observed_bindings(service,method,object_ids,metric_id):
                     normalized=normalize_measurements(page['response'],q['object_ids'],shard.start,shard.end,q['sample_minutes'],metric_id,q['data_source_id'])
                     all_observed={p['source_metadata']['object_id'] for p in normalized['points'] if p['quality']=='valid'}
                     observed=all_observed & wanted
-                    if committed['evidence_id'] and committed['evidence_sha256']:
-                        backfill.append((job_id,index,committed['evidence_id'],digest,json.dumps(sorted(all_observed))))
+                    backfill.append((job_id,index,expected_id,digest,json.dumps(sorted(all_observed))))
             except OSError:
                 complete=False;continue
             except (ValueError,KeyError,IndexError,TypeError,BridgeError):continue
@@ -128,12 +127,7 @@ def _confirm_history_key_schema(service,table,fields):
     return None
 
 
-def source_record_candidates(service,method,object_ids,metric_id,start_time,end_time):
-    """Discover actual series keys in one bounded source hour, never guess a key.
-
-    A history record establishes a candidate key, not formal RPC equivalence or
-    numeric coverage. The subsequent exact RPC must verify those separately.
-    """
+def _lookup_history_key_rows(service,method,object_ids,metric_ids,start_time,end_time):
     from datetime import timedelta
     from zoneinfo import ZoneInfo
     from .measurements import ROUTES
@@ -141,25 +135,62 @@ def source_record_candidates(service,method,object_ids,metric_id,start_time,end_
     from .operations import literal
     from .source import query_sql
     if method not in ROUTES:raise ValueError('Unsupported raw measurement route')
+    if not metric_ids or len(metric_ids)>8 or len(set(metric_ids))!=len(metric_ids):
+        raise ValueError('Select 1–8 unique metrics for history key lookup')
     start,end=(aware(t).astimezone(ZoneInfo('Asia/Shanghai')) for t in (start_time,end_time))
     if start>=end:raise ValueError('Increasing original window required')
     anchor=start.replace(minute=0,second=0,microsecond=0);stop=anchor+timedelta(hours=1)
     table=ROUTES[method][1].removesuffix('_B')+'_H1_MEA_'+str(anchor.year)
-    base={'candidate_bindings':[],'source_key_scan_complete':False,'requested_window_coverage_verified':False,'requested_start_time':start_time,'requested_end_time_exclusive':end_time,
-          'key_lookup_record_window':{'table':table,'start':anchor.isoformat(),'end_exclusive':stop.isoformat(),'basis':'first source hour intersecting original window; key evidence only, not replacement of business query'}}
+    window_info={'table':table,'start':anchor.isoformat(),'end_exclusive':stop.isoformat(),'basis':'first source hour intersecting original window; key evidence only, not replacement of business query'}
+    base={'candidate_bindings':[],'source_key_scan_complete':False,'requested_window_coverage_verified':False,'requested_start_time':start_time,'requested_end_time_exclusive':end_time,'key_lookup_record_window':window_info}
     fields=['ID','MEAS_TYPE','DATASOURCE_ID','CREATE_TIME']
     schema_error=_confirm_history_key_schema(service,table,fields)
-    if schema_error is not None:return {**base,'source_lookup_state':schema_error}
-    sql='SELECT '+','.join(fields)+' FROM SG_DB:'+table+' WHERE ID IN ('+','.join(literal(x) for x in object_ids)+') AND MEAS_TYPE='+literal(metric_id)+" AND CREATE_TIME>="+literal(anchor.strftime('%Y-%m-%d %H:%M:%S'))+' AND CREATE_TIME<'+literal(stop.strftime('%Y-%m-%d %H:%M:%S'))+' ORDER BY ID,DATASOURCE_ID,CREATE_TIME'
+    if schema_error is not None:
+        return {mid:{**base,'source_lookup_state':schema_error} for mid in metric_ids}
+    if len(metric_ids)==1:
+        metric_pred='MEAS_TYPE='+literal(metric_ids[0])
+        order_by='ID,DATASOURCE_ID,CREATE_TIME'
+    else:
+        metric_pred='MEAS_TYPE IN ('+','.join(literal(m) for m in metric_ids)+')'
+        order_by='MEAS_TYPE,ID,DATASOURCE_ID,CREATE_TIME'
+    sql=('SELECT '+','.join(fields)+' FROM SG_DB:'+table+' WHERE ID IN ('+','.join(literal(x) for x in object_ids)+') AND '
+         +metric_pred+" AND CREATE_TIME>="+literal(anchor.strftime('%Y-%m-%d %H:%M:%S'))+' AND CREATE_TIME<'
+         +literal(stop.strftime('%Y-%m-%d %H:%M:%S'))+' ORDER BY '+order_by)
     data=query_sql(service.call,table,fields,sql,page_size=200,timeout_seconds=60,query_class='history_detail')
-    covered={}
+    covered_by_metric={mid:{} for mid in metric_ids}
+    rows_by_metric={mid:0 for mid in metric_ids}
+    allowed_objs=set(object_ids);allowed_metrics=set(metric_ids)
     for i,row in enumerate(data['rows']):
         codes=(data.get('codes') or [{}]*len(data['rows']))[i]
         raw=lambda k:codes.get(k) or row.get(k)
-        if str(raw('ID')) not in object_ids or str(raw('MEAS_TYPE'))!=metric_id:raise BridgeError('source_binding_identity_mismatch')
+        raw_id=str(raw('ID'));raw_mid=str(raw('MEAS_TYPE'))
+        if raw_id not in allowed_objs or raw_mid not in allowed_metrics:raise BridgeError('source_binding_identity_mismatch')
+        rows_by_metric[raw_mid]+=1
         source=raw('DATASOURCE_ID')
         if not isinstance(source,str) or not source:continue
-        covered.setdefault(source,set()).add(str(raw('ID')))
-    candidates=[{'method':method,'object_ids':object_ids,'metric_id':metric_id,'data_source_id':source,'source_fingerprint':service.fingerprint,
-                 'verification':'source_record_key_observed; formal_RPC_not_yet_verified','evidence':base['key_lookup_record_window']} for source,objects in sorted(covered.items()) if set(object_ids)<=objects]
-    return {**base,'candidate_bindings':candidates,'source_key_scan_complete':data['next_page'] is None,'source_lookup_state':'source_record_keys_read','reported_key_rows':data['reported_count']}
+        covered_by_metric[raw_mid].setdefault(source,set()).add(raw_id)
+    scan_complete=data['next_page'] is None
+    out={}
+    for mid in metric_ids:
+        candidates=[{'method':method,'object_ids':object_ids,'metric_id':mid,'data_source_id':source,'source_fingerprint':service.fingerprint,
+                     'verification':'source_record_key_observed; formal_RPC_not_yet_verified','evidence':window_info}
+                    for source,objects in sorted(covered_by_metric[mid].items()) if allowed_objs<=objects]
+        entry={**base,'candidate_bindings':candidates,'source_key_scan_complete':scan_complete,'source_lookup_state':'source_record_keys_read','reported_key_rows':rows_by_metric[mid]}
+        if len(metric_ids)>1:
+            entry['batch_reported_key_rows']=data['reported_count']
+        out[mid]=entry
+    return out
+
+
+def source_record_candidates(service,method,object_ids,metric_id,start_time,end_time):
+    """Discover actual series keys in one bounded source hour, never guess a key.
+
+    A history record establishes a candidate key, not formal RPC equivalence or
+    numeric coverage. The subsequent exact RPC must verify those separately.
+    """
+    return _lookup_history_key_rows(service,method,object_ids,[metric_id],start_time,end_time)[metric_id]
+
+
+def source_record_candidates_batch(service,method,object_ids,metric_ids,start_time,end_time):
+    """Discover candidate series keys across 1–8 metrics in one bounded SQL query."""
+    return _lookup_history_key_rows(service,method,object_ids,metric_ids,start_time,end_time)

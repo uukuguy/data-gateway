@@ -1,7 +1,7 @@
 """Raw national measurements: logical record time, numeric presence and source evidence."""
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 import contextvars
 import fcntl
 import hashlib
@@ -240,7 +240,82 @@ class NationalMeasurements:
             return []
         return [dict(candidate) for candidate in self.metric_defaults.get((method,business_metric.strip().casefold()),[])]
 
-    def discover(self,method=None,object_ids=None,metric_id=None,start_time=None,end_time=None,sample_minutes=1,lookup_source=False,business_metric=None):
+    def _build_metric_discovery(self,method,object_ids,metric_id,start_time,end_time,sample_minutes,lookup_source,source_candidates=None,source_error=None):
+        from .bindings import observed_bindings,source_record_candidates
+        entry=observed_bindings(self,method,object_ids,metric_id)
+        if lookup_source:
+            if start_time is None:raise ValueError('Source key lookup requires the original time window')
+            if source_candidates is None and source_error is None:
+                try:
+                    source_candidates=source_record_candidates(self,method,object_ids,metric_id,start_time,end_time)
+                except BridgeError as error:
+                    source_error=error
+            if source_error is not None:
+                entry['source_lookup_state']='failed';entry['binding_status']='source_key_lookup_failed'
+                entry['source_lookup_error']={'reason':source_error.reason,'source_code':source_error.source_code}
+            elif source_candidates is not None:
+                entry.update(source_candidates)
+                candidates=entry['candidate_bindings']
+                entry['binding_status']='source_scan_incomplete' if not entry['source_key_scan_complete'] else 'unique_source_candidate' if len(candidates)==1 else 'ambiguous' if candidates else 'not_observed'
+            if entry.get('candidate_bindings'):
+                verified_by_source={b['data_source_id']:b for b in entry.get('verified_bindings',[])}
+                for candidate in entry['candidate_bindings']:
+                    verified=verified_by_source.get(candidate['data_source_id'])
+                    candidate['observed_in_local_rpc']=verified is not None
+                    candidate['observed_evidence_count']=len(verified['evidence']) if verified else 0
+            try:
+                declaration=self._lookup_metric_definition(method,metric_id)
+                entry['metric_declaration_status']='not_declared_for_object_type' if declaration['reported_count']==0 else 'declared'
+            except BridgeError:
+                pass
+        reason={'not_observed':'data_source_binding_not_observed','ambiguous':'data_source_binding_ambiguous','scan_incomplete':'binding_evidence_scan_incomplete','source_scan_incomplete':'binding_evidence_scan_incomplete','source_key_lookup_failed':'source_key_lookup_failed'}.get(entry['binding_status'])
+        entry['gaps']=[] if reason is None else [{'reason':reason,'message':'未取得唯一完整的源内数据源绑定证据；保留原对象、指标、日期和采样，停止猜码，报告缺口或澄清候选。','scope':{'object_ids':object_ids,'metric_id':metric_id}}]
+        entry['next_actions']=[]
+        if entry.get('metric_declaration_status')=='not_declared_for_object_type':
+            history_year=str(aware(start_time).astimezone(CHINA).year) if start_time is not None else '{year}'
+            history_table=ROUTES[method][1].removesuffix('_B')+'_H1_MEA_'+history_year
+            entry['gaps'].insert(0,{'reason':'metric_not_declared_for_object_type','message':f"量测指标 {metric_id} 未在 {ROUTES[method][1]} 声明，直接调用 prepare_national_measurement_query 会被拒绝；若目录将其登记于其他表但 {history_table} 存在记录，请改用 prepare_national_query 结构化查询，或改选 {ROUTES[method][1]} 已声明指标。",'scope':{'object_ids':object_ids,'metric_id':metric_id,'expected_object_table':ROUTES[method][1],'suggested_history_table':history_table}})
+        elif entry['binding_status'] in {'unique_observed','unique_source_candidate'} and start_time is not None:
+            binding=(entry['candidate_bindings'] if entry['binding_status']=='unique_source_candidate' else entry['verified_bindings'])[0]
+            window=min(6*3600,(1000//len(object_ids))*sample_minutes*60)
+            estimated_shards=len(plan_query(self.fingerprint,start_time,end_time,window,'Asia/Shanghai',{}).shards)
+            prepare_args={
+                'method':method,'object_ids':object_ids,'metric_id':metric_id,'data_source_id':binding['data_source_id'],
+                'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,
+            }
+            if estimated_shards<=10:
+                prepare_args.update({
+                    'wait_seconds':15,
+                    'max_initial_calls':max(1,min(10,estimated_shards)),
+                    'background_if_incomplete':True,
+                    'inline_limit':20,
+                })
+                purpose='单步完成短窗准备、有界取数、完整任务统计（含hourly_summary）及首屏样本返回；超时自动转后台（来源为历史键候选时，正式RPC及该窗数值覆盖仍须本次取数验证）'
+            else:
+                prepare_args.update({
+                    'wait_seconds':10,
+                    'max_initial_calls':4,
+                    'background_if_incomplete':True,
+                })
+                purpose='准备长窗计划并在预算内预取首批分片，未完成自动转后台（来源为历史键候选时，正式RPC及该窗数值覆盖仍须取数验证）'
+            entry['next_actions']=[{'tool':'prepare_national_measurement_query','arguments':prepare_args,'purpose':purpose}]
+        elif entry['binding_status']=='ambiguous' and lookup_source and start_time is not None and len(object_ids)==1 and 2<=len(entry.get('candidate_bindings',[]))<=3:
+            sample_start=aware(start_time)
+            sample_end=min(aware(end_time),sample_start+timedelta(hours=1))
+            window_arg=[{'start_time':sample_start.isoformat(),'end_time':sample_end.isoformat()}]
+            entry['next_actions']=[{
+                'tool':'sample_national_measurement_windows',
+                'arguments':{
+                    'method':method,'object_id':object_ids[0],'metric_id':metric_id,
+                    'data_source_ids':[candidate['data_source_id'] for candidate in entry['candidate_bindings']],
+                    'windows':window_arg,'sample_minutes':sample_minutes,
+                },
+                'applicable_when':'存在多个历史记录候选数据源，需在原窗首小时一次并行核实各候选是否具备非空正式RPC读数',
+                'purpose':'单次调用并列试查全部候选数据源的原窗首小时覆盖，禁止猜码或混算',
+            }]
+        return entry
+
+    def discover(self,method=None,object_ids=None,metric_id=None,start_time=None,end_time=None,sample_minutes=1,lookup_source=False,business_metric=None,metric_ids=None,business_metrics=None):
         from .guidance import SELF_DESCRIPTION,WORKFLOW,OBJECT_MODELS
         result={'methods':{name:{'service':'dcloud.bigdata.measure.'+v[0],'model_table':v[1],
             'verification':'SDK_declared; read responses establish actual object/window availability'} for name,v in ROUTES.items()},
@@ -253,6 +328,83 @@ class NationalMeasurements:
             'workflow':WORKFLOW,'object_models':OBJECT_MODELS,
             'data_source_rule':SELF_DESCRIPTION['runtime_rules']['identity'],'next_actions':[]}
         result['metric_defaults_version'] = self.metric_defaults_version
+        if (metric_id is not None or business_metric is not None) and (metric_ids is not None or business_metrics is not None):
+            raise ValueError('Choose single metric or batch metrics, not both')
+        if metric_ids is not None and business_metrics is not None:
+            raise ValueError('Provide metric_ids or business_metrics, not both')
+        if metric_ids is not None or business_metrics is not None:
+            if method not in ROUTES:
+                raise ValueError('Batch binding lookup requires a supported method')
+            if not isinstance(object_ids,list) or not 1<=len(object_ids)<=10 or len(set(object_ids))!=len(object_ids):
+                raise ValueError('Select 1–10 unique source objects')
+            object_ids=[source_id(v) for v in object_ids]
+            if type(sample_minutes)is not int or sample_minutes<1 or sample_minutes>60 or 60%sample_minutes:
+                raise ValueError('Sampling must divide 60 minutes')
+            if (start_time is None)!=(end_time is None):raise ValueError('Provide both original endpoints')
+            if start_time is not None:
+                start,end=aware(start_time),aware(end_time)
+                if start>=end or any(t.second or t.microsecond for t in (start,end)):
+                    raise ValueError('Minute-aligned increasing window required')
+            if lookup_source and start_time is None:
+                raise ValueError('Source key lookup requires the original time window')
+            requested_items=[]
+            if business_metrics is not None:
+                if not isinstance(business_metrics,list) or not 1<=len(business_metrics)<=8 or len(set(business_metrics))!=len(business_metrics):
+                    raise ValueError('Select 1–8 unique business metrics')
+                for bm in business_metrics:
+                    candidates=self.resolve_default_metric(method,bm)
+                    requested_items.append({'business_metric':bm,'candidates':candidates,'metric_id':candidates[0]['metric_id'] if candidates else None})
+            else:
+                if not isinstance(metric_ids,list) or not 1<=len(metric_ids)<=8 or len(set(metric_ids))!=len(metric_ids):
+                    raise ValueError('Select 1–8 unique source metrics')
+                for mid in metric_ids:
+                    requested_items.append({'business_metric':None,'candidates':None,'metric_id':source_id(mid)})
+            resolved_ids=list(dict.fromkeys(item['metric_id'] for item in requested_items if item['metric_id'] is not None))
+            batch_source={};batch_source_error=None
+            if lookup_source and resolved_ids:
+                from .bindings import source_record_candidates_batch
+                try:
+                    batch_source=source_record_candidates_batch(self,method,object_ids,resolved_ids,start_time,end_time)
+                except BridgeError as error:
+                    batch_source_error=error
+            built_by_metric={}
+            for mid in resolved_ids:
+                built_by_metric[mid]=self._build_metric_discovery(
+                    method,object_ids,mid,start_time,end_time,sample_minutes,lookup_source,
+                    source_candidates=batch_source.get(mid),source_error=batch_source_error,
+                )
+            batch_results=[];top_actions=[];top_gaps=[]
+            summary={'total':len(requested_items),'ready_for_prepare':0,'ambiguous':0,'not_declared':0,'not_observed':0,'unconfigured':0}
+            for item in requested_items:
+                mid=item['metric_id']
+                if mid is None:
+                    unconf_gap={'reason':'metric_default_unconfigured','message':f"业务指标 {item['business_metric']} 未在当前 metric_defaults 中配置默认国调编码；请改用 search_national_directory 查询。", 'scope':{'business_metric':item['business_metric'],'object_ids':object_ids}}
+                    entry={'business_metric':item['business_metric'],'metric_default_status':'unconfigured','metric_default_candidates':[],'binding_status':'unconfigured','gaps':[unconf_gap],'next_actions':[]}
+                    batch_results.append(entry);top_gaps.append(unconf_gap);summary['unconfigured']+=1
+                    continue
+                built=built_by_metric[mid]
+                entry={'metric_id':mid,**built}
+                if item['business_metric'] is not None:
+                    entry['business_metric']=item['business_metric']
+                    entry['metric_default_status']='configured'
+                    entry['metric_default']=dict(item['candidates'][0])
+                    entry['metric_default_candidates']=[dict(c) for c in item['candidates']]
+                batch_results.append(entry)
+                top_actions.extend(entry['next_actions'])
+                top_gaps.extend(entry['gaps'])
+                if entry.get('metric_declaration_status')=='not_declared_for_object_type':
+                    summary['not_declared']+=1
+                elif entry['binding_status'] in {'unique_observed','unique_source_candidate'}:
+                    summary['ready_for_prepare']+=1
+                elif entry['binding_status']=='ambiguous':
+                    summary['ambiguous']+=1
+                elif entry['binding_status']=='not_observed':
+                    summary['not_observed']+=1
+            result['batch_results']=batch_results
+            result['batch_summary']=summary
+            result['next_actions']=top_actions
+            result['gaps']=top_gaps
+            return result
         if business_metric is not None and metric_id is None:
             if method not in ROUTES:
                 raise ValueError('Business metric resolution requires a supported method')
@@ -276,75 +428,7 @@ class NationalMeasurements:
         if start_time is not None:
             start,end=aware(start_time),aware(end_time)
             if start>=end or any(t.second or t.microsecond for t in (start,end)):raise ValueError('Minute-aligned increasing window required')
-        from .bindings import observed_bindings
-        result.update(observed_bindings(self,method,object_ids,metric_id))
-        if lookup_source:
-            if start_time is None:raise ValueError('Source key lookup requires the original time window')
-            from .bindings import source_record_candidates
-            try:
-                result.update(source_record_candidates(self,method,object_ids,metric_id,start_time,end_time))
-                candidates=result['candidate_bindings']
-                result['binding_status']='source_scan_incomplete' if not result['source_key_scan_complete'] else 'unique_source_candidate' if len(candidates)==1 else 'ambiguous' if candidates else 'not_observed'
-            except BridgeError as error:
-                result['source_lookup_state']='failed';result['binding_status']='source_key_lookup_failed'
-                result['source_lookup_error']={'reason':error.reason,'source_code':error.source_code}
-            if result.get('candidate_bindings'):
-                verified_by_source={b['data_source_id']:b for b in result.get('verified_bindings',[])}
-                for candidate in result['candidate_bindings']:
-                    verified=verified_by_source.get(candidate['data_source_id'])
-                    candidate['observed_in_local_rpc']=verified is not None
-                    candidate['observed_evidence_count']=len(verified['evidence']) if verified else 0
-            try:
-                declaration=self._lookup_metric_definition(method,metric_id)
-                if declaration['reported_count']==0:
-                    result['metric_declaration_status']='not_declared_for_object_type'
-                else:
-                    result['metric_declaration_status']='declared'
-            except BridgeError:
-                pass
-        reason={'not_observed':'data_source_binding_not_observed','ambiguous':'data_source_binding_ambiguous','scan_incomplete':'binding_evidence_scan_incomplete','source_scan_incomplete':'binding_evidence_scan_incomplete','source_key_lookup_failed':'source_key_lookup_failed'}.get(result['binding_status'])
-        result['gaps']=[] if reason is None else [{'reason':reason,'message':'未取得唯一完整的源内数据源绑定证据；保留原对象、指标、日期和采样，停止猜码，报告缺口或澄清候选。','scope':{'object_ids':object_ids,'metric_id':metric_id}}]
-        if result.get('metric_declaration_status')=='not_declared_for_object_type':
-            history_year=str(aware(start_time).astimezone(CHINA).year) if start_time is not None else '{year}'
-            history_table=ROUTES[method][1].removesuffix('_B')+'_H1_MEA_'+history_year
-            result['gaps'].insert(0,{'reason':'metric_not_declared_for_object_type','message':f"量测指标 {metric_id} 未在 {ROUTES[method][1]} 声明，直接调用 prepare_national_measurement_query 会被拒绝；若目录将其登记于其他表但 {history_table} 存在记录，请改用 prepare_national_query 结构化查询，或改选 {ROUTES[method][1]} 已声明指标。",'scope':{'object_ids':object_ids,'metric_id':metric_id,'expected_object_table':ROUTES[method][1],'suggested_history_table':history_table}})
-        elif result['binding_status'] in {'unique_observed','unique_source_candidate'} and start_time is not None:
-            binding=(result['candidate_bindings'] if result['binding_status']=='unique_source_candidate' else result['verified_bindings'])[0]
-            window=min(6*3600,(1000//len(object_ids))*sample_minutes*60)
-            estimated_shards=len(plan_query(self.fingerprint,start_time,end_time,window,'Asia/Shanghai',{}).shards)
-            prepare_args={
-                'method':method,'object_ids':object_ids,'metric_id':metric_id,'data_source_id':binding['data_source_id'],
-                'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,
-            }
-            if estimated_shards<=10:
-                prepare_args.update({
-                    'wait_seconds':15,
-                    'max_initial_calls':max(1,min(10,estimated_shards)),
-                    'background_if_incomplete':True,
-                    'inline_limit':20,
-                })
-                purpose='单步完成短窗准备、有界取数、完整任务统计及首屏样本返回；超时自动转后台（来源为历史键候选时，正式RPC及该窗数值覆盖仍须本次取数验证）'
-            else:
-                prepare_args.update({
-                    'wait_seconds':10,
-                    'max_initial_calls':4,
-                    'background_if_incomplete':True,
-                })
-                purpose='准备长窗计划并在预算内预取首批分片，未完成自动转后台（来源为历史键候选时，正式RPC及该窗数值覆盖仍须取数验证）'
-            result['next_actions']=[{'tool':'prepare_national_measurement_query','arguments':prepare_args,'purpose':purpose}]
-        elif result['binding_status']=='ambiguous' and lookup_source and start_time is not None and len(object_ids)==1 and 2<=len(result.get('candidate_bindings',[]))<=3:
-            sample_start=aware(start_time)
-            sample_end=min(aware(end_time),sample_start+timedelta(hours=1))
-            window_arg=[{'start_time':sample_start.isoformat(),'end_time':sample_end.isoformat()}]
-            result['next_actions']=[{
-                'tool':'sample_national_measurement_windows',
-                'arguments':{
-                    'method':method,'object_id':object_ids[0],'metric_id':metric_id,
-                    'data_source_id':candidate['data_source_id'],'windows':window_arg,'sample_minutes':sample_minutes,
-                },
-                'applicable_when':f"需核实候选数据源 {candidate['data_source_id']} 在原窗口首小时是否有非空正式RPC读数",
-                'purpose':'按候选数据源分别试查原窗首小时覆盖，禁止猜码或混算',
-            } for candidate in result['candidate_bindings']]
+        result.update(self._build_metric_discovery(method,object_ids,metric_id,start_time,end_time,sample_minutes,lookup_source))
         return result
 
     def prepare(self,method,object_ids,metric_id,data_source_id,start_time,end_time,sample_minutes=1,max_source_calls=10000):
@@ -449,6 +533,67 @@ class NationalMeasurements:
             job['background_running'] = bool(worker and worker.is_alive())
         return jobs
 
+    def _hourly_summary(self, job_id, sample_minutes):
+        expected = 60 // sample_minutes
+        buckets = {}
+        with self.engine._db() as db:
+            rows = db.execute('SELECT series,time,value,quality FROM points WHERE job=? ORDER BY seq', (job_id,)).fetchall()
+        for row in rows:
+            stamp = aware(row['time']).astimezone(CHINA)
+            hour_start = stamp.replace(minute=0, second=0, microsecond=0).isoformat()
+            key = (row['series'], hour_start)
+            bucket = buckets.get(key)
+            if bucket is None:
+                bucket = {
+                    'hour_start': hour_start,
+                    'hour_end_exclusive': (aware(hour_start) + timedelta(hours=1)).isoformat(),
+                    'observed_count': 0,
+                    'valid_count': 0,
+                    'valid_sum': Decimal(0),
+                    'min_val': None,
+                    'min_time': None,
+                    'max_val': None,
+                    'max_time': None,
+                }
+                buckets[key] = bucket
+            bucket['observed_count'] += 1
+            if row['quality'] == 'valid' and row['value'] is not None:
+                try:
+                    val = Decimal(str(row['value']))
+                except (InvalidOperation, ValueError):
+                    val = Decimal('NaN')
+                if val.is_finite():
+                    bucket['valid_count'] += 1
+                    bucket['valid_sum'] += val
+                    raw_str = str(row['value'])
+                    if bucket['min_val'] is None or val < bucket['min_val'][0]:
+                        bucket['min_val'] = (val, raw_str)
+                        bucket['min_time'] = row['time']
+                    if bucket['max_val'] is None or val > bucket['max_val'][0]:
+                        bucket['max_val'] = (val, raw_str)
+                        bucket['max_time'] = row['time']
+        by_series = {}
+        with localcontext() as ctx:
+            ctx.prec = 50
+            for (series, _), bucket in buckets.items():
+                valid_cnt = bucket['valid_count']
+                mean = str(bucket['valid_sum'] / valid_cnt) if valid_cnt else None
+                by_series.setdefault(series, []).append({
+                    'hour_start': bucket['hour_start'],
+                    'hour_end_exclusive': bucket['hour_end_exclusive'],
+                    'observed_count': bucket['observed_count'],
+                    'valid_count': valid_cnt,
+                    'expected_count': expected,
+                    'sample_coverage_complete': valid_cnt == expected and bucket['observed_count'] == expected,
+                    'mean': mean,
+                    'min': bucket['min_val'][1] if bucket['min_val'] is not None else None,
+                    'min_time': bucket['min_time'],
+                    'max': bucket['max_val'][1] if bucket['max_val'] is not None else None,
+                    'max_time': bucket['max_time'],
+                })
+        out = [{'series': series, 'hours': sorted(hours, key=lambda h: h['hour_start'])} for series, hours in sorted(by_series.items())]
+        return out, 'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit_unknown'
+
     def status(self,job_id):
         plan,query=self._plan(job_id);r=self.engine.summary(job_id)
         r['task']=task_status(job_id,'measurement_query',r['state'],completed=r['completed_shards'],
@@ -463,6 +608,9 @@ class NationalMeasurements:
         first=((int(start.timestamp())+step-1)//step)*step
         r['expected_point_count']=len(range(first,int(end.timestamp()),step))*len(query['object_ids'])
         r['execution_complete']=r['state']=='succeeded'
+        if (r['state']=='succeeded' and 0<r.get('point_count',0)<=20000 and 1<=query['sample_minutes']<60
+                and (end-start)<=timedelta(hours=72)):
+            r['hourly_summary'],r['hourly_summary_scope']=self._hourly_summary(job_id,query['sample_minutes'])
         from .bus_observation import empty,present
         r['service_bus_calls']=self.call_history(job_id,r['source_calls']) if self.call_history else present(empty(),r['source_calls'],'job_business_fetch')
         r['data_status']='empty_unverified' if r['execution_complete'] and r['point_count']==0 else 'verified_numeric_grid' if r['data_coverage']=='verified' else 'partial_or_unverified' if r['point_count'] else 'not_available_yet'
@@ -499,7 +647,26 @@ class NationalMeasurements:
             self.workers[job_id]=thread;thread.start()
         return self.status(job_id)
 
-    def sample_windows(self, method, object_id, metric_id, data_source_id, windows, sample_minutes=1):
+    def _probe_source_windows(self, method, object_id, metric_id, ds, bounds, sample_minutes):
+        observations = []
+        for window in bounds:
+            try:
+                job = self.prepare(method, [object_id], metric_id, ds,
+                    **window, sample_minutes=sample_minutes, max_source_calls=2)
+                fetched = self.fetch(job["job_id"], max_calls=2)
+                page = self.read(job["job_id"], limit=60)
+                observations.append({**window, "result": page, "state": fetched["state"],
+                                     "aggregates": fetched.get("aggregates", []),
+                                     "aggregate_scope": fetched["aggregate_scope"]})
+            except BridgeError as error:
+                observations.append({**window, "state": "failed", "reason": error.reason})
+        return observations
+
+    def sample_windows(self, method, object_id, metric_id, data_source_id=None, windows=None, sample_minutes=1, data_source_ids=None):
+        if windows is None:
+            raise ValueError("Windows are required")
+        if (data_source_id is None) == (data_source_ids is None):
+            raise ValueError("Provide either data_source_id or data_source_ids")
         bounds = []
         for window in windows:
             if set(window) != {"start_time", "end_time"}:
@@ -512,18 +679,33 @@ class NationalMeasurements:
             bounds.append(dict(window))
         if not 1 <= len(bounds) <= 3:
             raise ValueError("Select one to three sample windows")
-        observations = []
-        for window in bounds:
-            try:
-                job = self.prepare(method, [object_id], metric_id, data_source_id,
-                    **window, sample_minutes=sample_minutes, max_source_calls=2)
-                fetched = self.fetch(job["job_id"], max_calls=2)
-                page = self.read(job["job_id"], limit=60)
-                observations.append({**window, "result": page, "state": fetched["state"],
-                                     "aggregates": fetched.get("aggregates", []),
-                                     "aggregate_scope": fetched["aggregate_scope"]})
-            except BridgeError as error:
-                observations.append({**window, "state": "failed", "reason": error.reason})
+        if data_source_ids is not None:
+            if not isinstance(data_source_ids, list) or not 1 <= len(data_source_ids) <= 3 or len(set(data_source_ids)) != len(data_source_ids):
+                raise ValueError("Select 1–3 unique data sources")
+            if len(data_source_ids) * len(bounds) > 6:
+                raise ValueError("At most 6 source-window probes per call")
+            by_source = []
+            any_incomplete = False
+            for ds in data_source_ids:
+                observations = self._probe_source_windows(method, object_id, metric_id, ds, bounds, sample_minutes)
+                total_points = sum(int(item.get("result", {}).get("point_count") or 0) for item in observations)
+                incomplete = any(item["state"] != "succeeded" for item in observations)
+                if incomplete:
+                    any_incomplete = True
+                by_source.append({
+                    "data_source_id": ds,
+                    "state": "partial" if incomplete else "succeeded",
+                    "total_points": total_points,
+                    "non_empty": total_points > 0,
+                    "windows": observations,
+                    "aggregates": [item.get("aggregates", []) for item in observations],
+                })
+            return {
+                "by_data_source": by_source,
+                "scope": "explicit_windows_only",
+                "gaps": [{"reason": "sample_window_incomplete", "message": "部分候选数据源或短窗未完成"}] if any_incomplete else [],
+            }
+        observations = self._probe_source_windows(method, object_id, metric_id, data_source_id, bounds, sample_minutes)
         return {"windows": observations, "scope": "explicit_windows_only",
                 "gaps": [{"reason": "sample_window_incomplete", "message": "部分短窗未完成"}]
                         if any(item["state"] != "succeeded" for item in observations) else []}

@@ -127,7 +127,7 @@ class NationalBus:
         from .bus_observation import job_summary
         return job_summary(self,kind,job,total)
 
-    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1):
+    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None):
         from .guidance import SELF_DESCRIPTION
         from .business_map import business_map
         data={'provider_id':PROVIDER_ID,'name':DISPLAY_NAME,'source_fingerprint':self.fingerprint,
@@ -139,6 +139,8 @@ class NationalBus:
                 'rules':['使用源返回的编码和字段，不回退内网总线。',
                          '源报告数量和分页完成不证明事务快照或时序覆盖完整。',
                          '聚合遵循源字段口径；样本求和不等于电量。']}
+        if business_goal is not None and business_goals is not None:
+            raise ValueError('Provide business_goal or business_goals, not both')
         if business_goal is not None:
             from .business_navigation import resolve_business_query
             resolution=resolve_business_query(self,business_goal,object_type,object_name,start_time,end_time,business_scope,sample_minutes)
@@ -146,6 +148,14 @@ class NationalBus:
             data['next_actions']=resolution['next_actions']
             if resolution['missing_inputs']:
                 data['gaps']=[{'reason':'business_query_needs_evidence','message':'业务查询尚需明确目录、身份或口径证据，不能据此推断源无数据。','scope':{'state':resolution['state'],'missing_inputs':resolution['missing_inputs']}}]
+        elif business_goals is not None:
+            from .business_navigation import resolve_business_queries
+            bundle=resolve_business_queries(self,business_goals,object_type,object_name,start_time,end_time,business_scope,sample_minutes)
+            data['business_resolutions']=bundle['resolutions']
+            data['business_resolution_summary']=bundle['summary']
+            data['next_actions']=bundle['next_actions']
+            if bundle['missing_inputs']:
+                data['gaps']=[{'reason':'business_query_needs_evidence','message':'部分或全部业务查询尚需明确目录、身份或口径证据，不能据此推断源无数据。','scope':{'states':bundle['states'],'missing_inputs':bundle['missing_inputs']}}]
         return data
 
     def directory_catalog(self):

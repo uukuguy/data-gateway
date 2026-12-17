@@ -26,7 +26,7 @@
 ### 国调提供方
 
 - 代码在 `providers/epri-national-dispatch-bus`。ID 为 `epri-national-dispatch-bus`。显示名为“国调总线 · 电科院”。与内网总线的来源、引用和状态互相独立。
-- `epri-national-dispatch-bus` 提供 4 个原生工具集、16 个业务工具（66 三区试用 `18007` 对外共发布 33 个工具，含 5 平台工具与 12 切片/视图工具；66 三区研发 `18001` 仍保留既有 14 业务工具基线）。组织模型未授权。
+- `epri-national-dispatch-bus` 注册 6 个工具集、26 个工具（4 个默认开启原生工具集 16 个业务工具 + 2 个默认关闭交付工具集 10 个交付工具；66 三区试用 `18007` 对外共发布 39 个工具，含平台/切片/字典/元数据工具；66 三区研发 `18001` 仍保留既有 14 业务工具基线）。组织模型未授权。
 - SDK 桥接是提供方内部辅助进程，只读，监听 Docker 宿主 `172.17.0.1:19021`。它不是对外 MCP 数据源。
 - 工具结果 `provenance.service_bus_calls` 记录本次实际调用。任务 `data.service_bus_calls` 记录累计业务取数，并排除准备期目录。两组计数分开。明细最多 10 条。未知历史保持未知。
 - SQL 预算按元数据、普通模型、历史明细、普通聚合、历史聚合分级，默认 10/30/60/60/120 秒。长查询走后台，并与交互通道隔离。失败或未知不自动重发。
@@ -49,7 +49,7 @@
 ### 运行实例
 
 - 66 三区研发是既有用例实例：`192.168.72.66:18001` / `18787`，实例 `0c266ac6-bf86-4137-ab7c-0e283331ab1f`。完整 Compose 列表在 `/opt/data-gateway/releases/national-business-map-20261110/compose-files.json`。提供方挂载在 `/opt/data-gateway/releases/national-provider-20261109/epri-national-dispatch-bus`。基础镜像为 `data-gateway:0.1.0-20261109-task-guidance-a37c8407f22d-amd64`，其上叠加后续挂载。
-- 66 三区试用新实例：`192.168.72.66:18007`（MCP） / `18793`（工作台），实例 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`，发行 `1.1.0-20261217-sanqu-trial`（`source_sha256=ad71d1791d874a1cfe4f253fa3046718a6d3e7d8011b55a8dd018c0e819003cd`），部署目录 `/opt/data-gateway/releases/sanqu-trial-18007-20261205/`（挂载字典 `dictionary-20261207-coverage.sqlite`）；登记三方提供方并仅发布国调总线（对外 39 工具，含平台/切片/字典/元数据工具），加载 `metric_defaults` v6（34 条），启用 `directory-catalog` 四类字典及 `SG_CON_PWRGRID_B` 本地周期同步（153,041 字段 / 1,241 指标 / 4,361 表 / 577 类型 / 2,610 电网）与 `DATA_GATEWAY_ACCESS_FILE`（`debug_source_read`）。66 三区研发升级与回退演练已取消。
+- 66 三区试用新实例：`192.168.72.66:18007`（MCP） / `18793`（工作台），实例 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`，发行 `1.1.0-20261217-sanqu-trial`（`source_sha256=ad71d1791d874a1cfe4f253fa3046718a6d3e7d8011b55a8dd018c0e819003cd`），部署目录 `/opt/data-gateway/releases/sanqu-trial-18007-20261205/`（挂载字典 `dictionary-20261207-coverage.sqlite`）；登记三方提供方并仅发布国调总线（对外 39 工具，含平台/切片/字典/元数据工具），加载 `metric_defaults` v6（34 条），启用 `directory-catalog` 四类字典及 `SG_CON_PWRGRID_B` 本地周期同步（153,041 字段 / 1,241 指标 / 4,361 表 / 577 类型 / 2,610 电网）与 `DATA_GATEWAY_ACCESS_FILE`（`debug_source_read`）。`18793` 工作台已按确认显式开启远程管理（`DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=1` / `DATA_GATEWAY_ALLOW_REMOTE_CACHE_MANAGEMENT=1` / `DATA_GATEWAY_ALLOW_REMOTE_MCP_REFRESH=1`）。66 三区研发升级与回退演练已取消。
 - 63 既有实例：`192.168.72.63:18001` / `18787`，实例 `714e7a93-2670-4e27-b729-32834a5e0dee`。仅接入内网总线的 63 新实例暂缓部署。
 - 本机独立 MCP 已于 2026-12-13 09:43 依次重启，加载 533dc7c 目录代码及 028074f 查询代码。两端均为 historical_copy / SQLite，require_read_constraints 关闭，查询端 require_query_ref 关闭。16 个原生工具契约与重启前一致。管理目录 73 个工具均在 Capstone 可见目录中，另有切片及字典等 18 个工具，共 91 个。
 - 本机联调实例 `3db5bb96-2c27-4d97-8584-346bc4a18656` 供 Capstone 连接。MCP 使用 `127.0.0.1:18001/mcp`，工作台使用 `127.0.0.1:18787`。当前发行版为 `20261217-national-chain-opt`（`source_sha256=7308cb6e4a6ab46224f8adf401ac26a9d7b692bdf6e0a63d9b3071714253044a`、`source_revision=3a5dac70ea86`），含国调执行链优化、P10 网关准入委托集成、e3c01fd 后台撤权修复及 SGAI 统一前端资源。本机目录 MCP 18021 和结构化查询 MCP 18023 均上线，主网关发布 91 个工具。独立查询 MCP 已更新至 e495d89，字段依据变化可回查拒绝原因并重新获取同源表描述，工作台已刷新表描述、预检和执行契约。按列关键词发现的主表字段摘要可绑定查询计划并在离线复算时核对。Capstone 可用 `numeric_terms` 和 `calendar_terms` 区分多个同类型候选。SQLite 实测使用列名，达梦注释仅模拟验证。查询 MCP 的表搜索已发布可选参数 `exact_table`，支持按完整表引用区分大小写精确匹配。人工操作见[工作台说明](../MCP工作台与自主探索.md)。[早期 P07 验收记录](../releases/2026-12-12-local-integration-p07.md)对应 `20261212-p07-4368e1b`。

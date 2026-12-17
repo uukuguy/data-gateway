@@ -36,7 +36,7 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     root = Path(__file__).resolve().parents[1]
     example = json.loads((root / "config/providers/epri-national-dispatch-bus.example.json").read_text())
     defaults = example["tool_connections"]["epri-national-dispatch-bus"]["metric_defaults"]
-    assert defaults["version"] == "national-metric-defaults-example-v6"
+    assert defaults["version"] == "national-metric-defaults-example-v7"
     assert len(defaults["entries"]) >= 34
 
     calls = []
@@ -76,7 +76,7 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     )
     assert r_default["state"] == "ready_for_binding_lookup"
     assert r_default["metric_read_from"] == "metric_defaults"
-    assert r_default["metric_defaults_version"] == "national-metric-defaults-example-v6"
+    assert r_default["metric_defaults_version"] == "national-metric-defaults-example-v7"
     assert r_default["metric"]["MEAS_ID"] == "11032001"
     assert {c["metric_id"] for c in r_default["metric_default_candidates"]} == {"11032001", "21032001"}
     assert r_default["next_actions"][0]["tool"] == "discover_national_measurements"
@@ -105,3 +105,29 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     assert [c["metric_id"] for c in r_pump["metric_default_candidates"]] == ["42192001", "30022001"]
     assert bus.measurements().resolve_default_metric("HvdcsysConMeasure", "直流输送能力")[0]["metric_id"] == "00002005"
     assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "含低压分布式口径光伏有功功率")[0]["metric_id"] == "51112001"
+    assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "风电")[0]["metric_id"] == "16012001"
+    assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "光伏")[0]["metric_id"] == "13062001"
+    assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "调度口径负荷")[0]["metric_id"] == "11032001"
+    assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "全口径负荷")[0]["metric_id"] == "21032001"
+    assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "全口径光伏")[0]["metric_id"] == "51112001"
+
+    from epri_national_dispatch_bus.business_navigation import resolve_business_queries
+    bus_batch = NationalBus({
+        "url": "http://fixture",
+        "token_file": str(token_file),
+        "state_path": str(tmp_path / "state-batch"),
+        "source_fingerprint": "fixture",
+        "metric_defaults": defaults,
+    }, call=fake_call)
+    before_calls = len(calls)
+    bundle = resolve_business_queries(
+        bus_batch, ["风电", "光伏", "全口径光伏"], object_type="电网", object_name="浙江电网",
+        start_time="2026-06-15T00:00:00+08:00", end_time="2026-06-15T01:00:00+08:00",
+    )
+    new_calls = calls[before_calls:]
+    assert sum(1 for c in new_calls if c.get("method") == "getDataList" and c["params"].get("tableName") == "SG_CON_PWRGRID_B") == 1
+    assert not any("SG_SYS_MEAS_B" in c.get("params", {}).get("sql", "") for c in new_calls)
+    assert bundle["summary"] == {"total": 3, "ready_for_binding_lookup": 3, "unresolved": 0}
+    assert len(bundle["next_actions"]) == 1
+    assert bundle["next_actions"][0]["tool"] == "discover_national_measurements"
+    assert bundle["next_actions"][0]["arguments"]["metric_ids"] == ["16012001", "13062001", "51112001"]

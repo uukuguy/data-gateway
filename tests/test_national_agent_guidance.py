@@ -241,7 +241,8 @@ class GuidanceTests(unittest.TestCase):
         self.assertEqual(amb['binding_status'],'ambiguous')
         self.assertEqual(len(amb['candidate_bindings']),2)
         self.assertIn('observed_in_local_rpc',amb['candidate_bindings'][0])
-        self.assertEqual([a['tool'] for a in amb['next_actions']],['sample_national_measurement_windows','sample_national_measurement_windows'])
+        self.assertEqual([a['tool'] for a in amb['next_actions']],['sample_national_measurement_windows'])
+        self.assertEqual(amb['next_actions'][0]['arguments']['data_source_ids'],['src-a','src-b'])
         self.assertEqual(amb['next_actions'][0]['arguments']['windows'],[{'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T01:00:00+08:00'}])
 
     def test_diagnostics_records_execution_mode_fields(self):
@@ -353,4 +354,130 @@ class ClientContractTests(unittest.TestCase):
             page=json.loads(next((service.root/'source-pages'/job).glob('0-*.json')).read_text())
             self.assertEqual(page['correlation']['request_id'],caller['request_id'])
             self.assertEqual(page['correlation']['job_id'],job)
+        finally:fixture.doCleanups()
+
+    def test_batch_discovery_multi_source_sample_and_hourly_summary_via_runtime(self):
+        import asyncio
+        from data_gateway.instance_context import InstanceContext
+        from data_gateway.toolset_runtime import ToolsetRuntime
+        from epri_national_dispatch_bus.operations import NationalBus
+        fixture=GuidanceTests();fixture.setUp()
+        try:
+            tmp_dir=Path(fixture.tmp.name)
+            root=Path(__file__).resolve().parents[1]
+            model_calls=[]
+            def custom_call(req,timeout):
+                method=req['method'];params=req['params']
+                if method=='getDataList':
+                    model_calls.append(params.get('tableName'))
+                    return {'success':True,'body':json.dumps({'code':'200','data':{'count':1,'values':[{'ID':{'code':'0101340000','value':'0101340000'},'NAME':{'value':'江苏电网'}}]}})}
+                if method=='getDataListBySQL':
+                    sql=params.get('sql','')
+                    if 'SG_META_TABLE' in sql:
+                        return {'success':True,'body':json.dumps({'code':'200','data':{'count':1,'values':[{'TABLE_NAME_ENG':{'value':'SG_CON_PWRGRID_H1_MEA_2026'}}]}})}
+                    if 'SG_META_PROPERTY' in sql:
+                        return {'success':True,'body':json.dumps({'code':'200','data':{'count':4,'values':[{'PROPERTY_NAME_ENG':{'value':x}} for x in ['ID','MEAS_TYPE','DATASOURCE_ID','CREATE_TIME']]}})}
+                    if 'SG_SYS_MEAS_B' in sql:
+                        if "'unconfigured'" in sql or 'conflict-metric' in sql:
+                            return {'success':True,'body':json.dumps({'code':'200','data':{'count':0,'values':[]}})}
+                        return {'success':True,'body':json.dumps({'code':'200','data':{'count':2,'values':[
+                            {'MEAS_ID':{'value':'11032001'},'NAME_CHN':{'value':'省网负荷'},'DESCR':{'value':''}},
+                            {'MEAS_ID':{'value':'16012001'},'NAME_CHN':{'value':'风电出力'},'DESCR':{'value':''}},
+                        ]}})}
+                    all_rows=[
+                        {'ID':{'value':'0101340000'},'MEAS_TYPE':{'value':'11032001'},'DATASOURCE_ID':{'value':'src-a'},'CREATE_TIME':{'value':1781452800000}},
+                        {'ID':{'value':'0101340000'},'MEAS_TYPE':{'value':'11032001'},'DATASOURCE_ID':{'value':'src-b'},'CREATE_TIME':{'value':1781452800000}},
+                        {'ID':{'value':'0101340000'},'MEAS_TYPE':{'value':'16012001'},'DATASOURCE_ID':{'value':'src-a'},'CREATE_TIME':{'value':1781452800000}},
+                    ]
+                    matched=[row for row in all_rows if f"'{row['MEAS_TYPE']['value']}'" in sql]
+                    return {'success':True,'body':json.dumps({'code':'200','data':{'count':len(matched),'values':matched}})}
+                p=params;ds=p.get('dataSourceId')
+                rows=[]
+                if ds!='src-b':
+                    for idx,stamp in enumerate(range(p['startTime'],p['endTime']+1,p['timeSpace']*60000)):
+                        rows.append({'time':stamp,'value':10+idx,'isNull':1,'collectTime':'2026-06-15 00:00:00'})
+                return {'success':True,'body':{'code':200,'result':{json.dumps({'sgDevId':'0101340000'}):rows}}}
+
+            defaults=json.loads((root/'config/providers/epri-national-dispatch-bus.example.json').read_text())['tool_connections']['epri-national-dispatch-bus']['metric_defaults']
+            cfg=tmp_dir/'gw-batch.json'
+            (tmp_dir/'tok').write_text('t')
+            cfg.write_text(json.dumps({
+                'toolset_sources':[str(p) for p in (root/'providers/epri-national-dispatch-bus/contracts').glob('*.json')],
+                'tool_connections':{'epri-national-dispatch-bus':{'url':'http://fixture','token_file':str(tmp_dir/'tok'),'state_path':str(tmp_dir/'st-batch'),'metric_defaults':defaults}},
+            }))
+            ctx=InstanceContext.from_file(cfg)
+            bus=NationalBus(ctx.catalog.settings.tool_connections['epri-national-dispatch-bus'],call=custom_call)
+            ctx._resources['epri-national-dispatch-bus']=bus
+            runtime=ToolsetRuntime(ctx)
+
+            async def run():
+                bus_resp=(await runtime.call('discover_national_bus',{
+                    'business_goals':['省网负荷','风电'],
+                    'object_type':'电网','object_name':'江苏电网',
+                    'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T02:00:00+08:00',
+                })).structuredContent
+                self.assertEqual(len(model_calls),1)
+                self.assertEqual(bus_resp['data']['business_resolution_summary'],{'total':2,'ready_for_binding_lookup':2,'unresolved':0})
+                self.assertEqual(len(bus_resp['data']['business_resolutions']),2)
+                actions=bus_resp['provenance']['next_actions']
+                self.assertEqual(len(actions),1)
+                self.assertEqual(actions[0]['tool'],'discover_national_measurements')
+                self.assertEqual(actions[0]['arguments']['metric_ids'],['11032001','16012001'])
+
+                batch_ids=(await runtime.call('discover_national_measurements',{
+                    'method':'PwrgridConMeasure','object_ids':['0101340000'],
+                    'metric_ids':['11032001','conflict-metric'],
+                    'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T02:00:00+08:00',
+                    'lookup_source':True,
+                })).structuredContent
+                self.assertEqual(batch_ids['data']['batch_summary']['ambiguous'],1)
+                self.assertEqual(batch_ids['data']['batch_summary']['not_declared'],1)
+
+                batch_bm=(await runtime.call('discover_national_measurements',{
+                    'method':'PwrgridConMeasure','object_ids':['0101340000'],
+                    'business_metrics':['风电','不存在的指标'],
+                    'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T02:00:00+08:00',
+                    'lookup_source':True,
+                })).structuredContent
+                self.assertEqual(batch_bm['data']['batch_summary']['ready_for_prepare'],1)
+                self.assertEqual(batch_bm['data']['batch_summary']['unconfigured'],1)
+
+                sampled=(await runtime.call('sample_national_measurement_windows',{
+                    'method':'PwrgridConMeasure','object_id':'0101340000','metric_id':'11032001',
+                    'data_source_ids':['src-a','src-b'],
+                    'windows':[{'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T01:00:00+08:00'}],
+                })).structuredContent
+                by_ds={item['data_source_id']:item for item in sampled['data']['by_data_source']}
+                self.assertTrue(by_ds['src-a']['non_empty'])
+                self.assertEqual(by_ds['src-a']['total_points'],60)
+                self.assertFalse(by_ds['src-b']['non_empty'])
+                self.assertEqual(by_ds['src-b']['total_points'],0)
+
+                bad_sample=(await runtime.call('sample_national_measurement_windows',{
+                    'method':'PwrgridConMeasure','object_id':'0101340000','metric_id':'11032001',
+                    'data_source_id':'src-a','data_source_ids':['src-a','src-b'],
+                    'windows':[{'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T01:00:00+08:00'}],
+                })).structuredContent
+                self.assertEqual(bad_sample['status'],'error')
+                self.assertEqual(bad_sample['gaps'][0]['scope']['detail'],'Provide either data_source_id or data_source_ids')
+
+                one_step=(await runtime.call('prepare_national_measurement_query',{
+                    'method':'PwrgridConMeasure','object_ids':['0101340000'],'metric_id':'16012001',
+                    'data_source_id':'src-a',
+                    'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T02:00:00+08:00',
+                    'wait_seconds':15,'inline_limit':20,
+                })).structuredContent
+                self.assertEqual(one_step['data']['state'],'succeeded')
+                self.assertEqual(one_step['data']['hourly_summary_scope'],'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit_unknown')
+                hours=one_step['data']['hourly_summary'][0]['hours']
+                self.assertEqual(len(hours),2)
+                self.assertEqual(hours[0]['hour_start'],'2026-06-15T00:00:00+08:00')
+                self.assertEqual(hours[0]['valid_count'],60)
+                self.assertEqual(hours[0]['expected_count'],60)
+                self.assertTrue(hours[0]['sample_coverage_complete'])
+                self.assertEqual(hours[0]['min'],'10')
+                self.assertEqual(hours[0]['max'],'69')
+                self.assertEqual(hours[0]['mean'],'39.5')
+
+            asyncio.run(run())
         finally:fixture.doCleanups()

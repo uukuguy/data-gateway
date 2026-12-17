@@ -50,8 +50,8 @@ def _query_step(service, method, arguments, *, measurement=False):
     return data
 
 
-async def discover_national_bus(business_goal: str|None=None, object_type: Literal['电网','电厂','变电站','断面','直流系统','换流器','发电机','交流线路','母线','变压器绕组']='电网', object_name: str|None=None, start_time: str|None=None, end_time: str|None=None, business_scope: Literal['调度口径','全社会口径','含低压分布式口径','全口径优先']|None=None, sample_minutes: Annotated[int,Field(ge=1,le=60)]=1) -> Result:
-    """国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal时仅发现、不访问源。给业务指标名business_goal、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，覆盖所有同表已声明指标，不限负荷。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。"""
+async def discover_national_bus(business_goal: str|None=None, object_type: Literal['电网','电厂','变电站','断面','直流系统','换流器','发电机','交流线路','母线','变压器绕组']='电网', object_name: str|None=None, start_time: str|None=None, end_time: str|None=None, business_scope: Literal['调度口径','全社会口径','含低压分布式口径','全口径优先']|None=None, sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, business_goals: Annotated[list[str],Field(min_length=1,max_length=6)]|None=None) -> Result:
+    """国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，覆盖所有同表已声明指标，不限负荷。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。"""
     raise RuntimeError('Unbound')
 
 async def search_national_directory(kind: Literal['tables','types','fields','metrics'], query: str='', table: str|None=None, page_index: Annotated[int,Field(ge=1)]=1, limit: Annotated[int,Field(ge=1,le=200)]=20, object_code: str|None=None, access_mode: Literal['auto','source','cache']='auto', queries: Annotated[list[str],Field(min_length=1,max_length=8)]|None=None) -> Result:
@@ -91,7 +91,7 @@ async def cancel_national_query(job_id: str) -> Result:
     raise RuntimeError('Unbound')
 
 async def discover_national_measurements(
-    method: Annotated[str|None,Field(description='由本工具无参发现返回的methods选择；绑定查询须同时给object_ids和metric_id')]=None,
+    method: Annotated[str|None,Field(description='由本工具无参发现返回的methods选择；绑定查询须同时给object_ids和metric_id（或批量metric_ids/business_metrics）')]=None,
     object_ids: Annotated[list[str]|None,Field(description='query_national_model_records返回的codes[].ID原编码；不得填业务名称或跨来源编码',min_length=1,max_length=10)]=None,
     metric_id: Annotated[str|None,Field(description='search_national_directory按对应对象表检索metrics取得的MEAS_ID')]=None,
     start_time: Annotated[str|None,Field(description='用户原始开始时刻，带时区且分钟对齐；与end_time一起提供可生成完整下一步参数')]=None,
@@ -99,21 +99,27 @@ async def discover_national_measurements(
     sample_minutes: Annotated[int,Field(ge=1,le=60,description='保持用户要求的原始采样分钟，须整除60；默认1分钟，60不是小时均值')]=1,
     lookup_source: bool=False,
     business_metric: Annotated[str|None,Field(description="服务已配置的业务键或别名，例如 grid.load。显式 metric_id 优先。")]=None,
+    metric_ids: Annotated[list[str],Field(min_length=1,max_length=8,description='同对象批量核实数据源绑定的1–8个唯一MEAS_ID列表（与metric_id/business_metric/business_metrics互斥）')]|None=None,
+    business_metrics: Annotated[list[str],Field(min_length=1,max_length=8,description='同对象批量解析默认编码并核实绑定的1–8个唯一业务键/别名列表（与metric_id/business_metric/metric_ids互斥）')]|None=None,
 ) -> Result:
-    """业务量测入口：无参查看名称定位步骤、对象表与方法；按method/object_ids/metric_id限定读取已成功RPC绑定；lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。"""
+    """业务量测入口：无参查看名称定位步骤、对象表与方法；按method/object_ids/metric_id限定读取已成功RPC绑定；同对象查多指标时优先传metric_ids或business_metrics（1–8项）单次批量核实绑定与声明状态；lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。"""
     raise RuntimeError('Unbound')
 
 async def sample_national_measurement_windows(
-    method: str, object_id: str, metric_id: str, data_source_id: str,
+    method: str,
+    object_id: str,
+    metric_id: str,
     windows: Annotated[list[dict[str, str]], Field(min_length=1, max_length=3)],
+    data_source_id: str | None = None,
+    data_source_ids: Annotated[list[str], Field(min_length=1, max_length=3)] | None = None,
     sample_minutes: Annotated[int, Field(ge=1, le=60)] = 1,
 ) -> Result:
-    """用已经确认的单对象量测绑定分别试查短窗，返回实际点、覆盖、空结果和各窗状态。沿用原生取数预算和时间口径。"""
+    """用已经确认的单对象量测绑定试查短窗，返回实际点、覆盖、空结果和各窗状态。单候选源传data_source_id，多候选源传data_source_ids（1–3源，总探查数data_source_ids×windows不超过6）一次并列试查并返回by_data_source。沿用原生取数预算和时间口径。"""
     raise RuntimeError('Unbound')
 
 
 async def prepare_national_measurement_query(method: str, object_ids: Annotated[list[str],Field(min_length=1,max_length=10,description='由query_national_model_records的codes[].ID取得原编码，重名先按厂站消歧')], metric_id: Annotated[str,Field(description='按对象基础表检索国调metrics取得MEAS_ID，不跨类型套码')], data_source_id: Annotated[str,Field(description='由discover_national_measurements限定对象/指标返回的verified_bindings[].data_source_id取得；不是national-sg、provider_id或source_fingerprint')], start_time: Annotated[str,Field(description='用户原始开始时间，带时区且分钟对齐')], end_time: Annotated[str,Field(description='用户原始结束时间，不包含该时刻；不擅自改日期或缩短范围')], sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=10000, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, max_initial_calls: Annotated[int,Field(ge=1,le=20)]=10, background_if_incomplete: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
-    """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。短窗（不超过10个分片）可传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。"""
+    """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。短窗（不超过10个分片）可传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；对<=72小时、1..20000点且亚小时采样的已完成任务，状态结果自动附带北京时间按小时算术统计hourly_summary（空桶省略），可直接用于分时对比而无需额外翻页或导出。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。"""
     raise RuntimeError('Unbound')
 
 async def fetch_national_measurements(job_id: str, max_calls: Annotated[int,Field(ge=1,le=50)]=10, retry_failed: bool=False, background: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
@@ -121,7 +127,7 @@ async def fetch_national_measurements(job_id: str, max_calls: Annotated[int,Fiel
     raise RuntimeError('Unbound')
 
 async def get_national_measurement_query(job_id: str, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
-    """查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。等待后台任务时可传wait_seconds=15与inline_limit避免0秒空轮询。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。"""
+    """查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。等待后台任务时可传wait_seconds=15与inline_limit避免0秒空轮询。对<=72小时、1..20000点且亚小时采样的已完成任务，状态结果自动附带北京时间按小时算术统计hourly_summary（空桶省略），可直接用于分时对比而无需额外翻页或导出。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。"""
     raise RuntimeError('Unbound')
 
 async def read_national_measurements(job_id: str, cursor: str|None=None, limit: Annotated[int,Field(ge=1,le=5000)]=100) -> Result:
@@ -289,6 +295,15 @@ def load(gateway,contract):
                             'Invalid bounded condition value', 'IN requires 1–1000 values',
                             'Expected 1–8 nonempty directory keywords', 'Invalid bounded directory request',
                             'Invalid result cursor', 'Unknown query job',
+                            'Provide business_goal or business_goals, not both',
+                            'Select 1–6 nonempty bounded business goals',
+                            'Choose single metric or batch metrics, not both',
+                            'Provide metric_ids or business_metrics, not both',
+                            'Select 1–8 unique source metrics',
+                            'Select 1–8 unique business metrics',
+                            'Provide either data_source_id or data_source_ids',
+                            'Select 1–3 unique data sources',
+                            'At most 6 source-window probes per call',
                         }
                         detail = str(error)
                         details['detail'] = (detail if detail in safe_validation_messages else message)[:240]

@@ -6,14 +6,16 @@
       "state_path": "/var/lib/data-gateway/national-bus",
       "source_fingerprint": "national-sg-site-verified-source-v1",
       "metric_defaults": {
-        "version": "national-metric-defaults-example-v6",
+        "version": "national-metric-defaults-example-v7",
         "entries": [
           {
             "key": "grid.load",
             "aliases": [
               "负荷",
               "省网负荷",
-              "省网实际有功负荷"
+              "省网实际有功负荷",
+              "调度口径负荷",
+              "电网负荷"
             ],
             "method": "PwrgridConMeasure",
             "metric_id": "11032001",
@@ -25,7 +27,10 @@
             "aliases": [
               "负荷",
               "省网负荷",
-              "省网实际有功负荷"
+              "省网实际有功负荷",
+              "全口径负荷",
+              "全社会负荷",
+              "全口径发受电力"
             ],
             "method": "PwrgridConMeasure",
             "metric_id": "21032001",
@@ -37,7 +42,11 @@
             "aliases": [
               "风电出力",
               "风电实际出力",
-              "调度口径风电出力"
+              "调度口径风电出力",
+              "风电",
+              "风电发电",
+              "风电有功",
+              "省网风电"
             ],
             "method": "PwrgridConMeasure",
             "metric_id": "16012001",
@@ -49,7 +58,11 @@
             "aliases": [
               "光伏出力",
               "光伏实际出力",
-              "接入电网口径光伏出力"
+              "接入电网口径光伏出力",
+              "光伏",
+              "光伏发电",
+              "光伏有功",
+              "省网光伏"
             ],
             "method": "PwrgridConMeasure",
             "metric_id": "13062001",
@@ -61,7 +74,10 @@
             "aliases": [
               "含低压分布式口径光伏有功功率",
               "分布式光伏出力",
-              "含低压分布式光伏出力"
+              "含低压分布式光伏出力",
+              "含低压分布式光伏",
+              "含分布式光伏",
+              "全口径光伏"
             ],
             "method": "PwrgridConMeasure",
             "metric_id": "51112001",

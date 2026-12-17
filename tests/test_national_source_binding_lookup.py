@@ -33,3 +33,51 @@ class SourceBindingTests(unittest.TestCase):
   self.assertEqual(first_count,3)
   source_record_candidates(svc,'PwrgridConMeasure',['grid-fixture'],'metric-fixture','2026-06-15T00:00:00+08:00','2026-06-16T00:00:00+08:00')
   self.assertEqual(len(bus_calls)-first_count,1)
+
+ def test_batch_source_record_candidates_uses_single_sql_in_query(self):
+  from epri_national_dispatch_bus.bindings import source_record_candidates_batch
+  calls=[]
+  def call(req,timeout):
+   calls.append(req);p=req['params'];table=p['tablenameeng']
+   if table=='SG_META_TABLE':rows=[{'TABLE_NAME_ENG':{'value':'SG_CON_PWRGRID_H1_MEA_2026'}}]
+   elif table=='SG_META_PROPERTY':rows=[{'PROPERTY_NAME_ENG':{'value':x}} for x in ['ID','MEAS_TYPE','DATASOURCE_ID','CREATE_TIME']]
+   else:rows=[
+    {'ID':{'value':'grid-fixture'},'MEAS_TYPE':{'value':'m1'},'DATASOURCE_ID':{'value':'source-a'},'CREATE_TIME':{'value':1781452800000}},
+    {'ID':{'value':'grid-fixture'},'MEAS_TYPE':{'value':'m2'},'DATASOURCE_ID':{'value':'source-b'},'CREATE_TIME':{'value':1781452800000}},
+   ]
+   return {'success':True,'body':json.dumps({'code':'200','data':{'count':len(rows),'values':rows}})}
+  svc=SimpleNamespace(call=call,root=Path(self.tmp.name),fingerprint='fixture')
+  r=source_record_candidates_batch(svc,'PwrgridConMeasure',['grid-fixture'],['m1','m2'],'2026-06-15T00:00:00+08:00','2026-06-16T00:00:00+08:00')
+  self.assertEqual(len(calls),3)
+  self.assertIn("MEAS_TYPE IN ('m1','m2')",calls[-1]['params']['sql'])
+  self.assertEqual([x['data_source_id'] for x in r['m1']['candidate_bindings']],['source-a'])
+  self.assertEqual([x['data_source_id'] for x in r['m2']['candidate_bindings']],['source-b'])
+
+ def test_observed_bindings_backfills_legacy_shards_without_evidence_sha256(self):
+  from unittest.mock import patch
+  from epri_national_dispatch_bus.bindings import observed_bindings
+  import epri_national_dispatch_bus.measurements as meas_mod
+  from epri_national_dispatch_bus.operations import NationalBus
+  def call(req,timeout):
+   if req['method']=='getDataListBySQL':
+    return {'success':True,'body':json.dumps({'code':'200','data':{'count':1,'values':[{'MEAS_ID':{'value':'m1'},'NAME_CHN':{'value':'Fixture M1'},'DESCR':{'value':''}}]}})}
+   p=req['params'];rows=[{'time':p['startTime'],'value':1,'isNull':1,'collectTime':'2026-06-15 00:00:00'}]
+   return {'success':True,'body':{'code':200,'result':{json.dumps({'sgDevId':'grid-fixture'}):rows}}}
+  bus=NationalBus({'url':'http://fixture','state_path':self.tmp.name+'/legacy-bus','source_fingerprint':'fixture'},call=call)
+  svc=bus.measurements()
+  job=svc.prepare('PwrgridConMeasure',['grid-fixture'],'m1','src-legacy','2026-06-15T00:00:00+08:00','2026-06-15T00:02:00+08:00')['job_id']
+  svc.fetch(job)
+  with svc.engine._db() as db:
+   db.execute("UPDATE shards SET evidence_id='', evidence_sha256='' WHERE job=?",(job,))
+   db.execute("DELETE FROM shard_bindings WHERE job=?",(job,))
+  shard_file=next((svc.root/'source-pages'/job).glob('0-*.json'))
+  shard_file.rename(shard_file.with_name('0.json'))
+  r1=observed_bindings(svc,'PwrgridConMeasure',['grid-fixture'],'m1')
+  self.assertEqual(r1['binding_status'],'unique_observed')
+  with svc.engine._db() as db:
+   cnt=db.execute("SELECT count(*) FROM shard_bindings WHERE job=?",(job,)).fetchone()[0]
+  self.assertEqual(cnt,1)
+  with patch.object(meas_mod,'normalize_measurements',wraps=meas_mod.normalize_measurements) as norm:
+   r2=observed_bindings(svc,'PwrgridConMeasure',['grid-fixture'],'m1')
+  self.assertEqual(r2['binding_status'],'unique_observed')
+  self.assertEqual(norm.call_count,0)

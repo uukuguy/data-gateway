@@ -15,6 +15,7 @@
 
 ## External anchors
 
+- [Capstone 国调执行链协同调优说明](../integration/2026-12-17-capstone-national-execution-tuning.md)拆解端到端与网关服务端耗时口径（76.18s vs 9.83s），明确两轮优化能力及 Capstone 侧并行/批量/一步参数/小时汇总调优规范。
 - [AKG 双仓协作与验收](../integration/2026-12-12-akg-cooperation.md)记录 P07 与独立 AKG A02/A03 的接口、回归入口和现场边界。
 
 - [总线访问服务需求 v0.1](../integration/2026-12-14-bus-access-service.md)与[v0.2 评审确认](../integration/2026-12-14-bus-access-service-v0.2.md)记录 P10 / AKG A03.5 的跨仓离线契约与分步验收口径。

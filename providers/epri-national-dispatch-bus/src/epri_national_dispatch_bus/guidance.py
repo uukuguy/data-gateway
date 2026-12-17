@@ -11,7 +11,7 @@ def actions(operation,arguments,data,available_tools=None):
     result=list(data.pop('next_actions',[]))
     def add(tool,args,purpose):result.append({'tool':tool,'arguments':args,'purpose':purpose})
     job=data.get('job_id')
-    if operation=='discover_national_bus' and not arguments.get('business_goal'):add('discover_national_measurements',{},'查看原始量测方法及名称到取数的指导')
+    if operation=='discover_national_bus' and not arguments.get('business_goal') and not arguments.get('business_goals'):add('discover_national_measurements',{},'查看原始量测方法及名称到取数的指导')
     if operation=='query_national_model_records':
         from .measurements import ROUTES
         if any(table==arguments['table'] for _,table in ROUTES.values()):
