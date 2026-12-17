@@ -15,6 +15,8 @@
 
 ## External anchors
 
+- [Capstone 离线导图联调说明](../integration/2026-12-18-capstone-offline-atlas-handoff.md)记录安徽电网两次实测、长响应预览、缺失分区处理与自主会话验收。
+
 - [国调离线导图与快照交换契约](../integration/2026-12-17-national-offline-atlas.md)记录本机三工具、快照边界及第二阶段交换格式草案。
 
 - [国调内生数据导图与元数据检索实施方案](../design/2026-12-17-national-data-atlas-plan.md)（Phase 1–3 离线实现，Phase 4 待内网恢复）：基于 66 全量日志与 `SG_SYS_MEAS_B` 现场实证，明确 Data Gateway 与 AKG 分工、废除 `TABLE_NAME_ENG` 硬门禁放行 84.6% 电网指标、构建离线多维数据导图索引及实证覆盖画像，并定义多选项暴露契约 `choice_points`。
