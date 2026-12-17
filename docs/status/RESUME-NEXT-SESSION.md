@@ -1,11 +1,29 @@
-# Live Session Checkpoint
+# Session Handoff
 
-- Updated: 2026-12-17 18:52 CST
-- Git state: `main` at HEAD (commit `[84a50f8]` + release/status docs update) synced with `origin/main`, clean working tree
-- Dual deployments active:
-  - 66 sanqu-trial (`192.168.72.66:18007` MCP / `18793` workbench): `1.1.0-20261217-sanqu-trial-r4` (`source_sha256=86cc402cd403ebda74ce599390dc90d81228341c0f0ee556ce799be869b5bece`, `source_revision=475e6ce909b1`, image `sha256:c0e236d8f624e14dd90c211542302da33af2724ef8b2096d44aa3f6173c8dd0d`, **40 tools**, `metric_defaults` v7 / 34 entries, `readOnlyHint=True` & `idempotentHint=True` on `analyze_national_measurement_series` / `prepare_national_measurement_query` / `sample_national_measurement_windows`, conflict hint cleaned + `same_table_alternatives`)
-  - Local integration (`127.0.0.1:18001` MCP / `18787` workbench): `20261217-national-align-opt` (`source_sha256=7d0b66a369b102f4ca4dfe6e8e605c8500f77a946b2b897ecc8a06f3e5436029`, `source_revision=475e6ce909b1`, 91 tools, `national.national_measurement_data` single-tool revision migrated to `81d54fb61e30e4dda744157bb4e3c1ecbf17678968cbd191a1698ca6845a7a1`, `18021` & `18023` healthy)
-- Verification summary:
-  - Offline gates on 2.3/2.4: `make test-fast` (`671` + `137` + `11` + `47` + `95`), `make test-bus-access` (`13`), `make test-wheel` (`3` dists), `make offline-check` (`224` tests, `remote_network_attempts=0`) all passed
-  - Live `66:18007` & local `18001`/`18787`/`18021`/`18023` HTTP + authenticated MCP checks all passed (40 tools, `search_national_directory` & `discover_national_measurements` `51032001` no wide-table hint + `same_table_alternatives`, `analyze_national_measurement_series` 27.1ms / 0 source calls)
-- Next step: None open in `data-gateway`; ready for Capstone re-test against `192.168.72.66:18007` (`1.1.0-20261217-sanqu-trial-r4`).
+- **Handoff time**: 2026-12-17 21:02 CST
+- **Git state**: `main` at HEAD (code `[ef28b50]` + plan/handoff docs commit), synced with `origin/main`
+- **Network constraint**: **Intranet is currently unreachable** — do NOT touch `192.168.72.66` during Phase 1–3; all Phase 1–3 work is 100% offline using repository fixtures/snapshots (`docs/validation/live-operating-inputs-2026-10-26/measure-switch-generator.json`, etc.).
+
+## 1. Deployed Instances (Before Next Task)
+
+- **66 sanqu-trial (`192.168.72.66:18007` MCP / `18793` workbench)**: running `1.1.0-20261217-sanqu-trial-r4` (`84a50f8` / `source_revision=475e6ce909b1`, 40 tools, `readOnlyHint=True` on `analyze_national_measurement_series` / `prepare_national_measurement_query` / `sample_national_measurement_windows`). Does **NOT** yet include `[ef28b50]` (saved for next release after Data Atlas Phases 1–3).
+- **Local integration (`127.0.0.1:18001` MCP / `18787` workbench)**: running `20261217-national-align-opt` (`84a50f8`, `source_revision=475e6ce909b1`, 91 tools, `18021` & `18023` online).
+- **Commit `[ef28b50]` already merged on `main` & verified offline** (`make test-fast` / `test-bus-access` / `test-wheel` / `offline-check` all passed):
+  - `analyze_national_measurement_series`: operator aliases (`add`/`plus`/`sub`/`mul`/`div`), `aliases` / `inputs` / `terms` tolerance, `ALIGN_EXAMPLE` returned in `expected_format` on `ValueError`;
+  - `_same_table_alternatives`: full multi-page local index scan (up to 10×200 pages) with modifier-stripped core-term scoring;
+  - `_assert_object_ids_match_method`: blocks passing `0101\d{6}` grid IDs into non-`PwrgridConMeasure` device methods (`object_id_method_mismatch`, 0 bus calls).
+
+## 2. Exact Next Task (Start Here in New Session)
+
+Read and execute [`docs/design/2026-12-17-national-data-atlas-plan.md`](../design/2026-12-17-national-data-atlas-plan.md) (**Phase 1 → Phase 2 → Phase 3** purely offline):
+
+1. **Read [`docs/design/2026-12-17-national-data-atlas-plan.md`](../design/2026-12-17-national-data-atlas-plan.md)** for full rationale, evidence, Data Gateway vs AKG boundary, `choice_points` schema, and phase specs.
+2. **Phase 1 (Remove dogmatic `TABLE_NAME_ENG` gate)**:
+   - Update `measurements.py` (`METHOD_OBJECT_CODE`, 4-level `_lookup_metric_definition` allowing `OBJ_ID` match with non-blocking `catalog_table_mismatch=True`), `operations.py` (`search_directory` `metrics` table filter `TABLE_NAME_ENG=? OR OBJ_ID=?`), and `dictionary_preflight.py`.
+3. **Phase 2 (Built-in Data Atlas index)**:
+   - Create `providers/epri-national-dispatch-bus/src/epri_national_dispatch_bus/data_atlas.py` (`extract_metric_facets`, `resolve_object_locally`, `summarize_table_families`, `search_atlas_metrics`) and wire atomic generation rebuild into `directory_catalog.py` (`catalog.atlas()`).
+4. **Phase 3 (Empirical binding atlas, `choice_points` contract & unified entry)**:
+   - Create `providers/epri-national-dispatch-bus/src/epri_national_dispatch_bus/binding_atlas.py` (`observed_metric_atlas` table in `queries.sqlite3`, `record_observation`, `lookup_object_metric_bindings`, `backfill_from_existing_jobs`, `build_data_source_choice_point`), hook `measurements.py` writes, upgrade `business_navigation.py` (`discover_national_bus`) to emit `choice_points` + ready concurrent `next_actions`, keep Option A (no new MCP tool bloat), sync `implementation.py`, `parameter_guidance.py`, `self_description.json`, `release_check.py`, and regenerate all 6 `contracts/*.json`.
+   - Create `tests/test_national_data_atlas.py` using repository metadata snapshots, update Phase 1 impacted tests (`test_national_bus_provider.py`, `test_national_agent_guidance.py`, `test_dictionary_ooxml.py`), run `make test-fast && make test-bus-access && make test-wheel && make offline-check`, and update local integration `18001` (migrating `active.json` single-tool revision if schema changed).
+5. **Phase 4 (Deferred until intranet reconnects)**:
+   - Sample 15–30 real queries from `dky3-dev / dky3-stable` (especially space `f5643e66`) to validate Data Atlas hit rate (> 90% target), build & deploy `linux/amd64` to `192.168.72.66:18007` with `backfill_from_existing_jobs()`, and benchmark Capstone end-to-end rounds (target `<= 5` rounds).
