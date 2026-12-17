@@ -446,3 +446,9 @@
 - 边界：真实的工具契约、提供方、网关规则、实例身份或 `access_view_id` 变更仍会使 `publication_revision` 递增并拒绝旧绑定；传统 `tools/list` 路径仍保留动态 `view_terms` 以维持向后兼容。
 
 
+## 2026-12-17 国调内生数据导图、OBJ_ID 优先非阻断、只读并发与多选项决策暴露
+
+- **Data Gateway vs AKG 职责边界**：通用元数据语义检索、内生数据导图（Data Atlas）、实证 `(object_id, metric_id, data_source_id)` 覆盖与使用画像、以及受控取数与多序列对齐统计（`analyze_national_measurement_series`）均内生于 Data Gateway；AKG 专注离线 Java JAR 逆向与专题业务规则/口径知识卡片，不承担通用数据导航。
+- **Option A 与 `choice_points` 契约**：复用并增强现有 `discover_national_bus` / `search_national_directory` 而不堆砌新 MCP 工具；当对象身份、指标范围或数据源存在多候选时，统一通过 `choice_points` 暴露候选列表、排序依据（`explicit_preference` > `province_prefix_preference` > `historical_habit` > `user_confirmation_recommended`）与历史命中统计，使智能体有机会引入用户判断。
+- **`OBJ_ID` 优先非阻断与只读并发**：实证 `OBJ_ID='0101'` 共 596 项电网指标中有 84.6% 被 `TABLE_NAME_ENG` 硬门禁误拦截且 `PwrgridConMeasure` 可直接返回真实数据，改以 `OBJ_ID` 匹配放行并仅附非阻断 `catalog_table_mismatch=True` 提示；彻底清除冲突提示中的历史宽表诱导；`prepare_national_measurement_query`、`sample_national_measurement_windows` 与 `analyze_national_measurement_series` 统一标记 `readOnlyHint=True` 放行并发。
+- **参考文档**：`../design/2026-12-17-national-data-atlas-plan.md`。
