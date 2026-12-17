@@ -239,8 +239,10 @@ class GuidanceTests(unittest.TestCase):
         self.assertEqual(r['next_actions'],[])
         cat=bus.directory_catalog()
         with cat.db() as db:
-            db.execute("INSERT OR REPLACE INTO targets(key,active,staging,page,expected,updated,state,requested,error,page_size) VALUES('dictionary:metrics','g1',NULL,1,2,?, 'completed', 2, NULL, 200)",(time.time(),))
+            db.execute("INSERT OR REPLACE INTO targets(key,active,staging,page,expected,updated,state,requested,error,page_size) VALUES('dictionary:metrics','g1',NULL,1,4,?, 'completed', 4, NULL, 200)",(time.time(),))
             db.execute("INSERT OR REPLACE INTO records(target,generation,identity,payload) VALUES('dictionary:metrics','g1','m5103',?)",(json.dumps({'object_id':'51032001','name':'含低压分布式口径发受电有功功率','table':'SG_SYS_MEAS_B','attributes':{'MEAS_ID':'51032001','TABLE_NAME_ENG':'SG_DEV_GENERATOR_B','OBJ_ID':'0101','NAME_CHN':'含低压分布式口径发受电有功功率','MEAS_TYPE':'2001'},'source_codes':{'MEAS_ID':'51032001','TABLE_NAME_ENG':'SG_DEV_GENERATOR_B','OBJ_ID':'0101','MEAS_TYPE':'2001'}}),))
+            db.execute("INSERT OR REPLACE INTO records(target,generation,identity,payload) VALUES('dictionary:metrics','g1','m5111',?)",(json.dumps({'object_id':'51112001','name':'含低压分布式口径光伏有功功率','table':'SG_SYS_MEAS_B','attributes':{'MEAS_ID':'51112001','TABLE_NAME_ENG':'SG_CON_PWRGRID_B','OBJ_ID':'0101','NAME_CHN':'含低压分布式口径光伏有功功率','MEAS_TYPE':'2001'},'source_codes':{'MEAS_ID':'51112001','TABLE_NAME_ENG':'SG_CON_PWRGRID_B','OBJ_ID':'0101','MEAS_TYPE':'2001'}}),))
+            db.execute("INSERT OR REPLACE INTO records(target,generation,identity,payload) VALUES('dictionary:metrics','g1','m1103',?)",(json.dumps({'object_id':'11032001','name':'电网发受有功','table':'SG_SYS_MEAS_B','attributes':{'MEAS_ID':'11032001','TABLE_NAME_ENG':'SG_CON_PWRGRID_B','OBJ_ID':'0101','NAME_CHN':'电网发受有功','MEAS_TYPE':'2001'},'source_codes':{'MEAS_ID':'11032001','TABLE_NAME_ENG':'SG_CON_PWRGRID_B','OBJ_ID':'0101','MEAS_TYPE':'2001'}}),))
             db.execute("INSERT OR REPLACE INTO records(target,generation,identity,payload) VALUES('dictionary:metrics','g1','m2103',?)",(json.dumps({'object_id':'21032001','name':'全口径发受电力','table':'SG_SYS_MEAS_B','attributes':{'MEAS_ID':'21032001','TABLE_NAME_ENG':'SG_CON_PWRGRID_B','OBJ_ID':'0101','NAME_CHN':'全口径发受电力','MEAS_TYPE':'2001'},'source_codes':{'MEAS_ID':'21032001','TABLE_NAME_ENG':'SG_CON_PWRGRID_B','OBJ_ID':'0101','MEAS_TYPE':'2001'}}),))
         bus_calls_before=0
         def no_extra_dir_call(req,timeout):
@@ -250,8 +252,9 @@ class GuidanceTests(unittest.TestCase):
         bus.call=no_extra_dir_call
         r_with_alt=svc.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='51032001',
             start_time='2026-06-15T00:00:00+08:00',end_time='2026-06-16T00:00:00+08:00',lookup_source=True)
-        self.assertEqual([a['MEAS_ID'] for a in r_with_alt['same_table_alternatives']],['21032001'])
-        self.assertEqual([a['MEAS_ID'] for a in r_with_alt['gaps'][0]['scope']['same_table_alternatives']],['21032001'])
+        alt_ids=[a['MEAS_ID'] for a in r_with_alt['same_table_alternatives']]
+        self.assertEqual(alt_ids[:2],['21032001','11032001'])
+        self.assertEqual([a['MEAS_ID'] for a in r_with_alt['gaps'][0]['scope']['same_table_alternatives']][:2],['21032001','11032001'])
         self.assertEqual(bus_calls_before,1)
         bus.call=custom_call
         svc._metric_def_cache[('PwrgridConMeasure','declared-metric')]=(time.monotonic(),{'reported_count':1,'next_page':None,'rows':[{'MEAS_ID':'declared-metric','NAME_CHN':'Fixture','DESCR':''}]})
@@ -545,6 +548,23 @@ class ClientContractTests(unittest.TestCase):
                 self.assertEqual(aligned['provenance']['source_requests'],0)
                 self.assertEqual(aligned['data']['results'][0]['aligned_valid_count'],120)
                 self.assertEqual(aligned['data']['results'][1]['max'],'100')
+
+                bad_align=(await runtime.call('analyze_national_measurement_series',{
+                    'inputs':[{'alias':'wind','job_id':one_step['data']['job_id']}],
+                    'expressions':[{'name':'bad','op':'bogus','terms':['wind']}],
+                })).structuredContent
+                self.assertEqual(bad_align['status'],'error')
+                self.assertIn('inputs',bad_align['gaps'][0]['scope']['expected_format'])
+
+                mismatch=(await runtime.call('prepare_national_measurement_query',{
+                    'method':'GeneratorDevMeasure','object_ids':['0101340000'],'metric_id':'51032001',
+                    'data_source_id':'src-a',
+                    'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T01:00:00+08:00',
+                    'wait_seconds':15,
+                })).structuredContent
+                self.assertEqual(mismatch['status'],'error')
+                self.assertEqual(mismatch['gaps'][0]['reason'],'object_id_method_mismatch')
+                self.assertEqual(mismatch['provenance']['source_requests'],0)
 
             asyncio.run(run())
         finally:fixture.doCleanups()

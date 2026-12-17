@@ -153,7 +153,7 @@ async def analyze_national_measurement_series(
     include_hourly_summary: bool = False,
     top_n_extremes: Annotated[int, Field(ge=1, le=10)] = 1,
 ) -> Result:
-    """纯本地只读多序列对齐派生计算，不触发任何总线请求。输入1–8个已完成量测任务的job_id与别名，按时间戳对齐计算复合和(sum)、差(diff)、线性加权(linear)、乘积(product)及比值(ratio，支持scale与min_denominator_abs)，直接返回对齐点数、均值、sum、全局及Top-N极值、精确峰值时刻与同期各输入分量值，可选北京时间分时汇总，避免把大批量原始曲线点拉回客户端计算。"""
+    """纯本地只读多序列对齐派生计算（零总线请求）。示例：inputs=[{"alias":"load","job_id":"..."},{"alias":"wind","job_id":"..."}], expressions=[{"name":"re_sum","op":"sum","terms":["wind","pv"]},{"name":"pct","op":"ratio","numerator":["wind","pv"],"denominator":"load","scale":100}]。支持 sum/diff/linear/product/ratio，返回对齐点数、均值、sum、极值、精确时刻及同期各输入分量值与可选北京时间分时汇总。"""
     raise RuntimeError('Unbound')
 
 async def prepare_national_export(source_job_id: str, source_kind: Literal['measurement','records','hourly_mean']='measurement', max_rows: Annotated[int,Field(ge=1,le=10000000)]=10000000, max_bytes: Annotated[int,Field(ge=1,le=268435456)]=268435456, ttl_seconds: Annotated[int,Field(ge=1,le=31536000)]=86400, run_sync: bool=False) -> Result:
@@ -305,10 +305,14 @@ def load(gateway,contract):
                         'model_domain_required': '表未登记唯一模型服务，请显式选择 domain。',
                         'unsupported_model_filter': '模型服务要求唯一字段、eq 运算符和字符串值。',
                         'partitioned_in_requires_single_detail_filter': '大 IN 列表支持一个明细筛选条件。',
+                        'object_id_method_mismatch': '对象编码属于电网(SG_CON_PWRGRID_B)，不可传入当前设备量测方法；请改用 PwrgridConMeasure 并选择 SG_CON_PWRGRID_B 已声明指标。',
                     }
                     if reason in guidance:
                         message = guidance[reason]
                     if isinstance(error, ValueError):
+                        if operation == 'analyze_national_measurement_series':
+                            from .series_alignment import ALIGN_EXAMPLE
+                            details['expected_format'] = ALIGN_EXAMPLE
                         safe_validation_messages = {
                             'Invalid bounded model request', 'Invalid model filters', 'Unknown catalog access mode',
                             'Conditions require field/op/value', 'Unsupported condition operator',

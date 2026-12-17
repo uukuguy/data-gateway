@@ -15,6 +15,18 @@ MAX_TOP_EXTREMES = 10
 ALIAS_RE = re.compile(r'^[A-Za-z][A-Za-z0-9_]{0,31}$')
 VALID_ALIGNMENTS = ('inner', 'outer_zero_missing')
 VALID_OPS = ('sum', 'diff', 'linear', 'product', 'ratio')
+OP_ALIASES = {
+    'add': 'sum',
+    'plus': 'sum',
+    'sub': 'diff',
+    'subtract': 'diff',
+    'minus': 'diff',
+    'mul': 'product',
+    'multiply': 'product',
+    'div': 'ratio',
+    'divide': 'ratio',
+}
+ALIGN_EXAMPLE = '{"inputs":[{"alias":"load","job_id":"<job_id>"},{"alias":"wind","job_id":"<job_id>"}],"expressions":[{"name":"re_sum","op":"sum","terms":["wind","pv"]},{"name":"pct","op":"ratio","numerator":["wind","pv"],"denominator":"load","scale":100}]}'
 
 
 def _finite_decimal(raw, label):
@@ -126,6 +138,8 @@ def validate_alignment_request(
             raise ValueError('Each expression must be an object')
         name = expr.get('name')
         op = expr.get('op')
+        if isinstance(op, str):
+            op = OP_ALIASES.get(op.strip().lower(), op.strip().lower())
         if not isinstance(name, str) or not name.strip() or len(name) > 64:
             raise ValueError('Each expression requires a non-empty name up to 64 chars')
         name = name.strip()
@@ -138,6 +152,8 @@ def validate_alignment_request(
         if op in ('sum', 'product'):
             min_len = 2 if op == 'product' else 1
             terms = expr.get('terms')
+            if terms is None:
+                terms = expr.get('aliases') if expr.get('aliases') is not None else expr.get('inputs')
             if (not isinstance(terms, list) or not min_len <= len(terms) <= MAX_TERMS
                     or any(not isinstance(t, str) or t not in aliases for t in terms)):
                 raise ValueError(f'{op} requires {min_len}–{MAX_TERMS} declared alias terms')
@@ -145,11 +161,17 @@ def validate_alignment_request(
         elif op == 'diff':
             left = expr.get('left')
             right = expr.get('right')
+            if left is None and right is None:
+                pair = expr.get('terms') if expr.get('terms') is not None else expr.get('aliases')
+                if isinstance(pair, list) and len(pair) == 2:
+                    left, right = pair[0], pair[1]
             if not isinstance(left, str) or not isinstance(right, str) or left not in aliases or right not in aliases:
                 raise ValueError('diff requires declared left and right aliases')
             spec = {'name': name, 'op': op, 'left': left, 'right': right}
         elif op == 'linear':
             raw_terms = expr.get('terms')
+            if raw_terms is None:
+                raw_terms = expr.get('aliases') if expr.get('aliases') is not None else expr.get('inputs')
             if not isinstance(raw_terms, list) or any(not isinstance(t, dict) for t in raw_terms):
                 raise ValueError('linear requires 1–8 {{alias, weight}} term objects')
             spec = {'name': name, 'op': op, 'terms': _normalize_linear_terms(raw_terms, aliases, 'linear', allow_single_str=False)}

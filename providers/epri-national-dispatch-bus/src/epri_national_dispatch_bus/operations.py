@@ -235,7 +235,7 @@ class NationalBus:
                     item['expected_object_table'] = expected_table
                     item['conflict_note'] = (
                         f"目录登记表({raw_table})与对象类型({raw_obj}→{expected_table})不一致；"
-                        f"直接用{expected_table}对应的量测方法准备会被声明校验拒绝；"
+                        f"直接用{expected_table}对应的量测方法准备会被声明校验拒绝，也不要将对象编码改传其他对象类型的量测方法跨类型硬查；"
                         f"请改选登记于{expected_table}的已声明同类指标，不要改用未验收的历史宽表做结构化替代查询。"
                     )
                     item['next_actions'] = []

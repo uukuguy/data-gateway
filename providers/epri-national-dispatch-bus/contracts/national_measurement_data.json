@@ -1497,7 +1497,7 @@
     {
       "id": "analyze_national_measurement_series",
       "name": "analyze_national_measurement_series",
-      "description": "纯本地只读多序列对齐派生计算，不触发任何总线请求。输入1–8个已完成量测任务的job_id与别名，按时间戳对齐计算复合和(sum)、差(diff)、线性加权(linear)、乘积(product)及比值(ratio，支持scale与min_denominator_abs)，直接返回对齐点数、均值、sum、全局及Top-N极值、精确峰值时刻与同期各输入分量值，可选北京时间分时汇总，避免把大批量原始曲线点拉回客户端计算。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "description": "纯本地只读多序列对齐派生计算（零总线请求）。示例：inputs=[{\"alias\":\"load\",\"job_id\":\"...\"},{\"alias\":\"wind\",\"job_id\":\"...\"}], expressions=[{\"name\":\"re_sum\",\"op\":\"sum\",\"terms\":[\"wind\",\"pv\"]},{\"name\":\"pct\",\"op\":\"ratio\",\"numerator\":[\"wind\",\"pv\"],\"denominator\":\"load\",\"scale\":100}]。支持 sum/diff/linear/product/ratio，返回对齐点数、均值、sum、极值、精确时刻及同期各输入分量值与可选北京时间分时汇总。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -1512,7 +1512,7 @@
             "minItems": 1,
             "title": "Inputs",
             "type": "array",
-            "description": "1 至 8 个输入序列绑定列表，每项为 {\"alias\": \"load\", \"job_id\": \"...\", \"object_id\": \"可选（多对象任务必填）\"}；alias 须以字母开头、由字母/数字/下划线组成。"
+            "description": "1–8个已完成量测任务引用，格式 [{\"alias\":\"load\",\"job_id\":\"<job_id>\"},{\"alias\":\"wind\",\"job_id\":\"<job_id>\"}]（多对象任务另加 \"object_id\"）。"
           },
           "expressions": {
             "items": {
@@ -1523,7 +1523,7 @@
             "minItems": 1,
             "title": "Expressions",
             "type": "array",
-            "description": "1 至 8 个派生统计表达式列表，每项含唯一 name 与 op（sum/diff/linear/product/ratio），支持直接按时间戳计算并集和及复合比值极值。"
+            "description": "1–8个派生表达式，支持 op=sum/diff/linear/product/ratio。精确格式示例：[{\"name\":\"re_sum\",\"op\":\"sum\",\"terms\":[\"wind\",\"pv\"]},{\"name\":\"net\",\"op\":\"diff\",\"left\":\"load\",\"right\":\"wind\"},{\"name\":\"pct\",\"op\":\"ratio\",\"numerator\":[\"wind\",\"pv\"],\"denominator\":\"load\",\"scale\":100}]。"
           },
           "alignment": {
             "default": "inner",
@@ -1686,7 +1686,7 @@
       },
       "contract": {
         "usage": {
-          "purpose": "纯本地只读多序列对齐派生计算，不触发任何总线请求。输入1–8个已完成量测任务的job_id与别名，按时间戳对齐计算复合和(sum)、差(diff)、线性加权(linear)、乘积(product)及比值(ratio，支持scale与min_denominator_abs)，直接返回对齐点数、均值、sum、全局及Top-N极值、精确峰值时刻与同期各输入分量值，可选北京时间分时汇总，避免把大批量原始曲线点拉回客户端计算。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。"
+          "purpose": "纯本地只读多序列对齐派生计算（零总线请求）。示例：inputs=[{\"alias\":\"load\",\"job_id\":\"...\"},{\"alias\":\"wind\",\"job_id\":\"...\"}], expressions=[{\"name\":\"re_sum\",\"op\":\"sum\",\"terms\":[\"wind\",\"pv\"]},{\"name\":\"pct\",\"op\":\"ratio\",\"numerator\":[\"wind\",\"pv\"],\"denominator\":\"load\",\"scale\":100}]。支持 sum/diff/linear/product/ratio，返回对齐点数、均值、sum、极值、精确时刻及同期各输入分量值与可选北京时间分时汇总。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。"
         },
         "capability_summary": {
           "search_aliases": [

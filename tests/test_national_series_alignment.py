@@ -203,3 +203,16 @@ class NationalSeriesAlignmentTests(unittest.TestCase):
             svc.analyze_series(inputs=[{'alias': 'a', 'job_id': jobs['fast']}], expressions=[{'name': 's', 'op': 'sum', 'terms': ['missing']}])
         with self.assertRaisesRegex(ValueError, 'Unknown expression alias'):
             svc.analyze_series(inputs=[{'alias': 'a', 'job_id': jobs['fast']}], expressions=[{'name': 'r', 'op': 'ratio', 'numerator': 'a', 'denominator': 'missing'}])
+
+        alias_ok = svc.analyze_series(
+            inputs=[{'alias': 'a', 'job_id': jobs['fast']}, {'alias': 'b', 'job_id': jobs['slow']}],
+            expressions=[
+                {'name': 's', 'op': 'add', 'aliases': ['a', 'b']},
+                {'name': 'd', 'op': 'sub', 'terms': ['a', 'b']},
+                {'name': 'q', 'op': 'div', 'numerator': 'a', 'denominator': 'b'},
+            ],
+        )
+        by_alias_name = {item['name']: item for item in alias_ok['results']}
+        self.assertEqual(by_alias_name['s']['max'], '15')
+        self.assertEqual(by_alias_name['d']['max'], '5')
+        self.assertEqual(by_alias_name['q']['max'], '2')

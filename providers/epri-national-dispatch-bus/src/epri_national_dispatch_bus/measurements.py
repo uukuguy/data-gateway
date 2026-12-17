@@ -240,6 +240,27 @@ class NationalMeasurements:
             return []
         return [dict(candidate) for candidate in self.metric_defaults.get((method,business_metric.strip().casefold()),[])]
 
+    @staticmethod
+    def _strip_metric_modifiers(text):
+        core = text or ''
+        for mod in ('含低压分布式口径', '接入电网口径', '全社会口径', '直调口径', '调度口径', '全口径', '有功功率', '无功功率', '有功', '无功', '功率'):
+            core = core.replace(mod, '')
+        return core
+
+    @staticmethod
+    def _assert_object_ids_match_method(method, object_ids):
+        if method != 'PwrgridConMeasure' and object_ids:
+            bad = [oid for oid in object_ids if re.fullmatch(r'0101[0-9]{6}', str(oid))]
+            if bad:
+                err = BridgeError('object_id_method_mismatch')
+                err.public_details = {
+                    'object_ids': bad,
+                    'method': method,
+                    'expected_method': 'PwrgridConMeasure',
+                    'expected_object_table': 'SG_CON_PWRGRID_B',
+                }
+                raise err
+
     def _same_table_alternatives(self, method, metric_id, limit=5):
         if not callable(self.directory_catalog):
             return []
@@ -259,17 +280,31 @@ class NationalMeasurements:
                 break
         if not target_name and not target_mtype:
             return []
+        pool_rows = []
+        pool_codes = []
         try:
-            pool_res = catalog.directory('metrics', table=expected_table, limit=200, allow_source=False)
+            for page_index in range(1, 11):
+                pool_res = catalog.directory('metrics', table=expected_table, page_index=page_index, limit=200, allow_source=False)
+                rows = pool_res.get('rows', [])
+                if not rows:
+                    break
+                pool_rows.extend(rows)
+                codes = pool_res.get('codes') or []
+                pool_codes.extend(codes[idx] if idx < len(codes) else {} for idx in range(len(rows)))
+                if pool_res.get('next_page') is None:
+                    break
         except BridgeError:
-            return []
+            if not pool_rows:
+                return []
         from .operations import OBJ_ID_EXPECTED_TABLE
-        bigrams = {target_name[i:i+2] for i in range(max(0, len(target_name) - 1))}
-        chars = set(target_name)
+        core_target = self._strip_metric_modifiers(target_name)
+        core_bi = {core_target[i:i+2] for i in range(max(0, len(core_target) - 1))}
+        core_ch = set(core_target)
+        raw_bi = {target_name[i:i+2] for i in range(max(0, len(target_name) - 1))}
         scored = []
         seen = set()
-        for idx, row in enumerate(pool_res.get('rows', [])):
-            codes = (pool_res.get('codes') or [])[idx] if idx < len(pool_res.get('codes') or []) else {}
+        for idx, row in enumerate(pool_rows):
+            codes = pool_codes[idx] if idx < len(pool_codes) else {}
             mid = str(codes.get('MEAS_ID') or row.get('MEAS_ID') or '')
             tbl = str(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG') or '')
             obj_id = str(codes.get('OBJ_ID') or row.get('OBJ_ID') or '')
@@ -282,16 +317,22 @@ class NationalMeasurements:
             name = str(row.get('NAME_CHN') or '')
             mtype = str(codes.get('MEAS_TYPE') or row.get('MEAS_TYPE') or '')
             type_match = 1 if (target_mtype and mtype == target_mtype) else 0
-            cand_bigrams = {name[i:i+2] for i in range(max(0, len(name) - 1))}
-            overlap = len(bigrams & cand_bigrams) * 3 + len(chars & set(name))
+            cand_core = self._strip_metric_modifiers(name)
+            cand_core_bi = {cand_core[i:i+2] for i in range(max(0, len(cand_core) - 1))}
+            cand_raw_bi = {name[i:i+2] for i in range(max(0, len(name) - 1))}
+            score = (
+                len(core_bi & cand_core_bi) * 6
+                + len(core_ch & set(cand_core)) * 2
+                + len(raw_bi & cand_raw_bi)
+            )
             alt = {'MEAS_ID': mid, 'TABLE_NAME_ENG': expected_table}
             if name:
                 alt['NAME_CHN'] = name
             if mtype:
                 alt['MEAS_TYPE'] = mtype
-            scored.append((type_match, overlap, mid, alt))
-        scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
-        return [item[3] for item in scored[:limit]]
+            scored.append((type_match, score, len(name), mid, alt))
+        scored.sort(key=lambda item: (-item[0], -item[1], item[2], item[3]))
+        return [item[4] for item in scored[:limit]]
 
     def _build_metric_discovery(self,method,object_ids,metric_id,start_time,end_time,sample_minutes,lookup_source,source_candidates=None,source_error=None):
         from .bindings import observed_bindings,source_record_candidates
@@ -331,7 +372,7 @@ class NationalMeasurements:
             if alternatives:
                 entry['same_table_alternatives']=alternatives
                 scope['same_table_alternatives']=alternatives
-            entry['gaps'].insert(0,{'reason':'metric_not_declared_for_object_type','message':f"量测指标 {metric_id} 未在 {ROUTES[method][1]} 声明，直接调用 prepare_national_measurement_query 会被拒绝；请改选 {ROUTES[method][1]} 已声明的同类指标（通过 search_national_directory(kind='metrics', table='{ROUTES[method][1]}') 核对），不要改用未验收的历史宽表做结构化替代查询。",'scope':scope})
+            entry['gaps'].insert(0,{'reason':'metric_not_declared_for_object_type','message':f"量测指标 {metric_id} 未在 {ROUTES[method][1]} 声明，直接调用 prepare_national_measurement_query 会被拒绝；请改选 {ROUTES[method][1]} 已声明的同类指标（通过 search_national_directory(kind='metrics', table='{ROUTES[method][1]}') 核对），也不要把电网对象编码改传 GeneratorDevMeasure 等设备方法跨类型硬查（必然返空），不要改用未验收的历史宽表做结构化替代查询。",'scope':scope})
         elif entry['binding_status'] in {'unique_observed','unique_source_candidate'} and start_time is not None:
             binding=(entry['candidate_bindings'] if entry['binding_status']=='unique_source_candidate' else entry['verified_bindings'])[0]
             window=min(6*3600,(1000//len(object_ids))*sample_minutes*60)
@@ -399,6 +440,7 @@ class NationalMeasurements:
             if not isinstance(object_ids,list) or not 1<=len(object_ids)<=10 or len(set(object_ids))!=len(object_ids):
                 raise ValueError('Select 1–10 unique source objects')
             object_ids=[source_id(v) for v in object_ids]
+            self._assert_object_ids_match_method(method,object_ids)
             if type(sample_minutes)is not int or sample_minutes<1 or sample_minutes>60 or 60%sample_minutes:
                 raise ValueError('Sampling must divide 60 minutes')
             if (start_time is None)!=(end_time is None):raise ValueError('Provide both original endpoints')
@@ -484,6 +526,7 @@ class NationalMeasurements:
         if any(v is None for v in scoped):raise ValueError('Binding lookup requires method, object_ids and metric_id together')
         if not isinstance(object_ids,list) or not 1<=len(object_ids)<=10 or len(set(object_ids))!=len(object_ids):raise ValueError('Select 1–10 unique source objects')
         object_ids=[source_id(v) for v in object_ids];source_id(metric_id)
+        self._assert_object_ids_match_method(method,object_ids)
         if type(sample_minutes)is not int or sample_minutes<1 or sample_minutes>60 or 60%sample_minutes:raise ValueError('Sampling must divide 60 minutes')
         if (start_time is None)!=(end_time is None):raise ValueError('Provide both original endpoints')
         if start_time is not None:
@@ -499,6 +542,7 @@ class NationalMeasurements:
         if max_source_calls>10000:raise ValueError('At most 10000 source calls per task')
         if not isinstance(object_ids,list) or not 1<=len(object_ids)<=10 or len(set(object_ids))!=len(object_ids):raise ValueError('Select 1–10 unique source objects')
         object_ids=[source_id(v) for v in object_ids];source_id(metric_id);source_id(data_source_id)
+        self._assert_object_ids_match_method(method,object_ids)
         if data_source_id in {'national-sg','epri-national-dispatch-bus',self.fingerprint}:raise BridgeError('data_source_is_provider_label')
         start,end=aware(start_time),aware(end_time)
         if any(t.second or t.microsecond for t in (start,end)):raise ValueError('Raw minute queries require minute-aligned endpoints')
