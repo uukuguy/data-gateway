@@ -14,6 +14,7 @@ import threading
 import time
 import uuid
 from zoneinfo import ZoneInfo
+from .directory_projection import CORE_TABLES
 from .execution import Point, Page, QueryEngine, current_attempt_id
 from data_gateway.task_contract import task_status
 from .planning import aware, plan_query, positive
@@ -30,14 +31,8 @@ ROUTES={
  'AclineDevMeasure':('DevMeasureHis','SG_DEV_ACLINE_B'),
  'BusbarDevMeasure':('DevMeasureHis','SG_DEV_BUSBAR_B'),
  'TransformerWindDevMeasure':('DevMeasureHis','SG_DEV_TRANSFMWD_B')}
-OBJ_ID_EXPECTED_TABLE = {
- '0101':'SG_CON_PWRGRID_B','0111':'SG_CON_PLANT_B','0112':'SG_CON_SUBSTATION_B',
- '0401':'SG_CON_SECTION_B','0150':'SG_CON_HVDCSYS_B','0151':'SG_CON_CONVERTER_B',
- '1101':'SG_DEV_GENERATOR_B','1201':'SG_DEV_ACLINE_B','1301':'SG_DEV_BUSBAR_B',
- '1402':'SG_DEV_TRANSFMWD_B'}
-
-METHOD_OBJECT_CODE = {method: code for method, (_, table) in ROUTES.items()
-                      for code, expected in OBJ_ID_EXPECTED_TABLE.items() if expected == table}
+METHOD_OBJECT_CODE = {method: CORE_TABLES[table]['object_type'] for method, (_, table) in ROUTES.items()}
+OBJ_ID_EXPECTED_TABLE = {METHOD_OBJECT_CODE[method]: table for method, (_, table) in ROUTES.items()}
 
 
 def metric_match_basis(method, table, object_code):

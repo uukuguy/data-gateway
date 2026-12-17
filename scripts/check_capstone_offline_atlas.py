@@ -1,0 +1,118 @@
+"""Exercise fixed read-only Capstone plans against the local national snapshot."""
+import asyncio
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from capstone_agent.gateway_connections import GatewayConnectionRegistry
+from capstone_agent.gateway_discovery_map import directory_facts
+from capstone_agent.gateway_retrieval_plan import run_readonly_retrieval_plan
+
+ROOT = Path(__file__).resolve().parents[1]
+BUS = 'discover_national_bus'
+DIRECTORY = 'search_national_directory'
+MEASUREMENTS = 'discover_national_measurements'
+GRID = 'SG_CON_PWRGRID_B'
+
+
+def check(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def step(name, tool, **args):
+    return dict(step_id=name, connection_id='local', tool_name=tool, args_template=args)
+
+
+def metrics(result):
+    return [n for n in directory_facts(result)['nodes'] if n['kind'] == 'metric']
+
+
+def exercise(registry, revision):
+    registry.select('local')
+    _, access = registry.access_for('local')
+    catalog = access.publication()['catalog']
+    names = ['data_gateway_' + name for name in (BUS, DIRECTORY, MEASUREMENTS)]
+    check(names[0] in catalog['entry_tools'], 'Missing discovery entry')
+    contracts = asyncio.run(access.client.exact_contracts(names, catalog))
+    check(set(contracts) == set(names), 'Missing discovery contracts')
+
+    def plan(*steps):
+        output = run_readonly_retrieval_plan(registry, dict(steps=list(steps)))
+        for record in output['steps']:
+            result = record['result']
+            provenance = result['provenance']
+            check(provenance['source_requests'] == 0 and provenance['data_environment'] == 'offline_snapshot',
+                  'Unexpected provider access')
+            snapshot = result['data']['snapshot']
+            check(snapshot['revision'] == revision and not snapshot['live_data_verified'], 'Wrong snapshot')
+        return output
+
+    def stopped(output, gap, completed=()):
+        records = output['steps']
+        check(output['status'] == 'failed' and list(output['data_handles']) == list(completed)
+              and len(records) == len(completed) + 1, 'Plan continued beyond missing evidence')
+        last = records[-1]
+        result = last['result']
+        check(last['status'] == 'unverified' and last['coverage'] == 'partial'
+              and gap in {g['reason'] for g in result['gaps']}
+              and not result['provenance'].get('next_actions'), 'Unexpected gap handling')
+        return result
+
+    lookup = step('metric', DIRECTORY, kind='metrics', table=GRID, query='51032001')
+    binding = step('binding', MEASUREMENTS, method='PwrgridConMeasure',
+                   object_ids=['0101340000'], metric_id='51032001')
+    goals = dict(business_goals=['负荷', '风电', '光伏', '新能源渗透率'], object_name='安徽电网',
+                 start_time='2026-06-01T00:00:00+08:00', end_time='2026-06-02T00:00:00+08:00')
+    missing = 'offline_object_directory_unavailable'
+    for scope, expected in [('含低压分布式口径', '51032001'), ('全社会口径', '21032001')]:
+        result = stopped(plan(lookup, step('goals', BUS, business_scope=scope, **goals), binding),
+                         missing, ('metric',))
+        resolutions = result['data']['business_resolutions']
+        check([r['state'] for r in resolutions] == ['needs_object_snapshot', 'needs_metric_disambiguation',
+              'needs_metric_disambiguation', 'needs_component_selection'], 'Unexpected resolution states')
+        check([n['identity'][-1] for n in metrics(result)] == [expected], 'Wrong batch metric projection')
+    solar = step('solar', BUS, business_goal='含低压分布式口径光伏有功功率', object_name='安徽电网')
+    check([n['identity'][-1] for n in metrics(stopped(plan(solar, lookup), missing))] == ['51112001'],
+          'Wrong explicit solar metric')
+    stopped(plan(binding, lookup), 'offline_binding_unavailable')
+
+    seen = set()
+    page = 1
+    while page:
+        output = plan(step('page', DIRECTORY, kind='metrics', table=GRID, page_index=page, limit=200))
+        check(output['status'] == 'ok', 'Directory page unavailable')
+        result = output['steps'][0]['result']
+        data = result['data']
+        nodes = metrics(result)
+        check(len(nodes) == len(data['rows']) and all(
+            n['identity'][:2] == ['snapshot:' + revision, '0101'] and n['type_label'] == '电网'
+            for n in nodes), 'Incorrect grid metric labels')
+        seen.update(n['identity'][-1] for n in nodes)
+        next_page = data.get('next_page')
+        check(next_page is None or (next_page == page + 1 and page * 200 < data['reported_count']),
+              'Invalid directory pagination')
+        page = next_page
+    check(len(seen) == data['reported_count'] and '51032001' in seen, 'Incomplete grid directory')
+    return dict(revision=revision[:12], grid_metrics=len(seen), plans_stopped=4, source_requests=0)
+
+
+def main():
+    connection = json.loads((ROOT / 'runtime/connections/local-integration.json').read_text())
+    applied = json.loads((ROOT / 'runtime/integration/service/.gateway.applied.json').read_text())
+    provider = applied['tool_connections']['epri-national-dispatch-bus']
+    check(connection['url'] == 'http://127.0.0.1:18001/mcp' and provider.get('metadata_only') is True
+          and provider.get('offline_catalog_path') and not provider.get('url'), 'Local snapshot required')
+    manifest = dict(schema='capstone-data-gateway/2', resource_id='data-gateway',
+                    namespace='data_gateway_', admission='trusted-service-safe-effects')
+    with TemporaryDirectory() as tmp:
+        registry = GatewayConnectionRegistry(Path(tmp), manifest, seeds=[
+            dict(id='local', label='Local', connection=connection)])
+        try:
+            print(json.dumps(exercise(registry, provider['offline_catalog_revision'])))
+        finally:
+            registry.close()
+
+
+if __name__ == '__main__':
+    main()

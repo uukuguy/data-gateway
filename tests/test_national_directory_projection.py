@@ -281,3 +281,36 @@ class DirectoryProjectionUnitTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_metric_projection_uses_object_code_without_losing_source_table():
+    for table in ('SG_DEV_GENERATOR_B', ''):
+        facts = project_directory_facts(
+            'search_national_directory', {'kind': 'metrics'},
+            {'rows': [{'NAME_CHN': '含低压分布式口径发受电有功功率', 'OBJ_ID': '电网',
+                       'MEAS_ID': '51032001', 'TABLE_NAME_ENG': table}],
+             'codes': [{'OBJ_ID': '0101'}]},
+        )
+        metric = facts['metrics'][0]
+        assert metric['measurement_object_type_label'] == '电网'
+        assert (metric.get('source_table') or '') == table
+        grid = facts['object_types'][0]
+        assert (grid['object_type'], grid['label'], grid['source_table']) == ('0101', '电网', 'SG_CON_PWRGRID_B')
+        assert {r['source_field'] for r in grid['relations']} == {'PARENT_ID'}
+
+
+def test_measurement_routes_match_object_directory():
+    from epri_national_dispatch_bus.measurements import METHOD_OBJECT_CODE, ROUTES
+    from epri_national_dispatch_bus.directory_projection import CORE_TABLES
+    assert METHOD_OBJECT_CODE['ConverterConMeasure'] == '0154'
+    assert METHOD_OBJECT_CODE['TransformerWindDevMeasure'] == '1312'
+    assert METHOD_OBJECT_CODE == {m: CORE_TABLES[t]['object_type'] for m, (_, t) in ROUTES.items()}
+
+
+def test_batch_discovery_projects_only_resolved_metrics():
+    facts = project_directory_facts('discover_national_bus', {}, {
+        'business_resolutions': [
+            {'object_table': 'SG_CON_PWRGRID_B', 'metric': {'MEAS_ID': '51032001', 'NAME_CHN': '发受电有功功率'}},
+            {'object_table': 'SG_CON_PWRGRID_B', 'metric_candidates': [{'MEAS_ID': 'other', 'NAME_CHN': '候选'}]},
+        ]})
+    assert [m['measurement_id'] for m in facts['metrics']] == ['51032001']

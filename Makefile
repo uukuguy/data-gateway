@@ -291,3 +291,8 @@ agent-series-eval:
 agent-dictionary-eval:
 	$(INSTANCE_PYTHON) -m scripts.benchmark_dictionary_agent --output "$(AGENT_RUN)/dictionary"
 	$(INSTANCE_PYTHON) -m scripts.agent_benchmark_report "$(AGENT_RUN)/dictionary" --output "$(AGENT_RUN)/dictionary-summary.json" --require-pass
+
+CAPSTONE_KERNEL_SRC ?= $(CAPSTONE_SRC)/../../capability-agent-kernel/src
+.PHONY: check-capstone-offline-atlas
+check-capstone-offline-atlas:
+	@PYTHONPATH="$(abspath $(CAPSTONE_SRC)):$(abspath $(CAPSTONE_KERNEL_SRC))" $(INSTANCE_PYTHON) -m scripts.check_capstone_offline_atlas

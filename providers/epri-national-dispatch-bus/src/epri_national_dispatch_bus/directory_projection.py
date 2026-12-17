@@ -379,8 +379,12 @@ def project_directory_facts(
     if operation == 'discover_national_bus':
         for tbl, meta in CORE_TABLES.items():
             _merge_type(types_by_code, _type_entry_from_meta({**meta, 'source_table': tbl}))
-        br = data.get('business_resolution')
-        if isinstance(br, dict):
+        resolutions = data.get('business_resolutions')
+        if not isinstance(resolutions, list):
+            resolutions = [data.get('business_resolution')]
+        for br in resolutions:
+            if not isinstance(br, dict):
+                continue
             tbl = _text(br.get('object_table'))
             meta = _resolve_table_meta(tbl, bus) if tbl else None
             if meta and isinstance(br.get('object'), dict):
@@ -488,9 +492,20 @@ def project_directory_facts(
                 meas_id = code_row.get('MEAS_ID') or row.get('MEAS_ID')
                 obj_id = code_row.get('OBJ_ID') or row.get('OBJ_ID')
                 name_chn = row.get('NAME_CHN')
-                tbl_eng = _text(row.get('TABLE_NAME_ENG'))
-                tbl_meta = _resolve_table_meta(tbl_eng, bus) if tbl_eng else None
-                type_label = (tbl_meta['label'] if tbl_meta else None) or _clean_table_label(row.get('TABLE_NAME_CHN'))
+                # A metric can be registered on a different table from its measurement object.
+                tbl_eng = _text(code_row.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG'))
+                otype = _scalar_id(obj_id)
+                core = CODE_TO_CORE.get(otype)
+                tbl_meta = _resolve_table_meta(core[0] if core else tbl_eng, bus)
+                type_label = None
+                if tbl_meta and otype:
+                    if tbl_meta['object_type'] == otype:
+                        type_label = tbl_meta['label']
+                        _merge_type(types_by_code, _type_entry_from_meta(tbl_meta))
+                    elif tbl_meta['object_type'] == tbl_meta['source_table']:
+                        type_label = _clean_table_label(row.get('TABLE_NAME_CHN')) or otype
+                        _merge_type(types_by_code, {'object_type': otype, 'label': type_label,
+                                                    'source_table': tbl_meta['source_table']})
                 add_metric(
                     meas_id,
                     obj_id,
@@ -500,15 +515,6 @@ def project_directory_facts(
                     description=row.get('DESCR'),
                     source_table=tbl_eng.upper() if tbl_eng else None,
                 )
-                if tbl_eng and tbl_eng.upper().endswith('_B') and _scalar_id(obj_id):
-                    entry = {
-                        'object_type': _scalar_id(obj_id),
-                        'label': type_label or _scalar_id(obj_id),
-                        'source_table': tbl_eng.upper(),
-                    }
-                    if tbl_eng.upper() in CORE_TABLES and CORE_TABLES[tbl_eng.upper()].get('relations'):
-                        entry['relations'] = [dict(r) for r in CORE_TABLES[tbl_eng.upper()]['relations']]
-                    _merge_type(types_by_code, entry)
 
     elif operation == 'query_national_model_records':
         page_index = args.get('page_index', 1)
