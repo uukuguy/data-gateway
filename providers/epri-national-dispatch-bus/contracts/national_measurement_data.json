@@ -29,7 +29,7 @@
         "business_step_2": "用search_national_directory(kind=metrics,table=对象基础表,query=业务指标名)查适用指标；多个同义/口径词优先用queries传1至8个关键词合并检索，减少多轮试词。query支持NAME_CHN或MEAS_ID，没匹配时有界列出同表指标再按DESCR解释，不跨对象类型套码；若返回table_object_conflict=true，勿盲试跨表RPC。",
         "business_step_3": "得到method、object_ids、metric_id后，调用discover_national_measurements，并附原start_time/end_time/sample_minutes与lookup_source=true，有界从总线实际记录发现候选数据源，不依赖先有成功缓存；同对象查多指标时优先传metric_ids或business_metrics（1至8项）单次批量查绑定与声明状态。candidate_bindings是记录键证据，verified_bindings是既有成功RPC证据，两者都不保证原窗覆盖。多个候选按next_actions调用sample_national_measurement_windows(data_source_ids=...)一次并列试查；字段/表/扫描未确认时报告具体缺项，不猜编码或换日期。",
         "business_step_4": "唯一且未截断的数据源候选可按next_actions调用prepare_national_measurement_query；短窗（不超过10个分片，例如48小时内1分钟采样）建议直接带wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首屏样本，超时自动转后台。默认不内嵌hourly_summary以控制上下文体积；对<=72小时、1..20000点且亚小时采样任务，需按北京时间分时对比且免翻页时可显式传include_hourly_summary=true。长窗未完成再用get_national_measurement_query(wait_seconds=15)查看进度、覆盖和计数。候选键的正式RPC仍须本次取数验收；参数/源错误/空结果分别报告。已有准确引用可复用，不强制重查目录。",
-        "business_step_5": "回答实际点数使用任务point_count，均值极值用完整任务aggregates，72小时内亚小时分时走势与对比可在prepare或get时显式传include_hourly_summary=true直接复用hourly_summary（无需重复翻页或导出）；展示前10点不等于只取或只统计10点。续读用next_cursor，不重新取源。",
+        "business_step_5": "回答实际点数使用任务point_count，均值极值用完整任务aggregates，72小时内亚小时分时走势与对比可在prepare或get时显式传include_hourly_summary=true直接复用hourly_summary（无需重复翻页或导出）；多序列按时间戳对齐求复合和(sum)/差(diff)/比值(ratio)极值及同期分量时，直接调用纯本地只读analyze_national_measurement_series在服务端完成，避免拉取全量原始点；展示前10点不等于只取或只统计10点。续读用next_cursor，不重新取源。",
         "catalog_acceleration": "目录与模型先用完整且在有效期的本地索引或原条件的正查询页缓存；未建/未完整/过期/零命中自动核对总线。源失败是未能确认，不得解释为没有记录。read_from、cache_checked_at、max_age_seconds说明读取路径和新鲜度；目录核对时间不等于量测时间，索引不是源业务授权或事务快照。",
         "query_budgets": "结构化查询准备结果包含execution_policy：目录默认10秒、普通模型明细30秒、历史明细和普通聚合60秒、历史大表聚合120秒；实例可在有界范围配置。计划同时限制累计源执行时间与源调用次数。recommended_execution=background时用advance_national_query(background=true)启动一次，然后get_national_query只查进度，read_national_result只读已存页。失败/进程中断结果未知须显式retry_failed，不自动重发；取消不保证远端SQL已终止。",
         "historical_rows": "历史量测宽表、气象和台风路径的ID通常只是对象/序列编码，不是唯一观测键。同ID多个时刻/指标/路径点必须保留，不能去重丢行。row_identity_unverified表示未核实唯一行键/跨页稳定性，不表示源不可用；本工具会按页位置保留全部返回行。宽表V列分钟槽位、有效值、单位及与正式量测接口的等价性未核实，不擅自折算或断言覆盖。",
@@ -1490,6 +1490,215 @@
           "companion_tools": [
             "discover_national_measurements",
             "prepare_national_measurement_query"
+          ]
+        }
+      }
+    },
+    {
+      "id": "analyze_national_measurement_series",
+      "name": "analyze_national_measurement_series",
+      "description": "纯本地只读多序列对齐派生计算，不触发任何总线请求。输入1–8个已完成量测任务的job_id与别名，按时间戳对齐计算复合和(sum)、差(diff)、线性加权(linear)、乘积(product)及比值(ratio，支持scale与min_denominator_abs)，直接返回对齐点数、均值、sum、全局及Top-N极值、精确峰值时刻与同期各输入分量值，可选北京时间分时汇总，避免把大批量原始曲线点拉回客户端计算。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "inputs": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Inputs",
+            "type": "array",
+            "description": "1 至 8 个输入序列绑定列表，每项为 {\"alias\": \"load\", \"job_id\": \"...\", \"object_id\": \"可选（多对象任务必填）\"}；alias 须以字母开头、由字母/数字/下划线组成。"
+          },
+          "expressions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Expressions",
+            "type": "array",
+            "description": "1 至 8 个派生统计表达式列表，每项含唯一 name 与 op（sum/diff/linear/product/ratio），支持直接按时间戳计算并集和及复合比值极值。"
+          },
+          "alignment": {
+            "default": "inner",
+            "enum": [
+              "inner",
+              "outer_zero_missing"
+            ],
+            "title": "Alignment",
+            "type": "string",
+            "description": "多序列时间戳对齐策略：inner（仅保留所有相关输入均有效采样的交集时刻，默认）或 outer_zero_missing（缺失按 0 参与计算，ratio 分母全缺或低于阈值仍跳过）。"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start Time",
+            "description": "用户原始包含的开始时刻，ISO8601带时区并对齐分钟，例如2026-06-15T00:00:00+08:00；不得换日期找数据。"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End Time",
+            "description": "用户原始不包含的结束时刻，ISO8601带时区并对齐分钟；查询区间[start,end)。包含8月15日全天应明确结束为8月16日零时。"
+          },
+          "include_hourly_summary": {
+            "default": false,
+            "title": "Include Hourly Summary",
+            "type": "boolean",
+            "description": "默认 false 以保持返回紧凑；设为 true 时，对 <= 72 小时、1..20000 点且亚小时采样的已完成任务附加北京时间按小时算术统计 hourly_summary（空桶省略）。"
+          },
+          "top_n_extremes": {
+            "default": 1,
+            "maximum": 10,
+            "minimum": 1,
+            "title": "Top N Extremes",
+            "type": "integer",
+            "description": "每个表达式额外返回的精确最大/最小极值点数量（1–10，默认 1 仅返回全局 min/max 及同期分量）。"
+          }
+        },
+        "required": [
+          "inputs",
+          "expressions"
+        ],
+        "title": "analyze_national_measurement_seriesArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:analyze_national_measurement_series"
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "纯本地只读多序列对齐派生计算，不触发任何总线请求。输入1–8个已完成量测任务的job_id与别名，按时间戳对齐计算复合和(sum)、差(diff)、线性加权(linear)、乘积(product)及比值(ratio，支持scale与min_denominator_abs)，直接返回对齐点数、均值、sum、全局及Top-N极值、精确峰值时刻与同期各输入分量值，可选北京时间分时汇总，避免把大批量原始曲线点拉回客户端计算。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "多序列对齐统计",
+            "复合比例极值",
+            "新能源渗透率峰值",
+            "analyze national series"
+          ],
+          "companion_tools": [
+            "prepare_national_measurement_query",
+            "get_national_measurement_query",
+            "read_national_measurements"
           ]
         }
       }

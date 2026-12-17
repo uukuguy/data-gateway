@@ -9,6 +9,10 @@ COMMON={
  'inline_limit': '随任务状态附带的首页行数或点数（短窗同步建议传 20）。0 仅返回状态。',
  'include_hourly_summary': '默认 false 以保持返回紧凑；设为 true 时，对 <= 72 小时、1..20000 点且亚小时采样的已完成任务附加北京时间按小时算术统计 hourly_summary（空桶省略）。',
  'points_limit': '单窗试查返回的内联样本点数上限（0–60，默认 0 省略明细点，仅返回 point_count/non_empty/aggregates 以减少上下文体积）。',
+ 'inputs': '1 至 8 个输入序列绑定列表，每项为 {"alias": "load", "job_id": "...", "object_id": "可选（多对象任务必填）"}；alias 须以字母开头、由字母/数字/下划线组成。',
+ 'expressions': '1 至 8 个派生统计表达式列表，每项含唯一 name 与 op（sum/diff/linear/product/ratio），支持直接按时间戳计算并集和及复合比值极值。',
+ 'alignment': '多序列时间戳对齐策略：inner（仅保留所有相关输入均有效采样的交集时刻，默认）或 outer_zero_missing（缺失按 0 参与计算，ratio 分母全缺或低于阈值仍跳过）。',
+ 'top_n_extremes': '每个表达式额外返回的精确最大/最小极值点数量（1–10，默认 1 仅返回全局 min/max 及同期分量）。',
  'omit_identical_codes': '省略与显示值完全相同的源编码。',
 
  "business_metric":"服务已发布的业务键或别名，例如 grid.load；显式 metric_id 优先。",

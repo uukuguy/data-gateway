@@ -240,6 +240,59 @@ class NationalMeasurements:
             return []
         return [dict(candidate) for candidate in self.metric_defaults.get((method,business_metric.strip().casefold()),[])]
 
+    def _same_table_alternatives(self, method, metric_id, limit=5):
+        if not callable(self.directory_catalog):
+            return []
+        expected_table = ROUTES[method][1]
+        try:
+            catalog = self.directory_catalog()
+            target_res = catalog.directory('metrics', query=metric_id, limit=5, allow_source=False)
+        except BridgeError:
+            return []
+        target_name = ''
+        target_mtype = ''
+        for idx, row in enumerate(target_res.get('rows', [])):
+            codes = (target_res.get('codes') or [])[idx] if idx < len(target_res.get('codes') or []) else {}
+            if str(codes.get('MEAS_ID') or row.get('MEAS_ID') or '') == metric_id:
+                target_name = str(row.get('NAME_CHN') or '')
+                target_mtype = str(codes.get('MEAS_TYPE') or row.get('MEAS_TYPE') or '')
+                break
+        if not target_name and not target_mtype:
+            return []
+        try:
+            pool_res = catalog.directory('metrics', table=expected_table, limit=200, allow_source=False)
+        except BridgeError:
+            return []
+        from .operations import OBJ_ID_EXPECTED_TABLE
+        bigrams = {target_name[i:i+2] for i in range(max(0, len(target_name) - 1))}
+        chars = set(target_name)
+        scored = []
+        seen = set()
+        for idx, row in enumerate(pool_res.get('rows', [])):
+            codes = (pool_res.get('codes') or [])[idx] if idx < len(pool_res.get('codes') or []) else {}
+            mid = str(codes.get('MEAS_ID') or row.get('MEAS_ID') or '')
+            tbl = str(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG') or '')
+            obj_id = str(codes.get('OBJ_ID') or row.get('OBJ_ID') or '')
+            if not mid or mid == metric_id or mid in seen or (tbl and tbl != expected_table):
+                continue
+            declared_expected = OBJ_ID_EXPECTED_TABLE.get(obj_id)
+            if declared_expected and declared_expected != expected_table:
+                continue
+            seen.add(mid)
+            name = str(row.get('NAME_CHN') or '')
+            mtype = str(codes.get('MEAS_TYPE') or row.get('MEAS_TYPE') or '')
+            type_match = 1 if (target_mtype and mtype == target_mtype) else 0
+            cand_bigrams = {name[i:i+2] for i in range(max(0, len(name) - 1))}
+            overlap = len(bigrams & cand_bigrams) * 3 + len(chars & set(name))
+            alt = {'MEAS_ID': mid, 'TABLE_NAME_ENG': expected_table}
+            if name:
+                alt['NAME_CHN'] = name
+            if mtype:
+                alt['MEAS_TYPE'] = mtype
+            scored.append((type_match, overlap, mid, alt))
+        scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
+        return [item[3] for item in scored[:limit]]
+
     def _build_metric_discovery(self,method,object_ids,metric_id,start_time,end_time,sample_minutes,lookup_source,source_candidates=None,source_error=None):
         from .bindings import observed_bindings,source_record_candidates
         entry=(observed_bindings(self,method,object_ids,metric_id,max_pages=16,max_evidence_per_source=3)
@@ -273,7 +326,12 @@ class NationalMeasurements:
         entry['gaps']=[] if reason is None else [{'reason':reason,'message':'未取得唯一完整的源内数据源绑定证据；保留原对象、指标、日期和采样，停止猜码，报告缺口或澄清候选。','scope':{'object_ids':object_ids,'metric_id':metric_id}}]
         entry['next_actions']=[]
         if entry.get('metric_declaration_status')=='not_declared_for_object_type':
-            entry['gaps'].insert(0,{'reason':'metric_not_declared_for_object_type','message':f"量测指标 {metric_id} 未在 {ROUTES[method][1]} 声明，直接调用 prepare_national_measurement_query 会被拒绝；请改选 {ROUTES[method][1]} 已声明的同类指标（通过 search_national_directory(kind='metrics', table='{ROUTES[method][1]}') 核对），不要改用未验收的历史宽表做结构化替代查询。",'scope':{'object_ids':object_ids,'metric_id':metric_id,'expected_object_table':ROUTES[method][1]}})
+            alternatives=self._same_table_alternatives(method,metric_id,limit=5)
+            scope={'object_ids':object_ids,'metric_id':metric_id,'expected_object_table':ROUTES[method][1]}
+            if alternatives:
+                entry['same_table_alternatives']=alternatives
+                scope['same_table_alternatives']=alternatives
+            entry['gaps'].insert(0,{'reason':'metric_not_declared_for_object_type','message':f"量测指标 {metric_id} 未在 {ROUTES[method][1]} 声明，直接调用 prepare_national_measurement_query 会被拒绝；请改选 {ROUTES[method][1]} 已声明的同类指标（通过 search_national_directory(kind='metrics', table='{ROUTES[method][1]}') 核对），不要改用未验收的历史宽表做结构化替代查询。",'scope':scope})
         elif entry['binding_status'] in {'unique_observed','unique_source_candidate'} and start_time is not None:
             binding=(entry['candidate_bindings'] if entry['binding_status']=='unique_source_candidate' else entry['verified_bindings'])[0]
             window=min(6*3600,(1000//len(object_ids))*sample_minutes*60)
@@ -757,6 +815,71 @@ class NationalMeasurements:
                       window_complete=lower<=start and end<=upper)
         result['sample_coverage_complete']=result['sample_coverage_complete'] and result['window_complete']
         return result
+
+    def analyze_series(self, inputs, expressions, alignment='inner', start_time=None, end_time=None, include_hourly_summary=False, top_n_extremes=1):
+        from .series_alignment import MAX_POINTS_PER_SERIES, analyze_aligned_series, validate_alignment_request
+        spec = validate_alignment_request(
+            inputs, expressions,
+            alignment=alignment, start_time=start_time, end_time=end_time,
+            include_hourly_summary=include_hourly_summary, top_n_extremes=top_n_extremes,
+        )
+        start_bound = aware(spec['start_utc']) if spec['start_utc'] is not None else None
+        end_bound = aware(spec['end_utc']) if spec['end_utc'] is not None else None
+        loaded = []
+        with self.engine._db() as db:
+            for item in spec['inputs']:
+                job_id = item['job_id']
+                plan, query = self._plan(job_id)
+                job_row = self.engine._job(db, job_id)
+                if job_row['state'] != 'succeeded':
+                    raise ValueError('Complete the source task before aggregation')
+                object_id = item['object_id']
+                if object_id is None:
+                    if len(query['object_ids']) != 1:
+                        raise ValueError('object_id is required for multi-object measurement jobs')
+                    object_id = query['object_ids'][0]
+                elif object_id not in query['object_ids']:
+                    raise ValueError('Object does not belong to source task')
+                series = json.dumps({
+                    'object_id': object_id,
+                    'metric_id': query['metric_id'],
+                    'data_source_id': query['data_source_id'],
+                }, sort_keys=True, separators=(',', ':'))
+                raw_rows = db.execute(
+                    'SELECT time,value,quality FROM points WHERE job=? AND series=? ORDER BY seq LIMIT 600000',
+                    (job_id, series),
+                ).fetchall()
+                filtered = []
+                for row in raw_rows:
+                    stamp = aware(row['time']).astimezone(timezone.utc)
+                    if start_bound is not None and stamp < start_bound:
+                        continue
+                    if end_bound is not None and stamp >= end_bound:
+                        continue
+                    filtered.append({'time': row['time'], 'value': row['value'], 'quality': row['quality']})
+                    if len(filtered) > MAX_POINTS_PER_SERIES:
+                        raise ValueError('Input series exceeds aligned analysis bound (100000 points); narrow start_time/end_time')
+                summary = self.engine.summary(job_id)
+                loaded.append({
+                    'alias': item['alias'],
+                    'job_id': job_id,
+                    'method': query['method'],
+                    'object_id': object_id,
+                    'metric_id': query['metric_id'],
+                    'data_source_id': query['data_source_id'],
+                    'sample_minutes': query['sample_minutes'],
+                    'data_coverage': summary.get('data_coverage'),
+                    'rows': filtered,
+                })
+        return analyze_aligned_series(
+            loaded,
+            spec['expressions'],
+            alignment=spec['alignment'],
+            start_utc=spec['start_utc'],
+            end_utc=spec['end_utc'],
+            include_hourly_summary=spec['include_hourly_summary'],
+            top_n_extremes=spec['top_n_extremes'],
+        )
 
     def cancel(self,job_id):
         self._plan(job_id);self.engine.cancel(job_id);return self.status(job_id)

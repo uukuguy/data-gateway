@@ -235,9 +235,30 @@ class NationalBus:
                     item['expected_object_table'] = expected_table
                     item['conflict_note'] = (
                         f"目录登记表({raw_table})与对象类型({raw_obj}→{expected_table})不一致；"
-                        f"直接用{expected_table}对应的量测方法准备会被声明校验拒绝，若需读取请核实历史宽表结构化查询或改选登记于{expected_table}的指标。"
+                        f"直接用{expected_table}对应的量测方法准备会被声明校验拒绝；"
+                        f"请改选登记于{expected_table}的已声明同类指标，不要改用未验收的历史宽表做结构化替代查询。"
                     )
+                    item['next_actions'] = []
                 enriched.append(item)
+            by_valid_table = {}
+            for item in enriched:
+                if not item.get('table_object_conflict'):
+                    tbl = str(item.get('TABLE_NAME_ENG') or '')
+                    if tbl:
+                        by_valid_table.setdefault(tbl, []).append(item)
+            for item in enriched:
+                if item.get('table_object_conflict'):
+                    expected_table = item['expected_object_table']
+                    target_mtype = str(item.get('MEAS_TYPE') or '')
+                    pool = by_valid_table.get(expected_table, [])
+                    same_type = [c for c in pool if target_mtype and str(c.get('MEAS_TYPE') or '') == target_mtype]
+                    other = [c for c in pool if c not in same_type]
+                    alts = []
+                    for c in (same_type + other)[:5]:
+                        alt = {k: c[k] for k in ('MEAS_ID', 'NAME_CHN', 'TABLE_NAME_ENG', 'MEAS_TYPE') if c.get(k) not in (None, '')}
+                        if alt.get('MEAS_ID'):
+                            alts.append(alt)
+                    item['same_table_alternatives'] = alts
             data['rows'] = enriched
         return data
 

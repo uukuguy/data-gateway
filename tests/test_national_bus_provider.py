@@ -158,6 +158,9 @@ class ProviderTests(unittest.TestCase):
         by_id={r['MEAS_ID']:r for r in res['rows']}
         self.assertTrue(by_id['51032001']['table_object_conflict'])
         self.assertEqual(by_id['51032001']['expected_object_table'],'SG_CON_PWRGRID_B')
+        self.assertNotIn('历史宽表结构化查询',by_id['51032001']['conflict_note'])
+        self.assertEqual(by_id['51032001']['next_actions'],[])
+        self.assertEqual([a['MEAS_ID'] for a in by_id['51032001']['same_table_alternatives']],['21032001'])
         self.assertNotIn('table_object_conflict',by_id['21032001'])
 
 class RegistrationTests(unittest.TestCase):
@@ -171,7 +174,7 @@ class RegistrationTests(unittest.TestCase):
             config.write_text(json.dumps({'toolset_sources':paths,'tool_connections':{'epri-national-dispatch-bus':{
               'url':'http://fixture','token_file':str(Path(tmp)/'token'),'state_path':str(Path(tmp)/'state'),'source_fingerprint':'fixture'}}}))
             runtime=ToolsetRuntime(InstanceContext.from_file(config))
-            self.assertEqual(len(runtime.published), 16)
+            self.assertEqual(len(runtime.published), 17)
             self.assertTrue({'lookup_national_dictionary', 'sample_national_measurement_windows'} <= runtime.published)
             async def run():
                 reply=await runtime.call('discover_national_bus',{})

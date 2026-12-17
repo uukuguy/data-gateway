@@ -236,7 +236,24 @@ class GuidanceTests(unittest.TestCase):
         self.assertEqual(r['gaps'][0]['reason'],'metric_not_declared_for_object_type')
         self.assertNotIn('prepare_national_query',r['gaps'][0]['message'])
         self.assertNotIn('suggested_history_table',r['gaps'][0]['scope'])
-        self.assertFalse(any(a['tool']=='prepare_national_measurement_query' for a in r['next_actions']))
+        self.assertEqual(r['next_actions'],[])
+        cat=bus.directory_catalog()
+        with cat.db() as db:
+            db.execute("INSERT OR REPLACE INTO targets(key,active,staging,page,expected,updated,state,requested,error,page_size) VALUES('dictionary:metrics','g1',NULL,1,2,?, 'completed', 2, NULL, 200)",(time.time(),))
+            db.execute("INSERT OR REPLACE INTO records(target,generation,identity,payload) VALUES('dictionary:metrics','g1','m5103',?)",(json.dumps({'object_id':'51032001','name':'含低压分布式口径发受电有功功率','table':'SG_SYS_MEAS_B','attributes':{'MEAS_ID':'51032001','TABLE_NAME_ENG':'SG_DEV_GENERATOR_B','OBJ_ID':'0101','NAME_CHN':'含低压分布式口径发受电有功功率','MEAS_TYPE':'2001'},'source_codes':{'MEAS_ID':'51032001','TABLE_NAME_ENG':'SG_DEV_GENERATOR_B','OBJ_ID':'0101','MEAS_TYPE':'2001'}}),))
+            db.execute("INSERT OR REPLACE INTO records(target,generation,identity,payload) VALUES('dictionary:metrics','g1','m2103',?)",(json.dumps({'object_id':'21032001','name':'全口径发受电力','table':'SG_SYS_MEAS_B','attributes':{'MEAS_ID':'21032001','TABLE_NAME_ENG':'SG_CON_PWRGRID_B','OBJ_ID':'0101','NAME_CHN':'全口径发受电力','MEAS_TYPE':'2001'},'source_codes':{'MEAS_ID':'21032001','TABLE_NAME_ENG':'SG_CON_PWRGRID_B','OBJ_ID':'0101','MEAS_TYPE':'2001'}}),))
+        bus_calls_before=0
+        def no_extra_dir_call(req,timeout):
+            nonlocal bus_calls_before
+            bus_calls_before+=1
+            return custom_call(req,timeout)
+        bus.call=no_extra_dir_call
+        r_with_alt=svc.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='51032001',
+            start_time='2026-06-15T00:00:00+08:00',end_time='2026-06-16T00:00:00+08:00',lookup_source=True)
+        self.assertEqual([a['MEAS_ID'] for a in r_with_alt['same_table_alternatives']],['21032001'])
+        self.assertEqual([a['MEAS_ID'] for a in r_with_alt['gaps'][0]['scope']['same_table_alternatives']],['21032001'])
+        self.assertEqual(bus_calls_before,1)
+        bus.call=custom_call
         svc._metric_def_cache[('PwrgridConMeasure','declared-metric')]=(time.monotonic(),{'reported_count':1,'next_page':None,'rows':[{'MEAS_ID':'declared-metric','NAME_CHN':'Fixture','DESCR':''}]})
         amb=svc.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='declared-metric',
             start_time='2026-06-15T00:00:00+08:00',end_time='2026-06-16T00:00:00+08:00',lookup_source=True)
@@ -446,6 +463,8 @@ class ClientContractTests(unittest.TestCase):
 
                 self.assertTrue(runtime.tools['prepare_national_measurement_query'].annotations.readOnlyHint)
                 self.assertTrue(runtime.tools['sample_national_measurement_windows'].annotations.readOnlyHint)
+                self.assertTrue(runtime.tools['analyze_national_measurement_series'].annotations.readOnlyHint)
+                self.assertTrue(runtime.tools['analyze_national_measurement_series'].annotations.idempotentHint)
 
                 sampled=(await runtime.call('sample_national_measurement_windows',{
                     'method':'PwrgridConMeasure','object_id':'0101340000','metric_id':'11032001',
@@ -508,6 +527,24 @@ class ClientContractTests(unittest.TestCase):
                 self.assertEqual(hours[0]['min'],'10')
                 self.assertEqual(hours[0]['max'],'69')
                 self.assertEqual(hours[0]['mean'],'39.5')
+
+                load_step=(await runtime.call('prepare_national_measurement_query',{
+                    'method':'PwrgridConMeasure','object_ids':['0101340000'],'metric_id':'11032001',
+                    'data_source_id':'src-a',
+                    'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T02:00:00+08:00',
+                    'wait_seconds':15,
+                })).structuredContent
+                aligned=(await runtime.call('analyze_national_measurement_series',{
+                    'inputs':[{'alias':'wind','job_id':one_step['data']['job_id']},{'alias':'load','job_id':load_step['data']['job_id']}],
+                    'expressions':[
+                        {'name':'total_mw','op':'sum','terms':['wind','load']},
+                        {'name':'ratio_pct','op':'ratio','numerator':'wind','denominator':'load','scale':100},
+                    ],
+                })).structuredContent
+                self.assertEqual(aligned['status'],'ok')
+                self.assertEqual(aligned['provenance']['source_requests'],0)
+                self.assertEqual(aligned['data']['results'][0]['aligned_valid_count'],120)
+                self.assertEqual(aligned['data']['results'][1]['max'],'100')
 
             asyncio.run(run())
         finally:fixture.doCleanups()

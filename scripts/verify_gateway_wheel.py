@@ -50,7 +50,7 @@ async def probe_monitor(root):
         previous_policy = management.active.read_bytes()
         instance_id = instance_identity()['instance_id']
         expected = set(management.runtime.published)
-        assert len(expected) == 14 and all(
+        assert len(expected) == 15 and all(
             management.runtime.tools[name].provider_metadata['provider_id'] == provider for name in expected)
         server = create_server(InstanceContext.from_file(config))
         assert {tool.name for tool in await server.list_tools()} == expected | set(PLATFORM_NAMES)

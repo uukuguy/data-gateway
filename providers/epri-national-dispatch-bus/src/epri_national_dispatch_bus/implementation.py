@@ -144,6 +144,18 @@ async def cancel_national_measurement_query(job_id: str) -> Result:
     """取消量测任务后续执行，保留已提交数据；不能据此宣称源端RPC已取消。"""
     raise RuntimeError('Unbound')
 
+async def analyze_national_measurement_series(
+    inputs: Annotated[list[dict[str, str]], Field(min_length=1, max_length=8)],
+    expressions: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=8)],
+    alignment: Literal['inner', 'outer_zero_missing'] = 'inner',
+    start_time: str | None = None,
+    end_time: str | None = None,
+    include_hourly_summary: bool = False,
+    top_n_extremes: Annotated[int, Field(ge=1, le=10)] = 1,
+) -> Result:
+    """纯本地只读多序列对齐派生计算，不触发任何总线请求。输入1–8个已完成量测任务的job_id与别名，按时间戳对齐计算复合和(sum)、差(diff)、线性加权(linear)、乘积(product)及比值(ratio，支持scale与min_denominator_abs)，直接返回对齐点数、均值、sum、全局及Top-N极值、精确峰值时刻与同期各输入分量值，可选北京时间分时汇总，避免把大批量原始曲线点拉回客户端计算。"""
+    raise RuntimeError('Unbound')
+
 async def prepare_national_export(source_job_id: str, source_kind: Literal['measurement','records','hourly_mean']='measurement', max_rows: Annotated[int,Field(ge=1,le=10000000)]=10000000, max_bytes: Annotated[int,Field(ge=1,le=268435456)]=268435456, ttl_seconds: Annotated[int,Field(ge=1,le=31536000)]=86400, run_sync: bool=False) -> Result:
     """将已完成国调任务准备为CSV分片导出。source_kind=measurement导出原始量测，records导出结构化查询原列及__source_codes源编码；hourly_mean对已保存的亚小时原始样本按对象/指标/来源及北京时间小时计算有效样本算术均值，附有效/未知/无效点数与完整性，空桶不补零；不猜单位/质量。只读已保存结果，不取源、不改采样或聚合口径。保留未知单位、质量与覆盖缺口；完成时附delivery-report.json报告与分片哈希，max_bytes包括报告。返回job_ref用于推进。"""
     raise RuntimeError('Unbound')
@@ -187,7 +199,7 @@ async def cancel_national_delivery(job_id: str) -> Result:
 GROUPS={'national_service_discovery':('目录与服务预检',['discover_national_bus','search_national_directory','lookup_national_dictionary']),
         'national_model_data':('模型数据获取',['query_national_model_records']),
         'national_structured_query':('结构化查询与任务',['prepare_national_query','advance_national_query','get_national_query','read_national_result','cancel_national_query'])}
-GROUPS['national_measurement_data']=('原始量测与跨年任务',['discover_national_measurements','sample_national_measurement_windows','prepare_national_measurement_query','fetch_national_measurements','get_national_measurement_query','read_national_measurements','cancel_national_measurement_query'])
+GROUPS['national_measurement_data']=('原始量测与跨年任务',['discover_national_measurements','sample_national_measurement_windows','prepare_national_measurement_query','fetch_national_measurements','get_national_measurement_query','read_national_measurements','cancel_national_measurement_query','analyze_national_measurement_series'])
 MUTATIONS={'fetch_national_measurements','cancel_national_measurement_query','prepare_national_query','advance_national_query','cancel_national_query'}
 GROUPS['national_file_delivery']=('任务文件交付',['prepare_national_export','advance_national_export','get_national_export','cancel_national_export','describe_national_artifact','read_national_artifact'])
 MUTATIONS.update({'prepare_national_export','advance_national_export','cancel_national_export'})
@@ -251,6 +263,8 @@ def load(gateway,contract):
                         artifact_arguments=dict(arguments)
                         identity=artifact_arguments.pop('artifact_id')
                         return getattr(exports.files,'describe' if operation=='describe_national_artifact' else 'read')(identity,**artifact_arguments)
+                    if operation=='analyze_national_measurement_series':
+                        return bus.measurements().analyze_series(**arguments)
                     measurement_mapping={'discover_national_measurements':'discover','sample_national_measurement_windows':'sample_windows','prepare_national_measurement_query':'prepare',
                         'fetch_national_measurements':'fetch','get_national_measurement_query':'status',
                         'read_national_measurements':'read','cancel_national_measurement_query':'cancel'}
@@ -311,9 +325,33 @@ def load(gateway,contract):
                             'Select 1–3 unique data sources',
                             'At most 6 source-window probes per call',
                             'points_limit must be an integer between 0 and 60',
+                            'Select 1–8 aligned input series',
+                            'Each input requires alias, job_id, and optional object_id',
+                            'Invalid series alias identifier',
+                            'Each input requires a valid job_id',
+                            'Input object_id must be a non-empty string when provided',
+                            'alignment must be inner or outer_zero_missing',
+                            'include_hourly_summary must be a boolean',
+                            'top_n_extremes must be an integer between 1 and 10',
+                            'start_time must be earlier than end_time',
+                            'Select 1–8 aligned expressions',
+                            'Each expression must be an object',
+                            'Each expression requires a non-empty name up to 64 chars',
+                            'Complete the source task before aggregation',
+                            'object_id is required for multi-object measurement jobs',
+                            'Object does not belong to source task',
+                            'Input series exceeds aligned analysis bound (100000 points); narrow start_time/end_time',
+                            'ratio.min_denominator_abs must be non-negative',
+                            'diff requires declared left and right aliases',
+                            'linear requires 1–8 {alias, weight} term objects',
                         }
                         detail = str(error)
-                        details['detail'] = (detail if detail in safe_validation_messages else message)[:240]
+                        if (detail in safe_validation_messages
+                                or detail.startswith(('Unknown expression alias:', 'Duplicate series alias:', 'Duplicate expression name:', 'Unsupported expression op:'))
+                                or detail.endswith(('must list 1–8 series terms', 'requires 1–8 declared alias terms', 'requires 2–8 declared alias terms', 'must be a finite number', 'must be an alias or {alias, weight}'))):
+                            details['detail'] = detail[:240]
+                        else:
+                            details['detail'] = message[:240]
                     elif isinstance(error, BridgeError):
                         details['phase'] = operation
                     return result('error',gaps=[gap(reason,message,source_code=getattr(error,'source_code',None),**details)],

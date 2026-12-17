@@ -124,7 +124,35 @@
 - 对于 1 天至 3 天（`<= 72h`）的亚小时曲线分时分析（如早晚高峰对比、午间光伏大发时段均值/峰值定位），在 `prepare_national_measurement_query` 或 `get_national_measurement_query` 中显式传 `"include_hourly_summary": true` 并直接消费返回的 `data.hourly_summary`（默认关闭以保持响应紧凑、避免推高 LLM 推理耗时），**不要再循环调用 `read_national_measurements` 拉取全部 1,440 点到模型上下文，也不要为此额外启动 `prepare_national_export(source_kind="hourly_mean")`**。
 - 仅当明确需要交付全量原始 CSV 文件或计算超过 72 小时的长窗小时均值时，再走 `prepare_national_export` 交付链路。
 
-### 6. 控制上下文注入体积并透传关联标识
+### 6. 冲突提示不盲试宽表，改用同表替代候选
+
+- 当 `search_national_directory(kind="metrics")` 返回 `table_object_conflict=true` 或 `discover_national_measurements` 返回 `metric_not_declared_for_object_type` 时：
+  - 两者均已彻底去除 `prepare_national_query` / 未验收历史宽表引导，并返回 `next_actions: []`；
+  - 若同批检索或本地指标目录索引已有同表合规候选，将直接附带 `same_table_alternatives`（例如 `51032001` 同表合规替代 `21032001`），无需再转去试探 `SG_CON_PWRGRID_H1_MEA_*`。
+
+### 7. 多序列按时间戳对齐的复合和/比值统计使用 `analyze_national_measurement_series`
+
+- 对“风光之和峰值/发生时刻”、“新能源渗透率 = (风 + 光) / 负荷 最大值”等不同步极值复合计算，不再通过 `read_national_measurements` 把全量原始点拉回模型或客户端沙箱逐点对齐；
+- 待各单指标 `prepare_national_measurement_query` 完成后，直接调用纯本地只读工具 `analyze_national_measurement_series`（`readOnlyHint=True`，`source_requests=0`）：
+  ```json
+  {
+    "inputs": [
+      {"alias": "load", "job_id": "<load_job_id>"},
+      {"alias": "wind", "job_id": "<wind_job_id>"},
+      {"alias": "pv", "job_id": "<pv_job_id>"}
+    ],
+    "expressions": [
+      {"name": "new_energy", "op": "sum", "terms": ["wind", "pv"]},
+      {"name": "penetration_pct", "op": "ratio", "numerator": ["wind", "pv"], "denominator": "load", "scale": 100}
+    ],
+    "alignment": "inner",
+    "top_n_extremes": 3,
+    "include_hourly_summary": true
+  }
+  ```
+- 网关直接返回精确 `Decimal` 计算的 `aligned_valid_count`、`mean`、`sum`、`min`/`max`、`min_time`/`max_time`、`min_components`/`max_components`、`top_max`/`top_min` 与可选北京时间 `hourly_summary`。
+
+### 8. 控制上下文注入体积并透传关联标识
 
 - **按需加载工具契约**：遵循 [Capstone渐进契约发现协议-v1](./Capstone渐进契约发现协议-v1.md)，避免每轮把全部工具大 Schema 与千点级原始数组塞入 LLM 上下文（既降 token，又缩短每轮首字延迟）。
 - **透传关联字段**：每次 MCP 调用透传 `task_id`、`run_id`、`client_call_id`（对应网关 `calls.jsonl` 诊断记录中的 `tool.execute` 与 `wait_seconds` / `inline_limit` / `background` / `read_from` 字段），便于联调时精确区分 **LLM 推理耗时** 与 **网关执行耗时**。
@@ -133,7 +161,7 @@
 
 ## 四、发布与联调验真口径
 
-1. **当前生效范围**：第一轮优化已在三区试用 `192.168.72.66:18007` 生效，可直接验证第 1、4、6 项调优（短窗一步直达 + 并行取数 + 禁止 0 秒空轮询）；第二轮批量契约（`business_goals`、`metric_ids`/`business_metrics`、`data_source_ids`、`hourly_summary`、`metric_defaults` v7）已在本仓库完成收口与离线回归验证，**需在下次打包部署至 `18007` 后在联调环境启用**。
+1. **当前生效范围**：三区试用 `192.168.72.66:18007` 最新 `r4` 已包含并发只读标识（`readOnlyHint=True`）、`sample_national_measurement_windows` 默认 `points_limit=0`、`include_hourly_summary` 按需开关、冲突提示去噪与 `same_table_alternatives`，以及纯本地只读多序列对齐工具 `analyze_national_measurement_series`。
 2. **上线后同题复跑核对项**（对比基线 `work_e86b1c8dca45f66291ab`）：
    - 总 LLM 轮次（目标由 `27` 轮降至 `<= 8` 轮）；
    - 端到端总墙钟耗时（含 LLM 侧与网关侧分段计时）；
