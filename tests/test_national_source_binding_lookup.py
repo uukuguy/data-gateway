@@ -81,3 +81,22 @@ class SourceBindingTests(unittest.TestCase):
    r2=observed_bindings(svc,'PwrgridConMeasure',['grid-fixture'],'m1')
   self.assertEqual(r2['binding_status'],'unique_observed')
   self.assertEqual(norm.call_count,0)
+
+ def test_observed_bindings_stops_early_when_max_evidence_per_source_reached(self):
+  from epri_national_dispatch_bus.bindings import observed_bindings
+  from epri_national_dispatch_bus.operations import NationalBus
+  def call(req,timeout):
+   if req['method']=='getDataListBySQL':
+    return {'success':True,'body':json.dumps({'code':'200','data':{'count':1,'values':[{'MEAS_ID':{'value':'m-cap'},'NAME_CHN':{'value':'Fixture Cap'},'DESCR':{'value':''}}]}})}
+   p=req['params'];rows=[{'time':p['startTime'],'value':1,'isNull':1,'collectTime':'2026-06-15 00:00:00'}]
+   return {'success':True,'body':{'code':200,'result':{json.dumps({'sgDevId':'grid-fixture'}):rows}}}
+  bus=NationalBus({'url':'http://fixture','state_path':self.tmp.name+'/cap-bus','source_fingerprint':'fixture'},call=call)
+  svc=bus.measurements()
+  job=svc.prepare('PwrgridConMeasure',['grid-fixture'],'m-cap','src-cap','2026-06-15T00:00:00+08:00','2026-06-16T00:00:00+08:00')['job_id']
+  svc.fetch(job)
+  capped=observed_bindings(svc,'PwrgridConMeasure',['grid-fixture'],'m-cap',max_pages=16,max_evidence_per_source=2)
+  self.assertEqual(capped['binding_status'],'unique_observed')
+  self.assertEqual(capped['evidence_pages_examined'],2)
+  self.assertEqual(len(capped['verified_bindings'][0]['evidence']),2)
+  full=observed_bindings(svc,'PwrgridConMeasure',['grid-fixture'],'m-cap')
+  self.assertEqual(full['evidence_pages_examined'],4)

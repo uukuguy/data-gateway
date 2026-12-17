@@ -31,8 +31,8 @@
 
 - **业务目标批量解析**：`discover_national_bus` 新增 `business_goals`（`1–6` 个同对象、同窗口指标），单次共享模型查表并合并生成 1 条 `discover_national_measurements(metric_ids=...)` 建议。
 - **量测绑定批量发现**：`discover_national_measurements` 新增 `metric_ids` / `business_metrics`（`1–8` 项），配合 `lookup_source=True` 使用单条 `MEAS_TYPE IN (...)` SQL 查首小时候选键，一次返回 `batch_results` 与 `batch_summary`。
-- **多候选源并列试查**：`sample_national_measurement_windows` 新增 `data_source_ids`（`1–3` 个候选源，总探查 `源数×窗口数 <= 6`），一次返回 `by_data_source`（含 `total_points` / `non_empty`）。
-- **72 小时内小时算术统计直出**：对 `succeeded`、`point_count` 在 `1..20000`、亚小时采样且跨度 `<= 72h` 的任务，`prepare_national_measurement_query` / `get_national_measurement_query` 自动返回北京时间 `hourly_summary`（`Decimal` 高精度均值/极值/完整度，空桶省略）。
+- **多候选源并列试查（默认裁剪明细）**：`sample_national_measurement_windows` 新增 `data_source_ids`（`1–3` 个候选源，总探查 `源数×窗口数 <= 6`），一次返回 `by_data_source`；默认 `points_limit=0` 仅返回 `non_empty`/`total_points`/`point_count`/`aggregates` 等摘要而省略 `points` 明细（需明细时显式传 `1–60`），同时与 `prepare_national_measurement_query` 一起标记为 `readOnlyHint=true` 以放行并发。
+- **72 小时内小时算术统计按需直出**：对 `succeeded`、`point_count` 在 `1..20000`、亚小时采样且跨度 `<= 72h` 的任务，在 `prepare_national_measurement_query` 或 `get_national_measurement_query` 显式传 `include_hourly_summary=true` 即可返回北京时间 `hourly_summary`（`Decimal` 高精度均值/极值/完整度，空桶省略）；默认 `false` 以控制上下文体积。
 - **口语别名扩展**：`metric_defaults` 示例升至 `v7`（补充 `风电`、`光伏`、`调度口径负荷`、`全口径负荷`、`全口径光伏` 等高频别名，免多轮猜词）。
 
 ---
@@ -41,7 +41,7 @@
 
 ### 1. 同轮并行派发独立取数与目录查询（消除串行轮次）
 
-- **建议**：当同一轮需要取多条曲线（例如同一电网的负荷、风电、光伏 3 条单日曲线，或同一指标多日独立任务）时，在单次模型响应中**并行输出多个 `tool_calls`**，不要逐条等前一个返回后再发下一个。
+- **建议**：当同一轮需要取多条曲线（例如同一电网的负荷、风电、光伏 3 条单日曲线，或同一指标多日独立任务）时，在单次模型响应中**并行输出多个 `tool_calls`**，不要逐条等前一个返回后再发下一个。网关已将 `prepare_national_measurement_query` 与 `sample_national_measurement_windows` 标记为 `readOnlyHint=true`，中继可直接放行并发。
 - **反模式**：第 1 轮 prepare 负荷 → 第 2 轮 fetch 负荷 → 第 3 轮 prepare 风电 → ……（3 条曲线拖出 10+ 轮）。
 - **预期效果**：3 条单日曲线的取数阶段由串行 13 轮（~25s）压至 **并行 1 轮（~4s）**。
 
@@ -116,12 +116,12 @@
     "inline_limit": 20
   }
   ```
-  - 当返回 `state == "succeeded"` 时，当次响应已含完整 `aggregates`（及 72h 内 `hourly_summary`）与首页样本，**不要再追加调用 `fetch_national_measurements`、`get_national_measurement_query` 或 `read_national_measurements`**。
+  - 当返回 `state == "succeeded"` 时，当次响应已含完整 `aggregates`（若需 72h 内分时均值可同传 `"include_hourly_summary": true`）与首页样本，**不要再追加调用 `fetch_national_measurements`、`get_national_measurement_query` 或 `read_national_measurements`**。
 - **长窗后台任务**：仅在 `state` 为 `queued`/`running` 时调用 `get_national_measurement_query(job_id=..., wait_seconds=15, inline_limit=20)`，禁止 `wait_seconds=0` 高频空轮询。
 
-### 5. `<= 72h` 分时趋势与对比直接消费 `hourly_summary`
+### 5. `<= 72h` 分时趋势与对比按需启用 `include_hourly_summary=true`
 
-- 对于 1 天至 3 天（`<= 72h`）的亚小时曲线分时分析（如早晚高峰对比、午间光伏大发时段均值/峰值定位），直接读取 `prepare_national_measurement_query` 或 `get_national_measurement_query` 返回的 `data.hourly_summary`，**不要再循环调用 `read_national_measurements` 拉取全部 1,440 点到模型上下文，也不要为此额外启动 `prepare_national_export(source_kind="hourly_mean")`**。
+- 对于 1 天至 3 天（`<= 72h`）的亚小时曲线分时分析（如早晚高峰对比、午间光伏大发时段均值/峰值定位），在 `prepare_national_measurement_query` 或 `get_national_measurement_query` 中显式传 `"include_hourly_summary": true` 并直接消费返回的 `data.hourly_summary`（默认关闭以保持响应紧凑、避免推高 LLM 推理耗时），**不要再循环调用 `read_national_measurements` 拉取全部 1,440 点到模型上下文，也不要为此额外启动 `prepare_national_export(source_kind="hourly_mean")`**。
 - 仅当明确需要交付全量原始 CSV 文件或计算超过 72 小时的长窗小时均值时，再走 `prepare_national_export` 交付链路。
 
 ### 6. 控制上下文注入体积并透传关联标识

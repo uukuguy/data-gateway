@@ -242,7 +242,8 @@ class NationalMeasurements:
 
     def _build_metric_discovery(self,method,object_ids,metric_id,start_time,end_time,sample_minutes,lookup_source,source_candidates=None,source_error=None):
         from .bindings import observed_bindings,source_record_candidates
-        entry=observed_bindings(self,method,object_ids,metric_id)
+        entry=(observed_bindings(self,method,object_ids,metric_id,max_pages=16,max_evidence_per_source=3)
+               if lookup_source else observed_bindings(self,method,object_ids,metric_id))
         if lookup_source:
             if start_time is None:raise ValueError('Source key lookup requires the original time window')
             if source_candidates is None and source_error is None:
@@ -272,9 +273,7 @@ class NationalMeasurements:
         entry['gaps']=[] if reason is None else [{'reason':reason,'message':'未取得唯一完整的源内数据源绑定证据；保留原对象、指标、日期和采样，停止猜码，报告缺口或澄清候选。','scope':{'object_ids':object_ids,'metric_id':metric_id}}]
         entry['next_actions']=[]
         if entry.get('metric_declaration_status')=='not_declared_for_object_type':
-            history_year=str(aware(start_time).astimezone(CHINA).year) if start_time is not None else '{year}'
-            history_table=ROUTES[method][1].removesuffix('_B')+'_H1_MEA_'+history_year
-            entry['gaps'].insert(0,{'reason':'metric_not_declared_for_object_type','message':f"量测指标 {metric_id} 未在 {ROUTES[method][1]} 声明，直接调用 prepare_national_measurement_query 会被拒绝；若目录将其登记于其他表但 {history_table} 存在记录，请改用 prepare_national_query 结构化查询，或改选 {ROUTES[method][1]} 已声明指标。",'scope':{'object_ids':object_ids,'metric_id':metric_id,'expected_object_table':ROUTES[method][1],'suggested_history_table':history_table}})
+            entry['gaps'].insert(0,{'reason':'metric_not_declared_for_object_type','message':f"量测指标 {metric_id} 未在 {ROUTES[method][1]} 声明，直接调用 prepare_national_measurement_query 会被拒绝；请改选 {ROUTES[method][1]} 已声明的同类指标（通过 search_national_directory(kind='metrics', table='{ROUTES[method][1]}') 核对），不要改用未验收的历史宽表做结构化替代查询。",'scope':{'object_ids':object_ids,'metric_id':metric_id,'expected_object_table':ROUTES[method][1]}})
         elif entry['binding_status'] in {'unique_observed','unique_source_candidate'} and start_time is not None:
             binding=(entry['candidate_bindings'] if entry['binding_status']=='unique_source_candidate' else entry['verified_bindings'])[0]
             window=min(6*3600,(1000//len(object_ids))*sample_minutes*60)
@@ -290,7 +289,7 @@ class NationalMeasurements:
                     'background_if_incomplete':True,
                     'inline_limit':20,
                 })
-                purpose='单步完成短窗准备、有界取数、完整任务统计（含hourly_summary）及首屏样本返回；超时自动转后台（来源为历史键候选时，正式RPC及该窗数值覆盖仍须本次取数验证）'
+                purpose='单步完成短窗准备、有界取数、完整任务统计及首屏样本返回；需按小时分时汇总可附带 include_hourly_summary=true；超时自动转后台（来源为历史键候选时，正式RPC及该窗数值覆盖仍须本次取数验证）'
             else:
                 prepare_args.update({
                     'wait_seconds':10,
@@ -328,6 +327,10 @@ class NationalMeasurements:
             'workflow':WORKFLOW,'object_models':OBJECT_MODELS,
             'data_source_rule':SELF_DESCRIPTION['runtime_rules']['identity'],'next_actions':[]}
         result['metric_defaults_version'] = self.metric_defaults_version
+        if isinstance(metric_id, str) and not metric_id.strip():
+            metric_id = None
+        if isinstance(business_metric, str) and not business_metric.strip():
+            business_metric = None
         if (metric_id is not None or business_metric is not None) and (metric_ids is not None or business_metrics is not None):
             raise ValueError('Choose single metric or batch metrics, not both')
         if metric_ids is not None and business_metrics is not None:
@@ -594,7 +597,7 @@ class NationalMeasurements:
         out = [{'series': series, 'hours': sorted(hours, key=lambda h: h['hour_start'])} for series, hours in sorted(by_series.items())]
         return out, 'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit_unknown'
 
-    def status(self,job_id):
+    def status(self,job_id,*,include_hourly_summary=False):
         plan,query=self._plan(job_id);r=self.engine.summary(job_id)
         r['task']=task_status(job_id,'measurement_query',r['state'],completed=r['completed_shards'],
                               total=r['total_shards'],unit='shards',recovery='explicit_retry' if r['state']=='failed' else None)
@@ -608,8 +611,8 @@ class NationalMeasurements:
         first=((int(start.timestamp())+step-1)//step)*step
         r['expected_point_count']=len(range(first,int(end.timestamp()),step))*len(query['object_ids'])
         r['execution_complete']=r['state']=='succeeded'
-        if (r['state']=='succeeded' and 0<r.get('point_count',0)<=20000 and 1<=query['sample_minutes']<60
-                and (end-start)<=timedelta(hours=72)):
+        if (include_hourly_summary and r['state']=='succeeded' and 0<r.get('point_count',0)<=20000
+                and 1<=query['sample_minutes']<60 and (end-start)<=timedelta(hours=72)):
             r['hourly_summary'],r['hourly_summary_scope']=self._hourly_summary(job_id,query['sample_minutes'])
         from .bus_observation import empty,present
         r['service_bus_calls']=self.call_history(job_id,r['source_calls']) if self.call_history else present(empty(),r['source_calls'],'job_business_fetch')
@@ -621,13 +624,13 @@ class NationalMeasurements:
             r['gaps']=[{'reason':'measurement_coverage_unverified','message':'已有记录不证明完整采样覆盖；只报告实际已取得范围。','scope':{'job_id':job_id}}]
         return r
 
-    def fetch(self,job_id,max_calls=10,retry_failed=False,background=False,*,slot_seconds=30):
+    def fetch(self,job_id,max_calls=10,retry_failed=False,background=False,*,slot_seconds=30,include_hourly_summary=False):
         plan,query=self._plan(job_id);positive(max_calls,'max_calls')
         if max_calls>50:raise ValueError('At most 50 calls per advance step')
         def advance(retry):
             return self.engine.advance(job_id,lambda shard,cursor,timeout:self._fetch_page(query,job_id,shard,timeout),
                 source_fingerprint=self.fingerprint,max_calls=max_calls,max_elapsed_seconds=slot_seconds,retry_failed=retry)
-        if not background:advance(retry_failed);return self.status(job_id)
+        if not background:advance(retry_failed);return self.status(job_id,include_hourly_summary=include_hourly_summary)
         with self.lock:
             if job_id in self.workers and self.workers[job_id].is_alive():return self.status(job_id)
             if sum(t.is_alive() for t in self.workers.values())>=2:raise ValueError('Two background jobs already active')
@@ -647,14 +650,25 @@ class NationalMeasurements:
             self.workers[job_id]=thread;thread.start()
         return self.status(job_id)
 
-    def _probe_source_windows(self, method, object_id, metric_id, ds, bounds, sample_minutes):
+    def _probe_source_windows(self, method, object_id, metric_id, ds, bounds, sample_minutes, *, points_limit=0):
         observations = []
         for window in bounds:
             try:
                 job = self.prepare(method, [object_id], metric_id, ds,
                     **window, sample_minutes=sample_minutes, max_source_calls=2)
                 fetched = self.fetch(job["job_id"], max_calls=2)
-                page = self.read(job["job_id"], limit=60)
+                if points_limit > 0:
+                    page = self.read(job["job_id"], limit=points_limit)
+                else:
+                    page = {
+                        'job_id': job["job_id"],
+                        'points': [],
+                        'points_omitted': True,
+                        'next_cursor': None,
+                        **{k: fetched[k] for k in ('task', 'unit', 'unit_basis', 'business_quality', 'time_axis',
+                            'temporal_semantics', 'data_status', 'data_coverage', 'expected_point_count',
+                            'point_count', 'execution_complete', 'gaps', 'service_bus_calls') if k in fetched},
+                    }
                 observations.append({**window, "result": page, "state": fetched["state"],
                                      "aggregates": fetched.get("aggregates", []),
                                      "aggregate_scope": fetched["aggregate_scope"]})
@@ -662,9 +676,11 @@ class NationalMeasurements:
                 observations.append({**window, "state": "failed", "reason": error.reason})
         return observations
 
-    def sample_windows(self, method, object_id, metric_id, data_source_id=None, windows=None, sample_minutes=1, data_source_ids=None):
+    def sample_windows(self, method, object_id, metric_id, data_source_id=None, windows=None, sample_minutes=1, data_source_ids=None, points_limit=0):
         if windows is None:
             raise ValueError("Windows are required")
+        if type(points_limit) is not int or not 0 <= points_limit <= 60:
+            raise ValueError("points_limit must be an integer between 0 and 60")
         if (data_source_id is None) == (data_source_ids is None):
             raise ValueError("Provide either data_source_id or data_source_ids")
         bounds = []
@@ -687,7 +703,7 @@ class NationalMeasurements:
             by_source = []
             any_incomplete = False
             for ds in data_source_ids:
-                observations = self._probe_source_windows(method, object_id, metric_id, ds, bounds, sample_minutes)
+                observations = self._probe_source_windows(method, object_id, metric_id, ds, bounds, sample_minutes, points_limit=points_limit)
                 total_points = sum(int(item.get("result", {}).get("point_count") or 0) for item in observations)
                 incomplete = any(item["state"] != "succeeded" for item in observations)
                 if incomplete:
@@ -705,7 +721,7 @@ class NationalMeasurements:
                 "scope": "explicit_windows_only",
                 "gaps": [{"reason": "sample_window_incomplete", "message": "部分候选数据源或短窗未完成"}] if any_incomplete else [],
             }
-        observations = self._probe_source_windows(method, object_id, metric_id, data_source_id, bounds, sample_minutes)
+        observations = self._probe_source_windows(method, object_id, metric_id, data_source_id, bounds, sample_minutes, points_limit=points_limit)
         return {"windows": observations, "scope": "explicit_windows_only",
                 "gaps": [{"reason": "sample_window_incomplete", "message": "部分短窗未完成"}]
                         if any(item["state"] != "succeeded" for item in observations) else []}

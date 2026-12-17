@@ -16,6 +16,7 @@ def _query_step(service, method, arguments, *, measurement=False):
     options = dict(arguments)
     wait = options.pop('wait_seconds', 0)
     inline = options.pop('inline_limit', 0)
+    include_hourly = bool(options.pop('include_hourly_summary', False)) if measurement else False
     if method in {'prepare', 'prepare_records'}:
         budget = options.pop('max_initial_calls' if measurement else 'sync_max_pages', 10 if measurement else 8)
         background = options.pop('background_if_incomplete', False)
@@ -23,20 +24,24 @@ def _query_step(service, method, arguments, *, measurement=False):
         if wait and data['state'] == 'queued':
             job = data['job_id']
             if measurement:
-                data = service.fetch(job, max_calls=budget, slot_seconds=wait)
+                data = service.fetch(job, max_calls=budget, slot_seconds=wait, include_hourly_summary=include_hourly)
             else:
                 data = service._advance_records(job, max_pages=budget, slot_seconds=wait)
             if background and data['state'] == 'paused' and not data.get('replan_required'):
                 data = (service.fetch if measurement else service.advance)(job, background=True)
     else:
-        data = getattr(service, method)(**options)
+        if measurement and method == 'status':
+            data = service.status(options['job_id'], include_hourly_summary=include_hourly)
+        else:
+            data = getattr(service, method)(**options)
         deadline = monotonic() + wait
         while method == 'status' and data.get('background_running') and data['state'] in {'queued', 'running'}:
             remaining = deadline - monotonic()
             if remaining <= 0:
                 break
             sleep(min(0.5, remaining))
-            data = service.status(options['job_id'])
+            data = (service.status(options['job_id'], include_hourly_summary=include_hourly)
+                    if measurement else service.status(options['job_id']))
     count = 'point_count' if measurement else 'stored_rows'
     if inline and data.get(count):
         page = service.read(data['job_id'], limit=inline)
@@ -102,7 +107,7 @@ async def discover_national_measurements(
     metric_ids: Annotated[list[str],Field(min_length=1,max_length=8,description='同对象批量核实数据源绑定的1–8个唯一MEAS_ID列表（与metric_id/business_metric/business_metrics互斥）')]|None=None,
     business_metrics: Annotated[list[str],Field(min_length=1,max_length=8,description='同对象批量解析默认编码并核实绑定的1–8个唯一业务键/别名列表（与metric_id/business_metric/metric_ids互斥）')]|None=None,
 ) -> Result:
-    """业务量测入口：无参查看名称定位步骤、对象表与方法；按method/object_ids/metric_id限定读取已成功RPC绑定；同对象查多指标时优先传metric_ids或business_metrics（1–8项）单次批量核实绑定与声明状态；lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。"""
+    """业务量测入口：无参查看名称定位步骤、对象表与方法；单指标用metric_id（或business_metric），同对象查多指标用metric_ids（或business_metrics，1–8项），单指标与批量参数互斥、切勿同传。lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。"""
     raise RuntimeError('Unbound')
 
 async def sample_national_measurement_windows(
@@ -113,21 +118,22 @@ async def sample_national_measurement_windows(
     data_source_id: str | None = None,
     data_source_ids: Annotated[list[str], Field(min_length=1, max_length=3)] | None = None,
     sample_minutes: Annotated[int, Field(ge=1, le=60)] = 1,
+    points_limit: Annotated[int, Field(ge=0, le=60)] = 0,
 ) -> Result:
-    """用已经确认的单对象量测绑定试查短窗，返回实际点、覆盖、空结果和各窗状态。单候选源传data_source_id，多候选源传data_source_ids（1–3源，总探查数data_source_ids×windows不超过6）一次并列试查并返回by_data_source。沿用原生取数预算和时间口径。"""
+    """用已经确认的单对象量测绑定试查短窗，返回实际点、覆盖、空结果和各窗状态。单候选源传data_source_id，多候选源传data_source_ids（1–3源，总探查数data_source_ids×windows不超过6）一次并列试查并返回by_data_source。默认points_limit=0仅返回point_count/non_empty/aggregates等摘要而省略points明细以控上下文体积，需样本明细时显式传1–60。沿用原生取数预算和时间口径。"""
     raise RuntimeError('Unbound')
 
 
-async def prepare_national_measurement_query(method: str, object_ids: Annotated[list[str],Field(min_length=1,max_length=10,description='由query_national_model_records的codes[].ID取得原编码，重名先按厂站消歧')], metric_id: Annotated[str,Field(description='按对象基础表检索国调metrics取得MEAS_ID，不跨类型套码')], data_source_id: Annotated[str,Field(description='由discover_national_measurements限定对象/指标返回的verified_bindings[].data_source_id取得；不是national-sg、provider_id或source_fingerprint')], start_time: Annotated[str,Field(description='用户原始开始时间，带时区且分钟对齐')], end_time: Annotated[str,Field(description='用户原始结束时间，不包含该时刻；不擅自改日期或缩短范围')], sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=10000, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, max_initial_calls: Annotated[int,Field(ge=1,le=20)]=10, background_if_incomplete: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
-    """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。短窗（不超过10个分片）可传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；对<=72小时、1..20000点且亚小时采样的已完成任务，状态结果自动附带北京时间按小时算术统计hourly_summary（空桶省略），可直接用于分时对比而无需额外翻页或导出。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。"""
+async def prepare_national_measurement_query(method: str, object_ids: Annotated[list[str],Field(min_length=1,max_length=10,description='由query_national_model_records的codes[].ID取得原编码，重名先按厂站消歧')], metric_id: Annotated[str,Field(description='按对象基础表检索国调metrics取得MEAS_ID，不跨类型套码')], data_source_id: Annotated[str,Field(description='由discover_national_measurements限定对象/指标返回的verified_bindings[].data_source_id取得；不是national-sg、provider_id或source_fingerprint')], start_time: Annotated[str,Field(description='用户原始开始时间，带时区且分钟对齐')], end_time: Annotated[str,Field(description='用户原始结束时间，不包含该时刻；不擅自改日期或缩短范围')], sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=10000, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, max_initial_calls: Annotated[int,Field(ge=1,le=20)]=10, background_if_incomplete: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0, include_hourly_summary: bool=False) -> Result:
+    """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。短窗（不超过10个分片）可传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；include_hourly_summary默认false以保持返回紧凑，需<=72小时、1..20000点且亚小时采样的北京时间分时均值/极值时显式传true。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。"""
     raise RuntimeError('Unbound')
 
 async def fetch_national_measurements(job_id: str, max_calls: Annotated[int,Field(ge=1,le=50)]=10, retry_failed: bool=False, background: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
     """取国调原始量测并持久保存。默认单步最多30秒；background=true由网关持续推进到完成/失败/取消/总预算耗尽，不要求模型逐片调用。失败必须显式retry_failed，重启后可按同job_id续跑。"""
     raise RuntimeError('Unbound')
 
-async def get_national_measurement_query(job_id: str, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
-    """查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。等待后台任务时可传wait_seconds=15与inline_limit避免0秒空轮询。对<=72小时、1..20000点且亚小时采样的已完成任务，状态结果自动附带北京时间按小时算术统计hourly_summary（空桶省略），可直接用于分时对比而无需额外翻页或导出。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。"""
+async def get_national_measurement_query(job_id: str, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, inline_limit: Annotated[int,Field(ge=0,le=500)]=0, include_hourly_summary: bool=False) -> Result:
+    """查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。等待后台任务时可传wait_seconds=15与inline_limit避免0秒空轮询。include_hourly_summary默认false以保持返回紧凑，需<=72小时、1..20000点且亚小时采样的北京时间分时均值/极值时显式传true。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。"""
     raise RuntimeError('Unbound')
 
 async def read_national_measurements(job_id: str, cursor: str|None=None, limit: Annotated[int,Field(ge=1,le=5000)]=100) -> Result:
@@ -182,7 +188,7 @@ GROUPS={'national_service_discovery':('目录与服务预检',['discover_nationa
         'national_model_data':('模型数据获取',['query_national_model_records']),
         'national_structured_query':('结构化查询与任务',['prepare_national_query','advance_national_query','get_national_query','read_national_result','cancel_national_query'])}
 GROUPS['national_measurement_data']=('原始量测与跨年任务',['discover_national_measurements','sample_national_measurement_windows','prepare_national_measurement_query','fetch_national_measurements','get_national_measurement_query','read_national_measurements','cancel_national_measurement_query'])
-MUTATIONS={'sample_national_measurement_windows','prepare_national_measurement_query','fetch_national_measurements','cancel_national_measurement_query','prepare_national_query','advance_national_query','cancel_national_query'}
+MUTATIONS={'fetch_national_measurements','cancel_national_measurement_query','prepare_national_query','advance_national_query','cancel_national_query'}
 GROUPS['national_file_delivery']=('任务文件交付',['prepare_national_export','advance_national_export','get_national_export','cancel_national_export','describe_national_artifact','read_national_artifact'])
 MUTATIONS.update({'prepare_national_export','advance_national_export','cancel_national_export'})
 GROUPS['national_delivery_runs']=('多任务交付编排',['prepare_national_delivery','advance_national_delivery','get_national_delivery','cancel_national_delivery'])
@@ -304,6 +310,7 @@ def load(gateway,contract):
                             'Provide either data_source_id or data_source_ids',
                             'Select 1–3 unique data sources',
                             'At most 6 source-window probes per call',
+                            'points_limit must be an integer between 0 and 60',
                         }
                         detail = str(error)
                         details['detail'] = (detail if detail in safe_validation_messages else message)[:240]

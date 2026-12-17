@@ -10,6 +10,7 @@ for path in root.glob('*.json'):
     for entry in doc['tools']:
         name=entry['name'];tool=implementation.make_tool(getattr(implementation,name),name)
         entry['description']=tool.description;entry['input_schema']=tool.parameters;entry['output_schema']=tool.output_schema
+        entry['annotations']=tool.annotations.model_dump(exclude_none=True)
         entry['contract']['usage']['purpose']=tool.description
     validate_contract(doc);path.write_text(json.dumps(doc,ensure_ascii=False,indent=2)+'\n')
 print('Validated national contracts and provider-owned descriptions.')

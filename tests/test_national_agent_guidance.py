@@ -234,6 +234,8 @@ class GuidanceTests(unittest.TestCase):
             start_time='2026-06-15T00:00:00+08:00',end_time='2026-06-16T00:00:00+08:00',lookup_source=True)
         self.assertEqual(r['metric_declaration_status'],'not_declared_for_object_type')
         self.assertEqual(r['gaps'][0]['reason'],'metric_not_declared_for_object_type')
+        self.assertNotIn('prepare_national_query',r['gaps'][0]['message'])
+        self.assertNotIn('suggested_history_table',r['gaps'][0]['scope'])
         self.assertFalse(any(a['tool']=='prepare_national_measurement_query' for a in r['next_actions']))
         svc._metric_def_cache[('PwrgridConMeasure','declared-metric')]=(time.monotonic(),{'reported_count':1,'next_page':None,'rows':[{'MEAS_ID':'declared-metric','NAME_CHN':'Fixture','DESCR':''}]})
         amb=svc.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='declared-metric',
@@ -442,6 +444,9 @@ class ClientContractTests(unittest.TestCase):
                 self.assertEqual(batch_bm['data']['batch_summary']['ready_for_prepare'],1)
                 self.assertEqual(batch_bm['data']['batch_summary']['unconfigured'],1)
 
+                self.assertTrue(runtime.tools['prepare_national_measurement_query'].annotations.readOnlyHint)
+                self.assertTrue(runtime.tools['sample_national_measurement_windows'].annotations.readOnlyHint)
+
                 sampled=(await runtime.call('sample_national_measurement_windows',{
                     'method':'PwrgridConMeasure','object_id':'0101340000','metric_id':'11032001',
                     'data_source_ids':['src-a','src-b'],
@@ -450,8 +455,18 @@ class ClientContractTests(unittest.TestCase):
                 by_ds={item['data_source_id']:item for item in sampled['data']['by_data_source']}
                 self.assertTrue(by_ds['src-a']['non_empty'])
                 self.assertEqual(by_ds['src-a']['total_points'],60)
+                self.assertEqual(by_ds['src-a']['windows'][0]['result']['points'],[])
+                self.assertTrue(by_ds['src-a']['windows'][0]['result']['points_omitted'])
+                self.assertTrue(by_ds['src-a']['aggregates'][0])
                 self.assertFalse(by_ds['src-b']['non_empty'])
                 self.assertEqual(by_ds['src-b']['total_points'],0)
+
+                sampled_with_pts=(await runtime.call('sample_national_measurement_windows',{
+                    'method':'PwrgridConMeasure','object_id':'0101340000','metric_id':'11032001',
+                    'data_source_id':'src-a','points_limit':3,
+                    'windows':[{'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T01:00:00+08:00'}],
+                })).structuredContent
+                self.assertEqual(len(sampled_with_pts['data']['windows'][0]['result']['points']),3)
 
                 bad_sample=(await runtime.call('sample_national_measurement_windows',{
                     'method':'PwrgridConMeasure','object_id':'0101340000','metric_id':'11032001',
@@ -461,11 +476,26 @@ class ClientContractTests(unittest.TestCase):
                 self.assertEqual(bad_sample['status'],'error')
                 self.assertEqual(bad_sample['gaps'][0]['scope']['detail'],'Provide either data_source_id or data_source_ids')
 
-                one_step=(await runtime.call('prepare_national_measurement_query',{
+                one_step_compact=(await runtime.call('prepare_national_measurement_query',{
                     'method':'PwrgridConMeasure','object_ids':['0101340000'],'metric_id':'16012001',
                     'data_source_id':'src-a',
                     'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T02:00:00+08:00',
                     'wait_seconds':15,'inline_limit':20,
+                })).structuredContent
+                self.assertEqual(one_step_compact['data']['state'],'succeeded')
+                self.assertNotIn('hourly_summary',one_step_compact['data'])
+
+                get_hourly=(await runtime.call('get_national_measurement_query',{
+                    'job_id':one_step_compact['data']['job_id'],'include_hourly_summary':True,
+                })).structuredContent
+                self.assertEqual(get_hourly['data']['hourly_summary_scope'],'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit_unknown')
+                self.assertEqual(len(get_hourly['data']['hourly_summary'][0]['hours']),2)
+
+                one_step=(await runtime.call('prepare_national_measurement_query',{
+                    'method':'PwrgridConMeasure','object_ids':['0101340000'],'metric_id':'16012001',
+                    'data_source_id':'src-a',
+                    'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T02:00:00+08:00',
+                    'wait_seconds':15,'inline_limit':20,'include_hourly_summary':True,
                 })).structuredContent
                 self.assertEqual(one_step['data']['state'],'succeeded')
                 self.assertEqual(one_step['data']['hourly_summary_scope'],'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit_unknown')

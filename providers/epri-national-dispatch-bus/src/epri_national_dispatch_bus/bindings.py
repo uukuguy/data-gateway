@@ -9,9 +9,10 @@ MAX_JOBS=200
 MAX_PAGES=400
 MAX_PAGE_BYTES=2_162_688
 
-def observed_bindings(service,method,object_ids,metric_id):
+def observed_bindings(service,method,object_ids,metric_id,*,max_pages=None,max_evidence_per_source=None):
     from .measurements import ROUTES,normalize_measurements
     if method not in ROUTES:raise ValueError('Unsupported raw measurement route')
+    if max_pages is None:max_pages=MAX_PAGES
     wanted=set(object_ids)
     matched_jobs=[]
     with service.engine._db() as db:
@@ -35,10 +36,13 @@ def observed_bindings(service,method,object_ids,metric_id):
                 bindings_by_shard[(row['job'],row['idx'])]=row
     scanned=0;found={};backfill=[]
     for job_id,plan,q in matched_jobs:
+        existing=found.get(q['data_source_id'])
+        if max_evidence_per_source is not None and existing is not None and wanted<=existing['objects'] and len(existing['evidence'])>=max_evidence_per_source:
+            continue
         folder=service.root/'source-pages'/job_id
         if not folder.is_dir():continue
         for committed in shards_by_job.get(job_id,()):
-            if scanned>=MAX_PAGES:complete=False;break
+            if scanned>=max_pages:complete=False;break
             scanned+=1
             index=committed['idx']
             # Legacy committed shards predate evidence digests and used idx.json.
@@ -70,7 +74,9 @@ def observed_bindings(service,method,object_ids,metric_id):
             entry['objects'].update(observed)
             entry['evidence'].append({'job_id':job_id,'shard_index':index,'start_time':shard.start,'end_time_exclusive':shard.end,
                 'sample_minutes':q['sample_minutes'],'observed_object_ids':sorted(observed),'sha256':digest})
-        if scanned>=MAX_PAGES:complete=False;break
+            if max_evidence_per_source is not None and wanted<=entry['objects'] and len(entry['evidence'])>=max_evidence_per_source:
+                break
+        if scanned>=max_pages:complete=False;break
     if backfill:
         with service.engine._db() as db:
             db.executemany('INSERT OR REPLACE INTO shard_bindings(job,idx,evidence_id,evidence_sha256,observed_objects) VALUES(?,?,?,?,?)',backfill)

@@ -28,8 +28,8 @@
         "business_step_1": "用户给出对象名称、指标和时间后，按下面模型映射调用query_national_model_records，filters为源字段等值条件，取codes[].ID原编码。不要把显示名称填进编码参数。重名须结合厂站消歧，不能选第一条。",
         "business_step_2": "用search_national_directory(kind=metrics,table=对象基础表,query=业务指标名)查适用指标；多个同义/口径词优先用queries传1至8个关键词合并检索，减少多轮试词。query支持NAME_CHN或MEAS_ID，没匹配时有界列出同表指标再按DESCR解释，不跨对象类型套码；若返回table_object_conflict=true，勿盲试跨表RPC。",
         "business_step_3": "得到method、object_ids、metric_id后，调用discover_national_measurements，并附原start_time/end_time/sample_minutes与lookup_source=true，有界从总线实际记录发现候选数据源，不依赖先有成功缓存；同对象查多指标时优先传metric_ids或business_metrics（1至8项）单次批量查绑定与声明状态。candidate_bindings是记录键证据，verified_bindings是既有成功RPC证据，两者都不保证原窗覆盖。多个候选按next_actions调用sample_national_measurement_windows(data_source_ids=...)一次并列试查；字段/表/扫描未确认时报告具体缺项，不猜编码或换日期。",
-        "business_step_4": "唯一且未截断的数据源候选可按next_actions调用prepare_national_measurement_query；短窗（不超过10个分片，例如48小时内1分钟采样）建议直接带wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首屏样本，超时自动转后台。对<=72小时、1..20000点且亚小时采样的已完成任务，状态结果自动附带北京时间按小时算术统计hourly_summary（空桶省略），分时走势/对比可直接复用。长窗未完成再用get_national_measurement_query(wait_seconds=15)查看进度、覆盖和计数。候选键的正式RPC仍须本次取数验收；参数/源错误/空结果分别报告。已有准确引用可复用，不强制重查目录。",
-        "business_step_5": "回答实际点数使用任务point_count，均值极值用完整任务aggregates，72小时内亚小时分时走势与对比可直接复用hourly_summary（无需重复翻页或导出）；展示前10点不等于只取或只统计10点。续读用next_cursor，不重新取源。",
+        "business_step_4": "唯一且未截断的数据源候选可按next_actions调用prepare_national_measurement_query；短窗（不超过10个分片，例如48小时内1分钟采样）建议直接带wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首屏样本，超时自动转后台。默认不内嵌hourly_summary以控制上下文体积；对<=72小时、1..20000点且亚小时采样任务，需按北京时间分时对比且免翻页时可显式传include_hourly_summary=true。长窗未完成再用get_national_measurement_query(wait_seconds=15)查看进度、覆盖和计数。候选键的正式RPC仍须本次取数验收；参数/源错误/空结果分别报告。已有准确引用可复用，不强制重查目录。",
+        "business_step_5": "回答实际点数使用任务point_count，均值极值用完整任务aggregates，72小时内亚小时分时走势与对比可在prepare或get时显式传include_hourly_summary=true直接复用hourly_summary（无需重复翻页或导出）；展示前10点不等于只取或只统计10点。续读用next_cursor，不重新取源。",
         "catalog_acceleration": "目录与模型先用完整且在有效期的本地索引或原条件的正查询页缓存；未建/未完整/过期/零命中自动核对总线。源失败是未能确认，不得解释为没有记录。read_from、cache_checked_at、max_age_seconds说明读取路径和新鲜度；目录核对时间不等于量测时间，索引不是源业务授权或事务快照。",
         "query_budgets": "结构化查询准备结果包含execution_policy：目录默认10秒、普通模型明细30秒、历史明细和普通聚合60秒、历史大表聚合120秒；实例可在有界范围配置。计划同时限制累计源执行时间与源调用次数。recommended_execution=background时用advance_national_query(background=true)启动一次，然后get_national_query只查进度，read_national_result只读已存页。失败/进程中断结果未知须显式retry_failed，不自动重发；取消不保证远端SQL已终止。",
         "historical_rows": "历史量测宽表、气象和台风路径的ID通常只是对象/序列编码，不是唯一观测键。同ID多个时刻/指标/路径点必须保留，不能去重丢行。row_identity_unverified表示未核实唯一行键/跨页稳定性，不表示源不可用；本工具会按页位置保留全部返回行。宽表V列分钟槽位、有效值、单位及与正式量测接口的等价性未核实，不擅自折算或断言覆盖。",
@@ -213,7 +213,7 @@
     {
       "id": "discover_national_measurements",
       "name": "discover_national_measurements",
-      "description": "业务量测入口：无参查看名称定位步骤、对象表与方法；按method/object_ids/metric_id限定读取已成功RPC绑定；同对象查多指标时优先传metric_ids或business_metrics（1–8项）单次批量核实绑定与声明状态；lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "description": "业务量测入口：无参查看名称定位步骤、对象表与方法；单指标用metric_id（或business_metric），同对象查多指标用metric_ids（或business_metrics，1–8项），单指标与批量参数互斥、切勿同传。lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -258,7 +258,7 @@
               }
             ],
             "default": null,
-            "description": "国调metrics目录中适用于当前对象表的MEAS_ID；不是MEAS_TYPE物理量分类，不跨对象类型套用同名指标。",
+            "description": "国调metrics目录中适用于当前对象表的单个MEAS_ID（与 metric_ids/business_metric/business_metrics 互斥，切勿同传）；不是MEAS_TYPE物理量分类，不跨对象类型套用同名指标。",
             "title": "Metric Id"
           },
           "start_time": {
@@ -331,7 +331,7 @@
             ],
             "default": null,
             "title": "Metric Ids",
-            "description": "同对象批量核实数据源绑定的 1 至 8 个唯一 MEAS_ID 列表（与 metric_id/business_metric/business_metrics 互斥），配合 lookup_source=true 单条 SQL 一次查首小时候选键。"
+            "description": "同对象批量核实数据源绑定的 1 至 8 个唯一 MEAS_ID 列表（与 metric_id/business_metric/business_metrics 严格互斥，切勿同传），配合 lookup_source=true 单条 SQL 一次查首小时候选键。"
           },
           "business_metrics": {
             "anyOf": [
@@ -459,7 +459,7 @@
       },
       "contract": {
         "usage": {
-          "purpose": "业务量测入口：无参查看名称定位步骤、对象表与方法；按method/object_ids/metric_id限定读取已成功RPC绑定；同对象查多指标时优先传metric_ids或business_metrics（1–8项）单次批量核实绑定与声明状态；lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "purpose": "业务量测入口：无参查看名称定位步骤、对象表与方法；单指标用metric_id（或business_metric），同对象查多指标用metric_ids（或business_metrics，1–8项），单指标与批量参数互斥、切勿同传。lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
         },
         "capability_summary": {
@@ -482,7 +482,7 @@
     {
       "id": "prepare_national_measurement_query",
       "name": "prepare_national_measurement_query",
-      "description": "准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。短窗（不超过10个分片）可传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；对<=72小时、1..20000点且亚小时采样的已完成任务，状态结果自动附带北京时间按小时算术统计hourly_summary（空桶省略），可直接用于分时对比而无需额外翻页或导出。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "description": "准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。短窗（不超过10个分片）可传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；include_hourly_summary默认false以保持返回紧凑，需<=72小时、1..20000点且亚小时采样的北京时间分时均值/极值时显式传true。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -502,7 +502,7 @@
             "type": "array"
           },
           "metric_id": {
-            "description": "国调metrics目录中适用于当前对象表的MEAS_ID；不是MEAS_TYPE物理量分类，不跨对象类型套用同名指标。",
+            "description": "国调metrics目录中适用于当前对象表的单个MEAS_ID（与 metric_ids/business_metric/business_metrics 互斥，切勿同传）；不是MEAS_TYPE物理量分类，不跨对象类型套用同名指标。",
             "title": "Metric Id",
             "type": "string"
           },
@@ -566,6 +566,12 @@
             "title": "Inline Limit",
             "type": "integer",
             "description": "随任务状态附带的首页行数或点数（短窗同步建议传 20）。0 仅返回状态。"
+          },
+          "include_hourly_summary": {
+            "default": false,
+            "title": "Include Hourly Summary",
+            "type": "boolean",
+            "description": "默认 false 以保持返回紧凑；设为 true 时，对 <= 72 小时、1..20000 点且亚小时采样的已完成任务附加北京时间按小时算术统计 hourly_summary（空桶省略）。"
           }
         },
         "required": [
@@ -667,9 +673,9 @@
         "type": "object"
       },
       "annotations": {
-        "readOnlyHint": false,
+        "readOnlyHint": true,
         "destructiveHint": false,
-        "idempotentHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       },
       "environment_required": false,
@@ -682,7 +688,7 @@
       },
       "contract": {
         "usage": {
-          "purpose": "准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。短窗（不超过10个分片）可传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；对<=72小时、1..20000点且亚小时采样的已完成任务，状态结果自动附带北京时间按小时算术统计hourly_summary（空桶省略），可直接用于分时对比而无需额外翻页或导出。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "purpose": "准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。短窗（不超过10个分片）可传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；include_hourly_summary默认false以保持返回紧凑，需<=72小时、1..20000点且亚小时采样的北京时间分时均值/极值时显式传true。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
         },
         "capability_summary": {
@@ -857,7 +863,7 @@
     {
       "id": "get_national_measurement_query",
       "name": "get_national_measurement_query",
-      "description": "查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。等待后台任务时可传wait_seconds=15与inline_limit避免0秒空轮询。对<=72小时、1..20000点且亚小时采样的已完成任务，状态结果自动附带北京时间按小时算术统计hourly_summary（空桶省略），可直接用于分时对比而无需额外翻页或导出。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "description": "查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。等待后台任务时可传wait_seconds=15与inline_limit避免0秒空轮询。include_hourly_summary默认false以保持返回紧凑，需<=72小时、1..20000点且亚小时采样的北京时间分时均值/极值时显式传true。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -881,6 +887,12 @@
             "title": "Inline Limit",
             "type": "integer",
             "description": "随任务状态附带的首页行数或点数（短窗同步建议传 20）。0 仅返回状态。"
+          },
+          "include_hourly_summary": {
+            "default": false,
+            "title": "Include Hourly Summary",
+            "type": "boolean",
+            "description": "默认 false 以保持返回紧凑；设为 true 时，对 <= 72 小时、1..20000 点且亚小时采样的已完成任务附加北京时间按小时算术统计 hourly_summary（空桶省略）。"
           }
         },
         "required": [
@@ -992,7 +1004,7 @@
       },
       "contract": {
         "usage": {
-          "purpose": "查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。等待后台任务时可传wait_seconds=15与inline_limit避免0秒空轮询。对<=72小时、1..20000点且亚小时采样的已完成任务，状态结果自动附带北京时间按小时算术统计hourly_summary（空桶省略），可直接用于分时对比而无需额外翻页或导出。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "purpose": "查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。等待后台任务时可传wait_seconds=15与inline_limit避免0秒空轮询。include_hourly_summary默认false以保持返回紧凑，需<=72小时、1..20000点且亚小时采样的北京时间分时均值/极值时显式传true。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
         }
       }
@@ -1275,7 +1287,7 @@
     {
       "id": "sample_national_measurement_windows",
       "name": "sample_national_measurement_windows",
-      "description": "用已经确认的单对象量测绑定试查短窗，返回实际点、覆盖、空结果和各窗状态。单候选源传data_source_id，多候选源传data_source_ids（1–3源，总探查数data_source_ids×windows不超过6）一次并列试查并返回by_data_source。沿用原生取数预算和时间口径。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "description": "用已经确认的单对象量测绑定试查短窗，返回实际点、覆盖、空结果和各窗状态。单候选源传data_source_id，多候选源传data_source_ids（1–3源，总探查数data_source_ids×windows不超过6）一次并列试查并返回by_data_source。默认points_limit=0仅返回point_count/non_empty/aggregates等摘要而省略points明细以控上下文体积，需样本明细时显式传1–60。沿用原生取数预算和时间口径。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -1292,7 +1304,7 @@
           "metric_id": {
             "title": "Metric Id",
             "type": "string",
-            "description": "国调metrics目录中适用于当前对象表的MEAS_ID；不是MEAS_TYPE物理量分类，不跨对象类型套用同名指标。"
+            "description": "国调metrics目录中适用于当前对象表的单个MEAS_ID（与 metric_ids/business_metric/business_metrics 互斥，切勿同传）；不是MEAS_TYPE物理量分类，不跨对象类型套用同名指标。"
           },
           "windows": {
             "items": {
@@ -1345,6 +1357,14 @@
             "title": "Sample Minutes",
             "type": "integer",
             "description": "原始量测采样分钟数，默认1，允许1/2/3/4/5/6/10/12/15/20/30/60（整除60）；保持用户条件，不因空结果改采样。60表示原始点采样，不计算小时均值；均值须另有聚合与完整性证据。"
+          },
+          "points_limit": {
+            "default": 0,
+            "maximum": 60,
+            "minimum": 0,
+            "title": "Points Limit",
+            "type": "integer",
+            "description": "单窗试查返回的内联样本点数上限（0–60，默认 0 省略明细点，仅返回 point_count/non_empty/aggregates 以减少上下文体积）。"
           }
         },
         "required": [
@@ -1444,9 +1464,9 @@
         "type": "object"
       },
       "annotations": {
-        "readOnlyHint": false,
+        "readOnlyHint": true,
         "destructiveHint": false,
-        "idempotentHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       },
       "environment_required": false,
@@ -1459,7 +1479,7 @@
       },
       "contract": {
         "usage": {
-          "purpose": "用已经确认的单对象量测绑定试查短窗，返回实际点、覆盖、空结果和各窗状态。单候选源传data_source_id，多候选源传data_source_ids（1–3源，总探查数data_source_ids×windows不超过6）一次并列试查并返回by_data_source。沿用原生取数预算和时间口径。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。"
+          "purpose": "用已经确认的单对象量测绑定试查短窗，返回实际点、覆盖、空结果和各窗状态。单候选源传data_source_id，多候选源传data_source_ids（1–3源，总探查数data_source_ids×windows不超过6）一次并列试查并返回by_data_source。默认points_limit=0仅返回point_count/non_empty/aggregates等摘要而省略points明细以控上下文体积，需样本明细时显式传1–60。沿用原生取数预算和时间口径。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。"
         },
         "capability_summary": {
           "search_aliases": [
