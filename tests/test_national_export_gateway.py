@@ -151,7 +151,12 @@ class ExportGatewayTests(unittest.TestCase):
                         save = checked['next_action']
                         view = await call(save['tool'], save['arguments'])
                         replay = await call(view['next_action']['tool'], view['next_action']['arguments'])
-                        self.assertEqual(replay['next_action']['arguments'], args)
+                        self.assertEqual(replay['next_action']['arguments'], {
+                            k: args[k] for k in ('method', 'object_ids', 'metric_id', 'data_source_id', 'start_time', 'end_time', 'sample_minutes')
+                        })
+                        self.assertEqual(args['wait_seconds'], 15)
+                        self.assertEqual(args['inline_limit'], 20)
+                        self.assertTrue(args['background_if_incomplete'])
                         prepared = await call(replay['next_action']['tool'], replay['next_action']['arguments'])
                         fetched = await call('fetch_national_measurements', {'job_id': prepared['job_id']})
                         self.assertEqual(fetched['state'], 'succeeded')

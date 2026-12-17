@@ -1677,3 +1677,9 @@ TDD新测试证明无名单和旧名单之外表均可准备，122 provider、14
 - 14:00 完成 P10.3 内网 66 现场 SDK 签名核查、Fastjson 非严格对象键与 getErr_info(4004) 适配及原生直调 vs Java/Python 访问服务三方对拍，13 项 P10 测试与 272 项既有回归通过 [a4eb69d]。
 - 14:25 登记 AKG P10 工程链路联合复验通过（MCP 自动委托、去原 JAR 独立执行与 66 留存回放一致），并在 66 同级补充归档新版 manifest.json，保留原始取证目录未动。
 - 14:55 全量回归验证（test-fast/test-bus-access/test-wheel/offline-check）通过，本机联调更新至 20261215-p10-bus-access（91 工具）、三区试用 18007/18793 更新至 1.1.0-20261215-sanqu-trial（39 工具），并完成 /monitor 与 debug-source 核对。
+
+## 2026-12-17
+
+- 14:35 排查三区试用 18007 会话 work_e86b1c8dca45f66291ab（76.18s / 27 轮 / 32 MCP / 44 总线）：定位短窗未走单步快路径、_reserve_evidence 与 observed_bindings 全量扫盘重解析、51032001 表归属冲突延后报错及 directory-catalog 未启用等 6 项瓶颈。
+- 14:58 完成全部 6 项优化及契约同步（evidence_dir_stats/shard_bindings 持久化、分片批量聚合、DirectoryCatalog 与表元数据 TTL 缓存、OBJ_ID 冲突前置拦截、多源消歧引导、短窗一步快路径、metric_defaults v6 纳入 51112001、tool.execute 执行模式日志）；全量回归通过（包测试 137/11/47/95、核心 664 passed、test-bus-access 13 passed、test-wheel 3 份通过、offline-check 224 OK）。
+- 15:10 更新部署三区试用 18007/18793 至 1.1.0-20261217-sanqu-trial（39 工具，启用 directory-catalog 五目标全量同步 fresh）与本机联调 18001/18787 至 20261217-national-chain-opt（91 工具，18021/18023 在线）；18007 实测批查目录 112ms/0 源调用、51032001 冲突前置拦截、1 日 1440 点一步直达 1.42s（分片本地间隔降至 128–148ms）。

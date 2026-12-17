@@ -143,6 +143,23 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(result['state'],'succeeded')
         self.assertEqual(len(self.bus.read(job)['rows']),2)
 
+    def test_search_directory_metrics_flags_table_object_conflict(self):
+        original=self.bus.call
+        def call(req,timeout):
+            if req['method']=='getDataListBySQL' and 'SG_SYS_MEAS_B' in req['params'].get('sql',''):
+                rows=[
+                    {'MEAS_ID':{'value':'51032001'},'TABLE_NAME_ENG':{'value':'SG_DEV_GENERATOR_B'},'OBJ_ID':{'value':'0101'},'GEN_TYPE':{'value':'0'},'OWNER':{'value':'0'},'NAME_CHN':{'value':'含低压分布式口径发受电有功功率'},'DESCR':{'value':''},'MEAS_TYPE':{'value':'2001'}},
+                    {'MEAS_ID':{'value':'21032001'},'TABLE_NAME_ENG':{'value':'SG_CON_PWRGRID_B'},'OBJ_ID':{'value':'0101'},'GEN_TYPE':{'value':'0'},'OWNER':{'value':'0'},'NAME_CHN':{'value':'全口径发受电力'},'DESCR':{'value':''},'MEAS_TYPE':{'value':'2001'}},
+                ]
+                return {'success':True,'body':json.dumps({'code':'200','data':{'count':2,'values':rows}})}
+            return original(req,timeout)
+        self.bus.call=call
+        res=self.bus.search_directory('metrics',query='发受')
+        by_id={r['MEAS_ID']:r for r in res['rows']}
+        self.assertTrue(by_id['51032001']['table_object_conflict'])
+        self.assertEqual(by_id['51032001']['expected_object_table'],'SG_CON_PWRGRID_B')
+        self.assertNotIn('table_object_conflict',by_id['21032001'])
+
 class RegistrationTests(unittest.TestCase):
     def test_native_toolsets_register_and_execute_through_gateway(self):
         from data_gateway.instance_context import InstanceContext

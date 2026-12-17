@@ -20,7 +20,12 @@ def actions(operation,arguments,data,available_tools=None):
         operation = ('advance_national_query' if operation == 'prepare_national_query'
                      else 'fetch_national_measurements')
     inline = arguments.get('inline_limit', 0)
-    if job and operation=='prepare_national_measurement_query':add('fetch_national_measurements',{'job_id':job,'background':True},'执行原时间范围，不改日期或采样')
+    if job and operation=='prepare_national_measurement_query':
+        shards=data.get('source_shards',0)
+        if isinstance(shards,int) and 0<shards<=10:
+            add('fetch_national_measurements',{'job_id':job,'max_calls':shards,'inline_limit':20},'同步取完短窗分片并内联首页样本')
+        else:
+            add('fetch_national_measurements',{'job_id':job,'background':True},'执行原时间范围，不改日期或采样')
     if job and operation=='prepare_national_query':add('advance_national_query',{'job_id':job,**({'background':True} if data.get('plan',{}).get('execution_policy',{}).get('recommended_execution')=='background' else {})},'按计划预算推进，长聚合使用后台任务')
     if job and operation in ('advance_national_query','get_national_query'):
         if data.get('background_running'):add('get_national_query',{'job_id':job,**({'wait_seconds':20,'inline_limit':inline} if inline else {})},'只查后台进度，不重复启动或取源')
@@ -34,7 +39,7 @@ def actions(operation,arguments,data,available_tools=None):
         elif data.get('stored_rows',0)>0:
             add('read_national_result',{'job_id':job,'limit':20},'读取已保存结果；未完成不作为总体')
     if job and operation in ('fetch_national_measurements','get_national_measurement_query'):
-        if data.get('background_running') or data['state']=='running':add('get_national_measurement_query',{'job_id':job,**({'wait_seconds':20,'inline_limit':inline} if inline else {})},'查看当前任务，后台执行时不重复启动')
+        if data.get('background_running') or data['state']=='running':add('get_national_measurement_query',{'job_id':job,'wait_seconds':15,'inline_limit':inline or 20},'查看当前任务，后台执行时不重复启动')
         elif data['state'] in ('queued','paused'):add('fetch_national_measurements',{'job_id':job,'background':True},'继续原任务和预算，不改时间范围或采样')
         if 'points' in data:
             if data.get('next_cursor'):

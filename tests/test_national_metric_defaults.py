@@ -36,8 +36,8 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     root = Path(__file__).resolve().parents[1]
     example = json.loads((root / "config/providers/epri-national-dispatch-bus.example.json").read_text())
     defaults = example["tool_connections"]["epri-national-dispatch-bus"]["metric_defaults"]
-    assert defaults["version"] == "national-metric-defaults-example-v5"
-    assert len(defaults["entries"]) >= 30
+    assert defaults["version"] == "national-metric-defaults-example-v6"
+    assert len(defaults["entries"]) >= 34
 
     calls = []
 
@@ -76,7 +76,7 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     )
     assert r_default["state"] == "ready_for_binding_lookup"
     assert r_default["metric_read_from"] == "metric_defaults"
-    assert r_default["metric_defaults_version"] == "national-metric-defaults-example-v5"
+    assert r_default["metric_defaults_version"] == "national-metric-defaults-example-v6"
     assert r_default["metric"]["MEAS_ID"] == "11032001"
     assert {c["metric_id"] for c in r_default["metric_default_candidates"]} == {"11032001", "21032001"}
     assert r_default["next_actions"][0]["tool"] == "discover_national_measurements"
@@ -104,3 +104,4 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     )
     assert [c["metric_id"] for c in r_pump["metric_default_candidates"]] == ["42192001", "30022001"]
     assert bus.measurements().resolve_default_metric("HvdcsysConMeasure", "直流输送能力")[0]["metric_id"] == "00002005"
+    assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "含低压分布式口径光伏有功功率")[0]["metric_id"] == "51112001"

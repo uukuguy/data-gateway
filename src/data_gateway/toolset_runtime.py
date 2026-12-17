@@ -193,9 +193,19 @@ async def invoke(handler, arguments):
     return response
 
 
-def record_business_status(observation, response):
+def record_business_status(observation, response, arguments=None):
     """Copy the returned packet status onto the open tool.execute span."""
     from .diagnostics import business_error_code, identifier
+    if isinstance(arguments, dict):
+        wait_seconds = arguments.get('wait_seconds')
+        if type(wait_seconds) is int and wait_seconds > 0:
+            observation['wait_seconds'] = wait_seconds
+        background = arguments.get('background')
+        if type(background) is bool:
+            observation['background'] = background
+        inline_limit = arguments.get('inline_limit')
+        if type(inline_limit) is int and inline_limit > 0:
+            observation['inline_limit'] = inline_limit
     value = response_value(response)
     if not isinstance(value, dict):
         return
@@ -208,6 +218,9 @@ def record_business_status(observation, response):
             observation['job_id'] = job_id
         if type(data.get('cache_hit')) is bool:
             observation['cache_hit'] = data['cache_hit']
+        read_from = data.get('read_from')
+        if read_from in {'local_index', 'query_cache', 'source', 'declared_bindings', 'metric_defaults'}:
+            observation['read_from'] = read_from
     code = business_error_code(value)
     if code:
         observation['error_code'] = code
@@ -611,7 +624,7 @@ class ToolsetRuntime:
                     if provider_id:
                         observation["provider_id"] = provider_id
                     response = await invoke(tool.handler, arguments)
-                    record_business_status(observation, response)
+                    record_business_status(observation, response, arguments)
             value = response_value(response)
             output_validator = tool.output_validator()
             if output_validator is not None and not (isinstance(response, CallToolResult) and response.isError):

@@ -89,7 +89,8 @@ async def prepare_national_view(
         for target in (packet.get("provenance", {}).get("next_actions") or data.get("next_actions", [])):
             if target.get("tool") != "prepare_national_measurement_query":
                 continue
-            arguments = {key: value for key, value in target["arguments"].items() if key not in window}
+            arguments = {key: value for key, value in target["arguments"].items()
+                         if key in {"method", "object_ids", "metric_id", "data_source_id", "sample_minutes", "max_source_calls"}}
             choices.append({"tool": "validate_slice_view", "arguments": {
                 "tool": target["tool"], "arguments": arguments, **window, "name": query,
             }})

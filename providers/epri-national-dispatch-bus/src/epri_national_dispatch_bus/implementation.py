@@ -55,7 +55,7 @@ async def discover_national_bus(business_goal: str|None=None, object_type: Liter
     raise RuntimeError('Unbound')
 
 async def search_national_directory(kind: Literal['tables','types','fields','metrics'], query: str='', table: str|None=None, page_index: Annotated[int,Field(ge=1)]=1, limit: Annotated[int,Field(ge=1,le=200)]=20, object_code: str|None=None, access_mode: Literal['auto','source','cache']='auto', queries: Annotated[list[str],Field(min_length=1,max_length=8)]|None=None) -> Result:
-    """直接有界检索国调表、类型、字段或指标定义，不要求先建索引。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。定义存在不等于记录或时序覆盖。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。"""
+    """直接有界检索国调表、类型、字段或指标定义，不要求先建索引。多关键词优先使用queries一次合并检索（1–8个词），减少多轮试探。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。若metrics项标注table_object_conflict=true，说明目录表归属与OBJ_ID不一致，勿盲试跨表量测RPC。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。"""
     raise RuntimeError('Unbound')
 
 async def lookup_national_dictionary(
@@ -113,7 +113,7 @@ async def sample_national_measurement_windows(
 
 
 async def prepare_national_measurement_query(method: str, object_ids: Annotated[list[str],Field(min_length=1,max_length=10,description='由query_national_model_records的codes[].ID取得原编码，重名先按厂站消歧')], metric_id: Annotated[str,Field(description='按对象基础表检索国调metrics取得MEAS_ID，不跨类型套码')], data_source_id: Annotated[str,Field(description='由discover_national_measurements限定对象/指标返回的verified_bindings[].data_source_id取得；不是national-sg、provider_id或source_fingerprint')], start_time: Annotated[str,Field(description='用户原始开始时间，带时区且分钟对齐')], end_time: Annotated[str,Field(description='用户原始结束时间，不包含该时刻；不擅自改日期或缩短范围')], sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=10000, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, max_initial_calls: Annotated[int,Field(ge=1,le=20)]=10, background_if_incomplete: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
-    """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围；只查定义不取量测。"""
+    """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。短窗（不超过10个分片）可传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。"""
     raise RuntimeError('Unbound')
 
 async def fetch_national_measurements(job_id: str, max_calls: Annotated[int,Field(ge=1,le=50)]=10, retry_failed: bool=False, background: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
@@ -121,7 +121,7 @@ async def fetch_national_measurements(job_id: str, max_calls: Annotated[int,Fiel
     raise RuntimeError('Unbound')
 
 async def get_national_measurement_query(job_id: str, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
-    """查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。"""
+    """查看量测任务进度、实际point_count、完整任务aggregates及极值时刻，不取源。等待后台任务时可传wait_seconds=15与inline_limit避免0秒空轮询。succeeded仅表示执行完，0点且coverage未知要报告空结果缺口，不推断该时段无数据。统计针对原始数值，sum不是电量，单位/业务质量未知不提升结论。"""
     raise RuntimeError('Unbound')
 
 async def read_national_measurements(job_id: str, cursor: str|None=None, limit: Annotated[int,Field(ge=1,le=5000)]=100) -> Result:

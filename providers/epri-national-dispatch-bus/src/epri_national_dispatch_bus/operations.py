@@ -30,6 +30,11 @@ DIRECTORIES = {
  'types':('SG_META_OBJECT',['CODE','NAME_ENG','NAME_CHN','CATEGORY'],'NAME_CHN','CODE'),
  'fields':('SG_META_PROPERTY',['TABLE_NAME_ENG','PROPERTY_NAME_ENG','PROPERTY_NAME_CHN','DATA_TYPE'],'PROPERTY_NAME_CHN','PROPERTY_NAME_ENG'),
  'metrics':('SG_SYS_MEAS_B',['MEAS_ID','TABLE_NAME_ENG','OBJ_ID','GEN_TYPE','OWNER','NAME_CHN','DESCR','MEAS_TYPE'],'NAME_CHN','MEAS_ID')}
+OBJ_ID_EXPECTED_TABLE = {
+ '0101':'SG_CON_PWRGRID_B','0111':'SG_CON_PLANT_B','0112':'SG_CON_SUBSTATION_B',
+ '0401':'SG_CON_SECTION_B','0150':'SG_CON_HVDCSYS_B','0151':'SG_CON_CONVERTER_B',
+ '1101':'SG_DEV_GENERATOR_B','1201':'SG_DEV_ACLINE_B','1301':'SG_DEV_BUSBAR_B',
+ '1402':'SG_DEV_TRANSFMWD_B'}
 
 def ident(value):
     if not isinstance(value,str) or not IDENTIFIER.fullmatch(value):raise ValueError('Invalid source identifier')
@@ -115,7 +120,7 @@ class NationalBus:
         with self._measurement_lock:
             if self._measurement_service is None:
                 from .measurements import NationalMeasurements
-                self._measurement_service=NationalMeasurements(self.call,self.root/'measurements',self.fingerprint,call_history=lambda job,total:self.bus_call_history('measurement',job,total),metric_defaults=self.config.get('metric_defaults'))
+                self._measurement_service=NationalMeasurements(self.call,self.root/'measurements',self.fingerprint,call_history=lambda job,total:self.bus_call_history('measurement',job,total),metric_defaults=self.config.get('metric_defaults'),directory_catalog=self.directory_catalog)
             return self._measurement_service
 
     def bus_call_history(self,kind,job,total):
@@ -209,10 +214,21 @@ class NationalBus:
         if kind == 'metrics':
             from .measurements import ROUTES
             methods = {table_name: method for method, (_, table_name) in ROUTES.items()}
-            data['rows'] = [
-                {**row, 'measurement_method': methods.get(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG'))}
-                for row, codes in zip(data['rows'], data['codes'])
-            ]
+            enriched = []
+            for row, codes in zip(data['rows'], data['codes']):
+                raw_table = str(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG') or '')
+                raw_obj = str(codes.get('OBJ_ID') or row.get('OBJ_ID') or '')
+                item = {**row, 'measurement_method': methods.get(raw_table)}
+                expected_table = OBJ_ID_EXPECTED_TABLE.get(raw_obj)
+                if expected_table and raw_table and raw_table != expected_table:
+                    item['table_object_conflict'] = True
+                    item['expected_object_table'] = expected_table
+                    item['conflict_note'] = (
+                        f"目录登记表({raw_table})与对象类型({raw_obj}→{expected_table})不一致；"
+                        f"直接用{expected_table}对应的量测方法准备会被声明校验拒绝，若需读取请核实历史宽表结构化查询或改选登记于{expected_table}的指标。"
+                    )
+                enriched.append(item)
+            data['rows'] = enriched
         return data
 
     def _live_directory(self,kind,query='',table=None,page_index=1,limit=20,object_code=None,service_tables=None):

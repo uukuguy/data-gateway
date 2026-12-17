@@ -20,3 +20,16 @@ class SourceBindingTests(unittest.TestCase):
  def test_metadata_keys_are_not_promoted_to_whole_window_numeric_coverage(self):
   r=source_record_candidates(self.service,'PwrgridConMeasure',['grid-fixture'],'metric-fixture','2026-06-15T00:30:00+08:00','2026-08-16T00:00:00+08:00')
   self.assertFalse(r['requested_window_coverage_verified']);self.assertEqual(r['requested_start_time'],'2026-06-15T00:30:00+08:00')
+ def test_history_schema_check_uses_ttl_cache_across_lookups(self):
+  from epri_national_dispatch_bus.operations import NationalBus
+  bus_calls=[]
+  def bus_call(req,timeout):
+   bus_calls.append(req)
+   return self.calls[0] if not bus_calls else self.service.call(req,timeout)
+  bus=NationalBus({'url':'http://fixture','state_path':self.tmp.name+'/bus','source_fingerprint':'fixture'},call=bus_call)
+  svc=bus.measurements()
+  source_record_candidates(svc,'PwrgridConMeasure',['grid-fixture'],'metric-fixture','2026-06-15T00:00:00+08:00','2026-06-16T00:00:00+08:00')
+  first_count=len(bus_calls)
+  self.assertEqual(first_count,3)
+  source_record_candidates(svc,'PwrgridConMeasure',['grid-fixture'],'metric-fixture','2026-06-15T00:00:00+08:00','2026-06-16T00:00:00+08:00')
+  self.assertEqual(len(bus_calls)-first_count,1)

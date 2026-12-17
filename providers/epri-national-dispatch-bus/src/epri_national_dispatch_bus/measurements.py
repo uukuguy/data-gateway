@@ -91,9 +91,12 @@ def normalize_measurements(packet,object_ids,start_time,end_time,sample_minutes,
             'time_axis':'source_time_not_collectTime'}
 
 class NationalMeasurements:
-    def __init__(self,call,root,source_fingerprint,call_history=None,metric_defaults=None):
+    def __init__(self,call,root,source_fingerprint,call_history=None,metric_defaults=None,directory_catalog=None):
         self.call=call;self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
         self.call_history=call_history
+        self.directory_catalog=directory_catalog
+        self._history_table_cache={}
+        self._metric_def_cache={}
         self.fingerprint=source_fingerprint;self.engine=QueryEngine(self.root/'jobs')
         self.workers={};self.lock=threading.Lock()
         self._configure_metric_defaults(metric_defaults or {})
@@ -121,15 +124,31 @@ class NationalMeasurements:
         """Called under the global evidence lock and the current job lock."""
         total=job_total=0
         now=time.time()
+        with self.engine._db() as db:
+            cached_stats={row['job']:dict(row) for row in db.execute('SELECT job,dir_mtime_ns,total_bytes,has_uncommitted FROM evidence_dir_stats')}
+        committed_by_job=None
+        updates=[]
+        disk_jobs=set()
         for directory in folder.parent.iterdir():
             if directory.is_symlink() or not directory.is_dir():
                 continue
+            name=directory.name
+            disk_jobs.add(name)
+            try:
+                dir_mtime_ns=directory.stat().st_mtime_ns
+            except OSError:
+                continue
+            cached=cached_stats.get(name)
+            if name != job_id and cached is not None and cached['dir_mtime_ns']==dir_mtime_ns and cached['has_uncommitted']==0:
+                total+=cached['total_bytes']
+                continue
             other_lock=None
-            if directory.name != job_id:
+            if name != job_id:
                 # Never wait for another worker while holding the global lock.
-                other_lock=(self.engine.root/(directory.name+'.lock')).open('a') if re.fullmatch('[0-9a-f]{32}',directory.name) else None
+                other_lock=(self.engine.root/(name+'.lock')).open('a') if re.fullmatch('[0-9a-f]{32}',name) else None
                 if other_lock:
-                    os.fchmod(other_lock.fileno(),0o600)
+                    if (os.fstat(other_lock.fileno()).st_mode & 0o777) != 0o600:
+                        os.fchmod(other_lock.fileno(),0o600)
                     try:fcntl.flock(other_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
                     except BlockingIOError:
                         other_lock.close();other_lock=None
@@ -140,25 +159,81 @@ class NationalMeasurements:
             try:
                 committed=set()
                 if not locked:
-                    with self.engine._db() as db:
-                        rows=db.execute("SELECT idx,evidence_id FROM shards WHERE job=? AND state='done'",(directory.name,)).fetchall()
-                        attempts=db.execute("SELECT evidence_id FROM attempts WHERE job=? AND state='committed' AND evidence_id IS NOT NULL",(directory.name,)).fetchall()
-                    committed={(row['evidence_id'] or str(row['idx']))+'.json' for row in rows}
-                    committed.update(row['evidence_id']+'.json' for row in attempts)
+                    if committed_by_job is None:
+                        committed_by_job={}
+                        with self.engine._db() as db:
+                            for row in db.execute("SELECT job,idx,evidence_id FROM shards WHERE state='done'"):
+                                committed_by_job.setdefault(row['job'],set()).add((row['evidence_id'] or str(row['idx']))+'.json')
+                            for row in db.execute("SELECT job,evidence_id FROM attempts WHERE state='committed' AND evidence_id IS NOT NULL"):
+                                committed_by_job.setdefault(row['job'],set()).add(row['evidence_id']+'.json')
+                    committed=committed_by_job.get(name,set())
+                dir_bytes=0
+                has_uncommitted=locked
+                deleted_any=False
                 for path in directory.glob('*.json'):
                     if path.is_symlink():continue
                     info=path.stat()
                     if not locked and path.name not in committed and now-info.st_mtime>EVIDENCE_ORPHAN_RETENTION_SECONDS:
                         path.unlink(missing_ok=True)
+                        deleted_any=True
                     else:
-                        total+=info.st_size
-                        if directory.name==job_id:job_total+=info.st_size
+                        if not locked and path.name not in committed:
+                            has_uncommitted=True
+                        dir_bytes+=info.st_size
+                total+=dir_bytes
+                if name==job_id:
+                    job_total=dir_bytes
+                else:
+                    final_mtime_ns=directory.stat().st_mtime_ns if deleted_any else dir_mtime_ns
+                    updates.append((name,final_mtime_ns,dir_bytes,int(has_uncommitted)))
             finally:
                 if other_lock:other_lock.close()
+        stale_jobs=[k for k in cached_stats if k not in disk_jobs]
+        if updates or stale_jobs:
+            with self.engine._db() as db:
+                if updates:
+                    db.executemany('INSERT OR REPLACE INTO evidence_dir_stats(job,dir_mtime_ns,total_bytes,has_uncommitted) VALUES(?,?,?,?)',updates)
+                if stale_jobs:
+                    db.executemany('DELETE FROM evidence_dir_stats WHERE job=?',[(k,) for k in stale_jobs])
         if job_total+size>EVIDENCE_JOB_MAX_BYTES:
             raise ValueError('Source evidence storage budget exceeded')
         if total+size>EVIDENCE_TOTAL_MAX_BYTES:
             raise ValueError('Global source evidence storage budget exceeded')
+
+    def _lookup_metric_definition(self, method, metric_id):
+        configured = self.metric_definitions.get((method, metric_id))
+        if configured is not None:
+            return {
+                'reported_count': 1, 'next_page': None,
+                'rows': [{'MEAS_ID': metric_id, 'NAME_CHN': configured['name'], 'DESCR': configured['description']}],
+                'configured': True,
+            }
+        cached = self._metric_def_cache.get((method, metric_id))
+        if cached is not None and time.monotonic() - cached[0] < 300:
+            return cached[1]
+        table = ROUTES[method][1]
+        if callable(self.directory_catalog):
+            catalog = self.directory_catalog()
+            res = catalog.directory('metrics', query=metric_id, table=table, limit=20)
+            matched = []
+            for idx, row in enumerate(res.get('rows', [])):
+                codes = (res.get('codes') or [])[idx] if idx < len(res.get('codes') or []) else {}
+                row_mid = str(codes.get('MEAS_ID') or row.get('MEAS_ID') or '')
+                row_tbl = str(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG') or '')
+                if row_mid == metric_id and (not row_tbl or row_tbl == table):
+                    matched.append({'MEAS_ID': metric_id, 'NAME_CHN': row.get('NAME_CHN'), 'DESCR': row.get('DESCR')})
+            if matched:
+                out = {'reported_count': len(matched), 'next_page': None, 'rows': matched, 'configured': False}
+                self._metric_def_cache[(method, metric_id)] = (time.monotonic(), out)
+                return out
+            if res.get('next_page') is None:
+                return {'reported_count': 0, 'next_page': None, 'rows': [], 'configured': False}
+        sql = "SELECT MEAS_ID,NAME_CHN,DESCR FROM SG_DB:SG_SYS_MEAS_B WHERE TABLE_NAME_ENG='" + table + "' AND MEAS_ID='" + metric_id + "'"
+        definition = query_sql(self.call, 'SG_SYS_MEAS_B', ['MEAS_ID', 'NAME_CHN', 'DESCR'], sql, page_size=20)
+        out = {**definition, 'configured': False}
+        if definition.get('reported_count', 0) > 0:
+            self._metric_def_cache[(method, metric_id)] = (time.monotonic(), out)
+        return out
 
     def resolve_default_metric(self,method,business_metric):
         if method not in ROUTES or not isinstance(business_metric,str) or not business_metric.strip():
@@ -213,14 +288,63 @@ class NationalMeasurements:
             except BridgeError as error:
                 result['source_lookup_state']='failed';result['binding_status']='source_key_lookup_failed'
                 result['source_lookup_error']={'reason':error.reason,'source_code':error.source_code}
+            if result.get('candidate_bindings'):
+                verified_by_source={b['data_source_id']:b for b in result.get('verified_bindings',[])}
+                for candidate in result['candidate_bindings']:
+                    verified=verified_by_source.get(candidate['data_source_id'])
+                    candidate['observed_in_local_rpc']=verified is not None
+                    candidate['observed_evidence_count']=len(verified['evidence']) if verified else 0
+            try:
+                declaration=self._lookup_metric_definition(method,metric_id)
+                if declaration['reported_count']==0:
+                    result['metric_declaration_status']='not_declared_for_object_type'
+                else:
+                    result['metric_declaration_status']='declared'
+            except BridgeError:
+                pass
         reason={'not_observed':'data_source_binding_not_observed','ambiguous':'data_source_binding_ambiguous','scan_incomplete':'binding_evidence_scan_incomplete','source_scan_incomplete':'binding_evidence_scan_incomplete','source_key_lookup_failed':'source_key_lookup_failed'}.get(result['binding_status'])
         result['gaps']=[] if reason is None else [{'reason':reason,'message':'未取得唯一完整的源内数据源绑定证据；保留原对象、指标、日期和采样，停止猜码，报告缺口或澄清候选。','scope':{'object_ids':object_ids,'metric_id':metric_id}}]
-        if result['binding_status'] in {'unique_observed','unique_source_candidate'} and start_time is not None:
+        if result.get('metric_declaration_status')=='not_declared_for_object_type':
+            history_year=str(aware(start_time).astimezone(CHINA).year) if start_time is not None else '{year}'
+            history_table=ROUTES[method][1].removesuffix('_B')+'_H1_MEA_'+history_year
+            result['gaps'].insert(0,{'reason':'metric_not_declared_for_object_type','message':f"量测指标 {metric_id} 未在 {ROUTES[method][1]} 声明，直接调用 prepare_national_measurement_query 会被拒绝；若目录将其登记于其他表但 {history_table} 存在记录，请改用 prepare_national_query 结构化查询，或改选 {ROUTES[method][1]} 已声明指标。",'scope':{'object_ids':object_ids,'metric_id':metric_id,'expected_object_table':ROUTES[method][1],'suggested_history_table':history_table}})
+        elif result['binding_status'] in {'unique_observed','unique_source_candidate'} and start_time is not None:
             binding=(result['candidate_bindings'] if result['binding_status']=='unique_source_candidate' else result['verified_bindings'])[0]
-            result['next_actions']=[{'tool':'prepare_national_measurement_query','arguments':{
+            window=min(6*3600,(1000//len(object_ids))*sample_minutes*60)
+            estimated_shards=len(plan_query(self.fingerprint,start_time,end_time,window,'Asia/Shanghai',{}).shards)
+            prepare_args={
                 'method':method,'object_ids':object_ids,'metric_id':metric_id,'data_source_id':binding['data_source_id'],
-                'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes},
-                'purpose':'使用已观察的数据源键准备原始业务时间窗；来源为历史键候选时，正式RPC及该窗数值覆盖仍须取数验证'}]
+                'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,
+            }
+            if estimated_shards<=10:
+                prepare_args.update({
+                    'wait_seconds':15,
+                    'max_initial_calls':max(1,min(10,estimated_shards)),
+                    'background_if_incomplete':True,
+                    'inline_limit':20,
+                })
+                purpose='单步完成短窗准备、有界取数、完整任务统计及首屏样本返回；超时自动转后台（来源为历史键候选时，正式RPC及该窗数值覆盖仍须本次取数验证）'
+            else:
+                prepare_args.update({
+                    'wait_seconds':10,
+                    'max_initial_calls':4,
+                    'background_if_incomplete':True,
+                })
+                purpose='准备长窗计划并在预算内预取首批分片，未完成自动转后台（来源为历史键候选时，正式RPC及该窗数值覆盖仍须取数验证）'
+            result['next_actions']=[{'tool':'prepare_national_measurement_query','arguments':prepare_args,'purpose':purpose}]
+        elif result['binding_status']=='ambiguous' and lookup_source and start_time is not None and len(object_ids)==1 and 2<=len(result.get('candidate_bindings',[]))<=3:
+            sample_start=aware(start_time)
+            sample_end=min(aware(end_time),sample_start+timedelta(hours=1))
+            window_arg=[{'start_time':sample_start.isoformat(),'end_time':sample_end.isoformat()}]
+            result['next_actions']=[{
+                'tool':'sample_national_measurement_windows',
+                'arguments':{
+                    'method':method,'object_id':object_ids[0],'metric_id':metric_id,
+                    'data_source_id':candidate['data_source_id'],'windows':window_arg,'sample_minutes':sample_minutes,
+                },
+                'applicable_when':f"需核实候选数据源 {candidate['data_source_id']} 在原窗口首小时是否有非空正式RPC读数",
+                'purpose':'按候选数据源分别试查原窗首小时覆盖，禁止猜码或混算',
+            } for candidate in result['candidate_bindings']]
         return result
 
     def prepare(self,method,object_ids,metric_id,data_source_id,start_time,end_time,sample_minutes=1,max_source_calls=10000):
@@ -235,20 +359,13 @@ class NationalMeasurements:
         if any(t.second or t.microsecond for t in (start,end)):raise ValueError('Raw minute queries require minute-aligned endpoints')
         if start>=end:raise ValueError('Start must precede end')
         # Definitions are scoped to object table; never reuse metric labels across types.
-        table=ROUTES[method][1];sql="SELECT MEAS_ID,NAME_CHN,DESCR FROM SG_DB:SG_SYS_MEAS_B WHERE TABLE_NAME_ENG='"+table+"' AND MEAS_ID='"+metric_id+"'"
-        configured = self.metric_definitions.get((method, metric_id))
-        if configured is None:
-            definition = query_sql(self.call, 'SG_SYS_MEAS_B', ['MEAS_ID', 'NAME_CHN', 'DESCR'], sql, page_size=20)
-        else:
-            definition = {'reported_count': 1, 'next_page': None, 'rows': [{
-                'MEAS_ID': metric_id, 'NAME_CHN': configured['name'], 'DESCR': configured['description'],
-            }]}
+        definition=self._lookup_metric_definition(method,metric_id)
         if definition['reported_count']==0:raise BridgeError('metric_not_declared_for_object_type')
         query={'method':method,'object_ids':object_ids,'metric_id':metric_id,'data_source_id':data_source_id,
                'sample_minutes':sample_minutes,'temporal_semantics':temporal_semantics(sample_minutes),'unit':None,'metric_definitions':definition['rows'],
                'metric_definition_count':definition['reported_count'],'metric_definitions_complete':definition['next_page'] is None,
                'unit_basis':'not_provided_by_source','business_quality':'unknown'}
-        if configured is not None:
+        if definition.get('configured'):
             query['metric_defaults_version'] = self.metric_defaults_version
         window=min(6*3600,(1000//len(object_ids))*sample_minutes*60)
         plan=plan_query(self.fingerprint,start_time,end_time,window,'Asia/Shanghai',query)
@@ -412,8 +529,7 @@ class NationalMeasurements:
                         if any(item["state"] != "succeeded" for item in observations) else []}
 
     def read(self,job_id,cursor=None,limit=100):
-        self._plan(job_id);r=self.engine.read(job_id,cursor=cursor,limit=limit)
-        status=self.status(job_id)
+        status=self.status(job_id);r=self.engine.read(job_id,cursor=cursor,limit=limit)
         r.update({k:status[k] for k in ('task','unit','unit_basis','business_quality','time_axis','temporal_semantics','data_status','data_coverage','expected_point_count','point_count','execution_complete','gaps','service_bus_calls')})
         return r
 

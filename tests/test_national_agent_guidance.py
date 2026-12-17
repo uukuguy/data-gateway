@@ -179,6 +179,97 @@ class GuidanceTests(unittest.TestCase):
         page=json.loads(next((self.service.root/'source-pages'/job).glob('0-*.json')).read_text())
         self.assertEqual(page['correlation']['job_id'],job)
 
+    def test_reserve_evidence_caches_unchanged_dirs_and_cleans_new_orphans(self):
+        import os
+        first=self.prepare()['job_id'];self.service.fetch(first)
+        second=self.prepare()['job_id'];self.service.fetch(second)
+        root=self.service.root/'source-pages'
+        third=self.prepare()['job_id'];(root/third).mkdir(parents=True,exist_ok=True)
+        self.service._reserve_evidence(third,root/third,1)
+        with self.service.engine._db() as db:
+            rows={r['job']:dict(r) for r in db.execute('SELECT * FROM evidence_dir_stats')}
+        self.assertIn(first,rows);self.assertIn(second,rows)
+        self.assertEqual(rows[first]['has_uncommitted'],0)
+        orphan=(root/first)/('0-'+'c'*32+'.json');orphan.write_text('{}')
+        past=time.time()-8*86400;os.utime(orphan,(past,past))
+        self.service._reserve_evidence(third,root/third,1)
+        self.assertFalse(orphan.exists())
+
+    def test_observed_bindings_hits_shard_cache_and_still_detects_tampering(self):
+        from unittest.mock import patch
+        import epri_national_dispatch_bus.measurements as meas_mod
+        job=self.prepare()['job_id'];self.service.fetch(job)
+        with self.service.engine._db() as db:
+            cnt=db.execute('SELECT count(*) FROM shard_bindings WHERE job=?',(job,)).fetchone()[0]
+        self.assertEqual(cnt,2)
+        with patch.object(meas_mod,'normalize_measurements',wraps=meas_mod.normalize_measurements) as norm:
+            r=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')
+        self.assertEqual(r['binding_status'],'unique_observed')
+        self.assertEqual(norm.call_count,0)
+        for path in (self.service.root/'source-pages'/job).glob('*.json'):
+            path.write_text('{"tampered":true}');break
+        tampered=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')
+        self.assertEqual(tampered['binding_status'],'scan_incomplete')
+
+    def test_discover_flags_metric_table_conflict_and_enriches_ambiguous_candidates(self):
+        from epri_national_dispatch_bus.operations import NationalBus
+        def custom_call(req,timeout):
+            if req['method']=='getDataListBySQL':
+                sql=req['params'].get('sql','')
+                if 'SG_SYS_MEAS_B' in sql:
+                    return {'success':True,'body':json.dumps({'code':'200','data':{'count':0,'values':[]}})}
+                if 'SG_META_TABLE' in sql:
+                    return {'success':True,'body':json.dumps({'code':'200','data':{'count':1,'values':[{'TABLE_NAME_ENG':{'value':'SG_CON_PWRGRID_H1_MEA_2026'}}]}})}
+                if 'SG_META_PROPERTY' in sql:
+                    return {'success':True,'body':json.dumps({'code':'200','data':{'count':4,'values':[{'PROPERTY_NAME_ENG':{'value':x}} for x in ['ID','MEAS_TYPE','DATASOURCE_ID','CREATE_TIME']]}})}
+                mid='declared-metric' if "MEAS_TYPE='declared-metric'" in sql else 'conflict-metric'
+                return {'success':True,'body':json.dumps({'code':'200','data':{'count':2,'values':[
+                    {'ID':{'value':'fixture-grid'},'MEAS_TYPE':{'value':mid},'DATASOURCE_ID':{'value':'src-a'},'CREATE_TIME':{'value':1781452800000}},
+                    {'ID':{'value':'fixture-grid'},'MEAS_TYPE':{'value':mid},'DATASOURCE_ID':{'value':'src-b'},'CREATE_TIME':{'value':1781452800000}},
+                ]}})}
+            return {'success':True,'body':{'code':200,'result':{json.dumps({'sgDevId':'fixture-grid'}):[]}}}
+        bus=NationalBus({'url':'http://fixture','state_path':self.tmp.name+'/custom','source_fingerprint':'fixture-national-v1'},call=custom_call)
+        svc=bus.measurements()
+        r=svc.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='conflict-metric',
+            start_time='2026-06-15T00:00:00+08:00',end_time='2026-06-16T00:00:00+08:00',lookup_source=True)
+        self.assertEqual(r['metric_declaration_status'],'not_declared_for_object_type')
+        self.assertEqual(r['gaps'][0]['reason'],'metric_not_declared_for_object_type')
+        self.assertFalse(any(a['tool']=='prepare_national_measurement_query' for a in r['next_actions']))
+        svc._metric_def_cache[('PwrgridConMeasure','declared-metric')]=(time.monotonic(),{'reported_count':1,'next_page':None,'rows':[{'MEAS_ID':'declared-metric','NAME_CHN':'Fixture','DESCR':''}]})
+        amb=svc.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='declared-metric',
+            start_time='2026-06-15T00:00:00+08:00',end_time='2026-06-16T00:00:00+08:00',lookup_source=True)
+        self.assertEqual(amb['binding_status'],'ambiguous')
+        self.assertEqual(len(amb['candidate_bindings']),2)
+        self.assertIn('observed_in_local_rpc',amb['candidate_bindings'][0])
+        self.assertEqual([a['tool'] for a in amb['next_actions']],['sample_national_measurement_windows','sample_national_measurement_windows'])
+        self.assertEqual(amb['next_actions'][0]['arguments']['windows'],[{'start_time':'2026-06-15T00:00:00+08:00','end_time':'2026-06-15T01:00:00+08:00'}])
+
+    def test_diagnostics_records_execution_mode_fields(self):
+        import asyncio
+        from data_gateway.diagnostics import Diagnostics
+        from data_gateway.instance_context import InstanceContext
+        from data_gateway.toolset_runtime import ToolsetRuntime
+        from epri_national_dispatch_bus.operations import NationalBus
+        root=Path(__file__).resolve().parents[1]
+        cfg=Path(self.tmp.name)/'gw.json'
+        cfg.write_text(json.dumps({'toolset_sources':[str(p) for p in (root/'providers/epri-national-dispatch-bus/contracts').glob('*.json')],
+            'tool_connections':{'epri-national-dispatch-bus':{'url':'http://fixture','token_file':self.tmp.name+'/tok','state_path':self.tmp.name+'/st'}}}))
+        Path(self.tmp.name+'/tok').write_text('t')
+        ctx=InstanceContext.from_file(cfg)
+        bus=NationalBus(ctx.catalog.settings.tool_connections['epri-national-dispatch-bus'],call=self.service.call)
+        bus._measurement_service=self.service;ctx._resources['epri-national-dispatch-bus']=bus
+        diag=Diagnostics(Path(self.tmp.name)/'diag.jsonl')
+        runtime=ToolsetRuntime(ctx)
+        with diag.call('prepare_national_measurement_query',{'task_id':'t1','run_id':'r1'}):
+            asyncio.run(runtime.call('prepare_national_measurement_query',{
+                'method':'PwrgridConMeasure','object_ids':['fixture-grid'],'metric_id':'metric-fixture',
+                'data_source_id':'source-fixture','start_time':'2020-12-31T23:59:00+08:00','end_time':'2021-01-01T00:02:00+08:00',
+                'wait_seconds':5,'inline_limit':2}))
+        rows=[json.loads(l) for l in (Path(self.tmp.name)/'diag.jsonl').read_text().splitlines()]
+        exec_row=next(r for r in rows if r.get('stage')=='tool.execute' and r.get('event')=='finished')
+        self.assertEqual(exec_row.get('wait_seconds'),5)
+        self.assertEqual(exec_row.get('inline_limit'),2)
+
 class DeclarationTests(unittest.TestCase):
     def test_self_description_shared_and_business_workflow_visible(self):
         root=Path(__file__).resolve().parents[1]/'providers/epri-national-dispatch-bus'
@@ -221,14 +312,22 @@ class ClientContractTests(unittest.TestCase):
                     data=reply.structuredContent;self.assertEqual(data['provenance']['next_action_scope'],'published')
                     next_call=data['provenance']['next_actions'][0]
                     self.assertEqual(next_call['tool'],'prepare_national_measurement_query')
-                    prepared=(await runtime.call(next_call['tool'],next_call['arguments'])).structuredContent
-                    self.assertEqual(prepared['provenance']['next_actions'][0]['tool'],'fetch_national_measurements')
-                    job=prepared['data']['job_id']
+                    self.assertEqual(next_call['arguments']['wait_seconds'],15)
+                    self.assertEqual(next_call['arguments']['inline_limit'],20)
+                    self.assertTrue(next_call['arguments']['background_if_incomplete'])
+                    one_step=(await runtime.call(next_call['tool'],next_call['arguments'])).structuredContent
+                    self.assertEqual(one_step['status'],'ok')
+                    self.assertEqual(one_step['data']['state'],'succeeded')
+                    self.assertEqual(len(one_step['data']['points']),3)
+                    self.assertEqual(one_step['data']['aggregates'][0]['count'],3)
                     original=fixture.service.call
                     def empty(req,timeout):
                         if req['method']=='getDataListBySQL':return original(req,timeout)
                         return {'success':True,'body':{'code':200,'result':{'{"sgDevId":"fixture-grid"}':[]}}}
                     fixture.service.call=empty
+                    prepared=(await runtime.call('prepare_national_measurement_query',{'method':'PwrgridConMeasure','object_ids':['fixture-grid'],'metric_id':'metric-fixture','data_source_id':'source-fixture','start_time':'2020-12-31T23:59:00+08:00','end_time':'2021-01-01T00:02:00+08:00'})).structuredContent
+                    self.assertEqual(prepared['provenance']['next_actions'][0]['tool'],'fetch_national_measurements')
+                    job=prepared['data']['job_id']
                     finished=(await runtime.call('fetch_national_measurements',{'job_id':job})).structuredContent
                     self.assertEqual(finished['status'],'partial');self.assertEqual(finished['gaps'][0]['reason'],'empty_measurement_result')
                     read=(await runtime.call('read_national_measurements',{'job_id':job})).structuredContent

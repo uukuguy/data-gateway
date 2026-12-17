@@ -1,12 +1,12 @@
 """Parameter meanings shipped in every precise public tool schema."""
 COMMON={
- 'queries': '在同一目录范围内查询 1 至 8 个关键词。',
+ 'queries': '在同一目录范围内一次合并查询 1 至 8 个关键词（多词检索优先使用以减少轮次）。',
  'run_sync': '已完成且不超过十万行的源任务可同步写出分片。',
- 'wait_seconds': '有界等待秒数。0 保留立即返回。',
+ 'wait_seconds': '有界等待秒数。短窗量测准备或等待后台任务建议传 15；0 保留立即返回。',
  'sync_max_pages': '同步阶段最多读取的源分页数。',
- 'max_initial_calls': '同步阶段最多执行的量测源调用数。',
- 'background_if_incomplete': '同步后仍可继续时，由后台推进。',
- 'inline_limit': '随任务状态附带的首页行数或点数。0 仅返回状态。',
+ 'max_initial_calls': '同步阶段最多执行的量测源调用数（短窗通常设 10）。',
+ 'background_if_incomplete': '同步等待后仍未完成时，自动由后台继续推进。',
+ 'inline_limit': '随任务状态附带的首页行数或点数（短窗同步建议传 20）。0 仅返回状态。',
  'omit_identical_codes': '省略与显示值完全相同的源编码。',
 
  "business_metric":"服务已发布的业务键或别名，例如 grid.load；显式 metric_id 优先。",

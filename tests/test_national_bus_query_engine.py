@@ -383,3 +383,39 @@ class InterruptedMeasurementTests(unittest.TestCase):
                 worker.join(5)
             self.assertFalse(worker.is_alive())
             self.assertEqual(engine.summary(job)['state'], 'succeeded')
+
+    def test_batched_page_aggregates_and_shard_bindings_persist(self):
+        import hashlib, json
+        with tempfile.TemporaryDirectory() as directory:
+            engine = QueryEngine(directory)
+            p = plan()
+            job = engine.create(p)
+            digest = hashlib.sha256(b'fixture').hexdigest()
+            def fetch(shard, cursor, timeout):
+                if shard.index == 0:
+                    return Page(
+                        [
+                            Point('s1', shard.start, '3', 'MW', 'valid', {'object_id': 'obj-1'}),
+                            Point('s1', '2020-12-31T23:05:00+08:00', '7', 'MW', 'valid', {'object_id': 'obj-2'}),
+                            Point('s1', '2020-12-31T23:10:00+08:00', None, 'MW', 'invalid', {'object_id': 'obj-1'}),
+                            Point('s2', shard.start, '5', 'kW', 'unknown', {'object_id': 'obj-3'}),
+                        ],
+                        evidence_id=f'{shard.index}-' + 'a' * 32,
+                        evidence_sha256=digest,
+                    )
+                return Page([Point('s1', shard.start, '10', 'MW', 'valid', {'object_id': 'obj-1'})])
+            summary = engine.advance(job, fetch, source_fingerprint='national-fixture-v1')
+            self.assertEqual(summary['state'], 'succeeded')
+            aggs = {a['series_id']: a for a in summary['aggregates']}
+            from decimal import Decimal, localcontext
+            with localcontext() as ctx:
+                ctx.prec = 50
+                expected_mean = str(Decimal('20') / Decimal('3'))
+            self.assertEqual((aggs['s1']['count'], aggs['s1']['invalid_count'], aggs['s1']['sum'], aggs['s1']['mean']), (3, 1, '20', expected_mean))
+            self.assertEqual((aggs['s1']['min'], aggs['s1']['max']), ('3', '10'))
+            self.assertEqual(aggs['s2']['unknown_count'], 1)
+            with engine._db() as db:
+                row = db.execute('SELECT observed_objects,evidence_sha256 FROM shard_bindings WHERE job=? AND idx=0', (job,)).fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(json.loads(row['observed_objects']), ['obj-1', 'obj-2'])
+            self.assertEqual(row['evidence_sha256'], digest)

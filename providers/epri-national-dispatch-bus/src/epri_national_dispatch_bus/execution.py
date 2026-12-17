@@ -46,6 +46,7 @@ class QueryEngine:
         self.max_page_bytes = positive(max_page_bytes, 'max_page_bytes')
         self.path = self.root / 'queries.sqlite3'
         self._last_plan = None
+        self._page_agg_buffer = None
         with self._db() as db:
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS jobs(
@@ -72,6 +73,12 @@ class QueryEngine:
                 CREATE TABLE IF NOT EXISTS aggregates(
                     job TEXT, series TEXT, unit TEXT, n INTEGER, invalid INTEGER, unknown INTEGER,
                     total TEXT, minimum TEXT, maximum TEXT, min_time TEXT, max_time TEXT, PRIMARY KEY(job,series,unit));
+                CREATE TABLE IF NOT EXISTS evidence_dir_stats(
+                    job TEXT PRIMARY KEY, dir_mtime_ns INTEGER NOT NULL, total_bytes INTEGER NOT NULL,
+                    has_uncommitted INTEGER NOT NULL DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS shard_bindings(
+                    job TEXT NOT NULL, idx INTEGER NOT NULL, evidence_id TEXT NOT NULL,
+                    evidence_sha256 TEXT NOT NULL, observed_objects TEXT NOT NULL, PRIMARY KEY(job,idx));
             ''')
             if 'source_metadata' not in {r[1] for r in db.execute('PRAGMA table_info(points)')}:
                 db.execute("ALTER TABLE points ADD COLUMN source_metadata TEXT NOT NULL DEFAULT '{}' ")
@@ -226,7 +233,53 @@ class QueryEngine:
         return points
 
     @staticmethod
-    def _insert(db, job_id, point):
+    def _load_aggregate_group(db, group):
+        old = db.execute('SELECT * FROM aggregates WHERE job=? AND series=? AND unit=?', group).fetchone()
+        return {
+            'n': old['n'] if old else 0,
+            'invalid': old['invalid'] if old else 0,
+            'unknown': old['unknown'] if old else 0,
+            'total': Decimal(old['total']) if old else Decimal(0),
+            'minimum': Decimal(old['minimum']) if old and old['minimum'] is not None else None,
+            'maximum': Decimal(old['maximum']) if old and old['maximum'] is not None else None,
+            'min_time': old['min_time'] if old else None,
+            'max_time': old['max_time'] if old else None,
+        }
+
+    @staticmethod
+    def _accumulate_point(agg, point):
+        if point.quality == 'valid':
+            value = Decimal(point.value)
+            # 100 decimal digits plus bounded exponent and practical count headroom.
+            with localcontext() as ctx:
+                ctx.prec = 512
+                agg['total'] += value
+            agg['n'] += 1
+            if agg['minimum'] is None or value < agg['minimum'] or (value == agg['minimum'] and point.time < agg['min_time']):
+                agg['minimum'], agg['min_time'] = value, point.time
+            if agg['maximum'] is None or value > agg['maximum'] or (value == agg['maximum'] and point.time < agg['max_time']):
+                agg['maximum'], agg['max_time'] = value, point.time
+        elif point.quality == 'invalid':
+            agg['invalid'] += 1
+        else:
+            agg['unknown'] += 1
+
+    @staticmethod
+    def _write_aggregate_group(db, group, agg):
+        db.execute('INSERT OR REPLACE INTO aggregates VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                   (*group, agg['n'], agg['invalid'], agg['unknown'], str(agg['total']),
+                    str(agg['minimum']) if agg['minimum'] is not None else None,
+                    str(agg['maximum']) if agg['maximum'] is not None else None,
+                    agg['min_time'], agg['max_time']))
+
+    def _flush_aggregates(self, db):
+        if not self._page_agg_buffer:
+            return
+        for group, agg in self._page_agg_buffer.items():
+            self._write_aggregate_group(db, group, agg)
+        self._page_agg_buffer.clear()
+
+    def _insert(self, db, job_id, point):
         key = (job_id, point.series_id, point.time)
         metadata=json.dumps(point.source_metadata,sort_keys=True,allow_nan=False)
         existing = db.execute('SELECT value,unit,quality,source_metadata FROM points WHERE job=? AND series=? AND time=?', key).fetchone()
@@ -237,32 +290,16 @@ class QueryEngine:
         db.execute('INSERT INTO points(job,series,time,value,unit,quality,source_metadata) VALUES(?,?,?,?,?,?,?)',
                    (*key, point.value, point.unit, point.quality, metadata))
         group = (job_id, point.series_id, point.unit)
-        old = db.execute('SELECT * FROM aggregates WHERE job=? AND series=? AND unit=?', group).fetchone()
-        n, invalid, unknown = (old['n'], old['invalid'], old['unknown']) if old else (0, 0, 0)
-        total = Decimal(old['total']) if old else Decimal(0)
-        minimum = Decimal(old['minimum']) if old and old['minimum'] is not None else None
-        maximum = Decimal(old['maximum']) if old and old['maximum'] is not None else None
-        min_time = old['min_time'] if old else None
-        max_time = old['max_time'] if old else None
-        if point.quality == 'valid':
-            value = Decimal(point.value)
-            # 100 decimal digits plus bounded exponent and practical count headroom.
-            with localcontext() as ctx:
-                ctx.prec = 512
-                total += value
-            n += 1
-            if minimum is None or value < minimum or (value == minimum and point.time < min_time):
-                minimum, min_time = value, point.time
-            if maximum is None or value > maximum or (value == maximum and point.time < max_time):
-                maximum, max_time = value, point.time
-        elif point.quality == 'invalid':
-            invalid += 1
+        if self._page_agg_buffer is not None:
+            agg = self._page_agg_buffer.get(group)
+            if agg is None:
+                agg = self._load_aggregate_group(db, group)
+                self._page_agg_buffer[group] = agg
+            self._accumulate_point(agg, point)
         else:
-            unknown += 1
-        db.execute('INSERT OR REPLACE INTO aggregates VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-                   (*group, n, invalid, unknown, str(total),
-                    str(minimum) if minimum is not None else None,
-                    str(maximum) if maximum is not None else None, min_time, max_time))
+            agg = self._load_aggregate_group(db, group)
+            self._accumulate_point(agg, point)
+            self._write_aggregate_group(db, group, agg)
 
     def advance(self, job_id, fetch, *, source_fingerprint, max_calls=20,
                 max_elapsed_seconds=30, retry_failed=False):
@@ -347,8 +384,25 @@ class QueryEngine:
                         if exists:
                             raise ValueError('Source continuation cursor repeated')
                         db.execute('INSERT INTO cursors VALUES(?,?,?)', (job_id, shard.index, page.next_cursor))
-                    for point in points:
-                        self._insert(db, job_id, point)
+                    self._page_agg_buffer = {}
+                    try:
+                        for point in points:
+                            self._insert(db, job_id, point)
+                        self._flush_aggregates(db)
+                    finally:
+                        self._page_agg_buffer = None
+                    if page.evidence_id and page.evidence_sha256 and page.next_cursor is None and row['cursor'] is None:
+                        observed_objects = sorted({
+                            str(point.source_metadata['object_id'])
+                            for point in points
+                            if point.quality == 'valid'
+                            and isinstance(point.source_metadata, dict)
+                            and point.source_metadata.get('object_id') is not None
+                        })
+                        db.execute(
+                            'INSERT OR REPLACE INTO shard_bindings(job,idx,evidence_id,evidence_sha256,observed_objects) VALUES(?,?,?,?,?)',
+                            (job_id, shard.index, page.evidence_id, page.evidence_sha256, json.dumps(observed_objects)),
+                        )
                     db.execute('UPDATE shards SET state=?,cursor=?,coverage=?,evidence_id=?,evidence_sha256=? WHERE job=? AND idx=?',
                                ('done' if page.next_cursor is None else 'pending', page.next_cursor,
                                 int(bool(row['coverage']) and page.coverage_verified), page.evidence_id,

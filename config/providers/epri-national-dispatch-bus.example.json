@@ -6,7 +6,7 @@
       "state_path": "/var/lib/data-gateway/national-bus",
       "source_fingerprint": "national-sg-site-verified-source-v1",
       "metric_defaults": {
-        "version": "national-metric-defaults-example-v5",
+        "version": "national-metric-defaults-example-v6",
         "entries": [
           {
             "key": "grid.load",
@@ -55,6 +55,18 @@
             "metric_id": "13062001",
             "name": "接入电网口径光伏电力",
             "description": "适用于电网对象。浙江、吉林实测有数（午间 12:00–13:00 有效读数）。保留接入电网口径，不推断低压分布式覆盖。"
+          },
+          {
+            "key": "grid.solar.active_power.distributed",
+            "aliases": [
+              "含低压分布式口径光伏有功功率",
+              "分布式光伏出力",
+              "含低压分布式光伏出力"
+            ],
+            "method": "PwrgridConMeasure",
+            "metric_id": "51112001",
+            "name": "含低压分布式口径光伏有功功率",
+            "description": "适用于电网对象。安徽 0101340000 实测有数（1440 点/日）。保留含低压分布式口径。"
           },
           {
             "key": "grid.reserve.spinning",
