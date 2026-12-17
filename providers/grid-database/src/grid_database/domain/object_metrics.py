@@ -107,6 +107,7 @@ class ObjectMetrics:
                 unit_cache.update({code: values[0] if len(values) == 1 else None
                                    for code, values in grouped.items()})
         data_catalog = self.gateway.database._catalog() if same_identity_domain else ()
+        partition_summary = {}
         for row in page['rows']:
             label = row.get('NAME_CHN') or row.get('DESCR')
             obsolete = any('作废' in str(row.get(k) or '') for k in ['NAME_CHN', 'DESCR'])
@@ -121,6 +122,11 @@ class ObjectMetrics:
                             match = pattern.fullmatch(source_table.key) or pattern.fullmatch(source_table.name)
                             if match and match.lastindex and source_table.available:
                                 years.append(int(match.group(1)))
+                        if '{year}' in mapping.table_pattern and self.gateway.database.driver.name == 'sqlite':
+                            partition_summary[mapping.id] = {
+                                'available_partition_years': sorted(set(years)),
+                                'timezone': mapping.timezone,
+                            }
                         options.append({'sample_seconds': mapping.sample_seconds,
                                         'available_partition_years': sorted(set(years)), 'object_records_verified': False,
                                         'metric_ref': {'object_ref': object_ref, 'measurement_id': row['MEAS_ID'],
@@ -138,7 +144,14 @@ class ObjectMetrics:
                                     ([] if unit else ['unit_not_confirmed']) +
                                     ([] if same_identity_domain else ['data_identity_domain_not_verified'])})
         check_source_revision(self.gateway, revision)
-        return {'object': detail['object'], 'metrics': metrics, 'next_offset': page['next_offset'],
+        overview = {}
+        if partition_summary:
+            overview['partition_summary'] = {
+                'mappings': partition_summary, 'object_records_verified': False,
+                'scope': '仅当前副本、本页指标的可读年分区。年份存在不证明对象有数。'
+                         '缺少年份先核对一次分区状态，区分未连接和缺表，勿对同一缺失表重复取数。',
+            }
+        return {**overview, 'object': detail['object'], 'metrics': metrics, 'next_offset': page['next_offset'],
                 'stable_ordering': page['stable_ordering'], 'definition_revision': revision,
                 'limitations': ['Metric definition and adapter availability do not prove records in a requested window',
                                'Source units are preserved, not converted; no summability inferred']}

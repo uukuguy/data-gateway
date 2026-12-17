@@ -327,6 +327,31 @@ class DatabaseSeriesTests(unittest.TestCase):
         self.assertEqual(response['missing_tables'], ['main.H_2026'])
         self.assertFalse(response['scan_complete'])
 
+    def test_ambiguous_annual_table_is_not_a_missing_partition(self):
+        from unittest.mock import patch
+        from grid_database.database.drivers import Table
+        mapping = self.mapping.model_copy(update={'table_pattern': 'H_{year}'})
+        tables = [Table(schema, 'H_2026', 'H_2026') for schema in ('a', 'b')]
+        with patch.object(self.backend, '_catalog', return_value=tables), self.assertRaises(SourceError) as caught:
+            read_series(self.backend, mapping, '001', 'P', '2026-01-01T00:00:00+08:00',
+                        '2026-01-01T00:01:00+08:00', discover_sources=True)
+        self.assertEqual(caught.exception.reason, 'source_table_ambiguous')
+
+    def test_partition_stop_uses_local_half_open_years(self):
+        from grid_database.database.source_access import DatabaseSourceAccess
+        def check(start, end):
+            return DatabaseSourceAccess(self.backend).response('metric_sources', read_series,
+                backend=self.backend, mapping=self.mapping, object_id='001', measurement_id='P',
+                start_time=start, end_time=end, discover_sources=True)
+        missing = check('2025-12-31T16:00:00Z', '2026-12-31T16:00:00Z')
+        scope = missing['gaps'][0]['scope']
+        self.assertEqual(scope['missing_years'], [2026])
+        self.assertEqual(scope['mapping_id'], 'power')
+        self.assertTrue(scope['all_requested_partitions_missing'])
+        empty = check('2025-12-31T15:59:00Z', '2025-12-31T16:00:00Z')
+        self.assertEqual(empty['gaps'], [])
+        self.assertEqual(empty['data']['sources'], [])
+
     def test_missing_partition_retains_other_sources_but_not_complete_scan(self):
         from grid_database.database.source_access import DatabaseSourceAccess
         with sqlite3.connect(self.path) as db:
@@ -339,6 +364,7 @@ class DatabaseSeriesTests(unittest.TestCase):
         self.assertEqual(response['gaps'][0]['reason'], 'missing_annual_partition')
         self.assertFalse(response['data']['scan_complete'])
         self.assertEqual(response['data']['missing_tables'], ['main.H_2023'])
+        self.assertFalse(response['gaps'][0]['scope']['all_requested_partitions_missing'])
         source, = response['data']['sources']
         self.assertEqual(source['coverage']['valid_points'], 1)
         self.assertEqual(source['coverage']['missing_points'], 1)

@@ -91,6 +91,35 @@ def guide_discovery(data):
         )]
 
 
+def summarize_goals(data):
+    """Keep the selected definitions ahead of the much larger candidate lists."""
+    resolutions = data.get("business_resolutions") or [data.get("business_resolution")]
+    if not resolutions[0]:
+        return data
+    items = []
+    # The provider builds the top-level choice list from these same objects.
+    pointers = {id(point): f"/data/choice_points/{i}" for i, point in enumerate(data["choice_points"])}
+    for resolution in resolutions:
+        item = {key: resolution[key] for key in ("business_goal", "state", "missing_inputs")}
+        metric = resolution.get("metric")
+        if metric:
+            item.update(measurement_id=metric["MEAS_ID"], name=metric["NAME_CHN"])
+        items.append(item)
+        points = resolution.pop("choice_points", [])
+        if points:
+            resolution["choice_point_refs"] = [pointers[id(point)] for point in points]
+            for point in points:
+                if point.get("candidates") is resolution.get("atlas_metric_candidates"):
+                    resolution.pop("atlas_metric_candidates", None)
+                    resolution["atlas_metric_candidates_ref"] = pointers[id(point)] + "/candidates"
+    summary = data.pop("business_resolution_summary", {"total": len(items)})
+    summary.update(items=items, data_coverage_verified=False)
+    atlas = data["business_map"]
+    data["business_map"] = dict(version=atlas["version"], scope=atlas["scope"],
+                                overview="无参调用 discover_national_bus 查看完整业务地图。")
+    return {"business_resolution_summary": summary, **data}
+
+
 class SnapshotCatalog:
     has_object_directory = False
 
@@ -349,6 +378,7 @@ def read_snapshot(config, operation, arguments):
                             scope["states"] = {
                                 r["business_goal"]: r["state"] for r in resolutions
                             }
+                data = summarize_goals(data)
             elif operation == "search_national_directory":
                 data = bus.search_directory(**arguments)
             else:

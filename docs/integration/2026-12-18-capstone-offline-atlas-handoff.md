@@ -4,6 +4,12 @@
 
 请优先调整两处行为。**长响应压缩后，保留业务目标与指标的对应关系。确认必要输入在指定来源和窗口缺失后，停止在同一份数据上重复取数。** 客户端可复用网关已有的完整回执，不需要为每个任务强制增加目录调用。
 
+## 网关侧更新 · 2026-12-18 01:50
+
+本机 18001 已部署 `20261218-offline-atlas-summary`。下文两次会话是升级前基线。新回执优先读取 `/data/business_resolution_summary/items`，每个分项含原始目标、状态和缺失输入，明确选中时才附 `measurement_id` 和 `name`。旧版仍从单项或批量明细恢复。候选详情集中在 `/data/choice_points`，按分项的 `choice_point_refs` 或 `atlas_metric_candidates_ref` 读取。不要把引用当成新的网关请求。
+
+SQLite 的 `list_object_metrics` 在 `data.partition_summary.mappings` 按映射列出本页可读年份。列表没有某年时只需进一步核对一次该映射的分区状态。若 `discover_metric_sources` 或 `get_metric_availability` 返回 `missing_annual_partition`，读取该缺口的 `scope`。其中 `all_requested_partitions_missing=true` 表示当前映射所需的年分区全部缺失，`false` 仅影响 `missing_years` 所列年份。复用时核对 `provenance.source_instance`、`data.source_revision`、`mapping_id`、`timezone`、`missing_tables` 及目标时间范围。不要仅凭空的 `sources` 终止所有来源的探索。
+
 ## 一、可复现的业务问题
 
 在本机联调网关 18001 上，以新会话提交以下原始问题。使用同一模型和工具授权，记录运行版本与快照版本。无需连接内网。
@@ -72,11 +78,11 @@
 - `sources=[]`、`scan_complete=false`、超时、参数错误、无权限或国调缺对象名录，单独出现时均不足以证明分区不存在。多年度请求只标记受影响年份。切换来源、快照更新或新增授权后重新判断。
 - 按目标工具的精确契约构造参数。国调入口可以使用“电网”，SQLite 业务对象使用 `grid`。批量请求先校验共用参数，避免同一错误扩散。
 
-网关侧负责维持指标语义、来源边界、缺口和只读动作的准确性，后续可缩短入口响应并前置分项摘要。Capstone 侧负责预算内展示、复用观察记录、验证工具授权和决定何时停止。两侧可独立实施。
+网关侧负责维持指标语义、来源边界、缺口和只读动作的准确性，已缩短离线入口响应并前置分项摘要。Capstone 侧负责预算内展示、复用观察记录、验证工具授权和决定何时停止。两侧可独立实施。
 
 ## 四、验收与回传
 
-在 data-gateway 仓库运行 `make check-capstone-offline-atlas`，可验证 595 个电网指标、五个缺证停止场景和批量目录查询。该命令只执行固定计划。第五个场景使用第一次会话的简称“含低压分布发受电电力”，第二次会话的表达请用上文参数另测。
+在 data-gateway 仓库运行 `make check-capstone-offline-atlas`，可验证 595 个电网指标、六个缺证停止场景和批量目录查询。第五、六个场景分别使用两次会话的表达。命令还用 Node.js 调用相邻 Capstone 的预览实现，在 24,000 和 6,000 字符预算下核对第二次输入的三项摘要和目录动作。该命令只执行固定计划，尚未验证自主会话会如何采纳提示。
 
 | 用例 | 通过条件 |
 |---|---|

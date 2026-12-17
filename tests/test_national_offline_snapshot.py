@@ -217,3 +217,20 @@ def test_grid_aliases_keep_input_and_offer_one_readonly_check(offline):
     for kwargs in ({"object_type": "发电机"}, {"business_scope": "全社会口径"}):
         other = call("discover_national_bus", business_goal=goals[0], **kwargs)
         assert "metric" not in other["data"]["business_resolution"]
+
+
+def test_goal_summary_precedes_details_without_promoting_candidates(offline):
+    _, call = offline
+    data = call("discover_national_bus", object_name="安徽电网",
+                business_goals=["含低压分布发受电电力", "新能源渗透率"])["data"]
+    assert list(data)[0] == "business_resolution_summary"
+    load, share = data["business_resolution_summary"]["items"]
+    assert load["measurement_id"] == "51032001"
+    assert load["name"] == "含低压分布式口径发受电有功功率"
+    assert load["state"] == "needs_object_snapshot"
+    assert share["state"] == "needs_component_selection"
+    assert "measurement_id" not in share
+    assert "business_regions" not in data["business_map"]
+    assert call("discover_national_bus")["data"]["business_map"]["business_regions"]
+    single = call("discover_national_bus", business_goal="光伏有功")["data"]
+    assert single["business_resolution_summary"]["items"][0]["measurement_id"] == "solar"

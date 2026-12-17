@@ -91,4 +91,12 @@
 
 国调 Provider 仅对电网、兼容口径的明确别名做归一化，保留原始 `business_goal`，在 `normalized_goal` 给出目录名称。缺少对象名录时，当前计划仍停在 `partial`。如需核对同版目录声明，客户端可单独执行 `provenance.next_actions` 中的 `search_national_directory`，按 `queries` 一次查询三个编码。核对后不再重复建议。已有同版声明可跳过此步。不能将 SQLite 的对象编码直接当作国调已确认的对象。
 
-验收命令输出 `plans_stopped=5`、上述三个 `component_ids` 和 `source_requests=0`。脚本显式执行目录建议，不能据此估计模型自主选择工具的次数。SQLite 历史副本缺少该日电网量测分区，无法计算当日渗透率峰值。
+该版验收命令输出 `plans_stopped=5`、上述三个 `component_ids` 和 `source_requests=0`。脚本显式执行目录建议，不能据此估计模型自主选择工具的次数。SQLite 历史副本缺少该日电网量测分区，无法计算当日渗透率峰值。
+
+### 2026-12-18 · 离线响应摘要与分区缺口
+
+本机 `20261218-offline-atlas-summary` 将带目标的离线发现响应与无参地图分开。无参调用 `discover_national_bus` 查看完整业务地图。带目标时，先读 `data.business_resolution_summary.items`，再按需读取原始单项或批量解析明细。同一候选列表只保留一份，嵌套重复的 `choice_points` 和 `atlas_metric_candidates` 分别改用 `choice_point_refs` 和 `atlas_metric_candidates_ref`。这些 JSON Pointer 均相对原始结构化结果根节点，指向 `/data/choice_points` 下的内容。没有重复的候选列表仍保留原字段。在线国调接口不变。
+
+安装 Node.js 并在网关仓库执行 `make check-capstone-offline-atlas`。加入[第二次会话的原始参数](./2026-12-18-capstone-offline-atlas-handoff.md)后，预期 `plans_stopped=6`。以同样的紧凑 JSON 序列化方式计量，第二次请求的完整结构化结果由 41,684 字符降至 22,214 字符。实测 Capstone `ec2e8eaf7` 在 24,000 与 6,000 字符预算下均保留三项完整摘要与操作参数。字符数随诊断字段变化，验收以可见内容为准。
+
+SQLite 本机实测中，安徽电网 `grid.minute` 可读年份为 2024、2025。风电、光伏分别核对 2026-12-01，均指向同一缺失表 `SG_DATACENTER.SG_CON_PWRGRID_H1_MEA_2026`。两次核对用于复验跨指标的缺口证据，实际编排可复用同一副本、版本、映射和时间范围的分区结论。只查缺失年份时，年度可用性结果不再推荐查来源。跨年部分缺失仍返回其他年份的数据，不能据此认定整窗无记录。

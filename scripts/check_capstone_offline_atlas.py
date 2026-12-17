@@ -1,9 +1,11 @@
 """Exercise fixed read-only Capstone plans against the local national snapshot."""
 import asyncio
 import json
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from capstone_agent import gateway_connections
 from capstone_agent.gateway_connections import GatewayConnectionRegistry
 from capstone_agent.gateway_discovery_map import directory_facts
 from capstone_agent.gateway_retrieval_plan import run_readonly_retrieval_plan
@@ -26,6 +28,16 @@ def step(name, tool, **args):
 
 def metrics(result):
     return [n for n in directory_facts(result)['nodes'] if n['kind'] == 'metric']
+
+
+def preview(result):
+    module = Path(gateway_connections.__file__).parent / 'resources/tool-result-context.mjs'
+    with TemporaryDirectory() as tmp:
+        receipt = subprocess.run(
+            ['node', str(ROOT / 'scripts/check_capstone_atlas_preview.mjs'), str(module), tmp],
+            input=json.dumps(result), text=True, stdout=subprocess.PIPE, check=True, timeout=20,
+        )
+    return json.loads(receipt.stdout)
 
 
 def exercise(registry, revision):
@@ -97,6 +109,25 @@ def exercise(registry, revision):
     check(lookup_result['status'] == 'ok' and not directory['provenance']['next_actions']
           and {node['identity'][-1] for node in metrics(directory)} == set(ids), 'Directory follow-up failed')
 
+    second = step('components', BUS, object_name='安徽电网',
+                  business_goals=['调度口径风电有功功率', '含低压分布式口径光伏有功功率', '电网含低压分布式发受电电力'],
+                  start_time='2026-12-01T00:00:00+08:00', end_time='2026-12-02T00:00:00+08:00')
+    replay = stopped(plan(second, binding), missing)
+    for result in (discovery, replay):
+        data = result['data']
+        items = data['business_resolution_summary']['items']
+        check([i['measurement_id'] for i in items] == ids and all(
+            i['state'] == 'needs_object_snapshot' and 'object_directory' in i['missing_inputs']
+            and i['name'] == r['metric']['NAME_CHN'] and i['business_goal'] == r['business_goal']
+            for i, r in zip(items, data['business_resolutions'], strict=True)), 'Lost goal evidence')
+        for resolution in data['business_resolutions']:
+            path = resolution['atlas_metric_candidates_ref']
+            index = int(path.split('/')[3])
+            check(path == f'/data/choice_points/{index}/candidates' and any(
+                c['MEAS_ID'] == resolution['metric']['MEAS_ID']
+                for c in data['choice_points'][index]['candidates']), 'Invalid candidate reference')
+    projection = preview(replay)
+
     seen = set()
     page = 1
     while page:
@@ -114,7 +145,8 @@ def exercise(registry, revision):
               'Invalid directory pagination')
         page = next_page
     check(len(seen) == data['reported_count'] and '51032001' in seen, 'Incomplete grid directory')
-    return dict(revision=revision[:12], grid_metrics=len(seen), plans_stopped=5, component_ids=ids, source_requests=0)
+    return dict(revision=revision[:12], grid_metrics=len(seen), plans_stopped=6, component_ids=ids,
+                preview=projection, source_requests=0)
 
 
 def main():

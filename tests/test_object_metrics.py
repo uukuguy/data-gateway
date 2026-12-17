@@ -168,8 +168,11 @@ class ObjectMetricTests(unittest.TestCase):
     def test_discovery_exposes_partition_years_without_claiming_object_records(self):
         with sqlite3.connect(self.gateway.database.driver.data_path) as c:
             c.execute('CREATE TABLE H_2025(ID TEXT PRIMARY KEY)')
-        metrics=self.service.list(self.ref)['metrics']
-        option=next(m for m in metrics if m['measurement_id']=='P')['query_options'][0]
+        page=self.service.list(self.ref)
+        summary=page['partition_summary']
+        self.assertEqual(summary['mappings']['grid']['available_partition_years'],[2025])
+        self.assertFalse(summary['object_records_verified'])
+        option=next(m for m in page['metrics'] if m['measurement_id']=='P')['query_options'][0]
         self.assertEqual(option['available_partition_years'],[2025])
         self.assertFalse(option['object_records_verified'])
 

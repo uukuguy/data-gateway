@@ -20,6 +20,8 @@ def annual_partitions(backend, mapping, start, end):
     for year in range(start.astimezone(zone).year, final_year + 1):
         name = mapping.table_pattern.format(year=year)
         table = tables.get(name.casefold())
+        if table is None and len(by_name.get(name.casefold(), [])) > 1:
+            raise SourceError('source_table_ambiguous', 'Annual source table is ambiguous')
         if table is None and len(by_name.get(name.casefold(), [])) == 1:
             table = by_name[name.casefold()][0]
         yield year, name, table
@@ -37,8 +39,12 @@ def read_series(backend, mapping, object_id, measurement_id, start_time, end_tim
     points, sources = [], set()
     summaries, missing_tables, sample_count = {}, [], 0
     coverage_samples = {}
+    missing_years = []
+    partition_count = 0
     for year, name, table in annual_partitions(backend, mapping, start, end):
+        partition_count += 1
         if table is None:
+            missing_years.append(year)
             missing_tables.append(name)
             continue  # Missing annual tables create coverage gaps, never fabricated values.
         left = max(start, datetime(year, 1, 1, tzinfo=zone))
@@ -129,6 +135,10 @@ def read_series(backend, mapping, object_id, measurement_id, start_time, end_tim
             else:
                 summary['coverage'] = summarize_coverage(coverage_samples[source], start, end, mapping.sample_seconds, zone)
         return {'sources': [{**v, 'tables': sorted(v['tables'])} for v in summaries.values()],
+                **({'partition_scope': dict(mapping_id=mapping.id, timezone=mapping.timezone,
+                                            missing_years=missing_years,
+                                            all_requested_partitions_missing=len(missing_years) == partition_count)}
+                   if missing_years and '{year}' in mapping.table_pattern and backend.driver.name == 'sqlite' else {}),
                 'has_source_column': mapping.source_column is not None,
                 'missing_tables': missing_tables, 'window_start': start.isoformat(), 'window_end': end.isoformat(),
                 'scan_complete': not missing_tables, 'coverage_complete': False,

@@ -73,7 +73,12 @@ class AvailabilityTests(unittest.TestCase):
         def read(year):
             return DatabaseSourceAccess(self.b).response('metric_availability',metric_availability,
                 backend=self.b,mapping=self.m,object_id='empty',measurement_id='P',start_year=year,end_year=2025)
+        missing = DatabaseSourceAccess(self.b).response('metric_availability',metric_availability,
+            backend=self.b,mapping=self.m,object_id='empty',measurement_id='P',start_year=2026,end_year=2026)
+        self.assertTrue(missing['gaps'][0]['scope']['all_requested_partitions_missing'])
+        self.assertNotIn('next_tool', missing['data'])
         partial = read(2024)
+        self.assertFalse(partial['gaps'][0]['scope']['all_requested_partitions_missing'])
         self.assertEqual(partial['status'],'partial')
         self.assertEqual(partial['gaps'][0]['reason'],'missing_annual_partition')
         self.assertEqual(partial['gaps'][0]['scope']['missing_tables'],['main.H_2024'])

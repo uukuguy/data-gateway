@@ -14,9 +14,14 @@ class DatabaseSourceAccess:
             provenance.update(self.backend.provenance())
             gaps = []
             if operation in {'metric_sources', 'metric_availability'} and data.get('missing_tables'):
-                gaps.append(gap('missing_annual_partition',
-                                'Annual partitions are missing. Sources cover only available partitions.',
-                                missing_tables=data['missing_tables']))
+                scope = data.get('partition_scope', {})
+                message = 'Annual partitions are missing. Sources cover only available partitions.'
+                if scope:
+                    message = ('当前映射所需年分区全部缺失。' if scope['all_requested_partitions_missing']
+                               else '仅部分年份缺分区，保留其他年份的实际结果。')
+                    message += '同一副本和版本下，停止对相同缺失表重复取数或缩窗重试。其他独立来源需另行核实。'
+                gaps.append(gap('missing_annual_partition', message,
+                                missing_tables=data['missing_tables'], **scope))
             if operation == 'metric_availability' and data.get('disconnected_tables'):
                 gaps.append(gap('annual_partition_not_connected',
                                 'Annual partitions are listed but not connected.',
