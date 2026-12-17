@@ -55,8 +55,13 @@ def exercise(registry, revision):
         last = records[-1]
         result = last['result']
         check(last['status'] == 'unverified' and last['coverage'] == 'partial'
-              and gap in {g['reason'] for g in result['gaps']}
-              and not result['provenance'].get('next_actions'), 'Unexpected gap handling')
+              and gap in {g['reason'] for g in result['gaps']}, 'Unexpected gap handling')
+        actions = result['provenance']['next_actions']
+        if gap == 'offline_binding_unavailable':
+            check(not actions, 'Missing binding must stop execution')
+        else:
+            check(len(actions) == 1 and actions[0]['tool'] == DIRECTORY
+                  and actions[0]['arguments']['access_mode'] == 'cache', 'Expected one offline directory check')
         return result
 
     lookup = step('metric', DIRECTORY, kind='metrics', table=GRID, query='51032001')
@@ -77,6 +82,21 @@ def exercise(registry, revision):
           'Wrong explicit solar metric')
     stopped(plan(binding, lookup), 'offline_binding_unavailable')
 
+    # Reproduce the original client wording. A partial plan cannot advance to a binding.
+    manual = step('components', BUS, object_name='安徽电网', object_type='电网', sample_minutes=1,
+                  business_goals=['调度口径风电有功功率', '含低压分布式口径光伏有功功率', '含低压分布发受电电力'],
+                  start_time='2026-12-01T00:00:00+08:00', end_time='2026-12-02T00:00:00+08:00')
+    discovery = stopped(plan(manual, binding), missing)
+    action = discovery['provenance']['next_actions'][0]
+    ids = ['16012001', '51112001', '51032001']
+    check(action['arguments']['queries'] == ids and action['arguments']['table'] == GRID,
+          'Wrong component declarations')
+    # Only the suggested metadata operation is run as a separate read-only plan.
+    lookup_result = plan(step('declarations', DIRECTORY, **action['arguments']))
+    directory = lookup_result['steps'][0]['result']
+    check(lookup_result['status'] == 'ok' and not directory['provenance']['next_actions']
+          and {node['identity'][-1] for node in metrics(directory)} == set(ids), 'Directory follow-up failed')
+
     seen = set()
     page = 1
     while page:
@@ -94,7 +114,7 @@ def exercise(registry, revision):
               'Invalid directory pagination')
         page = next_page
     check(len(seen) == data['reported_count'] and '51032001' in seen, 'Incomplete grid directory')
-    return dict(revision=revision[:12], grid_metrics=len(seen), plans_stopped=4, source_requests=0)
+    return dict(revision=revision[:12], grid_metrics=len(seen), plans_stopped=5, component_ids=ids, source_requests=0)
 
 
 def main():

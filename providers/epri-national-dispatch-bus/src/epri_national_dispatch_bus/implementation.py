@@ -377,8 +377,10 @@ def load(gateway,contract):
         tool=make_tool(bind(function,name),name)
         available=configured
         if snapshot:
-            from .offline_snapshot import TOOLS
+            from .offline_snapshot import TOOLS, describe_snapshot_parameters
             available=name in TOOLS
+            if contract.get('version', '').endswith('-offline.2'):
+                describe_snapshot_parameters(tool.parameters)
         tool.meta={'data-gateway/availability':{'status':'configured' if available else 'not_configured','live_data_verified':False}}
         bindings[item['execution']['target']]=tool
     return bindings

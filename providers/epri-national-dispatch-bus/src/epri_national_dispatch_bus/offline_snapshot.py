@@ -24,11 +24,71 @@ SNAPSHOT_GUIDANCE = {
     "version": "provider-description/1",
     "purpose": "离线国调目录与指标导航。仅返回快照声明和候选，不连接业务源。",
     "runtime_rules": {
-        "entry": "用 discover_national_bus 解析业务目标，用 search_national_directory 查询原始声明，用 discover_national_measurements 核对方法与指标。",
+        "entry": "先用 discover_national_bus 批量解析分项。即使 partial，仍可按 provenance.next_actions 用 search_national_directory 一次核对指标原名、口径、OBJ_ID 和方法。已有同版声明时跳过。",
+        "binding": "仅在已有可靠国调对象编码时用 discover_national_measurements 核对方法和指标声明。缺对象或绑定即停止取数。其他后端需独立验证对象、指标和原窗口覆盖，缺分区就报告缺口，不换日期或口径。",
         "scope": "仅支持目录类型、表、字段和指标。快照没有对象名录、来源绑定和时序数值。候选不证明指定窗口可取数。",
         "access": "仅用 auto 或 cache，禁止 access_mode=source 和 lookup_source=true。以 snapshot.revision 和 finished_at 判断版本与时间。",
     },
 }
+
+
+PARAMETERS = {
+    "access_mode": "仅 auto 或 cache，均只读当前快照。",
+    "lookup_source": "仅允许 false，快照无来源实证。",
+    "object_name": "保留用户原始对象名称。快照无对象名录，无法确认对象身份。",
+    "preferred_data_source_id": "快照无来源绑定，省略此参数。",
+    "metric_ids": "1–8 个唯一 MEAS_ID，批量核对指标声明，与单指标参数互斥。",
+    "business_metrics": "1–8 个唯一业务键或别名，仅核对快照声明，与其他指标参数互斥。",
+}
+
+
+def describe_snapshot_parameters(schema):
+    for key, spec in schema["properties"].items():
+        if key in PARAMETERS:
+            spec["description"] = PARAMETERS[key]
+
+
+def guide_discovery(data):
+    rules = SNAPSHOT_GUIDANCE["runtime_rules"]
+    data["agent_guidance"] = SNAPSHOT_GUIDANCE
+    data["rules"] = list(rules.values())
+    # Keep the domain taxonomy, but do not advertise live jobs or source lookups.
+    atlas = data["business_map"]
+    atlas.update(
+        scope=rules["scope"],
+        dimensions=[item for item in atlas["dimensions"]
+                    if item["lookup"]["tool"] == "search_national_directory"],
+        routes=[
+            dict(entry="discover_national_bus", result=rules["entry"]),
+            dict(entry="discover_national_measurements", when=rules["binding"]),
+        ],
+        failure_routes={"missing_evidence": rules["binding"]},
+        client_rule=rules["entry"],
+    )
+    resolutions = data.get("business_resolutions") or [data.get("business_resolution")]
+    queries = []
+    for resolution in resolutions:
+        if not resolution:
+            continue
+        if "composite_guidance" in resolution:
+            resolution["composite_guidance"].pop("tool", None)
+            # Choice points reference the same candidate records.
+            for candidate in resolution.get("atlas_metric_candidates", []):
+                candidate.pop("suggested_tool", None)
+        metric = resolution.get("metric")
+        if metric and metric.get("MEAS_ID"):
+            queries.append(str(metric["MEAS_ID"]))
+        elif resolution["state"] == "metric_definition_unresolved":
+            queries.append(resolution["business_goal"])
+    if queries:
+        # A single request shares one object type. Do not infer an object ID from a name.
+        data["next_actions"] = [dict(
+            tool="search_national_directory",
+            arguments=dict(kind="metrics", table=resolutions[0]["object_table"],
+                           queries=list(dict.fromkeys(queries)), access_mode="cache"),
+            purpose="批量核对原始指标声明和对象类型。仅补充目录证据，不验证对象、绑定或窗口。",
+            applicable_when="尚未核对同一快照的指标声明时执行一次",
+        )]
 
 
 class SnapshotCatalog:
@@ -253,8 +313,7 @@ def read_snapshot(config, operation, arguments):
                 data.update(
                     environment="offline_snapshot", query_modes=["metadata_only"]
                 )
-                data["agent_guidance"] = SNAPSHOT_GUIDANCE
-                data["rules"] = list(SNAPSHOT_GUIDANCE["runtime_rules"].values())
+                guide_discovery(data)
                 if arguments.get("object_name"):
                     data.setdefault("gaps", []).append(
                         dict(

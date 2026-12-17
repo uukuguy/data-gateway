@@ -18,6 +18,15 @@ OBJECTS={
  '母线':('transformation','SG_DEV_BUSBAR_B','BusbarDevMeasure'),
  '变压器绕组':('transformation','SG_DEV_TRANSFMWD_B','TransformerWindDevMeasure')}
 LOAD_NAMES={'调度口径':{'电网发受有功','调度口径发受电有功功率'},'全社会口径':{'全口径发受电力','全社会口径发受电有功功率'},'含低压分布式口径':{'含低压分布式口径发受电有功功率'}}
+GRID_METRIC_ALIASES = {
+ prefix + scope + suffix: canonical
+ for prefix in ('', '电网')
+ for scope in ('含低压分布', '含低压分布式', '含低压分布式口径')
+ for suffix, canonical in (
+  ('发受电电力', '含低压分布式口径发受电有功功率'),
+  ('光伏发电电力', '含低压分布式口径光伏有功功率'),
+ )
+}
 LOAD_TERMS={'负荷','负荷曲线','电网负荷','运行负荷','电网运行负荷','用电负荷','省网负荷','省网实际有功负荷'}
 WEATHER={'气温':'TEMPERATURE','温度':'TEMPERATURE','降水':'RAIN','降水量':'RAIN','雨量':'RAIN'}
 ALIASES={'发电有功':{'电网发电有功','发电有功'},'受电有功':{'电网受电有功','受电有功'},'发受有功':{'电网发受有功','发受有功'}}
@@ -151,10 +160,17 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
  object_id=None
  if preloaded_model and len(preloaded_model.get('rows',[]))==1:
   object_id=(preloaded_model.get('codes') or [{}])[0].get('ID') or preloaded_model['rows'][0].get('ID')
- matches=search_atlas_metrics(catalog,business_goal,method=method,business_scope=business_scope,object_id=object_id,binding_atlas=atlas,limit=8) if catalog is not None else []
+ # Match only explicit grid aliases. Keep the original goal for reporting and choices.
+ lookup=business_goal
+ if object_type=='电网' and business_scope in (None,'含低压分布式口径'):
+  lookup=GRID_METRIC_ALIASES.get(business_goal,business_goal)
+ matches=search_atlas_metrics(catalog,lookup,method=method,business_scope=business_scope,object_id=object_id,binding_atlas=atlas,limit=8) if catalog is not None else []
  composite=next((m.get('composite_query') for m in matches if m.get('composite_query')),None)
  definitions={'rows':matches,'codes':[{'OBJ_ID':m.get('object_code')} for m in matches], 'next_page':None,'read_from':'local_atlas'} if matches else None
- out=_resolve_business_query(bus,business_goal,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preloaded_model,definitions)
+ out=_resolve_business_query(bus,lookup,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preloaded_model,definitions)
+ if lookup!=business_goal:
+  out['business_goal']=business_goal
+  out['normalized_goal']=lookup
  if len(out.get('object_candidates', []))>1:
   choices.append({'kind':'object_identity','candidates':out['object_candidates'],'ranking_basis':'user_confirmation_recommended','recommended_option_id':None,'user_confirmation_recommended':True})
  if not matches and len(out.get('metric_candidates',[]))>1:
@@ -164,7 +180,7 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
   out['atlas_metric_candidates']=matches
   # A clear score lead may select one declared metric. Ties remain explicit choices.
   decisive=len(matches)==1 or matches[0]['score']>matches[1]['score']
-  if business_goal not in LOAD_TERMS and not composite and not out.get('metric') and decisive and matches[0]['score']>0 and matches[0].get('MEAS_ID') and out.get('object') and start_time and end_time:
+  if business_goal not in GRID_METRIC_ALIASES and business_goal not in LOAD_TERMS and not composite and not out.get('metric') and decisive and matches[0]['score']>0 and matches[0].get('MEAS_ID') and out.get('object') and start_time and end_time:
    out['metric']=matches[0]
    out['missing_inputs']=[x for x in out['missing_inputs'] if x!='unique_applicable_metric']
    if not out['missing_inputs']:

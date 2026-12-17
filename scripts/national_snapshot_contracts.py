@@ -4,8 +4,14 @@ import json
 
 from data_gateway.registration_contract import validate_contract
 from epri_national_dispatch_bus.contracts import contract_directory
-from epri_national_dispatch_bus.offline_snapshot import SNAPSHOT_GUIDANCE, TOOLS
+from epri_national_dispatch_bus.offline_snapshot import SNAPSHOT_GUIDANCE, TOOLS, describe_snapshot_parameters
 
+
+DESCRIPTIONS = {
+    "discover_national_bus": "国调离线业务地图入口。同一对象与原窗口的分项用 business_goals（1–6 项）一次解析，单项用 business_goal。口径歧义看 choice_points。即使缺对象名录返回 partial，也可按 provenance.next_actions 批量核对目录。缺绑定或数值时停止取数。",
+    "search_national_directory": "国调离线目录。用 kind=metrics、table 和 queries（1–8 个指标编码或关键词）核对原名、口径及 OBJ_ID。登记表冲突看 recommended_measurement_method。也可查 types、tables、fields。声明不能证明原窗口有数。",
+    "discover_national_measurements": "国调离线量测声明。无参查看方法。已有可靠国调对象编码时传 method、object_ids 和 metric_id 或 metric_ids 核对声明。缺对象编码请先查 search_national_directory，勿猜码。无法验证来源绑定或时间覆盖。",
+}
 
 def registrations():
     docs = []
@@ -17,15 +23,17 @@ def registrations():
             data_environment="historical_copy", self_description=SNAPSHOT_GUIDANCE
         )
         doc.update(
-            version=doc["version"] + "-offline",
+            version=doc["version"] + "-offline.2",
             scope="complete",
             title="国调离线目录" if name.endswith("discovery") else "国调离线指标",
             description=SNAPSHOT_GUIDANCE["purpose"],
         )
         for tool in doc["tools"]:
-            tool["description"] = (
-                "仅限离线目录快照，禁止回源、对象实证和业务取数。" + tool["description"]
-            )
+            name = tool["name"]
+            tool["description"] = DESCRIPTIONS[name] + "仅限离线目录快照，禁止回源、对象实证和业务取数。"
+            summary = tool["contract"]["capability_summary"]
+            summary["companion_tools"] = [other for other in DESCRIPTIONS if other != name]
+            describe_snapshot_parameters(tool["input_schema"])
             tool["contract"]["usage"]["purpose"] = tool["description"]
         docs.append(validate_contract(doc))
     return docs

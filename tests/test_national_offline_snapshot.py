@@ -145,12 +145,13 @@ def test_offline_catalog_and_choices(offline):
         business_scope="含低压分布式口径",
     )
     assert rr["status"] == "partial"
+    assert "analyze_national_measurement_series" not in json.dumps(rr)
     assert rr["data"]["environment"] == "offline_snapshot"
     assert rr["data"]["business_resolutions"][0]["metric"]["MEAS_ID"] == "51032001"
     assert rr["data"]["business_resolutions"][1]["composite_guidance"][
         "components"
     ] == ["load", "wind", "solar"]
-    assert not rr["provenance"]["next_actions"]
+    assert rr["provenance"]["next_actions"][0]["arguments"]["queries"] == ["51032001"]
     assert "offline_object_directory_unavailable" in {g["reason"] for g in rr["gaps"]}
     m = call(
         "discover_national_measurements",
@@ -186,3 +187,33 @@ def test_fail_closed(offline):
         == "dictionary_snapshot_unavailable"
     )
     assert not path.exists()
+
+
+def test_offline_contracts_only_offer_snapshot_routes():
+    for registration in registrations():
+        for tool in registration["tools"]:
+            companions = tool["contract"]["capability_summary"]["companion_tools"]
+            assert set(companions) == TOOLS - {tool["name"]}
+            assert "lookup_source=true" not in tool["description"]
+            assert "强制总线" not in tool["description"]
+
+
+def test_grid_aliases_keep_input_and_offer_one_readonly_check(offline):
+    _, call = offline
+    goals = ["含低压分布发受电电力", "电网含低压分布式发受电电力", "光伏有功"]
+    result = call("discover_national_bus", business_goals=goals, object_name="安徽电网")
+    rows = result["data"]["business_resolutions"]
+    assert [r["business_goal"] for r in rows] == goals
+    assert [r["metric"]["MEAS_ID"] for r in rows] == ["51032001", "51032001", "solar"]
+    assert all(r["state"] == "needs_object_snapshot" for r in rows)
+    assert "prepare_national" not in json.dumps(result["data"]["business_map"])
+    action, = result["provenance"]["next_actions"]
+    assert action["tool"] == "search_national_directory"
+    assert action["arguments"]["queries"] == ["51032001", "solar"]
+    directory = call(action["tool"], **action["arguments"])
+    assert directory["status"] == "ok"
+    assert len(directory["data"]["rows"]) == 2
+    assert not directory["provenance"]["next_actions"]
+    for kwargs in ({"object_type": "发电机"}, {"business_scope": "全社会口径"}):
+        other = call("discover_national_bus", business_goal=goals[0], **kwargs)
+        assert "metric" not in other["data"]["business_resolution"]
