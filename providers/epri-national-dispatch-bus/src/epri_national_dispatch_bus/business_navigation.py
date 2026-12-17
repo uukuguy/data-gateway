@@ -28,7 +28,7 @@ def action(tool,arguments,purpose,missing,alternative='business_access'):
          'addresses_missing_inputs':missing,'alternative_group':alternative}
 
 
-def resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None):
+def _resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None,preloaded_metrics=None):
  if not isinstance(business_goal,str) or not business_goal.strip() or len(business_goal)>128:raise ValueError('Bounded business metric name required')
  if object_type not in OBJECTS:raise ValueError('Unsupported object type')
  if business_scope is not None and business_scope not in {*LOAD_NAMES,'全口径优先'}:raise ValueError('Unsupported business scope')
@@ -41,12 +41,14 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
  goal=business_goal.strip();domain,table,method=OBJECTS[object_type]
  out={'business_goal':goal,'object_type':object_type,'object_table':table,'requested_scope':business_scope,'state':'needs_inputs','data_coverage_verified':False,
       'evidence_stage':'directory_resolution_only','next_actions':[],'missing_inputs':[],
-      'parameter_sources':{'object_id':'国调对象目录原编码','metric_id':'同一对象基础表的国调指标目录','data_source_id':'准确对象/指标的源记录或已核实RPC绑定','time':'原用户窗口，不改日期或采样','unit':'源明确单位契约；未知保持未知'},
+      'parameter_sources':{'object_id':'国调对象目录原编码','metric_id':'对象基础表或 OBJ_ID 匹配的国调指标目录','data_source_id':'准确对象/指标的源记录或已核实RPC绑定','time':'原用户窗口，不改日期或采样','unit':'源明确单位契约；未知保持未知'},
       'analysis_constraints':['unit_not_verified','business_quality_unknown','directory_definition_is_not_numeric_coverage']}
  if not object_name:out['missing_inputs'].append('object_name')
  else:
   model=preloaded_model if preloaded_model is not None else bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':object_name},page_size=20)
-  out['object_candidates']=model['rows'];out['object_read_from']=model.get('read_from','source')
+  model_codes=model.get('codes') or []
+  out['object_candidates']=[{**row,'ID':(model_codes[i].get('ID') if i<len(model_codes) else None) or row.get('ID')} for i,row in enumerate(model['rows'])]
+  out['object_read_from']=model.get('read_from','source')
   if model['reported_count']!=1 or len(model['rows'])!=1 or model.get('next_page'):
    out['state']='needs_object_disambiguation';out['missing_inputs'].append('unique_object_identity')
   else:
@@ -95,11 +97,13 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
    out['state']='ready_for_binding_lookup'
    out['next_actions']=[action('discover_national_measurements',{'method':method,'object_ids':[out['object']['id']],'metric_id':metric_row['MEAS_ID'],'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,'lookup_source':True},'核实准确对象/指标的数据源绑定；多个源分别列出，不能混算',['data_source_binding'])]
    return out
- definitions=bus.search_directory('metrics',query='发受' if goal in LOAD_TERMS else goal,table=table,limit=200);rows=definitions['rows'];out['metric_read_from']=definitions.get('read_from','source')
+ definitions=preloaded_metrics if preloaded_metrics is not None else bus.search_directory('metrics',query='发受' if goal in LOAD_TERMS else goal,table=table,limit=200);rows=definitions['rows'];out['metric_read_from']=definitions.get('read_from','source')
  if definitions.get('next_page'):
   out['state']='metric_catalog_incomplete';out['missing_inputs'].append('complete_scoped_metric_definitions');return out
  # Even if a fixture/cache returns extra rows, unrelated object definitions cannot win.
- rows=[r for r in rows if r.get('TABLE_NAME_ENG')==table]
+ from .measurements import METHOD_OBJECT_CODE
+ codes=definitions.get('codes') or []
+ rows=[r for i,r in enumerate(rows) if r.get('TABLE_NAME_ENG')==table or str((codes[i] if i<len(codes) else {}).get('OBJ_ID') or r.get('OBJ_ID') or '')==METHOD_OBJECT_CODE.get(method)]
  if goal in LOAD_TERMS:
   selected_scope='全社会口径' if business_scope=='全口径优先' else business_scope
   out['semantic_family']='regional_operating_load';names=LOAD_NAMES.get(selected_scope,set().union(*LOAD_NAMES.values()))
@@ -124,20 +128,106 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
  return out
 
 
-def resolve_business_queries(bus,business_goals,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1):
+def resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None,preferred_data_source_id=None):
+ """Resolve from local evidence and expose ambiguous choices explicitly."""
+ from .data_atlas import resolve_object_locally, search_atlas_metrics
+ if object_type not in OBJECTS:raise ValueError('Unsupported object type')
+ if not isinstance(business_goal,str) or not business_goal.strip() or len(business_goal)>128:raise ValueError('Bounded business metric name required')
+ business_goal=business_goal.strip()
+ catalog_factory=getattr(bus,'directory_catalog',None)
+ catalog=catalog_factory() if callable(catalog_factory) else None
+ choices=[]
+ if catalog is not None and object_name and object_type in OBJECTS and preloaded_model is None:
+  local=resolve_object_locally(catalog,OBJECTS[object_type][1],object_name)
+  candidates=local.get('candidates',[])
+
+  if candidates:
+   preloaded_model={'rows':[r.get('attributes',r) for r in candidates],'codes':[r.get('source_codes',{'ID':r.get('ID')}) for r in candidates],
+                    'reported_count':len(candidates),'next_page':None,'read_from':'local_index'}
+ method=OBJECTS[object_type][2]
+ service_factory=getattr(bus,'measurements',None)
+ service=service_factory() if callable(service_factory) else None
+ atlas=getattr(service,'binding_atlas',None)
+ object_id=None
+ if preloaded_model and len(preloaded_model.get('rows',[]))==1:
+  object_id=(preloaded_model.get('codes') or [{}])[0].get('ID') or preloaded_model['rows'][0].get('ID')
+ matches=search_atlas_metrics(catalog,business_goal,method=method,business_scope=business_scope,object_id=object_id,binding_atlas=atlas,limit=8) if catalog is not None else []
+ composite=next((m.get('composite_query') for m in matches if m.get('composite_query')),None)
+ definitions={'rows':matches,'codes':[{'OBJ_ID':m.get('object_code')} for m in matches], 'next_page':None,'read_from':'local_atlas'} if matches else None
+ out=_resolve_business_query(bus,business_goal,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preloaded_model,definitions)
+ if len(out.get('object_candidates', []))>1:
+  choices.append({'kind':'object_identity','candidates':out['object_candidates'],'ranking_basis':'user_confirmation_recommended','recommended_option_id':None,'user_confirmation_recommended':True})
+ if not matches and len(out.get('metric_candidates',[]))>1:
+  choices.append({'kind':'metric_scope','business_goal':business_goal,'candidates':out['metric_candidates'],
+                  'ranking_basis':'user_confirmation_recommended','recommended_option_id':None,'user_confirmation_recommended':True})
+ if matches and business_goal not in WEATHER:
+  out['atlas_metric_candidates']=matches
+  # A clear score lead may select one declared metric. Ties remain explicit choices.
+  decisive=len(matches)==1 or matches[0]['score']>matches[1]['score']
+  if business_goal not in LOAD_TERMS and not composite and not out.get('metric') and decisive and matches[0]['score']>0 and matches[0].get('MEAS_ID') and out.get('object') and start_time and end_time:
+   out['metric']=matches[0]
+   out['missing_inputs']=[x for x in out['missing_inputs'] if x!='unique_applicable_metric']
+   if not out['missing_inputs']:
+    out['state']='ready_for_binding_lookup'
+    out['next_actions']=[action('discover_national_measurements',{'method':method,'object_ids':[out['object']['id']], 'metric_id':str(matches[0]['MEAS_ID']),'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,'lookup_source':True},'核实本地目录候选的数据源绑定',['data_source_binding'])]
+  if out.get('metric') and all(m['MEAS_ID']!=out['metric']['MEAS_ID'] for m in matches):
+   matches=[out['metric'],*matches]
+  if len(matches)>1:
+   selected=out.get('metric',{}).get('MEAS_ID') if not composite else None
+   choices.append({'kind':'metric_scope','business_goal':business_goal,'candidates':matches,
+                   'ranking_basis':'explicit_preference' if selected and business_scope else 'semantic_facets' if selected else 'user_confirmation_recommended',
+                   'recommended_option_id':selected,'user_confirmation_recommended':not selected})
+  if composite:
+   out['state']='needs_component_selection'
+   out.pop('metric',None)
+   out['next_actions']=[]
+   out['composite_guidance']={'components':matches[0]['suggested_components'],'tool':'analyze_national_measurement_series','constraint':'选择并核实各分项的对象、指标、来源与口径后再对齐'}
+   if 'component_metrics' not in out['missing_inputs']:out['missing_inputs'].append('component_metrics')
+ if atlas is not None and out.get('object') and out.get('metric'):
+  method=OBJECTS[object_type][2]
+  point=atlas.build_data_source_choice_point(bus.fingerprint,method,out['object']['id'],str(out['metric']['MEAS_ID']),preferred_data_source_id)
+  candidates=point.get('candidates',[])
+  recommended=point.get('recommended_option_id')
+  if len(candidates)==1 and not preferred_data_source_id:recommended=candidates[0]['data_source_id']
+  if len(candidates)>1 or (preferred_data_source_id and not recommended):choices.append(point)
+  if (candidates or preferred_data_source_id) and not recommended:
+   out['state']='needs_data_source_selection'
+   out['next_actions']=[]
+   if 'data_source_id' not in out['missing_inputs']:out['missing_inputs'].append('data_source_id')
+  elif recommended and start_time and end_time and not out['missing_inputs']:
+   out['state']='ready_for_measurement_prepare'
+   out['data_source_origin']='verified_atlas_history'
+   out['next_actions']=[action('prepare_national_measurement_query',{'method':method,'object_ids':[out['object']['id']],
+    'metric_id':str(out['metric']['MEAS_ID']),'data_source_id':recommended,
+    'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,'wait_seconds':15,'inline_limit':20},
+    '使用本地已验证数据源查询原始窗口',['observed_numeric_records'])]
+ if choices:out['choice_points']=choices
+ return out
+
+
+def resolve_business_queries(bus,business_goals,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preferred_data_source_id=None):
  if not isinstance(business_goals,list) or not 1<=len(business_goals)<=6 or any(not isinstance(g,str) or not g.strip() or len(g)>128 for g in business_goals):
   raise ValueError('Select 1–6 nonempty bounded business goals')
  if object_type not in OBJECTS:raise ValueError('Unsupported object type')
  if object_name is not None and (not isinstance(object_name,str) or not object_name.strip() or len(object_name)>128):
   raise ValueError('Bounded object name required')
  domain,table,_=OBJECTS[object_type]
- preloaded_model=bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':object_name},page_size=20) if object_name else None
+ preloaded_model=None
+ if object_name:
+  from .data_atlas import resolve_object_locally
+  factory=getattr(bus,'directory_catalog',None)
+  local=resolve_object_locally(factory(), table, object_name)['candidates'] if callable(factory) else []
+  if local:
+   preloaded_model={'rows':[r['attributes'] for r in local],'codes':[r['source_codes'] for r in local],
+                    'reported_count':len(local),'next_page':None,'read_from':'local_index'}
+  else:
+   preloaded_model=bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':object_name},page_size=20)
  resolutions=[];grouped_meas={};other_actions=[];missing=[];states={}
  for goal in business_goals:
   resolved=resolve_business_query(
    bus,goal,object_type=object_type,object_name=object_name,
    start_time=start_time,end_time=end_time,business_scope=business_scope,
-   sample_minutes=sample_minutes,preloaded_model=preloaded_model,
+   sample_minutes=sample_minutes,preloaded_model=preloaded_model,preferred_data_source_id=preferred_data_source_id,
   )
   resolutions.append(resolved)
   states[resolved['business_goal']]=resolved['state']
@@ -162,11 +252,13 @@ def resolve_business_queries(bus,business_goals,object_type='电网',object_name
    purpose='单次批量核实同对象多个指标的数据源绑定与声明状态，减少多轮发现调用'
   next_actions.append(action('discover_national_measurements',args,purpose,['data_source_binding']))
  next_actions.extend(other_actions)
+ prepared=sum(1 for r in resolutions if r['state'] in ('ready_for_measurement_prepare','ready_for_records_prepare'))
  ready_count=sum(1 for r in resolutions if r['state']=='ready_for_binding_lookup')
  return {
   'resolutions':resolutions,
+  'choice_points':[point for resolution in resolutions for point in resolution.get('choice_points',[])],
   'next_actions':next_actions,
   'missing_inputs':missing,
   'states':states,
-  'summary':{'total':len(resolutions),'ready_for_binding_lookup':ready_count,'unresolved':len(resolutions)-ready_count},
+  'summary':{'total':len(resolutions),'ready_for_binding_lookup':ready_count,'unresolved':len(resolutions)-ready_count-prepared,**({'ready_for_prepare':prepared} if prepared else {})},
  }

@@ -30,6 +30,26 @@ ROUTES={
  'AclineDevMeasure':('DevMeasureHis','SG_DEV_ACLINE_B'),
  'BusbarDevMeasure':('DevMeasureHis','SG_DEV_BUSBAR_B'),
  'TransformerWindDevMeasure':('DevMeasureHis','SG_DEV_TRANSFMWD_B')}
+OBJ_ID_EXPECTED_TABLE = {
+ '0101':'SG_CON_PWRGRID_B','0111':'SG_CON_PLANT_B','0112':'SG_CON_SUBSTATION_B',
+ '0401':'SG_CON_SECTION_B','0150':'SG_CON_HVDCSYS_B','0151':'SG_CON_CONVERTER_B',
+ '1101':'SG_DEV_GENERATOR_B','1201':'SG_DEV_ACLINE_B','1301':'SG_DEV_BUSBAR_B',
+ '1402':'SG_DEV_TRANSFMWD_B'}
+
+METHOD_OBJECT_CODE = {method: code for method, (_, table) in ROUTES.items()
+                      for code, expected in OBJ_ID_EXPECTED_TABLE.items() if expected == table}
+
+
+def metric_match_basis(method, table, object_code):
+    if table == ROUTES[method][1]:
+        return 'table_exact'
+    if object_code == METHOD_OBJECT_CODE[method]:
+        return 'object_type_match'
+    if not table and not object_code:
+        return 'unscoped_generic'
+    return None
+
+
 CHINA=ZoneInfo('Asia/Shanghai')
 EVIDENCE_JOB_MAX_BYTES=1024*1024*1024
 EVIDENCE_TOTAL_MAX_BYTES=10*1024*1024*1024
@@ -98,6 +118,9 @@ class NationalMeasurements:
         self._history_table_cache={}
         self._metric_def_cache={}
         self.fingerprint=source_fingerprint;self.engine=QueryEngine(self.root/'jobs')
+        from .binding_atlas import BindingAtlas
+        self.binding_atlas=BindingAtlas(self.engine.path)
+        self.binding_atlas.configure_lazy_backfill(self)
         self.workers={};self.lock=threading.Lock()
         self._configure_metric_defaults(metric_defaults or {})
 
@@ -211,29 +234,37 @@ class NationalMeasurements:
         cached = self._metric_def_cache.get((method, metric_id))
         if cached is not None and time.monotonic() - cached[0] < 300:
             return cached[1]
-        table = ROUTES[method][1]
-        if callable(self.directory_catalog):
-            catalog = self.directory_catalog()
-            res = catalog.directory('metrics', query=metric_id, table=table, limit=20)
-            matched = []
-            for idx, row in enumerate(res.get('rows', [])):
-                codes = (res.get('codes') or [])[idx] if idx < len(res.get('codes') or []) else {}
-                row_mid = str(codes.get('MEAS_ID') or row.get('MEAS_ID') or '')
-                row_tbl = str(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG') or '')
-                if row_mid == metric_id and (not row_tbl or row_tbl == table):
-                    matched.append({'MEAS_ID': metric_id, 'NAME_CHN': row.get('NAME_CHN'), 'DESCR': row.get('DESCR')})
-            if matched:
-                out = {'reported_count': len(matched), 'next_page': None, 'rows': matched, 'configured': False}
+        catalog = self.directory_catalog() if callable(self.directory_catalog) else None
+        columns = ['MEAS_ID', 'NAME_CHN', 'DESCR', 'TABLE_NAME_ENG', 'OBJ_ID']
+        groups = {'table_exact': [], 'object_type_match': [], 'unscoped_generic': []}
+        page = 1
+        while page is not None:
+            if catalog is not None:
+                result = catalog.directory('metrics', query=metric_id, page_index=page, limit=200)
+            else:
+                sql = f"SELECT {','.join(columns)} FROM SG_DB:SG_SYS_MEAS_B WHERE MEAS_ID='{source_id(metric_id)}'"
+                result = query_sql(self.call, 'SG_SYS_MEAS_B', columns, sql, page_index=page, page_size=200)
+            codes = result.get('codes') or []
+            for index, row in enumerate(result['rows']):
+                raw = codes[index] if index < len(codes) else {}
+                values = {k: str(raw.get(k) or row.get(k) or '').strip()
+                          for k in ('MEAS_ID', 'TABLE_NAME_ENG', 'OBJ_ID')}
+                if values['MEAS_ID'] != metric_id:
+                    continue
+                basis = metric_match_basis(method, values['TABLE_NAME_ENG'], values['OBJ_ID'])
+                if basis:
+                    groups[basis].append({**values, 'NAME_CHN': row.get('NAME_CHN'),
+                                          'DESCR': row.get('DESCR'), 'match_basis': basis})
+            page = result.get('next_page')
+        for basis, rows in groups.items():
+            if rows:
+                out = {'reported_count': len(rows), 'next_page': None, 'rows': rows,
+                       'configured': False, 'match_basis': basis}
+                if basis == 'object_type_match':
+                    out['catalog_table_mismatch'] = True
                 self._metric_def_cache[(method, metric_id)] = (time.monotonic(), out)
                 return out
-            if res.get('next_page') is None:
-                return {'reported_count': 0, 'next_page': None, 'rows': [], 'configured': False}
-        sql = "SELECT MEAS_ID,NAME_CHN,DESCR FROM SG_DB:SG_SYS_MEAS_B WHERE TABLE_NAME_ENG='" + table + "' AND MEAS_ID='" + metric_id + "'"
-        definition = query_sql(self.call, 'SG_SYS_MEAS_B', ['MEAS_ID', 'NAME_CHN', 'DESCR'], sql, page_size=20)
-        out = {**definition, 'configured': False}
-        if definition.get('reported_count', 0) > 0:
-            self._metric_def_cache[(method, metric_id)] = (time.monotonic(), out)
-        return out
+        return {'reported_count': 0, 'next_page': None, 'rows': [], 'configured': False}
 
     def resolve_default_metric(self,method,business_metric):
         if method not in ROUTES or not isinstance(business_metric,str) or not business_metric.strip():
@@ -283,7 +314,8 @@ class NationalMeasurements:
         pool_rows = []
         pool_codes = []
         try:
-            for page_index in range(1, 11):
+            page_index = 1
+            while page_index is not None:
                 pool_res = catalog.directory('metrics', table=expected_table, page_index=page_index, limit=200, allow_source=False)
                 rows = pool_res.get('rows', [])
                 if not rows:
@@ -291,12 +323,10 @@ class NationalMeasurements:
                 pool_rows.extend(rows)
                 codes = pool_res.get('codes') or []
                 pool_codes.extend(codes[idx] if idx < len(codes) else {} for idx in range(len(rows)))
-                if pool_res.get('next_page') is None:
-                    break
+                page_index = pool_res.get('next_page')
         except BridgeError:
             if not pool_rows:
                 return []
-        from .operations import OBJ_ID_EXPECTED_TABLE
         core_target = self._strip_metric_modifiers(target_name)
         core_bi = {core_target[i:i+2] for i in range(max(0, len(core_target) - 1))}
         core_ch = set(core_target)
@@ -308,7 +338,7 @@ class NationalMeasurements:
             mid = str(codes.get('MEAS_ID') or row.get('MEAS_ID') or '')
             tbl = str(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG') or '')
             obj_id = str(codes.get('OBJ_ID') or row.get('OBJ_ID') or '')
-            if not mid or mid == metric_id or mid in seen or (tbl and tbl != expected_table):
+            if not mid or mid == metric_id or mid in seen or not metric_match_basis(method, tbl, obj_id):
                 continue
             declared_expected = OBJ_ID_EXPECTED_TABLE.get(obj_id)
             if declared_expected and declared_expected != expected_table:
@@ -325,7 +355,7 @@ class NationalMeasurements:
                 + len(core_ch & set(cand_core)) * 2
                 + len(raw_bi & cand_raw_bi)
             )
-            alt = {'MEAS_ID': mid, 'TABLE_NAME_ENG': expected_table}
+            alt = {'MEAS_ID': mid, 'TABLE_NAME_ENG': tbl, 'OBJ_ID': obj_id}
             if name:
                 alt['NAME_CHN'] = name
             if mtype:
@@ -349,6 +379,11 @@ class NationalMeasurements:
                 entry['source_lookup_state']='failed';entry['binding_status']='source_key_lookup_failed'
                 entry['source_lookup_error']={'reason':source_error.reason,'source_code':source_error.source_code}
             elif source_candidates is not None:
+                for candidate in source_candidates.get('candidate_bindings', []):
+                    for object_id in object_ids:
+                        self.binding_atlas.record_observation(self.fingerprint, method, object_id,
+                            metric_id, candidate['data_source_id'], status='history_key_candidate',
+                            window_start=start_time, window_end=end_time, evidence_origin='source_history_key')
                 entry.update(source_candidates)
                 candidates=entry['candidate_bindings']
                 entry['binding_status']='source_scan_incomplete' if not entry['source_key_scan_complete'] else 'unique_source_candidate' if len(candidates)==1 else 'ambiguous' if candidates else 'not_observed'
@@ -360,6 +395,7 @@ class NationalMeasurements:
                     candidate['observed_evidence_count']=len(verified['evidence']) if verified else 0
             try:
                 declaration=self._lookup_metric_definition(method,metric_id)
+                entry.update({k: declaration[k] for k in ('match_basis', 'catalog_table_mismatch') if k in declaration})
                 entry['metric_declaration_status']='not_declared_for_object_type' if declaration['reported_count']==0 else 'declared'
             except BridgeError:
                 pass
@@ -547,13 +583,14 @@ class NationalMeasurements:
         start,end=aware(start_time),aware(end_time)
         if any(t.second or t.microsecond for t in (start,end)):raise ValueError('Raw minute queries require minute-aligned endpoints')
         if start>=end:raise ValueError('Start must precede end')
-        # Definitions are scoped to object table; never reuse metric labels across types.
+        # Keep the original declaration even when OBJ_ID resolves a table mismatch.
         definition=self._lookup_metric_definition(method,metric_id)
         if definition['reported_count']==0:raise BridgeError('metric_not_declared_for_object_type')
         query={'method':method,'object_ids':object_ids,'metric_id':metric_id,'data_source_id':data_source_id,
                'sample_minutes':sample_minutes,'temporal_semantics':temporal_semantics(sample_minutes),'unit':None,'metric_definitions':definition['rows'],
                'metric_definition_count':definition['reported_count'],'metric_definitions_complete':definition['next_page'] is None,
                'unit_basis':'not_provided_by_source','business_quality':'unknown'}
+        query.update({k: definition[k] for k in ('match_basis', 'catalog_table_mismatch') if k in definition})
         if definition.get('configured'):
             query['metric_defaults_version'] = self.metric_defaults_version
         window=min(6*3600,(1000//len(object_ids))*sample_minutes*60)
@@ -562,6 +599,7 @@ class NationalMeasurements:
         return {'task':task_status(job,'measurement_query','queued',completed=0,total=len(plan.shards),unit='shards'),
                 'job_id':job,'state':'queued','source_shards':len(plan.shards),'source_fingerprint':self.fingerprint,
                 'object_ids':object_ids,'metric_id':metric_id,'data_source_id':data_source_id,'temporal_semantics':temporal_semantics(sample_minutes),
+                **{k: definition[k] for k in ('match_basis', 'catalog_table_mismatch') if k in definition},
                 'unit':None,'unit_basis':'not_provided_by_source','metric_definitions':definition['rows'],
                 'business_quality':'unknown','start_time':start_time,'end_time_exclusive':end_time,
                 'metric_defaults_version':query.get('metric_defaults_version'),
@@ -726,13 +764,41 @@ class NationalMeasurements:
             r['gaps']=[{'reason':'measurement_coverage_unverified','message':'已有记录不证明完整采样覆盖；只报告实际已取得范围。','scope':{'job_id':job_id}}]
         return r
 
+    def _record_atlas_job(self, job_id, query, result, *, evidence_origin='measurement_job'):
+        if result['state'] != 'succeeded':
+            return 0
+        # Points carry source object identity in the series, including multi-object jobs.
+        with self.engine._db() as db:
+            stamp = db.execute("SELECT max(updated) FROM attempts WHERE job=? AND state='committed'", (job_id,)).fetchone()[0]
+            counts = {row['object_id']: (row['total'], row['valid']) for row in db.execute(
+                "SELECT json_extract(series,'$.object_id') AS object_id, count(*) AS total, "
+                "sum(CASE WHEN quality='valid' THEN 1 ELSE 0 END) AS valid FROM points WHERE job=? GROUP BY object_id", (job_id,))}
+        recorded = 0
+        expected = result['expected_point_count'] // len(query['object_ids'])
+        for object_id in query['object_ids']:
+            total, valid = counts.get(object_id, (0, 0))
+            if total and not valid:
+                continue  # Invalid-only samples establish neither non-empty numeric data nor emptiness.
+            recorded += self.binding_atlas.record_job_once(job_id, self.fingerprint, query['method'],
+                object_id, query['metric_id'], query['data_source_id'],
+                status='verified_non_empty' if valid else 'verified_empty',
+                point_count=valid, expected_count=expected,
+                window_start=result['start_time'], window_end=result['end_time_exclusive'],
+                verified_at=datetime.fromtimestamp(stamp, timezone.utc).isoformat() if stamp else None,
+                evidence_origin=evidence_origin)
+        return recorded
+
     def fetch(self,job_id,max_calls=10,retry_failed=False,background=False,*,slot_seconds=30,include_hourly_summary=False):
         plan,query=self._plan(job_id);positive(max_calls,'max_calls')
         if max_calls>50:raise ValueError('At most 50 calls per advance step')
         def advance(retry):
             return self.engine.advance(job_id,lambda shard,cursor,timeout:self._fetch_page(query,job_id,shard,timeout),
                 source_fingerprint=self.fingerprint,max_calls=max_calls,max_elapsed_seconds=slot_seconds,retry_failed=retry)
-        if not background:advance(retry_failed);return self.status(job_id,include_hourly_summary=include_hourly_summary)
+        if not background:
+            advance(retry_failed)
+            result=self.status(job_id,include_hourly_summary=include_hourly_summary)
+            self._record_atlas_job(job_id, query, result)
+            return result
         with self.lock:
             if job_id in self.workers and self.workers[job_id].is_alive():return self.status(job_id)
             if sum(t.is_alive() for t in self.workers.values())>=2:raise ValueError('Two background jobs already active')
@@ -744,7 +810,9 @@ class NationalMeasurements:
                 try:
                     while True:
                         r=advance(retry);retry=False
-                        if r['state']!='paused':break
+                        if r['state']!='paused':
+                            self._record_atlas_job(job_id, query, self.status(job_id))
+                            break
                 finally:
                     SOURCE_CALLS.reset(counter_token)
                     with self.lock:self.workers.pop(job_id,None)

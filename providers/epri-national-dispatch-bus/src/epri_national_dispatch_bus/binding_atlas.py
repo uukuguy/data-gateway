@@ -1,0 +1,224 @@
+"""Locally observed source bindings, partitioned by source fingerprint."""
+
+import sqlite3
+import threading
+from contextlib import nullcontext
+from datetime import datetime, timezone
+
+
+class BindingAtlas:
+    def __init__(self, path):
+        self.path = str(path)
+        self._backfill = None
+        self._backfill_complete = False
+        self._backfill_lock = threading.Lock()
+        with sqlite3.connect(self.path) as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS observed_metric_atlas (
+                source_fingerprint TEXT NOT NULL, method TEXT NOT NULL,
+                object_id TEXT NOT NULL, metric_id TEXT NOT NULL, data_source_id TEXT NOT NULL,
+                status TEXT NOT NULL, usage_count INTEGER NOT NULL DEFAULT 0,
+                last_used_at TEXT, last_point_count INTEGER, last_expected_count INTEGER,
+                last_window_start TEXT, last_window_end TEXT, last_verified_at TEXT,
+                evidence_origin TEXT, PRIMARY KEY(source_fingerprint,method,object_id,metric_id,data_source_id))""")
+
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS atlas_recorded_bindings (source_fingerprint TEXT NOT NULL, job_id TEXT NOT NULL, object_id TEXT NOT NULL, PRIMARY KEY(source_fingerprint, job_id, object_id))"
+            )
+
+    def record_observation(
+        self,
+        source_fingerprint,
+        method,
+        object_id,
+        metric_id,
+        data_source_id,
+        *,
+        status,
+        point_count=None,
+        expected_count=None,
+        window_start=None,
+        window_end=None,
+        evidence_origin="measurement_job",
+        verified_at=None,
+        _db=None,
+    ):
+        if status not in {
+            "verified_non_empty",
+            "verified_empty",
+            "history_key_candidate",
+        }:
+            raise ValueError("Invalid observation status")
+        if not all((source_fingerprint, method, object_id, metric_id, data_source_id)):
+            raise ValueError("Complete binding identity required")
+        now = verified_at or datetime.now(timezone.utc).isoformat()
+        with nullcontext(_db) if _db is not None else sqlite3.connect(self.path) as db:
+            if status == "history_key_candidate":
+                # A record key is weaker evidence than a completed RPC.
+                db.execute(
+                    """INSERT OR IGNORE INTO observed_metric_atlas
+                       (source_fingerprint,method,object_id,metric_id,data_source_id,status,
+                        last_window_start,last_window_end,evidence_origin) VALUES(?,?,?,?,?,?,?,?,?)""",
+                    (
+                        source_fingerprint,
+                        method,
+                        object_id,
+                        metric_id,
+                        data_source_id,
+                        status,
+                        window_start,
+                        window_end,
+                        evidence_origin,
+                    ),
+                )
+                return
+            changed = db.execute(
+                """INSERT INTO observed_metric_atlas VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(source_fingerprint,method,object_id,metric_id,data_source_id) DO UPDATE SET
+                usage_count=observed_metric_atlas.usage_count+1,
+                status=excluded.status, last_used_at=excluded.last_used_at,
+                last_point_count=excluded.last_point_count, last_expected_count=excluded.last_expected_count,
+                last_window_start=excluded.last_window_start, last_window_end=excluded.last_window_end,
+                last_verified_at=excluded.last_verified_at, evidence_origin=excluded.evidence_origin
+                WHERE observed_metric_atlas.last_verified_at IS NULL OR
+                      observed_metric_atlas.last_verified_at <= excluded.last_verified_at""",
+                (
+                    source_fingerprint,
+                    method,
+                    object_id,
+                    metric_id,
+                    data_source_id,
+                    status,
+                    1,
+                    now,
+                    point_count,
+                    expected_count,
+                    window_start,
+                    window_end,
+                    now,
+                    evidence_origin,
+                ),
+            )
+
+            if not changed.rowcount:
+                db.execute(
+                    """UPDATE observed_metric_atlas SET usage_count=usage_count+1
+                           WHERE source_fingerprint=? AND method=? AND object_id=? AND metric_id=? AND data_source_id=?""",
+                    (source_fingerprint, method, object_id, metric_id, data_source_id),
+                )
+
+    def record_job_once(self, job_id, *identity, **observation):
+        with sqlite3.connect(self.path) as db:
+            inserted = db.execute(
+                "INSERT OR IGNORE INTO atlas_recorded_bindings VALUES (?,?,?)",
+                (identity[0], job_id, identity[2]),
+            ).rowcount
+            if not inserted:
+                return False
+            self.record_observation(*identity, **observation, _db=db)
+        return True
+
+    def backfill_from_existing_jobs(self, measurements):
+        """Import successful local jobs without making source calls."""
+        with sqlite3.connect(self.path) as db:
+            jobs = [
+                row[0]
+                for row in db.execute(
+                    """SELECT j.id FROM jobs j WHERE j.state='succeeded'
+                    AND (SELECT count(*) FROM atlas_recorded_bindings b
+                      WHERE b.job_id=j.id AND b.source_fingerprint=?) <
+                        json_array_length(json_extract(j.plan,'$.query_json'),'$.object_ids')
+                    ORDER BY j.rowid""",
+                    (measurements.fingerprint,),
+                )
+            ]
+        imported = 0
+        for job_id in jobs:
+            try:
+                _, query = measurements._plan(job_id)
+            except ValueError:
+                continue  # another source fingerprint
+            result = measurements.status(job_id)
+            imported += measurements._record_atlas_job(
+                job_id, query, result, evidence_origin="historical_measurement_job"
+            )
+        return imported
+
+    def configure_lazy_backfill(self, measurements):
+        self._backfill = measurements
+
+    def _ensure_backfill(self):
+        if self._backfill is not None and not self._backfill_complete:
+            with self._backfill_lock:
+                if not self._backfill_complete:
+                    self.backfill_from_existing_jobs(self._backfill)
+                    self._backfill_complete = True
+
+    def lookup_object_metric_bindings(
+        self, source_fingerprint, method, object_id, metric_id
+    ):
+        self._ensure_backfill()
+        with sqlite3.connect(self.path) as db:
+            db.row_factory = sqlite3.Row
+            return [
+                dict(row)
+                for row in db.execute(
+                    """SELECT * FROM observed_metric_atlas WHERE source_fingerprint=? AND method=? AND object_id=? AND metric_id=? ORDER BY usage_count DESC, data_source_id""",
+                    (source_fingerprint, method, object_id, metric_id),
+                )
+            ]
+
+    def verified_metric_counts(self, source_fingerprint, method, object_id):
+        self._ensure_backfill()
+        with sqlite3.connect(self.path) as db:
+            return dict(
+                db.execute(
+                    "SELECT metric_id, count(*) FROM observed_metric_atlas WHERE source_fingerprint=? AND method=? AND object_id=? AND status='verified_non_empty' GROUP BY metric_id",
+                    (source_fingerprint, method, object_id),
+                )
+            )
+
+    def build_data_source_choice_point(
+        self, source_fingerprint, method, object_id, metric_id, preferred=None
+    ):
+        rows = self.lookup_object_metric_bindings(
+            source_fingerprint, method, object_id, metric_id
+        )
+        candidates = [row for row in rows if row["status"] == "verified_non_empty"]
+        winner = None
+        basis = "user_confirmation_recommended"
+        if preferred:
+            winner = next(
+                (r for r in candidates if r["data_source_id"] == preferred), None
+            )
+            if winner:
+                basis = "explicit_preference"
+        elif candidates:
+            pool = candidates
+            if (
+                method == "PwrgridConMeasure"
+                and len(object_id) == 10
+                and object_id.startswith("0101")
+                and object_id.isdigit()
+            ):
+                local = [
+                    r
+                    for r in candidates
+                    if r["data_source_id"].startswith("0021" + object_id[4:6])
+                ]
+                if local:
+                    pool = local
+                    if len(local) == 1:
+                        basis = "province_prefix_preference"
+            if len(pool) == 1 or pool[0]["usage_count"] > pool[1]["usage_count"]:
+                winner = pool[0]
+                if basis != "province_prefix_preference":
+                    basis = "historical_habit"
+        return {
+            "kind": "data_source",
+            "object_id": object_id,
+            "metric_id": metric_id,
+            "candidates": candidates,
+            "ranking_basis": basis,
+            "recommended_option_id": winner["data_source_id"] if winner else None,
+            "user_confirmation_recommended": winner is None,
+        }

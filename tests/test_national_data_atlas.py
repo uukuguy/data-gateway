@@ -1,0 +1,182 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(
+    0,
+    str(
+        Path(__file__).resolve().parents[1] / "providers/epri-national-dispatch-bus/src"
+    ),
+)
+from epri_national_dispatch_bus.operations import NationalBus
+from epri_national_dispatch_bus.directory_catalog import normalized
+from epri_national_dispatch_bus.data_atlas import (
+    search_atlas_metrics,
+    summarize_table_families,
+    resolve_object_locally,
+)
+
+
+class DataAtlasTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.bus = NationalBus(
+            {
+                "url": "http://fixture",
+                "source_fingerprint": "test",
+                "state_path": self.tmp.name,
+            },
+            call=lambda *_: self.fail("unexpected source access"),
+        )
+        self.cat = self.bus.directory_catalog()
+        self.cat.clock = lambda: 1000
+
+    def seed(self, key, items, gen="one"):
+        with self.cat.db() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO targets(key,active,updated) VALUES(?,?,?)",
+                (key, gen, 1000),
+            )
+            db.executemany(
+                "INSERT INTO records VALUES(?,?,?,?)",
+                [
+                    (key, gen, str(i), json.dumps(item, ensure_ascii=False))
+                    for i, item in enumerate(items)
+                ],
+            )
+
+    def test_504_mismatched_and_empty_tables_are_included(self):
+        rows = [
+            normalized(
+                "metrics",
+                {
+                    "MEAS_ID": str(i),
+                    "NAME_CHN": "负荷",
+                    "OBJ_ID": "0101",
+                    "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B" if i < 414 else "",
+                },
+                {"MEAS_ID": str(i), "OBJ_ID": "0101"},
+            )
+            for i in range(504)
+        ]
+        rows.append(
+            normalized(
+                "metrics",
+                {
+                    "MEAS_ID": "other",
+                    "OBJ_ID": "1101",
+                    "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+                },
+                {},
+            )
+        )
+        self.seed("dictionary:metrics", rows)
+        first = self.cat.directory(
+            "metrics", table="SG_CON_PWRGRID_B", limit=200, allow_source=False
+        )
+        self.assertEqual(first["reported_count"], 504)
+        for i in range(504):
+            definition = self.bus.measurements()._lookup_metric_definition(
+                "PwrgridConMeasure", str(i)
+            )
+            self.assertTrue(definition["catalog_table_mismatch"])
+        self.assertTrue(
+            all(r["match_basis"] == "object_type_match" for r in first["rows"])
+        )
+
+    def test_repository_snapshot_all_grid_metrics_recalled(self):
+        path = (
+            Path(__file__).resolve().parents[1]
+            / "docs/validation/live-operating-inputs-2026-10-26/measure-switch-generator.json"
+        )
+        snapshot = json.loads(path.read_text())
+        rows = [
+            normalized(
+                "metrics", row, {"MEAS_ID": row["MEAS_ID"], "OBJ_ID": row["OBJ_ID"]}
+            )
+            for row in snapshot
+        ]
+        self.seed("dictionary:metrics", rows)
+        result = self.cat.directory(
+            "metrics", table="SG_CON_PWRGRID_B", limit=200, allow_source=False
+        )
+        self.assertEqual(
+            result["reported_count"], sum(row["OBJ_ID"] == "0101" for row in snapshot)
+        )
+        self.assertEqual(result["reported_count"], 422)
+        ranked = search_atlas_metrics(
+            self.cat,
+            "负荷",
+            method="PwrgridConMeasure",
+            business_scope="含低压分布式口径",
+        )
+        self.assertEqual(ranked[0]["MEAS_ID"], "51032001")
+        self.assertFalse(
+            any(
+                "负荷控制" in row["NAME_CHN"] or "预测" in row["NAME_CHN"]
+                for row in ranked
+            )
+        )
+        for row in snapshot:
+            if row["OBJ_ID"] == "0101":
+                result = self.bus.measurements()._lookup_metric_definition(
+                    "PwrgridConMeasure", row["MEAS_ID"]
+                )
+                self.assertGreater(result["reported_count"], 0)
+
+    def test_lazy_upgrade_and_actual_ranking(self):
+        rows = [
+            normalized(
+                "metrics",
+                {"MEAS_ID": str(i), "NAME_CHN": name, "OBJ_ID": "0101"},
+                {"OBJ_ID": "0101"},
+            )
+            for i, name in enumerate(
+                ["风电短期预测", "风电有功", "光伏有功", "电网负荷"]
+            )
+        ]
+        self.seed("dictionary:metrics", rows)
+        results = search_atlas_metrics(self.cat, "风电", method="PwrgridConMeasure")
+        self.assertEqual(results[0]["NAME_CHN"], "风电有功")
+        self.assertEqual(self.cat.atlas()["dictionary:metrics"], "one")
+        results = search_atlas_metrics(
+            self.cat, "新能源渗透率", method="PwrgridConMeasure"
+        )
+        self.assertIn(
+            "analyze_national_measurement_series",
+            [x["suggested_tool"] for x in results],
+        )
+
+    def test_family_examples_bounded_and_raw_code(self):
+        items = [
+            normalized(
+                "tables",
+                {"TABLE_NAME_ENG": "翻译", "TABLE_NAME_CHN": str(i)},
+                {"TABLE_NAME_ENG": "SG_TEST_H1_MEA_" + str(i)},
+            )
+            for i in range(7)
+        ]
+        self.seed("dictionary:tables", items)
+        family = summarize_table_families(self.cat)[0]
+        self.assertEqual(
+            (family["family"], family["count"], len(family["tables"])),
+            ("_H1_MEA_", 7, 3),
+        )
+
+    def test_object_alias_ambiguity(self):
+        items = [
+            normalized(
+                "objects",
+                {"ID": str(i), "NAME": name},
+                {"ID": str(i)},
+                "SG_CON_PWRGRID_B",
+            )
+            for i, name in enumerate(["安徽电网", "安徽省网"])
+        ]
+        self.seed("model:SG_CON_PWRGRID_B", items)
+        result = resolve_object_locally(self.cat, "SG_CON_PWRGRID_B", "安徽")
+        self.assertEqual(len(result["candidates"]), 2)
+        self.assertEqual(len(result["choice_points"]), 1)

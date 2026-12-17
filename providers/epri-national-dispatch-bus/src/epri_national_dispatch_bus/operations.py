@@ -15,6 +15,7 @@ import uuid
 from . import PROVIDER_ID, DISPLAY_NAME
 from .source import HTTPBridge, ModelReader, query_sql, IDENTIFIER, BridgeError
 from .planning import positive
+from .measurements import OBJ_ID_EXPECTED_TABLE, ROUTES
 from data_gateway.task_contract import task_status
 from data_gateway.evidence_scope import reconciliation_scope
 from .paging_policy import validate_time_filters, page_profile, replan_required, cost_gaps
@@ -30,11 +31,6 @@ DIRECTORIES = {
  'types':('SG_META_OBJECT',['CODE','NAME_ENG','NAME_CHN','CATEGORY'],'NAME_CHN','CODE'),
  'fields':('SG_META_PROPERTY',['TABLE_NAME_ENG','PROPERTY_NAME_ENG','PROPERTY_NAME_CHN','DATA_TYPE'],'PROPERTY_NAME_CHN','PROPERTY_NAME_ENG'),
  'metrics':('SG_SYS_MEAS_B',['MEAS_ID','TABLE_NAME_ENG','OBJ_ID','GEN_TYPE','OWNER','NAME_CHN','DESCR','MEAS_TYPE'],'NAME_CHN','MEAS_ID')}
-OBJ_ID_EXPECTED_TABLE = {
- '0101':'SG_CON_PWRGRID_B','0111':'SG_CON_PLANT_B','0112':'SG_CON_SUBSTATION_B',
- '0401':'SG_CON_SECTION_B','0150':'SG_CON_HVDCSYS_B','0151':'SG_CON_CONVERTER_B',
- '1101':'SG_DEV_GENERATOR_B','1201':'SG_DEV_ACLINE_B','1301':'SG_DEV_BUSBAR_B',
- '1402':'SG_DEV_TRANSFMWD_B'}
 
 def ident(value):
     if not isinstance(value,str) or not IDENTIFIER.fullmatch(value):raise ValueError('Invalid source identifier')
@@ -127,7 +123,7 @@ class NationalBus:
         from .bus_observation import job_summary
         return job_summary(self,kind,job,total)
 
-    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None):
+    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None,preferred_data_source_id=None):
         from .guidance import SELF_DESCRIPTION
         from .business_map import business_map
         data={'provider_id':PROVIDER_ID,'name':DISPLAY_NAME,'source_fingerprint':self.fingerprint,
@@ -143,14 +139,16 @@ class NationalBus:
             raise ValueError('Provide business_goal or business_goals, not both')
         if business_goal is not None:
             from .business_navigation import resolve_business_query
-            resolution=resolve_business_query(self,business_goal,object_type,object_name,start_time,end_time,business_scope,sample_minutes)
+            resolution=resolve_business_query(self,business_goal,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preferred_data_source_id=preferred_data_source_id)
+            data['choice_points']=resolution.get('choice_points', [])
             data['business_resolution']=resolution
             data['next_actions']=resolution['next_actions']
             if resolution['missing_inputs']:
                 data['gaps']=[{'reason':'business_query_needs_evidence','message':'业务查询尚需明确目录、身份或口径证据，不能据此推断源无数据。','scope':{'state':resolution['state'],'missing_inputs':resolution['missing_inputs']}}]
         elif business_goals is not None:
             from .business_navigation import resolve_business_queries
-            bundle=resolve_business_queries(self,business_goals,object_type,object_name,start_time,end_time,business_scope,sample_minutes)
+            bundle=resolve_business_queries(self,business_goals,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preferred_data_source_id=preferred_data_source_id)
+            data['choice_points']=bundle.get('choice_points', [])
             data['business_resolutions']=bundle['resolutions']
             data['business_resolution_summary']=bundle['summary']
             data['next_actions']=bundle['next_actions']
@@ -222,44 +220,26 @@ class NationalBus:
             data = {'rows': [row for row, _ in selected], 'codes': [codes for _, codes in selected],
                     'query_hits': hits, 'truncated': any(hit['next_page'] is not None for hit in hits), 'next_page': None}
         if kind == 'metrics':
-            from .measurements import ROUTES
+            from .data_atlas import extract_metric_facets
             methods = {table_name: method for method, (_, table_name) in ROUTES.items()}
             enriched = []
             for row, codes in zip(data['rows'], data['codes']):
                 raw_table = str(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG') or '')
                 raw_obj = str(codes.get('OBJ_ID') or row.get('OBJ_ID') or '')
-                item = {**row, 'measurement_method': methods.get(raw_table)}
                 expected_table = OBJ_ID_EXPECTED_TABLE.get(raw_obj)
-                if expected_table and raw_table and raw_table != expected_table:
-                    item['table_object_conflict'] = True
-                    item['expected_object_table'] = expected_table
-                    item['conflict_note'] = (
-                        f"目录登记表({raw_table})与对象类型({raw_obj}→{expected_table})不一致；"
-                        f"直接用{expected_table}对应的量测方法准备会被声明校验拒绝，也不要将对象编码改传其他对象类型的量测方法跨类型硬查；"
-                        f"请改选登记于{expected_table}的已声明同类指标，不要改用未验收的历史宽表做结构化替代查询。"
-                    )
-                    item['next_actions'] = []
+                method = methods.get(expected_table or raw_table)
+                item = {**row, **extract_metric_facets(row, codes), 'measurement_method': method}
+                if table and table in (raw_table, expected_table):
+                    item['match_basis'] = 'table_exact' if table == raw_table else 'object_type_match'
+                if expected_table and raw_table != expected_table:
+                    item.update(catalog_table_mismatch=True, expected_object_table=expected_table,
+                                recommended_measurement_method=method,
+                                conflict_note=f"目录登记表与对象类型不一致。按 OBJ_ID={raw_obj} 使用 {method}，实际覆盖须按窗口验证。")
                 enriched.append(item)
-            by_valid_table = {}
-            for item in enriched:
-                if not item.get('table_object_conflict'):
-                    tbl = str(item.get('TABLE_NAME_ENG') or '')
-                    if tbl:
-                        by_valid_table.setdefault(tbl, []).append(item)
-            for item in enriched:
-                if item.get('table_object_conflict'):
-                    expected_table = item['expected_object_table']
-                    target_mtype = str(item.get('MEAS_TYPE') or '')
-                    pool = by_valid_table.get(expected_table, [])
-                    same_type = [c for c in pool if target_mtype and str(c.get('MEAS_TYPE') or '') == target_mtype]
-                    other = [c for c in pool if c not in same_type]
-                    alts = []
-                    for c in (same_type + other)[:5]:
-                        alt = {k: c[k] for k in ('MEAS_ID', 'NAME_CHN', 'TABLE_NAME_ENG', 'MEAS_TYPE') if c.get(k) not in (None, '')}
-                        if alt.get('MEAS_ID'):
-                            alts.append(alt)
-                    item['same_table_alternatives'] = alts
             data['rows'] = enriched
+        elif kind == 'tables' and queries is None and data.get('read_from') == 'local_index':
+            from .data_atlas import summarize_table_families
+            data['table_families'] = summarize_table_families(catalog, query, object_code)
         return data
 
     def _live_directory(self,kind,query='',table=None,page_index=1,limit=20,object_code=None,service_tables=None):
@@ -271,7 +251,11 @@ class NationalBus:
         if table:
             ident(table)
             if 'TABLE_NAME_ENG' not in columns:raise ValueError('This directory has no table binding')
-            conditions.append('TABLE_NAME_ENG='+literal(table))
+            condition = 'TABLE_NAME_ENG='+literal(table)
+            code = next((k for k,v in OBJ_ID_EXPECTED_TABLE.items() if v == table), None)
+            if kind == 'metrics' and code:
+                condition = '(' + condition + ' OR OBJ_ID=' + literal(code) + ')'
+            conditions.append(condition)
         if object_code is not None:
             field={'tables':'OBJECT_CODE','types':'CODE','metrics':'OBJ_ID'}.get(kind)
             if field is None:raise ValueError('This dictionary has no object type filter')

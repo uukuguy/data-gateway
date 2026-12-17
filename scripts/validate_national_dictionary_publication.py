@@ -72,7 +72,7 @@ async def verify(session, snapshot, business_evidence=None, check_business_table
             status = row["binding_status"]
             if row["metric_id"] != metric or row["requested_window_verified"]:
                 raise ValueError(f"Unexpected metric identity or window verification: {metric}")
-            if row["native_preflight"] and status != "source_scope_window_not_verified":
+            if row["native_preflight"] and status not in {"source_scope_window_not_verified", "source_scope_window_not_verified_with_table_mismatch"}:
                 raise ValueError(f"Unsafe preflight on a declaration with a scope gap: {metric}")
             declarations[status] += 1
         if metric == "13052001" and not any(

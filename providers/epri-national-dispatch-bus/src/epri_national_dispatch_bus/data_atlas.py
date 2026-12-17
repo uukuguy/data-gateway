@@ -1,0 +1,335 @@
+"""Local navigation over active catalog generations."""
+
+import json
+import re
+
+DOMAINS = {
+    "load": ("负荷", "用电", "发受"),
+    "generation": ("发电", "出力"),
+    "wind": ("风电", "风力", "风机"),
+    "solar": ("光伏", "太阳能"),
+    "distributed": ("分布式",),
+    "renewable": ("新能源", "可再生"),
+    "thermal": ("火电", "煤电"),
+    "hydro": ("水电",),
+    "nuclear": ("核电",),
+    "storage": ("储能",),
+    "pumped_storage": ("抽水蓄能", "抽蓄"),
+    "tie_line": ("联络线", "联络"),
+    "section": ("断面",),
+    "reserve": ("备用",),
+    "curtailment": ("弃风", "弃光"),
+    "market": ("市场",),
+    "balance": ("平衡",),
+}
+
+
+def extract_metric_facets(row, codes):
+    from .measurements import OBJ_ID_EXPECTED_TABLE, ROUTES
+
+    code = str(codes.get("OBJ_ID") or row.get("OBJ_ID") or "")
+    table = (
+        OBJ_ID_EXPECTED_TABLE.get(code)
+        if code
+        else codes.get("TABLE_NAME_ENG") or row.get("TABLE_NAME_ENG")
+    )
+    method = next((m for m, (_, t) in ROUTES.items() if t == table), None)
+    text = " ".join(str(row.get(k) or "") for k in ("NAME_CHN", "DESCR"))
+    scope = next(
+        (
+            tag
+            for tag, words in [
+                ("distributed_low_voltage", ("低压分布式",)),
+                ("full_scope", ("全社会", "全口径")),
+                ("direct_dispatch", ("直调",)),
+                ("dispatch_scope", ("调度",)),
+                ("grid_connected", ("并网", "接入电网")),
+            ]
+            if any(w in text for w in words)
+        ),
+        "unspecified",
+    )
+    temporal = next(
+        (
+            tag
+            for tag, words in [
+                ("forecast_ultra_short", ("超短期预测",)),
+                ("forecast_day_ahead", ("日前预测", "日前预报")),
+                ("forecast_short", ("短期预测", "预测", "预报")),
+                ("plan", ("计划",)),
+                (
+                    "limit",
+                    (
+                        "上限",
+                        "下限",
+                        "限值",
+                        "受阻",
+                        "可切负荷",
+                        "理论功率",
+                        "可用功率",
+                    ),
+                ),
+            ]
+            if any(w in text for w in words)
+        ),
+        "actual",
+    )
+    return {
+        "object_code": code,
+        "measurement_method": method,
+        "scope_tag": scope,
+        "domain_tags": [k for k, v in DOMAINS.items() if any(w in text for w in v)],
+        "quantity_tag": next(
+            (x for x in ("有功", "无功", "电量", "电压", "电流", "功率") if x in text),
+            None,
+        ),
+        "temporal_tag": temporal,
+    }
+
+
+def table_family(name):
+    return next(
+        (p for p in ("_H1_MEA_", "_H_WEATHERLIVE_", "_H_PATH_", "_F_") if p in name),
+        "_B" if name.endswith("_B") else "other",
+    )
+
+
+def _records(catalog, target):
+    if target in ("dictionary:metrics", "dictionary:tables"):
+        catalog.atlas()
+        table = (
+            "atlas_metrics" if target.endswith("metrics") else "atlas_table_families"
+        )
+        with catalog.db() as db:
+            rows = db.execute(
+                "SELECT a.payload FROM "
+                + table
+                + " a JOIN targets t ON t.active=a.generation WHERE t.key=?",
+                (target,),
+            ).fetchall()
+        return [json.loads(r[0]) for r in rows]
+    with catalog.db() as db:
+        rows = db.execute(
+            "SELECT r.payload FROM records r JOIN targets t ON r.target=t.key AND r.generation=t.active WHERE r.target=?",
+            (target,),
+        ).fetchall()
+    return [json.loads(r[0]) for r in rows]
+
+
+def resolve_object_locally(catalog, table, object_name):
+    name = str(object_name).strip()
+    aliases = {name}
+    if table == "SG_CON_PWRGRID_B":
+        stem = re.sub(r"(省电网|省网|电网|省)$", "", name)
+        if stem:
+            aliases.update(
+                stem + suffix for suffix in ("", "省", "电网", "省网", "省电网")
+            )
+    with catalog.db() as db:
+        rows = db.execute(
+            """SELECT r.payload FROM records r JOIN targets t
+               ON t.key=r.target AND t.active=r.generation
+               WHERE r.target=? AND trim(json_extract(r.payload,'$.attributes.NAME'))
+               IN (SELECT value FROM json_each(?)) ORDER BY r.identity""",
+            ("model:" + table, json.dumps(sorted(aliases))),
+        )
+        candidates = [json.loads(row[0]) for row in rows]
+    return {
+        "candidates": candidates,
+        "choice_points": [
+            {
+                "kind": "object_identity",
+                "candidates": candidates,
+                "recommended_option_id": None,
+                "ranking_basis": "user_confirmation_recommended",
+            }
+        ]
+        if len(candidates) > 1
+        else [],
+    }
+
+
+def summarize_table_families(catalog, query="", object_code=None):
+    groups = {}
+    for item in _records(catalog, "dictionary:tables"):
+        row = item["attributes"]
+        name = str(
+            item.get("source_codes", {}).get("TABLE_NAME_ENG")
+            or row.get("TABLE_NAME_ENG")
+            or ""
+        )
+        if (
+            object_code
+            and str(
+                item.get("source_codes", {}).get("OBJECT_CODE")
+                or row.get("OBJECT_CODE")
+                or ""
+            )
+            != object_code
+        ):
+            continue
+        if (
+            query
+            and query.casefold()
+            not in (name + " " + str(row.get("TABLE_NAME_CHN") or "")).casefold()
+        ):
+            continue
+        family = item.get("facets", {}).get("family") or table_family(name)
+        groups.setdefault(family, []).append({**row, "TABLE_NAME_ENG": name})
+    return [
+        {"family": k, "count": len(v), "tables": v[:3]}
+        for k, v in sorted(groups.items())
+    ]
+
+
+def search_atlas_metrics(
+    catalog,
+    query,
+    *,
+    method=None,
+    business_scope=None,
+    object_id=None,
+    binding_atlas=None,
+    limit=8,
+):
+    matched = []
+    query_tags = [k for k, v in DOMAINS.items() if any(w in query for w in v)]
+    composite = (
+        "renewable_share"
+        if "渗透率" in query
+        else "net_load"
+        if "净负荷" in query
+        else "renewable"
+        if "新能源" in query
+        else None
+    )
+    if composite:
+        query_tags = list(
+            dict.fromkeys(
+                query_tags
+                + (
+                    ["load", "wind", "solar"]
+                    if composite in ("renewable_share", "net_load")
+                    else ["wind", "solar"]
+                )
+            )
+        )
+    scope_map = {
+        "含低压分布式口径": "distributed_low_voltage",
+        "全社会口径": "full_scope",
+        "全口径优先": "full_scope",
+        "调度口径": "dispatch_scope",
+        "直调口径": "direct_dispatch",
+    }
+    counts = (
+        binding_atlas.verified_metric_counts(catalog.bus.fingerprint, method, object_id)
+        if binding_atlas and object_id and method
+        else {}
+    )
+    for item in _records(catalog, "dictionary:metrics"):
+        row = item["attributes"]
+        facets = item.get("facets") or extract_metric_facets(
+            row, item.get("source_codes", {})
+        )
+        if method and facets["measurement_method"] != method:
+            continue
+        text = str(row.get("NAME_CHN") or "") + " " + str(row.get("DESCR") or "")
+        hits = sum(tag in facets["domain_tags"] for tag in query_tags)
+        metric_id = str(
+            item.get("source_codes", {}).get("MEAS_ID") or row.get("MEAS_ID") or ""
+        )
+        explicit = query == metric_id or query == row.get("NAME_CHN")
+        if not metric_id:
+            continue
+        if not explicit:
+            if query in {
+                "负荷",
+                "负荷曲线",
+                "电网负荷",
+                "运行负荷",
+                "用电负荷",
+                "省网负荷",
+                "电网运行负荷",
+            }:
+                if any(
+                    term in text
+                    for term in (
+                        "负荷控制",
+                        "占负荷",
+                        "可切负荷",
+                        "预计",
+                        "最小时刻",
+                        "行业负荷",
+                    )
+                ):
+                    continue
+            if any(word in query for word in ("预测", "预报")) and not facets[
+                "temporal_tag"
+            ].startswith("forecast"):
+                continue
+            if "计划" in query and facets["temporal_tag"] != "plan":
+                continue
+            if query and query not in text and not hits:
+                continue
+            if any(
+                term in text for term in ("作废", "废弃", "负荷管理", "需求响应")
+            ) and not any(
+                term in query for term in ("作废", "废弃", "负荷管理", "需求响应")
+            ):
+                continue
+            if facets["temporal_tag"] != "actual" and not any(
+                word in query
+                for word in (
+                    "预测",
+                    "预报",
+                    "计划",
+                    "限值",
+                    "受阻",
+                    "理论",
+                    "可用",
+                    "可切",
+                )
+            ):
+                continue
+        score = 1000 if explicit else hits * 10 + (15 if query and query in text else 0)
+        if "负荷" in query and "发受" in text and ("有功" in text or "电力" in text):
+            score += 20
+        if business_scope and facets["scope_tag"] == scope_map.get(business_scope):
+            score += 12
+        if "有功" in text or "电力" in text:
+            score += 6
+        if (
+            any(
+                term in text
+                for term in (
+                    "无功",
+                    "电量",
+                    "容量",
+                    "占比",
+                    "比率",
+                    "占负荷",
+                    "作废",
+                    "废弃",
+                    "负荷管理",
+                    "需求响应",
+                )
+            )
+            and not explicit
+        ):
+            score -= 30
+        candidate = {**row, **facets, "MEAS_ID": metric_id, "score": score}
+        if counts.get(metric_id):
+            candidate["verified_binding_count"] = counts[metric_id]
+            candidate["score"] += 8
+        if composite:
+            candidate["composite_query"] = composite
+            candidate["suggested_components"] = (
+                ["load", "wind", "solar"]
+                if composite in ("renewable_share", "net_load")
+                else ["wind", "solar"]
+            )
+            candidate["suggested_tool"] = "analyze_national_measurement_series"
+        matched.append(candidate)
+    return sorted(matched, key=lambda r: (-r["score"], str(r.get("MEAS_ID", ""))))[
+        :limit
+    ]

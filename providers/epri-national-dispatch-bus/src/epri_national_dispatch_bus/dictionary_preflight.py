@@ -20,15 +20,22 @@ def national_preflight(database):
 
 
 def preflight_route(metric_id, object_code, table, methods, declared_scopes):
+    from .measurements import OBJ_ID_EXPECTED_TABLE
+
+    expected = OBJ_ID_EXPECTED_TABLE.get(object_code)
+    mismatch = expected in methods and table != expected
+    if mismatch:
+        table = expected
     if not table or not object_code:
         return "source_object_table_unresolved", None
-    if table not in declared_scopes:
+    if not mismatch and table not in declared_scopes:
         return "declared_table_not_in_catalog", None
-    if declared_scopes[table] != {object_code}:
+    if not mismatch and declared_scopes[table] != {object_code}:
         return "declared_table_object_conflict", None
     if table not in methods:
         return "no_native_measurement_method_for_table", None
-    return "source_scope_window_not_verified", {
+    reason = "source_scope_window_not_verified"
+    return (reason + "_with_table_mismatch" if mismatch else reason), {
         "tool": "discover_national_measurements",
         "arguments": {"method": methods[table], "metric_id": metric_id, "lookup_source": True},
         "requires": ["object_ids", "start_time", "end_time"],

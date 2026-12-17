@@ -231,7 +231,7 @@ def search_metric_declarations(path, query, route_codes, offset, limit, expected
         if case_codes:
             order = {code: position for position, code in enumerate(case_codes)}
             matches.sort(key=lambda row: (
-                row["binding_status"] != "source_scope_window_not_verified",
+                row["binding_status"] not in {"source_scope_window_not_verified", "source_scope_window_not_verified_with_table_mismatch"},
                 order[row["metric_id"]],
             ))
     return {

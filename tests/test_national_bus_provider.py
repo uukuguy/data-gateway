@@ -156,11 +156,11 @@ class ProviderTests(unittest.TestCase):
         self.bus.call=call
         res=self.bus.search_directory('metrics',query='发受')
         by_id={r['MEAS_ID']:r for r in res['rows']}
-        self.assertTrue(by_id['51032001']['table_object_conflict'])
+        self.assertTrue(by_id['51032001']['catalog_table_mismatch'])
         self.assertEqual(by_id['51032001']['expected_object_table'],'SG_CON_PWRGRID_B')
-        self.assertNotIn('历史宽表结构化查询',by_id['51032001']['conflict_note'])
-        self.assertEqual(by_id['51032001']['next_actions'],[])
-        self.assertEqual([a['MEAS_ID'] for a in by_id['51032001']['same_table_alternatives']],['21032001'])
+        self.assertEqual(by_id['51032001']['recommended_measurement_method'],'PwrgridConMeasure')
+        self.assertEqual(by_id['51032001']['measurement_method'],'PwrgridConMeasure')
+        self.assertNotIn('拒绝',by_id['51032001']['conflict_note'])
         self.assertNotIn('table_object_conflict',by_id['21032001'])
 
 class RegistrationTests(unittest.TestCase):

@@ -47,6 +47,9 @@ class DirectoryCatalog:
     saved=db.execute("SELECT value FROM settings WHERE key='policy'").fetchone()
     legacy_size=(json.loads(saved[0]).get('page_size',100) if saved else 100)
     db.execute('UPDATE targets SET page_size=? WHERE page_size IS NULL',(min(legacy_size,200),))
+   db.execute('CREATE TABLE IF NOT EXISTS atlas_metrics(generation TEXT, identity TEXT, payload TEXT, PRIMARY KEY(generation,identity))')
+   db.execute('CREATE TABLE IF NOT EXISTS atlas_table_families(generation TEXT, identity TEXT, payload TEXT, PRIMARY KEY(generation,identity))')
+   db.execute('CREATE TABLE IF NOT EXISTS atlas_generations(target TEXT PRIMARY KEY, generation TEXT NOT NULL)')
    # Each metadata page commits rows and cursor atomically. A process restart
    # resumes that cursor; constructing a reader must not interrupt another runner.
   self.path.chmod(0o600)
@@ -56,6 +59,31 @@ class DirectoryCatalog:
   try:
    with db:yield db
   finally:db.close()
+ def _refresh_atlas(self,db,key,generation):
+  if key not in ('dictionary:metrics','dictionary:tables'):return
+  from .data_atlas import extract_metric_facets, table_family
+  table='atlas_metrics' if key=='dictionary:metrics' else 'atlas_table_families'
+  db.execute('DELETE FROM '+table)
+  records=db.execute('SELECT identity,payload FROM records WHERE target=? AND generation=?',(key,generation)).fetchall()
+  values=[]
+  for identity,payload in records:
+   item=json.loads(payload)
+   item['facets']=extract_metric_facets(item['attributes'],item.get('source_codes',{})) if key=='dictionary:metrics' else {'family':table_family(str(item.get('source_codes',{}).get('TABLE_NAME_ENG') or item['attributes'].get('TABLE_NAME_ENG') or ''))}
+   values.append((generation,identity,json.dumps(item,ensure_ascii=False)))
+  db.executemany('INSERT INTO '+table+' VALUES(?,?,?)',values)
+  db.execute('INSERT OR REPLACE INTO atlas_generations VALUES(?,?)',(key,generation))
+ def atlas(self):
+  # Upgrade older active catalog generations without source access.
+  with self.db() as db:
+   for key in ('dictionary:metrics','dictionary:tables'):
+    row=db.execute('SELECT active FROM targets WHERE key=?',(key,)).fetchone()
+    if row and row['active']:
+     ready=db.execute('SELECT generation FROM atlas_generations WHERE target=?',(key,)).fetchone()
+     if not ready or ready[0]!=row['active']:
+      if not db.in_transaction:db.execute('BEGIN IMMEDIATE')
+      active=db.execute('SELECT active FROM targets WHERE key=?',(key,)).fetchone()
+      if active and active[0]:self._refresh_atlas(db,key,active[0])
+   return {r['target']:r['generation'] for r in db.execute('SELECT * FROM atlas_generations')}
  def policy(self):
   with self.db() as db:r=db.execute("SELECT value FROM settings WHERE key='policy'").fetchone()
   return {**DEFAULT,**(json.loads(r[0]) if r else {})}
@@ -108,7 +136,14 @@ class DirectoryCatalog:
   where=['target=?','generation=?'];params=[]
   def attr(field):return "json_extract(payload,'$.attributes."+field+"')"
   def raw(field):return "COALESCE(NULLIF(json_extract(payload,'$.source_codes."+field+"'),''),"+attr(field)+")"
-  if table:where.append(attr('TABLE_NAME_ENG')+'=?');params.append(table)
+  if table:
+   if kind=='metrics':
+    from .measurements import OBJ_ID_EXPECTED_TABLE
+    object_codes=[code for code, value in OBJ_ID_EXPECTED_TABLE.items() if value==table]
+    if object_codes:
+     where.append('('+raw('TABLE_NAME_ENG')+'=? OR '+raw('OBJ_ID')+' IN ('+','.join('?' for _ in object_codes)+'))');params.extend([table,*object_codes])
+    else:where.append(attr('TABLE_NAME_ENG')+'=?');params.append(table)
+   else:where.append(attr('TABLE_NAME_ENG')+'=?');params.append(table)
   if args.get('service'):
    tables=service_tables(args['service'])
    if kind=='types':
@@ -134,6 +169,9 @@ class DirectoryCatalog:
   required=set(columns or [])|set(filters)
   if any(not required<=set(item['attributes']) for item in page):return None
   rows=[{k:v for k,v in item['attributes'].items() if k in columns} if columns else item['attributes'] for item in page]
+  if kind=='metrics' and table:
+   for row,item in zip(rows,page):
+    row['match_basis']='table_exact' if (item['source_codes'].get('TABLE_NAME_ENG') or item['attributes'].get('TABLE_NAME_ENG'))==table else 'object_type_match'
   return {'rows':rows,'codes':[item['source_codes'] for item in page],'reported_count':total,'next_page':args['page_index']+1 if offset+len(page)<total else None,'read_from':'local_index','source_accessed':False,'cache_checked_at':iso(state['updated']),'max_age_seconds':self.interval(key),'catalog_generation':state['active'],'code_only_fields':sorted({k for item in page for k in item.get('missing_translation_fields',[])}),'transaction_snapshot_verified':False}
  def status(self):
   policy=self.policy();targets=[]
@@ -197,6 +235,7 @@ class DirectoryCatalog:
       count=db.execute('SELECT count(*) FROM records WHERE target=? AND generation=?',(key,r['staging'])).fetchone()[0]
       if data['next_page'] is None:
        if count!=data['reported_count']:raise BridgeError('catalog_generation_count_mismatch')
+       self._refresh_atlas(db,key,r['staging'])
        db.execute('DELETE FROM pages')
        db.execute("UPDATE targets SET active=staging,staging=NULL,page=1,expected=?,updated=?,state='idle',requested=0,error=NULL WHERE key=?",(count,now,key))
        db.execute('DELETE FROM records WHERE target=? AND generation<>?',(key,r['staging']))

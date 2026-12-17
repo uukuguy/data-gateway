@@ -55,12 +55,12 @@ def _query_step(service, method, arguments, *, measurement=False):
     return data
 
 
-async def discover_national_bus(business_goal: str|None=None, object_type: Literal['电网','电厂','变电站','断面','直流系统','换流器','发电机','交流线路','母线','变压器绕组']='电网', object_name: str|None=None, start_time: str|None=None, end_time: str|None=None, business_scope: Literal['调度口径','全社会口径','含低压分布式口径','全口径优先']|None=None, sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, business_goals: Annotated[list[str],Field(min_length=1,max_length=6)]|None=None) -> Result:
-    """国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，覆盖所有同表已声明指标，不限负荷。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。"""
+async def discover_national_bus(business_goal: str|None=None, object_type: Literal['电网','电厂','变电站','断面','直流系统','换流器','发电机','交流线路','母线','变压器绕组']='电网', object_name: str|None=None, start_time: str|None=None, end_time: str|None=None, business_scope: Literal['调度口径','全社会口径','含低压分布式口径','全口径优先']|None=None, sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, business_goals: Annotated[list[str],Field(min_length=1,max_length=6)]|None=None, preferred_data_source_id: Annotated[str,Field(min_length=1,max_length=128)]|None=None) -> Result:
+    """国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。"""
     raise RuntimeError('Unbound')
 
 async def search_national_directory(kind: Literal['tables','types','fields','metrics'], query: str='', table: str|None=None, page_index: Annotated[int,Field(ge=1)]=1, limit: Annotated[int,Field(ge=1,le=200)]=20, object_code: str|None=None, access_mode: Literal['auto','source','cache']='auto', queries: Annotated[list[str],Field(min_length=1,max_length=8)]|None=None) -> Result:
-    """直接有界检索国调表、类型、字段或指标定义，不要求先建索引。多关键词优先使用queries一次合并检索（1–8个词），减少多轮试探。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。若metrics项标注table_object_conflict=true，说明目录表归属与OBJ_ID不一致，勿盲试跨表量测RPC。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。"""
+    """直接有界检索国调表、类型、字段或指标定义，不要求先建索引。多关键词优先使用queries一次合并检索（1–8个词），减少多轮试探。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。metrics按基础表或对应OBJ_ID匹配。catalog_table_mismatch=true时按recommended_measurement_method导航，实际覆盖仍须验证。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。"""
     raise RuntimeError('Unbound')
 
 async def lookup_national_dictionary(

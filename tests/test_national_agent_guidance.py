@@ -252,10 +252,13 @@ class GuidanceTests(unittest.TestCase):
         bus.call=no_extra_dir_call
         r_with_alt=svc.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='51032001',
             start_time='2026-06-15T00:00:00+08:00',end_time='2026-06-16T00:00:00+08:00',lookup_source=True)
-        alt_ids=[a['MEAS_ID'] for a in r_with_alt['same_table_alternatives']]
+        self.assertEqual(r_with_alt['metric_declaration_status'],'declared')
+        self.assertEqual(r_with_alt['match_basis'],'object_type_match')
+        self.assertTrue(r_with_alt['catalog_table_mismatch'])
+        self.assertNotIn('same_table_alternatives',r_with_alt)
+        alt_ids=[a['MEAS_ID'] for a in svc._same_table_alternatives('PwrgridConMeasure','51032001')]
         self.assertEqual(alt_ids[:2],['21032001','11032001'])
-        self.assertEqual([a['MEAS_ID'] for a in r_with_alt['gaps'][0]['scope']['same_table_alternatives']][:2],['21032001','11032001'])
-        self.assertEqual(bus_calls_before,1)
+        self.assertEqual(bus_calls_before,0)
         bus.call=custom_call
         svc._metric_def_cache[('PwrgridConMeasure','declared-metric')]=(time.monotonic(),{'reported_count':1,'next_page':None,'rows':[{'MEAS_ID':'declared-metric','NAME_CHN':'Fixture','DESCR':''}]})
         amb=svc.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='declared-metric',

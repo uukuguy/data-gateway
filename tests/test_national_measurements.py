@@ -118,12 +118,39 @@ class MeasurementJobTests(unittest.TestCase):
         deadline=time.monotonic()+3
         while time.monotonic()<deadline:
             r=self.service.status(p['job_id'])
-            if r['state']=='succeeded':break
+            if r['state']=='succeeded' and not r['background_running']:break
             time.sleep(.01)
         self.assertEqual(r['state'],'succeeded')
+        self.assertFalse(r['background_running'])
+        with self.service.engine._db() as db:
+            self.assertEqual(db.execute('SELECT usage_count FROM observed_metric_atlas').fetchone()[0], 1)
     def test_declared_method_and_sampling_are_validated(self):
         with self.assertRaises(ValueError):self.prepare(sample_minutes=7)
         with self.assertRaises(ValueError):self.service.prepare('writeMethod',['x'],'m','d','2021-01-01T00:00:00Z','2021-01-02T00:00:00Z')
+    def test_definition_precedence_and_original_table(self):
+        generic = {'MEAS_ID': 'metric-fixture'}
+        mismatch = {**generic, 'OBJ_ID': '0101', 'TABLE_NAME_ENG': 'SG_DEV_GENERATOR_B'}
+        exact = {**generic, 'TABLE_NAME_ENG': 'SG_CON_PWRGRID_B'}
+        foreign = {**generic, 'OBJ_ID': '1101'}
+        for rows, basis in (([foreign, generic], 'unscoped_generic'),
+                            ([generic, mismatch], 'object_type_match'),
+                            ([mismatch, exact], 'table_exact')):
+            self.service._metric_def_cache.clear()
+            def call(req, timeout):
+                self.assertIn("WHERE MEAS_ID='metric-fixture'", req['params']['sql'])
+                data = {'count':len(rows), 'values':rows}
+                return {'success':True, 'body':json.dumps({'code':'200', 'data':data})}
+            self.service.call = call
+            result = self.prepare()
+            self.assertEqual(result['match_basis'], basis)
+            self.assertEqual(result.get('catalog_table_mismatch', False), basis == 'object_type_match')
+            if basis == 'object_type_match':
+                self.assertEqual(result['metric_definitions'][0]['TABLE_NAME_ENG'], 'SG_DEV_GENERATOR_B')
+        self.service._metric_def_cache.clear()
+        rows = [foreign, {**exact, 'MEAS_ID':'other'}]
+        with self.assertRaisesRegex(Exception, 'metric_not_declared_for_object_type'):
+            self.prepare()
+
     def test_wrong_metric_type_is_rejected_before_business_rpc(self):
         self.service.call=lambda *a:{'success':True,'body':json.dumps({'code':'200','data':{'count':0,'values':[]}})}
         with self.assertRaisesRegex(Exception,'metric_not_declared_for_object_type'):

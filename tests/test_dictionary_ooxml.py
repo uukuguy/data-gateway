@@ -519,6 +519,11 @@ class NationalSnapshotTests(unittest.IsolatedAsyncioTestCase):
         reason, action = preflight_route("13052001", "0101", "SG_DEV_GENERATOR_B", methods, scopes)
         self.assertEqual(reason, "declared_table_object_conflict")
         self.assertIsNone(action)
+        methods["SG_CON_PWRGRID_B"] = "PwrgridConMeasure"
+        for table in ("SG_DEV_GENERATOR_B", ""):
+            reason, action = preflight_route("13052001", "0101", table, methods, scopes)
+            self.assertEqual(reason, "source_scope_window_not_verified_with_table_mismatch")
+            self.assertEqual(action["arguments"]["method"], "PwrgridConMeasure")
         reason, action = preflight_route("00002001", "1101", "SG_DEV_GENERATOR_B", methods, scopes)
         self.assertEqual(reason, "source_scope_window_not_verified")
         self.assertEqual(action["arguments"]["metric_id"], "00002001")

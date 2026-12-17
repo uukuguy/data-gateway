@@ -1,6 +1,6 @@
 # 国调数据网关内生数据导图（National Data Atlas）与元数据检索理解层实施方案
 
-2026-12-17 · 状态：方案已定版，准备在新会话实施（Phase 1–3 纯离线可完成；Phase 4 待内网恢复后执行）
+2026-12-17 · 状态：Phase 1–3 已离线实现，Phase 4 待内网恢复后执行
 
 ---
 
@@ -111,7 +111,7 @@ flowchart TB
 4. **契约与模块清单同步**：
    - 更新 `implementation.py`、`parameter_guidance.py`、`self_description.json`、`release_check.py`（注册 `data_atlas` 与 `binding_atlas`），重生成全部 6 份 `contracts/*.json`。
 5. **离线回归与本机联调更新**：
-   - 新建 `tests/test_national_data_atlas.py`（基于仓内 [`measure-switch-generator.json`](file:///Users/sujiangwen/sandbox/SGAI/data-gateway/docs/validation/live-operating-inputs-2026-10-26/measure-switch-generator.json) 等真实快照覆盖 504 电网指标放行、跨对象拦截、分面排序、多口径/多数据源 `choice_points`、习惯演化、冷启动回填、1 轮导图出并发参数）；
+   - 新建 `tests/test_national_data_atlas.py`（基于仓内 [`measure-switch-generator.json`](../validation/live-operating-inputs-2026-10-26/measure-switch-generator.json) 等真实快照覆盖 504 电网指标放行、跨对象拦截、分面排序、多口径/多数据源 `choice_points`、习惯演化、冷启动回填、1 轮导图出并发参数）；
    - 更新受 Phase 1 影响的旧单测（`test_national_bus_provider.py`、`test_national_agent_guidance.py`、`test_dictionary_ooxml.py`）；
    - 跑通全量离线门禁：`make test-fast && make test-bus-access && make test-wheel && make offline-check`，并升级验证本机联调实例（`18001` / `18787` / `18021` / `18023`）。
 
@@ -121,3 +121,11 @@ flowchart TB
 2. 打包 `linux/amd64` 升级部署至 `192.168.72.66:18007`，自动执行 `backfill_from_existing_jobs()` 从历史 `queries.sqlite3` 完成实证画像冷启动回填；
 3. 线上实测 `51032001` 一步直取及 `discover_national_bus(business_goals=["含低压分布式负荷", "含低压分布式光伏", "风电"])` 返回 `choice_points` + 并发就绪动作；
 4. 联合 Capstone 复跑同题，对比总轮次（目标由 17 轮压降至 `<= 5` 轮）与总耗时。
+
+## 五、离线使用与验证边界
+
+- 使用 `discover_national_bus` 时，传入对象名称、原始时间窗和一个业务目标或一组目标。客户端核对 `choice_points` 的 `kind`、`candidates`、`ranking_basis` 和 `recommended_option_id`。可传 `preferred_data_source_id` 指定已知来源。没有明确推荐时，由客户端提示选择。多个来源不混算。
+- `verified_atlas_history` 表示该来源过去返回过有效数值。准备动作保留原窗口，当前窗口的可用性和完整性仍须单独判断。任务历史在首次查询时从本机回填，重复读取同一任务不会增加使用次数。
+- `search_national_directory` 的指标行保留源登记表名。若 `catalog_table_mismatch=true`，按 `recommended_measurement_method` 导航。目录声明、历史记录键与实际取数分开判断。
+- 仓内快照包含 422 条电网指标。另用 414 条错表与 90 条空表合成数据覆盖现场异常分布。两组逐项检查声明解析，均不代表生产数值验收。回归入口为 `tests/test_national_data_atlas.py`、`tests/test_national_binding_atlas.py` 和 `tests/test_national_atlas_navigation.py`。
+- 在本机离线候选包上模拟目录切代中断，事务回滚后旧代仍可检索，后续切代成功。单事务内各重复五次，1,241 条合成指标与 4,361 条合成表目录的索引物化中位耗时分别为 16.4 ms、32.1 ms。计时不含取源、分页或事务提交。

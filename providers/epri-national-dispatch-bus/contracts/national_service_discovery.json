@@ -25,9 +25,9 @@
         "retry": "失败报告具体阶段及已完成范围；源请求预算不自动扩大，失败显式retry_failed；不承诺取消源端正在运行的请求。",
         "entrypoints": "capabilities=discover_national_bus；measurements=discover_national_measurements；objects=query_national_model_records；definitions=search_national_directory",
         "object_models": "{\"电网\":{\"domain\":\"container\",\"table\":\"SG_CON_PWRGRID_B\",\"columns\":[\"ID\",\"NAME\"],\"name_field\":\"NAME\",\"method\":\"PwrgridConMeasure\"},\"电厂\":{\"domain\":\"container\",\"table\":\"SG_CON_PLANT_B\",\"columns\":[\"ID\",\"NAME\"],\"name_field\":\"NAME\",\"method\":\"PlantConMeasure\"},\"发电机\":{\"domain\":\"generation\",\"table\":\"SG_DEV_GENERATOR_B\",\"columns\":[\"ID\",\"NAME\",\"ST_ID\"],\"name_field\":\"NAME\",\"station_field\":\"ST_ID\",\"method\":\"GeneratorDevMeasure\",\"disambiguation\":\"先按厂站名称查SG_CON_PLANT_B获得厂站原ID，再以ST_ID和NAME共同定位机组。\"}}",
-        "business_step_1": "用户给出对象名称、指标和时间后，按下面模型映射调用query_national_model_records，filters为源字段等值条件，取codes[].ID原编码。不要把显示名称填进编码参数。重名须结合厂站消歧，不能选第一条。",
-        "business_step_2": "用search_national_directory(kind=metrics,table=对象基础表,query=业务指标名)查适用指标；多个同义/口径词优先用queries传1至8个关键词合并检索，减少多轮试词。query支持NAME_CHN或MEAS_ID，没匹配时有界列出同表指标再按DESCR解释，不跨对象类型套码；若返回table_object_conflict=true，勿盲试跨表RPC。",
-        "business_step_3": "得到method、object_ids、metric_id后，调用discover_national_measurements，并附原start_time/end_time/sample_minutes与lookup_source=true，有界从总线实际记录发现候选数据源，不依赖先有成功缓存；同对象查多指标时优先传metric_ids或business_metrics（1至8项）单次批量查绑定与声明状态。candidate_bindings是记录键证据，verified_bindings是既有成功RPC证据，两者都不保证原窗覆盖。多个候选按next_actions调用sample_national_measurement_windows(data_source_ids=...)一次并列试查；字段/表/扫描未确认时报告具体缺项，不猜编码或换日期。",
+        "business_step_1": "优先用discover_national_bus查询对象、指标与历史实证。核对choice_points中的候选和推荐依据，历史命中不保证当前窗口覆盖。对象未解析时按下面模型映射调用query_national_model_records，filters为源字段等值条件，取codes[].ID原编码。不要把显示名称填进编码参数。重名须结合厂站消歧，不能选第一条。",
+        "business_step_2": "用search_national_directory(kind=metrics,table=对象基础表,query=业务指标名)查适用指标；多个同义/口径词优先用queries传1至8个关键词合并检索，减少多轮试词。query支持NAME_CHN或MEAS_ID，没匹配时有界列出同表指标再按DESCR解释，不跨对象类型套码；若返回catalog_table_mismatch=true，按OBJ_ID对应的recommended_measurement_method导航，勿跨对象类型套码。",
+        "business_step_3": "有verified_atlas_history推荐时可用返回的参数验证当前窗口。缺少实证时，得到method、object_ids、metric_id后，调用discover_national_measurements，并附原start_time/end_time/sample_minutes与lookup_source=true，有界从总线实际记录发现候选数据源，不依赖先有成功缓存；同对象查多指标时优先传metric_ids或business_metrics（1至8项）单次批量查绑定与声明状态。candidate_bindings是记录键证据，verified_bindings是既有成功RPC证据，两者都不保证原窗覆盖。多个候选按next_actions调用sample_national_measurement_windows(data_source_ids=...)一次并列试查；字段/表/扫描未确认时报告具体缺项，不猜编码或换日期。",
         "business_step_4": "唯一且未截断的数据源候选可按next_actions调用prepare_national_measurement_query；短窗（不超过10个分片，例如48小时内1分钟采样）建议直接带wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首屏样本，超时自动转后台。默认不内嵌hourly_summary以控制上下文体积；对<=72小时、1..20000点且亚小时采样任务，需按北京时间分时对比且免翻页时可显式传include_hourly_summary=true。长窗未完成再用get_national_measurement_query(wait_seconds=15)查看进度、覆盖和计数。候选键的正式RPC仍须本次取数验收；参数/源错误/空结果分别报告。已有准确引用可复用，不强制重查目录。",
         "business_step_5": "回答实际点数使用任务point_count，均值极值用完整任务aggregates，72小时内亚小时分时走势与对比可在prepare或get时显式传include_hourly_summary=true直接复用hourly_summary（无需重复翻页或导出）；多序列按时间戳对齐求复合和(sum)/差(diff)/比值(ratio)极值及同期分量时，直接调用纯本地只读analyze_national_measurement_series在服务端完成，避免拉取全量原始点；展示前10点不等于只取或只统计10点。续读用next_cursor，不重新取源。",
         "catalog_acceleration": "目录与模型先用完整且在有效期的本地索引或原条件的正查询页缓存；未建/未完整/过期/零命中自动核对总线。源失败是未能确认，不得解释为没有记录。read_from、cache_checked_at、max_age_seconds说明读取路径和新鲜度；目录核对时间不等于量测时间，索引不是源业务授权或事务快照。",
@@ -59,7 +59,7 @@
     {
       "id": "discover_national_bus",
       "name": "discover_national_bus",
-      "description": "国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，覆盖所有同表已声明指标，不限负荷。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "description": "国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -74,7 +74,7 @@
             ],
             "default": null,
             "title": "Business Goal",
-            "description": "业务指标名称或已知源指标编码，例如负荷、气温、旋转备用容量；不是对象名称，也不是一整段研究报告指令。不传（且未传business_goals）仅发现，零源读取。"
+            "description": "业务指标名称或已知源指标编码，例如负荷、气温、旋转备用容量。导图歧义见choice_points；不是对象名称，也不是一整段研究报告指令。不传（且未传business_goals）仅发现，零源读取。"
           },
           "object_type": {
             "default": "电网",
@@ -177,6 +177,21 @@
             "default": null,
             "title": "Business Goals",
             "description": "同一对象与窗口下的 1 至 6 个业务指标名称列表（与 business_goal 互斥），单次共享模型查表并合并后续量测发现动作以减少多轮调用。"
+          },
+          "preferred_data_source_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preferred Data Source Id",
+            "description": "显式偏好的数据源原编码。仅在对象与指标已有该来源的非空实证时推荐，无法确认时不自动切换来源。"
           }
         },
         "title": "discover_national_busArguments",
@@ -285,7 +300,7 @@
       },
       "contract": {
         "usage": {
-          "purpose": "国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，覆盖所有同表已声明指标，不限负荷。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "purpose": "国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
         },
         "capability_summary": {
@@ -308,7 +323,7 @@
     {
       "id": "search_national_directory",
       "name": "search_national_directory",
-      "description": "直接有界检索国调表、类型、字段或指标定义，不要求先建索引。多关键词优先使用queries一次合并检索（1–8个词），减少多轮试探。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。若metrics项标注table_object_conflict=true，说明目录表归属与OBJ_ID不一致，勿盲试跨表量测RPC。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "description": "直接有界检索国调表、类型、字段或指标定义，不要求先建索引。多关键词优先使用queries一次合并检索（1–8个词），减少多轮试探。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。metrics按基础表或对应OBJ_ID匹配。catalog_table_mismatch=true时按recommended_measurement_method导航，实际覆盖仍须验证。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -509,7 +524,7 @@
       },
       "contract": {
         "usage": {
-          "purpose": "直接有界检索国调表、类型、字段或指标定义，不要求先建索引。多关键词优先使用queries一次合并检索（1–8个词），减少多轮试探。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。若metrics项标注table_object_conflict=true，说明目录表归属与OBJ_ID不一致，勿盲试跨表量测RPC。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "purpose": "直接有界检索国调表、类型、字段或指标定义，不要求先建索引。多关键词优先使用queries一次合并检索（1–8个词），减少多轮试探。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。metrics按基础表或对应OBJ_ID匹配。catalog_table_mismatch=true时按recommended_measurement_method导航，实际覆盖仍须验证。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
         },
         "capability_summary": {
