@@ -237,7 +237,7 @@ class NationalBus:
                                 conflict_note=f"目录登记表与对象类型不一致。按 OBJ_ID={raw_obj} 使用 {method}，实际覆盖须按窗口验证。")
                 enriched.append(item)
             data['rows'] = enriched
-        elif kind == 'tables' and queries is None and data.get('read_from') == 'local_index':
+        elif kind == 'tables' and queries is None and data.get('read_from') in ('local_index','offline_snapshot'):
             from .data_atlas import summarize_table_families
             data['table_families'] = summarize_table_families(catalog, query, object_code)
         return data

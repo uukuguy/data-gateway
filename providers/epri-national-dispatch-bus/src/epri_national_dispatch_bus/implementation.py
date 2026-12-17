@@ -218,7 +218,10 @@ def make_tool(function,name):
 def load(gateway,contract):
     config=dict(gateway.catalog.settings.tool_connections.get(PROVIDER_ID,{}))
     metadata_only=config.get('metadata_only') is True
-    configured=bool(config.get('state_path') and (metadata_only or (config.get('url') and config.get('token_file'))))
+    if config.get('offline_catalog_path') and not metadata_only:
+        raise ValueError('National snapshot requires metadata_only=true')
+    snapshot=metadata_only and bool(config.get('offline_catalog_path'))
+    configured=snapshot or bool(config.get('state_path') and (metadata_only or (config.get('url') and config.get('token_file'))))
     def source_disabled(*args, **kwargs):
         raise BridgeError('provider_source_access_disabled')
 
@@ -229,7 +232,7 @@ def load(gateway,contract):
         if hasattr(gateway,'resource'):return gateway.resource(PROVIDER_ID,create_bus)
         if not hasattr(gateway,'_national_bus_provider'):gateway._national_bus_provider=create_bus()
         return gateway._national_bus_provider
-    if configured:
+    if configured and not snapshot:
         bus=service()  # Register without reading the source.
         bus.source_access_allowed=lambda:not metadata_only and getattr(gateway,'_provider_source_access_allowed',lambda provider:True)(PROVIDER_ID)
     bindings={}
@@ -240,9 +243,12 @@ def load(gateway,contract):
             async def handler(**arguments):
                 if not configured:
                     return result('unavailable',gaps=[gap('provider_not_configured','国调桥接连接尚未配置')],provenance={'provider_id':PROVIDER_ID,'source_requests':0,'source_access_attempted':False,'service_bus_calls':current_bus_calls([0,[]])})
-                if metadata_only and (operation != 'discover_national_measurements' or arguments.get('lookup_source')):
+                if metadata_only and not snapshot and (operation != 'discover_national_measurements' or arguments.get('lookup_source')):
                     return result('unavailable', gaps=[gap('provider_source_access_disabled', '当前连接仅提供国调指标元数据')], provenance={'provider_id': PROVIDER_ID, 'source_requests': 0})
                 def execute():
+                    if snapshot:
+                        from .offline_snapshot import read_snapshot
+                        return read_snapshot(config,operation,arguments)
                     bus=service()
                     if operation=='discover_national_bus':return bus.discover(**arguments)
                     if operation=='search_national_directory':return bus.search_directory(**arguments)
@@ -284,16 +290,21 @@ def load(gateway,contract):
                                   'source_accessed':counter[0]>0,'source_requests':counter[0],'service_bus_calls':current_bus_calls(counter),
                                   'source_request_scope':'current_call_only; background totals use data.source_calls',
                                   'request_kind':operation,'transaction_snapshot_verified':False}
+                    if snapshot:
+                        provenance.update(snapshot=data['snapshot'],source_access_attempted=False)
                     if status in {'ok','partial'}:
                         try:
                             from .directory_projection import project_directory_facts
-                            facts=project_directory_facts(operation,arguments,data,bus=service())
+                            facts=project_directory_facts(operation,arguments,data,bus=None if snapshot else service())
                             if facts:provenance['directory_facts']=facts
                         except Exception:
                             pass
                     return result(status,data=data,gaps=gaps,provenance=provenance)
                 except Exception as error:
                     reason=getattr(error,'reason','invalid_query' if isinstance(error,ValueError) else 'provider_execution_failed')
+                    if snapshot and reason in ('provider_source_access_disabled','dictionary_snapshot_unavailable','dictionary_revision_changed'):
+                        return result('unavailable',gaps=[gap(reason,{'provider_source_access_disabled':'离线快照禁止回源及业务取数。','dictionary_snapshot_unavailable':'离线目录快照不可读或不完整。','dictionary_revision_changed':'目录快照版本已变化，请重新核准。'}[reason])],
+                                      provenance={'provider_id':PROVIDER_ID,'data_environment':'offline_snapshot','source_accessed':False,'source_access_attempted':False,'source_requests':0,'service_bus_calls':current_bus_calls(counter)})
                     message='量测指标不属于所选对象表；请用search_national_directory按该表检索metrics，不跨类型套码。' if reason=='metric_not_declared_for_object_type' else '国调查询失败；核对字段、范围、源授权及任务状态，不跨源补齐。'
                     if reason=='aggregate_columns_must_match_group_by':message='聚合columns必须等于group_by；请明确分组字段，不能把参数拒绝解释为源无数据。'
                     if reason=='source_time_requires_date_literal':message='源时间列不能直接与Unix毫秒数字比较；请按源字段时间契约使用日期时间字面量，原始量测RPC的毫秒单位不适用于SQL时间列。'
@@ -359,11 +370,15 @@ def load(gateway,contract):
                     elif isinstance(error, BridgeError):
                         details['phase'] = operation
                     return result('error',gaps=[gap(reason,message,source_code=getattr(error,'source_code',None),**details)],
-                                  provenance={'provider_id':PROVIDER_ID,'retry_policy':'explicit_only','remote_cancellation_confirmed':False,'source_access_attempted':counter[0]>0,'source_requests':counter[0],'service_bus_calls':current_bus_calls(counter)})
+                                  provenance={**({'data_environment':'offline_snapshot','source_accessed':False} if snapshot else {}),'provider_id':PROVIDER_ID,'retry_policy':'explicit_only','remote_cancellation_confirmed':False,'source_access_attempted':counter[0]>0,'source_requests':counter[0],'service_bus_calls':current_bus_calls(counter)})
                 finally:
                     SOURCE_CALLS.reset(token)
             return handler
         tool=make_tool(bind(function,name),name)
-        tool.meta={'data-gateway/availability':{'status':'configured' if configured else 'not_configured','live_data_verified':False}}
+        available=configured
+        if snapshot:
+            from .offline_snapshot import TOOLS
+            available=name in TOOLS
+        tool.meta={'data-gateway/availability':{'status':'configured' if available else 'not_configured','live_data_verified':False}}
         bindings[item['execution']['target']]=tool
     return bindings

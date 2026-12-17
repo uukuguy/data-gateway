@@ -1,0 +1,188 @@
+"""The snapshot publication must not open online providers or measurement history."""
+
+import asyncio
+import json
+import sqlite3
+from unittest.mock import patch
+
+import pytest
+
+from data_gateway.instance_context import InstanceContext
+from data_gateway.toolset_runtime import ToolsetRuntime
+from epri_national_dispatch_bus.offline_snapshot import TOOLS
+from scripts.national_snapshot_contracts import registrations
+
+
+@pytest.fixture
+def offline(tmp_path):
+    path = tmp_path / "dictionary #1.sqlite"
+    rows = {
+        "metrics": [
+            dict(
+                MEAS_ID="51032001",
+                OBJ_ID="0101",
+                TABLE_NAME_ENG="SG_DEV_GENERATOR_B",
+                NAME_CHN="含低压分布式口径发受电有功功率",
+            ),
+            dict(
+                MEAS_ID="solar", OBJ_ID="0101", TABLE_NAME_ENG="", NAME_CHN="光伏有功"
+            ),
+            dict(
+                MEAS_ID="gen",
+                OBJ_ID="1101",
+                TABLE_NAME_ENG="SG_DEV_GENERATOR_B",
+                NAME_CHN="发电机有功",
+            ),
+        ],
+        "types": [dict(CODE="0101", NAME_CHN="电网")],
+        "tables": [
+            dict(
+                TABLE_NAME_ENG="SG_CON_PWRGRID_B",
+                TABLE_NAME_CHN="电网",
+                OBJECT_CODE="0101",
+            )
+        ],
+        "fields": [
+            dict(
+                TABLE_NAME_ENG="SG_CON_PWRGRID_B",
+                PROPERTY_NAME_ENG="ID",
+                PROPERTY_NAME_CHN="编码",
+            )
+        ],
+    }
+    with sqlite3.connect(path) as db:
+        db.executescript("""CREATE TABLE snapshot(revision TEXT);
+        INSERT INTO snapshot VALUES('rev1');
+        CREATE TABLE national_manifest(payload TEXT);
+        CREATE TABLE national_entries(kind TEXT,page INTEGER,position INTEGER,attributes TEXT,source_codes TEXT);""")
+        db.execute(
+            "INSERT INTO national_manifest VALUES (?)",
+            (
+                json.dumps(
+                    dict(
+                        finished_at="2026-12-07T00:00:00Z",
+                        counts={k: len(v) for k, v in rows.items()},
+                    )
+                ),
+            ),
+        )
+        for kind, items in rows.items():
+            db.executemany(
+                "INSERT INTO national_entries VALUES (?,1,?,?,?)",
+                [(kind, i, json.dumps(row), "{}") for i, row in enumerate(items)],
+            )
+    contract = tmp_path / "tools.json"
+    contract.write_text(
+        json.dumps(dict(contract_version=1, registrations=registrations()))
+    )
+    cfg = tmp_path / "gateway.json"
+    cfg.write_text(
+        json.dumps(
+            dict(
+                toolset_sources=[str(contract)],
+                tool_connections={
+                    "epri-national-dispatch-bus": dict(
+                        metadata_only=True,
+                        offline_catalog_path=str(path),
+                        offline_catalog_revision="rev1",
+                    )
+                },
+            )
+        )
+    )
+    with (
+        patch(
+            "epri_national_dispatch_bus.operations.HTTPBridge",
+            side_effect=AssertionError("transport"),
+        ),
+        patch("socket.socket.connect", side_effect=AssertionError("network")),
+    ):
+        runtime = ToolsetRuntime(InstanceContext.from_file(cfg))
+        assert runtime.published == TOOLS
+
+        def call(tool, **args):
+            result = asyncio.run(runtime.call(tool, args)).structuredContent
+            assert result["provenance"]["source_requests"] == 0
+            assert result["provenance"]["data_environment"] == "offline_snapshot"
+            return result
+
+        yield path, call
+
+
+def test_offline_catalog_and_choices(offline):
+    path, call = offline
+    before = path.read_bytes()
+    search = "search_national_directory"
+    result = call(search, kind="metrics", table="SG_CON_PWRGRID_B", limit=1)["data"]
+    assert result["reported_count"] == 2 and result["next_page"] == 2
+    assert result["rows"][0]["catalog_table_mismatch"]
+    assert result["snapshot"]["revision"] == "rev1"
+    assert (
+        call(search, kind="metrics", table="SG_CON_PWRGRID_B", limit=1, page_index=2)[
+            "data"
+        ]["rows"][0]["MEAS_ID"]
+        == "solar"
+    )
+    assert call(search, kind="types", object_code="0101")["data"]["reported_count"] == 1
+    assert (
+        call(search, kind="tables", query="电网")["data"]["table_families"][0]["family"]
+        == "_B"
+    )
+    assert (
+        call(search, kind="fields", table="SG_CON_PWRGRID_B", query="ID")["data"][
+            "reported_count"
+        ]
+        == 1
+    )
+    assert call(search, kind="metrics", query="absent")["data"]["reported_count"] == 0
+    assert (
+        len(call(search, kind="metrics", queries=["光伏", "发受"])["data"]["rows"]) == 2
+    )
+    rr = call(
+        "discover_national_bus",
+        business_goals=["负荷", "新能源渗透率"],
+        object_name="安徽",
+        business_scope="含低压分布式口径",
+    )
+    assert rr["status"] == "partial"
+    assert rr["data"]["environment"] == "offline_snapshot"
+    assert rr["data"]["business_resolutions"][0]["metric"]["MEAS_ID"] == "51032001"
+    assert rr["data"]["business_resolutions"][1]["composite_guidance"][
+        "components"
+    ] == ["load", "wind", "solar"]
+    assert not rr["provenance"]["next_actions"]
+    assert "offline_object_directory_unavailable" in {g["reason"] for g in rr["gaps"]}
+    m = call(
+        "discover_national_measurements",
+        method="PwrgridConMeasure",
+        object_ids=["0101340000"],
+        metric_ids=["51032001", "gen"],
+    )
+    assert m["data"]["batch_results"][0]["match_basis"] == "object_type_match"
+    assert m["data"]["batch_summary"]["not_declared"] == 1
+    assert m["status"] == "partial"
+    assert path.read_bytes() == before
+
+
+def test_fail_closed(offline):
+    path, call = offline
+    for tool, kwargs in [
+        ("search_national_directory", dict(kind="metrics", access_mode="source")),
+        ("discover_national_measurements", dict(lookup_source=True)),
+    ]:
+        assert (
+            call(tool, **kwargs)["gaps"][0]["reason"]
+            == "provider_source_access_disabled"
+        )
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE snapshot SET revision='rev2'")
+    assert (
+        call("discover_national_bus")["gaps"][0]["reason"]
+        == "dictionary_revision_changed"
+    )
+    path.unlink()
+    assert (
+        call("discover_national_bus")["gaps"][0]["reason"]
+        == "dictionary_snapshot_unavailable"
+    )
+    assert not path.exists()

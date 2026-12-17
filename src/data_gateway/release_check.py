@@ -9,7 +9,7 @@ MODULES = ('data_gateway.monitor_routes', 'data_gateway.monitor_store', 'data_ga
            'grid_database.binding_migration', 'data_gateway.task_contract', 'data_gateway.artifact_contract', 'data_gateway.file_artifacts',
            'data_gateway.data_maintenance', 'epri_national_dispatch_bus.exports', 'epri_national_dispatch_bus.hourly_mean',
            'epri_national_dispatch_bus.hourly_export_source', 'epri_national_dispatch_bus.series_alignment',
-           'epri_national_dispatch_bus.data_atlas', 'epri_national_dispatch_bus.binding_atlas',
+           'epri_national_dispatch_bus.offline_snapshot', 'epri_national_dispatch_bus.data_atlas', 'epri_national_dispatch_bus.binding_atlas',
            'epri_national_dispatch_bus.delivery_runs', 'epri_national_dispatch_bus.record_export_source',
            'epri_national_dispatch_bus.delivery_guidance', 'epri_national_dispatch_bus.contracts', 'epri_national_dispatch_bus', 'epri_national_dispatch_bus.implementation',
            'epri_national_dispatch_bus.execution', 'epri_national_dispatch_bus.operations', 'data_gateway', 'data_gateway.readonly_query', 'grid_database', 'epri_service_bus',

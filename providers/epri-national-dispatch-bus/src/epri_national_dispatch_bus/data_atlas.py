@@ -95,6 +95,8 @@ def table_family(name):
 
 
 def _records(catalog, target):
+    if hasattr(catalog, "atlas_records"):
+        return catalog.atlas_records(target)
     if target in ("dictionary:metrics", "dictionary:tables"):
         catalog.atlas()
         table = (
@@ -117,6 +119,8 @@ def _records(catalog, target):
 
 
 def resolve_object_locally(catalog, table, object_name):
+    if not getattr(catalog, "has_object_directory", True):
+        return {"candidates": [], "choice_points": []}
     name = str(object_name).strip()
     aliases = {name}
     if table == "SG_CON_PWRGRID_B":
