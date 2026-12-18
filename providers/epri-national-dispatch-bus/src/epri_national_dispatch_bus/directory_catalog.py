@@ -226,7 +226,7 @@ class DirectoryCatalog:
      if target['kind']=='model' and target['table'] not in policy['model_sync_tables']:continue
      if target['freshness']!='fresh' and target['job_state'] not in ('queued','running','blocked','paused'):self.request(target['target'])
    for _ in range(policy['max_pages_per_tick']):
-    with self.db() as db:r=db.execute("SELECT * FROM targets WHERE requested=1 AND state IN ('queued','running') ORDER BY key LIMIT 1").fetchone()
+    with self.db() as db:r=db.execute("SELECT * FROM targets WHERE requested=1 AND state IN ('queued','running') ORDER BY CASE WHEN key='dictionary:metrics' THEN 0 ELSE 1 END,key LIMIT 1").fetchone()
     if not r:break
     key=r['key'];page=r['page'];kind,name=key.split(':',1);calls+=1
     try:

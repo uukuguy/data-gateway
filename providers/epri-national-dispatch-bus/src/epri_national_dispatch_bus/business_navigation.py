@@ -113,7 +113,7 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
    out['next_actions']=[action('discover_national_measurements',{'method':method,'object_ids':[out['object']['id']],'metric_id':metric_row['MEAS_ID'],'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,'lookup_source':True},'核实准确对象/指标的数据源绑定；多个源分别列出，不能混算',['data_source_binding'])]
    return out
  definitions=preloaded_metrics if preloaded_metrics is not None else bus.search_directory('metrics',query='发受' if goal in LOAD_TERMS else goal,table=table,limit=200);rows=definitions['rows'];out['metric_read_from']=definitions.get('read_from','source')
- if definitions.get('next_page'):
+ if definitions.get('next_page') or definitions.get('incomplete'):
   out['state']='metric_catalog_incomplete';out['missing_inputs'].append('complete_scoped_metric_definitions');return out
  # Even if a fixture/cache returns extra rows, unrelated object definitions cannot win.
  from .measurements import metric_match_basis
@@ -147,9 +147,9 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
  return out
 
 
-def resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None,preferred_data_source_id=None,strict_scope=False):
+def resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None,preferred_data_source_id=None,strict_scope=False,component_cache=None):
  """Resolve from local evidence and expose ambiguous choices explicitly."""
- from .data_atlas import resolve_object_locally, search_atlas_metrics
+ from .data_atlas import resolve_object_locally, search_atlas_metrics, composite_kind, component_catalog
  if object_type not in OBJECTS:raise ValueError('Unsupported object type')
  if not isinstance(business_goal,str) or not business_goal.strip() or len(business_goal)>128:raise ValueError('Bounded business metric name required')
  business_goal=business_goal.strip()
@@ -182,9 +182,16 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
    ('含低压分布式口径','光伏发电电力'):'含低压分布式口径光伏有功功率',
    ('含低压分布式口径','发受电有功功率'):'含低压分布式口径发受电有功功率',
   }.get((business_scope,business_goal),lookup)
- matches=search_atlas_metrics(catalog,lookup,method=method,business_scope=business_scope,object_id=object_id,binding_atlas=atlas,limit=8) if catalog is not None else []
+ records,origin,complete=None,'local_atlas',True
+ if catalog is not None and composite_kind(lookup):
+  if component_cache is None:component_cache={}
+  table=OBJECTS[object_type][1]
+  if table not in component_cache:
+   component_cache[table]=component_catalog(catalog,table)
+  records,origin,complete=component_cache[table]
+ matches=search_atlas_metrics(catalog,lookup,records=records,method=method,business_scope=business_scope,object_id=object_id,binding_atlas=atlas,limit=8) if catalog is not None else []
  composite=next((m.get('composite_query') for m in matches if m.get('composite_query')),None)
- definitions={'rows':matches,'codes':[{'OBJ_ID':m.get('object_code')} for m in matches], 'next_page':None,'read_from':'local_atlas'} if matches else None
+ definitions={'rows':matches,'codes':[{'OBJ_ID':m.get('object_code')} for m in matches], 'incomplete':not complete,'read_from':origin} if matches or origin=='source' else None
  out=_resolve_business_query(bus,lookup,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preloaded_model,definitions)
  if lookup!=business_goal:
   out['business_goal']=business_goal
@@ -272,13 +279,14 @@ def resolve_business_queries(bus,business_goals,object_type='电网',object_name
                     'reported_count':len(local),'next_page':None,'read_from':'local_index'}
   else:
    preloaded_model=bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':object_name},page_size=20)
+ component_cache={}
  resolutions=[];grouped_meas={};other_actions=[];missing=[];states={}
  for index,goal in enumerate(business_goals):
   scope=business_scopes[index] if business_scopes is not None else business_scope
   resolved=resolve_business_query(
    bus,goal,object_type=object_type,object_name=object_name,
    start_time=start_time,end_time=end_time,business_scope=scope,
-   sample_minutes=sample_minutes,preloaded_model=preloaded_model,preferred_data_source_id=preferred_data_source_id,strict_scope=business_scopes is not None,
+   sample_minutes=sample_minutes,preloaded_model=preloaded_model,preferred_data_source_id=preferred_data_source_id,strict_scope=business_scopes is not None,component_cache=component_cache,
   )
   resolutions.append(resolved)
   states[resolved['business_goal']]=resolved['state']

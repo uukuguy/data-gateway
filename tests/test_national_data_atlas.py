@@ -200,3 +200,51 @@ class DataAtlasTests(unittest.TestCase):
         result = resolve_object_locally(self.cat, "SG_CON_PWRGRID_B", "安徽")
         self.assertEqual(len(result["candidates"]), 2)
         self.assertEqual(len(result["choice_points"]), 1)
+
+    def test_expired_composites_share_complete_scoped_source_pages(self):
+        self.seed("dictionary:metrics", [
+            normalized("metrics", dict(MEAS_ID="old", NAME_CHN="过期风电", OBJ_ID="0101"), {})
+        ])
+        self.cat.clock = lambda: 1000 + 86400
+        calls = []
+
+        def live(kind, query, table, page_index, limit, *args, **kwargs):
+            calls.append((kind, query, table, page_index))
+            code, name = [("wind", "调度口径风电有功功率"), ("solar", "调度口径光伏有功功率")][page_index-1]
+            return dict(rows=[dict(MEAS_ID=code, NAME_CHN=name, OBJ_ID="电网")],
+                        codes=[dict(OBJ_ID="0101")], reported_count=2,
+                        next_page=2 if page_index == 1 else None)
+
+        self.bus._live_directory = live
+        result = self.bus.discover(business_goals=["调度口径新能源总出力", "新能源渗透率", "净负荷"])
+        self.assertEqual(calls, [("metrics", "", "SG_CON_PWRGRID_B", n) for n in (1, 2)])
+        for item in result["business_resolutions"]:
+            self.assertEqual(item["state"], "needs_component_selection")
+            self.assertEqual(item["metric_read_from"], "source")
+            self.assertEqual({m["MEAS_ID"] for m in item["atlas_metric_candidates"]}, {"wind", "solar"})
+            self.assertFalse(item["next_actions"])
+            self.assertNotIn("metric", item)
+
+    def test_incomplete_component_pages_never_select_a_metric(self):
+        def live(*args, **kwargs):
+            return dict(rows=[dict(MEAS_ID="wind", NAME_CHN="风电有功", OBJ_ID="0101")],
+                        codes=[{}], reported_count=2, next_page=None)
+
+        self.bus._live_directory = live
+        item = self.bus.discover(business_goal="新能源总出力")["business_resolution"]
+        self.assertEqual(item["state"], "metric_catalog_incomplete")
+        self.assertFalse(item["next_actions"])
+        self.assertNotIn("metric", item)
+
+    def test_metrics_refresh_before_large_field_catalog(self):
+        calls = []
+        self.cat.request("dictionary:fields")
+        self.cat.request("dictionary:metrics")
+
+        def live(kind, **kwargs):
+            calls.append(kind)
+            return dict(rows=[], codes=[], reported_count=0, next_page=None)
+
+        self.bus._live_directory = live
+        self.cat.advance(manual=True)
+        self.assertEqual(calls[0], "metrics")

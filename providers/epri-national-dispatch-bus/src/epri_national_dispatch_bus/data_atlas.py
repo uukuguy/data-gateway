@@ -206,6 +206,49 @@ def summarize_table_families(catalog, query="", object_code=None):
     ]
 
 
+def composite_kind(query):
+    return (
+        "renewable_share"
+        if "渗透率" in query
+        else "net_load"
+        if "净负荷" in query
+        else "renewable"
+        if "新能源" in query
+        else None
+    )
+
+
+def component_catalog(catalog, table):
+    """Use one complete generation or a bounded, object-scoped live read."""
+    records = _records(catalog, "dictionary:metrics")
+    if records or hasattr(catalog, "atlas_records"):
+        return records, "local_atlas", True
+
+    from .directory_catalog import normalized
+
+    expected = None
+    seen = set()
+    for index in range(1, 9):
+        page = catalog.directory("metrics", table=table, page_index=index, limit=200, refresh=True)
+        if expected is None:
+            expected = page["reported_count"]
+        if expected != page["reported_count"] or expected > 1600:
+            break
+        for row, codes in zip(page["rows"], page["codes"], strict=True):
+            key = tuple(codes.get(k) or row.get(k) for k in ("OBJ_ID", "MEAS_ID"))
+            if key in seen:
+                return [], "source", False
+            seen.add(key)
+            records.append(normalized("metrics", row, codes))
+        if page["next_page"] is None:
+            if len(records) == expected:
+                return records, "source", True
+            break
+        if not page["rows"] or page["next_page"] != index + 1:
+            break
+    return [], "source", False
+
+
 def search_atlas_metrics(
     catalog,
     query,
@@ -215,18 +258,11 @@ def search_atlas_metrics(
     object_id=None,
     binding_atlas=None,
     limit=8,
+    records=None,
 ):
     matched = []
     query_tags = [k for k, v in DOMAINS.items() if any(w in query for w in v)]
-    composite = (
-        "renewable_share"
-        if "渗透率" in query
-        else "net_load"
-        if "净负荷" in query
-        else "renewable"
-        if "新能源" in query
-        else None
-    )
+    composite = composite_kind(query)
     if composite:
         query_tags = list(
             dict.fromkeys(
@@ -243,7 +279,9 @@ def search_atlas_metrics(
         if binding_atlas and object_id and method
         else {}
     )
-    for item in _records(catalog, "dictionary:metrics"):
+    if records is None:
+        records = _records(catalog, "dictionary:metrics")
+    for item in records:
         row = item["attributes"]
         facets = item.get("facets") or extract_metric_facets(
             row, item.get("source_codes", {})
