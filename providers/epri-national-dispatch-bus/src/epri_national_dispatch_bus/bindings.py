@@ -18,6 +18,8 @@ def observed_bindings(service,method,object_ids,metric_id,*,max_pages=None,max_e
     matched_jobs=[]
     now=time.time()
     excluded=0
+    cutoff=service.binding_atlas.catalog_revision(method,wanted,metric_id)
+    changed=0
     with service.engine._db() as db:
         # Text predicates only narrow candidates; restored plans are compared exactly below.
         jobs=list(db.execute('SELECT id,plan FROM jobs WHERE plan LIKE ? AND plan LIKE ? ORDER BY rowid DESC LIMIT ?',
@@ -31,6 +33,7 @@ def observed_bindings(service,method,object_ids,metric_id,*,max_pages=None,max_e
         shards_by_job={}
         bindings_by_shard={}
         if matched_jobs:
+            revisions={jid:q.get('binding_revision',0) for jid,_,q in matched_jobs}
             job_ids=[jid for jid,_,_ in matched_jobs]
             placeholders=','.join('?' for _ in job_ids)
             for row in db.execute(f"""SELECT s.job,s.idx,s.evidence_id,s.evidence_sha256,
@@ -38,6 +41,10 @@ def observed_bindings(service,method,object_ids,metric_id,*,max_pages=None,max_e
                  AND a.state='committed') AS verified_at
                 FROM shards s WHERE s.state='done' AND s.job IN ({placeholders}) ORDER BY s.idx""",job_ids):
                 if not fresh_verification(row['verified_at'], now):
+                    excluded+=1
+                    continue
+                if row['verified_at']<=cutoff or revisions[row['job']]<cutoff:
+                    changed+=1
                     excluded+=1
                     continue
                 shards_by_job.setdefault(row['job'],[]).append(row)
@@ -96,7 +103,7 @@ def observed_bindings(service,method,object_ids,metric_id,*,max_pages=None,max_e
                 'source_fingerprint':service.fingerprint,'verification':'numeric_samples_observed;not_requested_window_coverage',
                 'evidence':entry['evidence'][:10],'evidence_truncated':len(entry['evidence'])>10})
     return {'verified_bindings':bindings,'verification_max_age_seconds':BINDING_MAX_AGE_SECONDS,
-            'excluded_unfresh_shards':excluded,'binding_scan_complete':complete,'evidence_pages_examined':scanned,
+            'excluded_unfresh_shards':excluded,'catalog_changed_shards':changed,'binding_scan_complete':complete,'evidence_pages_examined':scanned,
             'binding_status':'scan_incomplete' if not complete else 'not_observed' if not bindings else 'unique_observed' if len(bindings)==1 else 'ambiguous'}
 
 

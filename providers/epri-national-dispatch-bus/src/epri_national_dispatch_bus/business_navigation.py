@@ -264,6 +264,7 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
   if 'verification_max_age_seconds' in point:
    out['binding_evidence'] = dict(max_age_seconds=point['verification_max_age_seconds'],
                                   recheck_required_count=point['recheck_required_count'],
+                                  catalog_changed_count=point.get('catalog_changed_count',0),
                                   eligible_count=len(candidates), requested_window_verified=False)
   recommended=point.get('recommended_option_id')
   if len(candidates)==1 and not preferred_data_source_id:recommended=candidates[0]['data_source_id']

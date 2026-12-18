@@ -463,7 +463,7 @@ class NationalMeasurements:
             args=dict(method=method,object_ids=object_ids,metric_id=metric_id,start_time=start_time,
                       end_time=end_time,sample_minutes=sample_minutes,lookup_source=True)
             entry['next_actions']=[dict(tool='discover_national_measurements',arguments=args,
-                purpose='历史核验已过期或时间不明，按原对象、指标和窗口重新查证来源，不沿用旧绑定。')]
+                purpose='目录已变化、历史核验已过期或时间不明，按原对象、指标和窗口重新查证来源，不沿用旧绑定。')]
         return entry
 
     def discover(self,method=None,object_ids=None,metric_id=None,start_time=None,end_time=None,sample_minutes=1,lookup_source=False,business_metric=None,metric_ids=None,business_metrics=None):
@@ -600,6 +600,7 @@ class NationalMeasurements:
         start,end=aware(start_time),aware(end_time)
         if any(t.second or t.microsecond for t in (start,end)):raise ValueError('Raw minute queries require minute-aligned endpoints')
         if start>=end:raise ValueError('Start must precede end')
+        revision = self.binding_atlas.catalog_revision(method, object_ids, metric_id)
         # Keep the original declaration even when OBJ_ID resolves a table mismatch.
         definition=self._lookup_metric_definition(method,metric_id)
         if definition['reported_count']==0:raise BridgeError('metric_not_declared_for_object_type')
@@ -607,6 +608,8 @@ class NationalMeasurements:
                'sample_minutes':sample_minutes,'temporal_semantics':temporal_semantics(sample_minutes),'unit':None,'metric_definitions':definition['rows'],
                'metric_definition_count':definition['reported_count'],'metric_definitions_complete':definition['next_page'] is None,
                'unit_basis':'not_provided_by_source','business_quality':'unknown'}
+        if revision:
+            query['binding_revision'] = revision
         query.update({k: definition[k] for k in ('match_basis', 'catalog_table_mismatch') if k in definition})
         if definition.get('configured'):
             query['metric_defaults_version'] = self.metric_defaults_version
@@ -635,6 +638,10 @@ class NationalMeasurements:
                 'dataSourceId':query['data_source_id'],'startTime':int(start.timestamp()*1000),
                 'endTime':int(end.timestamp()*1000),'dataType':0,'interval':1,'timeSpace':query['sample_minutes']}
         return {'service':'dcloud.bigdata.measure.'+ROUTES[query['method']][0], 'method':query['method'],'params':params}
+
+    def _binding_changed(self, query):
+        revision = self.binding_atlas.catalog_revision(query['method'], query['object_ids'], query['metric_id'])
+        return revision > query.get('binding_revision', 0)
 
     def _fetch_page(self,query,job_id,shard,timeout):
         from data_gateway.diagnostics import capture_caller,use_trace
@@ -782,7 +789,7 @@ class NationalMeasurements:
         return r
 
     def _record_atlas_job(self, job_id, query, result, *, evidence_origin='measurement_job'):
-        if result['state'] != 'succeeded':
+        if result['state'] != 'succeeded' or self._binding_changed(query):
             return 0
         # Points carry source object identity in the series, including multi-object jobs.
         with self.engine._db() as db:
@@ -812,6 +819,9 @@ class NationalMeasurements:
     def fetch(self,job_id,max_calls=10,retry_failed=False,background=False,*,slot_seconds=30,include_hourly_summary=False):
         plan,query=self._plan(job_id);positive(max_calls,'max_calls')
         if max_calls>50:raise ValueError('At most 50 calls per advance step')
+        if self._binding_changed(query) and self.engine.summary(job_id)['state'] not in {
+                'succeeded', 'cancelled', 'budget_exhausted'}:
+            raise BridgeError('measurement_catalog_changed')
         def advance(retry):
             return self.engine.advance(job_id,lambda shard,cursor,timeout:self._fetch_page(query,job_id,shard,timeout),
                 source_fingerprint=self.fingerprint,max_calls=max_calls,max_elapsed_seconds=slot_seconds,retry_failed=retry)

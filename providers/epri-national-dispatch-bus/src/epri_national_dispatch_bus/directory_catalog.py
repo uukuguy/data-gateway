@@ -52,6 +52,9 @@ class DirectoryCatalog:
    db.execute('CREATE TABLE IF NOT EXISTS atlas_metrics(generation TEXT, identity TEXT, payload TEXT, PRIMARY KEY(generation,identity))')
    db.execute('CREATE TABLE IF NOT EXISTS atlas_table_families(generation TEXT, identity TEXT, payload TEXT, PRIMARY KEY(generation,identity))')
    db.execute('CREATE TABLE IF NOT EXISTS atlas_generations(target TEXT PRIMARY KEY, generation TEXT NOT NULL)')
+   db.execute('''CREATE TABLE IF NOT EXISTS atlas_binding_changes(
+       target TEXT, owner TEXT, subject TEXT, changed REAL NOT NULL,
+       PRIMARY KEY(target,owner,subject))''')
    # Each metadata page commits rows and cursor atomically. A process restart
    # resumes that cursor; constructing a reader must not interrupt another runner.
   self.path.chmod(0o600)
@@ -73,7 +76,61 @@ class DirectoryCatalog:
     yield generation,identity,json.dumps({**item,'facets':facets},ensure_ascii=False)
   db.executemany('INSERT INTO '+table+' VALUES(?,?,?)',values())
 
+ def _record_binding_changes(self,db,key,generation):
+  """Publish invalidation times in the same transaction as the active pointer."""
+  if key not in ATLAS_TABLES and not key.startswith('model:'):
+   return
+  active=db.execute('SELECT active FROM targets WHERE key=?',(key,)).fetchone()
+  if not active or not active[0] or active[0]==generation:
+   return
+  from .measurements import ROUTES
+  tables=[table for _,table in ROUTES.values()]
+  def records(version):
+   sql='SELECT identity,payload FROM records WHERE target=? AND generation=?'
+   params=[key,version]
+   if key=='dictionary:tables':
+    sql+=' AND identity IN ('+','.join('?' for _ in tables)+')'
+    params.extend(tables)
+   return dict(db.execute(sql,params))
+  previous,current=records(active[0]),records(generation)
+  changed=set()
+  for identity in previous.keys() | current.keys():
+   before,after=previous.get(identity),current.get(identity)
+   if before==after:
+    continue
+   pair=[json.loads(payload) if payload else None for payload in (before,after)]
+   if key=='dictionary:metrics':
+    def declaration(item):
+     if not item:return None
+     attrs=item['attributes']
+     codes=item.get('source_codes',{})
+     return {field:(codes.get(field) or attrs.get(field),attrs.get(field)) for field in attrs}
+    if declaration(pair[0])==declaration(pair[1]):continue
+    for item in pair:
+     if item:
+      attrs,codes=item['attributes'],item.get('source_codes',{})
+      owner=str(codes.get('OBJ_ID') or attrs.get('OBJ_ID') or '')
+      metric=str(codes.get('MEAS_ID') or attrs.get('MEAS_ID') or '')
+      if owner and metric:changed.add((key,owner,metric))
+   elif key=='dictionary:tables':
+    def owner_code(item):
+     return item and (item.get('source_codes',{}).get('OBJECT_CODE') or item['attributes'].get('OBJECT_CODE'))
+    if owner_code(pair[0])!=owner_code(pair[1]):changed.add((key,'',identity))
+   elif pair[0]!=pair[1]:
+    changed.add((key,'',identity))
+  stamp=self.clock()
+  db.executemany('INSERT OR REPLACE INTO atlas_binding_changes VALUES(?,?,?,?)',
+                 ((*item,stamp) for item in changed))
+
+ def binding_changes(self,object_code,table):
+  with self.db() as db:
+   rows=db.execute("""SELECT target,subject,changed FROM atlas_binding_changes
+      WHERE (target='dictionary:metrics' AND owner=?) OR target=?
+         OR (target='dictionary:tables' AND subject=?)""",(object_code,'model:'+table,table))
+   return {(r['target'],r['subject']):r['changed'] for r in rows}
+
  def _refresh_atlas(self,db,key,generation):
+  self._record_binding_changes(db,key,generation)
   table=ATLAS_TABLES.get(key)
   if not table:return
   # Old installations may already have an active or partially synced generation.

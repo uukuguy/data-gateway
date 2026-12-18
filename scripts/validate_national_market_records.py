@@ -31,8 +31,10 @@ def numeric(value):
         return False
 
 
-async def audit(session, day, code):
+async def audit(session, day, code, *, uncleared=False):
     family, suffix, base_key, key, dims = MARKETS[code]
+    if uncleared:
+        suffix = "NOCLEARDAM"
     table = f"SG_CON_{family}_F_{suffix}_{day.year}"
     base = f"SG_CON_{family}_B"
     keys = [key, "DATA_TYPE", "PDATE", "DATASOURCE_ID", *dims]
@@ -77,19 +79,19 @@ async def audit(session, day, code):
     for mid in sorted(metrics - observed):
         if len(mid) != 8 or not mid.isascii() or not mid.isdigit():
             raise ValueError("Unexpected metric key")
-        typed = int(mid) if code == "0421" else mid
+        typed = int(mid) if suffix == "CLEARDAM" else mid
         rows.extend(await read(table, columns, [date_filter, eq("DATA_TYPE", typed)], 3, sample=True))
     object_ids = sorted({r[key] for r in rows if isinstance(r[key], str) and r[key].isdigit()
                          and r[key].startswith(code)})
     if not object_ids:
-        return dict(code=code, sampled=len(rows), verified=0)
+        return dict(code=code, partition=suffix, sampled=len(rows), verified=0, ids=[])
     model = []
     for start in range(0, len(object_ids), 100):
         model.extend(await read(base, [base_key], [
             dict(field=base_key, op="in", value=object_ids[start:start+100])], 200))
     hits = Counter(r[base_key] for r in model)
     conflicts = {}
-    if code == "0421":
+    if suffix == "CLEARDAM":
         # A market declaration can occur as a node DATA_TYPE. Never convert it to a node metric.
         response = await session.call_tool("search_national_directory",
                                            dict(kind="metrics", object_code="0416", limit=200))
@@ -142,6 +144,9 @@ async def audit(session, day, code):
         data = packet["data"]
         if data.get("state") != "day_ahead_records_observed":
             raise ValueError(f"Discovery failed for {code}: {data.get('state')}")
+        if data["history_table"] != table or (code == "0421" and
+                data["transaction_outcome"] != ("uncleared" if uncleared else "cleared")):
+            raise ValueError("Unexpected day-ahead partition")
         if len(data["bindings"]) > 1:
             multiple += 1
             point, = data["choice_points"]
@@ -166,7 +171,7 @@ async def audit(session, day, code):
             raise ValueError(f"Ambiguous day-ahead record for {code}")
         if not all(Decimal(str(exact[0][k])) == Decimal(str(row[k])) for k in SLOTS):
             raise ValueError(f"Day-ahead slot mismatch for {code}")
-    return dict(code=code, sampled=len(rows), models=len(object_ids), rejected_market_ids=conflicts,
+    return dict(code=code, partition=suffix, ids=list(selected), sampled=len(rows), models=len(object_ids), rejected_market_ids=conflicts,
                 unique_models=sum(hits[x] == 1 for x in object_ids),
                 multiple=multiple, verified=len(selected), equal_slots=96*len(selected),
                 undeclared_types=len({str(r["DATA_TYPE"]) for r in rows} - metrics))
@@ -183,8 +188,13 @@ async def main():
         raise ValueError("Expected bearer authentication")
     os.environ["DATA_GATEWAY_TOKEN"] = token
     async with connect(None, config["url"]) as session:
+        verified = set()
         for code in MARKETS:
-            print(json.dumps(await audit(session, args.day, code)), flush=True)
+            for uncleared in ((False, True) if code == "0421" else (False,)):
+                result = await audit(session, args.day, code, uncleared=uncleared)
+                verified.update((code, mid) for mid in result.pop("ids"))
+                print(json.dumps(result), flush=True)
+        print(json.dumps(dict(distinct_declarations=len(verified))))
 
 
 if __name__ == "__main__":

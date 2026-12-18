@@ -193,27 +193,51 @@ def discover_day_ahead(bus, catalog, names, result, oid, start, stop):
     code, mid = result['history_object_code'], result['metric_id']
     family, suffix, base_key, key, dims = DAY_AHEAD[code]
     base = f'SG_CON_{family}_B'
-    table = f'SG_CON_{family}_F_{suffix}_{start.year}'
-    if [n for n in names if n.endswith('_B')] != [base] or names.count(table) != 1:
-        return stop('history_partition_unconfirmed', '未确认日前基础表和交易日分区。')
-    result.update(object_table=base, history_table=table, object_id=oid,
+    suffixes = (suffix, 'NOCLEARDAM') if code == '0421' else (suffix,)
+    tables = [f'SG_CON_{family}_F_{part}_{start.year}' for part in suffixes]
+    if [n for n in names if n.endswith('_B')] != [base] or any(names.count(t) != 1 for t in tables):
+        return stop('history_partition_unconfirmed', '未确认日前基础表和全部交易日分区。')
+    result.update(object_table=base, checked_partitions=tables, object_id=oid,
                   trading_day=start.date().isoformat(), market_stage='day_ahead')
-    definitions = catalog.directory('fields', table=table, limit=200)
-    fields = {r['PROPERTY_NAME_ENG']: r['DATA_TYPE'] for r in original_rows(definitions)
-              if r.get('TABLE_NAME_ENG') == table}
-    expected = {key: 'VC(18)' if code == '0421' else 'VC(20)', 'PDATE': 'D',
-                'DATA_TYPE': 'INT' if code == '0421' else 'VC(18)',
-                'DATASOURCE_ID': 'VC(18)', 'UPDATE_TIME': 'D'}
-    expected.update({d: 'VC(20)' if d == 'TLINE_ID' else 'INT' for d in dims})
-    expected.update(dict.fromkeys(DAY_SLOTS, 'N(16,4)'))
-    if definitions.get('next_page') or len(definitions['rows']) != len(expected) or fields != expected:
-        return stop('history_schema_unconfirmed', '日前键、维度或槽位定义变化，需重新核实。')
     model = query_sql(bus.call, base, [base_key],
                       f'SELECT {base_key} FROM SG_DB:{base} WHERE {base_key}={literal(oid)}',
                       page_size=2, query_class='model_detail')
     if model.get('next_page') or model['reported_count'] != 1 or list(original_rows(model)) != [{base_key: oid}]:
         return stop('history_object_unconfirmed', '未找到唯一的日前交易对象原码。')
-    raw_mid = int(mid) if code == '0421' else mid
+    observed = []
+    for part, table in zip(suffixes, tables, strict=True):
+        candidate = _day_ahead_partition(bus, catalog, result, table, part, start, stop)
+        if candidate['state'] == 'day_ahead_records_observed':
+            observed.append(candidate)
+        elif candidate['state'] != 'history_window_empty':
+            return candidate
+    if not observed:
+        return stop('history_window_empty', '本交易日、对象和指标未观察到日前记录。')
+    if len(observed) != 1:
+        return stop('history_partition_ambiguous', '日前成交和未成交分区均有记录，禁止代选或合并。')
+    selected, = observed
+    bus.measurements().binding_atlas.observe_market(bus.fingerprint, selected['history_table'], oid, mid,
+                                                    result['trading_day'], selected['bindings'])
+    return selected
+
+
+def _day_ahead_partition(bus, catalog, result, table, part, start, stop):
+    code, mid, oid = result['history_object_code'], result['metric_id'], result['object_id']
+    key, dims = DAY_AHEAD[code][3:]
+    result = dict(result, history_table=table)
+    if code == '0421':
+        result['transaction_outcome'] = 'cleared' if part == 'CLEARDAM' else 'uncleared'
+    definitions = catalog.directory('fields', table=table, limit=200)
+    fields = {r['PROPERTY_NAME_ENG']: r['DATA_TYPE'] for r in original_rows(definitions)
+              if r.get('TABLE_NAME_ENG') == table}
+    expected = {key: 'VC(18)' if code == '0421' else 'VC(20)', 'PDATE': 'D',
+                'DATA_TYPE': 'INT' if part == 'CLEARDAM' else 'VC(18)',
+                'DATASOURCE_ID': 'VC(18)', 'UPDATE_TIME': 'T' if part == 'NOCLEARDAM' else 'D'}
+    expected.update({d: 'VC(20)' if d == 'TLINE_ID' else 'INT' for d in dims})
+    expected.update(dict.fromkeys(DAY_SLOTS, 'N(16,4)'))
+    if definitions.get('next_page') or len(definitions['rows']) != len(expected) or fields != expected:
+        return stop('history_schema_unconfirmed', '日前键、维度或槽位定义变化，需重新核实。')
+    raw_mid = int(mid) if part == 'CLEARDAM' else mid
     fixed = {key: oid, 'DATA_TYPE': raw_mid, 'PDATE': start.strftime('%Y-%m-%d 00:00:00')}
     columns = [*fixed, 'DATASOURCE_ID', *dims, 'UPDATE_TIME', *DAY_SLOTS]
     where = ' AND '.join(f'{k}={literal(v)}' for k, v in fixed.items())
@@ -256,8 +280,6 @@ def discover_day_ahead(bus, catalog, names, result, oid, start, stop):
                             arguments=dict(table=table, columns=columns, filters=filters,
                                            page_size=2, max_source_calls=1, wait_seconds=15, inline_limit=2),
                             purpose=f'读取日前候选 {option} 的原始槽值，复核仅一行及原始维度，禁止跨候选拼接。'))
-    bus.measurements().binding_atlas.observe_market(bus.fingerprint, table, oid, mid,
-                                                    result['trading_day'], bindings)
     choices = []
     if len(bindings) > 1:
         choices.append(dict(kind='data_source', object_id=oid, metric_id=mid, candidates=bindings,

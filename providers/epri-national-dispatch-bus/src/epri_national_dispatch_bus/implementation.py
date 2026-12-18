@@ -339,6 +339,7 @@ def load(gateway,contract):
                         'model_domain_required': '表未登记唯一模型服务，请显式选择 domain。',
                         'unsupported_model_filter': '模型服务要求唯一字段、eq 运算符和字符串值。',
                         'partitioned_in_requires_single_detail_filter': '大 IN 列表支持一个明细筛选条件。',
+                        'measurement_catalog_changed': '目录归属或定义已变更，按原对象、指标和窗口重新发现来源并创建新任务。',
                         'object_id_method_mismatch': '对象编码与量测方法不匹配。按expected_object_table核对归属和指标，expected_method为空时无原生方法，禁止借用关联对象的方法。',
                     }
                     if reason in guidance:

@@ -30,6 +30,24 @@ def fresh_verification(stamp, now):
     return age is not None and age < BINDING_MAX_AGE_SECONDS
 
 
+def catalog_cutoff(changes, table, oid, mid):
+    return max(changes.get(("dictionary:metrics", mid), 0),
+               changes.get(("model:" + table, oid), 0),
+               changes.get(("dictionary:tables", table), 0))
+
+
+def after_change(stamp, cutoff):
+    if not cutoff:
+        return True
+    if not isinstance(stamp, str):
+        return isinstance(stamp, (int, float)) and stamp > cutoff
+    try:
+        value = datetime.fromisoformat(stamp)
+        return value.utcoffset() is not None and value.timestamp() > cutoff
+    except (ValueError, OverflowError, OSError):
+        return False
+
+
 class BindingAtlas:
     def __init__(self, path):
         self.path = str(path)
@@ -233,6 +251,19 @@ class BindingAtlas:
                     self.backfill_from_existing_jobs(self._backfill)
                     self._backfill_complete = True
 
+    def catalog_changes(self, method):
+        from .measurements import METHOD_OBJECT_CODE, ROUTES
+        factory = getattr(self._backfill, "directory_catalog", None)
+        if method not in ROUTES or not callable(factory):
+            return "", {}
+        table = ROUTES[method][1]
+        lookup = getattr(factory(), "binding_changes", None)
+        return table, lookup(METHOD_OBJECT_CODE[method], table) if callable(lookup) else {}
+
+    def catalog_revision(self, method, object_ids, metric_id):
+        table, changes = self.catalog_changes(method)
+        return max((catalog_cutoff(changes, table, oid, metric_id) for oid in object_ids), default=0)
+
     def lookup_object_metric_bindings(
         self, source_fingerprint, method, object_id, metric_id
     ):
@@ -248,24 +279,29 @@ class BindingAtlas:
                 )
             ]
 
+        table, changes = self.catalog_changes(method)
+        cutoff = catalog_cutoff(changes, table, object_id, metric_id)
         for row in rows:
+            row["catalog_changed"] = not after_change(row["last_verified_at"], cutoff)
             age = verification_age(row["last_verified_at"], now)
             row["verification_age_seconds"] = age
             row["verification_fresh"] = age is not None and age < BINDING_MAX_AGE_SECONDS
         return rows
 
-    @staticmethod
-    def _use_fresh_evidence(db):
+    def _use_fresh_evidence(self, db, method):
         now = time.time()
-        db.create_function("fresh_verification", 1, lambda stamp: fresh_verification(stamp, now))
+        table, changes = self.catalog_changes(method)
+        def eligible(stamp, oid, mid):
+            return fresh_verification(stamp, now) and after_change(stamp, catalog_cutoff(changes, table, oid, mid))
+        db.create_function("fresh_verification", 3, eligible)
 
     def verified_metric_counts(self, source_fingerprint, method, object_id):
         self._ensure_backfill()
         with sqlite3.connect(self.path) as db:
-            self._use_fresh_evidence(db)
+            self._use_fresh_evidence(db, method)
             return dict(
                 db.execute(
-                    "SELECT metric_id, count(*) FROM observed_metric_atlas WHERE source_fingerprint=? AND method=? AND object_id=? AND status='verified_non_empty' AND fresh_verification(last_verified_at) GROUP BY metric_id",
+                    "SELECT metric_id, count(*) FROM observed_metric_atlas WHERE source_fingerprint=? AND method=? AND object_id=? AND status='verified_non_empty' AND fresh_verification(last_verified_at,object_id,metric_id) GROUP BY metric_id",
                     (source_fingerprint, method, object_id),
                 )
             )
@@ -277,7 +313,7 @@ class BindingAtlas:
             source_fingerprint, method, object_id, metric_id
         )
         observed = [row for row in rows if row["status"] == "verified_non_empty"]
-        candidates = [row for row in observed if row["verification_fresh"]]
+        candidates = [row for row in observed if row["verification_fresh"] and not row["catalog_changed"]]
         winner = None
         basis = "user_confirmation_recommended"
         if preferred:
@@ -313,6 +349,7 @@ class BindingAtlas:
             "metric_id": metric_id,
             "candidates": candidates,
             "verification_max_age_seconds": BINDING_MAX_AGE_SECONDS,
+            "catalog_changed_count": sum(row["catalog_changed"] for row in observed),
             "recheck_required_count": len(observed) - len(candidates),
             "ranking_basis": basis,
             "recommended_option_id": winner["data_source_id"] if winner else None,
@@ -332,7 +369,7 @@ class BindingAtlas:
             params.append(object_id)
         with sqlite3.connect(self.path) as db:
             db.row_factory = sqlite3.Row
-            self._use_fresh_evidence(db)
+            self._use_fresh_evidence(db, method)
             rows = db.execute(f"""
                 SELECT * FROM (
                     SELECT {key} AS option_id, SUM(usage_count) OVER (PARTITION BY {key}) AS usage_count,
@@ -340,7 +377,7 @@ class BindingAtlas:
                            ROW_NUMBER() OVER (PARTITION BY {key} ORDER BY last_verified_at DESC,
                                object_id, metric_id, data_source_id) AS position
                     FROM observed_metric_atlas WHERE source_fingerprint=? AND method=?
-                      AND {key} IN (SELECT value FROM json_each(?)) AND fresh_verification(last_verified_at) {scope}
+                      AND {key} IN (SELECT value FROM json_each(?)) AND fresh_verification(last_verified_at,object_id,metric_id) {scope}
                 ) WHERE position=1""", params)
             return {r["option_id"]: {k: r[k] for k in r.keys() if k not in ("option_id", "position")}
                     for r in rows}

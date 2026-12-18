@@ -11,7 +11,7 @@ def page(rows):
     return dict(rows=rows, codes=[{} for _ in rows], reported_count=len(rows), next_page=None)
 
 
-def check(code="0429", change=None, atlas=None, **kwargs):
+def check(code="0429", change=None, atlas=None, outcome="cleared", **kwargs):
     family, suffix, basekey, key, dims = DAY_AHEAD[code]
     base, table = f"SG_CON_{family}_B", f"SG_CON_{family}_F_{suffix}_2026"
     mid, oid = "53142132", code+"1"*14
@@ -32,20 +32,31 @@ def check(code="0429", change=None, atlas=None, **kwargs):
         "fields": page([dict(TABLE_NAME_ENG=table, PROPERTY_NAME_ENG=k, DATA_TYPE=v)
                         for k, v in fields.items()]),
     }
-    catalog = SimpleNamespace(directory=lambda kind, **kw: pages[kind])
+    responses = [model, data]
+    if code == "0421":
+        other = table.replace("_CLEARDAM_", "_NOCLEARDAM_")
+        pages["tables"] = page(pages["tables"]["rows"] + [dict(OBJECT_CODE=code, TABLE_NAME_ENG=other)])
+        pages[other] = page([dict(TABLE_NAME_ENG=other, PROPERTY_NAME_ENG=k, DATA_TYPE=v)
+                             for k, v in dict(fields, DATA_TYPE="VC(18)", UPDATE_TIME="T").items()])
+        if outcome == "uncleared":
+            responses[1] = page([])
+        responses.append(page([] if outcome == "cleared" else [dict(row, DATA_TYPE=mid)]))
+        if outcome == "partial":
+            responses[-1]["next_page"] = 2
+    catalog = SimpleNamespace(directory=lambda kind, **kw: pages.get(kw.get("table"), pages[kind]))
     bus = SimpleNamespace(call=None, fingerprint="test", directory_catalog=lambda: catalog,
                           measurements=lambda: SimpleNamespace(binding_atlas=atlas or Mock()))
     params = dict(history_object_code=code, metric_id=mid, object_ids=[oid], lookup_source=True,
                   start_time="2026-12-01T00:00:00+08:00", end_time="2026-12-02T00:00:00+08:00",
                   sample_minutes=15)
-    with patch("epri_national_dispatch_bus.history_records.query_sql", side_effect=[model, data]) as query:
+    with patch("epri_national_dispatch_bus.history_records.query_sql", side_effect=responses) as query:
         return discover_history(bus, **{**params, **kwargs}), query.call_count
 
 
 @pytest.mark.parametrize("code", ["0421", "0429", "0430"])
 def test_market_key_and_typed_dimensions(code):
     result, calls = check(code)
-    assert result["state"] == "day_ahead_records_observed" and calls == 2
+    assert result["state"] == "day_ahead_records_observed" and calls == (3 if code == "0421" else 2)
     assert not result["native_rpc_equivalence_verified"] and not result["slot_timing_verified"]
     binding, = result["bindings"]
     assert binding["numeric_slots"] == binding["expected_slots"] == 96
@@ -98,3 +109,20 @@ def test_direction_choice_and_feedback_isolation(tmp_path):
         assert [b["observation_count"] for b in result["bindings"]] == [count, count]
         assert len(result["next_actions"]) == 2
         assert not atlas.lookup_object_metric_bindings("test", "PwrgridConMeasure", result["object_id"], "53142132")
+
+
+def test_uncleared_node_uses_string_metric_and_exact_partition():
+    result, calls = check("0421", outcome="uncleared")
+    action, = result["next_actions"]
+    assert calls == 3 and result["transaction_outcome"] == "uncleared"
+    assert action["arguments"]["table"] == "SG_CON_CPSMNODE_F_NOCLEARDAM_2026"
+    assert {f["field"]: f["value"] for f in action["arguments"]["filters"]}["DATA_TYPE"] == "53142132"
+
+
+@pytest.mark.parametrize("outcome,reason", [("both", "history_partition_ambiguous"),
+                                            ("partial", "history_key_scan_incomplete")])
+def test_node_partitions_must_be_disjoint_and_complete(outcome, reason):
+    atlas = Mock()
+    result, _ = check("0421", outcome=outcome, atlas=atlas)
+    assert result["state"] == reason and not result["next_actions"]
+    atlas.observe_market.assert_not_called()
