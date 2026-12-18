@@ -206,3 +206,34 @@ ssh root@192.168.72.66 'docker exec -i data-gateway-sanqu-trial-18007-gateway-1 
 .venv/bin/python scripts/validate_national_atlas.py --connection runtime/connections/sanqu-trial-18007.json --live-feedback --live-relations
 .venv/bin/python scripts/validate_national_market_records.py --connection runtime/connections/sanqu-trial-18007.json --day 2026-12-01
 ```
+
+## r13 日前交易动作与跨对象冲突复验
+
+本机 18001 / 18787 和 66 试用 18007 / 18793 运行指纹 `0c6d0a25cc8e`。试用网关和工作台健康，升级前的配置、访问文件和激活清单摘要均通过校验。保留升级前编排及状态备份，研发实例未动。本次扩展既有工具，离线发布契约不变。
+
+### 智能体调用
+
+1. 按对象类型和指标编码调用 `search_national_directory(kind="metrics", object_code=..., query=...)`。取命中行的 `metric_owner.history_check`，核对 scope、基础对象键、记录键和交易维度。0421、0429、0430 仍无原生量测方法。
+2. 仅当用户明确要求日前整交易日记录时，沿返回动作调用 `discover_national_measurements`，补充单个对象原码和北京时间零点到次日零点的半开窗口。保留动作中的 `sample_minutes=15` 和 `lookup_source=true`，不传原生方法。不得把日内交易或任意短窗扩大为日前整日。
+3. 网关复核声明唯一性、基础表与年度分区、字段类型、对象原码、交易日、实际来源和交易维度。每次核对最多 32 行。重复维度、缺列、截页或身份不一致均停止。返回 `day_ahead_records_observed` 时，按所选来源及业务维度执行对应的 `prepare_national_query`，核对仅一行。多项时 `choice_points` 不代选。V0015 到 V2400 是原始列名，未确认边界、单位、正负号、结算口径及跨请求一致性。
+4. 观测计数按连接、分区、对象、指标和来源维度组合隔离保存，记录最近核验的交易日及有限数值槽数。重复发现仍重新核验。未把核验次数作为使用偏好，也未加入原生量测历史。
+
+### 2026-12-01 在线样本
+
+两轮分别通过目录发现、原始记录核验、选择动作及读回。每轮选取 15 个对象类型与指标组合各一项，逐一对照独立批量查询。两轮均有 1,440 个槽值一致。所有组合都有多个合法候选，未出现自动代选。独立观测表中 52 个候选的核验次数均为 2。
+
+| 对象 | 通过组合 | 候选数 | 每轮精确回读槽数 | 区分维度 |
+|---|---:|---:|---:|---|
+| 0421 交易节点 | 8 | 28 | 768 | PROLE、RELATION_AREA |
+| 0429 省间现货联络线 | 5 | 10 | 480 | TLINE_DIRECTION |
+| 0430 省间现货输电通道 | 2 | 14 | 192 | TLINE_ID |
+
+0421 日前出清表按来源排序的前 100 行仅出现 13802001 和 13802135。按 0416 现货市场全部六条声明定向复查，又发现 13812001 和 13812135。四项分别抽查 20 行，每项的 7 个不同 NODE_ID 均唯一命中 0421 基础表。13803001 和 13813001 在该日该表未命中。四个命中码的声明对象均为 0416，登记表名为空。用 0421 发起核验，均在一次目录回源后返回 `history_declaration_unconfirmed`，无取数动作。交易节点作为记录维度，不足以证明市场指标改属节点。部分日内及预出清分区探查出现业务错误、超时或桥接不可用，本次未验收这些分区。
+
+同版复验原有 39 组小时记录和 2,340 个槽，17/17 业务意图命中。风电发现、取数、再发现请求数为 0、1、0，6 点，使用次数增加 1。快速回归 748 项及 64 个子测试通过，一条 Starlette 弃用告警。总线 13 项、三个 wheel 和 224 项离线检查通过。离线联调仍发布 94 个工具，595 个电网指标、6 条计划通过，回源为零。
+
+复验沿用 r12 的现货脚本，已改为执行网关返回的动作，并额外检查 0416 声明能否被误用为 0421。脚本会创建受限记录任务，输出汇总及冲突指标码，不输出对象 ID 和原始数值。
+
+```bash
+.venv/bin/python scripts/validate_national_market_records.py --connection runtime/connections/sanqu-trial-18007.json --day 2026-12-01
+```

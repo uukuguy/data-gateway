@@ -88,6 +88,41 @@ async def audit(session, day, code):
         model.extend(await read(base, [base_key], [
             dict(field=base_key, op="in", value=object_ids[start:start+100])], 200))
     hits = Counter(r[base_key] for r in model)
+    conflicts = {}
+    if code == "0421":
+        # A market declaration can occur as a node DATA_TYPE. Never convert it to a node metric.
+        response = await session.call_tool("search_national_directory",
+                                           dict(kind="metrics", object_code="0416", limit=200))
+        other = response.structuredContent["data"]
+        market_ids = {str(raw.get("MEAS_ID") or item["MEAS_ID"]) for item, raw in
+                      zip(other["rows"], other["codes"], strict=True)
+                      if (raw.get("OBJ_ID") or item["OBJ_ID"]) == "0416"}
+        if other.get("next_page") or len(market_ids) > 12:
+            raise ValueError("Unexpected market declaration count")
+        for mid in sorted(market_ids - metrics):
+            if len(mid) != 8 or not mid.isascii() or not mid.isdigit():
+                raise ValueError("Unexpected market key")
+            candidates = await read(table, keys, [date_filter, eq("DATA_TYPE", int(mid))], 20, sample=True)
+            if not candidates:
+                continue
+            if any(str(r["DATA_TYPE"]) != mid or r["PDATE"] != day.isoformat() for r in candidates):
+                raise ValueError("Unexpected market record scope")
+            nodes = {r[key] for r in candidates}
+            if not all(isinstance(n, str) and n.startswith(code) and n.isdigit() and len(n)==18 for n in nodes):
+                raise ValueError("Unexpected cross-object identity")
+            actual = await read(base, [base_key], [dict(field=base_key, op="in", value=sorted(nodes))], 40)
+            if Counter(r[base_key] for r in actual) != Counter(nodes):
+                raise ValueError("Unconfirmed market node")
+            rejected = await session.call_tool("discover_national_measurements", dict(
+                history_object_code=code, lookup_source=True, sample_minutes=15, metric_id=mid,
+                object_ids=[min(nodes)], start_time=f"{day}T00:00:00+08:00",
+                end_time=f"{day+timedelta(days=1)}T00:00:00+08:00"))
+            result = rejected.structuredContent
+            if (result["data"].get("state") != "history_declaration_unconfirmed"
+                    or result["provenance"]["next_actions"]):
+                raise ValueError("Unconfirmed market metric was routed across objects")
+            conflicts[mid] = dict(rows=len(candidates), nodes=len(nodes),
+                                  source_requests=result["provenance"]["source_requests"])
     selected = {}
     for r in rows:
         mid = str(r["DATA_TYPE"])
@@ -131,7 +166,7 @@ async def audit(session, day, code):
             raise ValueError(f"Ambiguous day-ahead record for {code}")
         if not all(Decimal(str(exact[0][k])) == Decimal(str(row[k])) for k in SLOTS):
             raise ValueError(f"Day-ahead slot mismatch for {code}")
-    return dict(code=code, sampled=len(rows), models=len(object_ids),
+    return dict(code=code, sampled=len(rows), models=len(object_ids), rejected_market_ids=conflicts,
                 unique_models=sum(hits[x] == 1 for x in object_ids),
                 multiple=multiple, verified=len(selected), equal_slots=96*len(selected),
                 undeclared_types=len({str(r["DATA_TYPE"]) for r in rows} - metrics))
