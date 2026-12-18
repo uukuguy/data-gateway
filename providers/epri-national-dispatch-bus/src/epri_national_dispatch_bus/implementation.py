@@ -106,8 +106,9 @@ async def discover_national_measurements(
     business_metric: Annotated[str|None,Field(description="服务已配置的业务键或别名，例如 grid.load。显式 metric_id 优先。")]=None,
     metric_ids: Annotated[list[str],Field(min_length=1,max_length=8,description='同对象批量核实数据源绑定的1–8个唯一MEAS_ID列表（与metric_id/business_metric/business_metrics互斥）')]|None=None,
     business_metrics: Annotated[list[str],Field(min_length=1,max_length=8,description='同对象批量解析默认编码并核实绑定的1–8个唯一业务键/别名列表（与metric_id/business_metric/metric_ids互斥）')]|None=None,
+    history_object_code: Annotated[str|None,Field(pattern='^[0-9]{4}$',description='无原生方法时按对象类型核实小时历史记录。仅在线，传单个object_ids、metric_id、整点原窗口及lookup_source=true，不传method。')]=None,
 ) -> Result:
-    """业务量测入口：无参查看名称定位步骤、对象表与方法；单指标用metric_id（或business_metric），同对象查多指标用metric_ids（或business_metrics，1–8项），单指标与批量参数互斥、切勿同传。lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。"""
+    """业务量测入口：无原生方法可用history_object_code核实同年内最多一天的整点历史记录，按来源分别返回prepare_national_query动作，不推断槽位、单位或RPC等价性。无参查看名称定位步骤、对象表与方法；单指标用metric_id（或business_metric），同对象查多指标用metric_ids（或business_metrics，1–8项），单指标与批量参数互斥、切勿同传。lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。"""
     raise RuntimeError('Unbound')
 
 async def sample_national_measurement_windows(
@@ -286,11 +287,18 @@ def load(gateway,contract):
                         return getattr(exports.files,'describe' if operation=='describe_national_artifact' else 'read')(identity,**artifact_arguments)
                     if operation=='analyze_national_measurement_series':
                         return bus.measurements().analyze_series(**arguments)
+                    if operation=='discover_national_measurements' and arguments.get('history_object_code') is not None:
+                        from .history_records import discover_history
+                        return discover_history(bus,**arguments)
                     measurement_mapping={'discover_national_measurements':'discover','sample_national_measurement_windows':'sample_windows','prepare_national_measurement_query':'prepare',
                         'fetch_national_measurements':'fetch','get_national_measurement_query':'status',
                         'read_national_measurements':'read','cancel_national_measurement_query':'cancel'}
                     if operation in measurement_mapping:
-                        return _query_step(bus.measurements(),measurement_mapping[operation],arguments,measurement=True)
+                        if operation=='discover_national_measurements':
+                            arguments_for_measurements={k:v for k,v in arguments.items() if k!='history_object_code'}
+                        else:
+                            arguments_for_measurements=arguments
+                        return _query_step(bus.measurements(),measurement_mapping[operation],arguments_for_measurements,measurement=True)
                     mapping={'prepare_national_query':'prepare_records','advance_national_query':'advance','get_national_query':'status','read_national_result':'read','cancel_national_query':'cancel'}
                     return _query_step(bus,mapping[operation],arguments)
                 counter=[0,[]]

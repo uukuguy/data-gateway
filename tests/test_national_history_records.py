@@ -1,0 +1,88 @@
+from types import SimpleNamespace
+from datetime import datetime
+from unittest.mock import patch
+
+import pytest
+
+from epri_national_dispatch_bus.history_records import discover_history, SLOTS, KEYS
+
+START = "2026-12-01T12:00:00+08:00"
+END = "2026-12-01T13:00:00+08:00"
+OID = "04020000000001"
+BASE = "SG_CON_CONTROLAREA_B"
+TABLE = "SG_CON_CONTROLAREA_H1_MEA_2026"
+TS = int(datetime.fromisoformat(START).timestamp() * 1000)
+
+
+def page(rows):
+    return dict(rows=rows, codes=[{} for _ in rows], reported_count=len(rows), next_page=None)
+
+
+def read(rows, typ="INT", extra=(), **kwargs):
+    fields = dict.fromkeys(SLOTS, "N(16,4)")
+    fields.update(ID="VC(18)", MEAS_TYPE=typ, DATASOURCE_ID="VC(18)", CREATE_TIME="T")
+    fields.update(dict.fromkeys(extra, "VC(18)"))
+    data = {
+        "metrics": page([dict(OBJ_ID="0402", MEAS_ID="00008351")]),
+        "tables": page([dict(OBJECT_CODE="0402", TABLE_NAME_ENG=t) for t in (BASE, TABLE)]),
+        "fields": page([dict(TABLE_NAME_ENG=TABLE, PROPERTY_NAME_ENG=k, DATA_TYPE=v)
+                        for k,v in fields.items()]),
+    }
+    def directory(kind, **kw):
+        return data[kind]
+    bus = SimpleNamespace(call=None, directory_catalog=lambda: SimpleNamespace(directory=directory))
+    options = dict(history_object_code="0402", object_ids=[OID], metric_id="00008351",
+                   start_time=START, end_time=END, lookup_source=True)
+    options.update(kwargs)
+    with patch("epri_national_dispatch_bus.history_records.query_sql",
+               side_effect=[page([dict(ID=OID)]),page(rows)]) as query:
+        result = discover_history(bus, **options)
+        return result, query.call_count
+
+
+def record(**kw):
+    return {**dict(ID=OID, CREATE_TIME=TS, MEAS_TYPE=8351, DATASOURCE_ID="src"), **kw}
+
+
+@pytest.mark.parametrize("typ,value", [("INT",8351),("VC(8)","00008351")])
+def test_original_metric_type_and_source_separation(typ, value):
+    result,calls = read([record(MEAS_TYPE=value, DATASOURCE_ID=s) for s in ("b","a")], typ)
+    assert calls == 2 and not result["numeric_coverage_verified"]
+    assert result["state"] == "history_keys_observed"
+    assert len(result["next_actions"]) == 2
+    for action, source in zip(result["next_actions"], ("a","b"), strict=True):
+        assert action["tool"] == "prepare_national_query"
+        args = action["arguments"]
+        assert args["columns"] == KEYS + SLOTS
+        assert [f["value"] for f in args["filters"]] == [
+            OID,value,"2026-12-01 12:00:00","2026-12-01 13:00:00",source]
+
+
+@pytest.mark.parametrize("rows,reason", [
+    ([], "history_window_empty"),
+    ([record(), record()], "history_duplicate_hour"),
+    ([record(CREATE_TIME=TS+3600000)], "history_identity_mismatch"),
+    ([record(MEAS_TYPE="8352")], "history_identity_mismatch"),
+    ([record(ID="04020000000002")], "history_identity_mismatch"),
+    ([record(DATASOURCE_ID="")], "history_dimension_unconfirmed"),
+])
+def test_invalid_or_empty_evidence_never_routes(rows, reason):
+    result,_ = read(rows)
+    assert result["state"] == reason and not result["next_actions"]
+
+
+def test_no_scopes_or_foreign_lookups():
+    for options in (dict(lookup_source=False), dict(method="PwrgridConMeasure"),
+                    dict(history_object_code="0101"),dict(object_ids=["01110000000000"]),
+                    dict(start_time="2026-12-01T12:01:00+08:00"),dict(extra=["DCLINEEND_ID"])):
+        result,calls = read([], **options)
+        assert not result["next_actions"] and calls == 0
+
+
+def test_grid_missing_and_mixed():
+    result,_ = read([record(PG_ID="")],extra=["PG_ID"])
+    assert result["grid_dimension"] == "unpopulated_in_requested_window"
+    assert "PG_ID" in result["next_actions"][0]["arguments"]["columns"]
+    mixed,_ = read([record(PG_ID=""),record(PG_ID="0101000001")],extra=["PG_ID"])
+    assert mixed["state"] == "history_dimension_unconfirmed"
+    assert not mixed["next_actions"]

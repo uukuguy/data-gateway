@@ -1,5 +1,6 @@
 """Parameter meanings shipped in every precise public tool schema."""
 COMMON={
+ 'history_object_code':'仅在线，无原生方法时按四位对象类型核对小时记录。传单个object_ids、八位metric_id、同年一天内整点原窗口、lookup_source=true，省略method。返回记录键及原始槽值查询动作，不表示分钟语义已核实。',
  'preferred_data_source_id':'显式偏好的数据源原编码。仅在对象与指标已有该来源的非空实证时推荐，无法确认时不自动切换来源。',
  'queries': '在同一目录范围内一次合并查询 1 至 8 个关键词（多词检索优先使用以减少轮次）。',
  'run_sync': '已完成且不超过十万行的源任务可同步写出分片。',

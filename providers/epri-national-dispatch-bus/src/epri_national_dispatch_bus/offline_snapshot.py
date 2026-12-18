@@ -36,6 +36,7 @@ PARAMETERS = {
     "access_mode": "仅 auto 或 cache，均只读当前快照。",
     "lookup_source": "仅允许 false，快照无来源实证。",
     "object_name": "保留用户原始对象名称。快照无对象名录，无法确认对象身份。",
+    "history_object_code": "离线快照禁止历史取数，省略此参数。",
     "preferred_data_source_id": "快照无来源绑定，省略此参数。",
     "metric_ids": "1–8 个唯一 MEAS_ID，批量核对指标声明，与单指标参数互斥。",
     "business_metrics": "1–8 个唯一业务键或别名，仅核对快照声明，与其他指标参数互斥。",
@@ -292,6 +293,7 @@ def read_snapshot(config, operation, arguments):
     if (
         config.get("metadata_only") is not True
         or operation not in TOOLS
+        or arguments.get("history_object_code") is not None
         or arguments.get("lookup_source")
         or arguments.get("access_mode") == "source"
     ):
@@ -383,7 +385,7 @@ def read_snapshot(config, operation, arguments):
             elif operation == "search_national_directory":
                 data = bus.search_directory(**arguments)
             else:
-                data = bus.measurements().discover(**arguments)
+                data = bus.measurements().discover(**{k:v for k,v in arguments.items() if k != "history_object_code"})
                 data["workflow"] = list(SNAPSHOT_GUIDANCE["runtime_rules"].values())
                 data["data_source_rule"] = SNAPSHOT_GUIDANCE["runtime_rules"]["scope"]
             data.update(

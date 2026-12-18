@@ -255,6 +255,15 @@ class NationalBus:
                     'window_verified': False,
                 }
                 if raw_obj and not method:
+                    if (not hasattr(catalog, 'atlas_records') and expected_table
+                            and expected_table.startswith(('SG_DEV_', 'SG_CON_'))):
+                        item['metric_owner']['history_check'] = {
+                            'tool': 'discover_national_measurements',
+                            'arguments': {'history_object_code': raw_obj, 'lookup_source': True,
+                                          'metric_id': str(codes.get('MEAS_ID') or row.get('MEAS_ID'))},
+                            'requires': ['object_ids', 'start_time', 'end_time'],
+                            'scope': 'candidate_only_hour_aligned_single_object_one_day_max',
+                        }
                     item['metric_owner']['directory_lookup'] = {
                         'tool': 'search_national_directory',
                         'arguments': {'kind': 'tables', 'object_code': raw_obj},
