@@ -121,3 +121,31 @@ dky3-dev 用新会话复跑安徽原题，attempt_4e89065f51b7c175 用时 41.87 
 ssh root@192.168.72.66 'docker exec -i data-gateway-sanqu-trial-18007-gateway-1 python -' < scripts/benchmark_national_atlas_switch.py
 ssh root@192.168.72.66 'docker exec -i data-gateway-sanqu-trial-18007-gateway-1 python - --year 2026' < scripts/audit_national_metric_ownership.py
 ```
+
+## r10 无原生量测方法的小时记录核验
+
+三区试用 18007 / 18793 已切至 `1.1.0-20261218-atlas-r10`，配置、访问文件及生效工具集摘要与升级前一致。保留 r9 编排和状态备份，未改 66 研发实例。本地联调使用 `20261218-offline-atlas-r10`，两端构建标识均为 `366b7fc81c38`。版本摘要见[运行状态](../status/CURRENT-STATE.md)。
+
+1,241 条声明中 940 条对应 10 种原生方法。另 301 条仍保留 `no_native_route`，其中 154 条涉及 27 类候选小时表。下列抽样使用北京时间 2026-12-01 12 时至 13 时，右端不含。每类每次按 ID 排序取一页至多 100 个对象，读取至多 200 条历史记录。
+
+| 样本 | 有记录的对象类型 | 类型与指标组合数 | 返回行数 |
+| --- | --- | ---: | ---: |
+| 基础表第 1 页 | 0402、0403、0113、1401、1402、1403、1405、1406 | 24 | 382 |
+| 首轮为空且满 100 个对象的 12 类，第 2 页 | 0160 储能单元 | 15 | 200（达到上限，仍有后页） |
+
+首轮 23 类有可用对象样本，1106、1107 未取到对象，1204 的 TLINEEND_ID 关联尚未核实，0068 涉及组织表，跳过。两轮共 582 行匹配对象、来源、时间和已登记指标，34,920 个槽均为有限数值，样本内未见重复键。14 类有对象但所查窗口和样本未命中记录。不能据此关闭查询入口。
+
+三区 MCP 对上述 39 个组合分别抽取一条记录，按以下步骤复验，2,340 个槽值逐一与批量读取结果一致。
+
+1. 用 `search_national_directory(kind="metrics", query=指标编号, object_code=对象类型)` 获取 `metric_owner.history_check`。
+2. 按返回参数调用 `discover_national_measurements`，补充一个对象 ID 和同年、整小时、至多一天的起止时间。网关核对对象基础表、分区结构和实际记录。控制区 INT 类型的 8351 对应登记编号 00008351，字符型按原值核对。联络线样本 82 行 PG_ID 为空，网关保留空维度，不推断所属电网。
+3. 根据实际来源选择 `provenance.next_actions` 中的 `prepare_national_query`，核对唯一返回行的 V00 至 V59。任务成功仍返回 `partial / row_identity_unverified`，跨页唯一性未证实。原始槽位的时间含义、单位、业务质量及其与原生量测的等价性均未确认。301 条中仍有 262 条未获得此类端到端证据。
+
+以下命令复现批量抽样，输出仅含汇总信息。逐条 MCP 回读另按上面步骤执行。
+
+```bash
+ssh root@192.168.72.66 'docker exec -i data-gateway-sanqu-trial-18007-gateway-1 python - --hour 2026-12-01T12:00:00+08:00' < scripts/probe_national_history.py
+ssh root@192.168.72.66 'docker exec -i data-gateway-sanqu-trial-18007-gateway-1 python - --hour 2026-12-01T12:00:00+08:00 --model-page 2 --codes 0160 1701 0408 1213 1321 1315 1108 1511 1703 1702 1311 1404' < scripts/probe_national_history.py
+```
+
+在线意图 17/17 通过。国调回归 300、快速回归 718、总线 13、安装包 3、离线 224 项通过。离线验收在切换期间出现连接错误，部署后重跑 `make check-capstone-offline-atlas` 通过，595 个电网指标、6 条计划符合预期，源请求数为 0。离线显式请求历史核验返回 `provider_source_access_disabled`。

@@ -30,15 +30,15 @@ def numeric(value):
         return False
 
 
-def fetch(call, table, columns, condition, order, size, kind):
+def fetch(call, table, columns, condition, order, size, kind, page_index=1):
     sql = f"SELECT {','.join(map(ident, columns))} FROM SG_DB:{ident(table)} WHERE {condition} ORDER BY {order}"
-    page = query_sql(call, table, columns, sql, page_size=size, timeout_seconds=20, query_class=kind)
+    page = query_sql(call, table, columns, sql, page_index=page_index, page_size=size, timeout_seconds=20, query_class=kind)
     rows = [{k: codes[k] if codes.get(k) is not None else row.get(k) for k in columns}
             for row, codes in zip(page["rows"], page["codes"], strict=True)]
     return rows, page["next_page"] is None
 
 
-def probe(call, base, table, fields, code, metrics, hour):
+def probe(call, base, table, fields, code, metrics, hour, model_page=1):
     from epri_national_dispatch_bus.history_records import metric_key
     if base.startswith("SG_ORG_") or table.startswith("SG_ORG_"):
         return dict(state="organization_skipped")
@@ -46,7 +46,7 @@ def probe(call, base, table, fields, code, metrics, hour):
     slots = [f"V{i:02d}" for i in range(60)]
     if not set(keys + slots) <= fields.keys():
         return dict(state="nonstandard_keys")
-    models, _ = fetch(call, base, ["ID"], "1=1", "ID", 100, "model_detail")
+    models, _ = fetch(call, base, ["ID"], "1=1", "ID", 100, "model_detail", model_page)
     ids = {str(m["ID"]) for m in models if str(m["ID"]).isdigit() and str(m["ID"]).startswith(code)}
     if not ids:
         return dict(state="no_model_sample", model_rows=len(models), shapes=sorted({len(str(m["ID"])) for m in models}))
@@ -88,7 +88,11 @@ def probe(call, base, table, fields, code, metrics, hour):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hour", required=True)
+    parser.add_argument("--model-page", type=int, default=1, help="One ordered base-table page of 100 IDs")
+    parser.add_argument("--codes", nargs="+", help="Optional object codes to restrict the sample")
     args = parser.parse_args()
+    if not 1 <= args.model_page <= 1000:
+        parser.error("Select a model page between 1 and 1000")
     hour = datetime.fromisoformat(args.hour)
     if not hour.tzinfo or hour.astimezone(ZoneInfo("Asia/Shanghai")).minute or hour.second or hour.microsecond:
         parser.error("Use an hour boundary with an explicit time zone")
@@ -116,13 +120,15 @@ def main():
                 fields[r["TABLE_NAME_ENG"]][r["PROPERTY_NAME_ENG"]] = r["DATA_TYPE"]
     call = HTTPBridge(cfg).call
     for table, code in sorted(partitions.items()):
+        if args.codes and code not in args.codes:
+            continue
         if len(bases[code]) != 1 or not {f"V{i:02d}" for i in range(60)} <= fields[table].keys():
             continue
         try:
-            result = probe(call, next(iter(bases[code])), table, fields[table], code, metrics[code], hour)
+            result = probe(call, next(iter(bases[code])), table, fields[table], code, metrics[code], hour, args.model_page)
         except BridgeError as exc:
             result = dict(state=exc.reason)
-        print(json.dumps(dict(code=code, table=table, **result)), flush=True)
+        print(json.dumps(dict(code=code, table=table, model_page=args.model_page, hour=hour.isoformat(), **result)), flush=True)
 
 
 if __name__ == "__main__":
