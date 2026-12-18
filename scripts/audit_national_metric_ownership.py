@@ -1,4 +1,5 @@
 """Run inside an online gateway. Read the active catalog and audit source declarations."""
+import argparse
 import csv
 import json
 import os
@@ -41,6 +42,9 @@ def declarations(config):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--year", type=int, help="Inspect declared 60-slot table shapes for this year")
+    args = parser.parse_args()
     config = json.loads(Path(os.environ["DATA_GATEWAY_CONFIG"]).read_text())["tool_connections"]["epri-national-dispatch-bus"]
     root = Path(config["state_path"])
     fingerprint = config.get("source_fingerprint") or sha256(config["url"].encode()).hexdigest()
@@ -52,6 +56,20 @@ def main():
         tables = defaultdict(set)
         for r in catalog_rows(db, "tables"):
             tables[r["TABLE_NAME_ENG"]].add(r["OBJECT_CODE"])
+        base = defaultdict(set)
+        partitions = defaultdict(set)
+        for table, codes in tables.items():
+            for code in codes:
+                if table and table.endswith("_B"):
+                    base[code].add(table)
+                if args.year and table and "_MEA_" in table and table.endswith(f"_{args.year}"):
+                    partitions[code].add(table)
+        fields = defaultdict(set)
+        if args.year:
+            selected = set().union(*partitions.values(), *base.values())
+            for row in catalog_rows(db, "fields"):
+                if row["TABLE_NAME_ENG"] in selected:
+                    fields[row["TABLE_NAME_ENG"]].add(row["PROPERTY_NAME_ENG"])
         def keys(rows):
             return Counter(tuple(str(r.get(k) or "") for k in
                                  ("OBJ_ID", "MEAS_ID", "TABLE_NAME_ENG", "NAME_CHN", "OWNER", "GEN_TYPE"))
@@ -59,6 +77,19 @@ def main():
         if not items or keys(items) != keys(catalog_rows(db, "metrics")):
             raise RuntimeError("Check generation and source changes before assigning ownership")
     routes = {code: method for method, code in METHOD_OBJECT_CODE.items()}
+    if args.year:
+        slots = {f"V{i:02d}" for i in range(60)}
+        other = Counter(r["OBJ_ID"] for r in items if r["OBJ_ID"] not in routes)
+        shapes = {code for code in other if any(slots <= fields[t] for t in partitions[code])}
+        print(json.dumps(dict(year=args.year, catalog_types=len(objects), tables=len(tables),
+                              base_cardinality=Counter("multiple" if len(base[c]) > 1 else str(len(base[c]))
+                                                       for c in objects),
+                              no_native_types=len(other), no_native_declarations=sum(other.values()),
+                              types_with_slot_candidates=len(shapes),
+                              declarations_with_slot_candidates=sum(other[c] for c in shapes),
+                              nonstandard_base_keys=sorted(c for c in other if len(base[c]) == 1
+                                                           and "ID" not in fields[next(iter(base[c]))]),
+                              numeric_coverage_verified=False)))
     pairs = Counter((r["OBJ_ID"], r["MEAS_ID"]) for r in items)
     ids = Counter(r["MEAS_ID"] for r in items)
     counts = Counter()

@@ -46,7 +46,7 @@ async def validate(session):
             data = await call("discover_national_bus", business_goal=goal, object_name="安徽电网",
                               choice_page=page, choice_page_size=8)
             point = next(item for item in data["choice_points"] if item["kind"] == "metric_scope")
-            current = (point["total_candidates"], point["recommended_option_id"], data["next_actions"])
+            current = (point["total_candidates"], point["recommended_option_id"], data["business_resolution"]["next_actions"])
             if decision is not None and current != decision:
                 raise ValueError("Paging changed a decision")
             decision = current
