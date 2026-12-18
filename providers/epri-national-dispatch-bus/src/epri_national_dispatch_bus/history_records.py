@@ -2,6 +2,7 @@
 import re
 from collections import defaultdict
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from .measurements import METHOD_OBJECT_CODE, source_id
@@ -17,6 +18,13 @@ CHINA = ZoneInfo('Asia/Shanghai')
 def original_rows(page):
     for row, codes in zip(page['rows'], page['codes'], strict=True):
         yield {k: codes[k] if codes.get(k) not in (None, '') else v for k, v in row.items()}
+
+
+def finite_slot(value):
+    try:
+        return Decimal(str(value)).is_finite()
+    except InvalidOperation:
+        return False
 
 
 def metric_key(value, field_type):
@@ -86,7 +94,7 @@ def discover_history(bus, history_object_code, object_ids=None, metric_id=None, 
     filters = [dict(field=k, op=op, value=v) for k, op, v in (
         ('ID', 'eq', oid), ('MEAS_TYPE', 'eq', raw_metric),
         ('CREATE_TIME', 'gte', lower), ('CREATE_TIME', 'lt', upper))]
-    columns = KEYS + extras
+    columns = KEYS + extras + SLOTS
     sql = (f"SELECT {','.join(columns)} FROM SG_DB:{table} WHERE ID={literal(oid)} "
            f"AND MEAS_TYPE={literal(raw_metric)} AND CREATE_TIME>={literal(lower)} "
            f"AND CREATE_TIME<{literal(upper)} ORDER BY {','.join(columns)}")
@@ -95,6 +103,7 @@ def discover_history(bus, history_object_code, object_ids=None, metric_id=None, 
     if keys.get('next_page') or keys['reported_count'] != len(keys['rows']):
         return stop('history_key_scan_incomplete', '原窗口的来源键超出单页或计数不一致，不能按部分结果选择。')
     groups = defaultdict(set)
+    counts = defaultdict(int)
     for row in original_rows(keys):
         ts = str(row.get('CREATE_TIME'))
         if (row.get('ID') != oid or metric_key(row.get('MEAS_TYPE'), typ) != metric_id
@@ -105,7 +114,11 @@ def discover_history(bus, history_object_code, object_ids=None, metric_id=None, 
         grid = row.get('PG_ID') or None
         if not source or (grid is not None and not re.fullmatch('0101[0-9]{6}', str(grid))):
             return stop('history_dimension_unconfirmed', '记录来源或所属电网维度不完整。')
-        group = groups[source_id(source), grid]
+        key = source_id(source), grid
+        group = groups[key]
+        if any(slot not in row for slot in SLOTS):
+            return stop('history_slots_incomplete', '源端未返回完整槽位字段，无法核验覆盖。')
+        counts[key] += sum(finite_slot(row[slot]) for slot in SLOTS)
         if ts in group:
             return stop('history_duplicate_hour', '同来源、同维度存在重复小时，不能自动合并。')
         group.add(ts)
@@ -115,16 +128,30 @@ def discover_history(bus, history_object_code, object_ids=None, metric_id=None, 
         if any(grid is not None for _, grid in groups):
             return stop('history_dimension_unconfirmed', '电网维度混有空值，无法安全分组。')
         result['grid_dimension'] = 'unpopulated_in_requested_window'
+    expected = (end-start)//timedelta(hours=1)
     result.update(state='history_keys_observed', metric_field_type=typ, bindings=[],
-                  constraint='按来源和电网维度分别读取原始槽值。记录键不证明槽位含义、非空、业务质量或 RPC 等价性。')
+                  slot_counts_verified=True, choice_points=[],
+                  constraint='按来源和电网维度分别读取原始槽值。有限数值槽数不证明分钟时标、单位、业务质量或 RPC 等价性。多选须确认，禁止自动合并。')
     for (source, grid), times in sorted(groups.items()):
         selected = filters + [dict(field='DATASOURCE_ID', op='eq', value=source)]
         if grid:
             selected.append(dict(field='PG_ID', op='eq', value=grid))
         result['bindings'].append(dict(data_source_id=source, grid_id=grid,
-                                       observed_hours=len(times), expected_hours=(end-start)//timedelta(hours=1)))
+                                       observed_hours=len(times), expected_hours=expected,
+                                       option_id=f'{source}|{grid or ""}', numeric_slots=counts[source, grid],
+                                       expected_slots=60*expected, missing_hours=expected-len(times),
+                                       nonnumeric_slots=60*len(times)-counts[source, grid]))
         result['next_actions'].append(dict(tool='prepare_national_query',
-            arguments=dict(table=table, columns=columns + SLOTS, filters=selected,
-                           page_size=24, max_source_calls=4),
+            arguments=dict(table=table, columns=columns, filters=selected,
+                           page_size=24, max_source_calls=4, wait_seconds=15, inline_limit=24),
             purpose='按已核实的对象、指标、来源及维度读取原窗口的小时原始记录，禁止跨来源拼接。'))
+    bindings = result['bindings']
+    bus.measurements().binding_atlas.observe_hourly(
+        bus.fingerprint, table, oid, metric_id, start.isoformat(), end.isoformat(), bindings)
+    if len(bindings) > 1:
+        result['choice_points'].append(dict(
+            kind='data_source', object_id=oid, metric_id=metric_id,
+            candidates=bindings, total_candidates=len(bindings), recommended_option_id=None,
+            ranking_basis='user_confirmation_recommended', user_confirmation_recommended=True,
+            evidence_kind='hourly_source_records'))
     return result

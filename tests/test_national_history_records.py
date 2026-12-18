@@ -1,6 +1,8 @@
 from types import SimpleNamespace
 from datetime import datetime
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+
+from epri_national_dispatch_bus.binding_atlas import BindingAtlas
 
 import pytest
 
@@ -18,7 +20,7 @@ def page(rows):
     return dict(rows=rows, codes=[{} for _ in rows], reported_count=len(rows), next_page=None)
 
 
-def read(rows, typ="INT", extra=(), **kwargs):
+def read(rows, typ="INT", extra=(), atlas=None, fingerprint="source", **kwargs):
     fields = dict.fromkeys(SLOTS, "N(16,4)")
     fields.update(ID="VC(18)", MEAS_TYPE=typ, DATASOURCE_ID="VC(18)", CREATE_TIME="T")
     fields.update(dict.fromkeys(extra, "VC(18)"))
@@ -30,7 +32,7 @@ def read(rows, typ="INT", extra=(), **kwargs):
     }
     def directory(kind, **kw):
         return data[kind]
-    bus = SimpleNamespace(call=None, directory_catalog=lambda: SimpleNamespace(directory=directory))
+    bus = SimpleNamespace(call=None, fingerprint=fingerprint, measurements=lambda: SimpleNamespace(binding_atlas=atlas or Mock()), directory_catalog=lambda: SimpleNamespace(directory=directory))
     options = dict(history_object_code="0402", object_ids=[OID], metric_id="00008351",
                    start_time=START, end_time=END, lookup_source=True)
     options.update(kwargs)
@@ -41,7 +43,7 @@ def read(rows, typ="INT", extra=(), **kwargs):
 
 
 def record(**kw):
-    return {**dict(ID=OID, CREATE_TIME=TS, MEAS_TYPE=8351, DATASOURCE_ID="src"), **kw}
+    return {**dict.fromkeys(SLOTS, "0"), **dict(ID=OID, CREATE_TIME=TS, MEAS_TYPE=8351, DATASOURCE_ID="src"), **kw}
 
 
 @pytest.mark.parametrize("typ,value", [("INT",8351),("VC(8)","00008351")])
@@ -86,3 +88,44 @@ def test_grid_missing_and_mixed():
     mixed,_ = read([record(PG_ID=""),record(PG_ID="0101000001")],extra=["PG_ID"])
     assert mixed["state"] == "history_dimension_unconfirmed"
     assert not mixed["next_actions"]
+
+
+def test_hourly_evidence_rechecked_and_isolated(tmp_path):
+    path = tmp_path / "queries.sqlite3"
+    atlas = BindingAtlas(path)
+    rows = [record(V00=None, V01="nan", V02="inf"), record(DATASOURCE_ID="other")]
+    result, calls = read(rows, atlas=atlas, end_time="2026-12-01T14:00:00+08:00")
+    assert calls == 2
+    point, = result["choice_points"]
+    assert point["recommended_option_id"] is None
+    assert point["user_confirmation_recommended"]
+    selected = point["candidates"][1]
+    assert selected["numeric_slots"] == 57 and selected["nonnumeric_slots"] == 3
+    assert selected["expected_slots"] == 120 and selected["missing_hours"] == 1
+    assert selected["observation_count"] == 1
+    assert not result["slot_timing_verified"]
+    assert result["next_actions"][1]["arguments"]["wait_seconds"] == 15
+    reopened = BindingAtlas(path)
+    now, _ = read([record(**dict.fromkeys(SLOTS, None))], atlas=reopened)
+    current, = now["bindings"]
+    assert current["numeric_slots"] == 0
+    assert current["observation_count"] == 2 and current["nonempty_observation_count"] == 1
+    assert not now["choice_points"]
+    other, _ = read(rows, atlas=reopened, fingerprint="new")
+    assert other["bindings"][1]["observation_count"] == 1
+    assert not reopened.lookup_object_metric_bindings("source", TABLE, OID, "00008351")
+
+
+def test_hourly_grid_choice_and_rejected_evidence(tmp_path):
+    atlas = BindingAtlas(tmp_path / "queries.sqlite3")
+    rows = [record(PG_ID=g) for g in ("0101000001", "0101000002")]
+    broken = rows[1].copy()
+    del broken["V00"]
+    failed, _ = read([rows[0], broken], extra=["PG_ID"], atlas=atlas)
+    assert failed["state"] == "history_slots_incomplete" and not failed["next_actions"]
+    result, _ = read(rows, extra=["PG_ID"], atlas=atlas)
+    point, = result["choice_points"]
+    assert len({c["option_id"] for c in point["candidates"]}) == 2
+    for candidate, action in zip(point["candidates"], result["next_actions"], strict=True):
+        assert candidate["observation_count"] == 1
+        assert action["arguments"]["filters"][-1]["value"] == candidate["grid_id"]

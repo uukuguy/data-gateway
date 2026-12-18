@@ -25,6 +25,35 @@ class BindingAtlas:
                 "CREATE TABLE IF NOT EXISTS atlas_recorded_bindings (source_fingerprint TEXT NOT NULL, job_id TEXT NOT NULL, object_id TEXT NOT NULL, PRIMARY KEY(source_fingerprint, job_id, object_id))"
             )
 
+            db.execute("""CREATE TABLE IF NOT EXISTS observed_hourly_atlas (
+                source_fingerprint TEXT NOT NULL, partition_name TEXT NOT NULL,
+                object_id TEXT NOT NULL, metric_id TEXT NOT NULL,
+                data_source_id TEXT NOT NULL, grid_id TEXT NOT NULL,
+                checks INTEGER NOT NULL, nonempty_checks INTEGER NOT NULL,
+                last_verified_at TEXT NOT NULL, window_start TEXT NOT NULL, window_end TEXT NOT NULL,
+                observed_hours INTEGER NOT NULL, numeric_slots INTEGER NOT NULL,
+                PRIMARY KEY(source_fingerprint,partition_name,object_id,metric_id,data_source_id,grid_id))""")
+
+    def observe_hourly(self, fingerprint, table, oid, metric, start, end, bindings):
+        """Keep raw slot observations separate from RPC point counts and user choices."""
+        verified = datetime.now(timezone.utc).isoformat()
+        with sqlite3.connect(self.path) as db:
+            for binding in bindings:
+                key = (fingerprint, table, oid, metric, binding["data_source_id"], binding["grid_id"] or "")
+                slots = binding["numeric_slots"]
+                counts = db.execute("""
+                    INSERT INTO observed_hourly_atlas VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?)
+                    ON CONFLICT(source_fingerprint,partition_name,object_id,metric_id,data_source_id,grid_id)
+                    DO UPDATE SET checks=checks+1, nonempty_checks=nonempty_checks+excluded.nonempty_checks,
+                        last_verified_at=excluded.last_verified_at, window_start=excluded.window_start,
+                        window_end=excluded.window_end, observed_hours=excluded.observed_hours,
+                        numeric_slots=excluded.numeric_slots
+                    RETURNING checks, nonempty_checks""",
+                    (*key, int(slots > 0), verified, start, end, binding["observed_hours"], slots)
+                ).fetchone()
+                binding.update(observation_count=counts[0], nonempty_observation_count=counts[1],
+                               last_verified_at=verified)
+
     def record_observation(
         self,
         source_fingerprint,
