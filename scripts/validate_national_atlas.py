@@ -130,9 +130,49 @@ async def validate(session):
         raise SystemExit(1)
 
 
+async def validate_feedback(session):
+    """An explicit live acceptance run creates one small job and updates source history."""
+    window = dict(start_time="2026-12-01T12:00:00+08:00", end_time="2026-12-01T12:06:00+08:00")
+
+    async def discover():
+        result = await session.call_tool("discover_national_bus", dict(
+            business_goal="风电", object_name="安徽电网", choice_page_size=50, **window))
+        packet = result.structuredContent
+        if packet["status"] != "ok" or packet["provenance"]["source_requests"] != 0:
+            raise ValueError("Expected warm local discovery")
+        resolution = packet["data"]["business_resolution"]
+        action, = resolution["next_actions"]
+        args = action["arguments"]
+        if (action["tool"] != "prepare_national_measurement_query"
+                or resolution.get("data_source_origin") != "verified_atlas_history"
+                or args["object_ids"] != [resolution["object"]["id"]]
+                or args["method"] != "PwrgridConMeasure" or args["metric_id"] != "16012001"
+                or args["sample_minutes"] != 1 or any(args[k] != v for k, v in window.items())):
+            raise ValueError("Unexpected measurement route or window")
+        history, = [c["history"] for point in resolution["choice_points"]
+                    if point["kind"] == "metric_scope" and point["history_scope"] == "object_metric"
+                    for c in point["candidates"] if c["MEAS_ID"] == args["metric_id"]]
+        return args, history
+
+    args, before = await discover()
+    response = await session.call_tool("prepare_national_measurement_query", args)
+    packet = response.structuredContent
+    if (packet["status"] != "ok" or packet["provenance"]["source_requests"] != 1
+            or packet["data"]["state"] != "succeeded" or packet["data"]["point_count"] != 6):
+        raise ValueError("Expected six points in a single source call")
+    repeated, after = await discover()
+    delta = after["usage_count"] - before["usage_count"]
+    if (args != repeated or delta != 1 or after["last_point_count"] != 6
+            or after["status"] != "verified_non_empty" or not after["last_verified_at"]):
+        raise ValueError("Unexpected observation history or concurrent usage")
+    print(json.dumps(dict(source_requests=[0, 1, 0], usage_delta=delta, points=after["last_point_count"])))
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--connection", type=Path, required=True)
+    parser.add_argument("--live-feedback", action="store_true",
+                        help="Also execute a six-minute wind measurement and check persisted usage")
     args = parser.parse_args()
     config = json.loads(args.connection.read_text())
     scheme, token = config["headers"]["Authorization"].split(" ", 1)
@@ -141,6 +181,8 @@ async def main():
     os.environ["DATA_GATEWAY_TOKEN"] = token
     async with connect(None, config["url"]) as session:
         await validate(session)
+        if args.live_feedback:
+            await validate_feedback(session)
 
 
 if __name__ == "__main__":
