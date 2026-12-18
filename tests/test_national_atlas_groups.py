@@ -74,3 +74,30 @@ def test_missing_topology_field(bus):
     result = bus.discover('省间通道')
     assert len(result['gaps']) == 3
     assert [a['tool'] for a in result['next_actions']] == ['search_national_directory']
+
+
+def test_source_groups_do_not_mix_history_and_lookup(bus, monkeypatch):
+    atlas = bus.measurements().binding_atlas
+
+    def choice(fingerprint, method, oid, metric, preferred):
+        if oid.endswith('02'):
+            return dict(candidates=[])
+        return dict(candidates=[dict(data_source_id='a' if oid.endswith('00') else 'b')])
+
+    monkeypatch.setattr(atlas, 'build_data_source_choice_point', choice)
+    result = plant(bus, 4)
+    batches = {a['arguments'].get('data_source_id'): a['arguments']['object_ids']
+               for a in result['next_actions']}
+    assert batches == {'a': ['1101000000'], 'b': ['1101000001', '1101000003'], None: ['1101000002']}
+    assert not result['object_group']['requested_window_verified']
+
+
+def test_partial_members_block_whole_group(bus):
+    def model(*args, **kwargs):
+        if kwargs['filters']['NAME'] == '乙':
+            return page([])
+        return page([dict(ID='1101000001', NAME='甲')])
+    bus.query_model_records = model
+    result = bus.discover('有功功率', '发电机', object_names=['甲', '乙'], **WINDOW)
+    assert result['next_actions'] == []
+    assert result['object_group']['members'][1]['missing_inputs'] == ['unique_object_identity']

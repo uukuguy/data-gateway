@@ -213,6 +213,55 @@ async def validate_relations(session):
         raise ValueError("Incomplete relation audit")
 
 
+async def validate_groups(session):
+    """Read model identities and metadata only. Keep binding and value jobs separate."""
+    window = dict(start_time="2026-12-01T00:00:00+08:00", end_time="2026-12-08T00:00:00+08:00")
+
+    async def discover(**args):
+        response = await session.call_tool("discover_national_bus", args)
+        packet = response.structuredContent
+        if not packet or packet["status"] != "ok" or packet.get("gaps"):
+            raise ValueError("Incomplete live group discovery, inspect membership and choices")
+        return packet["data"], packet["provenance"]["next_actions"]
+
+    counts = {}
+    for kind, goal, method, size, params in [
+        ("发电机", "有功功率", "GeneratorDevMeasure", 8, dict(plant_name="白鹤滩左岸电厂")),
+        ("直流系统", "输电功率", "HvdcsysConMeasure", 2, dict(object_names=["鲁固直流", "高岭直流"])),
+    ]:
+        data, actions = await discover(object_type=kind, business_goal=goal, **params, **window)
+        group = data["object_group"]
+        members = {item["object"]["id"] for item in group["members"]}
+        if (group["state"] != "actions_ready" or group["requested_window_verified"]
+                or group["total_members"] != size or len(members) != size):
+            raise ValueError("Unexpected group membership or coverage claim")
+        covered = []
+        for action in actions:
+            args = action["arguments"]
+            if (action["tool"] not in {"discover_national_measurements", "prepare_national_measurement_query"}
+                    or args["method"] != method or args["metric_id"] != "00002001"
+                    or any(args[k] != v for k, v in window.items())
+                    or not 1 <= len(args["object_ids"]) <= 10):
+                raise ValueError("Group method, metric, batch or window mismatch")
+            covered.extend(args["object_ids"])
+        if Counter(covered) != Counter(members):
+            raise ValueError("Group action duplicates or omits members")
+        counts[method] = dict(members=size, batches=len(actions))
+    data, actions = await discover(business_goal="省间通道")
+    groups = {a["arguments"]["table"]: a["arguments"]["group_by"] for a in actions
+              if a["tool"] == "prepare_national_query"}
+    if groups != {
+        "SG_CON_CONNECTIONLINE_B": ["PG1", "PG2", "CONNECTIONLINE_TYPE"],
+        "SG_CON_HVDCSYS_B": ["SEND_PG", "RECEIVE_PG", "VOLTAGE_TYPE", "OPERATE_STATE"],
+        "SG_CON_SECTION_B": ["GRID_ID", "SECTION_TYPE", "RUNNING_STATE"],
+    } or data["topology"]["coverage_verified"] or not any(
+        a["tool"] == "search_national_directory" and a["arguments"].get("object_code") == "0401"
+        and a["arguments"].get("query") == "限额" for a in actions
+    ):
+        raise ValueError("Incomplete topology navigation")
+    print(json.dumps(dict(groups=counts, topology_plans=len(groups), values_checked=False)))
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--connection", type=Path, required=True)
@@ -220,6 +269,8 @@ async def main():
                         help="Also execute a six-minute wind measurement and check persisted usage")
     parser.add_argument("--live-relations", action="store_true",
                         help="Read up to 50 models per type and verify live references and gaps")
+    parser.add_argument("--live-groups", action="store_true",
+                        help="Verify plant membership, two DC systems and topology action plans")
     args = parser.parse_args()
     config = json.loads(args.connection.read_text())
     scheme, token = config["headers"]["Authorization"].split(" ", 1)
@@ -228,6 +279,8 @@ async def main():
     os.environ["DATA_GATEWAY_TOKEN"] = token
     async with connect(None, config["url"]) as session:
         await validate(session)
+        if args.live_groups:
+            await validate_groups(session)
         if args.live_feedback:
             await validate_feedback(session)
         if args.live_relations:
