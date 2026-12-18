@@ -168,11 +168,58 @@ async def validate_feedback(session):
     print(json.dumps(dict(source_requests=[0, 1, 0], usage_delta=delta, points=after["last_point_count"])))
 
 
+async def validate_relations(session):
+    """Read one bounded model page per configured type and audit one-hop target checks."""
+    from epri_national_dispatch_bus.directory_projection import CORE_TABLES
+
+    totals, gaps = Counter(), Counter()
+    for table, meta in CORE_TABLES.items():
+        columns = ["ID", *[r["source_field"] for r in meta["relations"]]]
+        if table not in {"SG_DEV_TOWER_B", "SG_CON_CPSMNODE_B", "SG_DEV_ACLINESEG_B"}:
+            columns.append("NAME")
+        response = await session.call_tool("query_national_model_records", dict(
+            table=table, columns=columns, page_size=50, access_mode="source"))
+        packet = response.structuredContent
+        if not packet or packet["status"] not in {"ok", "partial"}:
+            raise ValueError(f"Live model read failed for {table}")
+        data, evidence = packet["data"], packet["provenance"]
+        if not data["rows"] or not 1 <= evidence["source_requests"] <= 7:
+            raise ValueError(f"Unconfirmed model read or budget exceeded for {table}")
+        totals.update(models=1, rows=len(data["rows"]), source_calls=evidence["source_requests"])
+        confirmed = set()
+        for link in data.get("object_relations", []):
+            if not link["target_verified"]:
+                raise ValueError(f"Unverified target in {table}")
+            confirmed.add((link["row_index"], link["field"]))
+        totals["links"] += len(confirmed)
+        blocked = set()
+        for gap in data.get("relation_gaps", []):
+            gaps[gap["reason"]] += 1
+            blocked.add((gap["row_index"], gap["field"]))
+        if confirmed & blocked:
+            raise ValueError(f"Blocked link still present for {table}")
+        if blocked and packet["status"] != "partial":
+            raise ValueError(f"Missing partial status for {table}")
+        facts = evidence.get("directory_facts", {})
+        if "NAME" in columns and not facts.get("objects"):
+            raise ValueError(f"Missing object projection for {table}")
+        projected = {o["object_ref"]["object_id"]: o for o in facts.get("objects", [])}
+        for index, field in blocked:
+            oid = data["codes"][index].get("ID") or data["rows"][index]["ID"]
+            if any(r["field"] == field for r in projected.get(oid, {}).get("relations", [])):
+                raise ValueError(f"Projection restored blocked link for {table}")
+    print(json.dumps(dict(totals=totals, gaps=gaps)))
+    if set(gaps) - {"target_not_found", "unresolved_reference_type"}:
+        raise ValueError("Incomplete relation audit")
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--connection", type=Path, required=True)
     parser.add_argument("--live-feedback", action="store_true",
                         help="Also execute a six-minute wind measurement and check persisted usage")
+    parser.add_argument("--live-relations", action="store_true",
+                        help="Read up to 50 models per type and verify live references and gaps")
     args = parser.parse_args()
     config = json.loads(args.connection.read_text())
     scheme, token = config["headers"]["Authorization"].split(" ", 1)
@@ -183,6 +230,8 @@ async def main():
         await validate(session)
         if args.live_feedback:
             await validate_feedback(session)
+        if args.live_relations:
+            await validate_relations(session)
 
 
 if __name__ == "__main__":
