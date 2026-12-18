@@ -34,6 +34,26 @@ class BindingAtlas:
                 observed_hours INTEGER NOT NULL, numeric_slots INTEGER NOT NULL,
                 PRIMARY KEY(source_fingerprint,partition_name,object_id,metric_id,data_source_id,grid_id))""")
 
+            db.execute("""CREATE TABLE IF NOT EXISTS observed_market_atlas (
+                source_fingerprint TEXT NOT NULL, partition_name TEXT NOT NULL, object_id TEXT NOT NULL,
+                metric_id TEXT NOT NULL, option_id TEXT NOT NULL, trading_day TEXT NOT NULL,
+                numeric_slots INTEGER NOT NULL, checks INTEGER NOT NULL, last_verified_at TEXT NOT NULL,
+                PRIMARY KEY(source_fingerprint,partition_name,object_id,metric_id,option_id))""")
+
+    def observe_market(self, fingerprint, table, oid, metric, day, bindings):
+        """Record the latest raw observation per annotated market option, never an RPC preference."""
+        verified = datetime.now(timezone.utc).isoformat()
+        with sqlite3.connect(self.path) as db:
+            for binding in bindings:
+                count, = db.execute("""
+                    INSERT INTO observed_market_atlas VALUES (?,?,?,?,?,?,?,1,?)
+                    ON CONFLICT(source_fingerprint,partition_name,object_id,metric_id,option_id)
+                    DO UPDATE SET checks=checks+1, trading_day=excluded.trading_day,
+                        numeric_slots=excluded.numeric_slots, last_verified_at=excluded.last_verified_at
+                    RETURNING checks""", (fingerprint, table, oid, metric, binding["option_id"],
+                                          day, binding["numeric_slots"], verified)).fetchone()
+                binding.update(observation_count=count, last_verified_at=verified)
+
     def observe_hourly(self, fingerprint, table, oid, metric, start, end, bindings):
         """Keep raw slot observations separate from RPC point counts and user choices."""
         verified = datetime.now(timezone.utc).isoformat()

@@ -2,7 +2,7 @@
 import argparse
 import asyncio
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 import json
 import os
@@ -64,6 +64,9 @@ async def audit(session, day, code):
         raise ValueError("Incomplete declarations")
     metrics = {str(raw.get("MEAS_ID") or row["MEAS_ID"]) for row, raw in
                zip(page["rows"], page["codes"], strict=True) if (raw.get("OBJ_ID") or row["OBJ_ID"]) == code}
+    checks = {str(raw.get("MEAS_ID") or row["MEAS_ID"]): row["metric_owner"]["history_check"]
+              for row, raw in zip(page["rows"], page["codes"], strict=True)
+              if (raw.get("OBJ_ID") or row["OBJ_ID"]) == code}
     date_filter = eq("PDATE", day.isoformat() + " 00:00:00")
     rows = await read(table, columns, [date_filter], 100, sample=True)
     # Source ordering by data source may place just one DATA_TYPE on the first page.
@@ -92,16 +95,45 @@ async def audit(session, day, code):
                 and r["PDATE"] == day.isoformat() and all(r[k] not in (None, "") for k in keys)
                 and all(numeric(r[s]) for s in SLOTS)):
             selected.setdefault(mid, r)
-    for row in selected.values():
+    multiple = 0
+    for mid, row in selected.items():
+        check = checks[mid]
+        if check.get("object_key") != base_key or check.get("record_key") != key:
+            raise ValueError(f"Wrong catalog route for {code}")
+        result = await session.call_tool(check["tool"], dict(
+            **check["arguments"], object_ids=[row[key]], start_time=f"{day}T00:00:00+08:00",
+            end_time=f"{day+timedelta(days=1)}T00:00:00+08:00"))
+        packet = result.structuredContent
+        data = packet["data"]
+        if data.get("state") != "day_ahead_records_observed":
+            raise ValueError(f"Discovery failed for {code}: {data.get('state')}")
+        if len(data["bindings"]) > 1:
+            multiple += 1
+            point, = data["choice_points"]
+            if point["recommended_option_id"] is not None or point["candidates"] != data["bindings"]:
+                raise ValueError("Ambiguous trading dimensions must remain separate")
         filters = [date_filter if k == "PDATE" else eq(k, row[k]) for k in keys]
-        exact = await read(table, columns, filters, 2)
+        expected = {f["field"]: f["value"] for f in filters}
+        action, = [a for a in packet["provenance"]["next_actions"] if a["tool"] == "prepare_national_query"
+                   and a["arguments"]["table"] == table
+                   and {f["field"]: f["value"] for f in a["arguments"]["filters"] if f["op"] == "eq"} == expected]
+        binding, = [b for b in data["bindings"] if b["data_source_id"] == row["DATASOURCE_ID"]
+                    and b["dimensions"] == {k: row[k] for k in dims}]
+        if binding["numeric_slots"] != 96 or binding["observation_count"] < 1:
+            raise ValueError("Missing day-ahead observation")
+        response = await session.call_tool(action["tool"], action["arguments"])
+        records = response.structuredContent["data"]
+        if records.get("state") != "succeeded" or records.get("next_cursor"):
+            raise ValueError("Incomplete exact market read")
+        exact = [{k: raw.get(k) if raw.get(k) not in (None, "") else item.get(k)
+                  for k in columns} for item, raw in zip(records["rows"], records["source_codes"], strict=True)]
         if len(exact) != 1 or any(exact[0][k] != row[k] for k in keys):
             raise ValueError(f"Ambiguous day-ahead record for {code}")
         if not all(Decimal(str(exact[0][k])) == Decimal(str(row[k])) for k in SLOTS):
             raise ValueError(f"Day-ahead slot mismatch for {code}")
     return dict(code=code, sampled=len(rows), models=len(object_ids),
                 unique_models=sum(hits[x] == 1 for x in object_ids),
-                verified=len(selected), equal_slots=96*len(selected),
+                multiple=multiple, verified=len(selected), equal_slots=96*len(selected),
                 undeclared_types=len({str(r["DATA_TYPE"]) for r in rows} - metrics))
 
 
