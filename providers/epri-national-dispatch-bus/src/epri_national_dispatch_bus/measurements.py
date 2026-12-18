@@ -36,6 +36,10 @@ OBJ_ID_EXPECTED_TABLE = {METHOD_OBJECT_CODE[method]: table for method, (_, table
 
 
 def metric_match_basis(method, table, object_code):
+    # Some grid metrics are registered on the generator table. A known object
+    # type wins in both directions, including the inverse table lookup.
+    if object_code and object_code != METHOD_OBJECT_CODE[method]:
+        return None
     if table == ROUTES[method][1]:
         return 'table_exact'
     if object_code == METHOD_OBJECT_CODE[method]:
@@ -220,16 +224,18 @@ class NationalMeasurements:
 
     def _lookup_metric_definition(self, method, metric_id):
         configured = self.metric_definitions.get((method, metric_id))
-        if configured is not None:
+        catalog = self.directory_catalog() if callable(self.directory_catalog) else None
+        # A configured alias cannot override published object/metric declarations.
+        if configured is not None and not getattr(catalog, 'has_metric_generation', lambda: False)():
             return {
                 'reported_count': 1, 'next_page': None,
                 'rows': [{'MEAS_ID': metric_id, 'NAME_CHN': configured['name'], 'DESCR': configured['description']}],
                 'configured': True,
             }
+        # The catalog owns generation freshness. A second TTL must not outlive it.
         cached = self._metric_def_cache.get((method, metric_id))
         if cached is not None and time.monotonic() - cached[0] < 300:
             return cached[1]
-        catalog = self.directory_catalog() if callable(self.directory_catalog) else None
         columns = ['MEAS_ID', 'NAME_CHN', 'DESCR', 'TABLE_NAME_ENG', 'OBJ_ID']
         groups = {'table_exact': [], 'object_type_match': [], 'unscoped_generic': []}
         page = 1
@@ -254,17 +260,25 @@ class NationalMeasurements:
         for basis, rows in groups.items():
             if rows:
                 out = {'reported_count': len(rows), 'next_page': None, 'rows': rows,
-                       'configured': False, 'match_basis': basis}
+                       'configured': configured is not None, 'match_basis': basis}
                 if basis == 'object_type_match':
                     out['catalog_table_mismatch'] = True
-                self._metric_def_cache[(method, metric_id)] = (time.monotonic(), out)
+                if catalog is None:
+                    self._metric_def_cache[(method, metric_id)] = (time.monotonic(), out)
                 return out
         return {'reported_count': 0, 'next_page': None, 'rows': [], 'configured': False}
 
     def resolve_default_metric(self,method,business_metric):
         if method not in ROUTES or not isinstance(business_metric,str) or not business_metric.strip():
             return []
-        return [dict(candidate) for candidate in self.metric_defaults.get((method,business_metric.strip().casefold()),[])]
+        candidates = self.metric_defaults.get((method, business_metric.strip().casefold()), [])
+        if not candidates:
+            return []
+        catalog = self.directory_catalog() if callable(self.directory_catalog) else None
+        if getattr(catalog, 'has_metric_generation', lambda: False)():
+            return [dict(c) for c in candidates
+                    if self._lookup_metric_definition(method, c['metric_id'])['reported_count']]
+        return [dict(c) for c in candidates]
 
     @staticmethod
     def _strip_metric_modifiers(text):

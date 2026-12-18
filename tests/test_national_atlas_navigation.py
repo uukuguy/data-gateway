@@ -217,3 +217,55 @@ def test_batch_and_composite_use_local_atlas(tmp_path):
         composite["composite_guidance"]["tool"] == "analyze_national_measurement_series"
     )
     assert not composite["next_actions"]
+
+
+def test_grid_registration_is_not_a_generator_binding(tmp_path):
+    from epri_national_dispatch_bus.measurements import metric_match_basis
+    from epri_national_dispatch_bus.operations import NationalBus
+    from epri_national_dispatch_bus.directory_catalog import normalized
+    from epri_national_dispatch_bus.data_atlas import resolve_object_locally, search_atlas_metrics
+    import json
+
+    bus = NationalBus(dict(url="http://fixture", source_fingerprint="test", state_path=str(tmp_path)),
+                      call=lambda *_: (_ for _ in ()).throw(AssertionError("unexpected source")))
+    catalog = bus.directory_catalog()
+    catalog.clock = lambda: 1000
+    table = "SG_DEV_GENERATOR_B"
+    grid = "SG_CON_PWRGRID_B"
+    metric = dict(MEAS_ID="51032001", OBJ_ID="0101", NAME_CHN="含低压分布式口径发受电有功功率",
+                  TABLE_NAME_ENG=table)
+    with catalog.db() as db:
+        for target, item in [
+            ("dictionary:metrics", normalized("metrics", metric, {})),
+            ("model:" + grid, normalized("objects", dict(ID="g", NAME="安徽电网"), {}, grid)),
+        ]:
+            db.execute("INSERT INTO targets(key,active,updated) VALUES(?,?,?)", (target, "gen", 1000))
+            db.execute("INSERT INTO records VALUES(?,?,?,?)", (target, "gen", "1", json.dumps(item)))
+    assert metric_match_basis("GeneratorDevMeasure", table, "0101") is None
+    assert metric_match_basis("AclineDevMeasure", "SG_DEV_ACLINE_B", "1210") is None
+    # A negative index lookup falls through to a live confirmation.
+    bus._live_directory = lambda *a, **kw: dict(rows=[], codes=[], reported_count=0, next_page=None)
+    result = bus.search_directory("metrics", table=table, query="51032001")
+    assert result["rows"] == []
+    scoped = bus.search_directory("metrics", table=grid, queries=["51032001"])
+    owner = scoped["rows"][0]["metric_owner"]
+    assert owner["object_code"] == "0101" and owner["measurement_method"] == "PwrgridConMeasure"
+    assert scoped["query_hits"][0]["rows"][0]["metric_owner"] == owner
+    assert bus.measurements()._lookup_metric_definition("GeneratorDevMeasure", "51032001")["rows"] == []
+    assert bus.measurements()._lookup_metric_definition("PwrgridConMeasure", "51032001")["reported_count"] == 1
+    assert resolve_object_locally(catalog, grid, "安徽省网")["candidates"]
+    assert search_atlas_metrics(catalog, "51032001")
+    catalog.clock = lambda: 1000 + 86400
+    assert not resolve_object_locally(catalog, grid, "安徽省网")["candidates"]
+    assert not search_atlas_metrics(catalog, "51032001")
+
+
+def test_connection_grid_and_dispatch_are_separate_model_links():
+    from epri_national_dispatch_bus.business_map import model_relations
+    page = dict(rows=[dict(CONNECTIVE_PG_ID="甲网", DCC_ID="乙调")],
+                codes=[dict(CONNECTIVE_PG_ID="0101000000", DCC_ID="0021000000")])
+    links = model_relations("SG_CON_PLANT_B", page)["object_relations"]
+    assert [(r["relation"], r["target_id"]) for r in links] == [
+        ("connected_grid", "0101000000"), ("dispatch_organization", "0021000000")]
+    translated = dict(rows=[dict(ST_ID="示例厂")], codes=[dict(ST_ID=None)])
+    assert "object_relations" not in model_relations("SG_DEV_GENERATOR_B", translated)

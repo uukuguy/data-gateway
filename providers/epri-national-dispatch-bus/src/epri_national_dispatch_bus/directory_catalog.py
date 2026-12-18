@@ -84,6 +84,10 @@ class DirectoryCatalog:
       active=db.execute('SELECT active FROM targets WHERE key=?',(key,)).fetchone()
       if active and active[0]:self._refresh_atlas(db,key,active[0])
    return {r['target']:r['generation'] for r in db.execute('SELECT * FROM atlas_generations')}
+ def has_metric_generation(self):
+  with self.db() as db:
+   return bool(db.execute("SELECT 1 FROM targets WHERE key='dictionary:metrics' AND active IS NOT NULL").fetchone())
+
  def policy(self):
   with self.db() as db:r=db.execute("SELECT value FROM settings WHERE key='policy'").fetchone()
   return {**DEFAULT,**(json.loads(r[0]) if r else {})}
@@ -92,7 +96,7 @@ class DirectoryCatalog:
  def _key(self,kind,table=None):return 'model:'+table if kind=='objects' and table in BINDINGS else 'dictionary:'+kind if kind in DICTIONARIES else None
  def interval(self,key):return self.policy()['model_interval_seconds' if key.startswith('model:') else 'dictionary_interval_seconds']
  def _public(self,kind,args,live,refresh=False,allow_source=True):
-  signature=json.dumps({'source':self.bus.fingerprint,'kind':kind,'args':args},sort_keys=True);digest=hashlib.sha256(signature.encode()).hexdigest()
+  signature=json.dumps({'source':self.bus.fingerprint,'kind':kind,'args':args,'metric_scope':2 if kind=='metrics' else None},sort_keys=True);digest=hashlib.sha256(signature.encode()).hexdigest()
   key=self._key(kind,args.get('table'));now=self.clock()
   if not refresh and key:
    cached=self.index_query(kind,args,key)
@@ -141,7 +145,9 @@ class DirectoryCatalog:
     from .measurements import OBJ_ID_EXPECTED_TABLE
     object_codes=[code for code, value in OBJ_ID_EXPECTED_TABLE.items() if value==table]
     if object_codes:
-     where.append('('+raw('TABLE_NAME_ENG')+'=? OR '+raw('OBJ_ID')+' IN ('+','.join('?' for _ in object_codes)+'))');params.extend([table,*object_codes])
+     obj_id=raw('OBJ_ID')
+     where.append(f"(({raw('TABLE_NAME_ENG')}=? AND COALESCE({obj_id},'')='') OR {obj_id}=?)")
+     params.extend([table,object_codes[0]])
     else:where.append(attr('TABLE_NAME_ENG')+'=?');params.append(table)
    else:where.append(attr('TABLE_NAME_ENG')+'=?');params.append(table)
   if args.get('service'):

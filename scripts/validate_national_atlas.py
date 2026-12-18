@@ -1,0 +1,114 @@
+"""Opt-in MCP acceptance of de-identified national Atlas intents and catalog parity."""
+import argparse
+import asyncio
+from collections import Counter
+import json
+import os
+from pathlib import Path
+
+from data_gateway.client import connect
+from epri_national_dispatch_bus.measurements import ROUTES, METHOD_OBJECT_CODE
+
+# One normalized discovery request per sampled instruction. No user/session identifiers.
+# Inputs preserve explicit source codes, including the conflicting wind terminology.
+CASES = [
+    ("电网", "安徽电网", ["调度口径风电有功功率", "含低压分布式光伏发电电力", "电网含低压分布发受电电力"], ["16012001", "51112001", "51032001"]),
+    ("电网", "河北电网", ["调度口径风电有功功率", "含低压分布式光伏发电电力", "含低压分布发受电电力"], ["16012001", "51112001", "51032001"]),
+    ("电网", "河北电网", ["调度口径新能源总出力", "电网含低压分布发受电电力"], ["needs_component_selection", "51032001"]),
+    ("电网", "河北电网", ["16012001"], ["16012001"]),
+    ("电网", "东北电网", ["13032001"], ["13032001"]),
+    ("电网", None, ["风电出力"], ["16012001"]),
+    ("电网", None, ["调度口径风电有功功率"], ["16012001"]),
+    ("电网", "河北电网", ["13052001", "51032001"], ["13052001", "51032001"]),
+    ("电网", None, ["13052001", "51112001", "51032001"], ["13052001", "51112001", "51032001"]),
+    ("电网", "北京电网", ["发电有功"], ["11012001"]),
+    ("电网", "北京电网", ["频率"], ["00001001"]),
+    ("断面", None, ["正向限额（中长期）", "反向限额（中长期）"], ["00002032", "00002033"]),
+    ("断面", None, ["限额"], ["needs_metric_disambiguation"]),
+    ("发电机", None, ["有功功率"], ["00002001"]),
+    ("电厂", None, ["电厂发电有功功率"], ["30022001"]),
+    ("直流系统", None, ["输电功率"], ["00002001"]),
+]
+
+
+async def validate(session):
+    async def call(tool, **kwargs):
+        result = await session.call_tool(tool, kwargs)
+        packet = result.structuredContent
+        if not packet or packet["status"] not in ("ok", "partial"):
+            raise RuntimeError(f"{tool} failed")
+        return packet["data"]
+
+    async def catalog(mode):
+        keys = Counter()
+        methods = Counter()
+        for page in range(1, 51):
+            data = await call("search_national_directory", kind="metrics",
+                              access_mode=mode, page_index=page, limit=200)
+            for row, codes in zip(data["rows"], data["codes"], strict=True):
+                key = tuple(str(codes.get(k) or row.get(k) or "") for k in
+                            ("OBJ_ID", "MEAS_ID", "GEN_TYPE", "OWNER", "TABLE_NAME_ENG", "NAME_CHN"))
+                keys[key] += 1
+                method = row.get("measurement_method")
+                if method:
+                    if METHOD_OBJECT_CODE[method] != key[0]:
+                        raise ValueError("Object type and measurement route disagree")
+                    methods[method] += 1
+            if not data["next_page"]:
+                if sum(keys.values()) != data["reported_count"] or set(methods) != set(ROUTES):
+                    raise ValueError("Incomplete metric catalog or missing routes")
+                return keys, methods
+        raise ValueError("Catalog exceeded page budget")
+
+    live, methods = await catalog("source")
+    cached, _ = await catalog("cache")
+    if live != cached:
+        raise ValueError("Live and cached metric declarations differ")
+    # Filtering must happen before pagination. Compare each route with all
+    # declarations for its object, including the inverse table conflict.
+    for method, (_, table) in ROUTES.items():
+        code = METHOD_OBJECT_CODE[method]
+        expected_ids = Counter(k[1] for k in live.elements() if k[0] == code)
+        for mode in ("source", "cache"):
+            ids = Counter()
+            for page in range(1, 51):
+                data = await call("search_national_directory", kind="metrics", table=table,
+                                  access_mode=mode, page_index=page, limit=200)
+                for row in data["rows"]:
+                    owner = row["metric_owner"]
+                    if (owner["object_table"], owner["object_code"], owner["measurement_method"]) != (table, code, method):
+                        raise ValueError(f"Incorrect metric owner on {method}")
+                    ids[row["MEAS_ID"]] += 1
+                if not data["next_page"]:
+                    break
+            if ids != expected_ids or data["next_page"]:
+                raise ValueError(f"Incomplete {mode} route {method}")
+    failures = []
+    for i, (kind, name, goals, expected) in enumerate(CASES, 1):
+        data = await call("discover_national_bus", object_type=kind, object_name=name,
+                          business_goals=goals)
+        rows = data["business_resolutions"]
+        actual = [r.get("metric", {}).get("MEAS_ID") or r["state"] for r in rows]
+        if actual != expected or (name and not all(r.get("object") for r in rows)):
+            failures.append(dict(case=i, actual=actual))
+    print(json.dumps(dict(declarations=sum(live.values()), methods=methods, cases=len(CASES),
+                          hits=len(CASES)-len(failures), failures=failures), ensure_ascii=False))
+    if len(failures) >= len(CASES) / 10:
+        raise SystemExit(1)
+
+
+async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--connection", type=Path, required=True)
+    args = parser.parse_args()
+    config = json.loads(args.connection.read_text())
+    scheme, token = config["headers"]["Authorization"].split(" ", 1)
+    if scheme != "Bearer" or not token:
+        raise ValueError("Expected bearer authentication")
+    os.environ["DATA_GATEWAY_TOKEN"] = token
+    async with connect(None, config["url"]) as session:
+        await validate(session)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

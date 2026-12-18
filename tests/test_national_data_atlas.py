@@ -87,6 +87,26 @@ class DataAtlasTests(unittest.TestCase):
             all(r["match_basis"] == "object_type_match" for r in first["rows"])
         )
 
+    def test_independent_scopes_and_conflicts(self):
+        names = {"16012001": "调度口径风电有功功率", "51112001": "含低压分布式口径光伏有功功率",
+                 "51032001": "含低压分布式口径发受电有功功率"}
+        self.seed("dictionary:metrics", [
+            normalized("metrics", dict(MEAS_ID=k, OBJ_ID="0101", NAME_CHN=v),
+                       dict(MEAS_ID=k, OBJ_ID="0101")) for k, v in names.items()
+        ])
+        goals = ["风电", "光伏", "负荷"]
+        scopes = ["调度口径", "含低压分布式口径", "含低压分布式口径"]
+        rows = self.bus.discover(business_goals=goals, business_scopes=scopes)["business_resolutions"]
+        self.assertEqual([r["metric"]["MEAS_ID"] for r in rows], list(names))
+        self.assertEqual([r["requested_scope"] for r in rows], scopes)
+        for args in [dict(business_goals=goals[:2]), dict(business_goal="风电"),
+                     dict(business_goals=goals, business_scope="调度口径")]:
+            with self.assertRaisesRegex(ValueError, "business_scopes"):
+                self.bus.discover(**args, business_scopes=scopes)
+        mismatch = self.bus.discover(business_goals=["16012001"], business_scopes=["全社会口径"])
+        self.assertNotIn("metric", mismatch["business_resolutions"][0])
+        self.assertFalse(mismatch["next_actions"])
+
     def test_repository_snapshot_all_grid_metrics_recalled(self):
         path = (
             Path(__file__).resolve().parents[1]

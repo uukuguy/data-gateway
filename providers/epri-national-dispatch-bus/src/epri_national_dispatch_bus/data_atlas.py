@@ -3,6 +3,14 @@
 import json
 import re
 
+SCOPE_TAGS = {
+    "含低压分布式口径": "distributed_low_voltage",
+    "全社会口径": "full_scope",
+    "全口径优先": "full_scope",
+    "调度口径": "dispatch_scope",
+    "直调口径": "direct_dispatch",
+}
+
 DOMAINS = {
     "load": ("负荷", "用电", "发受"),
     "generation": ("发电", "出力"),
@@ -94,6 +102,12 @@ def table_family(name):
     )
 
 
+def _fresh(catalog, db, target):
+    state = db.execute("SELECT active,updated FROM targets WHERE key=?", (target,)).fetchone()
+    return bool(state and state[0] and state[1] is not None
+                and 0 <= catalog.clock() - state[1] < catalog.interval(target))
+
+
 def _records(catalog, target):
     if hasattr(catalog, "atlas_records"):
         return catalog.atlas_records(target)
@@ -103,6 +117,9 @@ def _records(catalog, target):
             "atlas_metrics" if target.endswith("metrics") else "atlas_table_families"
         )
         with catalog.db() as db:
+            db.execute("BEGIN")
+            if not _fresh(catalog, db, target):
+                return []
             rows = db.execute(
                 "SELECT a.payload FROM "
                 + table
@@ -130,6 +147,9 @@ def resolve_object_locally(catalog, table, object_name):
                 stem + suffix for suffix in ("", "省", "电网", "省网", "省电网")
             )
     with catalog.db() as db:
+        db.execute("BEGIN")
+        if not _fresh(catalog, db, "model:" + table):
+            return {"candidates": [], "choice_points": []}
         rows = db.execute(
             """SELECT r.payload FROM records r JOIN targets t
                ON t.key=r.target AND t.active=r.generation
@@ -218,13 +238,6 @@ def search_atlas_metrics(
                 )
             )
         )
-    scope_map = {
-        "含低压分布式口径": "distributed_low_voltage",
-        "全社会口径": "full_scope",
-        "全口径优先": "full_scope",
-        "调度口径": "dispatch_scope",
-        "直调口径": "direct_dispatch",
-    }
     counts = (
         binding_atlas.verified_metric_counts(catalog.bus.fingerprint, method, object_id)
         if binding_atlas and object_id and method
@@ -298,7 +311,7 @@ def search_atlas_metrics(
         score = 1000 if explicit else hits * 10 + (15 if query and query in text else 0)
         if "负荷" in query and "发受" in text and ("有功" in text or "电力" in text):
             score += 20
-        if business_scope and facets["scope_tag"] == scope_map.get(business_scope):
+        if business_scope and facets["scope_tag"] == SCOPE_TAGS.get(business_scope):
             score += 12
         if "有功" in text or "电力" in text:
             score += 6

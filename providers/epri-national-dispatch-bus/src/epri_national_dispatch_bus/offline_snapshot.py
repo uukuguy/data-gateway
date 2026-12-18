@@ -101,6 +101,8 @@ def summarize_goals(data):
     pointers = {id(point): f"/data/choice_points/{i}" for i, point in enumerate(data["choice_points"])}
     for resolution in resolutions:
         item = {key: resolution[key] for key in ("business_goal", "state", "missing_inputs")}
+        if resolution.get("requested_scope"):
+            item["requested_scope"] = resolution["requested_scope"]
         metric = resolution.get("metric")
         if metric:
             item.update(measurement_id=metric["MEAS_ID"], name=metric["NAME_CHN"])
@@ -185,7 +187,7 @@ class SnapshotCatalog:
                 (k for k, v in OBJ_ID_EXPECTED_TABLE.items() if v == table), None
             )
             if kind == "metrics" and code:
-                condition = f"({condition} OR {raw('OBJ_ID')}=?)"
+                condition = f"(({condition} AND COALESCE({raw('OBJ_ID')},'')='') OR {raw('OBJ_ID')}=?)"
                 params.append(code)
             filters.append(condition)
         if object_code is not None:

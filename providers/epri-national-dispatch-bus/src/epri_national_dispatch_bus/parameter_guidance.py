@@ -25,6 +25,7 @@ COMMON={
  'lookup_source':'默认false仅查已有RPC证据；true在原对象、指标与窗口下有界读取总线实际记录键，最多首个相交小时一页。无缓存也能发现候选数据源；历史键候选不是正式RPC/整窗数值验证。',
  'object_code':'SG_META_OBJECT的CODE原编码，用于限定types/tables/metrics的对象类型；不是指标MEAS_ID，也不是具体对象ID。fields使用table限定，不传object_code。',
  'business_goal':'业务指标名称或已知源指标编码，例如负荷、气温、旋转备用容量。导图歧义见choice_points；不是对象名称，也不是一整段研究报告指令。不传（且未传business_goals）仅发现，零源读取。',
+ 'business_scopes':'与business_goals逐项对应，未指定项填null。禁止与统一business_scope混用。',
  'business_goals':'同一对象与窗口下的 1 至 6 个业务指标名称列表（与 business_goal 互斥），单次共享模型查表并合并后续量测发现动作以减少多轮调用。',
  'object_type':'被观测的电网/厂站/设备类别，不是指标；枚举按本提供方已核实路由。默认电网，发电机等设备须明确类型。',
  'object_name':'用户指明的具体对象原名称，例如北京电网；按源NAME等值定位，重名不自动选第一条。不填对象编码。',

@@ -36,7 +36,7 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     root = Path(__file__).resolve().parents[1]
     example = json.loads((root / "config/providers/epri-national-dispatch-bus.example.json").read_text())
     defaults = example["tool_connections"]["epri-national-dispatch-bus"]["metric_defaults"]
-    assert defaults["version"] == "national-metric-defaults-example-v7"
+    assert defaults["version"] == "national-metric-defaults-example-v8"
     assert len(defaults["entries"]) >= 34
 
     calls = []
@@ -76,7 +76,7 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     )
     assert r_default["state"] == "ready_for_binding_lookup"
     assert r_default["metric_read_from"] == "metric_defaults"
-    assert r_default["metric_defaults_version"] == "national-metric-defaults-example-v7"
+    assert r_default["metric_defaults_version"] == "national-metric-defaults-example-v8"
     assert r_default["metric"]["MEAS_ID"] == "11032001"
     assert {c["metric_id"] for c in r_default["metric_default_candidates"]} == {"11032001", "21032001"}
     assert r_default["next_actions"][0]["tool"] == "discover_national_measurements"
@@ -131,3 +131,24 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     assert len(bundle["next_actions"]) == 1
     assert bundle["next_actions"][0]["tool"] == "discover_national_measurements"
     assert bundle["next_actions"][0]["arguments"]["metric_ids"] == ["16012001", "13062001", "51112001"]
+
+
+def test_active_catalog_overrides_legacy_generator_default(tmp_path):
+    import json
+    from epri_national_dispatch_bus.directory_catalog import normalized
+    from epri_national_dispatch_bus.operations import NationalBus
+
+    legacy = dict(method="GeneratorDevMeasure", key="pump", name="抽水功率", metric_id="13302001")
+    bus = NationalBus(dict(url="http://fixture", state_path=str(tmp_path), source_fingerprint="test",
+                           metric_defaults=dict(version="legacy", entries=[legacy])),
+                      call=lambda *_: None)
+    cat = bus.directory_catalog()
+    row = normalized("metrics", dict(OBJ_ID="0101", TABLE_NAME_ENG="SG_DEV_GENERATOR_B",
+                                     MEAS_ID="13302001", NAME_CHN="调度口径抽蓄抽水有功功率"), {})
+    with cat.db() as db:
+        db.execute("INSERT INTO targets(key,active,updated) VALUES('dictionary:metrics','a',?)", (cat.clock(),))
+        db.execute("INSERT INTO records VALUES('dictionary:metrics','a','1',?)", (json.dumps(row),))
+    svc = bus.measurements()
+    assert not svc.resolve_default_metric("GeneratorDevMeasure", "pump")
+    assert not svc._lookup_metric_definition("GeneratorDevMeasure", "13302001")["rows"]
+    assert svc._lookup_metric_definition("PwrgridConMeasure", "13302001")["catalog_table_mismatch"]

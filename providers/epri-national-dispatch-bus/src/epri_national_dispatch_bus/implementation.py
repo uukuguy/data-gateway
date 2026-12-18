@@ -55,12 +55,12 @@ def _query_step(service, method, arguments, *, measurement=False):
     return data
 
 
-async def discover_national_bus(business_goal: str|None=None, object_type: Literal['电网','电厂','变电站','断面','直流系统','换流器','发电机','交流线路','母线','变压器绕组']='电网', object_name: str|None=None, start_time: str|None=None, end_time: str|None=None, business_scope: Literal['调度口径','全社会口径','含低压分布式口径','全口径优先']|None=None, sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, business_goals: Annotated[list[str],Field(min_length=1,max_length=6)]|None=None, preferred_data_source_id: Annotated[str,Field(min_length=1,max_length=128)]|None=None) -> Result:
-    """国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。"""
+async def discover_national_bus(business_goal: str|None=None, object_type: Literal['电网','电厂','变电站','断面','直流系统','换流器','发电机','交流线路','母线','变压器绕组']='电网', object_name: str|None=None, start_time: str|None=None, end_time: str|None=None, business_scope: Literal['调度口径','全社会口径','含低压分布式口径','全口径优先']|None=None, sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, business_goals: Annotated[list[str],Field(min_length=1,max_length=6)]|None=None, preferred_data_source_id: Annotated[str,Field(min_length=1,max_length=128)]|None=None, business_scopes: Annotated[list[Literal['调度口径','全社会口径','含低压分布式口径','全口径优先']|None],Field(min_length=1,max_length=6)]|None=None) -> Result:
+    """国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。先读goal_summary和provenance.next_actions。就绪分项并发复用原动作参数，保留wait_seconds=15，成功后直接用job_id对齐。不同分项口径须按序传等长business_scopes，例如风电、光伏、负荷分别传调度口径、含低压分布式口径、含低压分布式口径，不能再传business_scope。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。"""
     raise RuntimeError('Unbound')
 
 async def search_national_directory(kind: Literal['tables','types','fields','metrics'], query: str='', table: str|None=None, page_index: Annotated[int,Field(ge=1)]=1, limit: Annotated[int,Field(ge=1,le=200)]=20, object_code: str|None=None, access_mode: Literal['auto','source','cache']='auto', queries: Annotated[list[str],Field(min_length=1,max_length=8)]|None=None) -> Result:
-    """直接有界检索国调表、类型、字段或指标定义，不要求先建索引。多关键词优先使用queries一次合并检索（1–8个词），减少多轮试探。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。metrics按基础表或对应OBJ_ID匹配。catalog_table_mismatch=true时按recommended_measurement_method导航，实际覆盖仍须验证。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。"""
+    """直接有界检索国调表、类型、字段或指标定义，不要求先建索引。多关键词优先使用queries一次合并检索（1–8个词），减少多轮试探。fields用table限定，types/tables/metrics可用object_code按源对象类型编码限定；对象类型是测谁，指标是测什么。metrics按对象归属筛选。metric_owner是网关已核定的取数归属，登记表名只供审计，不据此改选方法。no_native_route时停止跨对象试取。实际覆盖仍须验证。返回原编码、显示值和后续页；access_mode=auto按新鲜索引/缓存及同条件回源，source强制总线核对，cache不取源。"""
     raise RuntimeError('Unbound')
 
 async def lookup_national_dictionary(
@@ -72,7 +72,7 @@ async def lookup_national_dictionary(
 
 
 async def query_national_model_records(table: str, columns: list[str], domain: Literal['container','generation','transformation','transmission','dc','distribution']|None=None, filters: dict[str,str]|list[dict[str,Any]]|None=None, page_index: Annotated[int,Field(ge=1)]=1, page_size: Annotated[int,Field(ge=1,le=200)]=20, access_mode: Literal['auto','source','cache']='auto') -> Result:
-    """通过已核实模型服务读取一页国调对象。按厂站关联与设备名共同定位，filters为源字段等值条件；源编码和显示值分开。跨页不承诺事务快照。access_mode=source可强制同条件调用总线，auto索引未完整/过期/零命中自动回源，cache仅本地。"""
+    """通过已核实模型服务读取一页国调对象。按厂站关联与设备名共同定位，filters为源字段等值条件；源编码和显示值分开。需要归属时选机组ST_ID、电厂CONNECTIVE_PG_ID、电网PARENT_ID及LEVEL，按object_relations读取厂站、接入电网及父网。调度机构不是接入电网，不按归属自动累加。跨页不承诺事务快照。access_mode=source可强制同条件调用总线，auto索引未完整/过期/零命中自动回源，cache仅本地。"""
     raise RuntimeError('Unbound')
 
 async def prepare_national_query(table: str, columns: list[str], filters: list[dict[str,Any]]|None=None, domain: Literal['container','generation','transformation','transmission','dc','distribution']|None=None, group_by: list[str]|None=None, aggregates: list[dict[str,str]]|None=None, page_size: Annotated[int,Field(ge=1,le=200)]=200, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=1000, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, sync_max_pages: Annotated[int,Field(ge=1,le=8)]=8, background_if_incomplete: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
@@ -125,7 +125,7 @@ async def sample_national_measurement_windows(
 
 
 async def prepare_national_measurement_query(method: str, object_ids: Annotated[list[str],Field(min_length=1,max_length=10,description='由query_national_model_records的codes[].ID取得原编码，重名先按厂站消歧')], metric_id: Annotated[str,Field(description='按对象基础表检索国调metrics取得MEAS_ID，不跨类型套码')], data_source_id: Annotated[str,Field(description='由discover_national_measurements限定对象/指标返回的verified_bindings[].data_source_id取得；不是national-sg、provider_id或source_fingerprint')], start_time: Annotated[str,Field(description='用户原始开始时间，带时区且分钟对齐')], end_time: Annotated[str,Field(description='用户原始结束时间，不包含该时刻；不擅自改日期或缩短范围')], sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=10000, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, max_initial_calls: Annotated[int,Field(ge=1,le=20)]=10, background_if_incomplete: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0, include_hourly_summary: bool=False) -> Result:
-    """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。短窗（不超过10个分片）可传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；include_hourly_summary默认false以保持返回紧凑，需<=72小时、1..20000点且亚小时采样的北京时间分时均值/极值时显式传true。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。"""
+    """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。需要实际数值时短窗（不超过10个分片）优先并发执行各项，务必传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；include_hourly_summary默认false以保持返回紧凑，需<=72小时、1..20000点且亚小时采样的北京时间分时均值/极值时显式传true。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。"""
     raise RuntimeError('Unbound')
 
 async def fetch_national_measurements(job_id: str, max_calls: Annotated[int,Field(ge=1,le=50)]=10, retry_failed: bool=False, background: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
@@ -250,7 +250,22 @@ def load(gateway,contract):
                         from .offline_snapshot import read_snapshot
                         return read_snapshot(config,operation,arguments)
                     bus=service()
-                    if operation=='discover_national_bus':return bus.discover(**arguments)
+                    if operation=='discover_national_bus':
+                        data=bus.discover(**arguments)
+                        if data.get('business_resolutions'):
+                            items=[]
+                            for row in data['business_resolutions']:
+                                item={key:row[key] for key in ('business_goal','requested_scope','state','missing_inputs')}
+                                if row.get('metric'):
+                                    item.update(measurement_id=row['metric']['MEAS_ID'],name=row['metric']['NAME_CHN'],
+                                                basis=row.get('metric_read_from'))
+                                if row.get('metric_owner'):
+                                    item['metric_owner']=row['metric_owner']
+                                if row.get('source_recommendation'):
+                                    item['source_recommendation']=row['source_recommendation']
+                                items.append(item)
+                            return {'goal_summary':items,**data}
+                        return data
                     if operation=='search_national_directory':return bus.search_directory(**arguments)
                     if operation=='lookup_national_dictionary':return bus.lookup_dictionary(**arguments)
                     if operation=='query_national_model_records':
@@ -330,6 +345,7 @@ def load(gateway,contract):
                             'Invalid bounded condition value', 'IN requires 1–1000 values',
                             'Expected 1–8 nonempty directory keywords', 'Invalid bounded directory request',
                             'Invalid result cursor', 'Unknown query job',
+                            'Provide one business_scopes entry per business goal without business_scope',
                             'Provide business_goal or business_goals, not both',
                             'Select 1–6 nonempty bounded business goals',
                             'Choose single metric or batch metrics, not both',

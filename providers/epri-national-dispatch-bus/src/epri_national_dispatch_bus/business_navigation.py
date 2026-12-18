@@ -23,6 +23,8 @@ GRID_METRIC_ALIASES = {
  for prefix in ('', '电网')
  for scope in ('含低压分布', '含低压分布式', '含低压分布式口径')
  for suffix, canonical in (
+  ('负荷', '含低压分布式口径发受电有功功率'),
+  ('光伏', '含低压分布式口径光伏有功功率'),
   ('发受电电力', '含低压分布式口径发受电有功功率'),
   ('光伏发电电力', '含低压分布式口径光伏有功功率'),
  )
@@ -95,7 +97,11 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
     out['semantic_family']='regional_operating_load'
     out['analysis_constraints'].append('发受有功口径须原名披露，不能未经依据等同全社会终端用电负荷或行业负荷')
    chosen=defaults[0]
-   metric_row={'MEAS_ID':str(chosen['metric_id']),'NAME_CHN':chosen.get('name',goal),'TABLE_NAME_ENG':table}
+   metric_row={'MEAS_ID':str(chosen['metric_id']),'NAME_CHN':chosen.get('name',goal)}
+   # Preserve a source declaration. Never invent its registered table from the route.
+   if preloaded_metrics:
+    declared=next((row for row in preloaded_metrics['rows'] if row['MEAS_ID']==metric_row['MEAS_ID']),None)
+    if declared:metric_row=declared
    out['metric_read_from']='metric_defaults'
    out['metric_defaults_version']=meas_service().metric_defaults_version
    out['metric_default']=dict(chosen)
@@ -110,9 +116,13 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
  if definitions.get('next_page'):
   out['state']='metric_catalog_incomplete';out['missing_inputs'].append('complete_scoped_metric_definitions');return out
  # Even if a fixture/cache returns extra rows, unrelated object definitions cannot win.
- from .measurements import METHOD_OBJECT_CODE
+ from .measurements import metric_match_basis
  codes=definitions.get('codes') or []
- rows=[r for i,r in enumerate(rows) if r.get('TABLE_NAME_ENG')==table or str((codes[i] if i<len(codes) else {}).get('OBJ_ID') or r.get('OBJ_ID') or '')==METHOD_OBJECT_CODE.get(method)]
+ def applicable(index,row):
+  raw=codes[index] if index<len(codes) else {}
+  return metric_match_basis(method,raw.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG'),
+                            str(raw.get('OBJ_ID') or row.get('OBJ_ID') or '')) in ('table_exact','object_type_match')
+ rows=[row for i,row in enumerate(rows) if applicable(i,row)]
  if goal in LOAD_TERMS:
   selected_scope='全社会口径' if business_scope=='全口径优先' else business_scope
   out['semantic_family']='regional_operating_load';names=LOAD_NAMES.get(selected_scope,set().union(*LOAD_NAMES.values()))
@@ -125,7 +135,7 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
   if not business_scope:out['missing_inputs'].append('business_scope');out['state']='needs_business_scope'
  else:
   names=ALIASES.get(goal,{goal});matches=[r for r in rows if r.get('MEAS_ID')==goal or r.get('NAME_CHN') in names]
-  if not matches:matches=[r for r in rows if goal in r.get('NAME_CHN','')]
+  if not matches and not goal.isdigit():matches=[r for r in rows if goal in r.get('NAME_CHN','')]
  out['metric_candidates']=matches
  if len(matches)!=1:
   if out['state']!='needs_business_scope':out['state']='needs_metric_disambiguation' if matches else 'metric_definition_unresolved'
@@ -137,7 +147,7 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
  return out
 
 
-def resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None,preferred_data_source_id=None):
+def resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None,preferred_data_source_id=None,strict_scope=False):
  """Resolve from local evidence and expose ambiguous choices explicitly."""
  from .data_atlas import resolve_object_locally, search_atlas_metrics
  if object_type not in OBJECTS:raise ValueError('Unsupported object type')
@@ -164,6 +174,14 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
  lookup=business_goal
  if object_type=='电网' and business_scope in (None,'含低压分布式口径'):
   lookup=GRID_METRIC_ALIASES.get(business_goal,business_goal)
+ if object_type=='电网' and strict_scope:
+  lookup={
+   ('调度口径','风电'):'调度口径风电有功功率',
+   ('调度口径','风电有功功率'):'调度口径风电有功功率',
+   ('含低压分布式口径','光伏'):'含低压分布式口径光伏有功功率',
+   ('含低压分布式口径','光伏发电电力'):'含低压分布式口径光伏有功功率',
+   ('含低压分布式口径','发受电有功功率'):'含低压分布式口径发受电有功功率',
+  }.get((business_scope,business_goal),lookup)
  matches=search_atlas_metrics(catalog,lookup,method=method,business_scope=business_scope,object_id=object_id,binding_atlas=atlas,limit=8) if catalog is not None else []
  composite=next((m.get('composite_query') for m in matches if m.get('composite_query')),None)
  definitions={'rows':matches,'codes':[{'OBJ_ID':m.get('object_code')} for m in matches], 'next_page':None,'read_from':'local_atlas'} if matches else None
@@ -171,6 +189,13 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
  if lookup!=business_goal:
   out['business_goal']=business_goal
   out['normalized_goal']=lookup
+ if strict_scope and business_scope and out.get('metric'):
+  from .data_atlas import extract_metric_facets, SCOPE_TAGS
+  if extract_metric_facets(out['metric'],{})['scope_tag']!=SCOPE_TAGS[business_scope]:
+   out.pop('metric')
+   out['next_actions']=[]
+   out['state']='needs_metric_disambiguation'
+   out['missing_inputs'].append('matching_business_scope')
  if len(out.get('object_candidates', []))>1:
   choices.append({'kind':'object_identity','candidates':out['object_candidates'],'ranking_basis':'user_confirmation_recommended','recommended_option_id':None,'user_confirmation_recommended':True})
  if not matches and len(out.get('metric_candidates',[]))>1:
@@ -180,7 +205,7 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
   out['atlas_metric_candidates']=matches
   # A clear score lead may select one declared metric. Ties remain explicit choices.
   decisive=len(matches)==1 or matches[0]['score']>matches[1]['score']
-  if business_goal not in GRID_METRIC_ALIASES and business_goal not in LOAD_TERMS and not composite and not out.get('metric') and decisive and matches[0]['score']>0 and matches[0].get('MEAS_ID') and out.get('object') and start_time and end_time:
+  if not business_goal.isdigit() and not (strict_scope and business_scope) and business_goal not in GRID_METRIC_ALIASES and business_goal not in LOAD_TERMS and not composite and not out.get('metric') and decisive and matches[0]['score']>0 and matches[0].get('MEAS_ID') and out.get('object') and start_time and end_time:
    out['metric']=matches[0]
    out['missing_inputs']=[x for x in out['missing_inputs'] if x!='unique_applicable_metric']
    if not out['missing_inputs']:
@@ -199,6 +224,11 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
    out['next_actions']=[]
    out['composite_guidance']={'components':matches[0]['suggested_components'],'tool':'analyze_national_measurement_series','constraint':'选择并核实各分项的对象、指标、来源与口径后再对齐'}
    if 'component_metrics' not in out['missing_inputs']:out['missing_inputs'].append('component_metrics')
+ if out.get('metric'):
+  from .measurements import METHOD_OBJECT_CODE
+  out['metric_owner']={'object_type':object_type,'object_code':METHOD_OBJECT_CODE[method],
+                       'measurement_method':method,'object_table':OBJECTS[object_type][1],
+                       'metric_id':out['metric']['MEAS_ID'],'window_verified':False}
  if atlas is not None and out.get('object') and out.get('metric'):
   method=OBJECTS[object_type][2]
   point=atlas.build_data_source_choice_point(bus.fingerprint,method,out['object']['id'],str(out['metric']['MEAS_ID']),preferred_data_source_id)
@@ -213,6 +243,8 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
   elif recommended and start_time and end_time and not out['missing_inputs']:
    out['state']='ready_for_measurement_prepare'
    out['data_source_origin']='verified_atlas_history'
+   out['source_recommendation']={'data_source_id':recommended,'basis':point.get('ranking_basis'),
+                                 'requested_window_coverage_verified':False}
    out['next_actions']=[action('prepare_national_measurement_query',{'method':method,'object_ids':[out['object']['id']],
     'metric_id':str(out['metric']['MEAS_ID']),'data_source_id':recommended,
     'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,'wait_seconds':15,'inline_limit':20},
@@ -221,7 +253,7 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
  return out
 
 
-def resolve_business_queries(bus,business_goals,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preferred_data_source_id=None):
+def resolve_business_queries(bus,business_goals,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preferred_data_source_id=None,business_scopes=None):
  if not isinstance(business_goals,list) or not 1<=len(business_goals)<=6 or any(not isinstance(g,str) or not g.strip() or len(g)>128 for g in business_goals):
   raise ValueError('Select 1–6 nonempty bounded business goals')
  if object_type not in OBJECTS:raise ValueError('Unsupported object type')
@@ -239,11 +271,12 @@ def resolve_business_queries(bus,business_goals,object_type='电网',object_name
   else:
    preloaded_model=bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':object_name},page_size=20)
  resolutions=[];grouped_meas={};other_actions=[];missing=[];states={}
- for goal in business_goals:
+ for index,goal in enumerate(business_goals):
+  scope=business_scopes[index] if business_scopes is not None else business_scope
   resolved=resolve_business_query(
    bus,goal,object_type=object_type,object_name=object_name,
-   start_time=start_time,end_time=end_time,business_scope=business_scope,
-   sample_minutes=sample_minutes,preloaded_model=preloaded_model,preferred_data_source_id=preferred_data_source_id,
+   start_time=start_time,end_time=end_time,business_scope=scope,
+   sample_minutes=sample_minutes,preloaded_model=preloaded_model,preferred_data_source_id=preferred_data_source_id,strict_scope=business_scopes is not None,
   )
   resolutions.append(resolved)
   states[resolved['business_goal']]=resolved['state']

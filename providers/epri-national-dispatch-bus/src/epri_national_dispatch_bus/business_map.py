@@ -9,6 +9,10 @@ def business_map():
   'business_regions_origin':'gateway_navigation; not a formal classification supplied by the national bus',
   'source_object_attribute':'SG_META_OBJECT.CATEGORY is an object-type attribute, not the business indicator hierarchy',
   'business_regions':json.loads(SELF_DESCRIPTION['runtime_rules']['business_indicator_families']),
+  'ownership':{
+   'metric':'以对象类型和指标编码共同定位。metric_owner 给出归属和方法，登记表名不代表层级或计算规则。',
+   'grid':'电网层级看 LEVEL 和 PARENT_ID。机组 ST_ID 指向电厂，电厂 CONNECTIVE_PG_ID 指向接入电网。',
+   'dispatch':'电厂 DCC_ID 与机组 DISPATCH_ORG_ID 表示调度机构，不能代替电网归属。对象关系不构成求和公式。'},
   'dimensions':[
    {'name':'业务指标','question':'测什么、什么口径','source':'SG_SYS_MEAS_B','lookup':{'tool':'search_national_directory','kind':'metrics'},'keys':['MEAS_ID','NAME_CHN','DESCR','TABLE_NAME_ENG','OBJ_ID','GEN_TYPE','OWNER']},
    {'name':'对象类型','question':'哪类电网实体','source':'SG_META_OBJECT','lookup':{'tool':'search_national_directory','kind':'types'},'keys':['CODE','NAME_CHN','NAME_ENG','CATEGORY'],'relation':'SG_META_OBJECT.CODE → SG_META_TABLE.OBJECT_CODE；CATEGORY来自源，不是指标分类'},
@@ -25,3 +29,37 @@ def business_map():
   'evidence_gates':['业务定义与口径','对象/指标/数据源身份','实际数值','时间/空间及分页覆盖','单位/质量/累计时段','完整计算及结果引用'],
   'failure_routes':{'parameter_rejected':'修正有明确原因的参数构造，不记为源无数据','source_failure':'保留请求/任务标识及源错误；不盲重试、不换日期','successful_empty':'仅报告该准确条件下空，核对合法替代路径与已观察绑定','incomplete_or_stale_catalog':'同条件回源，不能把未建索引当数据缺失'},
   'client_rule':'先看业务地图选择区域和目标，再读相关工具的精确参数及候选路径；不是按工具名猜，也不是把所有步骤全部执行。'}
+
+
+# A model edge describes one relationship, never a measurement aggregation rule.
+RELATIONS = {
+    'SG_DEV_GENERATOR_B': {
+        'ST_ID': ('station', 'SG_CON_PLANT_B'),
+        'DISPATCH_ORG_ID': ('dispatch_organization', 'SG_ORG_DCC_B'),
+    },
+    'SG_CON_PLANT_B': {
+        'CONNECTIVE_PG_ID': ('connected_grid', 'SG_CON_PWRGRID_B'),
+        'DCC_ID': ('dispatch_organization', 'SG_ORG_DCC_B'),
+    },
+    'SG_CON_PWRGRID_B': {'PARENT_ID': ('parent_grid', 'SG_CON_PWRGRID_B')},
+}
+
+
+def model_relations(table, page):
+    fields = RELATIONS.get(table)
+    if not fields:
+        return page
+    links = []
+    for index, (row, codes) in enumerate(zip(page['rows'], page['codes'], strict=True)):
+        for field, (role, target) in fields.items():
+            # Translated labels must never become identifiers.
+            value = codes.get(field)
+            if not value and str(row.get(field, '')).isdigit():
+                value = row[field]
+            if not value:
+                continue
+            links.append(dict(row_index=index, field=field, relation=role,
+                              target_table=target, target_id=str(value)))
+    if not links:
+        return page
+    return {**page, 'object_relations': links, 'relation_scope': 'model_links_only_not_aggregation'}

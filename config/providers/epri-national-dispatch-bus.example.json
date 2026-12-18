@@ -6,7 +6,7 @@
       "state_path": "/var/lib/data-gateway/national-bus",
       "source_fingerprint": "national-sg-site-verified-source-v1",
       "metric_defaults": {
-        "version": "national-metric-defaults-example-v7",
+        "version": "national-metric-defaults-example-v8",
         "entries": [
           {
             "key": "grid.load",
@@ -251,15 +251,14 @@
             "description": "实测呼和浩特/张河湾/西龙池抽蓄电站均为双向有符号有功：正值表示发电（晚峰 +401至+482 MW），负值表示抽水（午间/低谷 -606至-1022 MW）。"
           },
           {
-            "method": "GeneratorDevMeasure",
+            "method": "PwrgridConMeasure",
             "key": "pumped_storage.pumping.active_power",
             "aliases": [
-              "抽水功率",
-              "抽蓄抽水功率"
+              "调度口径抽蓄抽水有功功率"
             ],
             "metric_id": "13302001",
             "name": "调度口径抽蓄抽水有功功率",
-            "description": "本地源目录独立抽水码。实测抽蓄机组 110115000000000143 在夜间低谷窗返回空；实际抽水功率请读取同机双向有符号指标 00002001（负值为抽水）。"
+            "description": "国调对象码 0101 指向电网，登记表名与对象类型不一致。目录声明不证明当前窗口有数。"
           },
           {
             "method": "GeneratorDevMeasure",

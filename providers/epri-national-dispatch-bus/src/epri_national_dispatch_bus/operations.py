@@ -123,7 +123,7 @@ class NationalBus:
         from .bus_observation import job_summary
         return job_summary(self,kind,job,total)
 
-    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None,preferred_data_source_id=None):
+    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None,preferred_data_source_id=None,business_scopes=None):
         from .guidance import SELF_DESCRIPTION
         from .business_map import business_map
         data={'provider_id':PROVIDER_ID,'name':DISPLAY_NAME,'source_fingerprint':self.fingerprint,
@@ -135,6 +135,11 @@ class NationalBus:
                 'rules':['使用源返回的编码和字段，不回退内网总线。',
                          '源报告数量和分页完成不证明事务快照或时序覆盖完整。',
                          '聚合遵循源字段口径；样本求和不等于电量。']}
+        if business_scopes is not None and (
+            not business_goals or business_scope is not None or len(business_scopes)!=len(business_goals)
+            or any(scope not in (None,'调度口径','全社会口径','含低压分布式口径','全口径优先') for scope in business_scopes)
+        ):
+            raise ValueError('Provide one business_scopes entry per business goal without business_scope')
         if business_goal is not None and business_goals is not None:
             raise ValueError('Provide business_goal or business_goals, not both')
         if business_goal is not None:
@@ -147,7 +152,7 @@ class NationalBus:
                 data['gaps']=[{'reason':'business_query_needs_evidence','message':'业务查询尚需明确目录、身份或口径证据，不能据此推断源无数据。','scope':{'state':resolution['state'],'missing_inputs':resolution['missing_inputs']}}]
         elif business_goals is not None:
             from .business_navigation import resolve_business_queries
-            bundle=resolve_business_queries(self,business_goals,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preferred_data_source_id=preferred_data_source_id)
+            bundle=resolve_business_queries(self,business_goals,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preferred_data_source_id=preferred_data_source_id,business_scopes=business_scopes)
             data['choice_points']=bundle.get('choice_points', [])
             data['business_resolutions']=bundle['resolutions']
             data['business_resolution_summary']=bundle['summary']
@@ -187,7 +192,9 @@ class NationalBus:
                     raise QueryPlanError('unsupported_model_filter', expected_filter_format='unique string equality conditions')
                 conditions[item['field']] = item['value']
             filters = conditions
-        return self.directory_catalog().model(domain,table,columns,filters,page_index,page_size,refresh=access_mode=='source',allow_source=access_mode!='cache')
+        from .business_map import model_relations
+        page=self.directory_catalog().model(domain,table,columns,filters,page_index,page_size,refresh=access_mode=='source',allow_source=access_mode!='cache')
+        return model_relations(table,page)
 
     def _live_model(self,domain,table,columns,filters=None,page_index=1,page_size=20,metadata_batch=False):
         return ModelReader(self.call).query(DOMAINS[domain],table,columns,filters=filters,page_index=page_index,page_size=page_size,max_page_rows=1000 if metadata_batch else 200)
@@ -222,21 +229,31 @@ class NationalBus:
         if kind == 'metrics':
             from .data_atlas import extract_metric_facets
             methods = {table_name: method for method, (_, table_name) in ROUTES.items()}
-            enriched = []
-            for row, codes in zip(data['rows'], data['codes']):
+            def enrich(row, codes):
                 raw_table = str(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG') or '')
                 raw_obj = str(codes.get('OBJ_ID') or row.get('OBJ_ID') or '')
                 expected_table = OBJ_ID_EXPECTED_TABLE.get(raw_obj)
-                method = methods.get(expected_table or raw_table)
+                method = methods.get(expected_table if raw_obj else raw_table)
                 item = {**row, **extract_metric_facets(row, codes), 'measurement_method': method}
                 if table and table in (raw_table, expected_table):
-                    item['match_basis'] = 'table_exact' if table == raw_table else 'object_type_match'
+                    if raw_obj and table != expected_table:
+                        item.update(match_basis='registration_only', applicable_to_requested_table=False)
+                    else:
+                        item['match_basis'] = 'table_exact' if table == raw_table else 'object_type_match'
                 if expected_table and raw_table != expected_table:
                     item.update(catalog_table_mismatch=True, expected_object_table=expected_table,
                                 recommended_measurement_method=method,
                                 conflict_note=f"目录登记表与对象类型不一致。按 OBJ_ID={raw_obj} 使用 {method}，实际覆盖须按窗口验证。")
-                enriched.append(item)
-            data['rows'] = enriched
+                item['metric_owner'] = {
+                    'object_code': raw_obj or None, 'object_table': expected_table or (raw_table if not raw_obj else None),
+                    'measurement_method': method,
+                    'basis': 'OBJ_ID' if raw_obj else 'TABLE_NAME_ENG' if raw_table else 'unresolved',
+                    'route_status': 'supported' if method else 'no_native_route',
+                    'window_verified': False,
+                }
+                return item
+            for page in [data, *data.get('query_hits', [])]:
+                page['rows'] = [enrich(row, codes) for row, codes in zip(page['rows'], page['codes'], strict=True)]
         elif kind == 'tables' and queries is None and data.get('read_from') in ('local_index','offline_snapshot'):
             from .data_atlas import summarize_table_families
             data['table_families'] = summarize_table_families(catalog, query, object_code)
@@ -254,7 +271,7 @@ class NationalBus:
             condition = 'TABLE_NAME_ENG='+literal(table)
             code = next((k for k,v in OBJ_ID_EXPECTED_TABLE.items() if v == table), None)
             if kind == 'metrics' and code:
-                condition = '(' + condition + ' OR OBJ_ID=' + literal(code) + ')'
+                condition = "((" + condition + " AND (OBJ_ID IS NULL OR OBJ_ID='')) OR OBJ_ID=" + literal(code) + ")"
             conditions.append(condition)
         if object_code is not None:
             field={'tables':'OBJECT_CODE','types':'CODE','metrics':'OBJ_ID'}.get(kind)
