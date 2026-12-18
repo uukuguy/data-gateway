@@ -654,4 +654,4 @@ R3续进：国调exports.MeasurementExports复用analysis_store与file_artifacts
 
 ### 2026-12-18 P07 国调 Atlas 在线验收
 
-[66 试用实例验收](validation/2026-12-18-national-atlas.md)完成指标归属与模型关系检查、真实语料检索和安徽同题复算。P07 继续，应用质量措辞与未覆盖业务对象仍需单独验收。P10 签认边界不变。
+[66 试用实例验收](validation/2026-12-18-national-atlas.md)已核查指标归属、部分模型关系、17 项参数化检索及安徽同题复算。[Phase 4 的 26 条真实指令复核](validation/2026-12-18-atlas-instruction-review.md)已建立历史基线，优先修正限额与实绩错分、核查口径和别名、衔接多选与下一步动作。复跑 18、11、15、16、24，定位批量关联、交付及模型轮次问题。P07 继续，应用质量措辞与未覆盖业务对象仍需单独验收。P10 签认边界不变。

@@ -25,6 +25,7 @@
 
 ### 国调提供方
 
+- [Phase 4 真实指令复核](../validation/2026-12-18-atlas-instruction-review.md)仍开放。17 项结构化检索不能代表整题通过，26 条已核历史轨迹，待当前版本复跑。
 - [国调数据导图](../design/2026-12-17-national-data-atlas-plan.md)由网关提供。目录同步按代切换指标分面和表族索引，模型按当前代解析对象别名。指标归属按 OBJ_ID 与 MEAS_ID 联合定位，有对象码时登记表不改变归属。网关提供 metric_owner、business_scopes 与 object_relations，接入电网、调度关系和父网分开。见[实测](../validation/2026-12-18-national-atlas.md)。实际窗口覆盖仍由 RPC 验证。
 - 量测任务库按来源指纹、方法、对象、指标和数据源记录实证。历史键只作候选。业务入口用 `choice_points` 暴露重名、口径和来源选择，显式偏好只可推荐已验证来源。AKG 维护专题业务规则。
 
