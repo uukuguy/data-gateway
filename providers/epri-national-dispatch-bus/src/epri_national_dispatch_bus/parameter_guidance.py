@@ -24,6 +24,8 @@ COMMON={
  'access_mode':'auto默认使用完整新鲜索引或同条件正查询缓存，未完整/过期/零命中自动核对总线；source强制按同条件取总线响应，cache仅本地、不取源。read_from/source_accessed/核对时间说明实际路径；索引存在不证明业务数值覆盖。',
  'lookup_source':'默认false仅查已有RPC证据；true在原对象、指标与窗口下有界读取总线实际记录键，最多首个相交小时一页。无缓存也能发现候选数据源；历史键候选不是正式RPC/整窗数值验证。',
  'object_code':'SG_META_OBJECT的CODE原编码，用于限定types/tables/metrics的对象类型；不是指标MEAS_ID，也不是具体对象ID。fields使用table限定，不传object_code。',
+ 'choice_page':'候选页号，从1开始。按choice_points中的next_choice_page继续，保持其他参数相同。翻页不改变推荐或动作。',
+ 'choice_page_size':'每个候选列表的展示条数，默认8，最多50。total_candidates为筛选后的候选总数。',
  'business_goal':'业务指标名称或已知源指标编码，例如负荷、气温、旋转备用容量。导图歧义见choice_points；不是对象名称，也不是一整段研究报告指令。不传（且未传business_goals）仅发现，零源读取。',
  'business_scopes':'与business_goals逐项对应，未指定项填null。禁止与统一business_scope混用。',
  'business_goals':'同一对象与窗口下的 1 至 6 个业务指标名称列表（与 business_goal 互斥），单次共享模型查表并合并后续量测发现动作以减少多轮调用。',

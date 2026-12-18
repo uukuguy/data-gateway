@@ -372,7 +372,7 @@ def search_atlas_metrics(
             and not explicit
         ):
             score -= 30
-        candidate = {**row, **facets, "MEAS_ID": metric_id, "score": score}
+        candidate = {**row, **facets, "MEAS_ID": metric_id, "score": score, "semantic_score": score}
         if counts.get(metric_id):
             candidate["verified_binding_count"] = counts[metric_id]
             candidate["score"] += 8
@@ -388,3 +388,37 @@ def search_atlas_metrics(
     return sorted(matched, key=lambda r: (-r["score"], str(r.get("MEAS_ID", ""))))[
         :limit
     ]
+
+
+def object_tables(catalog):
+    """Use a unique base table from this fresh catalog, without granting a measurement route."""
+    from .measurements import OBJ_ID_EXPECTED_TABLE
+
+    if hasattr(catalog, 'atlas_records'):
+        version = catalog.revision
+    elif hasattr(catalog, 'db'):
+        with catalog.db() as db:
+            if not _fresh(catalog, db, 'dictionary:tables'):
+                return OBJ_ID_EXPECTED_TABLE
+            version = db.execute("SELECT active FROM targets WHERE key='dictionary:tables'").fetchone()[0]
+    else:
+        return OBJ_ID_EXPECTED_TABLE
+    cached = getattr(catalog, '_atlas_owners', None)
+    if cached and cached[0] == version:
+        return cached[1]
+    by_code, by_name = {}, {}
+    for item in _records(catalog, 'dictionary:tables'):
+        attrs, codes = item['attributes'], item.get('source_codes', {})
+        code = str(codes.get('OBJECT_CODE') or attrs.get('OBJECT_CODE') or '')
+        name = str(codes.get('TABLE_NAME_ENG') or attrs.get('TABLE_NAME_ENG') or '')
+        if code and name.endswith('_B'):
+            by_code.setdefault(code, set()).add(name)
+            by_name.setdefault(name, set()).add(code)
+    owners = dict(OBJ_ID_EXPECTED_TABLE)
+    for code, names in by_code.items():
+        if len(names) == 1:
+            name = next(iter(names))
+            if len(by_name[name]) == 1 and name not in OBJ_ID_EXPECTED_TABLE.values():
+                owners.setdefault(code, name)
+    catalog._atlas_owners = version, owners
+    return owners

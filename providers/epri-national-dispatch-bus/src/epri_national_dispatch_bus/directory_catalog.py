@@ -13,6 +13,7 @@ BINDINGS={
  'SG_DEV_GENERATOR_B':('generation','dcloud.model.dev.GenerateDevModel','发电机',['ID','NAME','ST_ID']),
  'SG_DEV_PWRTRANSFM_B':('transformation','dcloud.model.dev.TransformDevModel','变压器',['ID','NAME']),
  'SG_DEV_ACLINE_B':('transmission','dcloud.model.dev.TransmitDevModel','交流线路',['ID','NAME'])}
+ATLAS_TABLES={'dictionary:metrics':'atlas_metrics','dictionary:tables':'atlas_table_families'}
 DICTIONARIES={'tables':'SG_META_TABLE','types':'SG_META_OBJECT','fields':'SG_META_PROPERTY','metrics':'SG_SYS_MEAS_B'}
 def service_tables(service):
  tables=[t for t,b in BINDINGS.items() if b[1]==service]
@@ -60,19 +61,30 @@ class DirectoryCatalog:
   try:
    with db:yield db
   finally:db.close()
- def _refresh_atlas(self,db,key,generation):
-  if key not in ('dictionary:metrics','dictionary:tables'):return
+ def _stage_atlas(self,db,key,generation,items):
+  table=ATLAS_TABLES.get(key)
+  if not table:return
   from .data_atlas import extract_metric_facets, table_family
-  table='atlas_metrics' if key=='dictionary:metrics' else 'atlas_table_families'
-  db.execute('DELETE FROM '+table)
-  records=db.execute('SELECT identity,payload FROM records WHERE target=? AND generation=?',(key,generation)).fetchall()
-  values=[]
-  for identity,payload in records:
-   item=json.loads(payload)
-   item['facets']=extract_metric_facets(item['attributes'],item.get('source_codes',{})) if key=='dictionary:metrics' else {'family':table_family(str(item.get('source_codes',{}).get('TABLE_NAME_ENG') or item['attributes'].get('TABLE_NAME_ENG') or ''))}
-   values.append((generation,identity,json.dumps(item,ensure_ascii=False)))
-  db.executemany('INSERT INTO '+table+' VALUES(?,?,?)',values)
+  def values():
+   for identity,item in items:
+    attrs=item['attributes'];codes=item.get('source_codes',{})
+    facets=(extract_metric_facets(attrs,codes) if key=='dictionary:metrics' else
+            {'family':table_family(str(codes.get('TABLE_NAME_ENG') or attrs.get('TABLE_NAME_ENG') or ''))})
+    yield generation,identity,json.dumps({**item,'facets':facets},ensure_ascii=False)
+  db.executemany('INSERT INTO '+table+' VALUES(?,?,?)',values())
+
+ def _refresh_atlas(self,db,key,generation):
+  table=ATLAS_TABLES.get(key)
+  if not table:return
+  # Old installations may already have an active or partially synced generation.
+  missing=db.execute('SELECT r.identity,r.payload FROM records r WHERE r.target=? AND r.generation=? '
+                     'AND NOT EXISTS(SELECT 1 FROM '+table+' a WHERE a.generation=r.generation AND a.identity=r.identity)',
+                     (key,generation))
+  self._stage_atlas(db,key,generation,((identity,json.loads(payload)) for identity,payload in missing))
   db.execute('INSERT OR REPLACE INTO atlas_generations VALUES(?,?)',(key,generation))
+  db.execute('DELETE FROM '+table+' WHERE generation<>? AND generation NOT IN '
+             '(SELECT staging FROM targets WHERE key=? AND staging IS NOT NULL)',(generation,key))
+
  def atlas(self):
   # Upgrade older active catalog generations without source access.
   with self.db() as db:
@@ -143,8 +155,8 @@ class DirectoryCatalog:
   def raw(field):return "COALESCE(NULLIF(json_extract(payload,'$.source_codes."+field+"'),''),"+attr(field)+")"
   if table:
    if kind=='metrics':
-    from .measurements import OBJ_ID_EXPECTED_TABLE
-    object_codes=[code for code, value in OBJ_ID_EXPECTED_TABLE.items() if value==table]
+    from .data_atlas import object_tables
+    object_codes=[code for code, value in object_tables(self).items() if value==table]
     if object_codes:
      obj_id=raw('OBJ_ID')
      where.append(f"(({raw('TABLE_NAME_ENG')}=? AND COALESCE({obj_id},'')='') OR {obj_id}=?)")
@@ -203,6 +215,8 @@ class DirectoryCatalog:
      continue
     if not restart and existing and existing['state']=='paused' and existing['staging']:
      db.execute("UPDATE targets SET state='queued',requested=1,error=NULL WHERE key=?",(key,));continue
+    if existing and existing['staging'] and key in ATLAS_TABLES:
+     db.execute('DELETE FROM '+ATLAS_TABLES[key]+' WHERE generation=?',(existing['staging'],))
     if existing and existing['staging']:db.execute('DELETE FROM records WHERE target=? AND generation=?',(key,existing['staging']))
     page_size=min(size,200) if key.startswith('dictionary:') else size
     db.execute("INSERT INTO targets(key,staging,page,state,requested,page_size) VALUES(?,?,1,'queued',1,?) ON CONFLICT(key) DO UPDATE SET staging=excluded.staging,page=1,expected=NULL,state='queued',requested=1,error=NULL,page_size=excluded.page_size",(key,uuid.uuid4().hex,page_size))
@@ -226,7 +240,7 @@ class DirectoryCatalog:
      if target['kind']=='model' and target['table'] not in policy['model_sync_tables']:continue
      if target['freshness']!='fresh' and target['job_state'] not in ('queued','running','blocked','paused'):self.request(target['target'])
    for _ in range(policy['max_pages_per_tick']):
-    with self.db() as db:r=db.execute("SELECT * FROM targets WHERE requested=1 AND state IN ('queued','running') ORDER BY CASE WHEN key='dictionary:metrics' THEN 0 ELSE 1 END,key LIMIT 1").fetchone()
+    with self.db() as db:r=db.execute("SELECT * FROM targets WHERE requested=1 AND state IN ('queued','running') ORDER BY CASE key WHEN 'dictionary:metrics' THEN 0 WHEN 'dictionary:tables' THEN 1 WHEN 'dictionary:types' THEN 2 ELSE 3 END,key LIMIT 1").fetchone()
     if not r:break
     key=r['key'];page=r['page'];kind,name=key.split(':',1);calls+=1
     try:
@@ -237,9 +251,12 @@ class DirectoryCatalog:
       domain,_,_,columns=BINDINGS[name];data=self.bus._live_model(domain,name,columns,page_index=page,page_size=size,metadata_batch=True)
      if r['expected'] is not None and r['expected']!=data['reported_count']:raise BridgeError('source_catalog_count_changed')
      with self.db() as db:
+      staged=[]
       for index,row in enumerate(data['rows']):
        item=normalized('objects' if kind=='model' else name,row,data['codes'][index] if index<len(data.get('codes',[])) else {},name if kind=='model' else None,data.get('code_only_fields',[]))
        db.execute('INSERT INTO records VALUES(?,?,?,?)',(key,r['staging'],item['object_id'],json.dumps(item,ensure_ascii=False)))
+       if key in ATLAS_TABLES:staged.append((item['object_id'],item))
+      self._stage_atlas(db,key,r['staging'],staged)
       count=db.execute('SELECT count(*) FROM records WHERE target=? AND generation=?',(key,r['staging'])).fetchone()[0]
       if data['next_page'] is None:
        if count!=data['reported_count']:raise BridgeError('catalog_generation_count_mismatch')

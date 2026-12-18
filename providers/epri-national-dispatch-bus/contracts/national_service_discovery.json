@@ -59,7 +59,7 @@
     {
       "id": "discover_national_bus",
       "name": "discover_national_bus",
-      "description": "国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。先读goal_summary和provenance.next_actions。就绪分项并发复用原动作参数，保留wait_seconds=15，成功后直接用job_id对齐。不同分项口径须按序传等长business_scopes，例如风电、光伏、负荷分别传调度口径、含低压分布式口径、含低压分布式口径，不能再传business_scope。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "description": "国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。先读goal_summary和provenance.next_actions。choice_points按total_candidates和next_choice_page翻页，原参数不变，仅修改choice_page。历史记录不证明当前窗口有数。就绪分项并发复用原动作参数，保留wait_seconds=15，成功后直接用job_id对齐。不同分项口径须按序传等长business_scopes，例如风电、光伏、负荷分别传调度口径、含低压分布式口径、含低压分布式口径，不能再传business_scope。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -192,6 +192,22 @@
             "default": null,
             "title": "Preferred Data Source Id",
             "description": "显式偏好的数据源原编码。仅在对象与指标已有该来源的非空实证时推荐，无法确认时不自动切换来源。"
+          },
+          "choice_page": {
+            "default": 1,
+            "maximum": 1000000,
+            "minimum": 1,
+            "title": "Choice Page",
+            "type": "integer",
+            "description": "候选页号，从1开始。按choice_points中的next_choice_page继续，保持其他参数相同。翻页不改变推荐或动作。"
+          },
+          "choice_page_size": {
+            "default": 8,
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Choice Page Size",
+            "type": "integer",
+            "description": "每个候选列表的展示条数，默认8，最多50。total_candidates为筛选后的候选总数。"
           },
           "business_scopes": {
             "anyOf": [
@@ -331,7 +347,7 @@
       },
       "contract": {
         "usage": {
-          "purpose": "国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。先读goal_summary和provenance.next_actions。就绪分项并发复用原动作参数，保留wait_seconds=15，成功后直接用job_id对齐。不同分项口径须按序传等长business_scopes，例如风电、光伏、负荷分别传调度口径、含低压分布式口径、含低压分布式口径，不能再传business_scope。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "purpose": "国调电网运行业务地图入口，返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。先读goal_summary和provenance.next_actions。choice_points按total_candidates和next_choice_page翻页，原参数不变，仅修改choice_page。历史记录不证明当前窗口有数。就绪分项并发复用原动作参数，保留wait_seconds=15，成功后直接用job_id对齐。不同分项口径须按序传等长business_scopes，例如风电、光伏、负荷分别传调度口径、含低压分布式口径、含低压分布式口径，不能再传business_scope。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
           "source_scope": "national_dispatch_only"
         },
         "capability_summary": {

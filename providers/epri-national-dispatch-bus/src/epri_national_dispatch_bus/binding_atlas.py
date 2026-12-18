@@ -222,3 +222,28 @@ class BindingAtlas:
             "recommended_option_id": winner["data_source_id"] if winner else None,
             "user_confirmation_recommended": winner is None,
         }
+
+    def candidate_history(self, fingerprint, method, kind, ids, object_id=None):
+        """Summarize prior observations without merging values across sources."""
+        import json
+
+        self._ensure_backfill()
+        key = "object_id" if kind == "object_identity" else "metric_id"
+        params = [fingerprint, method, json.dumps(list(ids))]
+        scope = ""
+        if key == "metric_id" and object_id:
+            scope = " AND object_id=?"
+            params.append(object_id)
+        with sqlite3.connect(self.path) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(f"""
+                SELECT * FROM (
+                    SELECT {key} AS option_id, SUM(usage_count) OVER (PARTITION BY {key}) AS usage_count,
+                           last_verified_at, last_point_count, last_expected_count, status, data_source_id,
+                           ROW_NUMBER() OVER (PARTITION BY {key} ORDER BY last_verified_at DESC,
+                               object_id, metric_id, data_source_id) AS position
+                    FROM observed_metric_atlas WHERE source_fingerprint=? AND method=?
+                      AND {key} IN (SELECT value FROM json_each(?)) AND last_verified_at IS NOT NULL {scope}
+                ) WHERE position=1""", params)
+            return {r["option_id"]: {k: r[k] for k in r.keys() if k not in ("option_id", "position")}
+                    for r in rows}

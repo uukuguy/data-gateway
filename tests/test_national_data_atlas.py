@@ -248,3 +248,77 @@ class DataAtlasTests(unittest.TestCase):
         self.bus._live_directory = live
         self.cat.advance(manual=True)
         self.assertEqual(calls[0], "metrics")
+
+    def test_page_all_matches_and_stable_history(self):
+        self.seed("dictionary:metrics", [
+            normalized("metrics", dict(MEAS_ID=str(i), NAME_CHN=f"风电有功{i}", OBJ_ID="0101"), {})
+            for i in range(21)
+        ])
+        self.seed("model:SG_CON_PWRGRID_B", [
+            normalized("objects", dict(ID="g", NAME="甲电网"), {}, "SG_CON_PWRGRID_B")
+        ])
+        self.bus.measurements().binding_atlas.record_observation(
+            self.bus.fingerprint, "PwrgridConMeasure", "g", "19", "s",
+            status="verified_non_empty", point_count=7)
+        ids = []
+        for page in range(1, 4):
+            result = self.bus.discover(business_goal="风电", object_name="甲", choice_page=page)
+            point = result["choice_points"][0]
+            self.assertEqual(point["total_candidates"], 21)
+            self.assertEqual(point["next_choice_page"], page+1 if page < 3 else None)
+            ids.extend(r["MEAS_ID"] for r in point["candidates"])
+            if page == 1:
+                self.assertEqual(point["candidates"][0]["history"]["last_point_count"], 7)
+        self.assertEqual(len(ids), 21)
+        self.assertEqual(set(ids), set(map(str, range(21))))
+
+    def test_dynamic_metric_owner_requires_unique_current_base_table(self):
+        self.seed("dictionary:tables", [
+            normalized("tables", dict(TABLE_NAME_ENG=name, OBJECT_CODE=code), {})
+            for code,name in [("9001","UNIQUE_B"),("9002","A_B"),("9002","B_B")]
+        ])
+        self.seed("dictionary:metrics", [
+            normalized("metrics", dict(MEAS_ID="1", NAME_CHN="有功", OBJ_ID=code), {})
+            for code in ("9001","9002")
+        ])
+        result = self.bus.search_directory("metrics", table="UNIQUE_B", access_mode="cache")
+        owner = result["rows"][0]["metric_owner"]
+        self.assertEqual(owner["object_table"], "UNIQUE_B")
+        self.assertEqual(owner["route_status"], "no_native_route")
+        result = self.bus.search_directory("metrics", object_code="9002", access_mode="cache")
+        self.assertIsNone(result["rows"][0]["metric_owner"]["object_table"])
+
+    def test_staged_pages_never_replace_active_generation_early(self):
+        self.seed("dictionary:metrics", [
+            normalized("metrics", dict(MEAS_ID="1", NAME_CHN="旧风电", OBJ_ID="0101"), {})
+        ])
+        self.cat.atlas()
+        self.cat.request("dictionary:metrics")
+        def live(kind, page_index, **kwargs):
+            return dict(rows=[dict(MEAS_ID=str(page_index), NAME_CHN="新风电", OBJ_ID="0101")],
+                        codes=[{}], reported_count=2, next_page=2 if page_index == 1 else None)
+        self.bus._live_directory = live
+        policy = self.cat.policy()
+        self.cat.policy = lambda: dict(policy, max_pages_per_tick=1)
+        self.cat.advance(manual=True)
+        self.assertEqual([m["NAME_CHN"] for m in search_atlas_metrics(self.cat,"风电")], ["旧风电"])
+        self.cat.advance(manual=True)
+        self.assertEqual([m["NAME_CHN"] for m in search_atlas_metrics(self.cat,"风电")], ["新风电"]*2)
+
+    def test_object_source_page_never_converts_last_row_to_unique_choice(self):
+        self.seed("dictionary:metrics", [
+            normalized("metrics", dict(MEAS_ID="1", NAME_CHN="风电有功", OBJ_ID="0101"), {})
+        ])
+        def read(*args, page_size, page_index, **kwargs):
+            rows = [dict(ID=str(i), NAME="同名") for i in range(3)]
+            a = (page_index-1)*page_size
+            return dict(rows=rows[a:a+page_size], codes=[{}]*len(rows[a:a+page_size]),
+                        reported_count=3, next_page=2 if page_index==1 else None)
+        self.bus.query_model_records = read
+        result = self.bus.discover(business_goals=["风电有功"], object_name="同名",
+                                   choice_page_size=2, choice_page=2)
+        point = result["choice_points"][0]
+        self.assertEqual(point["total_candidates"], 3)
+        self.assertEqual([r["ID"] for r in point["candidates"]], ["2"])
+        self.assertNotIn("object", result["business_resolutions"][0])
+        self.assertFalse(result["next_actions"])

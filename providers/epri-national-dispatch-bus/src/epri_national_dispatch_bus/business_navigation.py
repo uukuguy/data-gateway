@@ -147,7 +147,23 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
  return out
 
 
-def resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None,preferred_data_source_id=None,strict_scope=False,component_cache=None):
+def _object_page(bus, domain, table, name, page, size):
+ # Always check uniqueness against page one, even when paging a different choice.
+ def read(index):
+  return bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':name},page_size=size,page_index=index)
+ first=read(1)
+ if first['reported_count']<=size:return first
+ if page==1:return {**first,'choice_slice':True}
+ if (page-1)*size>=first['reported_count']:
+  return {**first,'rows':[],'codes':[],'choice_slice':True}
+ current=read(page)
+ if current['reported_count']!=first['reported_count']:
+  from .source import BridgeError
+  raise BridgeError('source_catalog_count_changed')
+ return {**current,'choice_slice':True}
+
+
+def resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None,preferred_data_source_id=None,strict_scope=False,component_cache=None,choice_page=1,choice_page_size=8):
  """Resolve from local evidence and expose ambiguous choices explicitly."""
  from .data_atlas import resolve_object_locally, search_atlas_metrics, composite_kind, component_catalog
  if object_type not in OBJECTS:raise ValueError('Unsupported object type')
@@ -163,12 +179,15 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
   if candidates:
    preloaded_model={'rows':[r.get('attributes',r) for r in candidates],'codes':[r.get('source_codes',{'ID':r.get('ID')}) for r in candidates],
                     'reported_count':len(candidates),'next_page':None,'read_from':'local_index'}
+ if preloaded_model is None and object_name and hasattr(bus,'query_model_records'):
+  domain,table,_=OBJECTS[object_type]
+  preloaded_model=_object_page(bus,domain,table,object_name,choice_page,choice_page_size)
  method=OBJECTS[object_type][2]
  service_factory=getattr(bus,'measurements',None)
  service=service_factory() if callable(service_factory) else None
  atlas=getattr(service,'binding_atlas',None)
  object_id=None
- if preloaded_model and len(preloaded_model.get('rows',[]))==1:
+ if preloaded_model and preloaded_model.get('reported_count')==1 and len(preloaded_model.get('rows',[]))==1:
   object_id=(preloaded_model.get('codes') or [{}])[0].get('ID') or preloaded_model['rows'][0].get('ID')
  # Match only explicit grid aliases. Keep the original goal for reporting and choices.
  lookup=business_goal
@@ -189,7 +208,7 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
   if table not in component_cache:
    component_cache[table]=component_catalog(catalog,table)
   records,origin,complete=component_cache[table]
- matches=search_atlas_metrics(catalog,lookup,records=records,method=method,business_scope=business_scope,object_id=object_id,binding_atlas=atlas,limit=8) if catalog is not None else []
+ matches=search_atlas_metrics(catalog,lookup,records=records,method=method,business_scope=business_scope,object_id=object_id,binding_atlas=atlas,limit=None) if catalog is not None else []
  composite=next((m.get('composite_query') for m in matches if m.get('composite_query')),None)
  definitions={'rows':matches,'codes':[{'OBJ_ID':m.get('object_code')} for m in matches], 'incomplete':not complete,'read_from':origin} if matches or origin=='source' else None
  out=_resolve_business_query(bus,lookup,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preloaded_model,definitions)
@@ -203,8 +222,8 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
    out['next_actions']=[]
    out['state']='needs_metric_disambiguation'
    out['missing_inputs'].append('matching_business_scope')
- if len(out.get('object_candidates', []))>1:
-  choices.append({'kind':'object_identity','candidates':out['object_candidates'],'ranking_basis':'user_confirmation_recommended','recommended_option_id':None,'user_confirmation_recommended':True})
+ if len(out.get('object_candidates', []))>1 or (preloaded_model or {}).get('choice_slice'):
+  choices.append({'kind':'object_identity','source_total':(preloaded_model or {}).get('reported_count'),'candidates':out['object_candidates'],'ranking_basis':'user_confirmation_recommended','recommended_option_id':None,'user_confirmation_recommended':True})
  if not matches and len(out.get('metric_candidates',[]))>1:
   choices.append({'kind':'metric_scope','business_goal':business_goal,'candidates':out['metric_candidates'],
                   'ranking_basis':'user_confirmation_recommended','recommended_option_id':None,'user_confirmation_recommended':True})
@@ -258,11 +277,13 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
     'metric_id':str(out['metric']['MEAS_ID']),'data_source_id':recommended,
     'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,'wait_seconds':15,'inline_limit':20},
     '使用本地已验证数据源查询原始窗口',['observed_numeric_records'])]
- if choices:out['choice_points']=choices
+ if choices:
+  out['choice_points']=choices
+  page_choices(out,atlas,getattr(bus,'fingerprint',None),method,choice_page,choice_page_size)
  return out
 
 
-def resolve_business_queries(bus,business_goals,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preferred_data_source_id=None,business_scopes=None):
+def resolve_business_queries(bus,business_goals,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preferred_data_source_id=None,business_scopes=None,choice_page=1,choice_page_size=8):
  if not isinstance(business_goals,list) or not 1<=len(business_goals)<=6 or any(not isinstance(g,str) or not g.strip() or len(g)>128 for g in business_goals):
   raise ValueError('Select 1–6 nonempty bounded business goals')
  if object_type not in OBJECTS:raise ValueError('Unsupported object type')
@@ -278,7 +299,7 @@ def resolve_business_queries(bus,business_goals,object_type='电网',object_name
    preloaded_model={'rows':[r['attributes'] for r in local],'codes':[r['source_codes'] for r in local],
                     'reported_count':len(local),'next_page':None,'read_from':'local_index'}
   else:
-   preloaded_model=bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':object_name},page_size=20)
+   preloaded_model=_object_page(bus,domain,table,object_name,choice_page,choice_page_size)
  component_cache={}
  resolutions=[];grouped_meas={};other_actions=[];missing=[];states={}
  for index,goal in enumerate(business_goals):
@@ -286,7 +307,7 @@ def resolve_business_queries(bus,business_goals,object_type='电网',object_name
   resolved=resolve_business_query(
    bus,goal,object_type=object_type,object_name=object_name,
    start_time=start_time,end_time=end_time,business_scope=scope,
-   sample_minutes=sample_minutes,preloaded_model=preloaded_model,preferred_data_source_id=preferred_data_source_id,strict_scope=business_scopes is not None,component_cache=component_cache,
+   sample_minutes=sample_minutes,preloaded_model=preloaded_model,preferred_data_source_id=preferred_data_source_id,strict_scope=business_scopes is not None,component_cache=component_cache,choice_page=choice_page,choice_page_size=choice_page_size,
   )
   resolutions.append(resolved)
   states[resolved['business_goal']]=resolved['state']
@@ -321,3 +342,57 @@ def resolve_business_queries(bus,business_goals,object_type='电网',object_name
   'states':states,
   'summary':{'total':len(resolutions),'ready_for_binding_lookup':ready_count,'unresolved':len(resolutions)-ready_count-prepared,**({'ready_for_prepare':prepared} if prepared else {})},
  }
+
+
+def page_choices(resolution, atlas, fingerprint, method, page, size):
+    """Rank over the full candidate set. Pagination must not change any decision."""
+    start = (page - 1) * size
+    object_id = resolution.get('object', {}).get('id')
+    fields = {'object_identity': 'ID', 'metric_scope': 'MEAS_ID', 'data_source': 'data_source_id'}
+    for point in resolution.get('choice_points', []):
+        kind = point['kind']
+        field = fields[kind]
+        candidates = point['candidates']
+        total = point.get('source_total') or len(candidates)
+        sliced = total > len(candidates)
+        history = {}
+        if kind != 'data_source' and hasattr(atlas, 'candidate_history'):
+            history = atlas.candidate_history(fingerprint, method, kind,
+                                              [str(c.get(field)) for c in candidates], object_id)
+        if kind != 'data_source':
+            for candidate in candidates:
+                option = str(candidate.get(field))
+                candidate['history'] = history.get(option, dict(usage_count=0, last_verified_at=None,
+                                                              last_point_count=None, status='unobserved'))
+            if kind == 'metric_scope' and point.get('recommended_option_id'):
+                selected = str(point['recommended_option_id'])
+                if resolution.get('metric_default'):
+                    point['ranking_basis'] = 'explicit_preference'
+                elif (point['ranking_basis'] == 'semantic_facets' and selected in history
+                      and len(candidates) > 1 and candidates[0].get('MEAS_ID') == selected
+                      and candidates[0].get('verified_binding_count')
+                      and not candidates[1].get('verified_binding_count')
+                      and candidates[0].get('semantic_score', 0) <= candidates[1].get('semantic_score', 0)
+                      and resolution.get('business_goal') not in (selected, candidates[0].get('NAME_CHN'))):
+                    point['ranking_basis'] = 'historical_habit'
+            point['history_scope'] = ('object_metric' if kind == 'metric_scope' and object_id
+                                      else 'method_across_objects' if kind == 'metric_scope'
+                                      else 'object_across_metrics')
+            # A suggestion cannot resolve identity, scope, homonyms or component selection.
+            if not point.get('recommended_option_id') and history and kind == 'object_identity' and not sliced:
+                ranked = sorted(history.items(), key=lambda p: p[1]['usage_count'], reverse=True)
+                if (ranked[0][1]['status'] == 'verified_non_empty'
+                        and (len(ranked) == 1 or ranked[0][1]['usage_count'] > ranked[1][1]['usage_count'])):
+                    point.update(recommended_option_id=ranked[0][0], ranking_basis='historical_habit',
+                                 user_confirmation_recommended=True)
+        point.update(total_candidates=total, choice_page=page, choice_page_size=size,
+                     next_choice_page=page + 1 if start + size < total else None,
+                     requested_window_verified=False)
+        point['candidates'] = candidates if sliced else candidates[start:start + size]
+        for key in ('object_candidates', 'metric_candidates', 'atlas_metric_candidates'):
+            if resolution.get(key) is candidates:
+                resolution[key] = point['candidates']
+    # Some exact-name subsets also appear alongside the full ranked metric list.
+    for key in ('object_candidates', 'metric_candidates', 'atlas_metric_candidates'):
+        if len(resolution.get(key, [])) > size:
+            resolution[key] = resolution[key][start:start + size]

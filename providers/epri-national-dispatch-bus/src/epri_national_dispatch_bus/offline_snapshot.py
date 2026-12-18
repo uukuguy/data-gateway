@@ -7,7 +7,7 @@ from pathlib import Path
 import sqlite3
 
 from .directory_catalog import normalized
-from .measurements import NationalMeasurements, OBJ_ID_EXPECTED_TABLE, ROUTES
+from .measurements import NationalMeasurements, ROUTES
 from .operations import DIRECTORIES, NationalBus
 from .source import BridgeError
 
@@ -183,9 +183,8 @@ class SnapshotCatalog:
                 raise ValueError("This directory has no table binding")
             condition = raw("TABLE_NAME_ENG") + "=?"
             params.append(table)
-            code = next(
-                (k for k, v in OBJ_ID_EXPECTED_TABLE.items() if v == table), None
-            )
+            from .data_atlas import object_tables
+            code = next((k for k, v in object_tables(self).items() if v == table), None) if kind == "metrics" else None
             if kind == "metrics" and code:
                 condition = f"(({condition} AND COALESCE({raw('OBJ_ID')},'')='') OR {raw('OBJ_ID')}=?)"
                 params.append(code)

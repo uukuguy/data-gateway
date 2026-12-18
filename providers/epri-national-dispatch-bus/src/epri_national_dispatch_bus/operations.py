@@ -123,7 +123,9 @@ class NationalBus:
         from .bus_observation import job_summary
         return job_summary(self,kind,job,total)
 
-    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None,preferred_data_source_id=None,business_scopes=None):
+    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None,preferred_data_source_id=None,business_scopes=None,choice_page=1,choice_page_size=8):
+        if not 1 <= choice_page <= 1000000 or not 1 <= choice_page_size <= 50:
+            raise ValueError('Invalid choice page')
         from .guidance import SELF_DESCRIPTION
         from .business_map import business_map
         data={'provider_id':PROVIDER_ID,'name':DISPLAY_NAME,'source_fingerprint':self.fingerprint,
@@ -144,7 +146,7 @@ class NationalBus:
             raise ValueError('Provide business_goal or business_goals, not both')
         if business_goal is not None:
             from .business_navigation import resolve_business_query
-            resolution=resolve_business_query(self,business_goal,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preferred_data_source_id=preferred_data_source_id)
+            resolution=resolve_business_query(self,business_goal,object_type,object_name,start_time,end_time,business_scope,sample_minutes,choice_page=choice_page,choice_page_size=choice_page_size,preferred_data_source_id=preferred_data_source_id)
             data['choice_points']=resolution.get('choice_points', [])
             data['business_resolution']=resolution
             data['next_actions']=resolution['next_actions']
@@ -152,7 +154,7 @@ class NationalBus:
                 data['gaps']=[{'reason':'business_query_needs_evidence','message':'业务查询尚需明确目录、身份或口径证据，不能据此推断源无数据。','scope':{'state':resolution['state'],'missing_inputs':resolution['missing_inputs']}}]
         elif business_goals is not None:
             from .business_navigation import resolve_business_queries
-            bundle=resolve_business_queries(self,business_goals,object_type,object_name,start_time,end_time,business_scope,sample_minutes,preferred_data_source_id=preferred_data_source_id,business_scopes=business_scopes)
+            bundle=resolve_business_queries(self,business_goals,object_type,object_name,start_time,end_time,business_scope,sample_minutes,choice_page=choice_page,choice_page_size=choice_page_size,preferred_data_source_id=preferred_data_source_id,business_scopes=business_scopes)
             data['choice_points']=bundle.get('choice_points', [])
             data['business_resolutions']=bundle['resolutions']
             data['business_resolution_summary']=bundle['summary']
@@ -226,12 +228,13 @@ class NationalBus:
             data = {'rows': [row for row, _ in selected], 'codes': [codes for _, codes in selected],
                     'query_hits': hits, 'truncated': any(hit['next_page'] is not None for hit in hits), 'next_page': None}
         if kind == 'metrics':
-            from .data_atlas import extract_metric_facets
+            from .data_atlas import extract_metric_facets, object_tables
+            owners = object_tables(catalog)
             methods = {table_name: method for method, (_, table_name) in ROUTES.items()}
             def enrich(row, codes):
                 raw_table = str(codes.get('TABLE_NAME_ENG') or row.get('TABLE_NAME_ENG') or '')
                 raw_obj = str(codes.get('OBJ_ID') or row.get('OBJ_ID') or '')
-                expected_table = OBJ_ID_EXPECTED_TABLE.get(raw_obj)
+                expected_table = owners.get(raw_obj)
                 method = methods.get(expected_table if raw_obj else raw_table)
                 item = {**row, **extract_metric_facets(row, codes), 'measurement_method': method}
                 if table and table in (raw_table, expected_table):
@@ -247,10 +250,16 @@ class NationalBus:
                 item['metric_owner'] = {
                     'object_code': raw_obj or None, 'object_table': expected_table or (raw_table if not raw_obj else None),
                     'measurement_method': method,
-                    'basis': 'OBJ_ID' if raw_obj else 'TABLE_NAME_ENG' if raw_table else 'unresolved',
+                    'basis': 'unique_catalog_base_table' if expected_table and raw_obj not in OBJ_ID_EXPECTED_TABLE else 'OBJ_ID' if raw_obj else 'TABLE_NAME_ENG' if raw_table else 'unresolved',
                     'route_status': 'supported' if method else 'no_native_route',
                     'window_verified': False,
                 }
+                if raw_obj and not method:
+                    item['metric_owner']['directory_lookup'] = {
+                        'tool': 'search_national_directory',
+                        'arguments': {'kind': 'tables', 'object_code': raw_obj},
+                        'scope': 'metadata_only_check_fields_and_window',
+                    }
                 return item
             for page in [data, *data.get('query_hits', [])]:
                 page['rows'] = [enrich(row, codes) for row, codes in zip(page['rows'], page['codes'], strict=True)]
@@ -269,7 +278,8 @@ class NationalBus:
             ident(table)
             if 'TABLE_NAME_ENG' not in columns:raise ValueError('This directory has no table binding')
             condition = 'TABLE_NAME_ENG='+literal(table)
-            code = next((k for k,v in OBJ_ID_EXPECTED_TABLE.items() if v == table), None)
+            from .data_atlas import object_tables
+            code = next((k for k,v in object_tables(self.directory_catalog()).items() if v == table), None) if kind == 'metrics' else None
             if kind == 'metrics' and code:
                 condition = "((" + condition + " AND (OBJ_ID IS NULL OR OBJ_ID='')) OR OBJ_ID=" + literal(code) + ")"
             conditions.append(condition)
