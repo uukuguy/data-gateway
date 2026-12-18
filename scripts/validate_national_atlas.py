@@ -40,6 +40,28 @@ async def validate(session):
             raise RuntimeError(f"{tool} failed")
         return packet["data"]
 
+    async def page_choices(goal):
+        ids, page, decision = [], 1, None
+        for _ in range(50):
+            data = await call("discover_national_bus", business_goal=goal, object_name="安徽电网",
+                              choice_page=page, choice_page_size=8)
+            point = next(item for item in data["choice_points"] if item["kind"] == "metric_scope")
+            current = (point["total_candidates"], point["recommended_option_id"], data["next_actions"])
+            if decision is not None and current != decision:
+                raise ValueError("Paging changed a decision")
+            decision = current
+            for candidate in point["candidates"]:
+                if "history" not in candidate:
+                    raise ValueError("Missing candidate history")
+                ids.append(candidate["MEAS_ID"])
+            page = point["next_choice_page"]
+            if page is None:
+                break
+        if page is not None or len(ids) != len(set(ids)) or len(ids) != decision[0]:
+            raise ValueError("Incomplete or duplicate metric candidates")
+        return len(ids)
+
+    owners = {}
     async def catalog(mode):
         keys = Counter()
         methods = Counter()
@@ -50,6 +72,11 @@ async def validate(session):
                 key = tuple(str(codes.get(k) or row.get(k) or "") for k in
                             ("OBJ_ID", "MEAS_ID", "GEN_TYPE", "OWNER", "TABLE_NAME_ENG", "NAME_CHN"))
                 keys[key] += 1
+                owner = row["metric_owner"]
+                if not owner["object_table"] or owner["object_code"] != key[0]:
+                    raise ValueError("Unresolved object ownership")
+                if owners.setdefault(key[0], owner["object_table"]) != owner["object_table"]:
+                    raise ValueError("Inconsistent metric ownership")
                 method = row.get("measurement_method")
                 if method:
                     if METHOD_OBJECT_CODE[method] != key[0]:
@@ -95,7 +122,9 @@ async def validate(session):
         actual = [r.get("metric", {}).get("MEAS_ID") or r["state"] for r in rows]
         if actual != expected or (name and not all(r.get("object") for r in rows)):
             failures.append(dict(case=i, actual=actual))
+    choices = {goal: await page_choices(goal) for goal in ("风电", "光伏", "负荷")}
     print(json.dumps(dict(declarations=sum(live.values()), methods=methods, cases=len(CASES),
+                          object_types=len(owners), choice_totals=choices,
                           hits=len(CASES)-len(failures), failures=failures), ensure_ascii=False))
     if len(failures) >= len(CASES) / 10:
         raise SystemExit(1)

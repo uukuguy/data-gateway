@@ -111,3 +111,16 @@ def test_verified_preference_priority_and_learning(tmp_path):
     assert choose(*key)["recommended_option_id"] == "0021340000"
     assert choose(*key, "a")["recommended_option_id"] == "a"
     assert choose(*key, "missing")["recommended_option_id"] is None
+
+
+def test_candidate_history_restricts_fingerprint_method_and_object(tmp_path):
+    atlas = BindingAtlas(tmp_path / "queries.sqlite3")
+    for fp, method, obj, count in [
+        ("a", "m", "obj1", 3), ("a", "m", "obj2", 4),
+        ("b", "m", "obj1", 5), ("a", "other", "obj1", 6)
+    ]:
+        atlas.record_observation(fp, method, obj, "metric", "src", status="verified_non_empty",
+                                 point_count=count)
+    row = atlas.candidate_history("a", "m", "metric_scope", ["metric"], "obj1")["metric"]
+    assert row["usage_count"] == 1 and row["last_point_count"] == 3
+    assert atlas.candidate_history("a", "m", "object_identity", ["obj2"])["obj2"]["last_point_count"] == 4

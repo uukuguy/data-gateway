@@ -82,8 +82,14 @@ class DirectoryCatalog:
                      (key,generation))
   self._stage_atlas(db,key,generation,((identity,json.loads(payload)) for identity,payload in missing))
   db.execute('INSERT OR REPLACE INTO atlas_generations VALUES(?,?)',(key,generation))
-  db.execute('DELETE FROM '+table+' WHERE generation<>? AND generation NOT IN '
-             '(SELECT staging FROM targets WHERE key=? AND staging IS NOT NULL)',(generation,key))
+
+ def _retire_atlas(self,db,key):
+  # At the start of the next sync retire old pages outside the publication lock.
+  # Keep both the active and any paused generation. Readers join on active only.
+  if key in ATLAS_TABLES:
+   db.execute('DELETE FROM '+ATLAS_TABLES[key]+' WHERE generation NOT IN '
+              '(SELECT active FROM targets WHERE key=? AND active IS NOT NULL UNION '
+              'SELECT staging FROM targets WHERE key=? AND staging IS NOT NULL)',(key,key))
 
  def atlas(self):
   # Upgrade older active catalog generations without source access.
@@ -210,6 +216,7 @@ class DirectoryCatalog:
   with self.db() as db:
    for key in keys:
     existing=db.execute('SELECT * FROM targets WHERE key=?',(key,)).fetchone()
+    self._retire_atlas(db,key)
     if existing and existing['state'] in ('running','queued'):
      if restart:raise ValueError('Pause active catalog generation before restarting')
      continue

@@ -322,3 +322,12 @@ class DataAtlasTests(unittest.TestCase):
         self.assertEqual([r["ID"] for r in point["candidates"]], ["2"])
         self.assertNotIn("object", result["business_resolutions"][0])
         self.assertFalse(result["next_actions"])
+
+    def test_retirement_preserves_active_and_paused_pages(self):
+        with self.cat.db() as db:
+            db.execute("INSERT INTO targets(key,active,staging) VALUES('dictionary:tables','live','next')")
+            db.executemany("INSERT INTO atlas_table_families VALUES(?, 'table', '{}')",
+                           [('old',), ('live',), ('next',)])
+            self.cat._retire_atlas(db, 'dictionary:tables')
+            self.assertEqual({r[0] for r in db.execute("SELECT generation FROM atlas_table_families")},
+                             {'live','next'})
