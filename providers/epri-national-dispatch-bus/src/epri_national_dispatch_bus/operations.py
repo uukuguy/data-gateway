@@ -193,9 +193,15 @@ class NationalBus:
                     raise QueryPlanError('unsupported_model_filter', expected_filter_format='unique string equality conditions')
                 conditions[item['field']] = item['value']
             filters = conditions
-        from .business_map import model_relations
+        from .business_map import model_relations, verify_model_targets
         page=self.directory_catalog().model(domain,table,columns,filters,page_index,page_size,refresh=access_mode=='source',allow_source=access_mode!='cache')
-        return model_relations(table,page)
+        linked = model_relations(table, page)
+        if access_mode == 'source':
+            linked = verify_model_targets(self.call, linked)
+            if linked.get('relation_gaps'):
+                linked['gaps'] = [*linked.get('gaps', []), dict(reason='model_relation_unconfirmed',
+                    message='部分对象引用无法核实，见 relation_gaps。保留原记录，不据此推断关系或聚合。')]
+        return linked
 
     def _live_model(self,domain,table,columns,filters=None,page_index=1,page_size=20,metadata_batch=False):
         return ModelReader(self.call).query(DOMAINS[domain],table,columns,filters=filters,page_index=page_index,page_size=page_size,max_page_rows=1000 if metadata_batch else 200)

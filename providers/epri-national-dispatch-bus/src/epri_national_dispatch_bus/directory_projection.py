@@ -50,7 +50,8 @@ CORE_TABLES: dict[str, dict[str, Any]] = {
         'object_type': '0150',
         'label': '直流系统',
         'description': '直流输电系统',
-        'relations': [_rel('grid', 'PG_ID', '0101')],
+        'relations': [_rel('grid', 'PG_ID', '0101'), _rel('sending_grid', 'SEND_PG', '0101'),
+                      _rel('receiving_grid', 'RECEIVE_PG', '0101')],
     },
     'SG_CON_CONVERTER_B': {
         'object_type': '0154',
@@ -78,6 +79,7 @@ CORE_TABLES: dict[str, dict[str, Any]] = {
             _rel('grid', 'GRID_ID', '0101'),
             _rel('start_station', 'START_ST_ID', '0111', '0112'),
             _rel('end_station', 'END_ST_ID', '0111', '0112'),
+            _rel('start_tower', 'START_TOWER_ID', '1209'), _rel('end_tower', 'END_TOWER_ID', '1209'),
         ],
     },
     'SG_DEV_BUSBAR_B': {
@@ -115,6 +117,7 @@ CORE_TABLES: dict[str, dict[str, Any]] = {
             _rel('grid', 'GRID_ID', '0101'), _rel('dc_system', 'DCSYSTEM_ID', '0150'),
             _rel('pole_system', 'HVDCPOLESYS_ID', '0151'),
             _rel('start_station', 'START_ST_ID', '0113'), _rel('end_station', 'END_ST_ID', '0113'),
+            _rel('start_tower', 'START_TOWER_ID', '1209'), _rel('end_tower', 'END_TOWER_ID', '1209'),
         ],
     },
     'SG_DEV_DCLINEEND_B': {
@@ -137,6 +140,114 @@ CORE_TABLES: dict[str, dict[str, Any]] = {
         'object_type': '1316', 'label': '换流变压器绕组', 'description': '换流变压器绕组基本信息',
         'relations': [_rel('transformer', 'CONTRANSFM_ID', '1315'), _rel('station', 'ST_ID', '0113')],
     },
+    'SG_CON_BAY_B': {
+        'object_type': '0121', 'label': '间隔', 'description': '间隔基本信息',
+        'relations': [_rel('station', 'SUBSTATION_ID', '0112')],
+    },
+    'SG_CON_ESUNIT_B': {
+        'object_type': '0160', 'label': '储能单元', 'description': '储能单元基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111'), _rel('storage_group', 'EESUNITG_ID', '0165')],
+    },
+    'SG_CON_EESUNITG_B': {
+        'object_type': '0165', 'label': '储能单元组', 'description': '储能单元组基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111')],
+    },
+    'SG_CON_CONTROLAREA_B': {
+        'object_type': '0402', 'label': '控制区', 'description': '控制区基本信息',
+        'relations': [_rel('parent_control_area', 'PARENT_ID', '0402'), _rel('grid', 'PG_ID', '0101')],
+    },
+    'SG_CON_CONNECTIONLINE_B': {
+        'object_type': '0403', 'label': '联络线', 'description': '联络线基本信息',
+        'relations': [_rel('first_grid', 'PG1', '0101'), _rel('last_grid', 'PG2', '0101')],
+    },
+    'SG_CON_LOAD_B': {
+        'object_type': '0408', 'label': '负荷', 'description': '负荷基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111', '0112')],
+    },
+    'SG_CON_MKT_B': {
+        'object_type': '0416', 'label': '现货市场', 'description': '现货市场基本信息',
+        'relations': [_rel('parent_region', 'PARENT_ID', '0416')],
+    },
+    'SG_CON_TNODE_B': {
+        'object_type': '0419', 'label': 'T接点', 'description': 'T接点基本信息',
+        'relations': [_rel('line', 'LINE_ID', '1201', '1204')],
+    },
+    'SG_CON_CPSMNODE_B': {
+        'object_type': '0421', 'label': '省间现货交易节点', 'description': '省间现货交易节点基本信息',
+        'relations': [_rel('grid', 'PG_ID', '0101')],
+    },
+    'SG_CON_ORDERLYPOWER_B': {
+        'object_type': '0423', 'label': '有序用电', 'description': '有序用电基本信息',
+        'relations': [_rel('grid', 'GRID_ID', '0101')],
+    },
+    'SG_CON_DCCONTROLAREA_B': {
+        'object_type': '0457', 'label': '直流控制区', 'description': '直流控制区基本信息',
+        'relations': [_rel('parent_control_area', 'PARENT_ID', '0457'), _rel('grid', 'PG_ID', '0101')],
+    },
+    'SG_DEV_INVERTER_B': {
+        'object_type': '1104', 'label': '光伏逆变器', 'description': '光伏逆变器基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111')],
+    },
+    'SG_DEV_CONVERGENCELINE_B': {
+        'object_type': '1108', 'label': '汇集线', 'description': '汇集线基本信息',
+        'relations': [_rel('station', 'PLANT_ID', '0111')],
+    },
+    'SG_DEV_TNODE_B': {
+        'object_type': '1203', 'label': 'T接点', 'description': 'T接点基本信息',
+        'relations': [_rel('line', 'LINE_ID', '1201', '1204')],
+    },
+    'SG_DEV_TLINE_B': {
+        'object_type': '1204', 'label': 'T接线路', 'description': 'T接线路基本信息',
+        'relations': [_rel('grid', 'GRID_ID', '0101'), _rel('start_station', 'START_ST_ID', '0112'), _rel('tap_node', 'TNODE_ID', '1203'), _rel('end_node', 'END_NODE_ID', '0419')],
+    },
+    'SG_DEV_TOWER_B': {
+        'object_type': '1209', 'label': '杆塔', 'description': '杆塔基本信息',
+        'relations': [],
+    },
+    'SG_DEV_TLINEEND_B': {
+        'object_type': '1212', 'label': 'T接线端', 'description': 'T接线端基本信息',
+        'relations': [_rel('line', 'LINE_ID', '1204'), _rel('station', 'ST_ID', '0112')],
+    },
+    'SG_DEV_ALACLINE_B': {
+        'object_type': '1213', 'label': '单端线路', 'description': '单端线路基本信息',
+        'relations': [_rel('station', 'ST_ID', '0112')],
+    },
+    'SG_DEV_ALACLINEEND_B': {
+        'object_type': '1214', 'label': '单端线端', 'description': '单端线端基本信息',
+        'relations': [_rel('line', 'LINE_ID', '1213'), _rel('station', 'ST_ID', '0112')],
+    },
+    'SG_DEV_BREAKER_B': {
+        'object_type': '1321', 'label': '断路器', 'description': '断路器基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111', '0112'), _rel('bay', 'BAY_ID', '0121')],
+    },
+    'SG_DEV_SHUNTREACTOR_B': {
+        'object_type': '1401', 'label': '并联电抗器', 'description': '并联电抗器基本信息',
+        'relations': [_rel('station', 'ST_ID', '0112'), _rel('bay', 'BAY_ID', '0121')],
+    },
+    'SG_DEV_SHUNTCAPACITOR_B': {
+        'object_type': '1402', 'label': '并联电容器', 'description': '并联电容器基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111', '0112'), _rel('busbar', 'BUSBAR_ID', '1301'), _rel('bay', 'BAY_ID', '0121')],
+    },
+    'SG_DEV_SVC_B': {
+        'object_type': '1403', 'label': 'SVC', 'description': 'SVC基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111', '0112'), _rel('bay', 'BAY_ID', '0121')],
+    },
+    'SG_DEV_SVG_B': {
+        'object_type': '1404', 'label': 'SVG', 'description': 'SVG基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111', '0112')],
+    },
+    'SG_DEV_ACFILTER_B': {
+        'object_type': '1405', 'label': '交流滤波器', 'description': '交流滤波器基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111', '0112', '0113'), _rel('bay', 'BAY_ID', '0121')],
+    },
+    'SG_DEV_SYNCCONDENSER_B': {
+        'object_type': '1406', 'label': '调相机', 'description': '调相机基本信息',
+        'relations': [_rel('station', 'ST_ID', '0111', '0112'), _rel('bay', 'BAY_ID', '0121')],
+    },
+    'SG_DEV_DCFILTER_B': {
+        'object_type': '1511', 'label': '直流滤波器', 'description': '直流滤波器基本信息',
+        'relations': [_rel('station', 'ST_ID', '0113'), _rel('dc_pole', 'DCPOLE_ID', '0153'), _rel('pole_system', 'POLE_ID', '0151')],
+    },
 }
 
 CODE_TO_CORE: dict[str, tuple[str, dict[str, Any]]] = {
@@ -148,20 +259,25 @@ CODE_TO_CORE: dict[str, tuple[str, dict[str, Any]]] = {
 MODEL_DOMAINS = {
     CODE_TO_CORE[code][0]: domain
     for domain, codes in {
-        'container': ('0101', '0111', '0112', '0113', '0150', '0151', '0153', '0154', '0401'),
-        'generation': ('1101',),
-        'transmission': ('1201', '1202', '1206', '1210', '1211'),
-        'transformation': ('1301', '1311', '1312', '1315', '1316'),
+        'container': ('0101', '0111', '0112', '0113', '0150', '0151', '0153', '0154', '0401', '0121', '0160', '0165', '0402', '0403', '0408', '0416', '0419', '0421', '0423', '0457'),
+        'dc': ('1511',),
+        'generation': ('1101', '1104', '1108'),
+        'transmission': ('1201', '1202', '1206', '1210', '1211', '1203', '1204', '1209', '1212', '1213', '1214'),
+        'transformation': ('1301', '1311', '1312', '1315', '1316', '1321', '1401', '1402', '1403', '1404', '1405', '1406'),
     }.items()
     for code in codes
 }
 
 # Only observed identifier formats can veto a method. An unknown key proves no type.
 ID_LENGTHS = {
-    '0021': (10,), '0101': (10,), '0401': (14, 18),
-    **dict.fromkeys(('0111', '0112', '0113', '0150', '0151', '0153'), (14,)),
-    **dict.fromkeys(('0154', '1101', '1201', '1202', '1206', '1210', '1211',
-                     '1301', '1311', '1312', '1315', '1316'), (18,)),
+    '0021': (10,), '0101': (10,), '0416': (10,), '0401': (14, 18),
+    **dict.fromkeys(('0111', '0112', '0113', '0121', '0150', '0151', '0153',
+                     '0402', '0403', '0423'), (14,)),
+    **dict.fromkeys(('0154', '0160', '0165', '0408', '0419', '0421', '0457',
+                     '1101', '1104', '1108', '1201', '1202', '1203', '1204', '1206',
+                     '1209', '1210', '1211', '1212', '1213', '1214', '1301', '1311',
+                     '1312', '1315', '1316', '1321', '1401', '1402', '1403', '1404',
+                     '1405', '1406', '1511'), (18,)),
 }
 
 
@@ -326,6 +442,7 @@ def _project_rows_as_objects(
     source_instance: str,
     bus: Any,
     candidate: bool,
+    blocked_links: set[tuple[int, str]] | None = None,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     meta = _resolve_table_meta(table_name, bus)
     if not meta:
@@ -352,6 +469,8 @@ def _project_rows_as_objects(
         rels: list[dict[str, Any]] = []
         for rel in declared_rels:
             field = rel['source_field']
+            if blocked_links and (idx, field) in blocked_links:
+                continue
             fk_val, target_code = resolve_reference(rel, row, code_row)
             if target_code:
                 rels.append({
@@ -605,7 +724,8 @@ def project_directory_facts(
         if page_index == 1 and table and rows:
             single_confirmed = len(rows) == 1 and data.get('next_page') is None
             t_entry, objs = _project_rows_as_objects(
-                table, rows, codes, source_instance=instance, bus=bus, candidate=not single_confirmed
+                table, rows, codes, source_instance=instance, bus=bus, candidate=not single_confirmed,
+                blocked_links={(g['row_index'], g['field']) for g in data.get('relation_gaps', [])},
             )
             if t_entry and objs:
                 _merge_type(types_by_code, t_entry)

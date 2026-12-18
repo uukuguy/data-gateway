@@ -14,6 +14,9 @@ def business_map():
    'grid':'电网层级看 LEVEL 和 PARENT_ID。机组 ST_ID 指向电厂，电厂 CONNECTIVE_PG_ID 指向接入电网。',
    'equipment':'断面按 GRID_ID 归网。交流线路段的 GRID_ID 指向线路。线端、线路、变压器、绕组分别取数，ST_ID 按原码区分电厂和变电站。',
    'dc':'换流器 DCPOLE_ID 指向直流极，POLE_ID 指向极系统。直流线路 DCSYSTEM_ID 只接受系统编码。relation_gaps 不可用于推导归属。',
+   'verification':'query_national_model_records 显式 access_mode=source 时按目标表批量核对一跳引用，最多追加六次读取。只将 target_verified=true 视为目标存在。组织和未知格式不回查，缺失和不唯一见 relation_gaps。',
+   'storage':'储能单元 ST_ID 指厂站，EESUNITG_ID 指单元组。厂站和单元组是两种关系。',
+   'endpoints':'联络线 PG1、PG2 是首末端电网。直流系统 SEND_PG、RECEIVE_PG 是送受端电网，与所属电网 PG_ID 分开。端点不决定量测正负号。',
    'dispatch':'电厂 DCC_ID 与机组 DISPATCH_ORG_ID 表示调度机构，不能代替电网归属。对象关系不构成求和公式。'},
   'dimensions':[
    {'name':'业务指标','question':'测什么、什么口径','source':'SG_SYS_MEAS_B','lookup':{'tool':'search_national_directory','kind':'metrics'},'keys':['MEAS_ID','NAME_CHN','DESCR','TABLE_NAME_ENG','OBJ_ID','GEN_TYPE','OWNER']},
@@ -66,3 +69,61 @@ def model_relations(table, page):
         return page
     return {**page, 'object_relations': links, 'relation_gaps': gaps,
             'relation_scope': 'model_links_only_not_aggregation'}
+
+
+def verify_model_targets(call, page):
+    """Verify one hop for explicit live model reads. No recursive or organization lookups."""
+    from collections import Counter, defaultdict
+    from .directory_projection import CORE_TABLES, object_code
+    from .operations import ident, literal
+    from .source import BridgeError, query_sql
+
+    links = page.get('object_relations', [])
+    if not links:
+        return page
+    grouped = defaultdict(set)
+    for link in links:
+        table, value = link['target_table'], link['target_id']
+        if table in CORE_TABLES and object_code(value) == CORE_TABLES[table]['object_type']:
+            grouped[table].add(value)
+
+    outcomes = {}
+    max_calls = 6
+    calls = 0
+    for table, ids in sorted(grouped.items()):
+        ordered = sorted(ids)
+        for start in range(0, len(ordered), 100):
+            batch = ordered[start:start+100]
+            if calls >= max_calls:
+                outcomes.update(((table, v), 'target_lookup_budget') for v in batch)
+                continue
+            calls += 1
+            sql = (f"SELECT ID FROM SG_DB:{ident(table)} WHERE ID IN "
+                   f"({','.join(map(literal, batch))}) ORDER BY ID")
+            try:
+                result = query_sql(call, table, ['ID'], sql, page_size=200,
+                                   timeout_seconds=5, query_class='model_detail')
+            except BridgeError:
+                outcomes.update(((table, v), 'target_lookup_unavailable') for v in batch)
+                continue
+            hits = Counter(str(code.get('ID') or row.get('ID')) for row, code in
+                           zip(result['rows'], result['codes'], strict=True))
+            if (result.get('next_page') or result['reported_count'] != len(result['rows'])
+                    or not hits.keys() <= set(batch)):
+                outcomes.update(((table, v), 'target_lookup_incomplete') for v in batch)
+                continue
+            for value in batch:
+                outcomes[table, value] = ('target_not_found' if not hits[value] else
+                                          'target_not_unique' if hits[value] > 1 else 'verified')
+    valid, gaps = [], list(page.get('relation_gaps', []))
+    for link in links:
+        state = outcomes.get((link['target_table'], link['target_id']))
+        if state == 'verified':
+            valid.append(dict(link, target_verified=True, verification='unique_target_id_in_live_page'))
+        elif state is None:
+            valid.append(dict(link, verification='outside_lookup_scope'))
+        else:
+            gaps.append(dict(row_index=link['row_index'], field=link['field'],
+                             target_table=link['target_table'], reason=state))
+    return dict(page, object_relations=valid, relation_gaps=gaps,
+                target_lookup_calls=calls, relation_scope='model_links_only_not_aggregation')
