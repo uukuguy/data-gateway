@@ -2,6 +2,7 @@
 import hashlib
 import json
 import time
+from .binding_atlas import BINDING_MAX_AGE_SECONDS, fresh_verification
 from .planning import QueryPlan
 from .source import BridgeError
 
@@ -15,6 +16,8 @@ def observed_bindings(service,method,object_ids,metric_id,*,max_pages=None,max_e
     if max_pages is None:max_pages=MAX_PAGES
     wanted=set(object_ids)
     matched_jobs=[]
+    now=time.time()
+    excluded=0
     with service.engine._db() as db:
         # Text predicates only narrow candidates; restored plans are compared exactly below.
         jobs=list(db.execute('SELECT id,plan FROM jobs WHERE plan LIKE ? AND plan LIKE ? ORDER BY rowid DESC LIMIT ?',
@@ -30,7 +33,13 @@ def observed_bindings(service,method,object_ids,metric_id,*,max_pages=None,max_e
         if matched_jobs:
             job_ids=[jid for jid,_,_ in matched_jobs]
             placeholders=','.join('?' for _ in job_ids)
-            for row in db.execute(f"SELECT job,idx,evidence_id,evidence_sha256 FROM shards WHERE state='done' AND job IN ({placeholders}) ORDER BY idx",job_ids):
+            for row in db.execute(f"""SELECT s.job,s.idx,s.evidence_id,s.evidence_sha256,
+                (SELECT max(a.updated) FROM attempts a WHERE a.job=s.job AND a.shard=s.idx
+                 AND a.state='committed') AS verified_at
+                FROM shards s WHERE s.state='done' AND s.job IN ({placeholders}) ORDER BY s.idx""",job_ids):
+                if not fresh_verification(row['verified_at'], now):
+                    excluded+=1
+                    continue
                 shards_by_job.setdefault(row['job'],[]).append(row)
             for row in db.execute(f"SELECT job,idx,evidence_id,evidence_sha256,observed_objects FROM shard_bindings WHERE job IN ({placeholders})",job_ids):
                 bindings_by_shard[(row['job'],row['idx'])]=row
@@ -86,7 +95,8 @@ def observed_bindings(service,method,object_ids,metric_id,*,max_pages=None,max_e
             bindings.append({'method':method,'object_ids':object_ids,'metric_id':metric_id,'data_source_id':source,
                 'source_fingerprint':service.fingerprint,'verification':'numeric_samples_observed;not_requested_window_coverage',
                 'evidence':entry['evidence'][:10],'evidence_truncated':len(entry['evidence'])>10})
-    return {'verified_bindings':bindings,'binding_scan_complete':complete,'evidence_pages_examined':scanned,
+    return {'verified_bindings':bindings,'verification_max_age_seconds':BINDING_MAX_AGE_SECONDS,
+            'excluded_unfresh_shards':excluded,'binding_scan_complete':complete,'evidence_pages_examined':scanned,
             'binding_status':'scan_incomplete' if not complete else 'not_observed' if not bindings else 'unique_observed' if len(bindings)==1 else 'ambiguous'}
 
 

@@ -2,8 +2,32 @@
 
 import sqlite3
 import threading
+import time
 from contextlib import nullcontext
 from datetime import datetime, timezone
+
+
+# A pilot routing policy. Age is measured from RPC verification, never the business date.
+BINDING_MAX_AGE_SECONDS = 7 * 86400
+
+
+def verification_age(stamp, now):
+    try:
+        if isinstance(stamp, str):
+            value = datetime.fromisoformat(stamp)
+            if value.utcoffset() is None:
+                return None
+            stamp = value.timestamp()
+        if type(stamp) not in (int, float) or not 0 < stamp <= now:
+            return None
+        return int(now - stamp)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def fresh_verification(stamp, now):
+    age = verification_age(stamp, now)
+    return age is not None and age < BINDING_MAX_AGE_SECONDS
 
 
 class BindingAtlas:
@@ -99,7 +123,11 @@ class BindingAtlas:
             raise ValueError("Invalid observation status")
         if not all((source_fingerprint, method, object_id, metric_id, data_source_id)):
             raise ValueError("Complete binding identity required")
-        now = verified_at or datetime.now(timezone.utc).isoformat()
+        now = datetime.now(timezone.utc).isoformat()
+        if verified_at is not None:
+            if verification_age(verified_at, time.time()) is None:
+                raise ValueError("Expected a valid past verification timestamp")
+            now = datetime.fromisoformat(verified_at).astimezone(timezone.utc).isoformat()
         with nullcontext(_db) if _db is not None else sqlite3.connect(self.path) as db:
             if status == "history_key_candidate":
                 # A record key is weaker evidence than a completed RPC.
@@ -120,6 +148,9 @@ class BindingAtlas:
                     ),
                 )
                 return
+            # A malformed or future legacy timestamp must not block a new valid RPC.
+            checked_at = time.time()
+            db.create_function("valid_stamp", 1, lambda stamp: verification_age(stamp, checked_at) is not None)
             changed = db.execute(
                 """INSERT INTO observed_metric_atlas VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(source_fingerprint,method,object_id,metric_id,data_source_id) DO UPDATE SET
@@ -128,7 +159,7 @@ class BindingAtlas:
                 last_point_count=excluded.last_point_count, last_expected_count=excluded.last_expected_count,
                 last_window_start=excluded.last_window_start, last_window_end=excluded.last_window_end,
                 last_verified_at=excluded.last_verified_at, evidence_origin=excluded.evidence_origin
-                WHERE observed_metric_atlas.last_verified_at IS NULL OR
+                WHERE NOT valid_stamp(observed_metric_atlas.last_verified_at) OR
                       observed_metric_atlas.last_verified_at <= excluded.last_verified_at""",
                 (
                     source_fingerprint,
@@ -208,7 +239,8 @@ class BindingAtlas:
         self._ensure_backfill()
         with sqlite3.connect(self.path) as db:
             db.row_factory = sqlite3.Row
-            return [
+            now = time.time()
+            rows = [
                 dict(row)
                 for row in db.execute(
                     """SELECT * FROM observed_metric_atlas WHERE source_fingerprint=? AND method=? AND object_id=? AND metric_id=? ORDER BY usage_count DESC, data_source_id""",
@@ -216,12 +248,24 @@ class BindingAtlas:
                 )
             ]
 
+        for row in rows:
+            age = verification_age(row["last_verified_at"], now)
+            row["verification_age_seconds"] = age
+            row["verification_fresh"] = age is not None and age < BINDING_MAX_AGE_SECONDS
+        return rows
+
+    @staticmethod
+    def _use_fresh_evidence(db):
+        now = time.time()
+        db.create_function("fresh_verification", 1, lambda stamp: fresh_verification(stamp, now))
+
     def verified_metric_counts(self, source_fingerprint, method, object_id):
         self._ensure_backfill()
         with sqlite3.connect(self.path) as db:
+            self._use_fresh_evidence(db)
             return dict(
                 db.execute(
-                    "SELECT metric_id, count(*) FROM observed_metric_atlas WHERE source_fingerprint=? AND method=? AND object_id=? AND status='verified_non_empty' GROUP BY metric_id",
+                    "SELECT metric_id, count(*) FROM observed_metric_atlas WHERE source_fingerprint=? AND method=? AND object_id=? AND status='verified_non_empty' AND fresh_verification(last_verified_at) GROUP BY metric_id",
                     (source_fingerprint, method, object_id),
                 )
             )
@@ -232,7 +276,8 @@ class BindingAtlas:
         rows = self.lookup_object_metric_bindings(
             source_fingerprint, method, object_id, metric_id
         )
-        candidates = [row for row in rows if row["status"] == "verified_non_empty"]
+        observed = [row for row in rows if row["status"] == "verified_non_empty"]
+        candidates = [row for row in observed if row["verification_fresh"]]
         winner = None
         basis = "user_confirmation_recommended"
         if preferred:
@@ -267,6 +312,8 @@ class BindingAtlas:
             "object_id": object_id,
             "metric_id": metric_id,
             "candidates": candidates,
+            "verification_max_age_seconds": BINDING_MAX_AGE_SECONDS,
+            "recheck_required_count": len(observed) - len(candidates),
             "ranking_basis": basis,
             "recommended_option_id": winner["data_source_id"] if winner else None,
             "user_confirmation_recommended": winner is None,
@@ -285,6 +332,7 @@ class BindingAtlas:
             params.append(object_id)
         with sqlite3.connect(self.path) as db:
             db.row_factory = sqlite3.Row
+            self._use_fresh_evidence(db)
             rows = db.execute(f"""
                 SELECT * FROM (
                     SELECT {key} AS option_id, SUM(usage_count) OVER (PARTITION BY {key}) AS usage_count,
@@ -292,7 +340,7 @@ class BindingAtlas:
                            ROW_NUMBER() OVER (PARTITION BY {key} ORDER BY last_verified_at DESC,
                                object_id, metric_id, data_source_id) AS position
                     FROM observed_metric_atlas WHERE source_fingerprint=? AND method=?
-                      AND {key} IN (SELECT value FROM json_each(?)) AND last_verified_at IS NOT NULL {scope}
+                      AND {key} IN (SELECT value FROM json_each(?)) AND fresh_verification(last_verified_at) {scope}
                 ) WHERE position=1""", params)
             return {r["option_id"]: {k: r[k] for k in r.keys() if k not in ("option_id", "position")}
                     for r in rows}

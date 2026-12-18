@@ -129,6 +129,21 @@ def test_local_catalog_and_verified_binding_avoid_source(tmp_path):
     assert selected["choice_points"][-1]["ranking_basis"] == "explicit_preference"
     assert selected["next_actions"][0]["arguments"]["data_source_id"] == "s2"
 
+    # Advance only the evidence clock, not the catalog, job data, or requested window.
+    import time
+    future = time.time() + 8 * 86400
+    with patch("epri_national_dispatch_bus.binding_atlas.time") as clock:
+        clock.time.return_value = future
+        expired = resolve_business_query(bus, "风电有功", **args)
+    assert expired["binding_evidence"]["recheck_required_count"] == 2
+    assert expired["state"] == "ready_for_binding_lookup"
+    lookup, = expired["next_actions"]
+    assert lookup["tool"] == "discover_national_measurements"
+    assert lookup["arguments"]["lookup_source"] is True
+    for k in ("start_time", "end_time"):
+        assert lookup["arguments"][k] == args[k]
+    assert "data_source_id" not in lookup["arguments"]
+
 
 def test_batch_and_composite_use_local_atlas(tmp_path):
     import json

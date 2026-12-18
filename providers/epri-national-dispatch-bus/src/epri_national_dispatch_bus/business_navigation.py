@@ -261,6 +261,10 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
   method=OBJECTS[object_type][2]
   point=atlas.build_data_source_choice_point(bus.fingerprint,method,out['object']['id'],str(out['metric']['MEAS_ID']),preferred_data_source_id)
   candidates=point.get('candidates',[])
+  if 'verification_max_age_seconds' in point:
+   out['binding_evidence'] = dict(max_age_seconds=point['verification_max_age_seconds'],
+                                  recheck_required_count=point['recheck_required_count'],
+                                  eligible_count=len(candidates), requested_window_verified=False)
   recommended=point.get('recommended_option_id')
   if len(candidates)==1 and not preferred_data_source_id:recommended=candidates[0]['data_source_id']
   if len(candidates)>1 or (preferred_data_source_id and not recommended):choices.append(point)

@@ -23,6 +23,34 @@ class GuidanceTests(unittest.TestCase):
         self.assertEqual(r['next_actions'][0]['tool'],'prepare_national_measurement_query')
         self.assertEqual(r['next_actions'][0]['arguments']['start_time'],'2020-12-31T23:59:00+08:00')
         self.assertEqual(r['next_actions'][0]['arguments']['sample_minutes'],1)
+    def test_expired_shards_and_cold_start_do_not_refresh_historical_evidence(self):
+        job = self.prepare()['job_id']
+        self.service.fetch(job)
+        args = dict(method='PwrgridConMeasure', object_ids=['fixture-grid'], metric_id='metric-fixture',
+                    start_time='2020-12-31T23:59:00+08:00', end_time='2021-01-01T00:02:00+08:00',
+                    sample_minutes=1)
+        with self.service.engine._db() as db:
+            db.execute("UPDATE attempts SET updated=? WHERE job=?", (time.time()-8*86400, job))
+            db.execute("DELETE FROM observed_metric_atlas")
+            db.execute("DELETE FROM atlas_recorded_bindings")
+        before = len(self.calls)
+        atlas = self.service.binding_atlas
+        self.assertEqual(atlas.backfill_from_existing_jobs(self.service), 1)
+        choice = atlas.build_data_source_choice_point(self.service.fingerprint, args['method'],
+                                                      'fixture-grid', args['metric_id'])
+        self.assertEqual(choice['candidates'], [])
+        self.assertEqual(choice['recheck_required_count'], 1)
+        r = self.service.discover(**args)
+        self.assertEqual(len(self.calls), before)
+        self.assertEqual(r['binding_status'], 'not_observed')
+        self.assertEqual(r['excluded_unfresh_shards'], 2)
+        self.assertEqual(r['evidence_pages_examined'], 0)
+        action, = r['next_actions']
+        self.assertEqual(action['tool'], 'discover_national_measurements')
+        self.assertEqual(action['arguments'], dict(args, lookup_source=True))
+        self.assertFalse(self.service.discover(method=args['method'], object_ids=args['object_ids'],
+                                               metric_id=args['metric_id'])['next_actions'])
+
     def test_no_evidence_does_not_invent_binding_or_next_prepare(self):
         r=self.service.discover(method='PwrgridConMeasure',object_ids=['fixture-grid'],metric_id='metric-fixture')
         self.assertEqual(r['binding_status'],'not_observed');self.assertEqual(r['verified_bindings'],[])

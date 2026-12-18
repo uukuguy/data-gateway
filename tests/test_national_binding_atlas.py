@@ -124,3 +124,45 @@ def test_candidate_history_restricts_fingerprint_method_and_object(tmp_path):
     row = atlas.candidate_history("a", "m", "metric_scope", ["metric"], "obj1")["metric"]
     assert row["usage_count"] == 1 and row["last_point_count"] == 3
     assert atlas.candidate_history("a", "m", "object_identity", ["obj2"])["obj2"]["last_point_count"] == 4
+
+
+def test_expiry_boundary_and_invalid_stamps():
+    from epri_national_dispatch_bus.binding_atlas import BINDING_MAX_AGE_SECONDS, fresh_verification
+    now = 1800000000
+    assert fresh_verification(now - BINDING_MAX_AGE_SECONDS + 1, now)
+    for stamp in [None, "unparseable", "2026-12-10T12:00:00", now + 1, now - BINDING_MAX_AGE_SECONDS]:
+        assert not fresh_verification(stamp, now)
+
+
+def test_stale_evidence_is_preserved_without_ranking_or_overriding_preference(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    key = ("fp", "PwrgridConMeasure", "0101340000", "m")
+    atlas = BindingAtlas(tmp_path / "hist.sqlite3")
+    old = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()
+    for _ in range(3):
+        atlas.record_observation(*key, "0021340000", status="verified_non_empty", verified_at=old)
+    assert atlas.verified_metric_counts(*key[:3]) == {}
+    assert atlas.candidate_history(*key[:2], "metric_scope", ["m"], key[2]) == {}
+    assert atlas.candidate_history(*key[:2], "object_identity", [key[2]]) == {}
+    assert not atlas.lookup_object_metric_bindings(*key)[0]["verification_fresh"]
+    atlas.record_observation(*key, "fresh", status="verified_non_empty")
+    assert atlas.verified_metric_counts(*key[:3]) == {"m": 1}
+    assert atlas.build_data_source_choice_point(*key)["recommended_option_id"] == "fresh"
+    assert atlas.build_data_source_choice_point(*key, "0021340000")["recommended_option_id"] is None
+    atlas.record_observation(*key, "0021340000", status="verified_non_empty")
+    point = atlas.build_data_source_choice_point(*key)
+    assert point["recommended_option_id"] == "0021340000"
+    assert point["candidates"][0]["usage_count"] == 4
+    assert point["recheck_required_count"] == 0
+
+
+def test_future_legacy_timestamp_does_not_block_reverification(tmp_path):
+    import sqlite3
+    key = ("fp", "m", "oid", "mid", "source")
+    atlas = BindingAtlas(tmp_path / "hist.sqlite3")
+    atlas.record_observation(*key, status="verified_non_empty")
+    with sqlite3.connect(atlas.path) as db:
+        db.execute("UPDATE observed_metric_atlas SET last_verified_at='2099-01-01T00:00:00+00:00'")
+    assert not atlas.build_data_source_choice_point(*key[:4])["candidates"]
+    atlas.record_observation(*key, status="verified_non_empty")
+    assert atlas.build_data_source_choice_point(*key[:4])["recommended_option_id"] == "source"

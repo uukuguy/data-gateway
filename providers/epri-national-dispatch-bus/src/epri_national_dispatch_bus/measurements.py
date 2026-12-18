@@ -458,6 +458,12 @@ class NationalMeasurements:
                 'applicable_when':'存在多个历史记录候选数据源，需在原窗首小时一次并行核实各候选是否具备非空正式RPC读数',
                 'purpose':'单次调用并列试查全部候选数据源的原窗首小时覆盖，禁止猜码或混算',
             }]
+        if (not lookup_source and start_time and entry['binding_status']=='not_observed'
+                and entry.get('excluded_unfresh_shards')):
+            args=dict(method=method,object_ids=object_ids,metric_id=metric_id,start_time=start_time,
+                      end_time=end_time,sample_minutes=sample_minutes,lookup_source=True)
+            entry['next_actions']=[dict(tool='discover_national_measurements',arguments=args,
+                purpose='历史核验已过期或时间不明，按原对象、指标和窗口重新查证来源，不沿用旧绑定。')]
         return entry
 
     def discover(self,method=None,object_ids=None,metric_id=None,start_time=None,end_time=None,sample_minutes=1,lookup_source=False,business_metric=None,metric_ids=None,business_metrics=None):
@@ -784,6 +790,10 @@ class NationalMeasurements:
             counts = {row['object_id']: (row['total'], row['valid']) for row in db.execute(
                 "SELECT json_extract(series,'$.object_id') AS object_id, count(*) AS total, "
                 "sum(CASE WHEN quality='valid' THEN 1 ELSE 0 END) AS valid FROM points WHERE job=? GROUP BY object_id", (job_id,))}
+        # Rebuilding the index must not give undated or future evidence a new timestamp.
+        from .binding_atlas import verification_age
+        if verification_age(stamp, time.time()) is None:
+            return 0
         recorded = 0
         expected = result['expected_point_count'] // len(query['object_ids'])
         for object_id in query['object_ids']:
@@ -795,7 +805,7 @@ class NationalMeasurements:
                 status='verified_non_empty' if valid else 'verified_empty',
                 point_count=valid, expected_count=expected,
                 window_start=result['start_time'], window_end=result['end_time_exclusive'],
-                verified_at=datetime.fromtimestamp(stamp, timezone.utc).isoformat() if stamp else None,
+                verified_at=datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
                 evidence_origin=evidence_origin)
         return recorded
 
