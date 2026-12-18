@@ -178,11 +178,10 @@ class NationalBus:
     def query_model_records(self,domain,table,columns,filters=None,page_index=1,page_size=20,access_mode='auto'):
         if access_mode not in {'auto','source','cache'}:raise ValueError('Unknown catalog access mode')
         if domain is None:
-            from .directory_catalog import BINDINGS
-            binding = BINDINGS.get(table)
-            if binding is None:
+            from .directory_projection import MODEL_DOMAINS
+            domain = MODEL_DOMAINS.get(table)
+            if domain is None:
                 raise QueryPlanError('model_domain_required', allowed_domains=[])
-            domain = binding[0]
         if isinstance(filters, list):
             conditions = {}
             for item in filters:
@@ -241,9 +240,10 @@ class NationalBus:
                     else:
                         item['match_basis'] = 'table_exact' if table == raw_table else 'object_type_match'
                 if expected_table and raw_table != expected_table:
+                    route = f"使用 {method}，实际覆盖须按窗口验证" if method else "无原生量测方法，不可借用关联对象的方法"
                     item.update(catalog_table_mismatch=True, expected_object_table=expected_table,
                                 recommended_measurement_method=method,
-                                conflict_note=f"目录登记表与对象类型不一致。按 OBJ_ID={raw_obj} 使用 {method}，实际覆盖须按窗口验证。")
+                                conflict_note=f"目录登记表与对象类型不一致。按 OBJ_ID={raw_obj} 归属 {expected_table}，{route}。")
                 item['metric_owner'] = {
                     'object_code': raw_obj or None, 'object_table': expected_table or (raw_table if not raw_obj else None),
                     'measurement_method': method,

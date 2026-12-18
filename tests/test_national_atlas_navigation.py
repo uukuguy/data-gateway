@@ -269,3 +269,52 @@ def test_connection_grid_and_dispatch_are_separate_model_links():
         ("connected_grid", "0101000000"), ("dispatch_organization", "0021000000")]
     translated = dict(rows=[dict(ST_ID="示例厂")], codes=[dict(ST_ID=None)])
     assert "object_relations" not in model_relations("SG_DEV_GENERATOR_B", translated)
+
+
+def test_table_specific_grid_fields_and_polymorphic_station():
+    from epri_national_dispatch_bus.business_map import model_relations
+
+    def links(table, **fields):
+        return model_relations(table, dict(rows=[{}], codes=[fields])).get("object_relations", [])
+
+    grid = "0101000001"
+    line = "1201" + "0" * 14
+    assert links("SG_CON_SECTION_B", PG_ID=grid) == []
+    assert links("SG_CON_SECTION_B", GRID_ID=grid, PG_ID="0101000002")[0]["target_id"] == grid
+    assert links("SG_DEV_ACLINESEG_B", GRID_ID=line)[0]["target_table"] == "SG_DEV_ACLINE_B"
+    assert links("SG_DEV_ACLINESEG_B", GRID_ID=grid) == []
+    ends = links("SG_DEV_ACLINE_B", START_ST_ID="0111" + "0"*10, END_ST_ID="0112" + "0"*10)
+    assert [r["target_table"] for r in ends] == ["SG_CON_PLANT_B", "SG_CON_SUBSTATION_B"]
+    assert all(not r["target_verified"] for r in ends)
+
+
+def test_dc_conflicting_reference_never_projects_as_system():
+    from epri_national_dispatch_bus.business_map import model_relations
+    from epri_national_dispatch_bus.directory_projection import project_directory_facts
+    table = "SG_DEV_DCLINE_B"
+    page = dict(rows=[dict(NAME="示例线")], codes=[dict(ID="1206"+"0"*14,
+                DCSYSTEM_ID="0153"+"0"*10, HVDCPOLESYS_ID="0151"+"0"*10)])
+    result = model_relations(table, page)
+    assert result["relation_gaps"][0]["observed_type"] == "0153"
+    assert [r["relation"] for r in result["object_relations"]] == ["pole_system"]
+    facts = project_directory_facts("query_national_model_records", {"table": table}, result,
+                                    bus=SimpleNamespace(fingerprint="test"))
+    assert [r["field"] for r in facts["objects"][0]["relations"]] == ["HVDCPOLESYS_ID"]
+
+
+def test_method_rejects_neighbor_objects_before_access():
+    import pytest
+    from epri_national_dispatch_bus.measurements import NationalMeasurements, metric_match_basis
+    from epri_national_dispatch_bus.source import BridgeError
+    for method, prefix, length, expected in [
+        ("AclineDevMeasure", "1210", 18, None),
+        ("TransformerWindDevMeasure", "1311", 18, None),
+        ("ConverterConMeasure", "0113", 14, None),
+        ("HvdcsysConMeasure", "0153", 14, None),
+        ("GeneratorDevMeasure", "0111", 14, "PlantConMeasure"),
+        ("PwrgridConMeasure", "0401", 18, "SectionConMeasure"),
+    ]:
+        with pytest.raises(BridgeError) as exc:
+            NationalMeasurements._assert_object_ids_match_method(method, ["opaque", prefix.ljust(length,"0")])
+        assert exc.value.public_details["expected_method"] == expected
+    assert metric_match_basis("TransformerWindDevMeasure", "SG_DEV_TRANSFMWD_B", "1311") is None

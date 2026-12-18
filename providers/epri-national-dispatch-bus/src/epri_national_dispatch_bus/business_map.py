@@ -12,6 +12,8 @@ def business_map():
   'ownership':{
    'metric':'以对象类型和指标编码共同定位。metric_owner 给出归属和方法，登记表名不代表层级或计算规则。',
    'grid':'电网层级看 LEVEL 和 PARENT_ID。机组 ST_ID 指向电厂，电厂 CONNECTIVE_PG_ID 指向接入电网。',
+   'equipment':'断面按 GRID_ID 归网。交流线路段的 GRID_ID 指向线路。线端、线路、变压器、绕组分别取数，ST_ID 按原码区分电厂和变电站。',
+   'dc':'换流器 DCPOLE_ID 指向直流极，POLE_ID 指向极系统。直流线路 DCSYSTEM_ID 只接受系统编码。relation_gaps 不可用于推导归属。',
    'dispatch':'电厂 DCC_ID 与机组 DISPATCH_ORG_ID 表示调度机构，不能代替电网归属。对象关系不构成求和公式。'},
   'dimensions':[
    {'name':'业务指标','question':'测什么、什么口径','source':'SG_SYS_MEAS_B','lookup':{'tool':'search_national_directory','kind':'metrics'},'keys':['MEAS_ID','NAME_CHN','DESCR','TABLE_NAME_ENG','OBJ_ID','GEN_TYPE','OWNER']},
@@ -31,35 +33,36 @@ def business_map():
   'client_rule':'先看业务地图选择区域和目标，再读相关工具的精确参数及候选路径；不是按工具名猜，也不是把所有步骤全部执行。'}
 
 
-# A model edge describes one relationship, never a measurement aggregation rule.
-RELATIONS = {
-    'SG_DEV_GENERATOR_B': {
-        'ST_ID': ('station', 'SG_CON_PLANT_B'),
-        'DISPATCH_ORG_ID': ('dispatch_organization', 'SG_ORG_DCC_B'),
-    },
-    'SG_CON_PLANT_B': {
-        'CONNECTIVE_PG_ID': ('connected_grid', 'SG_CON_PWRGRID_B'),
-        'DCC_ID': ('dispatch_organization', 'SG_ORG_DCC_B'),
-    },
-    'SG_CON_PWRGRID_B': {'PARENT_ID': ('parent_grid', 'SG_CON_PWRGRID_B')},
+DISPATCH_FIELDS = {
+    'SG_CON_PLANT_B': 'DCC_ID', 'SG_CON_SUBSTATION_B': 'DCC_ID', 'SG_CON_SECTION_B': 'DCC_ID',
+    'SG_DEV_GENERATOR_B': 'DISPATCH_ORG_ID', 'SG_CON_HVDCSYS_B': 'DISPATCH_ORG_ID',
+    'SG_DEV_ACLINE_B': 'DISPATCH_ORG_ID',
 }
 
 
 def model_relations(table, page):
-    fields = RELATIONS.get(table)
-    if not fields:
+    from .directory_projection import CORE_TABLES, CODE_TO_CORE, object_code, resolve_reference
+    if table not in CORE_TABLES:
         return page
-    links = []
+    fields = list(CORE_TABLES[table]['relations'])
+    if table in DISPATCH_FIELDS:
+        fields.append(dict(source_field=DISPATCH_FIELDS[table], relation='dispatch_organization',
+                           target_object_types=['0021']))
+    links, gaps = [], []
     for index, (row, codes) in enumerate(zip(page['rows'], page['codes'], strict=True)):
-        for field, (role, target) in fields.items():
-            # Translated labels must never become identifiers.
-            value = codes.get(field)
-            if not value and str(row.get(field, '')).isdigit():
-                value = row[field]
+        for rel in fields:
+            field = rel['source_field']
+            value, code = resolve_reference(rel, row, codes)
             if not value:
                 continue
-            links.append(dict(row_index=index, field=field, relation=role,
-                              target_table=target, target_id=str(value)))
-    if not links:
+            if not code:
+                gaps.append(dict(row_index=index, field=field, reason='unresolved_reference_type',
+                                 expected_types=rel['target_object_types'], observed_type=object_code(value)))
+                continue
+            target = 'SG_ORG_DCC_B' if code == '0021' else CODE_TO_CORE[code][0]
+            links.append(dict(row_index=index, field=field, relation=rel['relation'],
+                              target_table=target, target_id=value, target_verified=False))
+    if not links and not gaps:
         return page
-    return {**page, 'object_relations': links, 'relation_scope': 'model_links_only_not_aggregation'}
+    return {**page, 'object_relations': links, 'relation_gaps': gaps,
+            'relation_scope': 'model_links_only_not_aggregation'}

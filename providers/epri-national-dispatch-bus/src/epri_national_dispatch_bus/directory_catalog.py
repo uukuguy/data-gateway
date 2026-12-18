@@ -23,6 +23,7 @@ BOUNDS={'dictionary_interval_seconds':(300,31536000),'model_interval_seconds':(3
 def iso(value):return datetime.fromtimestamp(value,timezone.utc).isoformat() if value else None
 
 def normalized(kind,row,codes,table=None,code_only=()):
+ from .directory_projection import MODEL_DOMAINS
  attrs=dict(row)
  if table:attrs['TABLE_NAME_ENG']=table
  key={'tables':'TABLE_NAME_ENG','types':'CODE','fields':'PROPERTY_NAME_ENG','metrics':'MEAS_ID','objects':'ID'}[kind]
@@ -32,7 +33,7 @@ def normalized(kind,row,codes,table=None,code_only=()):
  label=attrs.get({'tables':'TABLE_NAME_CHN','types':'NAME_CHN','fields':'PROPERTY_NAME_CHN','metrics':'NAME_CHN','objects':'NAME'}[kind]) or str(raw)
  out={'object_id':identity,'name':label,'table':table or DICTIONARIES.get(kind),'attributes':attrs,'source_codes':codes,'missing_translation_fields':[k for k in code_only if codes.get(k)==row.get(k)]}
  if kind=='objects' and table=='SG_DEV_GENERATOR_B' and codes.get('ST_ID'):out['relations']={'ST_ID':{'table':'SG_CON_PLANT_B','evidence':'declared generator station relation'}}
- if kind=='tables':out['access']={'query_configured':True,'model_binding_configured':attrs.get('TABLE_NAME_ENG') in BINDINGS,'data_coverage_verified':False,'requires_prepare':True}
+ if kind=='tables':out['access']={'query_configured':True,'model_binding_configured':attrs.get('TABLE_NAME_ENG') in MODEL_DOMAINS,'data_coverage_verified':False,'requires_prepare':True}
  return out
 
 class DirectoryCatalog:
@@ -180,6 +181,7 @@ class DirectoryCatalog:
     row['match_basis']='table_exact' if (item['source_codes'].get('TABLE_NAME_ENG') or item['attributes'].get('TABLE_NAME_ENG'))==table else 'object_type_match'
   return {'rows':rows,'codes':[item['source_codes'] for item in page],'reported_count':total,'next_page':args['page_index']+1 if offset+len(page)<total else None,'read_from':'local_index','source_accessed':False,'cache_checked_at':iso(state['updated']),'max_age_seconds':self.interval(key),'catalog_generation':state['active'],'code_only_fields':sorted({k for item in page for k in item.get('missing_translation_fields',[])}),'transaction_snapshot_verified':False}
  def status(self):
+  from .directory_projection import MODEL_DOMAINS
   policy=self.policy();targets=[]
   with self.db() as db:
    for key in self.keys():
@@ -188,7 +190,7 @@ class DirectoryCatalog:
     targets.append({'target':key,'kind':kind,'table':name if kind=='model' else DICTIONARIES[name],'label':BINDINGS[name][2] if kind=='model' else {'tables':'表目录','types':'对象类型','fields':'字段定义','metrics':'指标定义'}[name],'automatic_sync_selected':kind=='dictionary' or name in policy['model_sync_tables'],'indexed_count':count if complete else 0,'complete':complete,'updated_at':iso(s.get('updated')),'last_successful_sync_at':iso(s.get('updated')) if complete else None,'next_page':s.get('page',1),'source_page_size':s.get('page_size') or min(policy['page_size'],200),'staging_count':db.execute('SELECT count(*) FROM records WHERE target=? AND generation=?',(key,s.get('staging'))).fetchone()[0], 'staging_expected':s.get('expected'),'refresh_in_progress':bool(s.get('staging')),'job_state':s.get('state') or 'idle','last_error':s.get('error'),'freshness':'unbuilt' if not complete else 'fresh' if age is not None and age<self.interval(key) else 'stale','stale':age is not None and age>=self.interval(key),'age_seconds':age,'max_age_seconds':self.interval(key)})
   services={}
   for table,(_,service,_,_) in BINDINGS.items():services.setdefault(service,[]).append(table)
-  return {'source_id':'national','source_enabled':True,'display_name':'国调总线 · 电科院','origin':'production','data_environment':'live_production','endpoint':{'protocol':'national_dispatch_proxy'},'policy':policy,'targets':targets,'configured_services':services,'configured_service_count':len(services),'configured_service_names':{'dcloud.model.common.ConModel':'电网与厂站模型服务','dcloud.model.dev.GenerateDevModel':'发电机模型服务','dcloud.model.dev.TransformDevModel':'变压器模型服务','dcloud.model.dev.TransmitDevModel':'交流线路模型服务'},'services':[],'discovered_service_count':None,'service_catalog':{'state':'not_verified','complete':False},'read_strategy':'fresh_index_or_exact_positive_cache_then_source; zero_miss_rechecks_source','freshness_semantics':'目录核对时间，不是量测时间；无源变更游标或事务快照承诺','query_capabilities':{'model_sync_selection':True,'metadata_sync_max_page_rows':1000,'dictionary_sync_max_page_rows':200,'source_taxonomy':True,'provider':'national','operators':['eq','ne','gt','gte','lt','lte','like','in'],'order_by':False,'max_rows':200,'max_conditions':16,'model_domains':{table:b[0] for table,b in BINDINGS.items()}}}
+  return {'source_id':'national','source_enabled':True,'display_name':'国调总线 · 电科院','origin':'production','data_environment':'live_production','endpoint':{'protocol':'national_dispatch_proxy'},'policy':policy,'targets':targets,'configured_services':services,'configured_service_count':len(services),'configured_service_names':{'dcloud.model.common.ConModel':'电网与厂站模型服务','dcloud.model.dev.GenerateDevModel':'发电机模型服务','dcloud.model.dev.TransformDevModel':'变压器模型服务','dcloud.model.dev.TransmitDevModel':'交流线路模型服务'},'services':[],'discovered_service_count':None,'service_catalog':{'state':'not_verified','complete':False},'read_strategy':'fresh_index_or_exact_positive_cache_then_source; zero_miss_rechecks_source','freshness_semantics':'目录核对时间，不是量测时间；无源变更游标或事务快照承诺','query_capabilities':{'model_sync_selection':True,'metadata_sync_max_page_rows':1000,'dictionary_sync_max_page_rows':200,'source_taxonomy':True,'provider':'national','operators':['eq','ne','gt','gte','lt','lte','like','in'],'order_by':False,'max_rows':200,'max_conditions':16,'model_domains':dict(MODEL_DOMAINS)}}
  def request(self,target=None,restart=False):
   keys=[target] if target else self.scheduled_keys()
   size=self.policy()['page_size']

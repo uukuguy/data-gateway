@@ -32,7 +32,7 @@ CORE_TABLES: dict[str, dict[str, Any]] = {
         'object_type': '0111',
         'label': '电厂',
         'description': '发电厂基本信息',
-        'relations': [_rel('grid', 'CONNECTIVE_PG_ID', '0101')],
+        'relations': [_rel('connected_grid', 'CONNECTIVE_PG_ID', '0101')],
     },
     'SG_CON_SUBSTATION_B': {
         'object_type': '0112',
@@ -44,25 +44,25 @@ CORE_TABLES: dict[str, dict[str, Any]] = {
         'object_type': '0113',
         'label': '换流站',
         'description': '换流站基本信息',
-        'relations': [],
+        'relations': [_rel('dc_system', 'HVDCSYS_ID', '0150'), _rel('grid', 'PG_ID', '0101')],
     },
     'SG_CON_HVDCSYS_B': {
         'object_type': '0150',
         'label': '直流系统',
         'description': '直流输电系统',
-        'relations': [],
+        'relations': [_rel('grid', 'PG_ID', '0101')],
     },
     'SG_CON_CONVERTER_B': {
         'object_type': '0154',
         'label': '换流器',
         'description': '换流器基本信息',
-        'relations': [],
+        'relations': [_rel('station', 'ST_ID', '0113'), _rel('dc_pole', 'DCPOLE_ID', '0153'), _rel('pole_system', 'POLE_ID', '0151')],
     },
     'SG_CON_SECTION_B': {
         'object_type': '0401',
         'label': '断面',
         'description': '断面基本信息',
-        'relations': [_rel('grid', 'PG_ID', '0101')],
+        'relations': [_rel('grid', 'GRID_ID', '0101')],
     },
     'SG_DEV_GENERATOR_B': {
         'object_type': '1101',
@@ -101,11 +101,92 @@ CORE_TABLES: dict[str, dict[str, Any]] = {
             _rel('station', 'ST_ID', '0111', '0112'),
         ],
     },
+    'SG_DEV_ACLINEEND_B': {
+        'object_type': '1210', 'label': '交流线端', 'description': '交流线路端点',
+        'relations': [_rel('line', 'LINE_ID', '1201'), _rel('station', 'ST_ID', '0111', '0112')],
+    },
+    'SG_DEV_ACLINESEG_B': {
+        'object_type': '1202', 'label': '交流线路段', 'description': '交流线路段基本信息',
+        'relations': [_rel('line', 'GRID_ID', '1201')],
+    },
+    'SG_DEV_DCLINE_B': {
+        'object_type': '1206', 'label': '直流线路', 'description': '直流线路基本信息',
+        'relations': [
+            _rel('grid', 'GRID_ID', '0101'), _rel('dc_system', 'DCSYSTEM_ID', '0150'),
+            _rel('pole_system', 'HVDCPOLESYS_ID', '0151'),
+            _rel('start_station', 'START_ST_ID', '0113'), _rel('end_station', 'END_ST_ID', '0113'),
+        ],
+    },
+    'SG_DEV_DCLINEEND_B': {
+        'object_type': '1211', 'label': '直流线端', 'description': '直流线路端点',
+        'relations': [_rel('line', 'LINE_ID', '1206'), _rel('station', 'ST_ID', '0113')],
+    },
+    'SG_CON_HVDCPOLESYS_B': {
+        'object_type': '0151', 'label': '直流极系统', 'description': '直流极系统基本信息',
+        'relations': [_rel('station', 'CONVERSUBSTATION_ID', '0113'), _rel('dc_system', 'HVDC_SYS_ID', '0150')],
+    },
+    'SG_CON_DCPOLE_B': {
+        'object_type': '0153', 'label': '直流极', 'description': '直流极基本信息',
+        'relations': [_rel('station', 'ST_ID', '0113'), _rel('pole_system', 'SYS_ID', '0151')],
+    },
+    'SG_DEV_CONTRANSFM_B': {
+        'object_type': '1315', 'label': '换流变压器', 'description': '换流变压器基本信息',
+        'relations': [_rel('converter', 'CONVERTER_ID', '0154'), _rel('station', 'ST_ID', '0113')],
+    },
+    'SG_DEV_CONTRANSFMWD_B': {
+        'object_type': '1316', 'label': '换流变压器绕组', 'description': '换流变压器绕组基本信息',
+        'relations': [_rel('transformer', 'CONTRANSFM_ID', '1315'), _rel('station', 'ST_ID', '0113')],
+    },
 }
 
 CODE_TO_CORE: dict[str, tuple[str, dict[str, Any]]] = {
     meta['object_type']: (table, meta) for table, meta in CORE_TABLES.items()
 }
+
+
+# A model domain is a verified read path, independent of scheduled indexing.
+MODEL_DOMAINS = {
+    CODE_TO_CORE[code][0]: domain
+    for domain, codes in {
+        'container': ('0101', '0111', '0112', '0113', '0150', '0151', '0153', '0154', '0401'),
+        'generation': ('1101',),
+        'transmission': ('1201', '1202', '1206', '1210', '1211'),
+        'transformation': ('1301', '1311', '1312', '1315', '1316'),
+    }.items()
+    for code in codes
+}
+
+# Only observed identifier formats can veto a method. An unknown key proves no type.
+ID_LENGTHS = {
+    '0021': (10,), '0101': (10,), '0401': (14, 18),
+    **dict.fromkeys(('0111', '0112', '0113', '0150', '0151', '0153'), (14,)),
+    **dict.fromkeys(('0154', '1101', '1201', '1202', '1206', '1210', '1211',
+                     '1301', '1311', '1312', '1315', '1316'), (18,)),
+}
+
+
+def object_code(value):
+    key = str(value)
+    if key.isascii() and key.isdigit() and len(key) in ID_LENGTHS.get(key[:4], ()):
+        return key[:4]
+    return None
+
+
+def resolve_reference(rel, row, codes):
+    field = rel['source_field']
+    value = codes.get(field)
+    if not value and str(row.get(field, '')).isdigit():
+        value = row[field]
+    if not value:
+        return None, None
+    allowed = rel['target_object_types']
+    code = object_code(value)
+    if code in allowed:
+        return str(value), code
+    # Explicit opaque source keys can only identify a single declared type.
+    if not str(value).isdigit() and len(allowed) == 1 and str(value).isascii():
+        return str(value), allowed[0]
+    return str(value), None
 
 
 def _text(value: Any, limit: int = 240) -> str | None:
@@ -271,12 +352,12 @@ def _project_rows_as_objects(
         rels: list[dict[str, Any]] = []
         for rel in declared_rels:
             field = rel['source_field']
-            fk_val = _scalar_id(code_row.get(field) if field in code_row else row.get(field))
-            if fk_val:
+            fk_val, target_code = resolve_reference(rel, row, code_row)
+            if target_code:
                 rels.append({
                     'relation': rel['relation'],
                     'field': field,
-                    'target_object_types': list(rel['target_object_types']),
+                    'target_object_types': [target_code],
                     'target_object_id': fk_val,
                     'table': source_table,
                 })

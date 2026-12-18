@@ -72,7 +72,7 @@ async def lookup_national_dictionary(
 
 
 async def query_national_model_records(table: str, columns: list[str], domain: Literal['container','generation','transformation','transmission','dc','distribution']|None=None, filters: dict[str,str]|list[dict[str,Any]]|None=None, page_index: Annotated[int,Field(ge=1)]=1, page_size: Annotated[int,Field(ge=1,le=200)]=20, access_mode: Literal['auto','source','cache']='auto') -> Result:
-    """通过已核实模型服务读取一页国调对象。按厂站关联与设备名共同定位，filters为源字段等值条件；源编码和显示值分开。需要归属时选机组ST_ID、电厂CONNECTIVE_PG_ID、电网PARENT_ID及LEVEL，按object_relations读取厂站、接入电网及父网。调度机构不是接入电网，不按归属自动累加。跨页不承诺事务快照。access_mode=source可强制同条件调用总线，auto索引未完整/过期/零命中自动回源，cache仅本地。"""
+    """通过已核实模型服务读取一页国调对象。按厂站关联与设备名共同定位，filters为源字段等值条件；源编码和显示值分开。需要归属时选机组ST_ID、电厂CONNECTIVE_PG_ID、电网PARENT_ID及LEVEL，断面选GRID_ID，线端选LINE_ID和ST_ID，绕组选TRANSFM_ID。object_relations按表和编码解释引用，target_verified=false表示未回查目标行，relation_gaps表示无法核定的引用。调度机构不是接入电网，不按归属自动累加。跨页不承诺事务快照。access_mode=source可强制同条件调用总线，auto索引未完整/过期/零命中自动回源，cache仅本地。"""
     raise RuntimeError('Unbound')
 
 async def prepare_national_query(table: str, columns: list[str], filters: list[dict[str,Any]]|None=None, domain: Literal['container','generation','transformation','transmission','dc','distribution']|None=None, group_by: list[str]|None=None, aggregates: list[dict[str,str]]|None=None, page_size: Annotated[int,Field(ge=1,le=200)]=200, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=1000, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, sync_max_pages: Annotated[int,Field(ge=1,le=8)]=8, background_if_incomplete: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
@@ -331,7 +331,7 @@ def load(gateway,contract):
                         'model_domain_required': '表未登记唯一模型服务，请显式选择 domain。',
                         'unsupported_model_filter': '模型服务要求唯一字段、eq 运算符和字符串值。',
                         'partitioned_in_requires_single_detail_filter': '大 IN 列表支持一个明细筛选条件。',
-                        'object_id_method_mismatch': '对象编码属于电网(SG_CON_PWRGRID_B)，不可传入当前设备量测方法；请改用 PwrgridConMeasure 并选择 SG_CON_PWRGRID_B 已声明指标。',
+                        'object_id_method_mismatch': '对象编码与量测方法不匹配。按expected_object_table核对归属和指标，expected_method为空时无原生方法，禁止借用关联对象的方法。',
                     }
                     if reason in guidance:
                         message = guidance[reason]

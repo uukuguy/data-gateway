@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from data_gateway.client import connect
-from epri_national_dispatch_bus.measurements import ROUTES, METHOD_OBJECT_CODE
+from epri_national_dispatch_bus.measurements import ROUTES, METHOD_OBJECT_CODE, OBJ_ID_EXPECTED_TABLE
 
 # One normalized discovery request per sampled instruction. No user/session identifiers.
 # Inputs preserve explicit source codes, including the conflicting wind terminology.
@@ -66,9 +66,12 @@ async def validate(session):
         raise ValueError("Live and cached metric declarations differ")
     # Filtering must happen before pagination. Compare each route with all
     # declarations for its object, including the inverse table conflict.
-    for method, (_, table) in ROUTES.items():
-        code = METHOD_OBJECT_CODE[method]
+    by_table = {table: method for method, (_, table) in ROUTES.items()}
+    for code, table in OBJ_ID_EXPECTED_TABLE.items():
+        method = by_table.get(table)
         expected_ids = Counter(k[1] for k in live.elements() if k[0] == code)
+        if not expected_ids:
+            continue
         for mode in ("source", "cache"):
             ids = Counter()
             for page in range(1, 51):
@@ -77,12 +80,12 @@ async def validate(session):
                 for row in data["rows"]:
                     owner = row["metric_owner"]
                     if (owner["object_table"], owner["object_code"], owner["measurement_method"]) != (table, code, method):
-                        raise ValueError(f"Incorrect metric owner on {method}")
+                        raise ValueError(f"Incorrect metric owner on {table}")
                     ids[row["MEAS_ID"]] += 1
                 if not data["next_page"]:
                     break
             if ids != expected_ids or data["next_page"]:
-                raise ValueError(f"Incomplete {mode} route {method}")
+                raise ValueError(f"Incomplete {mode} route {table}")
     failures = []
     for i, (kind, name, goals, expected) in enumerate(CASES, 1):
         data = await call("discover_national_bus", object_type=kind, object_name=name,

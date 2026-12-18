@@ -158,14 +158,14 @@ class DirectoryProjectionUnitTests(unittest.TestCase):
         by_code = {t['object_type']: t for t in facts['object_types']}
         self.assertEqual(
             by_code['0401']['relations'],
-            [{'relation': 'grid', 'source_field': 'PG_ID', 'target_object_types': ['0101']}],
+            [{'relation': 'grid', 'source_field': 'GRID_ID', 'target_object_types': ['0101']}],
         )
         projected = project_directory_facts(
             'query_national_model_records',
             {'domain': 'container', 'table': 'SG_CON_SECTION_B', 'page_index': 1},
             {
-                'rows': [{'ID': '04011400000001', 'NAME': '长久三回', 'PG_ID': '山西电网'}],
-                'codes': [{'ID': '04011400000001', 'PG_ID': '0101140000'}],
+                'rows': [{'ID': '04011400000001', 'NAME': '长久三回', 'GRID_ID': '山西电网'}],
+                'codes': [{'ID': '04011400000001', 'GRID_ID': '0101140000'}],
                 'next_page': 2,
             },
             bus=self.bus,
@@ -175,7 +175,7 @@ class DirectoryProjectionUnitTests(unittest.TestCase):
         obj = projected['objects'][0]
         self.assertEqual(
             obj['relations'],
-            [{'relation': 'grid', 'field': 'PG_ID', 'target_object_types': ['0101'], 'target_object_id': '0101140000', 'table': 'SG_CON_SECTION_B'}],
+            [{'relation': 'grid', 'field': 'GRID_ID', 'target_object_types': ['0101'], 'target_object_id': '0101140000', 'table': 'SG_CON_SECTION_B'}],
         )
 
     def test_read_national_result_first_cursor_projects_objects_only_for_non_aggregate_base_table(self):

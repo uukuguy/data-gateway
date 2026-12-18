@@ -14,7 +14,7 @@ import threading
 import time
 import uuid
 from zoneinfo import ZoneInfo
-from .directory_projection import CORE_TABLES
+from .directory_projection import CORE_TABLES, CODE_TO_CORE, object_code
 from .execution import Point, Page, QueryEngine, current_attempt_id
 from data_gateway.task_contract import task_status
 from .planning import aware, plan_query, positive
@@ -32,7 +32,7 @@ ROUTES={
  'BusbarDevMeasure':('DevMeasureHis','SG_DEV_BUSBAR_B'),
  'TransformerWindDevMeasure':('DevMeasureHis','SG_DEV_TRANSFMWD_B')}
 METHOD_OBJECT_CODE = {method: CORE_TABLES[table]['object_type'] for method, (_, table) in ROUTES.items()}
-OBJ_ID_EXPECTED_TABLE = {METHOD_OBJECT_CODE[method]: table for method, (_, table) in ROUTES.items()}
+OBJ_ID_EXPECTED_TABLE = {code: item[0] for code, item in CODE_TO_CORE.items()}
 
 
 def metric_match_basis(method, table, object_code):
@@ -289,17 +289,19 @@ class NationalMeasurements:
 
     @staticmethod
     def _assert_object_ids_match_method(method, object_ids):
-        if method != 'PwrgridConMeasure' and object_ids:
-            bad = [oid for oid in object_ids if re.fullmatch(r'0101[0-9]{6}', str(oid))]
-            if bad:
-                err = BridgeError('object_id_method_mismatch')
-                err.public_details = {
-                    'object_ids': bad,
-                    'method': method,
-                    'expected_method': 'PwrgridConMeasure',
-                    'expected_object_table': 'SG_CON_PWRGRID_B',
-                }
-                raise err
+        for oid in object_ids:
+            code = object_code(oid)
+            if not code or code == METHOD_OBJECT_CODE.get(method):
+                continue
+            expected = next((m for m, c in METHOD_OBJECT_CODE.items() if c == code), None)
+            err = BridgeError('object_id_method_mismatch')
+            err.public_details = {
+                'object_ids': [v for v in object_ids if object_code(v) == code],
+                'method': method, 'expected_method': expected,
+                'expected_object_table': OBJ_ID_EXPECTED_TABLE.get(code, 'SG_ORG_DCC_B'),
+                'route_status': 'supported' if expected else 'no_native_route',
+            }
+            raise err
 
     def _same_table_alternatives(self, method, metric_id, limit=5):
         if not callable(self.directory_catalog):
