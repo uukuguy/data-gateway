@@ -318,3 +318,16 @@ def test_method_rejects_neighbor_objects_before_access():
             NationalMeasurements._assert_object_ids_match_method(method, ["opaque", prefix.ljust(length,"0")])
         assert exc.value.public_details["expected_method"] == expected
     assert metric_match_basis("TransformerWindDevMeasure", "SG_DEV_TRANSFMWD_B", "1311") is None
+
+
+def test_history_cannot_decide_between_identically_named_metrics():
+    bus = SimpleNamespace(directory_catalog=lambda: object())
+    candidates = [dict(MEAS_ID=str(i), NAME_CHN="同名有功功率", object_code="0101",
+                       TABLE_NAME_ENG="", score=score) for i, score in enumerate([28, 20])]
+    model = dict(rows=[dict(NAME="甲网", ID="grid")], codes=[{}], reported_count=1)
+    with patch("epri_national_dispatch_bus.data_atlas.search_atlas_metrics", return_value=candidates):
+        result = resolve_business_query(bus, "同名有功功率", object_name="甲网", preloaded_model=model,
+                                        start_time="2026-01-01T00:00:00+08:00",
+                                        end_time="2026-01-01T01:00:00+08:00")
+    assert result["state"] == "needs_metric_disambiguation"
+    assert "metric" not in result and not result["next_actions"]

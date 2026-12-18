@@ -203,8 +203,10 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
                   'ranking_basis':'user_confirmation_recommended','recommended_option_id':None,'user_confirmation_recommended':True})
  if matches and business_goal not in WEATHER:
   out['atlas_metric_candidates']=matches
-  # A clear score lead may select one declared metric. Ties remain explicit choices.
-  decisive=len(matches)==1 or matches[0]['score']>matches[1]['score']
+  # Binding history can rank candidates but cannot distinguish homonymous metrics.
+  top_name=matches[0].get('NAME_CHN')
+  homonyms={m.get('MEAS_ID') for m in matches if m.get('NAME_CHN')==top_name}
+  decisive=len(matches)==1 or (len(homonyms)==1 and matches[0]['score']>matches[1]['score'])
   if not business_goal.isdigit() and not (strict_scope and business_scope) and business_goal not in GRID_METRIC_ALIASES and business_goal not in LOAD_TERMS and not composite and not out.get('metric') and decisive and matches[0]['score']>0 and matches[0].get('MEAS_ID') and out.get('object') and start_time and end_time:
    out['metric']=matches[0]
    out['missing_inputs']=[x for x in out['missing_inputs'] if x!='unique_applicable_metric']
