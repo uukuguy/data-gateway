@@ -27,7 +27,7 @@ def test_prepared_default_does_not_probe_source(tmp_path):
     )["metric_default_status"] == "unconfigured"
 
 
-def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_scope(tmp_path):
+def test_resolve_business_query_uses_metric_defaults_v9_and_preserves_explicit_scope(tmp_path):
     import json
     from pathlib import Path
     from epri_national_dispatch_bus.operations import NationalBus
@@ -36,7 +36,7 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     root = Path(__file__).resolve().parents[1]
     example = json.loads((root / "config/providers/epri-national-dispatch-bus.example.json").read_text())
     defaults = example["tool_connections"]["epri-national-dispatch-bus"]["metric_defaults"]
-    assert defaults["version"] == "national-metric-defaults-example-v8"
+    assert defaults["version"] == "national-metric-defaults-example-v9"
     assert len(defaults["entries"]) >= 34
 
     calls = []
@@ -76,7 +76,7 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     )
     assert r_default["state"] == "ready_for_binding_lookup"
     assert r_default["metric_read_from"] == "metric_defaults"
-    assert r_default["metric_defaults_version"] == "national-metric-defaults-example-v8"
+    assert r_default["metric_defaults_version"] == "national-metric-defaults-example-v9"
     assert r_default["metric"]["MEAS_ID"] == "11032001"
     assert {c["metric_id"] for c in r_default["metric_default_candidates"]} == {"11032001", "21032001"}
     assert r_default["next_actions"][0]["tool"] == "discover_national_measurements"
@@ -109,7 +109,7 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "光伏")[0]["metric_id"] == "13062001"
     assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "调度口径负荷")[0]["metric_id"] == "11032001"
     assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "全口径负荷")[0]["metric_id"] == "21032001"
-    assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "全口径光伏")[0]["metric_id"] == "51112001"
+    assert bus.measurements().resolve_default_metric("PwrgridConMeasure", "全口径光伏")[0]["metric_id"] == "23062001"
 
     from epri_national_dispatch_bus.business_navigation import resolve_business_queries
     bus_batch = NationalBus({
@@ -121,7 +121,7 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
     }, call=fake_call)
     before_calls = len(calls)
     bundle = resolve_business_queries(
-        bus_batch, ["风电", "光伏", "全口径光伏"], object_type="电网", object_name="浙江电网",
+        bus_batch, ["风电", "光伏", "含低压分布式光伏"], object_type="电网", object_name="浙江电网",
         start_time="2026-06-15T00:00:00+08:00", end_time="2026-06-15T01:00:00+08:00",
     )
     new_calls = calls[before_calls:]
@@ -152,3 +152,19 @@ def test_active_catalog_overrides_legacy_generator_default(tmp_path):
     assert not svc.resolve_default_metric("GeneratorDevMeasure", "pump")
     assert not svc._lookup_metric_definition("GeneratorDevMeasure", "13302001")["rows"]
     assert svc._lookup_metric_definition("PwrgridConMeasure", "13302001")["catalog_table_mismatch"]
+
+
+def test_legacy_grid_aliases_cannot_change_scope(tmp_path):
+    service = NationalMeasurements(
+        lambda *_: None, tmp_path, "test",
+        metric_defaults={"version": "legacy", "entries": [
+            dict(method="PwrgridConMeasure", key="load", name="全口径发受电力",
+                 aliases=["全口径负荷", "全社会负荷"], metric_id="21032001"),
+            dict(method="PwrgridConMeasure", key="solar", name="含低压分布式口径光伏有功功率",
+                 aliases=["全口径光伏", "含低压分布式光伏"], metric_id="51112001"),
+        ]},
+    )
+    for name in ("全社会负荷", "全口径光伏"):
+        assert service.resolve_default_metric("PwrgridConMeasure", name) == []
+    for name in ("全口径负荷", "含低压分布式光伏"):
+        assert len(service.resolve_default_metric("PwrgridConMeasure", name)) == 1

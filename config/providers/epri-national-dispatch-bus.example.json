@@ -6,7 +6,7 @@
       "state_path": "/var/lib/data-gateway/national-bus",
       "source_fingerprint": "national-sg-site-verified-source-v1",
       "metric_defaults": {
-        "version": "national-metric-defaults-example-v8",
+        "version": "national-metric-defaults-example-v9",
         "entries": [
           {
             "key": "grid.load",
@@ -29,7 +29,6 @@
               "省网负荷",
               "省网实际有功负荷",
               "全口径负荷",
-              "全社会负荷",
               "全口径发受电力"
             ],
             "method": "PwrgridConMeasure",
@@ -76,13 +75,20 @@
               "分布式光伏出力",
               "含低压分布式光伏出力",
               "含低压分布式光伏",
-              "含分布式光伏",
-              "全口径光伏"
+              "含分布式光伏"
             ],
             "method": "PwrgridConMeasure",
             "metric_id": "51112001",
             "name": "含低压分布式口径光伏有功功率",
             "description": "适用于电网对象。安徽 0101340000 实测有数（1440 点/日）。保留含低压分布式口径。"
+          },
+          {
+            "key": "grid.solar.active_power.full",
+            "aliases": ["全口径光伏", "全口径光伏有功功率"],
+            "method": "PwrgridConMeasure",
+            "metric_id": "23062001",
+            "name": "全口径光伏有功功率",
+            "description": "按电网指标目录原名选择。来源绑定和时段覆盖须单独核实。"
           },
           {
             "key": "grid.reserve.spinning",

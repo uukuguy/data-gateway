@@ -60,7 +60,10 @@ def exercise(registry, revision):
             check(snapshot['revision'] == revision and not snapshot['live_data_verified'], 'Wrong snapshot')
         return output
 
-    def stopped(output, gap, completed=()):
+    stops = []
+
+    def stopped(output, gap, completed=(), *, terminal=False):
+        stops.append(gap)
         records = output['steps']
         check(output['status'] == 'failed' and list(output['data_handles']) == list(completed)
               and len(records) == len(completed) + 1, 'Plan continued beyond missing evidence')
@@ -69,7 +72,7 @@ def exercise(registry, revision):
         check(last['status'] == 'unverified' and last['coverage'] == 'partial'
               and gap in {g['reason'] for g in result['gaps']}, 'Unexpected gap handling')
         actions = result['provenance']['next_actions']
-        if gap == 'offline_binding_unavailable':
+        if terminal or gap == 'offline_binding_unavailable':
             check(not actions, 'Missing binding must stop execution')
         else:
             check(len(actions) == 1 and actions[0]['tool'] == DIRECTORY
@@ -82,13 +85,29 @@ def exercise(registry, revision):
     goals = dict(business_goals=['负荷', '风电', '光伏', '新能源渗透率'], object_name='安徽电网',
                  start_time='2026-06-01T00:00:00+08:00', end_time='2026-06-02T00:00:00+08:00')
     missing = 'offline_object_directory_unavailable'
-    for scope, expected in [('含低压分布式口径', '51032001'), ('全社会口径', '21032001')]:
+    unresolved = 'metric_definition_unresolved'
+    snapshot = 'needs_object_snapshot'
+    for scope, expected, states in [
+        ('含低压分布式口径', ['51032001'], [snapshot] + ['needs_metric_disambiguation'] * 2),
+        ('全社会口径', [], [unresolved] * 3),
+        ('全口径优先', ['21032001', '23052001', '23062001'], [snapshot] * 3),
+        ('直调口径', ['44032001'], [snapshot, unresolved, unresolved]),
+    ]:
         result = stopped(plan(lookup, step('goals', BUS, business_scope=scope, **goals), binding),
                          missing, ('metric',))
         resolutions = result['data']['business_resolutions']
-        check([r['state'] for r in resolutions] == ['needs_object_snapshot', 'needs_metric_disambiguation',
-              'needs_metric_disambiguation', 'needs_component_selection'], 'Unexpected resolution states')
-        check([n['identity'][-1] for n in metrics(result)] == [expected], 'Wrong batch metric projection')
+        check([r['state'] for r in resolutions] == states + ['needs_component_selection'],
+              'Unexpected resolution states for ' + scope)
+        check([n['identity'][-1] for n in metrics(result)] == expected, 'Wrong batch metric projection for ' + scope)
+    for term, expected in [('全社会负荷', []), ('全口径光伏', ['23062001']), ('全口径负荷', ['21032001'])]:
+        result = stopped(plan(step('named', BUS, business_goal=term, object_name='安徽电网'), binding), missing)
+        check([n['identity'][-1] for n in metrics(result)] == expected, 'Wrong scope in ' + term)
+    for args, reason in [
+        (dict(object_type='发电机', plant_name='示例电厂', business_goal='有功功率'), missing),
+        (dict(object_type='直流系统', object_names=['甲直流','乙直流'], business_goal='输电功率'), missing),
+        (dict(business_goal='省间通道'), 'offline_topology_unavailable'),
+    ]:
+        stopped(plan(step('group', BUS, **args), binding), reason, terminal=True)
     solar = step('solar', BUS, business_goal='含低压分布式口径光伏有功功率', object_name='安徽电网')
     check([n['identity'][-1] for n in metrics(stopped(plan(solar, lookup), missing))] == ['51112001'],
           'Wrong explicit solar metric')
@@ -145,7 +164,7 @@ def exercise(registry, revision):
               'Invalid directory pagination')
         page = next_page
     check(len(seen) == data['reported_count'] and '51032001' in seen, 'Incomplete grid directory')
-    return dict(revision=revision[:12], grid_metrics=len(seen), plans_stopped=6, component_ids=ids,
+    return dict(revision=revision[:12], grid_metrics=len(seen), plans_stopped=len(stops), component_ids=ids,
                 preview=projection, source_requests=0)
 
 

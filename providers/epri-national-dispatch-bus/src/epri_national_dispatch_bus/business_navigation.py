@@ -194,6 +194,18 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
   object_id=(preloaded_model.get('codes') or [{}])[0].get('ID') or preloaded_model['rows'][0].get('ID')
  # Match only explicit grid aliases. Keep the original goal for reporting and choices.
  lookup=business_goal
+ if object_type=='电网':
+  embedded=next((scope for marker,scope in (
+    ('全社会','全社会口径'),('全口径','全口径优先'),('直调口径','直调口径'),('并网口径','并网口径')
+  ) if marker in business_goal),None)
+  if embedded:
+   if business_scope and business_scope!=embedded:
+    raise ValueError('Business goal and explicit scope conflict')
+   business_scope=embedded
+   strict_scope=True
+   lookup={'全社会负荷':'负荷','全社会口径负荷':'负荷','全口径负荷':'负荷',
+           '全口径光伏':'全口径光伏有功功率','全口径风电':'全口径风电有功功率',
+           '直调口径负荷':'负荷'}.get(business_goal,business_goal)
  if object_type=='电网' and business_scope in (None,'含低压分布式口径'):
   lookup=GRID_METRIC_ALIASES.get(business_goal,business_goal)
  if object_type=='电网' and strict_scope:

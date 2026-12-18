@@ -140,6 +140,12 @@ class NationalMeasurements:
             }
             self.metric_definitions[method, metric_id] = definition
             for alias in {entry['key'], *entry.get('aliases', [])}:
+                # Older instance configurations mixed full, society and distributed scopes.
+                if method == 'PwrgridConMeasure' and any(
+                    marker in alias and marker not in definition['name']
+                    for marker in ('全社会', '全口径', '含低压分布式', '直调口径')
+                ):
+                    continue
                 self.metric_defaults.setdefault((method, alias.strip().casefold()), []).append(definition)
 
     def _reserve_evidence(self, job_id, folder, size):
