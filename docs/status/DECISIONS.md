@@ -452,3 +452,8 @@
 - **Option A 与 `choice_points` 契约**：复用并增强现有 `discover_national_bus` / `search_national_directory` 而不堆砌新 MCP 工具；当对象身份、指标范围或数据源存在多候选时，统一通过 `choice_points` 暴露候选列表、排序依据（`explicit_preference` > `province_prefix_preference` > `historical_habit` > `user_confirmation_recommended`）与历史命中统计，使智能体有机会引入用户判断。
 - **`OBJ_ID` 优先非阻断与只读并发**：实证 `OBJ_ID='0101'` 共 596 项电网指标中有 84.6% 被 `TABLE_NAME_ENG` 硬门禁误拦截且 `PwrgridConMeasure` 可直接返回真实数据，改以 `OBJ_ID` 匹配放行并仅附非阻断 `catalog_table_mismatch=True` 提示；彻底清除冲突提示中的历史宽表诱导；`prepare_national_measurement_query`、`sample_national_measurement_windows` 与 `analyze_national_measurement_series` 统一标记 `readOnlyHint=True` 放行并发。
 - **参考文档**：`../design/2026-12-17-national-data-atlas-plan.md`。
+
+## 2026-12-18 国调指标归属由网关解析
+
+- 同一指标码可被多个对象复用。对象码存在时，按 OBJ_ID 与 MEAS_ID 联合识别，登记表仅作证据。该规则取代先匹配表名或按表名与对象并集返回的旧逻辑。无原生方法不回退到邻近对象。技术歧义由网关处理，真实业务口径和来源选择仍要保留。
+- 使用 LEVEL 与 PARENT_ID 确认电网层级。ST_ID、CONNECTIVE_PG_ID、DCC_ID、DISPATCH_ORG_ID 分开建模。接入和调度关系均不等同于指标汇总公式。v8 更正 13302001 的电网归属。依据见[内网逐项验收](../validation/2026-12-18-national-atlas.md)。

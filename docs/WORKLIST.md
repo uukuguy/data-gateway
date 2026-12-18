@@ -651,3 +651,7 @@ R3续进：国调exports.MeasurementExports复用analysis_store与file_artifacts
 ### P10.1 / P10.2 离线交付与隔离运行收口（2026-12-14）
 
 依据[总线访问服务需求 v0.2](integration/2026-12-14-bus-access-service-v0.2.md)，`services/national-bus-access/`、`src/data_gateway/bus_access_delegation.py`、`src/data_gateway/bus_access_binding.py` 与 `scripts/bus_access_lifecycle.py` 已交付单操作（`national_bus.acline_dev_measure.read`，`maturity=synthetic`）的纯 JDK 8 Java 客户端/独立访问服务、纯标准库 Python 3.12 wheel、网关发布前准入检查与 MCP 自动短期委托签发、进程级部署/不兼容冻结/回退演练、合成 `fake-sdk.jar` 端到端反射 SDK 验证及 Java/Python 双端全量边界对拍，并通过 `make test-bus-access`（13 项）、`make release-bus-access`（空目录隔离验证 `source_call_count == 4`）及既有 `test_national*.py`/`test_controlled_read.py`/`test_platform_execution.py`/`test_publication_transaction.py`（272 项与 19 子测试）回归。证据见[P10 离线验收记录](validation/2026-12-14-bus-access-p10.md)与[P10.3 内网 SDK 对照记录](validation/2026-12-15-bus-access-p10-3-intranet.md)。2026-12-15 已在 `192.168.72.66` 完成真实国调 SDK（`measure-data-service.jar`）签名核查、`dataType=99` 错误码 `4004` 实测、Fastjson 非严格对象键字符串修复，以及原生直调 vs `BusAccessServer --mode sdk`（Java 与 Python 客户端）双用例三方对拍（规范 SHA-256 完全一致、`completeness=unknown`）；非空生效应用样本冻结生产描述与 AKG 联合验收仍保持开放，既有运行实例与旧 `/call` 桥接未改动。
+
+### 2026-12-18 P07 国调 Atlas 在线验收
+
+[66 试用实例验收](validation/2026-12-18-national-atlas.md)完成指标归属与模型关系检查、真实语料检索和安徽同题复算。P07 继续，应用质量措辞与未覆盖业务对象仍需单独验收。P10 签认边界不变。

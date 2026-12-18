@@ -15,6 +15,8 @@
 
 ## External anchors
 
+- [国调 Atlas 在线归属与同窗对拍](../validation/2026-12-18-national-atlas.md)记录 1,241 条声明、十路方法、模型关系、原题回归和 验收边界。
+
 - [Capstone 离线导图联调说明](../integration/2026-12-18-capstone-offline-atlas-handoff.md)记录安徽电网两次实测、长响应预览、缺失分区处理与自主会话验收。
 
 - [国调离线导图与快照交换契约](../integration/2026-12-17-national-offline-atlas.md)记录本机三工具、快照边界及第二阶段交换格式草案。
