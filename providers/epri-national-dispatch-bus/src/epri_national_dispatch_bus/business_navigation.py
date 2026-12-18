@@ -17,7 +17,7 @@ OBJECTS={
  '交流线路':('transmission','SG_DEV_ACLINE_B','AclineDevMeasure'),
  '母线':('transformation','SG_DEV_BUSBAR_B','BusbarDevMeasure'),
  '变压器绕组':('transformation','SG_DEV_TRANSFMWD_B','TransformerWindDevMeasure')}
-LOAD_NAMES={'调度口径':{'电网发受有功','调度口径发受电有功功率'},'全社会口径':{'全口径发受电力','全社会口径发受电有功功率'},'含低压分布式口径':{'含低压分布式口径发受电有功功率'}}
+LOAD_NAMES={'调度口径':{'电网发受有功','调度口径发受电有功功率'},'全口径优先':{'全口径发受电力'},'全社会口径':{'全社会口径发受电有功功率'},'直调口径':{'直调口径发受电有功功率'},'并网口径':{'并网口径发受电有功功率'},'含低压分布式口径':{'含低压分布式口径发受电有功功率'}}
 GRID_METRIC_ALIASES = {
  prefix + scope + suffix: canonical
  for prefix in ('', '电网')
@@ -42,7 +42,7 @@ def action(tool,arguments,purpose,missing,alternative='business_access'):
 def _resolve_business_query(bus,business_goal,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,preloaded_model=None,preloaded_metrics=None):
  if not isinstance(business_goal,str) or not business_goal.strip() or len(business_goal)>128:raise ValueError('Bounded business metric name required')
  if object_type not in OBJECTS:raise ValueError('Unsupported object type')
- if business_scope is not None and business_scope not in {*LOAD_NAMES,'全口径优先'}:raise ValueError('Unsupported business scope')
+ if business_scope is not None and business_scope not in {*LOAD_NAMES,'全口径优先','并网口径','直调口径'}:raise ValueError('Unsupported business scope')
  if type(sample_minutes)is not int or sample_minutes<1 or sample_minutes>60 or 60%sample_minutes:raise ValueError('Sampling must divide 60 minutes')
  if bool(start_time)!=bool(end_time):raise ValueError('Both original time endpoints required')
  if start_time:
@@ -124,9 +124,9 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
                             str(raw.get('OBJ_ID') or row.get('OBJ_ID') or '')) in ('table_exact','object_type_match')
  rows=[row for i,row in enumerate(rows) if applicable(i,row)]
  if goal in LOAD_TERMS:
-  selected_scope='全社会口径' if business_scope=='全口径优先' else business_scope
+  selected_scope=business_scope
   out['semantic_family']='regional_operating_load';names=LOAD_NAMES.get(selected_scope,set().union(*LOAD_NAMES.values()))
-  out['selected_scope']=selected_scope
+  out['selected_scope']='全口径' if selected_scope=='全口径优先' else selected_scope
   if business_scope=='全口径优先':
    out['scope_selection']={'policy':'prefer_declared_full_scope','fallback':'requires_explicit_scope_selection',
                            'basis':'same_object_table_metric_directory; not numeric coverage or terminal consumption equivalence'}
@@ -136,6 +136,9 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
  else:
   names=ALIASES.get(goal,{goal});matches=[r for r in rows if r.get('MEAS_ID')==goal or r.get('NAME_CHN') in names]
   if not matches and not goal.isdigit():matches=[r for r in rows if goal in r.get('NAME_CHN','')]
+ if business_scope in ('并网口径','直调口径','全社会口径','全口径优先'):
+  from .data_atlas import extract_metric_facets, SCOPE_TAGS
+  matches=[m for m in matches if extract_metric_facets(m,{})['scope_tag']==SCOPE_TAGS[business_scope]]
  out['metric_candidates']=matches
  if len(matches)!=1:
   if out['state']!='needs_business_scope':out['state']='needs_metric_disambiguation' if matches else 'metric_definition_unresolved'
@@ -215,6 +218,8 @@ def resolve_business_query(bus,business_goal,object_type='电网',object_name=No
  if lookup!=business_goal:
   out['business_goal']=business_goal
   out['normalized_goal']=lookup
+ if business_scope in ('直调口径','并网口径','全社会口径') or (business_scope=='全口径优先' and lookup not in LOAD_TERMS):
+  strict_scope=True
  if strict_scope and business_scope and out.get('metric'):
   from .data_atlas import extract_metric_facets, SCOPE_TAGS
   if extract_metric_facets(out['metric'],{})['scope_tag']!=SCOPE_TAGS[business_scope]:
@@ -401,3 +406,126 @@ def page_choices(resolution, atlas, fingerprint, method, page, size):
     for key in ('object_candidates', 'metric_candidates', 'atlas_metric_candidates'):
         if len(resolution.get(key, [])) > size:
             resolution[key] = resolution[key][start:start + size]
+
+
+def resolve_object_group(bus, goal, object_type, names, plant_name, **options):
+    """Resolve one metric on a bounded set, retaining independent object evidence."""
+    from .history_records import original_rows
+    from .measurements import METHOD_OBJECT_CODE
+
+    if not isinstance(goal, str) or not goal.strip() or len(goal) > 128 or goal.strip() in WEATHER:
+        raise ValueError('A single measurement goal is required for an object group')
+    if object_type not in OBJECTS or (names is None) == (plant_name is None):
+        raise ValueError('Select object_names or plant_name for one supported object type')
+    _, table, method = OBJECTS[object_type]
+    scope = dict(object_type=object_type, business_goal=goal, requested_window_verified=False)
+    def stop(reason, message, **details):
+        return dict(object_group=dict(scope, state=reason, **details), next_actions=[],
+                    gaps=[dict(reason=reason, message=message)])
+    if getattr(bus.directory_catalog(), 'has_object_directory', True) is False:
+        return stop('offline_object_directory_unavailable', '离线快照无对象名录，无法核实对象集合。')
+    if plant_name is not None:
+        if object_type != '发电机' or not isinstance(plant_name,str) or not 1 <= len(plant_name.strip()) <= 128:
+            raise ValueError('plant_name requires generator objects and one exact plant name')
+        plants = bus.query_model_records('container','SG_CON_PLANT_B',['ID','NAME'],
+                                         filters={'NAME':plant_name},page_size=2,access_mode='source')
+        parents = list(original_rows(plants))
+        if (plants['reported_count'] != 1 or len(parents) != 1 or plants.get('next_page')
+                or parents[0]['NAME'] != plant_name):
+            return stop('plant_identity_unconfirmed','电厂全名未唯一命中，须核实左右岸及厂站名称。')
+        pid = parents[0]['ID']
+        if not isinstance(pid,str) or not pid.isdigit() or not pid.startswith('0111'):
+            return stop('plant_identity_unconfirmed','电厂原码与对象类型不符。')
+        units = bus.query_model_records('generation',table,['ID','NAME','ST_ID'],
+                                        filters={'ST_ID':pid},page_size=100,access_mode='source')
+        members=list(original_rows(units))
+        if (not members or units.get('next_page') or len(members)!=units['reported_count']
+                or len({r['ID'] for r in members})!=len(members)
+                or any(r['ST_ID']!=pid or not isinstance(r['ID'],str) or not r['ID'].isdigit()
+                       or not r['ID'].startswith('1101') or not r.get('NAME') for r in members)):
+            return stop('generator_membership_unconfirmed','机组清单为空、不完整、重复或厂站关联不符，不按部分清单查询。',
+                        reported_count=units['reported_count'])
+        members.sort(key=lambda r:r['ID'])
+        scope.update(plant_id=pid,plant_name=plant_name,relationship='SG_DEV_GENERATOR_B.ST_ID',
+                     membership='model_only_not_operating_status',total_members=len(members))
+        models=[(r['NAME'],dict(rows=[r],codes=[{}],reported_count=1,next_page=None,read_from='source')) for r in members]
+    else:
+        if (not isinstance(names,list) or not 1<=len(names)<=10 or
+                any(not isinstance(n,str) or not n.strip() or len(n)>128 for n in names)
+                or len(set(n.strip() for n in names))!=len(names)):
+            raise ValueError('Select 1–10 distinct nonempty object names')
+        models=[(n.strip(),None) for n in names]
+        scope.update(total_members=len(models))
+    # Use a single full model read for membership, never mix pages from different generations.
+    cache={}
+    resolutions=[]
+    actions={}
+    choices=[]
+    seen=set()
+    for name,model in models:
+        row=resolve_business_query(bus,goal,object_type,object_name=name,preloaded_model=model,
+                                   component_cache=cache,**options)
+        oid=row.get('object',{}).get('id')
+        if oid:
+            if not oid.isdigit() or not oid.startswith(METHOD_OBJECT_CODE[method]) or oid in seen:
+                return stop('group_identity_conflict','对象原码重复或类型不符，请核对名称。')
+            seen.add(oid)
+        item={k:row[k] for k in ('object','state','missing_inputs','source_recommendation','metric_owner') if k in row}
+        item['requested_name']=name
+        resolutions.append(item)
+        for point in row.get('choice_points',[]):
+            choices.append(dict(point, requested_name=name, member_id=oid))
+        for action_row in row['next_actions']:
+            args=action_row['arguments']
+            key=(action_row['tool'],args['method'],args['metric_id'],args.get('data_source_id'))
+            actions.setdefault(key,[]).append(action_row)
+    ready=[]
+    # Do not submit a subset when some members require a different interpretation.
+    metrics={r.get('metric_owner',{}).get('metric_id') for r in resolutions}
+    if len(seen)==len(models) and len(metrics)==1 and None not in metrics and all(not r['missing_inputs'] for r in resolutions):
+        for group in actions.values():
+            for i in range(0,len(group),10):
+                batch=group[i:i+10]
+                args=dict(batch[0]['arguments'],object_ids=[a['arguments']['object_ids'][0] for a in batch])
+                ready.append(dict(batch[0],arguments=args))
+    scope.update(members=resolutions,state='actions_ready' if ready else 'needs_confirmation',
+                 constraint='按成员逐项核实数值覆盖，不能将部分成员或首小时有键当作全组全窗有数。')
+    result=dict(object_group=scope,choice_points=choices,next_actions=ready)
+    if not ready:
+        result['gaps']=[dict(reason='object_group_unresolved',message='逐项核实对象、统一指标口径、来源和原始窗口。')]
+    return result
+
+
+def topology_overview(bus):
+    """Plan bounded source groups, keeping model counts distinct from flow limits."""
+    plans = [
+        ('SG_CON_CONNECTIONLINE_B', ['PG1', 'PG2', 'CONNECTIONLINE_TYPE'],
+         '按网对和类型统计联络记录。核实两端省网、投退时间与LINE_NUM，不能当作交流回路。'),
+        ('SG_CON_HVDCSYS_B', ['SEND_PG', 'RECEIVE_PG', 'VOLTAGE_TYPE', 'OPERATE_STATE'],
+         '按送受电网、电压和状态统计直流系统。另核CAPACITY单位和有效期，额定容量不等于运行限额。'),
+        ('SG_CON_SECTION_B', ['GRID_ID', 'SECTION_TYPE', 'RUNNING_STATE'],
+         '按所属电网、类型和状态统计断面。GRID_ID不能当成送受两端，PG_ID已作废。'),
+    ]
+    actions, gaps = [], []
+    if getattr(bus.directory_catalog(), 'has_object_directory', True) is False:
+        return dict(next_actions=[], gaps=[dict(reason='offline_topology_unavailable',
+                    message='离线目录不含模型记录，无法核实省间拓扑或运行限额。')])
+    for table, columns, purpose in plans:
+        fields = bus.search_directory('fields', table=table, limit=200)
+        declared = {r['PROPERTY_NAME_ENG'] for r in fields['rows']}
+        if not declared.issuperset(columns):
+            gaps.append(dict(reason='topology_fields_unverified', message=purpose,
+                             scope=dict(table=table, missing=sorted(set(columns)-declared))))
+            continue
+        args = dict(table=table, columns=columns, group_by=columns,
+                    aggregates=[dict(column='*', function='count', alias='ROW_COUNT')],
+                    page_size=200, max_source_calls=8, wait_seconds=15, inline_limit=200)
+        actions.append(action('prepare_national_query', args, purpose, ['model_groups'], table))
+    actions.append(action('search_national_directory', dict(kind='metrics', object_code='0401',
+                          query='限额', limit=100), '区分断面正反向、日前及中长期限额，另核来源和时间窗。',
+                          ['limit_definitions'], 'section_limits'))
+    return dict(next_actions=actions, gaps=gaps, topology=dict(
+        scope='全国模型候选，未筛定国网经营区、省间归属或在运时点，不能直接报总数。',
+        section_members='SG_CON_SECTION_R_CONSTITUTE.ID关联断面，按OBJ_TYPE和DEV_ID核实成员，保留SYMBOL和RATIO。',
+        ac_endpoints='SG_DEV_ACLINE_B按START_ST_ID和END_ST_ID分别回查厂站所属省网，按ID去重后分VOLTAGE_TYPE统计。',
+        coverage_verified=False))

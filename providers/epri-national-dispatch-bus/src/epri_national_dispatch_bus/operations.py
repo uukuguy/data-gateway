@@ -123,7 +123,7 @@ class NationalBus:
         from .bus_observation import job_summary
         return job_summary(self,kind,job,total)
 
-    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None,preferred_data_source_id=None,business_scopes=None,choice_page=1,choice_page_size=8):
+    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None,preferred_data_source_id=None,business_scopes=None,choice_page=1,choice_page_size=8,object_names=None,plant_name=None):
         if not 1 <= choice_page <= 1000000 or not 1 <= choice_page_size <= 50:
             raise ValueError('Invalid choice page')
         from .guidance import SELF_DESCRIPTION
@@ -139,11 +139,25 @@ class NationalBus:
                          '聚合遵循源字段口径；样本求和不等于电量。']}
         if business_scopes is not None and (
             not business_goals or business_scope is not None or len(business_scopes)!=len(business_goals)
-            or any(scope not in (None,'调度口径','全社会口径','含低压分布式口径','全口径优先') for scope in business_scopes)
+            or any(scope not in (None,'调度口径','全社会口径','含低压分布式口径','全口径优先','直调口径','并网口径') for scope in business_scopes)
         ):
             raise ValueError('Provide one business_scopes entry per business goal without business_scope')
         if business_goal is not None and business_goals is not None:
             raise ValueError('Provide business_goal or business_goals, not both')
+        if business_goal in ('省间通道','省间断面','省间交直流通道'):
+            if any(v is not None for v in (object_names,plant_name,object_name,business_scope,
+                                            preferred_data_source_id,start_time,end_time)) or object_type!='电网':
+                raise ValueError('National topology discovery takes no object, metric scope or time window')
+            from .business_navigation import topology_overview
+            return {**topology_overview(self), **data}
+        if object_names is not None or plant_name is not None:
+            if object_name is not None or business_goals is not None:
+                raise ValueError('Object groups require business_goal and no object_name or business_goals')
+            from .business_navigation import resolve_object_group
+            group=resolve_object_group(self,business_goal,object_type,object_names,plant_name,
+                start_time=start_time,end_time=end_time,sample_minutes=sample_minutes,business_scope=business_scope,
+                preferred_data_source_id=preferred_data_source_id,choice_page=choice_page,choice_page_size=choice_page_size)
+            return {**group,**data}
         if business_goal is not None:
             from .business_navigation import resolve_business_query
             resolution=resolve_business_query(self,business_goal,object_type,object_name,start_time,end_time,business_scope,sample_minutes,choice_page=choice_page,choice_page_size=choice_page_size,preferred_data_source_id=preferred_data_source_id)

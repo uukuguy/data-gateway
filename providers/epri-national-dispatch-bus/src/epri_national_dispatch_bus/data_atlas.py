@@ -5,7 +5,8 @@ import re
 
 SCOPE_TAGS = {
     "含低压分布式口径": "distributed_low_voltage",
-    "全社会口径": "full_scope",
+    "全社会口径": "society_scope",
+    "并网口径": "grid_connected",
     "全口径优先": "full_scope",
     "调度口径": "dispatch_scope",
     "直调口径": "direct_dispatch",
@@ -26,8 +27,8 @@ DOMAINS = {
     "tie_line": ("联络线", "联络"),
     "section": ("断面",),
     "reserve": ("备用",),
-    "curtailment": ("弃风", "弃光"),
-    "market": ("市场",),
+    "curtailment": ("弃风", "弃光", "弃电"),
+    "market": ("市场","现货","出清","成交"),
     "balance": ("平衡",),
 }
 
@@ -48,7 +49,8 @@ def extract_metric_facets(row, codes):
             tag
             for tag, words in [
                 ("distributed_low_voltage", ("低压分布式",)),
-                ("full_scope", ("全社会", "全口径")),
+                ("society_scope", ("全社会",)),
+                ("full_scope", ("全口径",)),
                 ("direct_dispatch", ("直调",)),
                 ("dispatch_scope", ("调度",)),
                 ("grid_connected", ("并网", "接入电网")),
@@ -57,7 +59,9 @@ def extract_metric_facets(row, codes):
         ),
         "unspecified",
     )
-    temporal = next(
+    # A transaction constrained by a limit is not itself a transfer limit.
+    constrained_trade = "限额买入电量" in text or "限额卖出电量" in text
+    temporal = "constrained_trade" if constrained_trade else next(
         (
             tag
             for tag, words in [
@@ -68,6 +72,7 @@ def extract_metric_facets(row, codes):
                 (
                     "limit",
                     (
+                        "限额",
                         "上限",
                         "下限",
                         "限值",
@@ -88,7 +93,7 @@ def extract_metric_facets(row, codes):
         "scope_tag": scope,
         "domain_tags": [k for k, v in DOMAINS.items() if any(w in text for w in v)],
         "quantity_tag": next(
-            (x for x in ("有功", "无功", "电量", "电压", "电流", "功率") if x in text),
+            (x for x in ("电量", "频率", "容量", "电价", "负载率", "占比", "有功", "无功", "电压", "电流", "功率", "电力", "温度", "湿度", "风速", "风向", "气压", "降水", "台数") if x in text),
             None,
         ),
         "temporal_tag": temporal,
@@ -97,8 +102,8 @@ def extract_metric_facets(row, codes):
 
 def table_family(name):
     return next(
-        (p for p in ("_H1_MEA_", "_H_WEATHERLIVE_", "_H_PATH_", "_F_") if p in name),
-        "_B" if name.endswith("_B") else "other",
+        (p for p in ("_H1_MEA_", "_H_WEATHERLIVE_", "_H_PATH_", "_F_", "_H_", "_R_", "_S_", "_P_", "_C_") if p in name),
+        next((p for p in ("_B","_C","_P","_R","_S","_F") if name.endswith(p)), "other"),
     )
 
 
@@ -324,6 +329,12 @@ def search_atlas_metrics(
                 continue
             if "计划" in query and facets["temporal_tag"] != "plan":
                 continue
+            if "限额" in query and "限额" not in text:
+                continue
+            if facets["temporal_tag"] == "constrained_trade" and not any(
+                word in query for word in ("买入", "卖出", "电量")
+            ):
+                continue
             if query and query not in text and not hits:
                 continue
             if any(
@@ -338,6 +349,9 @@ def search_atlas_metrics(
                     "预测",
                     "预报",
                     "计划",
+                    "限额",
+                    "上限",
+                    "下限",
                     "限值",
                     "受阻",
                     "理论",

@@ -1,0 +1,76 @@
+import json
+
+import pytest
+
+from epri_national_dispatch_bus.operations import NationalBus
+from epri_national_dispatch_bus.data_atlas import extract_metric_facets
+from epri_national_dispatch_bus.directory_catalog import DirectoryCatalog, normalized
+
+WINDOW = dict(start_time='2026-12-01T00:00:00+08:00', end_time='2026-12-08T00:00:00+08:00')
+
+
+def page(rows):
+    return dict(rows=rows, codes=[{} for _ in rows], reported_count=len(rows), next_page=None)
+
+
+@pytest.fixture
+def bus(tmp_path, monkeypatch):
+    bus = NationalBus(dict(url='http://fixture', source_fingerprint='test', state_path=str(tmp_path)),
+                      call=lambda *_: pytest.fail('unexpected source access'))
+    monkeypatch.setattr(bus, 'search_directory', lambda *a, **kw: page([
+        dict(OBJ_ID='1101', NAME_CHN='有功功率', MEAS_ID='00002001', TABLE_NAME_ENG='SG_DEV_GENERATOR_B')]))
+    return bus
+
+
+def plant(bus, size, corrupt=False):
+    def model(domain, table, columns, **kwargs):
+        assert kwargs['access_mode'] == 'source'
+        if table == 'SG_CON_PLANT_B':
+            return page([dict(ID='0111000001', NAME='甲电厂')])
+        assert kwargs['filters'] == {'ST_ID': '0111000001'}
+        return page([dict(ID=f'1101{i:06}', NAME=f'{i}号机', ST_ID='0111000002' if corrupt and not i else '0111000001')
+                     for i in range(size)])
+    bus.query_model_records = model
+    return bus.discover('有功功率', '发电机', plant_name='甲电厂', **WINDOW)
+
+
+def test_plant_batches(bus):
+    result = plant(bus, 11)
+    assert [len(a['arguments']['object_ids']) for a in result['next_actions']] == [10, 1]
+    assert all(a['arguments']['end_time'] == WINDOW['end_time'] for a in result['next_actions'])
+    assert not result['object_group']['requested_window_verified']
+    assert not plant(bus, 8, True)['next_actions']
+
+
+def test_names(bus):
+    bus.query_model_records = lambda *a, **kw: page([dict(ID='1101000001', NAME='同机')])
+    assert bus.discover('有功功率', '发电机', object_names=['甲','乙'], **WINDOW)['object_group']['state']=='group_identity_conflict'
+    with pytest.raises(ValueError):
+        bus.discover('有功功率', '发电机', object_names=['甲','甲'], **WINDOW)
+
+
+def test_migrate_both_generations(bus):
+    catalog = bus.directory_catalog()
+    item = normalized('metrics', dict(OBJ_ID='0401', MEAS_ID='12345678', NAME_CHN='正向限额（日前）'), {})
+    with catalog.db() as db:
+        db.execute("DELETE FROM settings WHERE key='facet_version'")
+        db.execute("INSERT INTO targets(key,active,staging) VALUES('dictionary:metrics','a','b')")
+        for gen in ['a','b']:
+            db.execute("INSERT INTO records VALUES('dictionary:metrics',?,'one',?)",(gen,json.dumps(item)))
+    with DirectoryCatalog(bus).db() as db:
+        assert [tuple(r) for r in db.execute("SELECT generation,json_extract(payload,'$.facets.temporal_tag') FROM atlas_metrics ORDER BY generation")] == [('a','limit'),('b','limit')]
+
+
+def test_scope_and_trade():
+    def facets(name):
+        return extract_metric_facets(dict(NAME_CHN=name), {})
+    assert facets('全社会用电量')['scope_tag'] != facets('全口径发受电力')['scope_tag']
+    assert facets('现货限额买入电量')['temporal_tag']=='constrained_trade'
+    assert facets('直调口径风电')['scope_tag'] != facets('并网口径风电')['scope_tag']
+
+
+def test_missing_topology_field(bus):
+    bus.search_directory = lambda *a, **kw: page([])
+    result = bus.discover('省间通道')
+    assert len(result['gaps']) == 3
+    assert [a['tool'] for a in result['next_actions']] == ['search_national_directory']

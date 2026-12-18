@@ -88,7 +88,7 @@ def test_resolve_business_query_uses_metric_defaults_v5_and_preserves_explicit_s
         business_scope="全社会口径",
     )
     assert r_scoped["metric_read_from"] == "source"
-    assert r_scoped["metric"]["MEAS_ID"] == "21032001"
+    assert "metric" not in r_scoped and not r_scoped["next_actions"]  # 全口径不能替代全社会
     assert any("SG_SYS_MEAS_B" in c.get("params", {}).get("sql", "") for c in calls)
 
     r_plant = resolve_business_query(

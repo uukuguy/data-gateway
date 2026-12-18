@@ -131,7 +131,7 @@ class ExportGatewayTests(unittest.TestCase):
                         self.assertEqual(page['rows'][0]['ID'], 'fixture-grid')
                         resolution = discovery['business_resolution']
                         self.assertEqual(resolution['metric']['MEAS_ID'], 'metric-fixture')
-                        self.assertEqual(resolution['selected_scope'], '全社会口径')
+                        self.assertEqual(resolution['selected_scope'], '全口径')
                         action = resolution['next_actions'][0]
                         binding = await call(action['tool'], action['arguments'])
                         self.assertEqual(binding['binding_status'], 'unique_source_candidate')

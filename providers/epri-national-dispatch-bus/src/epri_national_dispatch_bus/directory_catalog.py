@@ -55,6 +55,16 @@ class DirectoryCatalog:
    db.execute('''CREATE TABLE IF NOT EXISTS atlas_binding_changes(
        target TEXT, owner TEXT, subject TEXT, changed REAL NOT NULL,
        PRIMARY KEY(target,owner,subject))''')
+   # Facets are derived data. Upgrade active and in-progress generations together.
+   version=db.execute("SELECT value FROM settings WHERE key='facet_version'").fetchone()
+   if not version or version[0]!='2':
+    for key,table in ATLAS_TABLES.items():
+     db.execute('DELETE FROM '+table)
+     for generation, in db.execute('SELECT active FROM targets WHERE key=? UNION SELECT staging FROM targets WHERE key=?',(key,key)):
+      if generation:
+       rows=db.execute('SELECT identity,payload FROM records WHERE target=? AND generation=?',(key,generation))
+       self._stage_atlas(db,key,generation,((identity,json.loads(payload)) for identity,payload in rows))
+    db.execute("INSERT OR REPLACE INTO settings VALUES('facet_version','2')")
    # Each metadata page commits rows and cursor atomically. A process restart
    # resumes that cursor; constructing a reader must not interrupt another runner.
   self.path.chmod(0o600)

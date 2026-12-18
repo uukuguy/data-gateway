@@ -31,6 +31,8 @@ COMMON={
  'business_scopes':'与business_goals逐项对应，未指定项填null。禁止与统一business_scope混用。',
  'business_goals':'同一对象与窗口下的 1 至 6 个业务指标名称列表（与 business_goal 互斥），单次共享模型查表并合并后续量测发现动作以减少多轮调用。',
  'object_type':'被观测的电网/厂站/设备类别，不是指标；枚举按本提供方已核实路由。默认电网，发电机等设备须明确类型。',
+ 'object_names':'同类对象的1至10个不同全名，与单项business_goal一起传入，按对象保留来源和缺口。不可同时传object_name、plant_name或business_goals。',
+ 'plant_name':'电厂全名，配合object_type=发电机与单项business_goal使用。按厂站原码ST_ID查全厂机组，不按机组名称猜归属。',
  'object_name':'用户指明的具体对象原名称，例如北京电网；按源NAME等值定位，重名不自动选第一条。不填对象编码。',
  'business_scope':'区域负荷的业务口径：调度口径、全社会口径、含低压分布式口径。全口径优先仅选同表已声明全口径发受指标，缺失或歧义不自动改为调度口径。未指定时返回源实际候选，不用行业负荷或控制/预测指标代替。',
  'kind':'目录类别：types=对象类型（测谁）；tables=实际表/年分区；fields=表字段；metrics=业务指标（测什么）。对象名称应查对象模型。',

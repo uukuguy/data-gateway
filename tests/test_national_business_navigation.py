@@ -22,7 +22,7 @@ class NavigationTests(unittest.TestCase):
  def test_full_scope_preference_uses_declared_full_metric(self):
   r=self.resolve('负荷',business_scope='全口径优先',sample_minutes=60)
   self.assertEqual(r['metric']['MEAS_ID'],'21032001')
-  self.assertEqual(r['selected_scope'],'全社会口径')
+  self.assertEqual(r['selected_scope'],'全口径')
   self.assertEqual(r['requested_scope'],'全口径优先')
   self.assertEqual(r['next_actions'][0]['arguments']['sample_minutes'],60)
   self.assertFalse(r['data_coverage_verified'])
