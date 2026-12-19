@@ -10,10 +10,16 @@ DCLINE = 'SG_DEV_DCLINE_B'
 
 def read_page(bus, page, size):
     from .source import query_sql
-    keys = ','.join(COLUMNS)
+    keys = ','.join('M.' + k for k in COLUMNS)
     # Preserve repeated terms via multiplicity, not the section ID as a unique key.
-    sql = f'SELECT {keys},COUNT(*) AS N FROM SG_DB:{TABLE} GROUP BY {keys} ORDER BY {keys}'
-    return query_sql(bus.call, TABLE, [*COLUMNS, 'N'], sql, page_index=page,
+    # Left joins keep the evidence for broken links. Duplicate mappings cannot
+    # silently change a term's identity during generation staging.
+    sql = (f'SELECT {keys},A.LINE_ID AS AC_LINE_ID,D.LINE_ID AS DC_LINE_ID,COUNT(*) AS N '
+           f'FROM SG_DB:{TABLE} M '
+           "LEFT JOIN SG_DB:SG_DEV_ACLINEEND_B A ON M.END_ID=A.ID AND M.OBJ_TYPE='1210' "
+           "LEFT JOIN SG_DB:SG_DEV_DCLINEEND_B D ON M.END_ID=D.ID AND M.OBJ_TYPE='1211' "
+           f'GROUP BY {keys},A.LINE_ID,D.LINE_ID ORDER BY {keys},A.LINE_ID,D.LINE_ID')
+    return query_sql(bus.call, TABLE, [*COLUMNS, 'AC_LINE_ID', 'DC_LINE_ID', 'N'], sql, page_index=page,
                      page_size=size, timeout_seconds=20, query_class='model_detail')
 
 
@@ -23,7 +29,16 @@ def identity(item):
                        for k in COLUMNS], ensure_ascii=False)
 
 
-def classify(sections, members, crossings, dc_system):
+def matches(value, prefix):
+    return str(value).isdigit() and str(value).startswith(prefix)
+
+
+def classify(sections, members, crossings, dc_system, managers=None):
+    managers = managers or {}
+    checks = {'1210': Counter(), '1211': Counter()}
+    issues = defaultdict(Counter)
+    quality = Counter(missing=0, matched=0, different=0, with_unclassified_rows=0)
+
     counts, unresolved = Counter(), Counter()
     evidence = defaultdict(set)
     for r in members:
@@ -31,8 +46,16 @@ def classify(sections, members, crossings, dc_system):
         counts[sid] += int(r['N'])
         if sid not in sections:
             continue
-        def matches(value, prefix):
-            return str(value).isdigit() and str(value).startswith(prefix)
+        if kind in checks:
+            field = 'AC_LINE_ID' if kind == '1210' else 'DC_LINE_ID'
+            link = r.get(field)
+            status = ('not_checked' if field not in r else 'missing' if not link else
+                      'conflict' if link != dev else 'matched')
+            checks[kind][status] += int(r['N'])
+            if status != 'matched':
+                issues[sid][status] += int(r['N'])
+                unresolved[sid] += int(r['N'])
+                continue
         if matches(dev, '1201') and (kind == '1201' or (kind == '1210' and matches(end, '1210'))):
             target, mode = dev, 'ac'
         elif kind == '0150' and matches(dev, '0150'):
@@ -55,17 +78,28 @@ def classify(sections, members, crossings, dc_system):
     candidates = []
     for sid in sorted(evidence):
         row, terms = sections[sid], sorted(evidence[sid])
-        candidates.append(dict(section_id=sid, name=row['NAME'], running_state=row.get('RUNNING_STATE'),
+        declared = row.get('MEMBER_COUNT')
+        status = ('missing' if declared in ('', None) else
+                  'matched' if str(declared) == str(counts[sid]) else 'different')
+        quality[status] += 1
+        quality['with_unclassified_rows'] += int(unresolved[sid] > 0)
+        grid = row.get('GRID_ID')
+        candidates.append(dict(section_id=sid, grid_id=grid, operating_area_verified=False,
+            manager_status=managers.get(grid, 'grid_unresolved'), endpoint_issues=dict(issues[sid]),
+            member_count_status=status, name=row['NAME'], running_state=row.get('RUNNING_STATE'),
             modes=sorted({t[0] for t in terms}), cross_grid_pairs=sorted({t[2:] for t in terms}),
             cross_device_count=len(terms), member_rows=counts[sid], declared_members=row.get('MEMBER_COUNT'),
-            member_count_matches=str(row.get('MEMBER_COUNT')) == str(counts[sid]),
+            member_count_matches=status == 'matched',
             unclassified_rows=unresolved[sid]))
     return dict(sections=len(sections), member_rows=sum(counts.values()),
                 sections_with_rows=len(counts.keys() & sections.keys()),
                 orphan_section_ids=len(counts.keys()-sections.keys()),
+                member_quality=dict(quality), endpoint_checks={k:dict(v) for k,v in checks.items()},
+                grid_manager_coverage=dict(Counter(managers.values())),
+                operating_area_verified=False, complete_inventory=False,
                 total_candidates=len(candidates), candidates=candidates,
-                basis='仅列出成员中匹配跨省交流线路或直流系统的断面。线端看END_ID，线路看DEV_ID，直流线路经DCSYSTEM_ID核实。',
-                constraint='非经营区或在运完整清单。未归类成员、嵌套断面、计数不符及缺失关系不能用于排除断面。未计算潮流或限额。')
+                basis='仅列出成员中匹配跨省交流线路或直流系统的断面。线端按END_ID回查线端表，所属LINE_ID须与DEV_ID一致，直流线路经DCSYSTEM_ID核实。',
+                constraint='经营区和在运范围未核实。GRID_ID仅表示所属电网，拥有者不能替代经营者。未归类成员、嵌套断面、计数不符及缺失关系不能用于排除断面。未计算潮流或限额。')
 
 
 def discover(catalog, page, size):
@@ -85,9 +119,12 @@ def discover(catalog, page, size):
         actions.append(action('discover_national_bus', dict(business_goal='省间断面',
             choice_page=page+1, choice_page_size=size), '继续核对断面候选', ['section_candidates']))
     pages = (len(rows) + size - 1) // size
-    paging = dict(total_candidates=len(rows), total_pages=pages, choice_page=page,
+    paging = dict(state='candidates_only', operating_area_verified=False,
+                  complete_inventory=False, member_quality=result.get('member_quality'),
+                  grid_manager_coverage=result.get('grid_manager_coverage'),
+                  total_candidates=len(rows), total_pages=pages, choice_page=page,
                   choice_page_size=size, returned=len(result['candidates']),
                   next_choice_page=result['next_choice_page'], stop=page >= pages,
-                  instruction='仅核对候选。最多读到 total_pages，stop 为真立即停止，不再遍历明细。',
+                  instruction='报告为跨省设备关联候选，禁止声称已取得经营区完整清单。按 member_quality 分列未声明、明确不符和一致数，未归类可重叠。最多读到 total_pages，stop 为真立即停止，不再遍历明细。',
                   constraint=result.get('constraint'))
     return dict(batch_summary=paging, section_summary=result, next_actions=actions)

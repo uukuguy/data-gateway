@@ -121,9 +121,12 @@ def local_topology(catalog, sections=False):
         crossings = {} if sections else None
         summary = summarize(grids, stations, read(line), read(dc), crossings)
         if sections:
+            managers = {r['ID']: ('not_checked' if 'MANAGER' not in r else
+                                  'present' if str(r.get('MANAGER') or '').strip() else 'missing')
+                        for r in read(grid)}
             summary = section_atlas.classify(
                 {r['ID']:r for r in read(section_atlas.SECTION)}, read(section_atlas.TABLE), crossings,
-                {r['ID']:r.get('DCSYSTEM_ID') for r in read(section_atlas.DCLINE)})
+                {r['ID']:r.get('DCSYSTEM_ID') for r in read(section_atlas.DCLINE)}, managers)
         summary['model_generations'] = versions
         setattr(catalog, key, (versions, summary))
         return dict(summary)

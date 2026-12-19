@@ -343,6 +343,11 @@ async def validate_groups(session, *, weekly=False):
                 or paging["stop"] != (index == paging["total_pages"])
                 or paging["stop"] != (not actions)):
             raise ValueError("Incorrect section stop condition")
+        if (paging["state"] != "candidates_only" or paging["operating_area_verified"]
+                or paging["complete_inventory"] or paging["member_quality"] != summary["member_quality"]
+                or summary["grid_manager_coverage"].get("not_checked")
+                or any(c.get("not_checked") for c in summary["endpoint_checks"].values())):
+            raise ValueError("Missing evidence or unsupported operating area")
         versions = versions or summary["model_generations"]
         if versions != summary["model_generations"]:
             raise ValueError("Section generation changed while paging")
@@ -353,7 +358,7 @@ async def validate_groups(session, *, weekly=False):
             declared = row["declared_members"]
             status = ("missing" if declared in (None, "") else
                       "matched" if str(declared) == str(row["member_rows"]) else "different")
-            if row["member_count_matches"] != (status == "matched"):
+            if row["member_count_matches"] != (status == "matched") or row["member_count_status"] != status:
                 raise ValueError("Incorrect section membership comparison")
             quality[status] += 1
             quality["with_unclassified_rows"] += int(row["unclassified_rows"] > 0)
@@ -361,9 +366,11 @@ async def validate_groups(session, *, weekly=False):
             break
         if actions[0]["arguments"]["choice_page"] != index + 1:
             raise ValueError("Invalid section continuation")
+    if Counter(summary["member_quality"]) != quality:
+        raise ValueError("Section totals differ from paged evidence")
     if not ids or len(ids) != summary["total_candidates"] or summary["next_choice_page"]:
         raise ValueError("Incomplete section results")
-    print(json.dumps(dict(section_candidates=len(ids), member_quality=quality, groups=counts, topology_plans=len(groups), province_groups=len(seen),
+    print(json.dumps(dict(section_candidates=len(ids), member_quality=quality, endpoint_checks=summary["endpoint_checks"], manager_coverage=summary["grid_manager_coverage"], groups=counts, topology_plans=len(groups), province_groups=len(seen),
                           model_counts=first["counts"], values_checked=weekly)))
 
 

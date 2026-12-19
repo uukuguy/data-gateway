@@ -7,8 +7,8 @@ def term(kind, dev, end='', n=1):
 
 
 def test_section_members():
-    rows = [term('1210','12011','12101',2), term('1201','12011'),
-            term('1211','12061','12112'), term('1210','12011','1210x'),
+    rows = [dict(term('1210','12011','12101',2), AC_LINE_ID='12011'), term('1201','12011'),
+            dict(term('1211','12061','12112'), DC_LINE_ID='12061'), term('1210','12011','1210x'),
             term('1206','12062'), term('unknown','12011'), term('1201','12012')]
     result = atlas.classify({'s':dict(NAME='test', MEMBER_COUNT='7')}, rows,
         {'12011':('ac','B','A'), '01501':('dc','C','A'), '12012':('ac','A','A')},
@@ -35,3 +35,21 @@ def test_pagination(monkeypatch):
     assert last['batch_summary']['stop']
     beyond = atlas.discover(catalog,3,1)
     assert beyond['batch_summary']['stop'] and not beyond['next_actions']
+
+
+def test_endpoints_require_line_agreement_even_if_codes_look_valid():
+    rows = [dict(term('1210','12011','12101'), AC_LINE_ID='12012'),
+            dict(term('1211','12061','12112'), DC_LINE_ID=''),
+            term('1210','12011','12101')]
+    def classify():
+        return atlas.classify({'s':dict(NAME='test', GRID_ID='g')},rows,
+            {'12011':('ac','A','B'), '01501':('dc','B','A')}, {'12061':'01501'}, {'g':'present'})
+    assert classify()['total_candidates'] == 0
+    rows.append(term('0150','01501'))
+    summary = classify()
+    row, = summary['candidates']
+    assert row['modes'] == ['dc'] and row['unclassified_rows'] == 3
+    assert row['endpoint_issues'] == dict(conflict=1, missing=1, not_checked=1)
+    assert summary['member_quality']['missing'] == 1 and row['member_count_status'] == 'missing'
+    assert row['manager_status'] == 'present' and not row['operating_area_verified']
+    assert not summary['complete_inventory']

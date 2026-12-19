@@ -18,7 +18,7 @@ BINDINGS={
  'SG_CON_CONVERTER_B':('container','dcloud.model.common.ConModel','换流器',["ID","NAME","ST_ID",'DCPOLE_ID']),
  'SG_CON_CONVERSUBSTATION_B':('container','dcloud.model.common.ConModel','换流站',["ID","NAME","HVDCSYS_ID","PG_ID"]),
 
- 'SG_CON_PWRGRID_B':('container','dcloud.model.common.ConModel','电网',['ID','NAME','PARENT_ID','LEVEL']),
+ 'SG_CON_PWRGRID_B':('container','dcloud.model.common.ConModel','电网',['ID','NAME','PARENT_ID','LEVEL','MANAGER']),
  'SG_CON_PLANT_B':('container','dcloud.model.common.ConModel','电厂',['ID','NAME','DCC_ID','CONNECTIVE_PG_ID']),
  'SG_CON_SUBSTATION_B':('container','dcloud.model.common.ConModel','变电站',['ID','NAME','DCC_ID','PG_ID']),
  'SG_DEV_GENERATOR_B':('generation','dcloud.model.dev.GenerateDevModel','发电机',['ID','NAME','ST_ID']),
