@@ -285,10 +285,27 @@ async def validate_groups(session):
     if len(seen) != first["total_groups"] or any(
             totals[k] != first["counts"].get(k + "_cross_province", 0) for k in ("ac", "dc")):
         raise ValueError("Incomplete province groups")
+    from datetime import datetime, timedelta, timezone
+    zone = timezone(timedelta(hours=8))
+    before = datetime.now(zone).date()
+    relative, ready = await discover(object_type="发电机", business_goal="有功功率",
+                                     plant_name="白鹤滩左岸电厂", relative_window="近一周")
+    resolved = relative["resolved_window"]
+    start, end = (datetime.fromisoformat(resolved[k]) for k in ("start_time", "end_time"))
+    if (end.date() not in (before, datetime.now(zone).date()) or end.tzinfo != zone
+            or end.time() != datetime.min.time() or end-start != timedelta(days=7)
+            or not ready or any(a["arguments"][k] != resolved[k] for a in ready
+                                for k in ("start_time", "end_time"))):
+        raise ValueError("Incorrect relative window or action")
     ids, versions = set(), None
     for index in range(1, 201):
         page, actions = await discover(business_goal="省间断面", object_type="断面", choice_page=index, choice_page_size=50)
         summary = page["section_summary"]
+        paging = page["batch_summary"]
+        if (paging["total_pages"] != (summary["total_candidates"] + 49) // 50
+                or paging["stop"] != (index == paging["total_pages"])
+                or paging["stop"] != (not actions)):
+            raise ValueError("Incorrect section stop condition")
         versions = versions or summary["model_generations"]
         if versions != summary["model_generations"]:
             raise ValueError("Section generation changed while paging")

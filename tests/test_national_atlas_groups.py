@@ -178,3 +178,25 @@ def test_explicit_section_type_and_partial_window(bus):
         assert result['object_group']['missing_inputs'] == [missing]
         assert result['object_group']['requested_window'][key] == WINDOW[key]
         assert not result['next_actions']
+
+
+def test_relative_group_window(bus, monkeypatch):
+    from datetime import datetime
+    from epri_national_dispatch_bus import operations
+    from types import SimpleNamespace
+    import epri_national_dispatch_bus.business_navigation as navigation
+    seen = {}
+    def capture(*args, **options):
+        seen.update(options)
+        return {}
+    monkeypatch.setattr(navigation, 'resolve_object_group', capture)
+    def discover(**kwargs):
+        return bus.discover('有功功率', '发电机', plant_name='甲电厂', relative_window='近一周', **kwargs)
+    for instant, start, end in [('2026-12-31T15:59:59+00:00','2026-12-24','2026-12-31'),
+                                ('2026-12-31T16:00:00+00:00','2026-12-25','2027-01-01')]:
+        monkeypatch.setattr(operations, 'time', SimpleNamespace(time=lambda: datetime.fromisoformat(instant).timestamp()))
+        window = discover()['resolved_window']
+        assert window['start_time'] == seen['start_time'] == start+'T00:00:00+08:00'
+        assert window['end_time'] == seen['end_time'] == end+'T00:00:00+08:00'
+    with pytest.raises(ValueError):
+        discover(**WINDOW)

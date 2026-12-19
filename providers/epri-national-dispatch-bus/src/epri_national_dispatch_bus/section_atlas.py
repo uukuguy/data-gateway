@@ -84,4 +84,10 @@ def discover(catalog, page, size):
         from .business_navigation import action
         actions.append(action('discover_national_bus', dict(business_goal='省间断面',
             choice_page=page+1, choice_page_size=size), '继续核对断面候选', ['section_candidates']))
-    return dict(section_summary=result, next_actions=actions)
+    pages = (len(rows) + size - 1) // size
+    paging = dict(total_candidates=len(rows), total_pages=pages, choice_page=page,
+                  choice_page_size=size, returned=len(result['candidates']),
+                  next_choice_page=result['next_choice_page'], stop=page >= pages,
+                  instruction='仅核对候选。最多读到 total_pages，stop 为真立即停止，不再遍历明细。',
+                  constraint=result.get('constraint'))
+    return dict(batch_summary=paging, section_summary=result, next_actions=actions)

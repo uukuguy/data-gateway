@@ -31,3 +31,7 @@ def test_pagination(monkeypatch):
     assert first['next_actions'][0]['arguments']['choice_page'] == 2
     last = atlas.discover(catalog,2,1)
     assert last['section_summary']['candidates'] == [2] and not last['next_actions']
+    assert first['batch_summary']['total_pages'] == 2 and not first['batch_summary']['stop']
+    assert last['batch_summary']['stop']
+    beyond = atlas.discover(catalog,3,1)
+    assert beyond['batch_summary']['stop'] and not beyond['next_actions']

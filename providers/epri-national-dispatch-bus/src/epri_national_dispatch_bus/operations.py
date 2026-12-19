@@ -1,6 +1,7 @@
 """Provider operations and durable, bounded record jobs. No host business assumptions."""
 from contextlib import contextmanager
 import contextvars
+from datetime import datetime, timedelta, timezone
 import base64
 import fcntl
 import hashlib
@@ -123,7 +124,7 @@ class NationalBus:
         from .bus_observation import job_summary
         return job_summary(self,kind,job,total)
 
-    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None,preferred_data_source_id=None,business_scopes=None,choice_page=1,choice_page_size=8,object_names=None,plant_name=None):
+    def discover(self,business_goal=None,object_type='电网',object_name=None,start_time=None,end_time=None,business_scope=None,sample_minutes=1,business_goals=None,preferred_data_source_id=None,business_scopes=None,choice_page=1,choice_page_size=8,object_names=None,plant_name=None,relative_window=None):
         if not 1 <= choice_page <= 1000000 or not 1 <= choice_page_size <= 50:
             raise ValueError('Invalid choice page')
         from .guidance import SELF_DESCRIPTION
@@ -137,6 +138,16 @@ class NationalBus:
                 'rules':['使用源返回的编码和字段，不回退内网总线。',
                          '源报告数量和分页完成不证明事务快照或时序覆盖完整。',
                          '聚合遵循源字段口径；样本求和不等于电量。']}
+        if relative_window is not None:
+            if relative_window != '近一周' or not (business_goal or business_goals):
+                raise ValueError('近一周需要指定量测业务目标')
+            if start_time is not None or end_time is not None:
+                raise ValueError('relative_window 与显式起止时刻互斥，请保留用户原始时间要求')
+            today = datetime.fromtimestamp(time.time(), timezone(timedelta(hours=8))).replace(
+                hour=0, minute=0, second=0, microsecond=0)
+            start_time, end_time = (today - timedelta(days=7)).isoformat(), today.isoformat()
+            data['resolved_window'] = dict(relative_window=relative_window, start_time=start_time,
+                end_time=end_time, timezone='Asia/Shanghai', basis='北京时间最近七个完整自然日，含起点不含终点')
         if business_scopes is not None and (
             not business_goals or business_scope is not None or len(business_scopes)!=len(business_goals)
             or any(scope not in (None,'调度口径','全社会口径','含低压分布式口径','全口径优先','直调口径','并网口径') for scope in business_scopes)
