@@ -101,3 +101,16 @@ def test_partial_members_block_whole_group(bus):
     result = bus.discover('有功功率', '发电机', object_names=['甲', '乙'], **WINDOW)
     assert result['next_actions'] == []
     assert result['object_group']['members'][1]['missing_inputs'] == ['unique_object_identity']
+
+
+def test_extra_facets_and_structural_markers():
+    from epri_national_dispatch_bus.data_atlas import table_family
+    row = extract_metric_facets(dict(NAME_CHN='反向限额（中长期）'), {})
+    assert row['direction_tag'] == 'reverse' and row['horizon_tags'] == ['中长期']
+    assert row['quantity_tag'] == '限额' and row['temporal_tag'] == 'limit'
+    assert 'hydrology' in extract_metric_facets(dict(NAME_CHN='出库流量'), {})['domain_tags']
+    assert extract_metric_facets(dict(NAME_CHN='荷电状态', DESCR='有功功率'), {})['quantity_tag'] == '荷电状态'
+    assert extract_metric_facets(dict(NAME_CHN='正向反向限额'), {})['direction_tag'] is None
+    assert table_family('SG_CON_GRID_H15_RUN_2026') == '_H15_'
+    assert table_family('SG_CON_GRID_H1_MEA_2026') == '_H1_MEA_'
+    assert table_family('SG_CON_GRID_B_INFO') == '_B_'

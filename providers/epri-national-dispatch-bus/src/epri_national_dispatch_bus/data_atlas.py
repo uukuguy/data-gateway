@@ -33,6 +33,36 @@ DOMAINS = {
 }
 
 
+# Additional classification is descriptive. A broad class alone must never
+# promote a different electrical quantity or a different market product.
+EXTRA_DOMAINS = {
+    "hydrology": ("水位", "水头", "水量", "流量", "水流", "库容", "水域", "水库", "蓄能值", "来水", "蓄能率"),
+    "weather": ("风速", "风向", "气温", "气压", "降雨", "雨量", "降水", "辐照", "湿度", "日照"),
+    "electrical": ("有功", "无功", "功率", "电流", "电压", "频率", "功角", "电力", "电量"),
+    "transmission": ("输电", "送受电", "直流侧", "交流侧", "输送", "外送", "受端", "送端", "通道阻塞", "受电"),
+    "regulation": ("调节能力", "调节速率", "爬坡", "调峰", "调频", "可调", "日内调节"),
+    "market": ("电价", "交易", "结算", "报价", "网损价格"),
+    "physical_measurement": ("温度", "压力"),
+    "operational_limits": ("限额", "受阻", "上限", "下限", "约束"),
+    "supply": ("供电能力", "顶峰能力", "限电"),
+    "system_security": ("稳控", "故障", "通讯中断"),
+    "reporting": ("报表", "报送", "是否", "是/否", "专业队伍", "工作例会"),
+    "emissions": ("碳排放", "二氧化碳", "污染物"),
+    "equipment": ("停备", "装机", "检修", "开机", "停机", "停运", "台数", "健康状态", "档位", "荷电状态"),
+}
+
+QUANTITIES = (
+    "是/否", "评价结果", "荷电状态", "健康状态", "状态", "档位", "蓄能率", "损失量",
+    "调节量", "调节裕度", "供电能力", "顶峰能力", "线路数", "数量", "阻塞情况", "备用需求",
+    "电价", "价格", "比率", "负荷率", "负载率", "占比", "变化速率", "调节速率", "变化量",
+    "最大值时刻", "最小值时刻", "时刻", "持续时间", "传播时间", "台数", "碳排放量",
+    "电量", "频率", "容量", "有功", "无功", "电压", "电流", "功率", "电力",
+    "温度", "气温", "湿度", "风速", "风向", "气压", "降水", "雨量", "辐照度",
+    "水位", "水头", "流量", "水量", "库容", "压力", "压降", "蓄能值",
+    "调节能力", "可调能力", "输送能力", "出力", "限额", "负荷", "基准值",
+)
+
+
 def extract_metric_facets(row, codes):
     from .measurements import OBJ_ID_EXPECTED_TABLE, ROUTES
 
@@ -87,20 +117,31 @@ def extract_metric_facets(row, codes):
         ),
         "actual",
     )
+    domains = [k for k, words in DOMAINS.items() if any(w in text for w in words)]
+    domains.extend(k for k, words in EXTRA_DOMAINS.items()
+                   if k not in domains and any(w in text for w in words))
+    quantity = next((q for field in ("NAME_CHN", "DESCR") for q in QUANTITIES
+                     if q in str(row.get(field) or "")), None)
+    if "::数(Num)" in text:
+        quantity = "数量"
     return {
         "object_code": code,
         "measurement_method": method,
         "scope_tag": scope,
-        "domain_tags": [k for k, v in DOMAINS.items() if any(w in text for w in v)],
-        "quantity_tag": next(
-            (x for x in ("电量", "频率", "容量", "电价", "负载率", "占比", "有功", "无功", "电压", "电流", "功率", "电力", "温度", "湿度", "风速", "风向", "气压", "降水", "台数") if x in text),
-            None,
-        ),
+        "domain_tags": domains,
+        "quantity_tag": quantity,
+        "direction_tag": next((v for w, v in (("正向", "forward"), ("反向", "reverse"))
+                               if w in text and not ("正向" in text and "反向" in text)), None),
+        "horizon_tags": [w for w in ("日内", "日前", "周前", "月前", "年前", "中长期") if w in text],
         "temporal_tag": temporal,
     }
 
 
 def table_family(name):
+    # Preserve the original structural marker without inferring sample cadence.
+    marker = re.search(r"_(H[0-9]+S?|HD|B|M)_", name)
+    if marker and "_H1_MEA_" not in name:
+        return marker.group()
     return next(
         (p for p in ("_H1_MEA_", "_H_WEATHERLIVE_", "_H_PATH_", "_F_", "_H_", "_R_", "_S_", "_P_", "_C_") if p in name),
         next((p for p in ("_B","_C","_P","_R","_S","_F") if name.endswith(p)), "other"),

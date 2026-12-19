@@ -7,6 +7,12 @@ from data_gateway.contracts import result,gap
 from .source import BridgeError
 
 BINDINGS={
+ 'SG_CON_HVDCSYS_B':('container','dcloud.model.common.ConModel','直流系统',["ID","NAME","SEND_PG","RECEIVE_PG","VOLTAGE_TYPE","CAPACITY","OPERATE_STATE"]),
+ 'SG_CON_SECTION_B':('container','dcloud.model.common.ConModel','断面',["ID","NAME","GRID_ID","LIMITTABLE_ID","MEMBER_COUNT","RUNNING_STATE","SECTION_TYPE"]),
+ 'SG_CON_CONNECTIONLINE_B':('container','dcloud.model.common.ConModel','联络线',["ID","NAME","PG1","PG2","LINE_NUM","CONNECTIONLINE_TYPE"]),
+ 'SG_CON_CONVERTER_B':('container','dcloud.model.common.ConModel','换流器',["ID","NAME","ST_ID"]),
+ 'SG_CON_CONVERSUBSTATION_B':('container','dcloud.model.common.ConModel','换流站',["ID","NAME","HVDCSYS_ID","PG_ID"]),
+
  'SG_CON_PWRGRID_B':('container','dcloud.model.common.ConModel','电网',['ID','NAME','PARENT_ID']),
  'SG_CON_PLANT_B':('container','dcloud.model.common.ConModel','电厂',['ID','NAME','DCC_ID']),
  'SG_CON_SUBSTATION_B':('container','dcloud.model.common.ConModel','变电站',['ID','NAME','DCC_ID']),
@@ -57,14 +63,14 @@ class DirectoryCatalog:
        PRIMARY KEY(target,owner,subject))''')
    # Facets are derived data. Upgrade active and in-progress generations together.
    version=db.execute("SELECT value FROM settings WHERE key='facet_version'").fetchone()
-   if not version or version[0]!='2':
+   if not version or version[0]!='3':
     for key,table in ATLAS_TABLES.items():
      db.execute('DELETE FROM '+table)
      for generation, in db.execute('SELECT active FROM targets WHERE key=? UNION SELECT staging FROM targets WHERE key=?',(key,key)):
       if generation:
        rows=db.execute('SELECT identity,payload FROM records WHERE target=? AND generation=?',(key,generation))
        self._stage_atlas(db,key,generation,((identity,json.loads(payload)) for identity,payload in rows))
-    db.execute("INSERT OR REPLACE INTO settings VALUES('facet_version','2')")
+    db.execute("INSERT OR REPLACE INTO settings VALUES('facet_version','3')")
    # Each metadata page commits rows and cursor atomically. A process restart
    # resumes that cursor; constructing a reader must not interrupt another runner.
   self.path.chmod(0o600)
