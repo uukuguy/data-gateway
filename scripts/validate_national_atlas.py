@@ -285,7 +285,24 @@ async def validate_groups(session):
     if len(seen) != first["total_groups"] or any(
             totals[k] != first["counts"].get(k + "_cross_province", 0) for k in ("ac", "dc")):
         raise ValueError("Incomplete province groups")
-    print(json.dumps(dict(groups=counts, topology_plans=len(groups), province_groups=len(seen),
+    ids, versions = set(), None
+    for index in range(1, 201):
+        page, actions = await discover(business_goal="省间断面", choice_page=index, choice_page_size=50)
+        summary = page["section_summary"]
+        versions = versions or summary["model_generations"]
+        if versions != summary["model_generations"]:
+            raise ValueError("Section generation changed while paging")
+        for row in summary["candidates"]:
+            if row["section_id"] in ids or not row["cross_device_count"] or not row["cross_grid_pairs"]:
+                raise ValueError("Duplicate or unsupported section")
+            ids.add(row["section_id"])
+        if summary["next_choice_page"] is None:
+            break
+        if actions[0]["arguments"]["choice_page"] != index + 1:
+            raise ValueError("Invalid section continuation")
+    if not ids or len(ids) != summary["total_candidates"] or summary["next_choice_page"]:
+        raise ValueError("Incomplete section results")
+    print(json.dumps(dict(section_candidates=len(ids), groups=counts, topology_plans=len(groups), province_groups=len(seen),
                           model_counts=first["counts"], values_checked=False)))
 
 

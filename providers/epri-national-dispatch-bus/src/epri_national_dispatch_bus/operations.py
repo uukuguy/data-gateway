@@ -148,6 +148,13 @@ class NationalBus:
             if any(v is not None for v in (object_names,plant_name,object_name,business_scope,
                                             preferred_data_source_id,start_time,end_time)) or object_type!='电网':
                 raise ValueError('National topology discovery takes no object, metric scope or time window')
+            if business_goal == '省间断面':
+                from .section_atlas import discover
+                result = discover(self.directory_catalog(), choice_page, choice_page_size)
+                if result.get('section_summary'):
+                    data.pop('business_map', None)
+                    data.pop('agent_guidance', None)
+                return {**result, **data}
             from .business_navigation import topology_overview
             return {**topology_overview(self, choice_page, choice_page_size), **data}
         if (object_type == '发电机' and object_name and object_name.endswith(('电厂','电站','电厂左岸','电厂右岸','电站左岸','电站右岸'))
@@ -161,6 +168,12 @@ class NationalBus:
                 start_time=start_time,end_time=end_time,sample_minutes=sample_minutes,business_scope=business_scope,
                 preferred_data_source_id=preferred_data_source_id,choice_page=choice_page,choice_page_size=choice_page_size)
             if group.get('group_summary'):
+                summary = group['group_summary']
+                group['batch_summary'] = dict(state=group['object_group']['state'],
+                    member_count=summary['total_members'], action_batches=summary['action_batches'],
+                    requested_window=dict(start_time=start_time, end_time=end_time),
+                    requested_window_verified=False, next_actions=group['next_actions'],
+                    instruction='历史命中和来源选项数均不能证明本窗覆盖。执行全部就绪动作，按返回值逐台核验。')
                 data.pop('business_map', None)
                 data.pop('agent_guidance', None)
             return {**group,**data}
@@ -225,7 +238,10 @@ class NationalBus:
         page=self.directory_catalog().model(domain,table,columns,filters,page_index,page_size,refresh=access_mode=='source',allow_source=access_mode!='cache')
         linked = model_relations(table, page)
         if table in ('SG_CON_SECTION_B','SG_CON_CONNECTIONLINE_B','SG_DEV_ACLINE_B','SG_CON_HVDCSYS_B'):
-            linked = {'province_lookup': dict(tool='discover_national_bus',
+            linked = {'section_lookup': dict(tool='discover_national_bus',
+                arguments=dict(business_goal='省间断面',choice_page_size=50),
+                applicable_when='断面按成员关系核验。联络线不是断面，不可直接报作断面清单。'),
+                'province_lookup': dict(tool='discover_national_bus',
                 arguments=dict(business_goal='省间通道',choice_page_size=50),
                 applicable_when='跨省汇总先读 topology.province_summary，勿逐页遍历明细。断面成员、经营区边界仍需核实。'), **linked}
         if access_mode == 'source':
@@ -322,6 +338,12 @@ class NationalBus:
         elif kind == 'tables' and queries is None and data.get('read_from') in ('local_index','offline_snapshot'):
             from .data_atlas import summarize_table_families
             data['table_families'] = summarize_table_families(catalog, query, object_code)
+        if not hasattr(catalog, 'atlas_records') and any(
+                token in word for word in [table or '', *(queries or [query or ''])]
+                for token in ('断面', 'CON_SECTION', 'CON_CONNECTIONLINE')):
+            data = dict(section_lookup=dict(tool='discover_national_bus',
+                arguments=dict(business_goal='省间断面', choice_page_size=50),
+                applicable_when='按成员核对省间断面候选，不能用联络线替代。'), **data)
         return data
 
     def _live_directory(self,kind,query='',table=None,page_index=1,limit=20,object_code=None,service_tables=None):

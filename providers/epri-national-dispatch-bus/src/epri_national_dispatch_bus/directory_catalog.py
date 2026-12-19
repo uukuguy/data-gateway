@@ -6,7 +6,10 @@ from pathlib import Path
 from data_gateway.contracts import result,gap
 from .source import BridgeError
 
+from . import section_atlas
 BINDINGS={
+ section_atlas.TABLE:('container','dcloud.model.common.ConModel','断面成员关系',section_atlas.COLUMNS),
+ 'SG_DEV_DCLINE_B':('transmission','dcloud.model.dev.TransmitDevModel','直流线路',['ID','NAME','DCSYSTEM_ID']),
  'SG_CON_ES_B':('container','dcloud.model.common.ConModel','储能',['ID','NAME','CONNECTIVE_PG_ID']),
  'SG_CON_DCPOLE_B':('container','dcloud.model.common.ConModel','直流极',['ID','NAME','ST_ID','SYS_ID']),
  'SG_CON_HVDCSYS_B':('container','dcloud.model.common.ConModel','直流系统',["ID","NAME","SEND_PG","RECEIVE_PG","VOLTAGE_TYPE","CAPACITY","OPERATE_STATE"]),
@@ -41,6 +44,7 @@ def normalized(kind,row,codes,table=None,code_only=()):
  if kind in ('fields','metrics'):identity=json.dumps([attrs.get(k) for k in ('TABLE_NAME_ENG',key,'OBJ_ID','GEN_TYPE','OWNER')],ensure_ascii=False)
  label=attrs.get({'tables':'TABLE_NAME_CHN','types':'NAME_CHN','fields':'PROPERTY_NAME_CHN','metrics':'NAME_CHN','objects':'NAME'}[kind]) or str(raw)
  out={'object_id':identity,'name':label,'table':table or DICTIONARIES.get(kind),'attributes':attrs,'source_codes':codes,'missing_translation_fields':[k for k in code_only if codes.get(k)==row.get(k)]}
+ if kind=='objects' and table==section_atlas.TABLE and 'N' in attrs:out['object_id']=section_atlas.identity(out)
  if kind=='objects' and table=='SG_DEV_GENERATOR_B' and codes.get('ST_ID'):out['relations']={'ST_ID':{'table':'SG_CON_PLANT_B','evidence':'declared generator station relation'}}
  if kind=='tables':out['access']={'query_configured':True,'model_binding_configured':attrs.get('TABLE_NAME_ENG') in MODEL_DOMAINS,'data_coverage_verified':False,'requires_prepare':True}
  return out
@@ -229,6 +233,7 @@ class DirectoryCatalog:
   return self._public('objects',args,lambda:self.bus._live_model(domain,table,columns,filters,page_index,page_size),refresh,allow_source)
  def index_query(self,kind,args,key):
   table=args.get('table');query=args.get('query') or '';obj=args.get('object_code');filters=args.get('filters') or {};columns=args.get('columns')
+  if kind=='objects' and table==section_atlas.TABLE:return None
   if args.get('domain') and (table not in BINDINGS or args['domain']!=BINDINGS[table][0]):return None
   if kind=='objects' and not (set(columns or [])|set(filters))<=set(BINDINGS.get(table,('','','',[]))[3]):return None
   where=['target=?','generation=?'];params=[]
@@ -300,7 +305,7 @@ class DirectoryCatalog:
     if existing and existing['staging'] and key in ATLAS_TABLES:
      db.execute('DELETE FROM '+ATLAS_TABLES[key]+' WHERE generation=?',(existing['staging'],))
     if existing and existing['staging']:db.execute('DELETE FROM records WHERE target=? AND generation=?',(key,existing['staging']))
-    page_size=min(size,200) if key.startswith('dictionary:') else size
+    page_size=min(size,200) if key.startswith('dictionary:') or key=='model:'+section_atlas.TABLE else size
     db.execute("INSERT INTO targets(key,staging,page,state,requested,page_size) VALUES(?,?,1,'queued',1,?) ON CONFLICT(key) DO UPDATE SET staging=excluded.staging,page=1,expected=NULL,state='queued',requested=1,error=NULL,page_size=excluded.page_size",(key,uuid.uuid4().hex,page_size))
    db.execute("INSERT OR REPLACE INTO settings VALUES('next_tick','0')")
   return self.status()
@@ -329,6 +334,7 @@ class DirectoryCatalog:
      with self.db() as db:db.execute("UPDATE targets SET state='running' WHERE key=?",(key,))
      size=r['page_size'] or min(policy['page_size'],200)
      if kind=='dictionary':data=self.bus._live_directory(name,page_index=page,limit=size)
+     elif name==section_atlas.TABLE:data=section_atlas.read_page(self.bus,page,size)
      else:
       domain,_,_,columns=BINDINGS[name];data=self.bus._live_model(domain,name,columns,page_index=page,page_size=size,metadata_batch=True)
      if r['expected'] is not None and r['expected']!=data['reported_count']:raise BridgeError('source_catalog_count_changed')

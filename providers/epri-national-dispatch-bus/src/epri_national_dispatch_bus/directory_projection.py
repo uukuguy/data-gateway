@@ -580,11 +580,17 @@ def project_directory_facts(
         group = data.get('object_group') or {}
         members = group.get('members', [])
         tables = {m['object']['table'] for m in members if m.get('object')}
+        section = data.get('section_summary')
+        if section:
+            tables = {'SG_CON_SECTION_B'}
         for tbl, meta in CORE_TABLES.items():
             if tables and tbl not in tables:
                 continue
             _merge_type(types_by_code, _type_entry_from_meta({**meta, 'source_table': tbl}))
         resolutions = data.get('business_resolutions')
+        if section:
+            resolutions = [dict(object_table='SG_CON_SECTION_B', object_candidates=[
+                dict(ID=r['section_id'], NAME=r['name']) for r in section['candidates']])]
         if members:
             resolutions = [dict(object_table=m['object']['table'], object=m['object'])
                            for m in members if m.get('object')]

@@ -60,7 +60,7 @@ def province(grid, grids):
     return None
 
 
-def summarize(grids, stations, lines, dc):
+def summarize(grids, stations, lines, dc, crossings=None):
     groups, reasons = Counter(), Counter()
     for kind, rows in [('ac', lines), ('dc', dc)]:
         for row in rows:
@@ -71,6 +71,8 @@ def summarize(grids, stations, lines, dc):
                 ends = [row.get(k) for k in ('SEND_PG','RECEIVE_PG')]
                 state = row.get('OPERATE_STATE')
             a, b = (province(g, grids) for g in ends)
+            if crossings is not None:
+                crossings[row['ID']] = (kind, a, b)
             if not a or not b:
                 reasons[kind + '_unresolved'] += 1
             elif a == b:
@@ -88,7 +90,8 @@ def summarize(grids, stations, lines, dc):
         constraint='含各运行状态，未限定经营区。模型数不能替代在运回路数、断面限额或容量。')
 
 
-def local_topology(catalog):
+def local_topology(catalog, sections=False):
+    from . import section_atlas
     if not hasattr(catalog, 'db'):
         return None
     grid, plant, sub, line, dc = ('SG_CON_PWRGRID_B', 'SG_CON_PLANT_B', 'SG_CON_SUBSTATION_B',
@@ -99,7 +102,13 @@ def local_topology(catalog):
         versions = active_models(catalog, db, [grid, plant, sub, converter_station, 'SG_CON_ES_B', line, dc])
         if not versions:
             return None
-        cached = getattr(catalog, '_province_summary', None)
+        if sections:
+            more = active_models(catalog, db, [section_atlas.SECTION, section_atlas.TABLE, section_atlas.DCLINE])
+            if not more:
+                return None
+            versions.update(more)
+        key = '_section_summary' if sections else '_province_summary'
+        cached = getattr(catalog, key, None)
         if cached and cached[0] == versions:
             return dict(cached[1])
         def read(t):
@@ -109,7 +118,12 @@ def local_topology(catalog):
             return None
         stations = {r['ID']: r.get(field) for t,field in [(plant,'CONNECTIVE_PG_ID'),(sub,'PG_ID'),(converter_station,'PG_ID'),('SG_CON_ES_B','CONNECTIVE_PG_ID')]
                     for r in read(t)}
-        summary = summarize(grids, stations, read(line), read(dc))
+        crossings = {} if sections else None
+        summary = summarize(grids, stations, read(line), read(dc), crossings)
+        if sections:
+            summary = section_atlas.classify(
+                {r['ID']:r for r in read(section_atlas.SECTION)}, read(section_atlas.TABLE), crossings,
+                {r['ID']:r.get('DCSYSTEM_ID') for r in read(section_atlas.DCLINE)})
         summary['model_generations'] = versions
-        catalog._province_summary = (versions, summary)
+        setattr(catalog, key, (versions, summary))
         return dict(summary)
