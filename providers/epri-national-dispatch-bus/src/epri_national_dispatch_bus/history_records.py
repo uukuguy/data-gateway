@@ -296,6 +296,7 @@ def _day_ahead_partition(bus, catalog, result, table, part, start, stop):
 
 # Additional catalog-confirmed routes; never fall back to a parent object's metric.
 SPECIAL = {
+    '1213': ('SG_DEV_ALACLINE_B', 'SG_DEV_ALACLINE_H1_MEA', 'ID', 'CREATE_TIME'),
     '1210': ('SG_DEV_ACLINEEND_B', 'SG_DEV_ACLINE_H1_MEA', 'ACLINEEND_ID', 'CREATE_TIME'),
     '1211': ('SG_DEV_DCLINEEND_B', 'SG_DEV_DCLINE_H1_MEA', 'DCLINEEND_ID', 'CREATE_TIME'),
     '0403': ('SG_CON_CONNECTIONLINE_B', 'SG_CON_CONNECTIONLINE_F_SCHEDULE', 'ID', 'CREATE_DATE'),
@@ -310,7 +311,9 @@ def special_plan(bus, catalog, result, oid, start, end, stop):
     base, family, key, stamp = SPECIAL[code]
     endpoint = key != 'ID'
     daily = code == '0021'
-    if not endpoint and (start.hour or end-start != timedelta(days=1)):
+    single_line = code == '1213'
+    hourly = stamp == 'CREATE_TIME'
+    if not hourly and (start.hour or end-start != timedelta(days=1)):
         return stop('full_date_required', '按原始业务日期查询完整北京时间日，禁止自行扩窗。')
     table = f'{family}_{start.year}'
     columns = [key, stamp, 'MEAS_TYPE']
@@ -318,7 +321,9 @@ def special_plan(bus, catalog, result, oid, start, end, stop):
         columns += ['DATA_VERSION', 'MAX_VALUE', 'MIN_VALUE', 'INTEGRAL_POWER']
     else:
         columns += ['DATASOURCE_ID']
-        if endpoint:
+        if single_line:
+            columns += ['ALACLINEEND_ID', *SLOTS]
+        elif endpoint:
             columns += ['ID', 'ST_ID', *SLOTS]
         else:
             if stamp == 'DATA_DATE':
@@ -332,7 +337,7 @@ def special_plan(bus, catalog, result, oid, start, end, stop):
         return stop('history_schema_unconfirmed', '分区或所需字段不完整。')
     filters = [dict(field=key, op='eq', value=oid),
                dict(field='MEAS_TYPE', op='eq', value=str(int(result['metric_id'])) if daily else result['metric_id']),
-               dict(field=stamp, op='gte' if endpoint else 'eq', value=start.strftime('%Y-%m-%d %H:%M:%S'))]
+               dict(field=stamp, op='gte' if hourly else 'eq', value=start.strftime('%Y-%m-%d %H:%M:%S'))]
     def unique(table_name, identity, names):
         sql = f"SELECT {','.join(names)} FROM SG_DB:{ident(table_name)} WHERE ID={literal(identity)}"
         page = query_sql(bus.call, table_name, names, sql, page_size=2, query_class='model_detail')
@@ -343,16 +348,29 @@ def special_plan(bus, catalog, result, oid, start, end, stop):
         model = unique(base, oid, ['ID','LINE_ID','ST_ID'] if endpoint else ['ID'])
         if not model:
             return stop('history_object_unconfirmed', '基础对象未唯一命中。')
+    if hourly:
+        filters.append(dict(field=stamp, op='lt', value=end.strftime('%Y-%m-%d %H:%M:%S')))
+    if single_line:
+        endpoint_table = 'SG_DEV_ALACLINEEND_B'
+        sql = f'SELECT ID,LINE_ID FROM SG_DB:{endpoint_table} WHERE LINE_ID={literal(oid)}'
+        page = query_sql(bus.call, endpoint_table, ['ID','LINE_ID'], sql, page_size=2, query_class='model_detail')
+        ends = list(original_rows(page))
+        if (page.get('next_page') or page['reported_count'] != 1 or len(ends) != 1
+                or ends[0].get('LINE_ID') != oid or not re.fullmatch('1214[0-9]{14}', str(ends[0].get('ID')))):
+            return stop('history_endpoint_unconfirmed', '单端线路未唯一关联到同一线路的线端，禁止代用其他端点。')
+        result.update(line_endpoint_id=ends[0]['ID'])
+        filters.append(dict(field='ALACLINEEND_ID', op='eq', value=ends[0]['ID']))
     if endpoint:
         parent = model.get('LINE_ID')
         if not parent or not unique(base.replace('END_B','_B'), parent, ['ID']):
             return stop('history_parent_unconfirmed', '线端所属线路未唯一核实。')
-        filters.append(dict(field=stamp, op='lt', value=end.strftime('%Y-%m-%d %H:%M:%S')))
         result.update(parent_line_id=parent, station_id=model.get('ST_ID'))
     result.update(state='record_plan_ready', history_table=table, object_id=oid,
-                  evidence_kind='daily_statistics' if daily else 'line_endpoint' if endpoint else 'schedule_or_forecast',
+                  evidence_kind='single_ended_line' if single_line else 'daily_statistics' if daily else 'line_endpoint' if endpoint else 'schedule_or_forecast',
                   model_verified=bool(base), requested_window_verified=False,
                   constraint='仅生成读取计划。线端须逐行核对所属线路和厂站。来源、创建日期、数据日期及版本分别保留，不混算。日统计不能证明组织层级，计划预测不能代替实绩。')
+    if single_line:
+        result['constraint'] = '仅生成原窗口的单端线路记录计划。按线路 ID 和所属线端 ALACLINEEND_ID 同时限定，逐来源保留原始槽值，未证明单位和业务质量。'
     result['next_actions'].append(dict(tool='prepare_national_query',
         arguments=dict(table=table, columns=columns, filters=filters, page_size=100,
                        max_source_calls=4, wait_seconds=15, inline_limit=10),

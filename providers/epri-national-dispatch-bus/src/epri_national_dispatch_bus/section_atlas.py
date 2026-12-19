@@ -183,15 +183,18 @@ def discover(catalog, page, size):
         actions.append(action('discover_national_bus', dict(business_goal='省间断面',
             choice_page=page+1, choice_page_size=size), '继续核对断面候选', ['section_candidates']))
     pages = (len(rows) + size - 1) // size
-    paging = dict(state='candidates_only', root_groups=result.get('root_groups'),
+    paging = dict(state='candidates_only', total_candidates=len(rows), total_pages=pages,
+                  choice_page=page, next_choice_page=result['next_choice_page'],
+                  rows_after_page=max(0, len(rows)-start-size),
+                  page_contains_all=(page == 1 and size >= len(rows)),
+                  delivery_rule=f'全量候选共 {len(rows)} 行，分 {pages} 页。本次仅返回第 {page} 页。交付前须校验从第 1 页到末页的唯一断面数等于 {len(rows)}。不足时只能标注部分样本，不能把已读取行数报为总数。',
+                  root_groups=result.get('root_groups'),
                   grouping_rule='按 section_root 汇总，含顶层直挂 direct 和全部下级 descendant。直接筛 GRID_ID 会漏掉下级，还会引入未核实跨省的断面。仅用 candidates 作为清单行。',
                   operating_area_verified=False,
                   complete_inventory=False, member_quality=result.get('member_quality'),
                   grid_manager_coverage=result.get('grid_manager_coverage'),
                   grid_relations=result.get('grid_relations'), top_grids=result.get('top_grids'),
-                  total_candidates=len(rows), total_pages=pages, choice_page=page,
-                  choice_page_size=size, returned=len(result['candidates']),
-                  next_choice_page=result['next_choice_page'], stop=page >= pages,
+                  choice_page_size=size, returned=len(result['candidates']), stop=page >= pages,
                   instruction='先报 root_groups 的 total、direct、descendant，交流独有、直流独有和混合互斥。按 grid_relations 分列同顶层和跨顶层候选，电网层级不证明经营权，禁止声称已取得经营区完整清单。按 member_quality 分列未声明、明确不符和一致数，未归类可重叠。最多读到 total_pages，stop 为真立即停止，不再遍历明细。',
                   constraint=result.get('constraint'))
     return dict(batch_summary=paging, section_summary=result, next_actions=actions)

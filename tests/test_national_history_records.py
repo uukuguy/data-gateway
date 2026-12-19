@@ -145,3 +145,29 @@ def test_daily_stat_plan_never_reads_organization():
     assert result['state'] == 'record_plan_ready' and not result['model_verified']
     assert result['next_actions'][0]['arguments']['columns'] == cols
     assert not result['requested_window_verified']
+
+
+@pytest.mark.parametrize('fault', [None,'missing','duplicate','wrong_line','wrong_type'])
+def test_single_ended_line_requires_unique_link(fault):
+    oid, end = '1213'+'0'*14, '1214'+'1'*14
+    table = 'SG_DEV_ALACLINE_H1_MEA_2026'
+    def directory(kind, **kw):
+        if kind == 'metrics':
+            return page([dict(OBJ_ID='1213', MEAS_ID='00002001')])
+        assert kind == 'fields' and kw['table'] == table
+        return page([dict(TABLE_NAME_ENG=table, PROPERTY_NAME_ENG=k) for k in KEYS+SLOTS+['ALACLINEEND_ID']])
+    bus = SimpleNamespace(call=None, directory_catalog=lambda: SimpleNamespace(directory=directory))
+    link = dict(ID='1210'+'1'*14 if fault=='wrong_type' else end, LINE_ID='other' if fault=='wrong_line' else oid)
+    rows = [link] * {'duplicate':2,'missing':0}.get(fault,1)
+    with patch('epri_national_dispatch_bus.history_records.query_sql',
+               side_effect=[page([dict(ID=oid)]),page(rows)]):
+        r = discover_history(bus,'1213',[oid],'00002001',START,END,True)
+    if fault:
+        assert r['state']=='history_endpoint_unconfirmed' and not r['next_actions']
+        return
+    assert r['evidence_kind']=='single_ended_line' and r['model_verified'] and not r['requested_window_verified']
+    args = r['next_actions'][0]['arguments']
+    assert args['table']==table and 'ALACLINEEND_ID' in args['columns']
+    assert [(f['field'],f['op'],f['value']) for f in args['filters']] == [
+        ('ID','eq',oid),('MEAS_TYPE','eq','00002001'),('CREATE_TIME','gte','2026-12-01 12:00:00'),
+        ('CREATE_TIME','lt','2026-12-01 13:00:00'),('ALACLINEEND_ID','eq',end)]
