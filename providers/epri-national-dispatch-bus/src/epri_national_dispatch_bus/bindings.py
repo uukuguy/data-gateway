@@ -162,6 +162,9 @@ def _lookup_history_key_rows(service,method,object_ids,metric_ids,start_time,end
         raise ValueError('Select 1–8 unique metrics for history key lookup')
     start,end=(aware(t).astimezone(ZoneInfo('Asia/Shanghai')) for t in (start_time,end_time))
     if start>=end:raise ValueError('Increasing original window required')
+    replay = getattr(service, 'replay_candidates', None)
+    if replay is not None:
+        return replay(method, object_ids, metric_ids, start_time, end_time)
     anchor=start.replace(minute=0,second=0,microsecond=0);stop=anchor+timedelta(hours=1)
     table=ROUTES[method][1].removesuffix('_B')+'_H1_MEA_'+str(anchor.year)
     window_info={'table':table,'start':anchor.isoformat(),'end_exclusive':stop.isoformat(),'basis':'first source hour intersecting original window; key evidence only, not replacement of business query'}

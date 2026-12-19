@@ -12,3 +12,29 @@
 智能体隔离复测可使用本项目虚拟环境的 Python，以脚本绝对路径和 `--stdio` 为参数启动。调用 `replay_grid`，参数为 `{"grid":"安徽电网","date":"2026-12-01"}` 或换成河北电网。仅限受信任的本地测试客户端。该工具验证固定窗口的分析与答复，未覆盖在线目录发现、任务调度或模型自行选指标。原始文件及同名 .sha256 校验文件须同时存在，校验用于检测意外损坏。
 
 复测使用网关的时间对齐和比值计算代码，再用独立的十进制计算核对峰值和分项。缺测不插值，分母为零跳过。固定样本用于历史回归，不代表当前总线可用性。
+
+## 私有 Atlas 网关与本地模型
+
+本机在项目根目录直接运行以下命令。第一条从本机原题文件读取问题，通过回环地址上的 Ollama Qwen3-4B-Instruct-2507:Q8_0 提取电网、日期及风电、光伏、发受电原文。程序核对原文，按固定的单日渗透率工作流调用 MCP。模型不会拿到量测值。第二条无需模型，启动独立 stdio 服务验证目录、来源、取数、分页、分析和越界拒绝。
+
+```sh
+.venv/bin/python -m scripts.ask_private_national_grid < runtime/atlas-replay/question.txt
+.venv/bin/python -m scripts.check_private_national_atlas
+```
+
+其他受信任的本地智能体可载入私有配置 `runtime/atlas-replay/mcp.json`。也可将项目虚拟环境 Python 和 `scripts/private_national_atlas.py` 的绝对路径分别作为命令和唯一参数。无须配置内网地址、令牌或连接文件。服务禁止网络连接，使用只读 SQLite 和进程私有临时任务目录，关闭后任务失效。目录版本固定，时效不随当前时钟重判。回放中的请求计数只表示本地分片调用。不要将该配置或数据发布到共享离线网关。
+
+- 使用 `discover_national_bus`、`search_national_directory` 和 `query_national_model_records` 核对对象和口径。量测发现使用 `lookup_source=true`，依据候选 evidence.samples 检查原窗口。多来源须核对共同来源，空窗不补零。
+- `list_offline_windows` 按方法、对象和指标分页面向历史任务列出可用窗口。移除 samples 后可将其余字段传入 `prepare_national_measurement_query`。支持原采样网格上的子窗口。优先匹配精确窗口，重复采集取最后一条，分片不跨任务拼接。
+- `list_offline_queries` 分页列出结构化查询条件。将请求传给 `prepare_national_query` 再以 `read_national_result` 分页读取。仅允许已采集的表、字段、域、过滤和分组聚合组合，重复组合取最后一次。不会用近似条件推断结果。
+- 未收录的对象、来源或日期不能据此判定生产无数据。模型入口仅处理明确三分项的单日题。其余问题通过通用工具测试。没有还原用户附件、历史会话依赖或 dky3-dev、dky3-stable 的模型与权限环境。
+
+### 数据与验收范围
+
+2026-12-19 从三区试用实例提取活动目录 1,371,809 行、358 个成功量测任务的 1,196,701 个样本、1,377 个成功结构化任务的 250,007 行。保留业务编码和原数值，不复制连接配置、令牌、原始任务号或调用日志。各库独立读取，无跨库事务一致性保证。
+
+验收检查了 323 个去重对象窗口的回放点数和边界，其中 46 个为空。其余共 1,056,029 点，窗口间可能重叠。电网、电厂、发电机、直流系统和断面各抽一个窗口走 MCP 任务链。1,000 组不同结构化条件覆盖 118 张表，逐组检查任务和首屏。另核验 17 组业务发现、1,241 条声明归属及两省逐分钟回放。以上不等于 26 道原始会话均已端到端验收。
+
+### 私有制品重建
+
+本机已有索引。需要重建时停止该私有进程，在项目根目录执行 `.venv/bin/python scripts/private_national_atlas.py --build`。该命令验证本地两个 gzip 包的 SHA-256 后重建数据库，不使用网络。仅在获准的三区实例内运行 `scripts/export_private_national_replay.py`，默认输出目录和量测，传 `--records` 输出结构化查询。输出为二进制 gzip 流，分别保存为私有目录中的 atlas.jsonl.gz 和 records.jsonl.gz，校验文件为 atlas.sha256 和 records.sha256。两省独立基准文件须单独保留，刷新数据不能自动覆盖基准。
