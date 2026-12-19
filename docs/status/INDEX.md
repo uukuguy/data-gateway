@@ -21,7 +21,7 @@
 
 - [国调离线导图与快照交换契约](../integration/2026-12-17-national-offline-atlas.md)记录本机三工具、快照边界及第二阶段交换格式草案。
 
-- [国调内生数据导图与元数据检索实施方案](../design/2026-12-17-national-data-atlas-plan.md)（本地 r17 已修正部分口径与对象组解析，三区仍为 r15，[Phase 4 真实指令验收仍开放](../validation/2026-12-18-atlas-instruction-review.md)，见 [r15 验收](../validation/2026-12-18-national-atlas.md)）：基于 66 全量日志与 `SG_SYS_MEAS_B` 现场实证，明确 Data Gateway 与 AKG 分工、废除 `TABLE_NAME_ENG` 硬门禁放行 84.6% 电网指标、构建离线多维数据导图索引及实证覆盖画像，并定义多选项暴露契约 `choice_points`。
+- [国调内生数据导图与元数据检索实施方案](../design/2026-12-17-national-data-atlas-plan.md)（本地和三区 r17 已同步，[Phase 4 真实指令验收仍开放](../validation/2026-12-18-atlas-instruction-review.md)，见 [r17 验收](../validation/2026-12-18-national-atlas.md)）：基于 66 全量日志与 `SG_SYS_MEAS_B` 现场实证，明确 Data Gateway 与 AKG 分工、废除 `TABLE_NAME_ENG` 硬门禁放行 84.6% 电网指标、构建离线多维数据导图索引及实证覆盖画像，并定义多选项暴露契约 `choice_points`。
 - [Capstone 国调执行链协同调优说明](../integration/2026-12-17-capstone-national-execution-tuning.md)拆解端到端与网关服务端耗时口径（76.18s vs 9.83s），明确两轮优化能力及 Capstone 侧并行/批量/一步参数/小时汇总调优规范。
 - [AKG 双仓协作与验收](../integration/2026-12-12-akg-cooperation.md)记录 P07 与独立 AKG A02/A03 的接口、回归入口和现场边界。
 
