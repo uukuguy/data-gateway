@@ -417,5 +417,7 @@ def load(gateway,contract):
             if contract.get('version', '').endswith('-offline.2'):
                 describe_snapshot_parameters(tool.parameters)
         tool.meta={'data-gateway/availability':{'status':'configured' if available else 'not_configured','live_data_verified':False}}
+        if replay_path and name=='discover_national_bus':
+            tool.meta['data-gateway/availability']['measurement_route']='historical_window_v1'
         bindings[item['execution']['target']]=tool
     return bindings

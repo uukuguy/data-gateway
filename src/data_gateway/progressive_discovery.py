@@ -121,6 +121,9 @@ class Snapshot:
             self.bodies[key] = bodies
         self.providers = service.tool_levels(sorted(service.runtime.published))['providers']
         self.gateway_rules = service.runtime_rules()
+        from .measurement_routing import GUIDE, routes
+        if "discover_data_capabilities" in service.platform and any(routes(service.runtime)):
+            self.gateway_rules["measurement_routing"] = GUIDE
         self.views_revision = views_revision
         self.verified_view_summary = deepcopy(verified_view_summary or {"total_verified": 0})
         self.view_search_aliases = list(view_search_aliases or [])
@@ -157,9 +160,11 @@ class Snapshot:
             if name in available:
                 by_provider.setdefault(available[name], []).append(name)
         result = []
+        if "measurement_routing" in self.gateway_rules and "discover_data_capabilities" in available:
+            result.append("discover_data_capabilities")
         for index in range(16):
             for names in by_provider.values():
-                if index < len(names):
+                if index < len(names) and names[index] not in result:
                     result.append(names[index])
                     if len(result) == 16:
                         return result

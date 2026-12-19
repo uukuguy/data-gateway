@@ -161,6 +161,94 @@ def records_db(root):
 
 
 class ReplayBus(NationalBus):
+    def discover(self, **kwargs):
+        data = super().discover(**kwargs)
+        rows = data.get("business_resolutions")
+        if not rows or not kwargs.get("start_time") or not kwargs.get("end_time"):
+            return data
+        if not kwargs.get("object_name") or kwargs.get("preferred_data_source_id"):
+            return data
+        if any(
+            not r.get("object")
+            or not r.get("metric")
+            or not r.get("metric_owner")
+            or r["state"] not in {"ready_for_measurement_prepare", "ready_for_binding_lookup"}
+            for r in rows
+        ):
+            data["window_check"] = dict(state="needs_clarification", reasons=[r["state"] for r in rows])
+            return data
+        start, end = kwargs["start_time"], kwargs["end_time"]
+        step = kwargs.get("sample_minutes", 1)
+        lo, hi = millis(start), millis(end)
+        stride = step * 60000
+        expected = len(range(lo, hi, stride))
+        checks, choices, descriptors = [], [], []
+        with database(self.archive) as db:
+            for row in rows:
+                obj = row["object"]["id"]
+                metric = row["metric"]["MEAS_ID"]
+                method = row["metric_owner"]["measurement_method"]
+                sources = captured(db, method, obj, metric, step, lo, hi)
+                counts = {}
+                for source, index in sources.items():
+                    counts[source] = db.execute(
+                        """SELECT count(*) FROM samples WHERE id=? AND obj=? AND stamp>=? AND stamp<?
+                        AND (stamp-?) % ?=0 AND quality='valid' AND value IS NOT NULL""",
+                        (index, obj, lo, hi, lo, stride),
+                    ).fetchone()[0]
+                full = {s for s, n in counts.items() if n == expected and expected > 0}
+                choices.append(full)
+                state = (
+                    "complete"
+                    if full
+                    else "not_captured"
+                    if not counts
+                    else "incomplete"
+                    if any(counts.values())
+                    else "no_valid_samples"
+                )
+                checks.append(
+                    dict(
+                        goal=row["business_goal"],
+                        metric_id=metric,
+                        state=state,
+                        valid_points=max(counts.values(), default=0),
+                        expected_points=expected,
+                    )
+                )
+                descriptors.append(
+                    dict(
+                        method=method,
+                        object_ids=[obj],
+                        metric_id=metric,
+                        start_time=start,
+                        end_time=end,
+                        sample_minutes=step,
+                    )
+                )
+        common = set.intersection(*choices)
+        state = (
+            "complete"
+            if len(common) == 1
+            else "ambiguous"
+            if common
+            else "no_common_source"
+            if all(choices)
+            else "incomplete"
+        )
+        data["window_check"] = dict(state=state, metrics=checks, business_quality="unknown", unit="unknown")
+        if len(common) == 1:
+            (source,) = common
+            data["next_actions"] = [
+                dict(
+                    tool="prepare_national_measurement_query",
+                    arguments=dict(d, data_source_id=source, wait_seconds=15),
+                    purpose="同一来源已覆盖原窗口，按原采样间隔取数。",
+                )
+                for d in descriptors
+            ]
+        return data
+
     def background_tick(self, can_access=lambda: True):
         return None
 

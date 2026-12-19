@@ -43,6 +43,34 @@ async def check(session, *, local=False):
     assert total == data["reported_count"]
     print("指标声明逐页核对通过", total)
 
+    if local:
+        inventory_result = await session.call_tool("discover_data_inventory", {})
+        assert "measurement_routing" in inventory_result.structuredContent["provenance"]
+        for i, year, expected in [
+            (0, 2026, "complete"),
+            (1, 2026, "no_valid_samples"),
+            (0, 2040, "not_captured"),
+            (2, 2026, "needs_clarification"),
+        ]:
+            _, grid, goals, _ = CASES[i]
+            reply = await session.call_tool(
+                "discover_data_capabilities",
+                dict(
+                    object_name=grid,
+                    business_goals=goals,
+                    **{k: v.replace("2026", str(year)) for k, v in WINDOW.items()},
+                ),
+            )
+            packet = reply.structuredContent
+            (route,) = packet["data"]["checks"]
+            actions = packet["provenance"]["next_actions"]
+            if expected == "complete":
+                assert route["state"] == "complete" and len(actions) == 3
+                assert len({a["arguments"]["data_source_id"] for a in actions}) == 1
+            else:
+                assert not actions and packet["status"] == "partial"
+                assert route["state"] == expected or route["metrics"][0]["state"] == expected
+        print("通用入口同源、缺测、未收录、口径澄清通过")
     if not local:
 
         async def inventory(tool, **kw):

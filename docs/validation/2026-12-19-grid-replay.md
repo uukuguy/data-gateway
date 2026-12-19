@@ -52,3 +52,11 @@ PYTHONPATH=.:$(echo ../capstone/packages/*/src | tr ' ' ':') .venv/bin/python sc
 本机实例仅监听回环。国调提供方单独配置 private_replay_path 指向本机 runtime/atlas-replay，state_path 指向实例独立任务目录。使用 scripts/national_snapshot_contracts.py 中的 replay_registrations() 生成国调工具注册。不可混用在线连接、令牌文件或 metadata_only 配置。离线目录包仍使用 registrations()，不含私有数据。
 
 实际 HTTP MCP 发现 111 个工具，其中 20 个国调工具。安徽 4,320 点、河北 2,880 点逐点一致。Capstone 新连接已发现国调入口，本机模型提取问题分项后，由测试程序通过 Capstone 客户端调用国调工具，核对峰值、时间和同期两项出力。未验证已有会话的模型自主选路。旧 SQLite 业务库及 epri-query 的表覆盖独立，不能用其缺少 2026 分区判断国调回放覆盖。
+
+## r31 本地普通业务入口
+
+本地 18001 使用原连接。Capstone 验收从实际发布的入口工具说明开始。本机 Qwen 在六个入口中选择 discover_data_capabilities，再从原题提取对象、日期和分项。网关核对授权回放的原始时间窗、粒度、有效点数和来源交集，客户端按返回步骤取数。测试程序负责渗透率公式和对照检查。无需用户在问题中指定数据源。
+
+通用入口无参时仍返回能力目录。传 object_name、business_goals、start_time、end_time 和 sample_minutes 时，只有一个完整同源方案才返回可执行步骤。检查已覆盖安徽完整、河北缺测、未收录日期和口径不清四种情况。模型选入口与任务执行已通过上节 Capstone 命令复验，不代表所有自由对话已验收。
+
+本机仅国调历史回放声明了 historical_window_v1。旧库发现结果提示如何核对其他来源，未修改其原表、查询结果或来源身份。不将此项计为在线全库自动比较。

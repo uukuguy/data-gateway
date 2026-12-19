@@ -40,7 +40,7 @@ async def plan(question):
         return json.loads(reply.json()["message"]["content"])
 
 
-async def answer(session, question):
+async def answer(session, question, *, entry="discover_data_capabilities"):
     intent = await plan(question)
     roles = ("wind", "pv", "received")
     grid = intent["grid"]
@@ -59,51 +59,24 @@ async def answer(session, question):
             raise ValueError(f"{name} 未获得可用结果")
         return packet["data"]
 
-    discovery = await call("discover_national_bus", object_name=grid, business_goals=goals, **window)
-    rows = discovery["business_resolutions"]
-    if len(rows) != 3 or not all(r.get("object") and r.get("metric") for r in rows):
-        raise ValueError("对象或指标需要澄清")
-    (obj,) = {r["object"]["id"] for r in rows}
-    (method,) = {r["metric_owner"]["measurement_method"] for r in rows}
-    metrics = [r["metric"]["MEAS_ID"] for r in rows]
-    bindings = await call(
-        "discover_national_measurements",
-        method=method,
-        object_ids=[obj],
-        metric_ids=metrics,
-        lookup_source=True,
-        **window,
-    )
-    absent = [
-        goals[metrics.index(row["metric_id"])]
-        for row in bindings["batch_results"]
-        if not row["candidate_bindings"]
-    ]
-    if absent:
-        return dict(grid=grid, date=str(day), unavailable=absent, reason="未收录该窗口，不能推断总线缺测")
-    sources = {
-        r["metric_id"]: {b["data_source_id"] for b in r["candidate_bindings"] if b["evidence"]["samples"]}
-        for r in bindings["batch_results"]
-    }
-    missing = [goal for goal, mid in zip(goals, metrics) if not sources.get(mid)]
-    if missing:
-        return dict(
-            grid=grid, date=str(day), unavailable=missing, reason="该窗口已查过但未返回样本，无法计算"
-        )
-    common = set.intersection(*sources.values())
-    if len(common) != 1:
-        raise ValueError("无唯一共同来源，需核对口径")
-    inputs = []
-    for alias, metric in zip(roles, metrics):
-        task = await call(
-            "prepare_national_measurement_query",
-            method=method,
-            object_ids=[obj],
-            metric_id=metric,
-            data_source_id=next(iter(common)),
-            wait_seconds=15,
-            **window,
-        )
+    standalone = entry == "discover_national_bus"
+    reply = await session.call_tool(entry, dict(object_name=grid, business_goals=goals, **window))
+    packet = reply.structuredContent
+    if not packet or packet["status"] not in ("ok", "partial"):
+        raise ValueError("网关未能核对原窗口")
+    data = packet["data"]
+    checks = [data.get("window_check", {})] if standalone else data["checks"]
+    ready = checks[0].get("state") == "complete" if standalone else data["state"] == "ready"
+    if not ready:
+        return dict(grid=grid, date=str(day), checks=checks, reason="没有唯一且完整的同源窗口，无法计算")
+    actions = packet["provenance"]["next_actions"]
+    if len(actions) != len(roles):
+        raise ValueError("分项计划不完整")
+    inputs, metrics = [], []
+    for alias, action in zip(roles, actions, strict=True):
+        args = action["arguments"]
+        metrics.append(args["metric_id"])
+        task = await call(action["tool"], **args)
         if not task["execution_complete"] or task["point_count"] != 1440:
             raise ValueError("原窗口分钟覆盖不完整")
         inputs.append(dict(alias=alias, job_id=task["job_id"]))
@@ -154,7 +127,12 @@ async def main():
     )
     async with stdio_client(params) as (reader, writer), ClientSession(reader, writer) as session:
         await session.initialize()
-        print(json.dumps(await answer(session, sys.stdin.read().strip()), ensure_ascii=False))
+        print(
+            json.dumps(
+                await answer(session, sys.stdin.read().strip(), entry="discover_national_bus"),
+                ensure_ascii=False,
+            )
+        )
 
 
 if __name__ == "__main__":

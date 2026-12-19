@@ -187,12 +187,24 @@ def exercise_replay(registry):
             return SimpleNamespace(structuredContent=packet)
 
     question = (ROOT / 'runtime/atlas-replay/question.txt').read_text().strip()
-    actual = asyncio.run(answer(Session(), question))
+    import httpx
+    entries = {k: catalog['tools'][k]['description'][:320] for k in catalog['entry_tools']}
+    with httpx.Client(base_url='http://127.0.0.1:11434', trust_env=False, timeout=60) as client:
+        reply = client.post('/api/chat', json=dict(
+            model='Qwen3-4B-Instruct-2507:Q8_0',
+            messages=[dict(role='system', content='根据工具用途选择第一步工具，只返回工具名称。'
+                           + json.dumps(entries, ensure_ascii=False)), dict(role='user', content=question)],
+            stream=False, format=dict(type='string', enum=list(entries)),
+            options=dict(temperature=0, seed=42, num_predict=80)))
+        reply.raise_for_status()
+        entry = json.loads(reply.json()['message']['content'])
+    check(entry in entries, 'Model selected an unpublished entry')
+    actual = asyncio.run(answer(Session(), question, entry=entry.removeprefix('data_gateway_')))
     reference = replay_grid('安徽电网', '2026-12-01')
     check(actual['peak_time'] == reference['peak_times'][0], 'Peak timestamp mismatch')
     for key in ('aligned', 'peak_percent', 'renewable', 'received'):
         check(actual[key] == reference[key], 'Mismatch in ' + key)
-    return dict(environment='private_offline_replay', aligned=actual['aligned'], peak_verified=True)
+    return dict(environment='private_offline_replay', entry=entry, aligned=actual['aligned'], peak_verified=True)
 
 
 def main():

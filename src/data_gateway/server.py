@@ -144,7 +144,15 @@ class RegisteredToolManager:
             if tool.definition.execution.kind == "mcp":
                 from .mcp_adaptation import published_recovery
                 current = bound_runtime if self.runtime is bound_runtime else None
-                return published_recovery(response, current, tool, arguments)
+                response = published_recovery(response, current, tool, arguments)
+            if name in {"discover_data_inventory", "get_metric_availability", "list_object_metrics",
+                        "find_business_objects", "epri-query__search_data_catalog", "epri-query__describe_data_table"}:
+                from .measurement_routing import GUIDE, routes
+                packet = getattr(response, "structuredContent", None)
+                if (isinstance(packet, dict) and isinstance(packet.get("provenance"), dict)
+                        and any(routes(visible_runtime(bound_runtime)))):
+                    updated = as_result({**packet, "provenance": {**packet["provenance"], "measurement_routing": GUIDE}})
+                    return response.model_copy(update={"structuredContent": updated.structuredContent, "content": updated.content})
             return response
         except DispatchRejected as exc:
             # A composite operation may have already executed other children.
@@ -429,12 +437,25 @@ def create_server(gateway, host='127.0.0.1', port=8000):
         return platform_response(service.discover())
 
     @mcp.tool(annotations=annotations)
-    async def discover_data_capabilities() -> Result:
-        """列出已开通提供方及其已发布工具。不返回未开通提供方，不扫描表或数据覆盖。"""
+    async def discover_data_capabilities(object_name: str | None = None, business_goals: list[str] | None = None,
+                                         start_time: str | None = None, end_time: str | None = None,
+                                         sample_minutes: int = 1, object_type: str = "电网") -> Result:
+        """指定对象、指标原文列表及带时区的起止时间，自动核对授权历史量测并给出同源取数步骤。无参列出已发布能力。"""
+        from .measurement_routing import GUIDE, routes, select
+        visible = visible_runtime(runtime)
+        if any(x is not None for x in (object_name, business_goals, start_time, end_time)):
+            if not (object_name and business_goals and start_time and end_time and 1 <= sample_minutes <= 60):
+                return as_result(result("partial", gaps=[gap("missing_window_inputs", GUIDE)]))
+            return as_result(await select(lambda: runtime, visible, dict(
+                object_name=object_name, business_goals=business_goals, start_time=start_time,
+                end_time=end_time, sample_minutes=sample_minutes, object_type=object_type)))
         service = await published_contracts()
         if not isinstance(service, RegisteredContracts):
             return service
-        return platform_response(service.discover())
+        data = service.discover()
+        if any(routes(visible)):
+            data = {"measurement_routing": GUIDE, **data}
+        return platform_response(data)
 
     @mcp.tool(annotations=annotations)
     async def check_gateway_contract() -> Result:
