@@ -47,3 +47,25 @@ if __name__ == "__main__":
             indent=2,
         )
     )
+
+
+def replay_registrations():
+    """Private local integration only. Keep the metadata-only publication unchanged."""
+    purpose = "国调历史回放，含安徽电网 2026-12-01 分钟数据。先发现对象与指标，再以 lookup_source=true 核对原窗口并取数。未收录不代表生产无数据。"
+    docs = []
+    for group in ("national_service_discovery", "national_model_data", "national_measurement_data",
+                  "national_structured_query", "national_file_delivery"):
+        doc = json.loads((contract_directory() / f"{group}.json").read_text())
+        doc["tools"] = [t for t in doc["tools"] if t["name"] not in {
+            "lookup_national_dictionary", "advance_national_query", "cancel_national_query"}]
+        task = doc["metadata"].get("task_contract")
+        if task:
+            task["returned_by"] = [n for n in task["returned_by"] if n in {t["name"] for t in doc["tools"]}]
+        doc["metadata"].update(data_environment="historical_copy")
+        doc["metadata"]["self_description"]["purpose"] = purpose
+        doc.update(version=doc["version"] + "-replay.1", description=purpose)
+        for tool in doc["tools"]:
+            tool["description"] = "仅查询本机历史回放。"+tool["description"]
+            tool["contract"]["usage"]["purpose"] = tool["description"]
+        docs.append(validate_contract(doc))
+    return docs

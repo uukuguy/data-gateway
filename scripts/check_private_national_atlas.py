@@ -16,7 +16,7 @@ from scripts.validate_national_atlas import CASES
 WINDOW = dict(start_time="2026-12-01T00:00:00+08:00", end_time="2026-12-02T00:00:00+08:00")
 
 
-async def check(session):
+async def check(session, *, local=False):
     async def call(name, **kwargs):
         reply = await session.call_tool(name, kwargs)
         packet = reply.structuredContent
@@ -43,44 +43,46 @@ async def check(session):
     assert total == data["reported_count"]
     print("指标声明逐页核对通过", total)
 
-    async def inventory(tool, **kw):
-        reply = await session.call_tool(tool, kw)
-        if reply.isError:
-            raise RuntimeError(tool)
-        return reply.structuredContent or json.loads(reply.content[0].text)
+    if not local:
 
-    for method in (
-        "GeneratorDevMeasure",
-        "HvdcsysConMeasure",
-        "PlantConMeasure",
-        "SectionConMeasure",
-        "PwrgridConMeasure",
-    ):
-        windows = (await inventory("list_offline_windows", method=method))["windows"]
-        args = next(w for w in windows if w["samples"])
-        from datetime import timedelta
+        async def inventory(tool, **kw):
+            reply = await session.call_tool(tool, kw)
+            if reply.isError:
+                raise RuntimeError(tool)
+            return reply.structuredContent or json.loads(reply.content[0].text)
 
-        start = datetime.fromisoformat(args["start_time"])
-        end = min(start + timedelta(hours=6), datetime.fromisoformat(args["end_time"]))
-        args.pop("samples")
-        args["end_time"] = end.isoformat()
-        task = (await call("prepare_national_measurement_query", **args, wait_seconds=10))["data"]
-        assert task["execution_complete"] and task["point_count"] > 0, method
-        print("量测工具链通过", method)
-    offset = 0
-    shapes = []
-    while offset is not None:
-        page = await inventory("list_offline_queries", offset=offset)
-        shapes.extend(page["requests"])
-        offset = page["next_offset"]
-    tables = set()
-    for args in shapes:
-        task = (await call("prepare_national_query", **args))["data"]
-        assert task["state"] == "succeeded"
-        first = (await call("read_national_result", job_id=task["job_id"], limit=2))["data"]
-        assert len(first["rows"]) == min(2, task["stored_rows"])
-        tables.add(args["table"])
-    print("结构化查询条件、覆盖表数", len(shapes), len(tables))
+        for method in (
+            "GeneratorDevMeasure",
+            "HvdcsysConMeasure",
+            "PlantConMeasure",
+            "SectionConMeasure",
+            "PwrgridConMeasure",
+        ):
+            windows = (await inventory("list_offline_windows", method=method))["windows"]
+            args = next(w for w in windows if w["samples"])
+            from datetime import timedelta
+
+            start = datetime.fromisoformat(args["start_time"])
+            end = min(start + timedelta(hours=6), datetime.fromisoformat(args["end_time"]))
+            args.pop("samples")
+            args["end_time"] = end.isoformat()
+            task = (await call("prepare_national_measurement_query", **args, wait_seconds=10))["data"]
+            assert task["execution_complete"] and task["point_count"] > 0, method
+            print("量测工具链通过", method)
+        offset = 0
+        shapes = []
+        while offset is not None:
+            page = await inventory("list_offline_queries", offset=offset)
+            shapes.extend(page["requests"])
+            offset = page["next_offset"]
+        tables = set()
+        for args in shapes:
+            task = (await call("prepare_national_query", **args))["data"]
+            assert task["state"] == "succeeded"
+            first = (await call("read_national_result", job_id=task["job_id"], limit=2))["data"]
+            assert len(first["rows"]) == min(2, task["stored_rows"])
+            tables.add(args["table"])
+        print("结构化查询条件、覆盖表数", len(shapes), len(tables))
 
     for grid, case in load_pack().items():
         reference = replay(grid, case)
@@ -199,6 +201,13 @@ def check_archive():
 
 
 async def main():
+    if "--local-integration" in sys.argv:
+        from scripts.ask_private_national_grid import local_session
+
+        async with local_session() as session:
+            print("本地联调工具数", len((await session.list_tools()).tools))
+            await check(session, local=True)
+        return
     check_archive()
     params = StdioServerParameters(
         command=sys.executable, args=[str(Path(__file__).with_name("private_national_atlas.py"))]

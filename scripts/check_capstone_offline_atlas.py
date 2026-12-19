@@ -168,19 +168,48 @@ def exercise(registry, revision):
                 preview=projection, source_requests=0)
 
 
+def exercise_replay(registry):
+    from types import SimpleNamespace
+    from scripts.ask_private_national_grid import answer
+    from scripts.replay_national_grid_day import replay_grid
+
+    registry.select('local')
+    _, access = registry.access_for('local')
+    catalog = access.publication()['catalog']
+    check('data_gateway_discover_national_bus' in catalog['entry_tools'], 'Missing national entry')
+
+    class Session:
+        async def call_tool(self, name, args):
+            value = await access.client.call('data_gateway_' + name, args, catalog)
+            check(not value.get('isError'), name)
+            packet = value['structuredContent']
+            check(packet['provenance']['data_environment'] == 'private_offline_replay', 'Wrong source')
+            return SimpleNamespace(structuredContent=packet)
+
+    question = (ROOT / 'runtime/atlas-replay/question.txt').read_text().strip()
+    actual = asyncio.run(answer(Session(), question))
+    reference = replay_grid('安徽电网', '2026-12-01')
+    check(actual['peak_time'] == reference['peak_times'][0], 'Peak timestamp mismatch')
+    for key in ('aligned', 'peak_percent', 'renewable', 'received'):
+        check(actual[key] == reference[key], 'Mismatch in ' + key)
+    return dict(environment='private_offline_replay', aligned=actual['aligned'], peak_verified=True)
+
+
 def main():
     connection = json.loads((ROOT / 'runtime/connections/local-integration.json').read_text())
     applied = json.loads((ROOT / 'runtime/integration/service/.gateway.applied.json').read_text())
     provider = applied['tool_connections']['epri-national-dispatch-bus']
-    check(connection['url'] == 'http://127.0.0.1:18001/mcp' and provider.get('metadata_only') is True
-          and provider.get('offline_catalog_path') and not provider.get('url'), 'Local snapshot required')
+    replay = bool(provider.get('private_replay_path'))
+    snapshot = provider.get('metadata_only') is True and provider.get('offline_catalog_path')
+    check(connection['url'] == 'http://127.0.0.1:18001/mcp' and (snapshot or replay)
+          and not provider.get('url'), 'Local snapshot or replay required')
     manifest = dict(schema='capstone-data-gateway/2', resource_id='data-gateway',
                     namespace='data_gateway_', admission='trusted-service-safe-effects')
     with TemporaryDirectory() as tmp:
         registry = GatewayConnectionRegistry(Path(tmp), manifest, seeds=[
             dict(id='local', label='Local', connection=connection)])
         try:
-            print(json.dumps(exercise(registry, provider['offline_catalog_revision'])))
+            print(json.dumps(exercise_replay(registry) if replay else exercise(registry, provider['offline_catalog_revision'])))
         finally:
             registry.close()
 

@@ -218,16 +218,22 @@ def make_tool(function,name):
 
 def load(gateway,contract):
     config=dict(gateway.catalog.settings.tool_connections.get(PROVIDER_ID,{}))
+    replay_path=config.get('private_replay_path')
+    if replay_path and any(config.get(k) for k in ('url','token_file','metadata_only','offline_catalog_path')):
+        raise ValueError('Private historical replay requires an isolated connection')
     metadata_only=config.get('metadata_only') is True
     if config.get('offline_catalog_path') and not metadata_only:
         raise ValueError('National snapshot requires metadata_only=true')
     snapshot=metadata_only and bool(config.get('offline_catalog_path'))
-    configured=snapshot or bool(config.get('state_path') and (metadata_only or (config.get('url') and config.get('token_file'))))
+    configured=snapshot or bool(config.get('state_path') and (replay_path or metadata_only or (config.get('url') and config.get('token_file'))))
     def source_disabled(*args, **kwargs):
         raise BridgeError('provider_source_access_disabled')
 
     def service():
         def create_bus():
+            if replay_path:
+                from .private_replay import create_bus
+                return create_bus(config['state_path'], replay_path)
             return NationalBus(config, call=source_disabled if metadata_only else None)
 
         if hasattr(gateway,'resource'):return gateway.resource(PROVIDER_ID,create_bus)
@@ -399,7 +405,11 @@ def load(gateway,contract):
                 finally:
                     SOURCE_CALLS.reset(token)
             return handler
-        tool=make_tool(bind(function,name),name)
+        handler=bind(function,name)
+        if replay_path:
+            from .private_replay import offline
+            handler=offline(handler)
+        tool=make_tool(handler,name)
         available=configured
         if snapshot:
             from .offline_snapshot import TOOLS, describe_snapshot_parameters

@@ -38,3 +38,17 @@
 ### 私有制品重建
 
 本机已有索引。需要重建时停止该私有进程，在项目根目录执行 `.venv/bin/python scripts/private_national_atlas.py --build`。该命令验证本地两个 gzip 包的 SHA-256 后重建数据库，不使用网络。仅在获准的三区实例内运行 `scripts/export_private_national_replay.py`，默认输出目录和量测，传 `--records` 输出结构化查询。输出为二进制 gzip 流，分别保存为私有目录中的 atlas.jsonl.gz 和 records.jsonl.gz，校验文件为 atlas.sha256 和 records.sha256。两省独立基准文件须单独保留，刷新数据不能自动覆盖基准。
+
+## 本地联调 18001 验收
+
+2026-12-19 r29 将回放接入本机 127.0.0.1:18001/mcp 和 18787 工作台。r28 只有三个目录工具，单独运行 stdio 验收不能证明本地联调已发布。今后联调必须经原连接验收。
+
+```sh
+.venv/bin/python -m scripts.check_private_national_atlas --local-integration
+.venv/bin/python -m scripts.ask_private_national_grid --local-integration < runtime/atlas-replay/question.txt
+PYTHONPATH=.:$(echo ../capstone/packages/*/src | tr ' ' ':') .venv/bin/python scripts/check_capstone_offline_atlas.py
+```
+
+本机实例仅监听回环。国调提供方单独配置 private_replay_path 指向本机 runtime/atlas-replay，state_path 指向实例独立任务目录。使用 scripts/national_snapshot_contracts.py 中的 replay_registrations() 生成国调工具注册。不可混用在线连接、令牌文件或 metadata_only 配置。离线目录包仍使用 registrations()，不含私有数据。
+
+实际 HTTP MCP 发现 111 个工具，其中 20 个国调工具。安徽 4,320 点、河北 2,880 点逐点一致。Capstone 新连接已发现国调入口，本机模型提取问题分项后，由测试程序通过 Capstone 客户端调用国调工具，核对峰值、时间和同期两项出力。未验证已有会话的模型自主选路。旧 SQLite 业务库及 epri-query 的表覆盖独立，不能用其缺少 2026 分区判断国调回放覆盖。

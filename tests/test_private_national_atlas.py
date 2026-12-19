@@ -57,3 +57,36 @@ def test_record_filters_never_widen():
     q = dict(table="demo", columns=["ID"], filters=[dict(field="ID", op="eq", value="01")])
     assert atlas.request_key(q) == atlas.request_key(dict(q, page_size=5))
     assert atlas.request_key(q) != atlas.request_key(dict(q, filters=[]))
+
+
+def test_replay_publication_does_not_widen_snapshot():
+    from scripts.national_snapshot_contracts import registrations, replay_registrations
+
+    def names(docs):
+        return {tool["name"] for doc in docs for tool in doc["tools"]}
+
+    published = replay_registrations()
+    assert all(doc["metadata"]["data_environment"] == "historical_copy" for doc in published)
+    assert {
+        "query_national_model_records",
+        "prepare_national_measurement_query",
+        "read_national_measurements",
+        "analyze_national_measurement_series",
+    } <= names(published)
+    assert names(registrations()) == {
+        "discover_national_bus",
+        "discover_national_measurements",
+        "search_national_directory",
+    }
+
+
+@pytest.mark.parametrize("option", ["url", "token_file", "metadata_only", "offline_catalog_path"])
+def test_replay_rejects_mixed_connections(option):
+    from types import SimpleNamespace
+    from epri_national_dispatch_bus import implementation
+
+    config = {"private_replay_path": "unused", option: True}
+    settings = SimpleNamespace(tool_connections={implementation.PROVIDER_ID: config})
+    gateway = SimpleNamespace(catalog=SimpleNamespace(settings=settings))
+    with pytest.raises(ValueError, match="isolated connection"):
+        implementation.load(gateway, {"tools": []})

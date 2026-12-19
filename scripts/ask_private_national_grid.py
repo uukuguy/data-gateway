@@ -132,7 +132,23 @@ async def answer(session, question):
     )
 
 
+def local_session():
+    import os
+    from data_gateway.client import connect
+
+    path = Path(__file__).resolve().parents[1] / "runtime/connections/local-integration.json"
+    config = json.loads(path.read_text())
+    if config["url"] != "http://127.0.0.1:18001/mcp":
+        raise ValueError("Expected local integration URL")
+    os.environ["DATA_GATEWAY_TOKEN"] = config["headers"]["Authorization"].split()[1]
+    return connect(None, config["url"])
+
+
 async def main():
+    if "--local-integration" in sys.argv:
+        async with local_session() as session:
+            print(json.dumps(await answer(session, sys.stdin.read().strip()), ensure_ascii=False))
+        return
     params = StdioServerParameters(
         command=sys.executable, args=[str(Path(__file__).with_name("private_national_atlas.py"))]
     )
