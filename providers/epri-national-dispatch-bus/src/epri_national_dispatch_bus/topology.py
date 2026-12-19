@@ -93,9 +93,10 @@ def local_topology(catalog):
         return None
     grid, plant, sub, line, dc = ('SG_CON_PWRGRID_B', 'SG_CON_PLANT_B', 'SG_CON_SUBSTATION_B',
                                   'SG_DEV_ACLINE_B', 'SG_CON_HVDCSYS_B')
+    converter_station = 'SG_CON_CONVERSUBSTATION_B'
     with catalog.db() as db:
         db.execute('BEGIN')
-        versions = active_models(catalog, db, [grid, plant, sub, line, dc])
+        versions = active_models(catalog, db, [grid, plant, sub, converter_station, line, dc])
         if not versions:
             return None
         cached = getattr(catalog, '_province_summary', None)
@@ -106,7 +107,7 @@ def local_topology(catalog):
         grids = {r['ID']: (r.get('LEVEL'), r.get('PARENT_ID'), r['NAME']) for r in read(grid)}
         if not any(str(g[0]) in ('1003', '省级') for g in grids.values()):
             return None
-        stations = {r['ID']: r.get(field) for t,field in [(plant,'CONNECTIVE_PG_ID'),(sub,'PG_ID')]
+        stations = {r['ID']: r.get(field) for t,field in [(plant,'CONNECTIVE_PG_ID'),(sub,'PG_ID'),(converter_station,'PG_ID')]
                     for r in read(t)}
         summary = summarize(grids, stations, read(line), read(dc))
         summary['model_generations'] = versions

@@ -138,3 +138,22 @@ def test_plant_argument_keeps_bank(bus):
     r = bus.discover('有功功率', '发电机', object_name='甲电厂左岸', **WINDOW)
     assert names == ['甲左岸电厂']
     assert not r['next_actions']
+
+
+def test_converter_station_grid_used_for_ac(monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from epri_national_dispatch_bus import topology
+    models = {
+        'SG_CON_PWRGRID_B': [dict(ID=x, NAME=x, LEVEL=1003) for x in ['a','b']],
+        'SG_CON_PLANT_B': [], 'SG_CON_HVDCSYS_B': [],
+        'SG_CON_CONVERSUBSTATION_B': [dict(ID='converter_station',PG_ID='a')],
+        'SG_CON_SUBSTATION_B': [dict(ID='sub',PG_ID='b')],
+        'SG_DEV_ACLINE_B': [dict(START_ST_ID='converter_station', END_ST_ID='sub')],
+    }
+    catalog = SimpleNamespace(db=lambda: nullcontext(SimpleNamespace(execute=lambda *_: None)))
+    monkeypatch.setattr(topology, 'active_models', lambda c, db, tabs: dict.fromkeys(tabs,'one'))
+    monkeypatch.setattr(topology, 'records', lambda db, versions, t: models[t] if t in versions else [])
+    first = topology.local_topology(catalog)
+    assert first.pop('groups')[0]['grid_ids'] == ['a','b']
+    assert topology.local_topology(catalog)['counts'] == {'ac_cross_province':1}

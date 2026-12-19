@@ -165,6 +165,14 @@ class NationalBus:
             from .business_navigation import resolve_business_query
             resolution=resolve_business_query(self,business_goal,object_type,object_name,start_time,end_time,business_scope,sample_minutes,choice_page=choice_page,choice_page_size=choice_page_size,preferred_data_source_id=preferred_data_source_id)
             data['choice_points']=resolution.get('choice_points', [])
+            if (object_type == '电厂' and object_name and resolution.get('object')
+                    and not hasattr(self.directory_catalog(), 'atlas_records')):
+                args = dict(object_type='发电机', plant_name=resolution['object']['name'],
+                            business_goal='有功功率', sample_minutes=sample_minutes)
+                if start_time and end_time:
+                    args.update(start_time=start_time, end_time=end_time)
+                data = {'generator_lookup': dict(tool='discover_national_bus', arguments=args,
+                    applicable_when='仅逐台机组出力使用。保留原时间窗和左右岸，勿用厂级总量代替。'), **data}
             data['business_resolution']=resolution
             data['next_actions']=resolution['next_actions']
             if resolution['missing_inputs']:
@@ -213,6 +221,10 @@ class NationalBus:
         from .business_map import model_relations, verify_model_targets
         page=self.directory_catalog().model(domain,table,columns,filters,page_index,page_size,refresh=access_mode=='source',allow_source=access_mode!='cache')
         linked = model_relations(table, page)
+        if table in ('SG_CON_SECTION_B','SG_CON_CONNECTIONLINE_B','SG_DEV_ACLINE_B','SG_CON_HVDCSYS_B'):
+            linked = {'province_lookup': dict(tool='discover_national_bus',
+                arguments=dict(business_goal='省间通道',choice_page_size=50),
+                applicable_when='跨省汇总先读 topology.province_summary，勿逐页遍历明细。断面成员、经营区边界仍需核实。'), **linked}
         if access_mode == 'source':
             linked = verify_model_targets(self.call, linked)
             if linked.get('relation_gaps'):
