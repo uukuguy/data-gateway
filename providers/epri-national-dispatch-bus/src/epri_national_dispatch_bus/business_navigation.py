@@ -517,7 +517,12 @@ def resolve_object_group(bus, goal, object_type, names, plant_name, **options):
                 ready.append(dict(batch[0],arguments=args))
     scope.update(members=resolutions,state='actions_ready' if ready else 'needs_confirmation',
                  constraint='按成员逐项核实数值覆盖，不能将部分成员或首小时有键当作全组全窗有数。')
-    result=dict(object_group=scope,choice_points=choices,next_actions=ready)
+    summary = dict(total_members=len(models), resolved_members=len(seen),
+                   members=[dict(id=r['object']['id'], name=r['object']['name'])
+                            for r in resolutions if r.get('object')],
+                   action_batches=len(ready), requested_window_verified=False,
+                   instruction='成员数只看 total_members。choice_points 仅列需选择的成员，不能用于计数。按 provenance.next_actions 执行后逐台核实，未取数不能报告曲线。')
+    result=dict(group_summary=summary,object_group=scope,choice_points=choices,next_actions=ready)
     if not ready:
         result['gaps']=[dict(reason='object_group_unresolved',message='逐项核实对象、统一指标口径、来源和原始窗口。')]
     return result

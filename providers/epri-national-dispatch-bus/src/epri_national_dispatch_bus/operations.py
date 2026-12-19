@@ -160,6 +160,9 @@ class NationalBus:
             group=resolve_object_group(self,business_goal,object_type,object_names,plant_name,
                 start_time=start_time,end_time=end_time,sample_minutes=sample_minutes,business_scope=business_scope,
                 preferred_data_source_id=preferred_data_source_id,choice_page=choice_page,choice_page_size=choice_page_size)
+            if group.get('group_summary'):
+                data.pop('business_map', None)
+                data.pop('agent_guidance', None)
             return {**group,**data}
         if business_goal is not None:
             from .business_navigation import resolve_business_query

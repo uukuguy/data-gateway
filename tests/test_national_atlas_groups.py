@@ -146,7 +146,7 @@ def test_converter_station_grid_used_for_ac(monkeypatch):
     from epri_national_dispatch_bus import topology
     models = {
         'SG_CON_PWRGRID_B': [dict(ID=x, NAME=x, LEVEL=1003) for x in ['a','b']],
-        'SG_CON_PLANT_B': [], 'SG_CON_HVDCSYS_B': [],
+        'SG_CON_PLANT_B': [], 'SG_CON_HVDCSYS_B': [], 'SG_CON_ES_B': [],
         'SG_CON_CONVERSUBSTATION_B': [dict(ID='converter_station',PG_ID='a')],
         'SG_CON_SUBSTATION_B': [dict(ID='sub',PG_ID='b')],
         'SG_DEV_ACLINE_B': [dict(START_ST_ID='converter_station', END_ST_ID='sub')],
@@ -157,3 +157,13 @@ def test_converter_station_grid_used_for_ac(monkeypatch):
     first = topology.local_topology(catalog)
     assert first.pop('groups')[0]['grid_ids'] == ['a','b']
     assert topology.local_topology(catalog)['counts'] == {'ac_cross_province':1}
+
+
+def test_group_projects_all_members_even_without_source_choices(bus):
+    from epri_national_dispatch_bus.directory_projection import project_directory_facts
+    data = plant(bus, 8)
+    summary = data['group_summary']
+    assert summary['total_members'] == summary['resolved_members'] == 8
+    facts = project_directory_facts('discover_national_bus', {}, data, bus=bus)
+    assert [x['object_ref']['object_id'] for x in facts['objects']] == [x['id'] for x in summary['members']]
+    assert not summary['requested_window_verified']

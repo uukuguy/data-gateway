@@ -7,6 +7,7 @@ from data_gateway.contracts import result,gap
 from .source import BridgeError
 
 BINDINGS={
+ 'SG_CON_ES_B':('container','dcloud.model.common.ConModel','储能',['ID','NAME','CONNECTIVE_PG_ID']),
  'SG_CON_DCPOLE_B':('container','dcloud.model.common.ConModel','直流极',['ID','NAME','ST_ID','SYS_ID']),
  'SG_CON_HVDCSYS_B':('container','dcloud.model.common.ConModel','直流系统',["ID","NAME","SEND_PG","RECEIVE_PG","VOLTAGE_TYPE","CAPACITY","OPERATE_STATE"]),
  'SG_CON_SECTION_B':('container','dcloud.model.common.ConModel','断面',["ID","NAME","GRID_ID","LIMITTABLE_ID","MEMBER_COUNT","RUNNING_STATE","SECTION_TYPE"]),
