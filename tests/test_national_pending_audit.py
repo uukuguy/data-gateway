@@ -81,3 +81,21 @@ def test_wrong_parent_does_not_confirm_line_end(monkeypatch):
         records.check(None, records.ROUTES[0], "00002001", date(2026, 12, 1))
     )
     assert result["state"] == "unconfirmed" and read.await_count == 2
+
+
+@pytest.mark.parametrize("matches", [False, True])
+def test_single_line_audit_requires_link_and_endpoint_key(monkeypatch, matches):
+    stamp = int(datetime.fromisoformat("2025-06-16T12:00:00+08:00").timestamp() * 1000)
+    line, endpoint = '1213'+'0'*14, '1214'+'1'*14
+    row = dict(ID=line, ALACLINEEND_ID=endpoint, MEAS_TYPE="00002001",
+               CREATE_TIME=stamp, DATASOURCE_ID="src", **dict.fromkeys(records.HOUR, 0))
+    read = AsyncMock(side_effect=[[row], [dict(ID=line)],
+                                 [dict(ID=endpoint, LINE_ID=line if matches else 'other')], [row]])
+    monkeypatch.setattr(records, "read", read)
+    route, = [r for r in records.ROUTES if r[0] == "1213"]
+    result = asyncio.run(records.check(None, route, "00002001", date(2025,6,16)))
+    if matches:
+        assert result == dict(state='exact', numeric=60, slots=60)
+        assert read.call_args.args[3]['ALACLINEEND_ID'] == endpoint
+    else:
+        assert result == dict(state='unconfirmed') and read.await_count == 3

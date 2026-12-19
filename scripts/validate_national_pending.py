@@ -30,6 +30,7 @@ ROUTES = [
         "CREATE_TIME",
         HOUR,
     ),
+    ("1213", "SG_DEV_ALACLINE", "SG_DEV_ALACLINE_H1_MEA", "ID", "CREATE_TIME", HOUR),
     ("1404", "SG_DEV_SVG", "SG_DEV_SVG_H1_MEA", "ID", "CREATE_TIME", HOUR),
     (
         "0403",
@@ -106,6 +107,8 @@ async def check(session, route, mid, day):
         columns.append("CREATE_DATE")
     if key != "ID":
         columns.extend(["ID", "ST_ID"])
+    if code == "1213":
+        columns.append("ALACLINEEND_ID")
     rows = await read(session, table, columns, fixed, 10, True)
     if not rows:
         return dict(state="empty")
@@ -150,6 +153,14 @@ async def check(session, route, mid, day):
             ) != [{"ID": parent}]:
                 continue
         scope = {**fixed, key: oid, "DATASOURCE_ID": row["DATASOURCE_ID"]}
+        if code == "1213":
+            end_id = row["ALACLINEEND_ID"]
+            if not isinstance(end_id, str) or not end_id.startswith("1214") or not end_id.isdigit():
+                continue
+            links = await read(session, "SG_DEV_ALACLINEEND_B", ["ID", "LINE_ID"], {"LINE_ID": oid})
+            if links != [{"ID": end_id, "LINE_ID": oid}]:
+                continue
+            scope["ALACLINEEND_ID"] = end_id
         if stamp == "DATA_DATE":
             scope["CREATE_DATE"] = (
                 date.fromisoformat(row["CREATE_DATE"]).isoformat() + " 00:00:00"
