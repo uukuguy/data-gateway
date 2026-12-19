@@ -126,7 +126,7 @@ def local_topology(catalog, sections=False):
                         for r in read(grid)}
             summary = section_atlas.classify(
                 {r['ID']:r for r in read(section_atlas.SECTION)}, read(section_atlas.TABLE), crossings,
-                {r['ID']:r.get('DCSYSTEM_ID') for r in read(section_atlas.DCLINE)}, managers)
+                {r['ID']:r.get('DCSYSTEM_ID') for r in read(section_atlas.DCLINE)}, managers, grids)
         summary['model_generations'] = versions
         setattr(catalog, key, (versions, summary))
         return dict(summary)

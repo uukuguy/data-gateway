@@ -33,8 +33,38 @@ def matches(value, prefix):
     return str(value).isdigit() and str(value).startswith(prefix)
 
 
-def classify(sections, members, crossings, dc_system, managers=None):
+def top_grid(grid, grids):
+    """Follow explicit parent links. Never infer a company from a name."""
+    seen = set()
+    while grid and grid in grids and grid not in seen:
+        seen.add(grid)
+        level, parent, _ = grids[grid]
+        if str(level) in ('1001', '国家级'):
+            return grid
+        grid = parent
+    return None
+
+
+def grid_relation(grid, pairs, grids):
+    owner_root = top_grid(grid, grids)
+    roots = {top_grid(endpoint, grids) for pair in pairs for endpoint in pair}
+    if not owner_root or None in roots or not roots:
+        relation = 'unknown'
+    elif roots == {owner_root}:
+        relation = 'same_root'
+    elif owner_root in roots:
+        relation = 'mixed_roots'
+    else:
+        relation = 'outside_section_root'
+    return dict(section_root=owner_root, endpoint_roots=sorted(r for r in roots if r),
+                grid_relation=relation)
+
+
+def classify(sections, members, crossings, dc_system, managers=None, grids=None):
     managers = managers or {}
+    grids = grids or {}
+    relations = Counter()
+    root_names = {}
     checks = {'1210': Counter(), '1211': Counter()}
     issues = defaultdict(Counter)
     quality = Counter(missing=0, matched=0, different=0, with_unclassified_rows=0)
@@ -84,16 +114,24 @@ def classify(sections, members, crossings, dc_system, managers=None):
         quality[status] += 1
         quality['with_unclassified_rows'] += int(unresolved[sid] > 0)
         grid = row.get('GRID_ID')
-        candidates.append(dict(section_id=sid, grid_id=grid, operating_area_verified=False,
+        pairs = sorted({t[2:] for t in terms})
+        relation = grid_relation(grid, pairs, grids)
+        relations[relation['grid_relation']] += 1
+        for code in [relation['section_root'], *relation['endpoint_roots']]:
+            if code:
+                root_names[code] = grids[code][2]
+        candidates.append(dict(**relation, section_id=sid, grid_id=grid, operating_area_verified=False,
             manager_status=managers.get(grid, 'grid_unresolved'), endpoint_issues=dict(issues[sid]),
             member_count_status=status, name=row['NAME'], running_state=row.get('RUNNING_STATE'),
-            modes=sorted({t[0] for t in terms}), cross_grid_pairs=sorted({t[2:] for t in terms}),
+            modes=sorted({t[0] for t in terms}), cross_grid_pairs=pairs,
             cross_device_count=len(terms), member_rows=counts[sid], declared_members=row.get('MEMBER_COUNT'),
             member_count_matches=status == 'matched',
             unclassified_rows=unresolved[sid]))
     return dict(sections=len(sections), member_rows=sum(counts.values()),
                 sections_with_rows=len(counts.keys() & sections.keys()),
                 orphan_section_ids=len(counts.keys()-sections.keys()),
+                grid_relations=dict(relations), top_grids=root_names,
+                relation_basis='按断面 GRID_ID 和跨省设备两侧省网分别追溯 PARENT_ID。same_root 同一顶层，mixed_roots 部分跨顶层，outside_section_root 两侧均属其他顶层，unknown 链路不全。只指已核实的跨省设备。',
                 member_quality=dict(quality), endpoint_checks={k:dict(v) for k,v in checks.items()},
                 grid_manager_coverage=dict(Counter(managers.values())),
                 operating_area_verified=False, complete_inventory=False,
@@ -122,9 +160,10 @@ def discover(catalog, page, size):
     paging = dict(state='candidates_only', operating_area_verified=False,
                   complete_inventory=False, member_quality=result.get('member_quality'),
                   grid_manager_coverage=result.get('grid_manager_coverage'),
+                  grid_relations=result.get('grid_relations'), top_grids=result.get('top_grids'),
                   total_candidates=len(rows), total_pages=pages, choice_page=page,
                   choice_page_size=size, returned=len(result['candidates']),
                   next_choice_page=result['next_choice_page'], stop=page >= pages,
-                  instruction='报告为跨省设备关联候选，禁止声称已取得经营区完整清单。按 member_quality 分列未声明、明确不符和一致数，未归类可重叠。最多读到 total_pages，stop 为真立即停止，不再遍历明细。',
+                  instruction='按 grid_relations 分列同顶层和跨顶层候选，电网层级不证明经营权，禁止声称已取得经营区完整清单。按 member_quality 分列未声明、明确不符和一致数，未归类可重叠。最多读到 total_pages，stop 为真立即停止，不再遍历明细。',
                   constraint=result.get('constraint'))
     return dict(batch_summary=paging, section_summary=result, next_actions=actions)

@@ -53,3 +53,13 @@ def test_endpoints_require_line_agreement_even_if_codes_look_valid():
     assert summary['member_quality']['missing'] == 1 and row['member_count_status'] == 'missing'
     assert row['manager_status'] == 'present' and not row['operating_area_verified']
     assert not summary['complete_inventory']
+
+
+def test_top_grid_is_not_operating_area():
+    grids = {'a':(1001,None,'A'), 'b':('1001',None,'B'), 'x':(1003,'a','X'),
+             'y':(1003,'a','Y'), 'z':(1003,'b','Z'), 'loop':(1002,'loop','A')}
+    for pair, expected in [(('x','y'),'same_root'), (('x','z'),'mixed_roots'),
+                           (('z','b'),'outside_section_root'), (('x','loop'),'unknown'),
+                           (('x','missing'),'unknown')]:
+        assert atlas.grid_relation('a',[pair],grids)['grid_relation'] == expected
+    assert atlas.grid_relation('loop',[('x','y')],grids)['grid_relation'] == 'unknown'
