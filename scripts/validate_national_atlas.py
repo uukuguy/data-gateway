@@ -213,7 +213,7 @@ async def validate_relations(session):
         raise ValueError("Incomplete relation audit")
 
 
-async def validate_groups(session):
+async def validate_groups(session, *, weekly=False):
     """Read model identities and metadata only. Keep binding and value jobs separate."""
     window = dict(start_time="2026-12-01T00:00:00+08:00", end_time="2026-12-08T00:00:00+08:00")
 
@@ -297,6 +297,43 @@ async def validate_groups(session):
             or not ready or any(a["arguments"][k] != resolved[k] for a in ready
                                 for k in ("start_time", "end_time"))):
         raise ValueError("Incorrect relative window or action")
+    if weekly:
+        hourly, plans = await discover(object_type="发电机", business_goal="有功功率",
+                                       plant_name="白鹤滩左岸电厂", relative_window="近一周", sample_minutes=60)
+        if hourly["resolved_window"] != resolved:
+            raise ValueError("Business day changed during verification")
+        expected = {r["id"] for r in hourly["group_summary"]["members"]}
+        if len(expected) != 8:
+            raise ValueError("Unexpected hourly membership")
+        for _ in range(2):
+            plan, = plans
+            tool, kw = plan["tool"], dict(plan["arguments"])
+            if (tool not in ("discover_national_measurements", "prepare_national_measurement_query")
+                    or len(kw["object_ids"]) != 8 or set(kw["object_ids"]) != expected
+                    or kw["sample_minutes"] != 60 or kw["method"] != "GeneratorDevMeasure"
+                    or kw["metric_id"] != "00002001"
+                    or any(kw[k] != resolved[k] for k in ("start_time", "end_time"))):
+                raise ValueError("Unexpected weekly action")
+            if tool == "prepare_national_measurement_query":
+                kw.update(wait_seconds=15, inline_limit=10)
+            packet = (await session.call_tool(tool, kw)).structuredContent
+            if tool == "prepare_national_measurement_query":
+                break
+            plans = packet["provenance"]["next_actions"]
+        else:
+            raise ValueError("Weekly measurement not ready")
+        job = packet["data"]
+        for _ in range(3):
+            if job["state"] not in ("running", "pending", "queued", "partial", "paused"):
+                break
+            await asyncio.sleep(3)
+            response = await session.call_tool("fetch_national_measurements", dict(job_id=job["job_id"], max_calls=20))
+            job = response.structuredContent["data"]
+        if (job["state"] != "succeeded" or job["point_count"] != 8 * 168
+                or job["expected_point_count"] != 8 * 168 or job["data_coverage"] != "verified"):
+            raise ValueError(f"Weekly coverage incomplete, state={job.get('state')}")
+        print(json.dumps(dict(hourly_points=job["point_count"], complete_shards=job["completed_shards"])))
+    quality = Counter()
     ids, versions = set(), None
     for index in range(1, 201):
         page, actions = await discover(business_goal="省间断面", object_type="断面", choice_page=index, choice_page_size=50)
@@ -313,14 +350,21 @@ async def validate_groups(session):
             if row["section_id"] in ids or not row["cross_device_count"] or not row["cross_grid_pairs"]:
                 raise ValueError("Duplicate or unsupported section")
             ids.add(row["section_id"])
+            declared = row["declared_members"]
+            status = ("missing" if declared in (None, "") else
+                      "matched" if str(declared) == str(row["member_rows"]) else "different")
+            if row["member_count_matches"] != (status == "matched"):
+                raise ValueError("Incorrect section membership comparison")
+            quality[status] += 1
+            quality["with_unclassified_rows"] += int(row["unclassified_rows"] > 0)
         if summary["next_choice_page"] is None:
             break
         if actions[0]["arguments"]["choice_page"] != index + 1:
             raise ValueError("Invalid section continuation")
     if not ids or len(ids) != summary["total_candidates"] or summary["next_choice_page"]:
         raise ValueError("Incomplete section results")
-    print(json.dumps(dict(section_candidates=len(ids), groups=counts, topology_plans=len(groups), province_groups=len(seen),
-                          model_counts=first["counts"], values_checked=False)))
+    print(json.dumps(dict(section_candidates=len(ids), member_quality=quality, groups=counts, topology_plans=len(groups), province_groups=len(seen),
+                          model_counts=first["counts"], values_checked=weekly)))
 
 
 async def main():
@@ -332,6 +376,8 @@ async def main():
                         help="Read up to 50 models per type and verify live references and gaps")
     parser.add_argument("--live-groups", action="store_true",
                         help="Verify plant membership, two DC systems and topology action plans")
+    parser.add_argument("--live-weekly", action="store_true",
+                        help="Also run live groups and verify eight generators over seven complete Beijing days")
     args = parser.parse_args()
     config = json.loads(args.connection.read_text())
     scheme, token = config["headers"]["Authorization"].split(" ", 1)
@@ -340,8 +386,8 @@ async def main():
     os.environ["DATA_GATEWAY_TOKEN"] = token
     async with connect(None, config["url"]) as session:
         await validate(session)
-        if args.live_groups:
-            await validate_groups(session)
+        if args.live_groups or args.live_weekly:
+            await validate_groups(session, weekly=args.live_weekly)
         if args.live_feedback:
             await validate_feedback(session)
         if args.live_relations:
