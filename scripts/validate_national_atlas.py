@@ -131,10 +131,10 @@ async def validate(session):
 
 
 async def validate_feedback(session):
-    """An explicit live acceptance run creates one small job and updates source history."""
+    """An explicit live acceptance run checks source history after an optional six-point binding refresh."""
     window = dict(start_time="2026-12-01T12:00:00+08:00", end_time="2026-12-01T12:06:00+08:00")
 
-    async def discover():
+    async def discover(allow_lookup=False):
         result = await session.call_tool("discover_national_bus", dict(
             business_goal="风电", object_name="安徽电网", choice_page_size=50, **window))
         packet = result.structuredContent
@@ -143,18 +143,35 @@ async def validate_feedback(session):
         resolution = packet["data"]["business_resolution"]
         action, = resolution["next_actions"]
         args = action["arguments"]
-        if (action["tool"] != "prepare_national_measurement_query"
-                or resolution.get("data_source_origin") != "verified_atlas_history"
-                or args["object_ids"] != [resolution["object"]["id"]]
+        if (args["object_ids"] != [resolution["object"]["id"]]
                 or args["method"] != "PwrgridConMeasure" or args["metric_id"] != "16012001"
                 or args["sample_minutes"] != 1 or any(args[k] != v for k, v in window.items())):
             raise ValueError("Unexpected measurement route or window")
+        # A new grid generation invalidates prior binding evidence. Re-establish
+        # only the exact requested binding before measuring warm-cache feedback.
+        if allow_lookup and action["tool"] == "discover_national_measurements" and args.get("lookup_source") is True:
+            binding = (await session.call_tool(action["tool"], args)).structuredContent
+            if binding["status"] != "ok":
+                raise ValueError("Cannot establish a unique measurement binding")
+            plan, = binding["provenance"]["next_actions"]
+            if (plan["tool"] != "prepare_national_measurement_query" or any(
+                    plan["arguments"].get(k) != v for k, v in args.items() if k != "lookup_source")):
+                raise ValueError("Binding lookup changed measurement arguments")
+            initial = (await session.call_tool(plan["tool"], plan["arguments"])).structuredContent
+            if (initial["status"] != "ok" or initial["data"]["state"] != "succeeded"
+                    or initial["data"]["point_count"] != 6):
+                raise ValueError("Failed to establish feedback history")
+            print(json.dumps(dict(binding_reverified=True, initial_points=6)))
+            return await discover()
+        if (action["tool"] != "prepare_national_measurement_query"
+                or resolution.get("data_source_origin") != "verified_atlas_history"):
+            raise ValueError("Expected verified source history")
         history, = [c["history"] for point in resolution["choice_points"]
                     if point["kind"] == "metric_scope" and point["history_scope"] == "object_metric"
                     for c in point["candidates"] if c["MEAS_ID"] == args["metric_id"]]
         return args, history
 
-    args, before = await discover()
+    args, before = await discover(allow_lookup=True)
     response = await session.call_tool("prepare_national_measurement_query", args)
     packet = response.structuredContent
     if (packet["status"] != "ok" or packet["provenance"]["source_requests"] != 1
