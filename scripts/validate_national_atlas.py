@@ -222,6 +222,12 @@ async def validate_groups(session):
         packet = response.structuredContent
         if not packet or packet["status"] != "ok" or packet.get("gaps"):
             raise ValueError("Incomplete live group discovery, inspect membership and choices")
+        group = packet["data"].get("group_summary")
+        if group:
+            refs = packet["provenance"]["directory_facts"]["objects"]
+            if Counter(r["object_ref"]["object_id"] for r in refs) != Counter(
+                    member["id"] for member in group["members"]):
+                raise ValueError("Directory projection omitted group members")
         return packet["data"], packet["provenance"]["next_actions"]
 
     counts = {}
@@ -230,6 +236,8 @@ async def validate_groups(session):
         ("直流系统", "输电功率", "HvdcsysConMeasure", 2, dict(object_names=["鲁固直流", "高岭直流"])),
     ]:
         data, actions = await discover(object_type=kind, business_goal=goal, **params, **window)
+        if data["group_summary"]["total_members"] != size or data["group_summary"]["requested_window_verified"]:
+            raise ValueError("Group summary count or coverage is wrong")
         group = data["object_group"]
         members = {item["object"]["id"] for item in group["members"]}
         if (group["state"] != "actions_ready" or group["requested_window_verified"]
@@ -259,7 +267,26 @@ async def validate_groups(session):
         and a["arguments"].get("query") == "限额" for a in actions
     ):
         raise ValueError("Incomplete topology navigation")
-    print(json.dumps(dict(groups=counts, topology_plans=len(groups), values_checked=False)))
+    first = data["topology"]["province_summary"]
+    seen, totals = set(), Counter()
+    for index in range(1, 101):
+        page, _ = await discover(business_goal="省间通道", choice_page=index, choice_page_size=50)
+        summary = page["topology"]["province_summary"]
+        if summary["model_generations"] != first["model_generations"]:
+            raise ValueError("Model generation changed while paging")
+        for row in summary["groups"]:
+            key = row["kind"], tuple(row["grid_ids"]), row["voltage_code"], row["state_code"]
+            if key in seen or len(set(row["grid_ids"])) != 2 or row["model_count"] <= 0:
+                raise ValueError("Duplicate or invalid province group")
+            seen.add(key)
+            totals[row["kind"]] += row["model_count"]
+        if summary["next_choice_page"] is None:
+            break
+    if len(seen) != first["total_groups"] or any(
+            totals[k] != first["counts"].get(k + "_cross_province", 0) for k in ("ac", "dc")):
+        raise ValueError("Incomplete province groups")
+    print(json.dumps(dict(groups=counts, topology_plans=len(groups), province_groups=len(seen),
+                          model_counts=first["counts"], values_checked=False)))
 
 
 async def main():
