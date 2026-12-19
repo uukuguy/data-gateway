@@ -114,3 +114,27 @@ def test_extra_facets_and_structural_markers():
     assert table_family('SG_CON_GRID_H15_RUN_2026') == '_H15_'
     assert table_family('SG_CON_GRID_H1_MEA_2026') == '_H1_MEA_'
     assert table_family('SG_CON_GRID_B_INFO') == '_B_'
+
+
+def test_province_ancestry_and_direction():
+    from epri_national_dispatch_bus.topology import summarize, province
+    grids = {'a': (1003,None,'甲'), 'b': ('省级',None,'乙'), 'x': (1004,'a','市'),
+             'cycle': (1005,'cycle','环'), 'r': (1002,'a','区')}
+    assert province('cycle', grids) is None and province('r', grids) is None
+    stations = {'1':'x','2':'b'}
+    ac = [dict(START_ST_ID='1', END_ST_ID='2'), dict(START_ST_ID='2', END_ST_ID='1'),
+          dict(START_ST_ID='2', END_ST_ID='3')]
+    summary = summarize(grids, stations, ac, [dict(SEND_PG='b', RECEIVE_PG='a')])
+    assert summary['counts'] == dict(ac_cross_province=2, ac_unresolved=1, dc_cross_province=1)
+    assert [(x['names'],x['model_count']) for x in summary['groups']] == [(['甲','乙'],2),(['乙','甲'],1)]
+
+
+def test_plant_argument_keeps_bank(bus):
+    names = []
+    def model(*a, **kw):
+        names.append(kw['filters']['NAME'])
+        return page([])
+    bus.query_model_records = model
+    r = bus.discover('有功功率', '发电机', object_name='甲电厂左岸', **WINDOW)
+    assert names == ['甲左岸电厂']
+    assert not r['next_actions']

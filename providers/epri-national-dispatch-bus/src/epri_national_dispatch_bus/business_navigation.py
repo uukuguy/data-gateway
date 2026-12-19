@@ -439,12 +439,27 @@ def resolve_object_group(bus, goal, object_type, names, plant_name, **options):
     if plant_name is not None:
         if object_type != '发电机' or not isinstance(plant_name,str) or not 1 <= len(plant_name.strip()) <= 128:
             raise ValueError('plant_name requires generator objects and one exact plant name')
+        import re
+        requested_plant = plant_name
+        plant_name = re.sub(r'(电厂|电站)(左岸|右岸)$', r'\2\1', plant_name.strip())
+        scope['requested_plant'] = requested_plant
         plants = bus.query_model_records('container','SG_CON_PLANT_B',['ID','NAME'],
                                          filters={'NAME':plant_name},page_size=2,access_mode='source')
         parents = list(original_rows(plants))
         if (plants['reported_count'] != 1 or len(parents) != 1 or plants.get('next_page')
                 or parents[0]['NAME'] != plant_name):
-            return stop('plant_identity_unconfirmed','电厂全名未唯一命中，须核实左右岸及厂站名称。')
+            candidates = []
+            if plant_name.endswith(('电厂','电站')) and not any(k in plant_name for k in ('左岸','右岸')):
+                from .data_atlas import resolve_object_locally
+                catalog = bus.directory_catalog()
+                if hasattr(catalog, 'db'):
+                    for bank in ('左岸','右岸'):
+                        alias = plant_name[:-2] + bank + plant_name[-2:]
+                        hits = resolve_object_locally(catalog, 'SG_CON_PLANT_B', alias)['candidates']
+                        if hits:
+                            candidates.append(alias)
+            return stop('plant_identity_unconfirmed','核对原指令左右岸限定，按候选全名传 plant_name，勿将厂名当机组名。',
+                        plant_candidates=candidates)
         pid = parents[0]['ID']
         if not isinstance(pid,str) or not pid.isdigit() or not pid.startswith('0111'):
             return stop('plant_identity_unconfirmed','电厂原码与对象类型不符。')
@@ -508,7 +523,7 @@ def resolve_object_group(bus, goal, object_type, names, plant_name, **options):
     return result
 
 
-def topology_overview(bus):
+def topology_overview(bus, page=1, size=8):
     """Plan bounded source groups, keeping model counts distinct from flow limits."""
     plans = [
         ('SG_CON_CONNECTIONLINE_B', ['PG1', 'PG2', 'CONNECTIONLINE_TYPE'],
@@ -536,7 +551,15 @@ def topology_overview(bus):
     actions.append(action('search_national_directory', dict(kind='metrics', object_code='0401',
                           query='限额', limit=100), '区分断面正反向、日前及中长期限额，另核来源和时间窗。',
                           ['limit_definitions'], 'section_limits'))
-    return dict(next_actions=actions, gaps=gaps, topology=dict(
+    from .topology import local_topology
+    summary = local_topology(bus.directory_catalog())
+    if summary:
+        groups = summary.pop('groups')
+        offset = (page-1)*size
+        summary.update(total_groups=len(groups), groups=groups[offset:offset+size],
+                       choice_page=page, choice_page_size=size,
+                       next_choice_page=page+1 if offset+size<len(groups) else None)
+    return dict(next_actions=actions, gaps=gaps, topology=dict(province_summary=summary,
         scope='全国模型候选，未筛定国网经营区、省间归属或在运时点，不能直接报总数。',
         section_members='SG_CON_SECTION_R_CONSTITUTE.ID关联断面，按OBJ_TYPE和DEV_ID核实成员，保留SYMBOL和RATIO。',
         ac_endpoints='SG_DEV_ACLINE_B按START_ST_ID和END_ST_ID分别回查厂站所属省网，按ID去重后分VOLTAGE_TYPE统计。',

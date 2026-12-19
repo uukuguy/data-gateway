@@ -129,3 +129,19 @@ def test_hourly_grid_choice_and_rejected_evidence(tmp_path):
     for candidate, action in zip(point["candidates"], result["next_actions"], strict=True):
         assert candidate["observation_count"] == 1
         assert action["arguments"]["filters"][-1]["value"] == candidate["grid_id"]
+
+
+def test_daily_stat_plan_never_reads_organization():
+    table = 'SG_ORG_DCC_H_RUNINDEX_2026'
+    cols = ['ID','DATA_DATE','MEAS_TYPE','DATA_VERSION','MAX_VALUE','MIN_VALUE','INTEGRAL_POWER']
+    def directory(kind, **kwargs):
+        if kind == 'metrics':
+            return page([dict(OBJ_ID='0021',MEAS_ID='00001001')])
+        assert kind == 'fields' and kwargs['table'] == table
+        return page([dict(TABLE_NAME_ENG=table,PROPERTY_NAME_ENG=k) for k in cols])
+    bus = SimpleNamespace(directory_catalog=lambda: SimpleNamespace(directory=directory))
+    result = discover_history(bus, '0021', ['0021000001'], '00001001',
+                              '2026-12-01T00:00:00+08:00','2026-12-02T00:00:00+08:00', True)
+    assert result['state'] == 'record_plan_ready' and not result['model_verified']
+    assert result['next_actions'][0]['arguments']['columns'] == cols
+    assert not result['requested_window_verified']

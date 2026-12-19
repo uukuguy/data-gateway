@@ -50,9 +50,10 @@ def discover_history(bus, history_object_code, object_ids=None, metric_id=None, 
     def stop(reason, message):
         return dict(result, state=reason, gaps=[dict(reason=reason, message=message)])
 
+    special = code in SPECIAL and (code not in ('0402','0403','0457') or sample_minutes == 15)
     if code in DAY_AHEAD and sample_minutes != 15:
         return stop('day_ahead_interval_required', '仅核验日前数据，须按目录动作传 sample_minutes=15。')
-    if (not lookup_source or any(v is not None for v in other.values()) or (code not in DAY_AHEAD and sample_minutes != 1)
+    if (not lookup_source or any(v is not None for v in other.values()) or (code not in DAY_AHEAD and sample_minutes != (15 if special and code in ('0402','0403','0457') else 1))
             or not re.fullmatch('[0-9]{4}', code or '') or code in METHOD_OBJECT_CODE.values()
             or not re.fullmatch('[0-9]{8}', metric_id or '') or not isinstance(object_ids, list)
             or len(object_ids) != 1 or not re.fullmatch('[0-9]{5,32}', object_ids[0])
@@ -72,6 +73,8 @@ def discover_history(bus, history_object_code, object_ids=None, metric_id=None, 
                if r.get('OBJ_ID') == code and r.get('MEAS_ID') == metric_id]
     if declarations.get('next_page') or len(matches) != 1:
         return stop('history_declaration_unconfirmed', '对象与指标的唯一声明未核实。')
+    if special:
+        return special_plan(bus, catalog, result, oid, start, end, stop)
     tables = catalog.directory('tables', object_code=code, limit=200)
     names = [r['TABLE_NAME_ENG'] for r in original_rows(tables) if r.get('OBJECT_CODE') == code]
     if code in DAY_AHEAD:
@@ -289,3 +292,69 @@ def _day_ahead_partition(bus, catalog, result, table, part, start, stop):
     return dict(result, state='day_ahead_records_observed', bindings=bindings, choice_points=choices,
                 next_actions=actions, slot_counts_verified=True,
                 constraint='仅为日前交易记录。不同方向、主体、调管范围或联络线不可合并。V0015 至 V2400 不证明结算、区间边界或单位。')
+
+
+# Additional catalog-confirmed routes; never fall back to a parent object's metric.
+SPECIAL = {
+    '1210': ('SG_DEV_ACLINEEND_B', 'SG_DEV_ACLINE_H1_MEA', 'ACLINEEND_ID', 'CREATE_TIME'),
+    '1211': ('SG_DEV_DCLINEEND_B', 'SG_DEV_DCLINE_H1_MEA', 'DCLINEEND_ID', 'CREATE_TIME'),
+    '0403': ('SG_CON_CONNECTIONLINE_B', 'SG_CON_CONNECTIONLINE_F_SCHEDULE', 'ID', 'CREATE_DATE'),
+    '0402': ('SG_CON_CONTROLAREA_B', 'SG_CON_CONTROLAREA_F_SYSLOAD_FORECAST', 'ID', 'DATA_DATE'),
+    '0457': ('SG_CON_DCCONTROLAREA_B', 'SG_CON_DCCONTROLAREA_F_SYSLOAD_FORECAST', 'ID', 'DATA_DATE'),
+    '0021': (None, 'SG_ORG_DCC_H_RUNINDEX', 'ID', 'DATA_DATE'),
+}
+
+
+def special_plan(bus, catalog, result, oid, start, end, stop):
+    code = result['history_object_code']
+    base, family, key, stamp = SPECIAL[code]
+    endpoint = key != 'ID'
+    daily = code == '0021'
+    if not endpoint and (start.hour or end-start != timedelta(days=1)):
+        return stop('full_date_required', '按原始业务日期查询完整北京时间日，禁止自行扩窗。')
+    table = f'{family}_{start.year}'
+    columns = [key, stamp, 'MEAS_TYPE']
+    if daily:
+        columns += ['DATA_VERSION', 'MAX_VALUE', 'MIN_VALUE', 'INTEGRAL_POWER']
+    else:
+        columns += ['DATASOURCE_ID']
+        if endpoint:
+            columns += ['ID', 'ST_ID', *SLOTS]
+        else:
+            if stamp == 'DATA_DATE':
+                columns.append('CREATE_DATE')
+            if code == '0402':
+                columns.append('V0000')
+            columns.extend(DAY_SLOTS)
+    fields = catalog.directory('fields', table=table, limit=200)
+    declared = {r['PROPERTY_NAME_ENG'] for r in original_rows(fields) if r['TABLE_NAME_ENG'] == table}
+    if fields.get('next_page') or not declared.issuperset(columns):
+        return stop('history_schema_unconfirmed', '分区或所需字段不完整。')
+    filters = [dict(field=key, op='eq', value=oid),
+               dict(field='MEAS_TYPE', op='eq', value=str(int(result['metric_id'])) if daily else result['metric_id']),
+               dict(field=stamp, op='gte' if endpoint else 'eq', value=start.strftime('%Y-%m-%d %H:%M:%S'))]
+    def unique(table_name, identity, names):
+        sql = f"SELECT {','.join(names)} FROM SG_DB:{ident(table_name)} WHERE ID={literal(identity)}"
+        page = query_sql(bus.call, table_name, names, sql, page_size=2, query_class='model_detail')
+        rows = list(original_rows(page))
+        if len(rows) == 1 and not page.get('next_page') and rows[0]['ID'] == identity:
+            return rows[0]
+    if base:
+        model = unique(base, oid, ['ID','LINE_ID','ST_ID'] if endpoint else ['ID'])
+        if not model:
+            return stop('history_object_unconfirmed', '基础对象未唯一命中。')
+    if endpoint:
+        parent = model.get('LINE_ID')
+        if not parent or not unique(base.replace('END_B','_B'), parent, ['ID']):
+            return stop('history_parent_unconfirmed', '线端所属线路未唯一核实。')
+        filters.append(dict(field=stamp, op='lt', value=end.strftime('%Y-%m-%d %H:%M:%S')))
+        result.update(parent_line_id=parent, station_id=model.get('ST_ID'))
+    result.update(state='record_plan_ready', history_table=table, object_id=oid,
+                  evidence_kind='daily_statistics' if daily else 'line_endpoint' if endpoint else 'schedule_or_forecast',
+                  model_verified=bool(base), requested_window_verified=False,
+                  constraint='仅生成读取计划。线端须逐行核对所属线路和厂站。来源、创建日期、数据日期及版本分别保留，不混算。日统计不能证明组织层级，计划预测不能代替实绩。')
+    result['next_actions'].append(dict(tool='prepare_national_query',
+        arguments=dict(table=table, columns=columns, filters=filters, page_size=100,
+                       max_source_calls=4, wait_seconds=15, inline_limit=10),
+        purpose=result['constraint']))
+    return result

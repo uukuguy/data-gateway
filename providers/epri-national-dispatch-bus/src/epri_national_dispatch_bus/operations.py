@@ -149,7 +149,10 @@ class NationalBus:
                                             preferred_data_source_id,start_time,end_time)) or object_type!='电网':
                 raise ValueError('National topology discovery takes no object, metric scope or time window')
             from .business_navigation import topology_overview
-            return {**topology_overview(self), **data}
+            return {**topology_overview(self, choice_page, choice_page_size), **data}
+        if (object_type == '发电机' and object_name and object_name.endswith(('电厂','电站','电厂左岸','电厂右岸','电站左岸','电站右岸'))
+                and not plant_name and object_names is None and business_goal and business_goals is None):
+            plant_name, object_name = object_name, None
         if object_names is not None or plant_name is not None:
             if object_name is not None or business_goals is not None:
                 raise ValueError('Object groups require business_goal and no object_name or business_goals')
@@ -215,6 +218,9 @@ class NationalBus:
             if linked.get('relation_gaps'):
                 linked['gaps'] = [*linked.get('gaps', []), dict(reason='model_relation_unconfirmed',
                     message='部分对象引用无法核实，见 relation_gaps。保留原记录，不据此推断关系或聚合。')]
+        if table == 'SG_CON_CONVERTER_B':
+            from .topology import converter_stations
+            linked = converter_stations(self.directory_catalog(), linked)
         return linked
 
     def _live_model(self,domain,table,columns,filters=None,page_index=1,page_size=20,metadata_batch=False):
@@ -276,16 +282,19 @@ class NationalBus:
                 }
                 if raw_obj and not method:
                     if (not hasattr(catalog, 'atlas_records') and expected_table
-                            and expected_table.startswith(('SG_DEV_', 'SG_CON_'))):
+                            and (raw_obj == '0021' or expected_table.startswith(('SG_DEV_', 'SG_CON_')))):
                         from .history_records import day_ahead_check
                         market = day_ahead_check(raw_obj, expected_table)
+                        if raw_obj in ('0402','0403','0457'):
+                            market = dict(scope='schedule_or_forecast_full_day_keep_creation_date')
+
                         item['metric_owner']['history_check'] = {
                             'tool': 'discover_national_measurements',
                             'arguments': {'history_object_code': raw_obj, 'lookup_source': True,
                                           'metric_id': str(codes.get('MEAS_ID') or row.get('MEAS_ID')),
                                           **({'sample_minutes': 15} if market else {})},
                             'requires': ['object_ids', 'start_time', 'end_time'],
-                            **(market or {'scope': 'candidate_only_hour_aligned_single_object_one_day_max'}),
+                            **(market or {'scope': 'daily_statistics_only_full_day' if raw_obj == '0021' else 'candidate_only_hour_aligned_single_object_one_day_max'}),
                         }
                     item['metric_owner']['directory_lookup'] = {
                         'tool': 'search_national_directory',
