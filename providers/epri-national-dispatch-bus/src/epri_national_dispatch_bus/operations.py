@@ -146,7 +146,7 @@ class NationalBus:
             raise ValueError('Provide business_goal or business_goals, not both')
         if business_goal in ('省间通道','省间断面','省间交直流通道'):
             if any(v is not None for v in (object_names,plant_name,object_name,business_scope,
-                                            preferred_data_source_id,start_time,end_time)) or object_type!='电网':
+                                            preferred_data_source_id,start_time,end_time)) or (object_type != '电网' and not (business_goal == '省间断面' and object_type == '断面')):
                 raise ValueError('National topology discovery takes no object, metric scope or time window')
             if business_goal == '省间断面':
                 from .section_atlas import discover

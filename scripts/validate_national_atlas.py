@@ -287,7 +287,7 @@ async def validate_groups(session):
         raise ValueError("Incomplete province groups")
     ids, versions = set(), None
     for index in range(1, 201):
-        page, actions = await discover(business_goal="省间断面", choice_page=index, choice_page_size=50)
+        page, actions = await discover(business_goal="省间断面", object_type="断面", choice_page=index, choice_page_size=50)
         summary = page["section_summary"]
         versions = versions or summary["model_generations"]
         if versions != summary["model_generations"]:

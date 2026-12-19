@@ -167,3 +167,14 @@ def test_group_projects_all_members_even_without_source_choices(bus):
     facts = project_directory_facts('discover_national_bus', {}, data, bus=bus)
     assert [x['object_ref']['object_id'] for x in facts['objects']] == [x['id'] for x in summary['members']]
     assert not summary['requested_window_verified']
+
+
+def test_explicit_section_type_and_partial_window(bus):
+    assert bus.discover('省间断面','断面')['gaps'][0]['reason'] == 'section_index_unavailable'
+    with pytest.raises(ValueError):
+        bus.discover('省间断面','断面',object_name='甲')
+    for key, missing in [('start_time','end_time'), ('end_time','start_time')]:
+        result = bus.discover('有功功率','发电机',plant_name='甲电厂', **{key:WINDOW[key]})
+        assert result['object_group']['missing_inputs'] == [missing]
+        assert result['object_group']['requested_window'][key] == WINDOW[key]
+        assert not result['next_actions']

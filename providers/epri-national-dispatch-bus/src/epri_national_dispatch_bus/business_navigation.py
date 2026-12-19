@@ -434,6 +434,12 @@ def resolve_object_group(bus, goal, object_type, names, plant_name, **options):
     def stop(reason, message, **details):
         return dict(object_group=dict(scope, state=reason, **details), next_actions=[],
                     gaps=[dict(reason=reason, message=message)])
+    start_time, end_time = options.get('start_time'), options.get('end_time')
+    if (start_time is None) != (end_time is None):
+        return stop('incomplete_group_window',
+                    '请根据原指令和当前业务日期核对起止时刻，同时提供带时区的 start_time 和 end_time。未执行取数。',
+                    requested_window=dict(start_time=start_time, end_time=end_time),
+                    missing_inputs=['start_time' if start_time is None else 'end_time'])
     if getattr(bus.directory_catalog(), 'has_object_directory', True) is False:
         return stop('offline_object_directory_unavailable', '离线快照无对象名录，无法核实对象集合。')
     if plant_name is not None:
