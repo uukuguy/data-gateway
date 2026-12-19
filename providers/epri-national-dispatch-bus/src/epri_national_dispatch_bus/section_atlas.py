@@ -1,5 +1,6 @@
 """Section membership is not interchangeable with the connection-line inventory."""
 from collections import Counter, defaultdict
+import hashlib
 import json
 
 TABLE = 'SG_CON_SECTION_R_CONSTITUTE'
@@ -58,6 +59,30 @@ def grid_relation(grid, pairs, grids):
         relation = 'outside_section_root'
     return dict(section_root=owner_root, endpoint_roots=sorted(r for r in roots if r),
                 grid_relation=relation)
+
+
+def candidate_digest(rows):
+    canonical = json.dumps(rows, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def root_groups(rows, names):
+    """Group once by the section's ancestor, never by the device endpoints."""
+    groups = {}
+    for row in rows:
+        code = row['section_root']
+        group = groups.setdefault(code, dict(section_root=code, root_name=names.get(code),
+            total=0, direct=0, descendant=0, unresolved=0, ac_only=0, dc_only=0, mixed=0,
+            grid_relations={}, operating_area_verified=False))
+        group['total'] += 1
+        link = 'unresolved' if not code else 'direct' if code == row['grid_id'] else 'descendant'
+        group[link] += 1
+        mode = {('ac',): 'ac_only', ('dc',): 'dc_only', ('ac', 'dc'): 'mixed'}[tuple(row['modes'])]
+        group[mode] += 1
+        counts = group['grid_relations']
+        kind = row['grid_relation']
+        counts[kind] = counts.get(kind, 0) + 1
+    return list(groups.values())
 
 
 def classify(sections, members, crossings, dc_system, managers=None, grids=None):
@@ -130,6 +155,7 @@ def classify(sections, members, crossings, dc_system, managers=None, grids=None)
     return dict(sections=len(sections), member_rows=sum(counts.values()),
                 sections_with_rows=len(counts.keys() & sections.keys()),
                 orphan_section_ids=len(counts.keys()-sections.keys()),
+                root_groups=root_groups(candidates, root_names), candidates_sha256=candidate_digest(candidates),
                 grid_relations=dict(relations), top_grids=root_names,
                 relation_basis='按断面 GRID_ID 和跨省设备两侧省网分别追溯 PARENT_ID。same_root 同一顶层，mixed_roots 部分跨顶层，outside_section_root 两侧均属其他顶层，unknown 链路不全。只指已核实的跨省设备。',
                 member_quality=dict(quality), endpoint_checks={k:dict(v) for k,v in checks.items()},
@@ -157,13 +183,15 @@ def discover(catalog, page, size):
         actions.append(action('discover_national_bus', dict(business_goal='省间断面',
             choice_page=page+1, choice_page_size=size), '继续核对断面候选', ['section_candidates']))
     pages = (len(rows) + size - 1) // size
-    paging = dict(state='candidates_only', operating_area_verified=False,
+    paging = dict(state='candidates_only', root_groups=result.get('root_groups'),
+                  grouping_rule='按 section_root 汇总，含顶层直挂 direct 和全部下级 descendant。直接筛 GRID_ID 会漏掉下级，还会引入未核实跨省的断面。仅用 candidates 作为清单行。',
+                  operating_area_verified=False,
                   complete_inventory=False, member_quality=result.get('member_quality'),
                   grid_manager_coverage=result.get('grid_manager_coverage'),
                   grid_relations=result.get('grid_relations'), top_grids=result.get('top_grids'),
                   total_candidates=len(rows), total_pages=pages, choice_page=page,
                   choice_page_size=size, returned=len(result['candidates']),
                   next_choice_page=result['next_choice_page'], stop=page >= pages,
-                  instruction='按 grid_relations 分列同顶层和跨顶层候选，电网层级不证明经营权，禁止声称已取得经营区完整清单。按 member_quality 分列未声明、明确不符和一致数，未归类可重叠。最多读到 total_pages，stop 为真立即停止，不再遍历明细。',
+                  instruction='先报 root_groups 的 total、direct、descendant，交流独有、直流独有和混合互斥。按 grid_relations 分列同顶层和跨顶层候选，电网层级不证明经营权，禁止声称已取得经营区完整清单。按 member_quality 分列未声明、明确不符和一致数，未归类可重叠。最多读到 total_pages，stop 为真立即停止，不再遍历明细。',
                   constraint=result.get('constraint'))
     return dict(batch_summary=paging, section_summary=result, next_actions=actions)
