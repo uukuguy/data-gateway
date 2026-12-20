@@ -83,3 +83,29 @@ PYTHONPATH=.:$(echo ../capstone/packages/*/src | tr ' ' ':') .venv/bin/python sc
    - `scripts/check_private_national_atlas --local-integration` 全部通过（工具数 `43`、业务发现 `17/17`、指标声明 `1,241`、`instance-profile` 与 `directory-facts` 契约及河北 `2,880` / 安徽 `4,320` 逐点对齐均通过）。
    - `scripts/ask_private_national_grid --local-integration < runtime/atlas-replay/question.txt` 通过，输出 `aligned=1440`、`unit=MW`。
    - MCP 资源与新增窗口抽检：`gateway://instance-profile/v1`（`3,505` 字节、`data_environment="private_offline_replay"`）、`gateway://directory-facts/v1`（`76,030` 字节、`200` 指标、`0 unit_unknown`）通过；`HvdcsysConMeasure`、`SectionConMeasure`、`ConverterConMeasure`、`PlantConMeasure`、`PwrgridConMeasure`（含 `2026-12-19` `1` 分钟全天及 `2026-07-15` `15` 分钟夏季窗）、`GeneratorDevMeasure` 等 `7` 组新增窗经 `prepare -> fetch -> read_national_measurements` 均返回 `status="ok"`、`unit="MW"/"MVar"`、`unit_basis="grid_industry_default"`、`source_requests=0`。
+
+### 3. 本地离线 Atlas 全指令闭环修复与 `r33` 验收
+
+在扩充本地快照后进一步逐类实测发现：离线回放遇到四类真实 Atlas 指令场景会错误触发实时回源路径并在本地传输层报 `offline_window_not_captured`——即全厂机组展开（`business_navigation.resolve_object_group` 内部传 `access_mode="source"` 查 `SG_CON_PLANT_B`/`SG_DEV_GENERATOR_B`）、零命中目录检索（`DirectoryCatalog.index_query` 对空页返回 `None`）、零命中模型过滤、及各对象类型未匹配名称消歧。现已完成最小范围隔离修复（`20261220-atlas-offline-r33`）：
+
+- **代码修复**（仅作用于只读不可变离线快照，不影响实时网关）：
+  - `providers/epri-national-dispatch-bus/src/epri_national_dispatch_bus/directory_catalog.py`：`DirectoryCatalog` 新增 `allow_empty_index=False` 开关，当开启且活跃本地索引查询零命中时返回空 `local_index` 页（未建索引表或未收录字段仍返回 `None` 不伪造空结果）。
+  - `providers/epri-national-dispatch-bus/src/epri_national_dispatch_bus/private_replay.py`：`create_bus` 开启 `catalog.allow_empty_index = True`；`ReplayBus.query_model_records` 与 `search_directory` 内部委托 `super()` 使用 `access_mode="cache"`，同时保留外层 `@offline` 对显式 `access_mode="source"` 的严格拒止。
+- **单元与集成验证**（部署 `runtime/integration/releases/20261220-atlas-offline-r33` 至 `127.0.0.1:18001/18787` 后）：
+  - 单元测试：`PYTHONPATH=examples/table-data-provider/src:tests:. uv run --locked --extra models python -m pytest -q tests/test_private_national_atlas.py tests/test_national*.py tests/test_progressive_discovery.py` 通过（`387 passed, 19 subtests passed`）。
+  - 既有关口：`.venv/bin/python -m scripts.check_private_national_atlas --local-integration`、`.venv/bin/python -m scripts.ask_private_national_grid --local-integration < runtime/atlas-replay/question.txt`（`aligned=1440`, `unit=MW`）、`.venv/bin/python -m scripts.replay_national_grid_day --check` 全部退出码 `0`。
+  - 14 类离线 Atlas 指令全链路回归（`.venv/bin/python -m scripts.check_local_offline_atlas_instructions`，全程 `source_requests=0`）：
+    1. `instance-profile/v1` 与 `directory-facts/v1`（`200` 指标、`0 unit_unknown`）。
+    2. 安徽电网 / 浙江电网 `2026-12-19` `discover_data_capabilities -> prepare -> fetch -> analyze`（各 `aligned=1440`, `unit="MW"`）。
+    3. 江苏电网迎峰度夏 `2026-07-15` `15m` 窗取数（`96` 点, `MW`）。
+    4. 河北缺测、`2026-11-11` 未收录日期、模糊口径拒绝及外部 `access_mode="source"` 拦截。
+    5. 6 类对象未命中名称平滑返回消歧/未定定义，4 类目录及模型零命中返回空结果不报错。
+    6. `省间断面`、`省间通道` 拓扑 Atlas 入口。
+    7. 张河湾全厂 `4` 台机组解析（`discover_national_bus` -> `discover_national_measurements`/`prepare` -> `read`，`96` 点 `MW`）。
+    8. 庆东/锦苏/宾金多直流批量指令（`resolved_members=3`，合并读取 `288` 点 `MW`）。
+    9. 三江断面多指标对齐分析（有功/上限/下限，`aligned=96`）。
+    10. 抽蓄电厂（张河湾）有功 `MW` + 无功 `MVar`（各 `96` 点）。
+    11. 换流器有功 `MW` + 无功 `MVar`（各 `96` 点）。
+    12. `HvdcsysConMeasure` / `SectionConMeasure` / `ConverterConMeasure` 短窗采样 `sample_national_measurement_windows`。
+    13. 8 张核心模型表分页及 `SG_CON_HVDCSYS_B` / `SG_CON_CONVERSUBSTATION_B` / `SG_CON_CONNECTIONLINE_B` 结构化查询链（`succeeded`, `rows > 0`）。
+    14. `relative_window="近一周"` 入口。

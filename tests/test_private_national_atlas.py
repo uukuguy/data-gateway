@@ -90,3 +90,254 @@ def test_replay_rejects_mixed_connections(option):
     gateway = SimpleNamespace(catalog=SimpleNamespace(settings=settings))
     with pytest.raises(ValueError, match="isolated connection"):
         implementation.load(gateway, {"tools": []})
+
+
+@pytest.fixture
+def replay_bus(tmp_path):
+    import asyncio
+    import json
+    import time
+    from epri_national_dispatch_bus import private_replay as replay
+    from epri_national_dispatch_bus.operations import NationalBus
+
+    root = tmp_path / "replay"
+    root.mkdir()
+    now = time.time()
+    gen = "gen1"
+    defaults = {
+        "version": "test-defaults-v1",
+        "entries": [
+            {
+                "key": "generator.active_power",
+                "aliases": ["有功功率"],
+                "method": "GeneratorDevMeasure",
+                "metric_id": "00002001",
+                "name": "发电机有功",
+            }
+        ],
+    }
+
+    init_bus = NationalBus({"state_path": str(tmp_path / "init")}, call=replay.blocked)
+    catalog_init = init_bus.directory_catalog()
+    with catalog_init.db() as db:
+        db.executescript(
+            """
+            CREATE TABLE windows(id INTEGER, method, metric, source, step, lo, hi, obj);
+            CREATE TABLE samples(id INTEGER, obj, stamp INTEGER, value, quality);
+            CREATE TABLE manifest(defaults, digest);
+            """
+        )
+        db.execute("INSERT INTO manifest VALUES(?,?)", (json.dumps(defaults), "digest-v1"))
+        db.execute("INSERT OR REPLACE INTO settings VALUES('policy', ?)", (json.dumps({"enabled": True}),))
+
+        targets = [
+            "dictionary:tables",
+            "dictionary:types",
+            "dictionary:fields",
+            "dictionary:metrics",
+            "model:SG_CON_PWRGRID_B",
+            "model:SG_CON_PLANT_B",
+            "model:SG_DEV_GENERATOR_B",
+        ]
+        for target in targets:
+            db.execute(
+                "INSERT INTO targets VALUES(?, ?, NULL, 0, 1, ?, 'idle', 0, NULL, 200)",
+                (target, gen, now),
+            )
+
+        rows = [
+            (
+                "dictionary:tables",
+                "SG_CON_PLANT_B",
+                {
+                    "object_id": "SG_CON_PLANT_B",
+                    "name": "电厂基本信息",
+                    "table": "SG_META_TABLE",
+                    "attributes": {"TABLE_NAME_ENG": "SG_CON_PLANT_B", "TABLE_NAME_CHN": "电厂基本信息", "OBJECT_CODE": "0111"},
+                    "source_codes": {"TABLE_NAME_ENG": "SG_CON_PLANT_B"},
+                    "missing_translation_fields": [],
+                },
+            ),
+            (
+                "dictionary:types",
+                "0111",
+                {
+                    "object_id": "0111",
+                    "name": "电厂",
+                    "table": "SG_META_OBJECT",
+                    "attributes": {"CODE": "0111", "NAME_CHN": "电厂", "NAME_ENG": "PLANT"},
+                    "source_codes": {"CODE": "0111"},
+                    "missing_translation_fields": [],
+                },
+            ),
+            (
+                "dictionary:fields",
+                json.dumps(["SG_CON_PLANT_B", "NAME", None, None, None], ensure_ascii=False),
+                {
+                    "object_id": "NAME",
+                    "name": "名称",
+                    "table": "SG_META_PROPERTY",
+                    "attributes": {"TABLE_NAME_ENG": "SG_CON_PLANT_B", "PROPERTY_NAME_ENG": "NAME", "PROPERTY_NAME_CHN": "名称"},
+                    "source_codes": {"TABLE_NAME_ENG": "SG_CON_PLANT_B", "PROPERTY_NAME_ENG": "NAME"},
+                    "missing_translation_fields": [],
+                },
+            ),
+            (
+                "dictionary:metrics",
+                json.dumps(["SG_DEV_GENERATOR_B", "00002001", None, None, None], ensure_ascii=False),
+                {
+                    "object_id": "00002001",
+                    "name": "发电机有功",
+                    "table": "SG_SYS_MEAS_B",
+                    "attributes": {
+                        "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B",
+                        "MEAS_ID": "00002001",
+                        "OBJ_ID": "1101",
+                        "NAME_CHN": "发电机有功",
+                    },
+                    "source_codes": {"TABLE_NAME_ENG": "SG_DEV_GENERATOR_B", "MEAS_ID": "00002001", "OBJ_ID": "1101"},
+                    "missing_translation_fields": [],
+                },
+            ),
+            (
+                "dictionary:metrics",
+                json.dumps(["SG_CON_PWRGRID_B", "51032001", None, None, None], ensure_ascii=False),
+                {
+                    "object_id": "51032001",
+                    "name": "电网含低压分布发受电电力",
+                    "table": "SG_SYS_MEAS_B",
+                    "attributes": {
+                        "TABLE_NAME_ENG": "SG_CON_PWRGRID_B",
+                        "MEAS_ID": "51032001",
+                        "OBJ_ID": "0101",
+                        "NAME_CHN": "电网含低压分布发受电电力",
+                    },
+                    "source_codes": {"TABLE_NAME_ENG": "SG_CON_PWRGRID_B", "MEAS_ID": "51032001", "OBJ_ID": "0101"},
+                    "missing_translation_fields": [],
+                },
+            ),
+            (
+                "model:SG_CON_PWRGRID_B",
+                "0101340000",
+                {
+                    "object_id": "0101340000",
+                    "name": "安徽电网",
+                    "table": "SG_CON_PWRGRID_B",
+                    "attributes": {"ID": "0101340000", "NAME": "安徽电网", "PARENT_ID": "华东电网", "LEVEL": "3", "MANAGER": "安徽省公司", "TABLE_NAME_ENG": "SG_CON_PWRGRID_B"},
+                    "source_codes": {"ID": "0101340000", "NAME": "安徽电网", "PARENT_ID": "0101990101"},
+                    "missing_translation_fields": [],
+                },
+            ),
+            (
+                "model:SG_CON_PLANT_B",
+                "01111300000001",
+                {
+                    "object_id": "01111300000001",
+                    "name": "张河湾",
+                    "table": "SG_CON_PLANT_B",
+                    "attributes": {"ID": "01111300000001", "NAME": "张河湾", "DCC_ID": "国调", "CONNECTIVE_PG_ID": "华北电网", "TABLE_NAME_ENG": "SG_CON_PLANT_B"},
+                    "source_codes": {"ID": "01111300000001", "NAME": "张河湾", "CONNECTIVE_PG_ID": "0101990102"},
+                    "missing_translation_fields": [],
+                },
+            ),
+            (
+                "model:SG_DEV_GENERATOR_B",
+                "110113000000000003",
+                {
+                    "object_id": "110113000000000003",
+                    "name": "#1发电机",
+                    "table": "SG_DEV_GENERATOR_B",
+                    "attributes": {"ID": "110113000000000003", "NAME": "#1发电机", "ST_ID": "张河湾", "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B"},
+                    "source_codes": {"ID": "110113000000000003", "NAME": "#1发电机", "ST_ID": "01111300000001"},
+                    "missing_translation_fields": [],
+                },
+            ),
+            (
+                "model:SG_DEV_GENERATOR_B",
+                "110113000000000004",
+                {
+                    "object_id": "110113000000000004",
+                    "name": "#2发电机",
+                    "table": "SG_DEV_GENERATOR_B",
+                    "attributes": {"ID": "110113000000000004", "NAME": "#2发电机", "ST_ID": "张河湾", "TABLE_NAME_ENG": "SG_DEV_GENERATOR_B"},
+                    "source_codes": {"ID": "110113000000000004", "NAME": "#2发电机", "ST_ID": "01111300000001"},
+                    "missing_translation_fields": [],
+                },
+            ),
+        ]
+        for target, identity, payload in rows:
+            db.execute(
+                "INSERT INTO records VALUES(?, ?, ?, ?)",
+                (target, gen, identity, json.dumps(payload, ensure_ascii=False)),
+            )
+    catalog_init.atlas()
+    import shutil
+
+    shutil.copy2(catalog_init.path, root / "atlas.sqlite3")
+    state = tmp_path / "state"
+    state.mkdir()
+    bus = replay.create_bus(state, root)
+    bus._run = lambda coro: asyncio.run(coro)
+    return bus
+
+
+def test_replay_zero_hit_directory_and_model_do_not_call_live(replay_bus):
+    from epri_national_dispatch_bus.source import BridgeError
+
+    for kind in ("tables", "types", "fields", "metrics"):
+        res = replay_bus.search_directory(kind, query="NONEXISTENT_XYZ", access_mode="auto")
+        assert res["rows"] == []
+        assert res["reported_count"] == 0
+        assert res["source_accessed"] is False
+
+    mres = replay_bus.query_model_records(
+        "container", "SG_CON_PLANT_B", ["ID", "NAME"], filters={"NAME": "NONEXISTENT_PLANT"}
+    )
+    assert mres["rows"] == []
+    assert mres["reported_count"] == 0
+    assert mres["source_accessed"] is False
+
+    with pytest.raises(BridgeError, match="provider_offline_and_cache_unconfirmed"):
+        replay_bus.query_model_records("container", "SG_CON_SECTION_B", ["ID", "NAME"])
+
+    with pytest.raises(BridgeError, match="provider_offline_and_cache_unconfirmed"):
+        replay_bus.query_model_records("container", "SG_CON_PLANT_B", ["ID", "UNINDEXED_COL"])
+
+
+def test_replay_discover_unmatched_object_and_plant_group(replay_bus):
+    miss_gen = replay_bus.discover(object_type="发电机", object_name="不存在发电机", business_goal="有功功率")
+    assert miss_gen["business_resolution"]["state"] == "needs_object_disambiguation"
+
+    miss_grid = replay_bus.discover(
+        object_type="电网", object_name="不存在电网", business_goal="51032001"
+    )
+    assert miss_grid["business_resolution"]["state"] == "needs_object_disambiguation"
+
+    plant_group = replay_bus.discover(
+        object_type="发电机",
+        plant_name="张河湾",
+        business_goal="有功功率",
+        start_time="2026-12-19T00:00:00+08:00",
+        end_time="2026-12-20T00:00:00+08:00",
+        sample_minutes=15,
+    )
+    assert plant_group["group_summary"]["total_members"] == 2
+    assert plant_group["group_summary"]["resolved_members"] == 2
+    assert plant_group["object_group"]["state"] == "actions_ready"
+    assert len(plant_group["next_actions"]) == 1
+    assert plant_group["next_actions"][0]["arguments"]["object_ids"] == [
+        "110113000000000003",
+        "110113000000000004",
+    ]
+
+
+def test_replay_offline_wrapper_still_blocks_source_access():
+    import asyncio
+    from epri_national_dispatch_bus.private_replay import offline
+
+    @offline
+    async def dummy(**kwargs):
+        return {"provenance": {}}
+
+    with pytest.raises(ValueError, match="离线测试禁止访问实时来源"):
+        asyncio.run(dummy(access_mode="source"))

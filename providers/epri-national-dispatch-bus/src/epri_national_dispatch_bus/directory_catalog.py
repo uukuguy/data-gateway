@@ -51,7 +51,7 @@ def normalized(kind,row,codes,table=None,code_only=()):
 
 class DirectoryCatalog:
  def __init__(self,bus,clock=time.time):
-  self.bus=bus;self.clock=clock;folder=bus.root/'directory-catalog';folder.mkdir(parents=True,exist_ok=True,mode=0o700)
+  self.bus=bus;self.clock=clock;self.allow_empty_index=False;folder=bus.root/'directory-catalog';folder.mkdir(parents=True,exist_ok=True,mode=0o700)
   self.path=folder/(hashlib.sha256(bus.fingerprint.encode()).hexdigest()+'.sqlite3');self.runner=threading.Lock()
   with self.db() as db:
    db.executescript('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);CREATE TABLE IF NOT EXISTS pages(key TEXT PRIMARY KEY,payload TEXT,at REAL);CREATE TABLE IF NOT EXISTS targets(key TEXT PRIMARY KEY,active TEXT,staging TEXT,page INTEGER,expected INTEGER,updated REAL,state TEXT,requested INTEGER,error TEXT);CREATE TABLE IF NOT EXISTS records(target TEXT,generation TEXT,identity TEXT,payload TEXT,PRIMARY KEY(target,generation,identity));')
@@ -270,7 +270,9 @@ class DirectoryCatalog:
    total=db.execute('SELECT count(*) FROM records WHERE '+clause,values).fetchone()[0]
    limit=args['limit'];offset=(args['page_index']-1)*limit
    page=[json.loads(r[0]) for r in db.execute('SELECT payload FROM records WHERE '+clause+' ORDER BY identity LIMIT ? OFFSET ?',[*values,limit,offset])]
-  if not page:return None
+  if not page:
+   if not self.allow_empty_index:return None
+   return {'rows':[],'codes':[],'reported_count':total,'next_page':None,'read_from':'local_index','source_accessed':False,'cache_checked_at':iso(state['updated']),'max_age_seconds':self.interval(key),'catalog_generation':state['active'],'code_only_fields':[],'transaction_snapshot_verified':False}
   required=set(columns or [])|set(filters)
   if any(not required<=set(item['attributes']) for item in page):return None
   rows=[{k:v for k,v in item['attributes'].items() if k in columns} if columns else item['attributes'] for item in page]

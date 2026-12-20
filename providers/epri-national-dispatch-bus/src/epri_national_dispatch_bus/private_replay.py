@@ -264,6 +264,41 @@ class ReplayBus(NationalBus):
     def background_tick(self, can_access=lambda: True):
         return None
 
+    def query_model_records(
+        self, domain, table, columns, filters=None, page_index=1, page_size=20, access_mode="auto"
+    ):
+        return super().query_model_records(
+            domain,
+            table,
+            columns,
+            filters=filters,
+            page_index=page_index,
+            page_size=page_size,
+            access_mode="cache",
+        )
+
+    def search_directory(
+        self,
+        kind,
+        query="",
+        table=None,
+        page_index=1,
+        limit=20,
+        object_code=None,
+        access_mode="auto",
+        queries=None,
+    ):
+        return super().search_directory(
+            kind,
+            query=query,
+            table=table,
+            page_index=page_index,
+            limit=limit,
+            object_code=object_code,
+            access_mode="cache",
+            queries=queries,
+        )
+
     def prepare_records(self, **kwargs):
         import uuid
 
@@ -306,6 +341,7 @@ def create_bus(tmp, root):
     catalog.clock = lambda: anchor
     # Immutable snapshot. Never expire into an attempted live lookup.
     catalog.interval = lambda key: 10**10
+    catalog.allow_empty_index = True
     bus._measurement_service = OfflineMeasurements(
         bus.call,
         bus.root / "measurements",
