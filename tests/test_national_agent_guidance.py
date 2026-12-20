@@ -541,7 +541,7 @@ class ClientContractTests(unittest.TestCase):
                 get_hourly=(await runtime.call('get_national_measurement_query',{
                     'job_id':one_step_compact['data']['job_id'],'include_hourly_summary':True,
                 })).structuredContent
-                self.assertEqual(get_hourly['data']['hourly_summary_scope'],'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit_unknown')
+                self.assertEqual(get_hourly['data']['hourly_summary_scope'],'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit=MW (grid_industry_default)')
                 self.assertEqual(len(get_hourly['data']['hourly_summary'][0]['hours']),2)
 
                 one_step=(await runtime.call('prepare_national_measurement_query',{
@@ -551,7 +551,7 @@ class ClientContractTests(unittest.TestCase):
                     'wait_seconds':15,'inline_limit':20,'include_hourly_summary':True,
                 })).structuredContent
                 self.assertEqual(one_step['data']['state'],'succeeded')
-                self.assertEqual(one_step['data']['hourly_summary_scope'],'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit_unknown')
+                self.assertEqual(one_step['data']['hourly_summary_scope'],'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit=MW (grid_industry_default)')
                 hours=one_step['data']['hourly_summary'][0]['hours']
                 self.assertEqual(len(hours),2)
                 self.assertEqual(hours[0]['hour_start'],'2026-06-15T00:00:00+08:00')

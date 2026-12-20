@@ -353,6 +353,44 @@ def register_admin_routes(
                 from .registration_contract import validate_contract
                 document = validate_contract(payload['document'])
                 return JSONResponse({'status': 'valid', 'document': document, 'preview': management.preview(document)})
+            if action in ('validate_slice_proposal', 'submit_slice_proposal', 'list_slice_proposals', 'review_slice_proposal'):
+                from .instance_identity import instance_identity
+                from .instance_profile import build_instance_profile
+                from .slice_proposals import SliceProposalStore, validate_slice_view_proposal
+
+                store = SliceProposalStore(management.state.parent / 'slice-view-proposals')
+                if action == 'list_slice_proposals':
+                    return JSONResponse({'proposals': store.list()})
+                if action == 'review_slice_proposal':
+                    record = store.review(
+                        payload['proposal_id'],
+                        payload['decision'],
+                        payload.get('note'),
+                    )
+                    return JSONResponse({'status': record['review_status'], 'proposal': record})
+                current_rt = get_runtime()
+                profile = build_instance_profile(
+                    gateway=gateway,
+                    runtime=current_rt,
+                    identity=instance_identity(),
+                    verified_view_summary_fn=getattr(mcp._tool_manager, 'verified_view_summary', None),
+                )
+                if action == 'validate_slice_proposal':
+                    validated = validate_slice_view_proposal(
+                        payload['document'],
+                        instance_id=instance,
+                        catalog_revision=profile['catalog_revision'],
+                        published_tools=current_rt.published,
+                    )
+                    validated.pop('document', None)
+                    return JSONResponse(validated)
+                record = store.submit(
+                    payload['document'],
+                    instance_id=instance,
+                    catalog_revision=profile['catalog_revision'],
+                    published_tools=current_rt.published,
+                )
+                return JSONResponse({'status': record['review_status'], 'proposal': record})
             raise ValueError('Unknown management action')
 
     dispatch = {

@@ -44,8 +44,23 @@ async def check(session, *, local=False):
     print("指标声明逐页核对通过", total)
 
     if local:
-        inventory_result = await session.call_tool("discover_data_inventory", {})
-        assert "measurement_routing" in inventory_result.structuredContent["provenance"]
+        tool_names = {t.name for t in (await session.list_tools()).tools}
+        assert "discover_data_inventory" not in tool_names, "Expected pure national single-source without grid-default"
+        assert "discover_data_capabilities" in tool_names
+        resources = {str(r.uri) for r in (await session.list_resources()).resources}
+        assert "gateway://instance-profile/v1" in resources
+        assert "gateway://directory-facts/v1" in resources
+        profile_raw = (await session.read_resource("gateway://instance-profile/v1")).contents[0].text
+        assert len(profile_raw.encode("utf-8")) <= 8192
+        profile = json.loads(profile_raw)
+        assert profile["schema"] == "gateway-instance-profile/1"
+        assert profile["provider_id"] == "epri-national-dispatch-bus"
+        assert profile["data_environment"] == "private_offline_replay"
+        facts_raw = (await session.read_resource("gateway://directory-facts/v1")).contents[0].text
+        facts = json.loads(facts_raw)
+        assert facts["schema"] == "gateway-directory-facts/1"
+        assert facts["provider_id"] == "epri-national-dispatch-bus"
+        assert all(m.get("unit") and m["unit"] != "unknown" for m in facts.get("metrics", []))
         for i, year, expected in [
             (0, 2026, "complete"),
             (1, 2026, "no_valid_samples"),
@@ -70,7 +85,7 @@ async def check(session, *, local=False):
             else:
                 assert not actions and packet["status"] == "partial"
                 assert route["state"] == expected or route["metrics"][0]["state"] == expected
-        print("通用入口同源、缺测、未收录、口径澄清通过")
+        print("纯国调单源画像、目录单位、通用入口同源/缺测/未收录/口径澄清通过")
     if not local:
 
         async def inventory(tool, **kw):

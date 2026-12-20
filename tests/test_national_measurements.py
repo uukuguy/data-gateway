@@ -37,8 +37,9 @@ class NormalizationTests(unittest.TestCase):
         r=self.normalize([{'time':1609430400000,'value':None,'isNull':1},
                           {'time':1609430460000,'value':'NaN','isNull':1}])
         self.assertTrue(all(p['quality']=='invalid' for p in r['points']))
-    def test_unknown_unit_is_explicit_and_not_inferred(self):
-        r=self.normalize([]);self.assertIsNone(r['unit']);self.assertEqual(r['unit_basis'],'not_provided_by_source')
+    def test_industry_default_unit_is_resolved_when_source_omits_unit(self):
+        r=self.normalize([]);self.assertEqual(r['unit'],'MW');self.assertEqual(r['unit_basis'],'grid_industry_default')
+        self.assertEqual(r['unit_convention'],{'declared':None,'domain_default':'MW','basis':'grid_industry_default'})
 
 class MeasurementJobTests(unittest.TestCase):
     def setUp(self):
@@ -156,8 +157,8 @@ class MeasurementJobTests(unittest.TestCase):
         with self.assertRaisesRegex(Exception,'metric_not_declared_for_object_type'):
             self.prepare()
 
-    def test_query_does_not_invent_source_or_unit(self):
-        p=self.prepare();self.assertIsNone(p['unit'])
+    def test_query_does_not_invent_source_and_applies_default_unit(self):
+        p=self.prepare();self.assertEqual(p['unit'],'MW');self.assertEqual(p['unit_basis'],'grid_industry_default')
         self.assertEqual(p['data_source_id'],'source-fixture')
     def test_cancellation_prevents_rpc(self):
         p=self.prepare();self.service.cancel(p['job_id']);before=len(self.calls)

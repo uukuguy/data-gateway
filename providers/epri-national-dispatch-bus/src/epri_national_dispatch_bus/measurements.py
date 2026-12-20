@@ -64,7 +64,9 @@ def temporal_semantics(sample_minutes):
             'hourly_mean_requirement':'separate aggregation with input cadence, valid count and incomplete buckets disclosed'}
 
 
-def normalize_measurements(packet,object_ids,start_time,end_time,sample_minutes,metric_id='unknown',data_source_id='unknown'):
+def normalize_measurements(packet,object_ids,start_time,end_time,sample_minutes,metric_id='unknown',data_source_id='unknown',unit=None):
+    from .unit_conventions import resolve_metric_unit, unit_convention_note
+    resolved_unit = resolve_metric_unit(metric_id=metric_id, declared_unit=unit)
     if not isinstance(packet,dict) or str(packet.get('code'))!='200':raise BridgeError('source_measurement_error',str(packet.get('code')) if isinstance(packet,dict) else None)
     result=packet.get('result')
     if not isinstance(result,dict):raise ValueError('Measurement result must preserve object keys')
@@ -99,13 +101,14 @@ def normalize_measurements(packet,object_ids,start_time,end_time,sample_minutes,
                     collect_outside=not start<=date<end;outside+=int(collect_outside)
                 except (ValueError,TypeError):collect_basis='unparsed'
             series=json.dumps({'object_id':obj,'metric_id':metric_id,'data_source_id':data_source_id},sort_keys=True,separators=(',',':'))
-            points.append(asdict(Point(series,stamp.isoformat(),number,'unknown',quality,
+            points.append(asdict(Point(series,stamp.isoformat(),number,resolved_unit['unit'],quality,
                 {'object_id':obj,'metric_id':metric_id,'data_source_id':data_source_id,
                  'source_flag':flag,'source_time_ms':raw_time,'collect_time':collected,
                  'collection_time_outside_query':collect_outside,'collection_time_interpretation':collect_basis,'business_quality':'unknown',
                  'logical_time_basis':'source_create_time','raw_value':str(raw) if isinstance(raw,float) and not math.isfinite(raw) else raw})))
     return {'points':points,'excluded_endpoints':excluded,'collection_time_outside_query':outside,
-            'unit':None,'unit_basis':'not_provided_by_source','business_quality':'unknown',
+            'unit':resolved_unit['unit'],'unit_basis':resolved_unit['basis'],
+            'unit_convention':unit_convention_note(resolved_unit),'business_quality':'unknown',
             'numeric_validity_basis':'bundled_MeasDataUtil:1=number_present_and_parsed;0=empty_or_parse_failure',
             'time_axis':'source_time_not_collectTime'}
 
@@ -383,6 +386,7 @@ class NationalMeasurements:
 
     def _build_metric_discovery(self,method,object_ids,metric_id,start_time,end_time,sample_minutes,lookup_source,source_candidates=None,source_error=None):
         from .bindings import observed_bindings,source_record_candidates
+        declaration = None
         entry=(observed_bindings(self,method,object_ids,metric_id,max_pages=16,max_evidence_per_source=3)
                if lookup_source else observed_bindings(self,method,object_ids,metric_id))
         if lookup_source:
@@ -416,6 +420,11 @@ class NationalMeasurements:
                 entry['metric_declaration_status']='not_declared_for_object_type' if declaration['reported_count']==0 else 'declared'
             except BridgeError:
                 pass
+        from .unit_conventions import resolve_metric_unit, unit_convention_note
+        unit_info = resolve_metric_unit(declaration['rows'] if declaration else None, metric_id=metric_id)
+        entry['unit'] = unit_info['unit']
+        entry['unit_basis'] = unit_info['basis']
+        entry['unit_convention'] = unit_convention_note(unit_info)
         reason={'not_observed':'data_source_binding_not_observed','ambiguous':'data_source_binding_ambiguous','scan_incomplete':'binding_evidence_scan_incomplete','source_scan_incomplete':'binding_evidence_scan_incomplete','source_key_lookup_failed':'source_key_lookup_failed'}.get(entry['binding_status'])
         entry['gaps']=[] if reason is None else [{'reason':reason,'message':'未取得唯一完整的源内数据源绑定证据；保留原对象、指标、日期和采样，停止猜码，报告缺口或澄清候选。','scope':{'object_ids':object_ids,'metric_id':metric_id}}]
         entry['next_actions']=[]
@@ -478,7 +487,7 @@ class NationalMeasurements:
             'verification':'SDK_declared; read responses establish actual object/window availability'} for name,v in ROUTES.items()},
             'source_fingerprint':self.fingerprint,'data_type':'raw_only_0','sample_minutes':[n for n in range(1,61) if 60%n==0],
             'numeric_flag':'isNull=1 is numeric presence in the bundled SDK, not a null marker',
-            'business_quality':'unknown','unit_basis':'not_provided_by_primary_metric_dictionary',
+            'business_quality':'unknown','unit_basis':'grid_industry_default',
             'time_axis':'time from source create_time; collectTime preserved separately',
             'query_interval':'[start,end)','maximum_objects':10,'maximum_points_per_source_shard':1000,
             'background_workers':2,'organization_model':'not_authorized',
@@ -610,10 +619,15 @@ class NationalMeasurements:
         # Keep the original declaration even when OBJ_ID resolves a table mismatch.
         definition=self._lookup_metric_definition(method,metric_id)
         if definition['reported_count']==0:raise BridgeError('metric_not_declared_for_object_type')
+        from .unit_conventions import resolve_metric_unit, unit_convention_note
+        unit_info = resolve_metric_unit(definition['rows'], metric_id=metric_id)
+        unit_conv = unit_convention_note(unit_info)
         query={'method':method,'object_ids':object_ids,'metric_id':metric_id,'data_source_id':data_source_id,
-               'sample_minutes':sample_minutes,'temporal_semantics':temporal_semantics(sample_minutes),'unit':None,'metric_definitions':definition['rows'],
+               'sample_minutes':sample_minutes,'temporal_semantics':temporal_semantics(sample_minutes),
+               'unit':unit_info['unit'],'declared_unit':unit_info['declared'],'unit_convention':unit_conv,
+               'metric_definitions':definition['rows'],
                'metric_definition_count':definition['reported_count'],'metric_definitions_complete':definition['next_page'] is None,
-               'unit_basis':'not_provided_by_source','business_quality':'unknown'}
+               'unit_basis':unit_info['basis'],'business_quality':'unknown'}
         if revision:
             query['binding_revision'] = revision
         query.update({k: definition[k] for k in ('match_basis', 'catalog_table_mismatch') if k in definition})
@@ -626,7 +640,7 @@ class NationalMeasurements:
                 'job_id':job,'state':'queued','source_shards':len(plan.shards),'source_fingerprint':self.fingerprint,
                 'object_ids':object_ids,'metric_id':metric_id,'data_source_id':data_source_id,'temporal_semantics':temporal_semantics(sample_minutes),
                 **{k: definition[k] for k in ('match_basis', 'catalog_table_mismatch') if k in definition},
-                'unit':None,'unit_basis':'not_provided_by_source','metric_definitions':definition['rows'],
+                'unit':unit_info['unit'],'unit_basis':unit_info['basis'],'unit_convention':unit_conv,'metric_definitions':definition['rows'],
                 'business_quality':'unknown','start_time':start_time,'end_time_exclusive':end_time,
                 'metric_defaults_version':query.get('metric_defaults_version'),
                 'next_action':'fetch_national_measurements'}
@@ -666,7 +680,7 @@ class NationalMeasurements:
             envelope=self.call(request,timeout)
         if envelope.get('success')is not True:raise BridgeError('source_measurement_proxy_error')
         body=envelope.get('body');packet=json.loads(body) if isinstance(body,str) else body
-        normalized=normalize_measurements(packet,query['object_ids'],shard.start,shard.end,query['sample_minutes'],query['metric_id'],query['data_source_id'])
+        normalized=normalize_measurements(packet,query['object_ids'],shard.start,shard.end,query['sample_minutes'],query['metric_id'],query['data_source_id'],unit=query.get('declared_unit'))
         # Keep each attempt immutable. The engine binds the selected digest in its
         # page transaction, so an uncommitted attempt cannot become binding evidence.
         evidence=self.root/'source-pages'/job_id;evidence.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -706,7 +720,7 @@ class NationalMeasurements:
             job['background_running'] = bool(worker and worker.is_alive())
         return jobs
 
-    def _hourly_summary(self, job_id, sample_minutes):
+    def _hourly_summary(self, job_id, sample_minutes, *, unit='MW', unit_basis='grid_industry_default'):
         expected = 60 // sample_minutes
         buckets = {}
         with self.engine._db() as db:
@@ -765,15 +779,20 @@ class NationalMeasurements:
                     'max_time': bucket['max_time'],
                 })
         out = [{'series': series, 'hours': sorted(hours, key=lambda h: h['hour_start'])} for series, hours in sorted(by_series.items())]
-        return out, 'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit_unknown'
+        return out, f'arithmetic_stats_of_valid_samples_per_china_hour; empty_hours_omitted; unit={unit} ({unit_basis})'
 
     def status(self,job_id,*,include_hourly_summary=False):
+        from .unit_conventions import resolve_metric_unit, unit_convention_note
         plan,query=self._plan(job_id);r=self.engine.summary(job_id)
+        resolved = resolve_metric_unit(query.get('metric_definitions'), metric_id=query.get('metric_id'), declared_unit=query.get('declared_unit'))
+        unit = query.get('unit') or resolved['unit']
+        unit_conv = query.get('unit_convention') or unit_convention_note(resolved)
+        unit_basis = unit_conv.get('basis') or query.get('unit_basis') or resolved['basis']
         r['task']=task_status(job_id,'measurement_query',r['state'],completed=r['completed_shards'],
                               total=r['total_shards'],unit='shards',recovery='explicit_retry' if r['state']=='failed' else None)
         thread=self.workers.get(job_id)
         r.update({'query':query,'temporal_semantics':temporal_semantics(query['sample_minutes']),'start_time':plan.shards[0].start,'end_time_exclusive':plan.shards[-1].end,
-                  'business_quality':'unknown','unit':None,'unit_basis':'not_provided_by_source',
+                  'business_quality':'unknown','unit':unit,'unit_basis':unit_basis,'unit_convention':unit_conv,
                   'aggregate_scope':'numeric_present_raw_samples; not energy or engineering-quality certification',
                   'time_axis':'source_time_not_collectTime','background_running':bool(thread and thread.is_alive())})
         step=query['sample_minutes']*60
@@ -783,7 +802,7 @@ class NationalMeasurements:
         r['execution_complete']=r['state']=='succeeded'
         if (include_hourly_summary and r['state']=='succeeded' and 0<r.get('point_count',0)<=20000
                 and 1<=query['sample_minutes']<60 and (end-start)<=timedelta(hours=72)):
-            r['hourly_summary'],r['hourly_summary_scope']=self._hourly_summary(job_id,query['sample_minutes'])
+            r['hourly_summary'],r['hourly_summary_scope']=self._hourly_summary(job_id,query['sample_minutes'],unit=unit,unit_basis=unit_basis)
         from .bus_observation import empty,present
         r['service_bus_calls']=self.call_history(job_id,r['source_calls']) if self.call_history else present(empty(),r['source_calls'],'job_business_fetch')
         r['data_status']='empty_unverified' if r['execution_complete'] and r['point_count']==0 else 'verified_numeric_grid' if r['data_coverage']=='verified' else 'partial_or_unverified' if r['point_count'] else 'not_available_yet'
@@ -872,7 +891,7 @@ class NationalMeasurements:
                         'points': [],
                         'points_omitted': True,
                         'next_cursor': None,
-                        **{k: fetched[k] for k in ('task', 'unit', 'unit_basis', 'business_quality', 'time_axis',
+                        **{k: fetched[k] for k in ('task', 'unit', 'unit_basis', 'unit_convention', 'business_quality', 'time_axis',
                             'temporal_semantics', 'data_status', 'data_coverage', 'expected_point_count',
                             'point_count', 'execution_complete', 'gaps', 'service_bus_calls') if k in fetched},
                     }
@@ -935,7 +954,10 @@ class NationalMeasurements:
 
     def read(self,job_id,cursor=None,limit=100):
         status=self.status(job_id);r=self.engine.read(job_id,cursor=cursor,limit=limit)
-        r.update({k:status[k] for k in ('task','unit','unit_basis','business_quality','time_axis','temporal_semantics','data_status','data_coverage','expected_point_count','point_count','execution_complete','gaps','service_bus_calls')})
+        for pt in r.get('points', []):
+            if pt.get('unit') in (None, '', 'unknown'):
+                pt['unit'] = status['unit']
+        r.update({k:status[k] for k in ('task','unit','unit_basis','unit_convention','business_quality','time_axis','temporal_semantics','data_status','data_coverage','expected_point_count','point_count','execution_complete','gaps','service_bus_calls')})
         return r
 
     def read_hour(self,job_id,object_id,hour_start):
@@ -959,8 +981,12 @@ class NationalMeasurements:
                 raise ValueError('Complete the source task before aggregation')
             rows=list(db.execute('SELECT time,value,quality FROM points WHERE job=? AND series=? AND time>=? AND time<? ORDER BY time LIMIT 61',
                                  (job_id,series,start.astimezone(timezone.utc).isoformat(),end.astimezone(timezone.utc).isoformat())))
+        from .unit_conventions import resolve_metric_unit, unit_convention_note
+        resolved = resolve_metric_unit(query.get('metric_definitions'), metric_id=query.get('metric_id'), declared_unit=query.get('declared_unit'))
         result=summarize_hour([dict(row) for row in rows],start.isoformat(),query['sample_minutes'])
-        result.update(series=series,unit=query.get('unit'),
+        unit = query.get('unit') or resolved['unit']
+        unit_conv = query.get('unit_convention') or unit_convention_note(resolved)
+        result.update(series=series,unit=unit,unit_basis=unit_conv['basis'],unit_convention=unit_conv,
                       window_complete=lower<=start and end<=upper)
         result['sample_coverage_complete']=result['sample_coverage_complete'] and result['window_complete']
         return result
@@ -1009,6 +1035,8 @@ class NationalMeasurements:
                     if len(filtered) > MAX_POINTS_PER_SERIES:
                         raise ValueError('Input series exceeds aligned analysis bound (100000 points); narrow start_time/end_time')
                 summary = self.engine.summary(job_id)
+                from .unit_conventions import resolve_metric_unit, unit_convention_note
+                resolved = resolve_metric_unit(query.get('metric_definitions'), metric_id=query.get('metric_id'), declared_unit=query.get('declared_unit'))
                 loaded.append({
                     'alias': item['alias'],
                     'job_id': job_id,
@@ -1017,6 +1045,9 @@ class NationalMeasurements:
                     'metric_id': query['metric_id'],
                     'data_source_id': query['data_source_id'],
                     'sample_minutes': query['sample_minutes'],
+                    'unit': query.get('unit') or resolved['unit'],
+                    'unit_basis': query.get('unit_basis') or resolved['basis'],
+                    'unit_convention': query.get('unit_convention') or unit_convention_note(resolved),
                     'data_coverage': summary.get('data_coverage'),
                     'rows': filtered,
                 })

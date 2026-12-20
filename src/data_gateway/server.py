@@ -494,15 +494,31 @@ def create_server(gateway, host='127.0.0.1', port=8000):
                 tool_connections = getattr(getattr(gateway, 'catalog', None), 'settings', None)
                 conn_map = getattr(tool_connections, 'tool_connections', {}) or {}
                 cfg = dict(conn_map.get('epri-national-dispatch-bus', {}))
+                bus = (getattr(gateway, '_resources', {}) or {}).get('epri-national-dispatch-bus') or getattr(gateway, '_national_bus_provider', None)
                 fp = (
                     cfg.get('source_fingerprint')
-                    or getattr(getattr(gateway, '_national_bus_provider', None), 'fingerprint', None)
+                    or getattr(bus, 'fingerprint', None)
                     or (hashlib.sha256(cfg.get('url', 'not-configured').encode()).hexdigest() if cfg else None)
+                    or 'national-bus'
                 )
-                return json.dumps(baseline_directory_facts(source_instance=fp), ensure_ascii=False)
+                return json.dumps(baseline_directory_facts(bus=bus, source_instance=fp), ensure_ascii=False)
             except Exception:
                 pass
         return json.dumps({'schema': 'gateway-directory-facts/1', 'object_types': []}, ensure_ascii=False)
+
+    @mcp.resource('gateway://instance-profile/v1', mime_type='application/json')
+    async def gateway_instance_profile_resource() -> str:
+        from .instance_profile import build_instance_profile
+        vvs_fn = getattr(mcp._tool_manager, 'verified_view_summary', None)
+        return json.dumps(
+            build_instance_profile(
+                gateway=gateway,
+                runtime=runtime,
+                identity=identity,
+                verified_view_summary_fn=vvs_fn,
+            ),
+            ensure_ascii=False,
+        )
 
     management_lock = asyncio.Lock()
     from .data_maintenance import DataMaintenanceService

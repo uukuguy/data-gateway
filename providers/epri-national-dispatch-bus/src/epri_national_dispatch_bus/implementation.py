@@ -323,16 +323,39 @@ def load(gateway,contract):
                         provenance.update(snapshot=data['snapshot'],source_access_attempted=False)
                     if status in {'ok','partial'}:
                         try:
-                            from .directory_projection import project_directory_facts
-                            facts=project_directory_facts(operation,arguments,data,bus=None if snapshot else service())
-                            if facts:provenance['directory_facts']=facts
+                            from .directory_projection import (
+                                build_national_semantic_notes,
+                                national_catalog_revision,
+                                national_schema_fingerprint,
+                                project_directory_facts,
+                            )
+                            bus_obj = None if snapshot else service()
+                            snap_rev = (data.get('snapshot') or {}).get('revision') if snapshot else None
+                            src_instance = (
+                                config.get('source_fingerprint')
+                                or getattr(bus_obj, 'fingerprint', None)
+                                or (data.get('source_fingerprint') if isinstance(data, dict) else None)
+                                or (hashlib.sha256(config.get('url', 'not-configured').encode()).hexdigest() if config.get('url') else None)
+                                or 'national-bus'
+                            )
+                            cat_rev = national_catalog_revision(bus_obj, snapshot_revision=snap_rev)
+                            provenance['source_instance'] = src_instance
+                            provenance['catalog_revision'] = cat_rev
+                            provenance['schema_fingerprint'] = national_schema_fingerprint(bus_obj, catalog_revision=cat_rev)
+                            facts = project_directory_facts(operation, arguments, data, bus=bus_obj, source_instance=src_instance)
+                            if facts:
+                                provenance['directory_facts'] = facts
+                            notes = build_national_semantic_notes(operation, arguments, data)
+                            if notes:
+                                provenance['semantic_notes'] = notes
                         except Exception:
                             pass
                     return result(status,data=data,gaps=gaps,provenance=provenance)
                 except Exception as error:
                     reason=getattr(error,'reason','invalid_query' if isinstance(error,ValueError) else 'provider_execution_failed')
                     if snapshot and reason in ('provider_source_access_disabled','dictionary_snapshot_unavailable','dictionary_revision_changed'):
-                        return result('unavailable',gaps=[gap(reason,{'provider_source_access_disabled':'离线快照禁止回源及业务取数。','dictionary_snapshot_unavailable':'离线目录快照不可读或不完整。','dictionary_revision_changed':'目录快照版本已变化，请重新核准。'}[reason])],
+                        err_data = {'code': 'revalidation_required', 'reason': reason} if reason == 'dictionary_revision_changed' else None
+                        return result('unavailable',data=err_data,gaps=[gap(reason,{'provider_source_access_disabled':'离线快照禁止回源及业务取数。','dictionary_snapshot_unavailable':'离线目录快照不可读或不完整。','dictionary_revision_changed':'目录快照版本已变化，请重新核准。'}[reason])],
                                       provenance={'provider_id':PROVIDER_ID,'data_environment':'offline_snapshot','source_accessed':False,'source_access_attempted':False,'source_requests':0,'service_bus_calls':current_bus_calls(counter)})
                     message='量测指标不属于所选对象表；请用search_national_directory按该表检索metrics，不跨类型套码。' if reason=='metric_not_declared_for_object_type' else '国调查询失败；核对字段、范围、源授权及任务状态，不跨源补齐。'
                     if reason=='aggregate_columns_must_match_group_by':message='聚合columns必须等于group_by；请明确分组字段，不能把参数拒绝解释为源无数据。'
@@ -400,7 +423,10 @@ def load(gateway,contract):
                             details['detail'] = message[:240]
                     elif isinstance(error, BridgeError):
                         details['phase'] = operation
-                    return result('error',gaps=[gap(reason,message,source_code=getattr(error,'source_code',None),**details)],
+                    if reason in ('measurement_catalog_changed', 'dictionary_revision_changed'):
+                        details['code'] = 'revalidation_required'
+                    err_data = {'code': 'revalidation_required', 'reason': reason, **details} if reason in ('measurement_catalog_changed', 'dictionary_revision_changed') else None
+                    return result('error',data=err_data,gaps=[gap(reason,message,source_code=getattr(error,'source_code',None),**details)],
                                   provenance={**({'data_environment':'offline_snapshot','source_accessed':False} if snapshot else {}),'provider_id':PROVIDER_ID,'retry_policy':'explicit_only','remote_cancellation_confirmed':False,'source_access_attempted':counter[0]>0,'source_requests':counter[0],'service_bus_calls':current_bus_calls(counter)})
                 finally:
                     SOURCE_CALLS.reset(token)

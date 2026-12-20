@@ -268,6 +268,9 @@ def analyze_aligned_series(
         sample_minutes_set.add(meta['sample_minutes'])
         if meta.get('data_coverage') != 'verified':
             unverified_inputs.append(alias)
+        from .unit_conventions import resolve_metric_unit
+        resolved_unit = meta.get('unit') or resolve_metric_unit(metric_id=meta['metric_id'])['unit']
+        unit_basis = meta.get('unit_basis') or 'grid_industry_default'
         input_summaries.append({
             'alias': alias,
             'job_id': meta['job_id'],
@@ -276,6 +279,8 @@ def analyze_aligned_series(
             'metric_id': meta['metric_id'],
             'data_source_id': meta['data_source_id'],
             'sample_minutes': meta['sample_minutes'],
+            'unit': resolved_unit,
+            'unit_basis': unit_basis,
             'data_coverage': meta.get('data_coverage'),
             'observed_count': observed,
             'valid_count': valid,
@@ -490,8 +495,10 @@ def analyze_aligned_series(
             'scope': {'max_hours': 72, 'max_points': 20_000},
         })
 
+    bases = sorted({s.get('unit_basis') or 'grid_industry_default' for s in input_summaries})
+    unit_note = bases[0] if len(bases) == 1 else ','.join(bases)
     return {
-        'analysis_scope': 'local_sqlite_aligned_valid_samples; zero_source_calls; no_interpolation; unit_unknown',
+        'analysis_scope': f'local_sqlite_aligned_valid_samples; zero_source_calls; no_interpolation; unit_basis={unit_note}',
         'alignment': alignment,
         'window': {'start_time_utc': start_utc, 'end_time_utc': end_utc},
         'inputs': input_summaries,

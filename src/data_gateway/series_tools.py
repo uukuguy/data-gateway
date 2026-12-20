@@ -140,7 +140,25 @@ def _failure(error):
         "analysis_catalog_changed": "目录修订已变化。请从首页重新发现，勿合并跨版本候选。",
         "analysis_binding_changed": "定义、契约或来源绑定已变化。请重新发现和预检，勿续用旧分片。",
     }.get(code, "核对授权目录、对象、时间、采样边界和预算。引用失效时请重新准备。")
-    return as_result(result("error", gaps=[gap(code, message)]))
+    err_data = {"code": "revalidation_required", "reason": code} if code in {"analysis_catalog_changed", "analysis_binding_changed"} else None
+    return as_result(result("error", err_data, gaps=[gap(code, message)]))
+
+
+def _series_semantic_notes(series_list):
+    from .semantic_notes import build_semantic_notes
+
+    seconds = {s.seconds for s in series_list if getattr(s, "seconds", None)}
+    units = {s.unit for s in series_list if getattr(s, "unit", None)}
+    unit_conv = None
+    if len(units) == 1:
+        unit = next(iter(units))
+        unit_conv = {"declared": unit, "domain_default": unit, "basis": "source_declared"}
+    return build_semantic_notes(
+        sample_seconds=next(iter(seconds)) if len(seconds) == 1 else None,
+        timezone="Asia/Shanghai",
+        window_semantics="left_closed_right_open",
+        unit_convention=unit_conv,
+    )
 
 
 def _action(ref, action):
@@ -923,10 +941,14 @@ class Analysis:
             and not data.get("comparison", {}).get("blockers")
             and not data.get("daily_period_change", {}).get("blockers")
         )
+        notes = _series_semantic_notes(definitions)
+        prov = {"analysis": evidence, "catalog_revision": self.catalog_revision()}
+        if notes:
+            prov["semantic_notes"] = notes
         return result(
             "ok" if verified else "partial",
             {**info, **data},
-            provenance={"analysis": evidence},
+            provenance=prov,
             gaps=(
                 []
                 if verified
@@ -958,20 +980,17 @@ def register_series_tools(
     ) -> Result:
         """按对象原码、统一标识、别名或指标发现当前授权的时序定义、来源、口径冲突与有效期。时间按请求时区左闭右开，北京时间用 +08:00，整月结束于下一月首日零点。检索多个指标请只传共同对象名，避免把计算要求当关键词。空格分隔多个关键词时要求全部命中。无结果时缩短关键词或留空，不读源，声明不证明实际覆盖。翻页与预检传回 catalog_revision 作为 expected_catalog_revision，修订变化后从首页重新发现。"""
         try:
-            return as_result(
-                result(
-                    "ok",
-                    engine.discover(
-                        query,
-                        operation,
-                        start_time,
-                        end_time,
-                        offset,
-                        limit,
-                        expected_catalog_revision,
-                    ),
-                )
+            discovered = engine.discover(
+                query,
+                operation,
+                start_time,
+                end_time,
+                offset,
+                limit,
+                expected_catalog_revision,
             )
+            prov = {"catalog_revision": discovered.get("catalog_revision")}
+            return as_result(result("ok", discovered, provenance=prov))
         except (OSError, sqlite3.Error):
             return _failure(ValueError("analysis_storage_unavailable"))
         except ValueError as exc:
@@ -1038,7 +1057,11 @@ def register_series_tools(
                 packet = await engine.run(ref, "advance", 8)
                 packet["data"]["budget"] = prepared["budget"]
                 return as_result(packet)
-            return as_result(result("ok", prepared))
+            notes = _series_semantic_notes([engine.index[sid] for sid in series_ids if sid in engine.index])
+            prov = {"catalog_revision": engine.catalog_revision()}
+            if notes:
+                prov["semantic_notes"] = notes
+            return as_result(result("ok", prepared, provenance=prov))
         except (OSError, sqlite3.Error):
             return _failure(ValueError("analysis_storage_unavailable"))
         except ValueError as exc:

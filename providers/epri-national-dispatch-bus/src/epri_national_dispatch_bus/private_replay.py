@@ -182,12 +182,15 @@ class ReplayBus(NationalBus):
         lo, hi = millis(start), millis(end)
         stride = step * 60000
         expected = len(range(lo, hi, stride))
-        checks, choices, descriptors = [], [], []
+        checks, choices, descriptors, metric_units = [], [], [], []
+        from .unit_conventions import resolve_metric_unit
         with database(self.archive) as db:
             for row in rows:
                 obj = row["object"]["id"]
                 metric = row["metric"]["MEAS_ID"]
                 method = row["metric_owner"]["measurement_method"]
+                unit_info = resolve_metric_unit(row.get("metric"), metric_id=metric)
+                metric_units.append(unit_info["unit"])
                 sources = captured(db, method, obj, metric, step, lo, hi)
                 counts = {}
                 for source, index in sources.items():
@@ -211,6 +214,7 @@ class ReplayBus(NationalBus):
                     dict(
                         goal=row["business_goal"],
                         metric_id=metric,
+                        unit=unit_info["unit"],
                         state=state,
                         valid_points=max(counts.values(), default=0),
                         expected_points=expected,
@@ -236,7 +240,15 @@ class ReplayBus(NationalBus):
             if all(choices)
             else "incomplete"
         )
-        data["window_check"] = dict(state=state, metrics=checks, business_quality="unknown", unit="unknown")
+        unique_units = list(dict.fromkeys(metric_units))
+        window_unit = unique_units[0] if len(unique_units) == 1 else "mixed"
+        data["window_check"] = dict(
+            state=state,
+            metrics=checks,
+            business_quality="unknown",
+            unit=window_unit,
+            unit_basis="grid_industry_default",
+        )
         if len(common) == 1:
             (source,) = common
             data["next_actions"] = [

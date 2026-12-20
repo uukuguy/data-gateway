@@ -52,8 +52,8 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
  goal=business_goal.strip();domain,table,method=OBJECTS[object_type]
  out={'business_goal':goal,'object_type':object_type,'object_table':table,'requested_scope':business_scope,'state':'needs_inputs','data_coverage_verified':False,
       'evidence_stage':'directory_resolution_only','next_actions':[],'missing_inputs':[],
-      'parameter_sources':{'object_id':'国调对象目录原编码','metric_id':'对象基础表或 OBJ_ID 匹配的国调指标目录','data_source_id':'准确对象/指标的源记录或已核实RPC绑定','time':'原用户窗口，不改日期或采样','unit':'源明确单位契约；未知保持未知'},
-      'analysis_constraints':['unit_not_verified','business_quality_unknown','directory_definition_is_not_numeric_coverage']}
+      'parameter_sources':{'object_id':'国调对象目录原编码','metric_id':'对象基础表或 OBJ_ID 匹配的国调指标目录','data_source_id':'准确对象/指标的源记录或已核实RPC绑定','time':'原用户窗口，不改日期或采样','unit':'源明确单位优先；未显式声明时按国调电网业内缺省单位解释'},
+      'analysis_constraints':['business_quality_unknown','directory_definition_is_not_numeric_coverage']}
  if not object_name:out['missing_inputs'].append('object_name')
  else:
   model=preloaded_model if preloaded_model is not None else bus.query_model_records(domain,table,['ID','NAME'],filters={'NAME':object_name},page_size=20)
@@ -97,11 +97,15 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
     out['semantic_family']='regional_operating_load'
     out['analysis_constraints'].append('发受有功口径须原名披露，不能未经依据等同全社会终端用电负荷或行业负荷')
    chosen=defaults[0]
-   metric_row={'MEAS_ID':str(chosen['metric_id']),'NAME_CHN':chosen.get('name',goal)}
+   from .unit_conventions import resolve_metric_unit, unit_convention_note
+   unit_info = resolve_metric_unit(metric_id=chosen['metric_id'], name=chosen.get('name', goal))
+   metric_row={'MEAS_ID':str(chosen['metric_id']),'NAME_CHN':chosen.get('name',goal),'unit':unit_info['unit'],'unit_basis':unit_info['basis'],'unit_convention':unit_convention_note(unit_info)}
    # Preserve a source declaration. Never invent its registered table from the route.
    if preloaded_metrics:
     declared=next((row for row in preloaded_metrics['rows'] if row['MEAS_ID']==metric_row['MEAS_ID']),None)
-    if declared:metric_row=declared
+    if declared:
+     u2=resolve_metric_unit(declared,metric_id=declared.get('MEAS_ID'),name=declared.get('NAME_CHN'))
+     metric_row={**declared,'unit':u2['unit'],'unit_basis':u2['basis'],'unit_convention':unit_convention_note(u2)}
    out['metric_read_from']='metric_defaults'
    out['metric_defaults_version']=meas_service().metric_defaults_version
    out['metric_default']=dict(chosen)
@@ -143,7 +147,9 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
  if len(matches)!=1:
   if out['state']!='needs_business_scope':out['state']='needs_metric_disambiguation' if matches else 'metric_definition_unresolved'
   out['missing_inputs'].append('unique_applicable_metric');return out
- out['metric']=matches[0]
+ from .unit_conventions import resolve_metric_unit, unit_convention_note
+ u_match = resolve_metric_unit(matches[0], metric_id=matches[0].get('MEAS_ID'), name=matches[0].get('NAME_CHN'))
+ out['metric']={**matches[0], 'unit': u_match['unit'], 'unit_basis': u_match['basis'], 'unit_convention': unit_convention_note(u_match)}
  if out['missing_inputs']:return out
  out['state']='ready_for_binding_lookup'
  out['next_actions']=[action('discover_national_measurements',{'method':method,'object_ids':[out['object']['id']],'metric_id':str(matches[0]['MEAS_ID']),'start_time':start_time,'end_time':end_time,'sample_minutes':sample_minutes,'lookup_source':True},'核实准确对象/指标的数据源绑定；多个源分别列出，不能混算',['data_source_binding'])]

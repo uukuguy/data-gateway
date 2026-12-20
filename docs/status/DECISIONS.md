@@ -457,3 +457,10 @@
 
 - 同一指标码可被多个对象复用。对象码存在时，按 OBJ_ID 与 MEAS_ID 联合识别，登记表仅作证据。该规则取代先匹配表名或按表名与对象并集返回的旧逻辑。无原生方法不回退到邻近对象。技术歧义由网关处理，真实业务口径和来源选择仍要保留。
 - 使用 LEVEL 与 PARENT_ID 确认电网层级。ST_ID、CONNECTIVE_PG_ID、DCC_ID、DISPATCH_ORG_ID 分开建模。接入和调度关系均不等同于指标汇总公式。v8 更正 13302001 的电网归属。依据见[内网逐项验收](../validation/2026-12-18-national-atlas.md)。
+
+## 2026-12-20 单源会话、国调业内缺省单位与渐进式实例认知契约
+
+- **单会话单源发布原则**：客户端一个会话仅连接一个数据源，实例认知（Capstone）严格面向当前所连网关单源，不在同一会话中混用跨源工具或维护跨源混合认知。本地联调 `18001` 调整为纯国调总线（`epri-national-dispatch-bus`）单源发布，停用混挂的 `grid-default`、`epri-catalog` 与 `epri-query`。
+- **国调业内缺省单位取代 `unit_unknown`**：`epri-national-dispatch-bus` 是权威生产数据源。当源接口或 `SG_SYS_MEAS_B` 未显式返回单位字段时，由网关内建独立且与 SQLite 解耦的 `MEAS_TYPE`/物理量业内缺省单位表补齐权威单位（如 `2001→MW`、`2002→MVar`、`2003→MVA`、`1001→Hz`、`kV`/`kA`/`MWh` 等），不再返回 `unit=None` 或 `unit_unknown`；同时通过 `unit_convention`（`declared` / `domain_default` / `basis`，源端显式声明固定 `"source_declared"`、业内缺省固定 `"grid_industry_default"`）保持透明可溯源。本决策显式覆盖 2026-11-09 `epri-national-dispatch-bus` 阶段关于单位缺失保持 `unit_unknown` 的旧边界。
+- **SQLite 离线辅助定位**：SQLite（`grid-database`）仅作本地离线联调辅助，严禁影响或污染国调总线行为及单位表。内网连通后对 SQLite 做尽力补充与适配，不要求严格全库复制，能支撑离线联调即可；此前“跨混合提供方自动选源”的旧路线退役，仅在单源内按同源历史窗口核对数据覆盖。
+- **渐进式实例数据认知协同**：网关侧发布 `gateway://instance-profile/v1`（≤8 KB，含一致 `active_source` 与 `source_instance`）、`provenance.semantic_notes`（≤2 KB）、去重归并并带业内缺省单位及跨表兼容标识的 `gateway://directory-facts/v1`、`revalidation_required` / `schema_changed` 失效信号，以及 `gateway-slice-view-proposal/1` 审核接收入口。详见[协同确认回复](../integration/2026-12-20-capstone-progressive-knowledge-response.md)。

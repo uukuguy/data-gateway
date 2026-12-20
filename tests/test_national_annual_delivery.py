@@ -109,7 +109,7 @@ class AnnualDeliveryTests(unittest.TestCase):
                                 self.assertNotIn(row['time'], observations[obj])
                                 observations[obj][row['time']] = row['value']
                                 self.assertEqual(row['quality'], 'unknown')
-                                self.assertEqual(row['unit'], 'unknown')
+                                self.assertEqual(row['unit'], 'MW')
                         from datetime import datetime, timedelta
                         first = datetime.fromisoformat('2023-01-01T00:00:00+08:00')
                         expected = {first + timedelta(hours=i) for i in range(8760)}

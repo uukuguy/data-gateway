@@ -297,6 +297,8 @@ class NationalBus:
                     'query_hits': hits, 'truncated': any(hit['next_page'] is not None for hit in hits), 'next_page': None}
         if kind == 'metrics':
             from .data_atlas import extract_metric_facets, object_tables
+            from .directory_projection import CODE_TO_SLUG
+            from .unit_conventions import resolve_metric_unit, unit_convention_note
             owners = object_tables(catalog)
             methods = {table_name: method for method, (_, table_name) in ROUTES.items()}
             def enrich(row, codes):
@@ -304,7 +306,19 @@ class NationalBus:
                 raw_obj = str(codes.get('OBJ_ID') or row.get('OBJ_ID') or '')
                 expected_table = owners.get(raw_obj)
                 method = methods.get(expected_table if raw_obj else raw_table)
-                item = {**row, **extract_metric_facets(row, codes), 'measurement_method': method}
+                unit_info = resolve_metric_unit(
+                    row,
+                    metric_id=codes.get('MEAS_ID') or row.get('MEAS_ID'),
+                    meas_type=codes.get('MEAS_TYPE') or row.get('MEAS_TYPE'),
+                )
+                item = {
+                    **row,
+                    **extract_metric_facets(row, codes),
+                    'measurement_method': method,
+                    'unit': unit_info['unit'],
+                    'unit_basis': unit_info['basis'],
+                    'unit_convention': unit_convention_note(unit_info),
+                }
                 if table and table in (raw_table, expected_table):
                     if raw_obj and table != expected_table:
                         item.update(match_basis='registration_only', applicable_to_requested_table=False)
@@ -312,8 +326,12 @@ class NationalBus:
                         item['match_basis'] = 'table_exact' if table == raw_table else 'object_type_match'
                 if expected_table and raw_table != expected_table:
                     route = f"使用 {method}，实际覆盖须按窗口验证" if method else "无原生量测方法，不可借用关联对象的方法"
+                    compat = [v for v in dict.fromkeys((raw_obj, CODE_TO_SLUG.get(raw_obj))) if v]
+                    note = f"目录登记表 {raw_table} 与对象类型不一致，按 OBJ_ID={raw_obj} 归属 {expected_table}，{route}。"
                     item.update(catalog_table_mismatch=True, expected_object_table=expected_table,
                                 recommended_measurement_method=method,
+                                compatible_object_types=compat,
+                                binding_note=note,
                                 conflict_note=f"目录登记表与对象类型不一致。按 OBJ_ID={raw_obj} 归属 {expected_table}，{route}。")
                 item['metric_owner'] = {
                     'object_code': raw_obj or None, 'object_table': expected_table or (raw_table if not raw_obj else None),

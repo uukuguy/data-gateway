@@ -38,10 +38,14 @@ def metric_key(value, field_type):
 
 def discover_history(bus, history_object_code, object_ids=None, metric_id=None, start_time=None,
                      end_time=None, lookup_source=False, sample_minutes=1, **other):
+    from .unit_conventions import resolve_metric_unit, unit_convention_note
     code = history_object_code
+    unit_info = resolve_metric_unit(metric_id=metric_id)
     result = dict(history_object_code=code, metric_id=metric_id, next_actions=[],
                   evidence_kind='hourly_source_records', numeric_coverage_verified=False,
-                  slot_timing_verified=False, unit='unknown', business_quality='unknown',
+                  slot_timing_verified=False, unit=unit_info['unit'],
+                  unit_basis=unit_info['basis'], unit_convention=unit_convention_note(unit_info),
+                  business_quality='unknown',
                   native_rpc_equivalence_verified=False)
 
     if code in DAY_AHEAD:

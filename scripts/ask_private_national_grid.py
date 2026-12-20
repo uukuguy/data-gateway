@@ -72,13 +72,15 @@ async def answer(session, question, *, entry="discover_data_capabilities"):
     actions = packet["provenance"]["next_actions"]
     if len(actions) != len(roles):
         raise ValueError("分项计划不完整")
-    inputs, metrics = [], []
+    inputs, metrics, units = [], [], []
     for alias, action in zip(roles, actions, strict=True):
         args = action["arguments"]
         metrics.append(args["metric_id"])
         task = await call(action["tool"], **args)
         if not task["execution_complete"] or task["point_count"] != 1440:
             raise ValueError("原窗口分钟覆盖不完整")
+        if task.get("unit"):
+            units.append(task["unit"])
         inputs.append(dict(alias=alias, job_id=task["job_id"]))
     result = await call(
         "analyze_national_measurement_series",
@@ -91,6 +93,8 @@ async def answer(session, question, *, entry="discover_data_capabilities"):
     if not entry["aligned_valid_count"]:
         raise ValueError("无可计算的同步有效点")
     parts = entry["max_components"]
+    unique_units = list(dict.fromkeys(units))
+    unit = unique_units[0] if len(unique_units) == 1 else "MW"
     return dict(
         grid=grid,
         date=str(day),
@@ -101,7 +105,7 @@ async def answer(session, question, *, entry="discover_data_capabilities"):
         renewable=str(Decimal(parts["wind"]) + Decimal(parts["pv"])),
         received=parts["received"],
         business_quality="unknown",
-        unit="unknown",
+        unit=unit,
     )
 
 

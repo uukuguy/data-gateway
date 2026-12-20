@@ -196,7 +196,8 @@ def register_reader(mcp, *, annotations, get_runtime, platform_response, slice_v
                 if definition["source_revision"] not in slice_source_revision(definition["tool"], include_legacy=True):
                     raise ValueError("视图来源已变化，请从详情重新验证")
             except ValueError as exc:
-                return as_result(result("unavailable", gaps=[gap("slice_revalidation_required", str(exc))]))
+                return as_result(result("unavailable", {"code": "revalidation_required", "reason": "slice_revalidation_required"},
+                    gaps=[gap("slice_revalidation_required", str(exc))]))
         declared = definition.pop("filter_parameters", {})
         if not set(definition.get("required_parameters", [])).issubset(parameters or {}):
             return as_result(result("error", gaps=[gap("invalid_slice_parameters", "请提供视图声明的必填筛选参数")]))
@@ -271,10 +272,15 @@ def register_reader(mcp, *, annotations, get_runtime, platform_response, slice_v
                 params = national_measurement_arguments(definition["arguments"], start_time, end_time)
             except ValueError as exc:
                 return as_result(result("error", gaps=[gap("invalid_national_slice", str(exc))]))
-            return platform_response({"stage": "national_measurement_job", "provider_id": "epri-national-dispatch-bus",
+            return as_result(result("ok", {"stage": "national_measurement_job", "provider_id": "epri-national-dispatch-bus",
                 "next_action": {"tool": tool, "arguments": params},
                 "workflow": ["prepare_national_measurement_query", "fetch_national_measurements",
-                             "get_national_measurement_query", "read_national_measurements"]})
+                             "get_national_measurement_query", "read_national_measurements"]},
+                provenance={"semantic_notes": {
+                    "sample_seconds": (params.get("sample_minutes") or 1) * 60,
+                    "timezone": "Asia/Shanghai",
+                    "window_semantics": "left_closed_right_open",
+                }}))
         if definition["tool"] == "query_object_series":
             try:
                 if filters is not None:
@@ -302,7 +308,8 @@ def register_reader(mcp, *, annotations, get_runtime, platform_response, slice_v
                 if revision is not None and revision != current:
                     raise ValueError("来源已变化，请重新开始查询")
             except ValueError as exc:
-                return as_result(result("unavailable", gaps=[gap("slice_revalidation_required", str(exc))]))
+                return as_result(result("unavailable", {"code": "revalidation_required", "reason": "slice_revalidation_required"},
+                    gaps=[gap("slice_revalidation_required", str(exc))]))
             args = {**definition["arguments"], "limit": page_size, "offset": offset}
             partition_filter = page.get("partition_filter")
             if partition_filter is not None:

@@ -655,3 +655,8 @@ R3续进：国调exports.MeasurementExports复用analysis_store与file_artifacts
 ### 2026-12-18 P07 国调 Atlas 在线验收
 
 [66 试用实例验收](validation/2026-12-18-national-atlas.md)已核查指标归属、部分模型关系、17 项参数化检索及安徽同题复算。[Phase 4 的 26 条真实指令复核](validation/2026-12-18-atlas-instruction-review.md)已建立历史基线，优先修正限额与实绩错分、核查口径和别名、衔接多选与下一步动作。复跑 18、11、15、16、24，定位批量关联、交付及模型轮次问题。P07 继续，应用质量措辞与未覆盖业务对象仍需单独验收。P10 签认边界不变。
+
+### 2026-12-20 P07 渐进式实例认知契约与纯国调单源对齐（r32）
+
+- 完成 Capstone 交接的 P0–P2 四项契约：`provenance.semantic_notes`（≤2 KB）、`gateway://instance-profile/v1`（≤8 KB）、`gateway://directory-facts/v1` 单位及跨表兼容标注（`compatible_object_types` / `binding_note`）、`revalidation_required` / `schema_changed` 失效信号，以及 `gateway-slice-view-proposal/1` 校验与 `/admin/toolsets` 审核入口；统一输出 `source_instance` 与 `active_source`，国调业内缺省单位固定 `basis="grid_industry_default"`，不再输出 `unit_unknown`。详见[协同回复](integration/2026-12-20-capstone-progressive-knowledge-response.md)。
+- 本地联调 `18001`（`20261220-atlas-progressive-r32`）已切换为纯国调单源发布（43 工具），SQLite 仅作本地离线联调辅助；待内网连通后，对 SQLite 库尽力补充与适配，不要求严格复制，能支撑离线联调即可。

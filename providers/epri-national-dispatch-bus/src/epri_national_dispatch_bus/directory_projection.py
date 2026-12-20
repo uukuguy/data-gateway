@@ -254,6 +254,56 @@ CODE_TO_CORE: dict[str, tuple[str, dict[str, Any]]] = {
     meta['object_type']: (table, meta) for table, meta in CORE_TABLES.items()
 }
 
+CODE_TO_SLUG: dict[str, str] = {
+    '0101': 'pwrgrid',
+    '0111': 'plant',
+    '0112': 'substation',
+    '0113': 'conversubstation',
+    '0121': 'bay',
+    '0150': 'hvdcsys',
+    '0151': 'dcpolesys',
+    '0153': 'dcpole',
+    '0154': 'converter',
+    '0160': 'storage_unit',
+    '0165': 'storage_group',
+    '0401': 'section',
+    '0402': 'control_area',
+    '0403': 'connection_line',
+    '0408': 'load',
+    '0416': 'spot_market',
+    '0419': 'tnode',
+    '0421': 'cpsm_node',
+    '0423': 'orderly_power',
+    '0457': 'dc_control_area',
+    '1101': 'generator',
+    '1104': 'inverter',
+    '1108': 'convergence_line',
+    '1201': 'acline',
+    '1202': 'aclineseg',
+    '1203': 'dev_tnode',
+    '1204': 'tline',
+    '1206': 'dcline',
+    '1209': 'tower',
+    '1210': 'aclineend',
+    '1211': 'dclineend',
+    '1212': 'tlineend',
+    '1213': 'alacline',
+    '1214': 'alaclineend',
+    '1301': 'busbar',
+    '1311': 'transformer',
+    '1312': 'winding',
+    '1315': 'contransformer',
+    '1316': 'conwinding',
+    '1321': 'breaker',
+    '1401': 'shuntreactor',
+    '1402': 'shuntcapacitor',
+    '1403': 'svc',
+    '1404': 'svg',
+    '1405': 'acfilter',
+    '1406': 'synccondenser',
+    '1511': 'dcfilter',
+}
+
 
 # A model domain is a verified read path, independent of scheduled indexing.
 MODEL_DOMAINS = {
@@ -529,6 +579,190 @@ def _merge_type(bucket: dict[str, dict[str, Any]], entry: dict[str, Any]) -> Non
         existing['label'] = entry['label']
 
 
+def national_catalog_revision(bus: Any = None, *, snapshot_revision: str | None = None) -> str:
+    """Compute a deterministic catalog revision from local catalog generations without source calls."""
+    if snapshot_revision:
+        return str(snapshot_revision)
+    import hashlib
+
+    parts: dict[str, Any] = {
+        'provider': 'epri-national-dispatch-bus',
+        'fingerprint': _text(getattr(bus, 'fingerprint', None)) or 'national-bus',
+        'targets': [],
+    }
+    if bus is not None and hasattr(bus, 'directory_catalog'):
+        try:
+            catalog = bus.directory_catalog()
+            if hasattr(catalog, 'path') and catalog.path.exists():
+                with catalog.db() as db:
+                    rows = db.execute(
+                        'SELECT key, active FROM targets WHERE active IS NOT NULL ORDER BY key'
+                    ).fetchall()
+                    parts['targets'] = [[r['key'], r['active']] for r in rows]
+        except Exception:
+            pass
+    if bus is not None and getattr(bus, 'config', None):
+        md = bus.config.get('metric_defaults') or {}
+        if md.get('version'):
+            parts['metric_defaults_version'] = md['version']
+    raw = json.dumps(parts, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    return 'rev_' + hashlib.sha256(raw).hexdigest()[:16]
+
+
+def national_schema_fingerprint(bus: Any = None, *, catalog_revision: str | None = None) -> str:
+    """Compute a SHA-256 schema fingerprint over core tables and active catalog revision."""
+    import hashlib
+
+    rev = catalog_revision or national_catalog_revision(bus)
+    payload = {
+        'schema': SCHEMA,
+        'catalog_revision': rev,
+        'core_tables': {
+            tbl: {
+                'object_type': meta['object_type'],
+                'relations': meta.get('relations', []),
+            }
+            for tbl, meta in sorted(CORE_TABLES.items())
+        },
+    }
+    raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def build_national_semantic_notes(
+    operation: str,
+    arguments: dict[str, Any] | None,
+    data: Any,
+) -> dict[str, Any] | None:
+    """Extract bounded provenance.semantic_notes (<= 2 KB) from a national bus response."""
+    if not isinstance(data, dict):
+        return None
+    from data_gateway.semantic_notes import build_semantic_notes
+    from .unit_conventions import resolve_metric_unit, unit_convention_note
+
+    args = arguments if isinstance(arguments, dict) else {}
+    sample_seconds = None
+    sm = args.get('sample_minutes')
+    if isinstance(sm, int) and not isinstance(sm, bool) and sm > 0:
+        sample_seconds = sm * 60
+    elif isinstance(data.get('temporal_semantics'), dict):
+        tsm = data['temporal_semantics'].get('sample_minutes')
+        if isinstance(tsm, int) and not isinstance(tsm, bool) and tsm > 0:
+            sample_seconds = tsm * 60
+    elif isinstance(data.get('query'), dict):
+        qsm = data['query'].get('sample_minutes')
+        if isinstance(qsm, int) and not isinstance(qsm, bool) and qsm > 0:
+            sample_seconds = qsm * 60
+
+    unit_conv = data.get('unit_convention') if isinstance(data.get('unit_convention'), dict) else None
+    binding_notes: list[dict[str, Any]] = []
+
+    def maybe_add_binding_note(row: dict[str, Any], *, mid_hint: Any = None) -> None:
+        if not isinstance(row, dict) or not row.get('catalog_table_mismatch'):
+            return
+        mid = _scalar_id(row.get('MEAS_ID') or row.get('metric_id') or mid_hint)
+        defined = _text(row.get('TABLE_NAME_ENG') or row.get('defined_table'))
+        expected = _text(row.get('expected_object_table'))
+        note_text = _text(row.get('binding_note') or row.get('conflict_note')) or (
+            f'目录定义表 {defined or "异构表"} 与对象类型不一致，按 object_type_match 挂接 {expected or "目标对象"} 可正常查询'
+        )
+        binding_notes.append({
+            'measurement_id': mid,
+            'kind': 'catalog_table_mismatch',
+            'defined_table': defined,
+            'resolved_via': _text(row.get('match_basis')) or 'object_type_match',
+            'note': note_text,
+        })
+
+    if data.get('catalog_table_mismatch'):
+        defs = data.get('metric_definitions') if isinstance(data.get('metric_definitions'), list) else []
+        first_def = defs[0] if defs and isinstance(defs[0], dict) else {}
+        maybe_add_binding_note(
+            {
+                'catalog_table_mismatch': True,
+                'MEAS_ID': args.get('metric_id') or data.get('metric_id') or first_def.get('MEAS_ID'),
+                'TABLE_NAME_ENG': first_def.get('TABLE_NAME_ENG'),
+                'match_basis': data.get('match_basis'),
+            }
+        )
+
+    resolutions = data.get('business_resolutions')
+    if not isinstance(resolutions, list) and isinstance(data.get('business_resolution'), dict):
+        resolutions = [data['business_resolution']]
+    if isinstance(resolutions, list):
+        convs = []
+        for br in resolutions:
+            if not isinstance(br, dict):
+                continue
+            metric = br.get('metric')
+            if isinstance(metric, dict):
+                maybe_add_binding_note(metric)
+                if isinstance(metric.get('unit_convention'), dict):
+                    convs.append(metric['unit_convention'])
+                elif metric.get('MEAS_ID'):
+                    convs.append(unit_convention_note(resolve_metric_unit(metric, metric_id=metric.get('MEAS_ID'))))
+        if not unit_conv and convs:
+            defaults = {c.get('domain_default') for c in convs if c.get('domain_default')}
+            if len(defaults) == 1:
+                unit_conv = convs[0]
+
+    if isinstance(data.get('batch_results'), list):
+        for item in data['batch_results']:
+            if isinstance(item, dict):
+                maybe_add_binding_note(item, mid_hint=item.get('metric_id'))
+                if not unit_conv and isinstance(item.get('unit_convention'), dict):
+                    unit_conv = item['unit_convention']
+
+    if operation == 'search_national_directory' and args.get('kind') == 'metrics':
+        rows = data.get('rows') if isinstance(data.get('rows'), list) else []
+        for row in rows[:20]:
+            maybe_add_binding_note(row)
+        if not unit_conv and rows and isinstance(rows[0], dict) and isinstance(rows[0].get('unit_convention'), dict):
+            unit_conv = rows[0]['unit_convention']
+
+    if not unit_conv and operation in (
+        'prepare_national_measurement_query',
+        'fetch_national_measurements',
+        'get_national_measurement_query',
+        'read_national_measurements',
+        'discover_national_measurements',
+        'sample_national_measurement_windows',
+        'analyze_national_measurement_series',
+    ):
+        mid = args.get('metric_id') or data.get('metric_id') or (data.get('query') or {}).get('metric_id')
+        if mid:
+            unit_conv = unit_convention_note(resolve_metric_unit(data.get('metric_definitions'), metric_id=mid))
+        elif operation == 'analyze_national_measurement_series' and isinstance(data.get('inputs'), list) and data['inputs']:
+            units = {inp.get('unit') for inp in data['inputs'] if isinstance(inp, dict) and inp.get('unit')}
+            if len(units) == 1:
+                only = next(iter(units))
+                unit_conv = {'declared': None, 'domain_default': only, 'basis': 'grid_industry_default'}
+
+    is_timeseries_or_window = bool(
+        sample_seconds
+        or args.get('start_time')
+        or data.get('start_time')
+        or data.get('window_check')
+        or operation in (
+            'prepare_national_measurement_query',
+            'fetch_national_measurements',
+            'get_national_measurement_query',
+            'read_national_measurements',
+            'sample_national_measurement_windows',
+            'analyze_national_measurement_series',
+        )
+    )
+    if not is_timeseries_or_window and not unit_conv and not binding_notes:
+        return None
+    return build_semantic_notes(
+        sample_seconds=sample_seconds,
+        timezone='Asia/Shanghai' if is_timeseries_or_window else None,
+        window_semantics='left_closed_right_open' if is_timeseries_or_window else None,
+        unit_convention=unit_conv,
+        binding_notes=binding_notes or None,
+    )
+
+
 def project_directory_facts(
     operation: str,
     arguments: dict[str, Any] | None,
@@ -540,6 +774,8 @@ def project_directory_facts(
     """Project national-dispatch-bus responses into gateway-directory-facts/1."""
     if not isinstance(data, dict):
         return None
+    from .unit_conventions import resolve_metric_unit
+
     args = arguments if isinstance(arguments, dict) else {}
     instance = (
         _text(source_instance)
@@ -552,28 +788,60 @@ def project_directory_facts(
     objects_by_key: dict[tuple[str, str], dict[str, Any]] = {}
     metrics_by_key: dict[tuple[str, str], dict[str, Any]] = {}
 
-    def add_metric(meas_id: Any, obj_type: Any, name: Any, *, type_label: Any = None, unit: Any = None, description: Any = None, source_table: Any = None) -> None:
+    def add_metric(
+        meas_id: Any,
+        obj_type: Any,
+        name: Any,
+        *,
+        type_label: Any = None,
+        unit: Any = None,
+        description: Any = None,
+        source_table: Any = None,
+        defined_table: Any = None,
+        meas_type: Any = None,
+    ) -> None:
         mid = _scalar_id(meas_id)
         mtype = _scalar_id(obj_type)
         mname = _text(name)
         if not (mid and mtype and mname):
             return
+        unit_info = resolve_metric_unit(
+            metric_id=mid,
+            meas_type=meas_type,
+            name=mname,
+            descr=description,
+            declared_unit=unit,
+        )
+        owner_table = CODE_TO_CORE[mtype][0] if mtype in CODE_TO_CORE else None
+        raw_tbl = _text(source_table or defined_table)
+        if raw_tbl:
+            raw_tbl = raw_tbl.split('.')[-1].upper()
+        primary_table = owner_table if raw_tbl == 'SG_SYS_MEAS_B' else raw_tbl
         entry: dict[str, Any] = {
             'measurement_id': mid,
             'measurement_object_type': mtype,
             'name': mname,
+            'unit': unit_info['unit'],
+            'unit_basis': unit_info['basis'],
         }
         tlabel = _text(type_label)
         if not tlabel and mtype in CODE_TO_CORE:
             tlabel = CODE_TO_CORE[mtype][1]['label']
         if tlabel:
             entry['measurement_object_type_label'] = tlabel
-        if _text(unit):
-            entry['unit'] = _text(unit)
         if _text(description):
             entry['description'] = _text(description)
-        if _text(source_table):
-            entry['source_table'] = _text(source_table)
+        if primary_table:
+            entry['source_table'] = primary_table
+        if owner_table and owner_table != primary_table:
+            entry['owner_table'] = owner_table
+        entry['metadata_tables'] = ['SG_SYS_MEAS_B']
+        if raw_tbl and owner_table and raw_tbl not in (owner_table, 'SG_SYS_MEAS_B'):
+            compat = [v for v in dict.fromkeys((mtype, CODE_TO_SLUG.get(mtype))) if v]
+            entry['catalog_table_mismatch'] = True
+            entry['defined_table'] = raw_tbl
+            entry['compatible_object_types'] = compat
+            entry['binding_note'] = f'目录定义表 {raw_tbl} 与对象类型不一致，按 object_type_match 挂接 {owner_table} 可正常查询'
         metrics_by_key[(mtype, mid)] = entry
 
     if operation == 'discover_national_bus':
@@ -633,11 +901,15 @@ def project_directory_facts(
                     meta['object_type'],
                     metric_row.get('NAME_CHN'),
                     type_label=meta['label'],
+                    unit=metric_row.get('unit') or metric_row.get('UNIT'),
                     description=metric_row.get('DESCR'),
-                    source_table=metric_row.get('TABLE_NAME_ENG') or meta['source_table'],
+                    source_table=meta['source_table'],
+                    defined_table=metric_row.get('TABLE_NAME_ENG'),
+                    meas_type=metric_row.get('MEAS_TYPE'),
                 )
 
     elif operation == 'discover_national_measurements':
+        from .measurements import METHOD_OBJECT_CODE
         raw_models = data.get('object_models')
         if isinstance(raw_models, dict):
             for label, spec in raw_models.items():
@@ -649,6 +921,20 @@ def project_directory_facts(
                     if _text(label) and meta['object_type'] not in CODE_TO_CORE:
                         entry['label'] = _text(label)
                     _merge_type(types_by_code, entry)
+        method_arg = _text(args.get('method'))
+        obj_code = METHOD_OBJECT_CODE.get(method_arg) if method_arg else None
+        if obj_code and isinstance(data.get('batch_results'), list):
+            for item in data['batch_results']:
+                if not isinstance(item, dict) or not item.get('metric_id'):
+                    continue
+                m_default = item.get('metric_default') if isinstance(item.get('metric_default'), dict) else {}
+                add_metric(
+                    item.get('metric_id'),
+                    obj_code,
+                    m_default.get('name') or item.get('business_metric') or item.get('metric_id'),
+                    unit=item.get('unit'),
+                    description=m_default.get('description'),
+                )
 
     elif operation == 'search_national_directory':
         kind = args.get('kind')
@@ -725,9 +1011,11 @@ def project_directory_facts(
                     obj_id,
                     name_chn,
                     type_label=type_label,
-                    unit=row.get('UNIT'),
+                    unit=row.get('unit') or row.get('UNIT'),
                     description=row.get('DESCR'),
                     source_table=tbl_eng.upper() if tbl_eng else None,
+                    defined_table=tbl_eng.upper() if tbl_eng else None,
+                    meas_type=code_row.get('MEAS_TYPE') or row.get('MEAS_TYPE'),
                 )
 
     elif operation == 'query_national_model_records':
@@ -770,8 +1058,12 @@ def project_directory_facts(
 
     out: dict[str, Any] = {
         'schema': SCHEMA,
+        'provider_id': 'epri-national-dispatch-bus',
         'source_instance': instance,
     }
+    snap_rev = (data.get('snapshot') or {}).get('revision') if isinstance(data.get('snapshot'), dict) else None
+    if bus is not None or snap_rev:
+        out['catalog_revision'] = national_catalog_revision(bus, snapshot_revision=snap_rev)
     if types_by_code:
         out['object_types'] = list(types_by_code.values())
     if objects_by_key:
@@ -782,17 +1074,108 @@ def project_directory_facts(
 
 
 def baseline_directory_facts(*, bus: Any = None, source_instance: str | None = None) -> dict[str, Any]:
-    """Return baseline object_types and declared relations without contacting the bus."""
+    """Return baseline object_types, declared relations, and cached metrics without contacting the bus."""
+    from .measurements import METHOD_OBJECT_CODE
+    from .unit_conventions import resolve_metric_unit
+
     instance = (
         _text(source_instance)
         or _text(getattr(bus, 'fingerprint', None))
         or 'national-bus'
     )
-    return {
+    metrics_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def record_baseline_metric(
+        mid: str | None,
+        mtype: str | None,
+        name: str | None,
+        *,
+        description: str | None = None,
+        defined_table: str | None = None,
+        meas_type: Any = None,
+    ) -> None:
+        if not (mid and mtype and name):
+            return
+        owner_table = CODE_TO_CORE[mtype][0] if mtype in CODE_TO_CORE else None
+        raw_tbl = _text(defined_table)
+        if raw_tbl:
+            raw_tbl = raw_tbl.split('.')[-1].upper()
+        primary_table = owner_table or (None if raw_tbl == 'SG_SYS_MEAS_B' else raw_tbl)
+        unit_info = resolve_metric_unit(metric_id=mid, meas_type=meas_type, name=name, descr=description)
+        entry: dict[str, Any] = {
+            'measurement_id': mid,
+            'measurement_object_type': mtype,
+            'name': name,
+            'unit': unit_info['unit'],
+            'unit_basis': unit_info['basis'],
+        }
+        if mtype in CODE_TO_CORE:
+            entry['measurement_object_type_label'] = CODE_TO_CORE[mtype][1]['label']
+        if description:
+            entry['description'] = _text(description)
+        if primary_table:
+            entry['source_table'] = primary_table
+        entry['metadata_tables'] = ['SG_SYS_MEAS_B']
+        if raw_tbl and primary_table and raw_tbl not in (primary_table, 'SG_SYS_MEAS_B'):
+            compat = [v for v in dict.fromkeys((mtype, CODE_TO_SLUG.get(mtype))) if v]
+            entry['catalog_table_mismatch'] = True
+            entry['defined_table'] = raw_tbl
+            entry['compatible_object_types'] = compat
+            entry['binding_note'] = f'目录定义表 {raw_tbl} 与对象类型不一致，按 object_type_match 挂接 {primary_table} 可正常查询'
+        metrics_by_key.setdefault((mtype, mid), entry)
+
+    if bus is not None and hasattr(bus, 'config') and isinstance(bus.config, dict):
+        defaults = (bus.config.get('metric_defaults') or {}).get('entries') or []
+        for item in defaults:
+            if not isinstance(item, dict):
+                continue
+            mtype = METHOD_OBJECT_CODE.get(item.get('method'))
+            record_baseline_metric(
+                _scalar_id(item.get('metric_id')),
+                mtype,
+                _text(item.get('name')),
+                description=_text(item.get('description')),
+            )
+
+    if bus is not None and hasattr(bus, 'directory_catalog'):
+        try:
+            catalog = bus.directory_catalog()
+            if hasattr(catalog, 'db'):
+                with catalog.db() as db:
+                    row = db.execute("SELECT active FROM targets WHERE key='dictionary:metrics'").fetchone()
+                    if row and row['active']:
+                        for (payload,) in db.execute(
+                            "SELECT payload FROM atlas_metrics WHERE generation=? "
+                            "ORDER BY (CASE WHEN json_extract(payload,'$.attributes.OBJ_ID')='0101' THEN 0 ELSE 1 END), identity LIMIT 200",
+                            (row['active'],),
+                        ):
+                            item = json.loads(payload)
+                            attrs = item.get('attributes') or {}
+                            codes = item.get('source_codes') or {}
+                            record_baseline_metric(
+                                _scalar_id(codes.get('MEAS_ID') or attrs.get('MEAS_ID')),
+                                _scalar_id(codes.get('OBJ_ID') or attrs.get('OBJ_ID')),
+                                _text(attrs.get('NAME_CHN') or item.get('name')),
+                                description=_text(attrs.get('DESCR')),
+                                defined_table=_text(codes.get('TABLE_NAME_ENG') or attrs.get('TABLE_NAME_ENG')),
+                                meas_type=codes.get('MEAS_TYPE') or attrs.get('MEAS_TYPE'),
+                            )
+        except Exception:
+            pass
+
+    out: dict[str, Any] = {
         'schema': SCHEMA,
+        'provider_id': 'epri-national-dispatch-bus',
         'source_instance': instance,
         'object_types': [
             _type_entry_from_meta({**meta, 'source_table': tbl})
             for tbl, meta in CORE_TABLES.items()
         ],
     }
+    if bus is not None:
+        rev = national_catalog_revision(bus)
+        out['catalog_revision'] = rev
+        out['schema_fingerprint'] = national_schema_fingerprint(bus, catalog_revision=rev)
+    if metrics_by_key:
+        out['metrics'] = list(metrics_by_key.values())[:200]
+    return out

@@ -15,6 +15,10 @@
 
 ## External anchors
 
+- [Capstone 渐进式实例数据认知协同回复](../integration/2026-12-20-capstone-progressive-knowledge-response.md)确认 P0–P2 四项契约落地（`r32`、`gateway://instance-profile/v1`、`provenance.semantic_notes`、国调 `grid_industry_default` 单位与 `gateway-slice-view-proposal/1` 审核入口）及单源会话对齐要求。
+
+- [国调历史回放与本地联调验收](../validation/2026-12-19-grid-replay.md)记录安徽/河北电网离线回放、本地 `18001` 接入与原题复验。
+
 - [国调 Atlas 在线归属与同窗对拍](../validation/2026-12-18-national-atlas.md)记录 1,241 条声明、十路方法、模型关系、原题回归和 验收边界。
 
 - [Capstone 离线导图联调说明](../integration/2026-12-18-capstone-offline-atlas-handoff.md)记录安徽电网两次实测、长响应预览、缺失分区处理与自主会话验收。

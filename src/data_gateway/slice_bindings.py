@@ -72,7 +72,8 @@ def bind_readers(*, gateway, get_runtime, page_store, slice_source_revision, dyn
         window, next_start = slice_time_page(start_time, end_time, minutes)
         revision = slice_source_revision("query_object_series")
         if previous and previous["revision"] != revision:
-            return as_result(result("unavailable", gaps=[gap("slice_revalidation_required", "来源已变化，请重新开始查询")]))
+            return as_result(result("unavailable", {"code": "revalidation_required", "reason": "slice_revalidation_required"},
+                gaps=[gap("slice_revalidation_required", "来源已变化，请重新开始查询")]))
         preferences = definition.get("source_preferences")
         if preferences and args["source_id"] is not None:
             raise ValueError("此视图已有确认的来源策略，不能同时指定临时来源")
