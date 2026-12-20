@@ -60,3 +60,26 @@ PYTHONPATH=.:$(echo ../capstone/packages/*/src | tr ' ' ':') .venv/bin/python sc
 通用入口无参时仍返回能力目录。传 object_name、business_goals、start_time、end_time 和 sample_minutes 时，只有一个完整同源方案才返回可执行步骤。检查已覆盖安徽完整、河北缺测、未收录日期和口径不清四种情况。模型选入口与任务执行已通过上节 Capstone 命令复验，不代表所有自由对话已验收。
 
 本机仅国调历史回放声明了 historical_window_v1。旧库发现结果提示如何核对其他来源，未修改其原表、查询结果或来源身份。不将此项计为在线全库自动比较。
+
+## 2026-12-20 国调真源离线快照扩充
+
+为支持无内网环境下更接近生产覆盖面的离线联调与研究测试，从已连通国调真源的 `192.168.72.66:18007` 分批补采真实生产量测与结构化台账，并重新导出重建本地 `runtime/atlas-replay/{atlas,records}.sqlite3`（原 2026-12-19 快照备份至 `runtime/atlas-replay/backup-20261219/`，`2026-12-01.json` 与 `2026-12-01.sha256` 保持未动）。
+
+### 1. 扩充前后离线库容对比
+
+| 维度 | 扩充前（2026-12-19 基线） | 扩充后（2026-12-20 快照） | 变化说明 |
+| :--- | :--- | :--- | :--- |
+| 量测窗口行（`windows`） | `528` 行（`358` 独立任务） | `1,356` 行（`1,186` 独立任务） | 去重窗口 `1,071` 个 |
+| 覆盖量测类（`method`） | `5` 类 | `8` 类 | 新增 `ConverterConMeasure`（`80` 窗/`10` 对象）、`AclineDevMeasure`（`54` 窗/`10` 对象）、`SubstationConMeasure`（`54` 窗/`10` 对象） |
+| 既有大类扩充 | 电网 `270` / 机组 `143` / 电厂 `94` / 直流 `12` / 断面 `9` | 电网 `596`（`23` 对象） / 机组 `189` / 电厂 `138` / 直流 `129`（`12` 对象） / 断面 `116`（`13` 对象） | 补齐国调主网、12 省/网全天 `1` 分钟及迎峰度夏 `2026-07-15` `15` 分钟窗、跨区断面与直流双极功率、抽蓄无功、换流器无功等 |
+| 覆盖独立对象 / 指标 | `70` 对象 / `40` 指标 | `124` 对象 / `42` 指标 | 覆盖时间窗延至 `2021-01-05`–`2026-12-20`（`step=1/5/15/60`） |
+| 量测样本行数（`samples`） | `1,196,701` 行 | `1,353,751` 行 | 同步保留目录记录 `1,371,809` 行 |
+| 结构化请求与事实（`records.sqlite3`） | `1,377` 请求 / `118` 表 / `250,007` 事实行 | `1,380` 请求 / `118` 表 / `250,214` 事实行 | 新增直流系统 `SG_CON_HVDCSYS_B`（`+43`）、联络线 `SG_CON_CONNECTIONLINE_B`（`+78`）、换流站 `SG_CON_CONVERSUBSTATION_B`（`+86`） |
+
+### 2. 本地 `r32` 离线验证结果
+
+1. 离线构建与直接回放：`scripts/private_national_atlas.py --build` 校验并重建通过；`scripts/check_private_national_atlas`（stdio 禁网审计）遍历去重窗口 `1,071` 个（有效样本 `1,176,221` 点）、业务发现 `17` 项、指标声明 `1,241` 条、`5` 类量测工具链及结构化查询 `1,003` 条件/`118` 表全部通过。
+2. 本地集成网关 `127.0.0.1:18001/18787`（重启加载新 SQLite 后）：
+   - `scripts/check_private_national_atlas --local-integration` 全部通过（工具数 `43`、业务发现 `17/17`、指标声明 `1,241`、`instance-profile` 与 `directory-facts` 契约及河北 `2,880` / 安徽 `4,320` 逐点对齐均通过）。
+   - `scripts/ask_private_national_grid --local-integration < runtime/atlas-replay/question.txt` 通过，输出 `aligned=1440`、`unit=MW`。
+   - MCP 资源与新增窗口抽检：`gateway://instance-profile/v1`（`3,505` 字节、`data_environment="private_offline_replay"`）、`gateway://directory-facts/v1`（`76,030` 字节、`200` 指标、`0 unit_unknown`）通过；`HvdcsysConMeasure`、`SectionConMeasure`、`ConverterConMeasure`、`PlantConMeasure`、`PwrgridConMeasure`（含 `2026-12-19` `1` 分钟全天及 `2026-07-15` `15` 分钟夏季窗）、`GeneratorDevMeasure` 等 `7` 组新增窗经 `prepare -> fetch -> read_national_measurements` 均返回 `status="ok"`、`unit="MW"/"MVar"`、`unit_basis="grid_industry_default"`、`source_requests=0`。
