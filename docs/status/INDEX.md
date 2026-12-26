@@ -1,21 +1,32 @@
 # docs/status INDEX
 
+## 如何接手
+
+1. 先读[下一次交接](RESUME-NEXT-SESSION.md)的 TL;DR。在仓库根目录用 `git status -sb`、`git log -5 --oneline` 核对分支和本地改动。根据本次请求选择要继续的任务。
+2. 怀疑交接滞后时，查看 `git log -1 -- docs/status/RESUME-NEXT-SESSION.md` 之后的提交、未提交差异和[日志](JOURNAL.md)末尾。重检目标实例后再引用运行状态。文件修改时间会随检出变化。
+3. 有新证据或排除的路径，在日志末尾按日期追加短条目，纠错也另记。交接时更新同一份 RESUME，写清目标、已验证的版本与范围、阻塞项、下一步和复验入口。长任务中断前标记为检查点。并行工作按主题合并，保留其他人未完的事项。
+4. 结构或工作包变化时更新[结构快照](CURRENT-STATE.md)，长期取舍写入[决策](DECISIONS.md)，增删专题时维护本索引。按需查阅下方资料，无需在每次会话加载全部历史。
+
+直接读写 Markdown 即可交接。原有 `project-state` 和可选的 `project-handoff` 沿用相同文件，一次会话只需一种方式。跨仓只同步契约、版本和待对方验证的事项，各仓独立记录结果。
+
+工作包归[研发清单](../WORKLIST.md)。内网交付包和私有快照只记用途与保管位置，不将原件带入云端。
+
 状态：🟢 active 为当前依据；🟡 decision-history 为决策历史；🔴 superseded 为已替代资料；⚫ scratch 为临时资料。
 
 ## Active
 
 | File | Status | Purpose |
 |---|---|---|
-| CURRENT-STATE.md | 🟢 active | 结构快照与恢复入口 |
-| JOURNAL.md | 🟢 active | 只追加的事件记录 |
-| RESUME-NEXT-SESSION.md | 🟢 active | 活动会话恢复检查点或最终交接 |
-| INDEX.md | 🟢 active | 文件索引 |
-| DECISIONS.md | 🟢 active | 当前边界、选型与实现决策。含公开 MCP 批量交付与一次性导出的分界。 |
-| 2026-11-30-design-code-review-handoff.md | 🟢 active | 设计与代码评审、修复及验证边界 |
+| [CURRENT-STATE.md](CURRENT-STATE.md) | 🟢 active | 结构快照与恢复入口 |
+| [JOURNAL.md](JOURNAL.md) | 🟢 active | 只追加的事件记录 |
+| [RESUME-NEXT-SESSION.md](RESUME-NEXT-SESSION.md) | 🟢 active | 活动会话恢复检查点或最终交接 |
+| [INDEX.md](INDEX.md) | 🟢 active | 文件索引 |
+| [DECISIONS.md](DECISIONS.md) | 🟢 active | 当前边界、选型与实现决策。含公开 MCP 批量交付与一次性导出的分界。 |
+| [2026-11-30-design-code-review-handoff.md](2026-11-30-design-code-review-handoff.md) | 🟢 active | 设计与代码评审、修复及验证边界 |
 
 ## External anchors
 
-- [三区 `r41b` 完整交付目录](../../deliverables/2026-12-25-sanqu-r41b-handoff/README.md)：集中存放四份双格式指南（整体讲解大纲、架构开发指南、工具集与工具详解、改造部署支持指南，含 11 张高清图）、预配置同主机共存部署套件（`18009`/`18795`/`19023`）及纯 `r41b` 完整仓库交付包（`data-gateway-sanqu-r41b-handoff.tar.gz`，158 MB，按 `.gitignore` 保留本地离线交付）。
+- 三区 `r41b` 完整交付目录仅在本地保留，入口为 `deliverables/2026-12-25-sanqu-r41b-handoff/README.md`。包含四份双格式指南（11 张图）、同主机共存部署套件（`18009`/`18795`/`19023`）和 `data-gateway-sanqu-r41b-handoff.tar.gz`（158 MB）。
 
 - [形式化验证设计及实施记录](../../tools/gateway_verification/README.md)记录 Lean 4、TLA+ 与回归测试联动检查入口（`make check-gateway-verification`）。
 - [国调特征值服务核验](../integration/2026-12-24-national-precomputed-features.md)与[Capstone 协作交接说明](../integration/2026-12-24-capstone-national-features-handoff.md)记录四类日特征表、专用月度接口 `4005` 及回执 v2 边界。

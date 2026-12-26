@@ -7,15 +7,14 @@
 - Theme-level focus: 智能体协同与业务验证，重点是 Capstone 通过网关原生工具取数、查证与独立复算。
 - Project route: managed
 - Canonical worklist: docs/WORKLIST.md
-- Active work package: P07（active，P04/Capstone 业务验证优先级不变）；P10（active，P10.1/P10.2/P10.3 与 AKG 合成工程链路联合复验已打通，操作描述保持 `synthetic`，待非空真实业务样本、同窗对拍与 S07 签认）。
+- Active work package: P07、P10
+- P07 沿用 P04 的 Capstone 业务验证边界。P10.1–P10.3 与 AKG 的工程联调范围为 `synthetic`，非空真实样本、同窗对拍和 S07 签认仍待内网验收。
 
 ## Current Architecture
 
-- 本地源码新增回源保护（`access_guard.py`）、日特征回执 v2（`daily_features.py`）、历史站级等值算例（`SGAI-AH4`/`SGAI-AH5`/`SGAI-AH13`，共 70 个）与形式化验证套件（`tools/gateway_verification/`，入口 `make check-gateway-verification`）。以上内容当前仅在本地源码，尚未部署至常驻运行实例。
+- `access_guard.py` 按进程和通道限制回源，`daily_features.py` 生成日特征回执 v2。两者与站级等值算例准入规则由[验证套件](../../tools/gateway_verification/README.md)核对。源码能力与各实例已发布能力分开判断。
 
-- 2026-12-22 16:52 本机和三区试用网关均已升至 r38。[历史算例库](../integration/2026-12-22-national-case-workbench.md)保留 r37 基础观测，新增 18 个可计算单线实验和 36 个输电断面复算样本。完整省网潮流验收数仍为 0。
-
-- 2026-12-22 本机和三区试用网关在 r36 程序上切换到 [r37 国调观测包](../integration/2026-12-21-national-grid-cases.md)。28 个省网的线路端历史均已查询。已导入线路中 27,980 条有同源同刻双端 P/Q，真实潮流仍未通过验收。
+- [历史算例库](../integration/2026-12-22-national-case-workbench.md)区分[线路端观测](../integration/2026-12-21-national-grid-cases.md)、单线实验、断面复算与站级等值算例。局部复算通过不能证明已具备完整省网真实潮流的计算条件。
 
 - 数据库指标引用、每日覆盖报告和覆盖索引共用来源版本。数据与元数据快照进入序列标识和统计月缓存键。原始序列始终直读。见[同一来源的统计复用](../integration/Capstone数据网关接入与执行约定.md#同一来源的统计复用)。
 
@@ -150,12 +149,6 @@
 
 - [BI实践与服务总线探索设计](../research/2026-11-06-BI实践与服务总线探索设计.md)、[bi-automatic-discovery](../research/2026-11-06-bi-automatic-discovery.md)、[bi-progressive-scale](../research/2026-11-06-bi-progressive-scale.md)、[bi-semantic-exploration](../research/2026-11-06-bi-semantic-exploration.md)。
 
-仓库根目录没有 `CLAUDE.md` 或 `MEMORY.md`。
-
 ## Resume Instructions
 
-1. 先读 `INDEX.md`，再读本文件、`RESUME-NEXT-SESSION.md` 和 `JOURNAL.md` 的最新记录。
-2. 按 `docs/WORKLIST.md` 的活动包恢复。运行状态以交接和实例回执为准。
-3. 检查 `git status` 和最近提交。保留工作区已有修改。
-4. 正式日志只使用 `docs/status/JOURNAL.md`。
-5. 真实业务内容留在内网。接口测试、合成验收和部署记录分别记账。
+先读[下一次交接](RESUME-NEXT-SESSION.md)，按[索引](INDEX.md)核对实际分支、变更和实例回执。上方分支指项目主线。本地可在其他分支开发。不同客户端共用[仓库指引](../../AGENTS.md)。
