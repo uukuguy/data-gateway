@@ -1,6 +1,6 @@
 """Read-only, request-scoped national metadata. No transport or live evidence store."""
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -125,6 +125,9 @@ def summarize_goals(data):
 
 class SnapshotCatalog:
     has_object_directory = False
+
+    def has_metric_generation(self):
+        return True
 
     def __init__(self, db, revision):
         self.db = db
@@ -270,6 +273,7 @@ class SnapshotBus(NationalBus):
 
     def __init__(self, catalog, defaults):
         self.catalog = catalog
+        self.config = {"metric_defaults": defaults}
         self.metrics = SnapshotMeasurements(catalog, defaults)
         self.fingerprint = self.metrics.fingerprint
 
@@ -289,14 +293,41 @@ class SnapshotBus(NationalBus):
         )
 
 
-def read_snapshot(config, operation, arguments):
-    if (
-        config.get("metadata_only") is not True
-        or operation not in TOOLS
-        or arguments.get("history_object_code") is not None
-        or arguments.get("lookup_source")
-        or arguments.get("access_mode") == "source"
-    ):
+def snapshot_route(unique, valid, pinned, matches):
+    """One disposition for all tool and metadata readers of an offline catalog."""
+    if not unique or not valid:
+        return "dictionary_snapshot_unavailable"
+    if pinned and not matches:
+        return "dictionary_revision_changed"
+    return "accepted"
+
+
+def _read_header(db, config):
+    revisions = db.execute("SELECT revision FROM snapshot LIMIT 2").fetchall()
+    manifests = db.execute("SELECT payload FROM national_manifest LIMIT 2").fetchall()
+    unique = len(revisions) == len(manifests) == 1
+    revision = revisions[0][0] if unique else None
+    try:
+        manifest = json.loads(manifests[0][0]) if unique else {}
+        finished = datetime.fromisoformat(manifest["finished_at"])
+        counts = {k: manifest["counts"][k] for k in DIRECTORIES}
+        valid = (isinstance(revision, str) and 0 < len(revision) <= 119
+                 and revision.isprintable() and revision.strip() == revision
+                 and finished.tzinfo is not None
+                 and all(type(n) is int and n >= 0 for n in counts.values()))
+    except (ValueError, TypeError, KeyError, RecursionError):
+        valid = False
+    route = snapshot_route(unique, valid, "offline_catalog_revision" in config,
+                           revision == config.get("offline_catalog_revision"))
+    if route != "accepted":
+        raise BridgeError(route)
+    return revision, finished, counts
+
+
+@contextmanager
+def snapshot_view(config):
+    """Read identity, manifest and any requested rows in one read-only transaction."""
+    if config.get("metadata_only") is not True or not config.get("offline_catalog_path"):
         raise BridgeError("provider_source_access_disabled")
     try:
         uri = (
@@ -307,24 +338,7 @@ def read_snapshot(config, operation, arguments):
             db.execute("PRAGMA query_only=ON")
             db.execute("PRAGMA trusted_schema=OFF")
             db.execute("BEGIN")
-            try:
-                (revision,) = db.execute("SELECT revision FROM snapshot").fetchone()
-                manifest = json.loads(
-                    db.execute("SELECT payload FROM national_manifest").fetchone()[0]
-                )
-                finished = datetime.fromisoformat(manifest["finished_at"])
-                counts = {k: int(manifest["counts"][k]) for k in DIRECTORIES}
-                if (
-                    not isinstance(revision, str)
-                    or not revision
-                    or finished.tzinfo is None
-                    or min(counts.values()) < 0
-                ):
-                    raise ValueError("Invalid snapshot")
-            except (ValueError, TypeError, KeyError) as exc:
-                raise BridgeError("dictionary_snapshot_unavailable") from exc
-            if config.get("offline_catalog_revision", revision) != revision:
-                raise BridgeError("dictionary_revision_changed")
+            revision, finished, counts = _read_header(db, config)
             info = dict(
                 revision=revision,
                 finished_at=finished.isoformat(),
@@ -340,57 +354,70 @@ def read_snapshot(config, operation, arguments):
             bus = SnapshotBus(
                 SnapshotCatalog(db, revision), config.get("metric_defaults", {})
             )
-            if operation == "discover_national_bus":
-                data = bus.discover(**arguments)
-                data.update(
-                    environment="offline_snapshot", query_modes=["metadata_only"]
-                )
-                guide_discovery(data)
-                if arguments.get("object_name"):
-                    data.setdefault("gaps", []).append(
-                        dict(
-                            reason="offline_object_directory_unavailable",
-                            message="快照未包含对象名录。保留指标候选，不能据此判定对象不存在。",
-                        )
-                    )
-                    resolutions = data.get("business_resolutions") or [
-                        data["business_resolution"]
-                    ]
-                    for resolution in resolutions:
-                        if resolution["state"] == "needs_object_disambiguation":
-                            resolution["state"] = "needs_object_snapshot"
-                        resolution["missing_inputs"] = [
-                            "object_directory"
-                            if item == "unique_object_identity"
-                            else item
-                            for item in resolution["missing_inputs"]
-                        ]
-                    for gap in data["gaps"]:
-                        scope = gap.get("scope", {})
-                        if "missing_inputs" in scope:
-                            scope["missing_inputs"] = list(
-                                dict.fromkeys(
-                                    item
-                                    for r in resolutions
-                                    for item in r["missing_inputs"]
-                                )
-                            )
-                        if "state" in scope:
-                            scope["state"] = resolutions[0]["state"]
-                        if "states" in scope:
-                            scope["states"] = {
-                                r["business_goal"]: r["state"] for r in resolutions
-                            }
-                data = summarize_goals(data)
-            elif operation == "search_national_directory":
-                data = bus.search_directory(**arguments)
-            else:
-                data = bus.measurements().discover(**{k:v for k,v in arguments.items() if k != "history_object_code"})
-                data["workflow"] = list(SNAPSHOT_GUIDANCE["runtime_rules"].values())
-                data["data_source_rule"] = SNAPSHOT_GUIDANCE["runtime_rules"]["scope"]
-            data.update(
-                snapshot=info, source_accessed=False, source_fingerprint=bus.fingerprint
-            )
-            return data
+            yield bus, info
     except (OSError, sqlite3.Error, json.JSONDecodeError, KeyError, TypeError) as exc:
         raise BridgeError("dictionary_snapshot_unavailable") from exc
+
+
+def read_snapshot(config, operation, arguments):
+    if (
+        config.get("metadata_only") is not True
+        or operation not in TOOLS
+        or arguments.get("history_object_code") is not None
+        or arguments.get("lookup_source")
+        or arguments.get("access_mode") == "source"
+    ):
+        raise BridgeError("provider_source_access_disabled")
+    with snapshot_view(config) as (bus, info):
+        if operation == "discover_national_bus":
+            data = bus.discover(**arguments)
+            data.update(
+                environment="offline_snapshot", query_modes=["metadata_only"]
+            )
+            guide_discovery(data)
+            if arguments.get("object_name"):
+                data.setdefault("gaps", []).append(
+                    dict(
+                        reason="offline_object_directory_unavailable",
+                        message="快照未包含对象名录。保留指标候选，不能据此判定对象不存在。",
+                    )
+                )
+                resolutions = data.get("business_resolutions") or [
+                    data["business_resolution"]
+                ]
+                for resolution in resolutions:
+                    if resolution["state"] == "needs_object_disambiguation":
+                        resolution["state"] = "needs_object_snapshot"
+                    resolution["missing_inputs"] = [
+                        "object_directory"
+                        if item == "unique_object_identity"
+                        else item
+                        for item in resolution["missing_inputs"]
+                    ]
+                for gap in data["gaps"]:
+                    scope = gap.get("scope", {})
+                    if "missing_inputs" in scope:
+                        scope["missing_inputs"] = list(
+                            dict.fromkeys(
+                                item
+                                for r in resolutions
+                                for item in r["missing_inputs"]
+                            )
+                        )
+                    if "state" in scope:
+                        scope["state"] = resolutions[0]["state"]
+                    if "states" in scope:
+                        scope["states"] = {
+                            r["business_goal"]: r["state"] for r in resolutions
+                        }
+            data = summarize_goals(data)
+        elif operation == "search_national_directory":
+            data = bus.search_directory(**arguments)
+        else:
+            data = bus.measurements().discover(**{k:v for k,v in arguments.items() if k != "history_object_code"})
+            data["workflow"] = list(SNAPSHOT_GUIDANCE["runtime_rules"].values())
+            data["data_source_rule"] = SNAPSHOT_GUIDANCE["runtime_rules"]["scope"]
+        data.update(
+            snapshot=info, source_accessed=False, source_fingerprint=bus.fingerprint
+        )
+        return data

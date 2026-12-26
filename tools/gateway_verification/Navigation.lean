@@ -9,6 +9,27 @@ theorem strictNeedsExplicitMatch (same unknown : Bool) :
     scopeAllowed true same unknown true = true ↔ unknown = false ∧ same = true := by
   cases same <;> cases unknown <;> decide
 
+def scopedDefault (active unique exactName matching : Bool) :=
+  !active && unique && exactName && matching
+
+theorem scopedDefaultExact (a u e m : Bool) :
+    scopedDefault a u e m = true ↔ a = false ∧ u = true ∧ e = true ∧ m = true := by
+  simp [scopedDefault, and_assoc]
+
+def snapshotRoute (unique valid pinned matchesPin : Bool) : String :=
+  if !unique || !valid then "dictionary_snapshot_unavailable"
+  else if pinned && !matchesPin then "dictionary_revision_changed"
+  else "accepted"
+
+theorem snapshotAdmitted (u v p m : Bool) :
+    snapshotRoute u v p m = "accepted" ↔ u = true ∧ v = true ∧ (p = false ∨ m = true) := by
+  cases u <;> cases v <;> cases p <;> cases m <;> decide
+
+theorem snapshotPinChanged (u v p m : Bool) :
+    snapshotRoute u v p m = "dictionary_revision_changed" ↔
+      u = true ∧ v = true ∧ p = true ∧ m = false := by
+  cases u <;> cases v <;> cases p <;> cases m <;> decide
+
 def sourceAllowed (unique verified fresh stable compatible confirmed : Bool) :=
   unique && verified && fresh && stable && compatible && confirmed
 
@@ -63,6 +84,9 @@ theorem noPromotion (remaining filtered review choice : Bool) :
 theorem emptyStops (filtered review choice : Bool) :
     publicationStep false filtered review choice = "stop" := by rfl
 
+#print axioms scopedDefaultExact
+#print axioms snapshotAdmitted
+#print axioms snapshotPinChanged
 #print axioms conflictNeverAdmitted
 #print axioms strictNeedsExplicitMatch
 #print axioms positiveEvidence
@@ -77,6 +101,10 @@ theorem emptyStops (filtered review choice : Bool) :
 def main : IO Unit := do
   for i in [:16] do
     IO.println (scopeAllowed (i.testBit 0) (i.testBit 1) (i.testBit 2) (i.testBit 3))
+  for i in [:16] do
+    IO.println (scopedDefault (i.testBit 0) (i.testBit 1) (i.testBit 2) (i.testBit 3))
+  for i in [:16] do
+    IO.println (snapshotRoute (i.testBit 0) (i.testBit 1) (i.testBit 2) (i.testBit 3))
   for i in [:64] do
     IO.println (sourceAllowed (i.testBit 0) (i.testBit 1) (i.testBit 2) (i.testBit 3) (i.testBit 4) (i.testBit 5))
   for i in [:8] do

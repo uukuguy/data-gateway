@@ -161,6 +161,7 @@ class ProgressiveKnowledgeContractTests(unittest.TestCase):
                     {'business_goal': '含低压分布式口径光伏有功功率'},
                 )
                 pkt = res.structuredContent
+                self.assertEqual(pkt['provenance']['source_requests'], 0)
                 self.assertEqual(pkt['provenance']['source_instance'], profile['source_instance'])
                 self.assertEqual(pkt['provenance']['catalog_revision'], profile['catalog_revision'])
                 self.assertEqual(

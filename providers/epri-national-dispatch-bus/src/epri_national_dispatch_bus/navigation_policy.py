@@ -9,6 +9,11 @@ def scope_allowed(requested: bool, matches: bool, unknown: bool, strict: bool) -
     return not requested or (not strict if unknown else matches)
 
 
+def scoped_default(active: bool, unique: bool, exact: bool, matches: bool) -> bool:
+    """Only an unambiguous full registration can stand in for a cold catalog."""
+    return not active and unique and exact and matches
+
+
 def metric_step(complete: bool, requires_choice: bool, eligible_source: bool) -> str:
     if not complete:
         return "blocked"

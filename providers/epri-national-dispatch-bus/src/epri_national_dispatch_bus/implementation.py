@@ -451,24 +451,16 @@ def load(gateway,contract):
                         try:
                             from .directory_projection import (
                                 build_national_semantic_notes,
-                                national_catalog_revision,
-                                national_schema_fingerprint,
+                                national_catalog_scope,
                                 project_directory_facts,
                             )
                             bus_obj = None if snapshot else service()
                             snap_rev = (data.get('snapshot') or {}).get('revision') if snapshot else None
-                            src_instance = (
-                                config.get('source_fingerprint')
-                                or getattr(bus_obj, 'fingerprint', None)
-                                or (data.get('source_fingerprint') if isinstance(data, dict) else None)
-                                or (hashlib.sha256(config.get('url', 'not-configured').encode()).hexdigest() if config.get('url') else None)
-                                or 'national-bus'
-                            )
-                            cat_rev = checked_revision or national_catalog_revision(bus_obj, snapshot_revision=snap_rev)
-                            provenance['source_instance'] = src_instance
-                            provenance['catalog_revision'] = cat_rev
-                            provenance['schema_fingerprint'] = national_schema_fingerprint(bus_obj, catalog_revision=cat_rev)
-                            facts = project_directory_facts(operation, arguments, data, bus=bus_obj, source_instance=src_instance)
+                            scope = national_catalog_scope(config, bus_obj, snapshot_revision=snap_rev,
+                                                           checked_revision=checked_revision)
+                            provenance.update(scope)
+                            facts = project_directory_facts(operation, arguments, data, bus=bus_obj,
+                                source_instance=scope['source_instance'], catalog_revision=scope['catalog_revision'])
                             if facts:
                                 provenance['directory_facts'] = facts
                             notes = build_national_semantic_notes(operation, arguments, data)

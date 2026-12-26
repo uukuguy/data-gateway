@@ -1,9 +1,9 @@
 """Zero-source-call gateway://instance-profile/v1 resource builder (<= 8 KB)."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
-import json
 from pathlib import Path
 import sqlite3
 from typing import Any
@@ -42,6 +42,35 @@ def _national_bus(gateway: Any) -> Any:
     if isinstance(resources, dict) and 'epri-national-dispatch-bus' in resources:
         return resources['epri-national-dispatch-bus']
     return getattr(gateway, '_national_bus_provider', None)
+
+
+@contextmanager
+def _national_view(gateway, cfg):
+    from epri_national_dispatch_bus.directory_projection import national_catalog_scope
+    if cfg.get('offline_catalog_path'):
+        from epri_national_dispatch_bus.offline_snapshot import snapshot_view
+        with snapshot_view(cfg) as (bus, info):
+            revision = info['revision']
+            yield bus, revision, national_catalog_scope(cfg, bus, snapshot_revision=revision)
+        return
+    bus = _national_bus(gateway)
+    yield bus, None, national_catalog_scope(cfg, bus)
+
+
+def national_directory(gateway, *, include_metrics):
+    """Project local facts only for the version and provider the client can see."""
+    from epri_national_dispatch_bus.directory_projection import baseline_directory_facts
+    settings = getattr(getattr(gateway, 'catalog', None), 'settings', None)
+    connections = getattr(settings, 'tool_connections', {}) or {}
+    cfg = dict(connections.get('epri-national-dispatch-bus', {}))
+    with _national_view(gateway, cfg) as (bus, revision, scope):
+        facts = baseline_directory_facts(
+            bus=bus, source_instance=scope['source_instance'],
+            snapshot_revision=revision, include_metrics=include_metrics,
+        )
+        if bus is None or any(facts.get(key) != value for key, value in scope.items()):
+            return {'schema': 'gateway-directory-facts/1', 'object_types': []}
+        return facts
 
 
 def _replay_time_coverage(replay_path: str) -> dict[str, Any]:
@@ -158,33 +187,22 @@ def build_instance_profile(
     source_label = data_source_label(settings, visible)['label'] if settings is not None else (primary_provider or '未发布')
 
     if primary_provider == 'epri-national-dispatch-bus':
-        from epri_national_dispatch_bus.directory_projection import (
-            national_catalog_revision,
-            national_schema_fingerprint,
-        )
+        from epri_national_dispatch_bus.source import BridgeError
         from epri_national_dispatch_bus.unit_conventions import instance_unit_conventions
 
         cfg = dict(conn_map.get('epri-national-dispatch-bus', {}))
-        bus = _national_bus(gateway)
-        source_instance = (
-            cfg.get('source_fingerprint')
-            or getattr(bus, 'fingerprint', None)
-            or (hashlib.sha256(cfg.get('url', 'not-configured').encode()).hexdigest() if cfg else None)
-            or 'national-bus'
-        )
+        try:
+            with _national_view(gateway, cfg) as (bus, revision, scope):
+                source_instance = scope['source_instance']
+                catalog_revision = scope['catalog_revision']
+                schema_fingerprint = scope['schema_fingerprint']
+                entity_domains = _national_entity_domains(None if revision else bus)
+        except BridgeError as exc:
+            # Do not advertise the configured pin or a substitute source as observed.
+            return {'schema': 'gateway-instance-profile/1', 'status': 'unavailable',
+                    'reason': exc.reason}
         replay_path = cfg.get('private_replay_path')
         metadata_only = cfg.get('metadata_only') is True
-        snapshot_rev = None
-        if metadata_only and cfg.get('offline_catalog_path'):
-            snapshot_rev = cfg.get('offline_catalog_revision')
-            if not snapshot_rev:
-                try:
-                    snap = json.loads(Path(cfg['offline_catalog_path']).read_text(encoding='utf-8'))
-                    snapshot_rev = snap.get('revision')
-                except Exception:
-                    pass
-        catalog_revision = national_catalog_revision(bus, snapshot_revision=snapshot_rev)
-        schema_fingerprint = national_schema_fingerprint(bus, catalog_revision=catalog_revision)
         if replay_path:
             data_env = 'private_offline_replay'
             summary = '国调历史量测私有离线回放（SG-D5000）'
@@ -212,7 +230,6 @@ def build_instance_profile(
                 'coverage_basis': 'live_window_verified_per_query',
             }
         unit_conventions = instance_unit_conventions()
-        entity_domains = _national_entity_domains(bus)
     else:
         db_cfg = getattr(settings, 'database', None) if settings is not None else None
         snap_id = getattr(db_cfg, 'snapshot_id', None) or getattr(db_cfg, 'source_id', None) or 'none'

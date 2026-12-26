@@ -86,19 +86,21 @@ def check_station():
 def check_navigation():
     from data_gateway.navigation import publication_step
     from epri_national_dispatch_bus.navigation_policy import (
-        disposition, metric_step, scope_allowed, source_allowed,
+        disposition, metric_step, scope_allowed, scoped_default, source_allowed,
     )
+
+    from epri_national_dispatch_bus.offline_snapshot import snapshot_route
 
     rows = check_proofs(LEAN, "Navigation")
     expected = []
-    for function, n in [(scope_allowed, 4), (source_allowed, 6), (metric_step, 3),
+    for function, n in [(scope_allowed, 4), (scoped_default, 4), (snapshot_route, 4), (source_allowed, 6), (metric_step, 3),
                         (disposition, 4), (publication_step, 4)]:
         for mask in range(1 << n):
             args = [bool(mask & (1 << bit)) for bit in range(n)]
             expected.append(str(function(*args)).lower())
     if rows != expected:
         raise RuntimeError("Navigation transitions differ from Lean")
-    print("Lean and Python agree on 16 scope, 64 source, 8 metric, 16 disposition and 16 publication inputs")
+    print("Lean and Python agree on 16 scope, 16 registered defaults, 16 snapshot, 64 source, 8 metric, 16 disposition and 16 publication inputs")
 
 
 def check_admission():

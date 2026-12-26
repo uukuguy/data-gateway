@@ -168,3 +168,40 @@ def test_legacy_grid_aliases_cannot_change_scope(tmp_path):
         assert service.resolve_default_metric("PwrgridConMeasure", name) == []
     for name in ("全口径负荷", "含低压分布式光伏"):
         assert len(service.resolve_default_metric("PwrgridConMeasure", name)) == 1
+
+
+def test_full_scoped_name_only_reuses_one_exact_registration(tmp_path):
+    from epri_national_dispatch_bus.business_navigation import resolve_business_query
+    from epri_national_dispatch_bus.operations import NationalBus
+
+    name = "含低压分布式口径光伏有功功率"
+    def definition(code, label=name):
+        return dict(method="PwrgridConMeasure", key="solar." + code, aliases=[name], name=label, metric_id=code)
+
+    for index, (entries, cold_hit) in enumerate([
+        ([definition("51112001")], True),
+        ([definition("51112001", name + "参考值")], False),
+        ([definition("51112001"), definition("51112002")], False),
+        ([definition("51112001", "全口径光伏有功功率")], False),
+    ]):
+        calls = []
+        def search(*args, **kwargs):
+            calls.append(args)
+            return {"rows": [], "codes": [], "reported_count": 0, "next_page": None}
+        bus = NationalBus(dict(url="http://fixture", state_path=str(tmp_path / str(index)),
+                               metric_defaults={"version": "fixture", "entries": entries}),
+                          call=lambda *_: (_ for _ in ()).throw(AssertionError("transport")))
+        bus.search_directory = search
+        resolution = resolve_business_query(bus, name)
+        assert len(calls) == int(not cold_hit)
+        assert bool(resolution.get("metric")) is cold_hit
+        assert not resolution.get("data_coverage_verified") and not resolution["next_actions"]
+        if cold_hit:
+            assert resolution["metric"]["MEAS_ID"] == "51112001"
+            assert resolution["metric_read_from"] == "metric_defaults"
+            assert resolution["requested_scope"] == "含低压分布式口径"
+            # A current catalog supersedes a registered alias even on a name miss.
+            with bus.directory_catalog().db() as db:
+                db.execute("INSERT INTO targets(key,active,updated) VALUES('dictionary:metrics','new',0)")
+            assert "metric" not in resolve_business_query(bus, name)
+            assert len(calls) == 1

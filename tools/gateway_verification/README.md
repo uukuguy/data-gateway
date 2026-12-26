@@ -20,11 +20,11 @@ make check-gateway-verification CAPSTONE_ROOT=../capstone
 | 规则 | Lean 与 Python 对照 | 对应实现 |
 |---|---|---|
 | Admission | 排队 4、发出 8、故障恢复 8、交付调度 16、额度 25、启动 16、提交 8 | `access_guard.py`、`delivery_runs.py`、`execution.py`。仅未取消且来源可继续并有余额时预留调用，已完成来源可本地导出。先去重，再检查容量。冷却、期限或最小间隔未满足时禁止发出 |
-| Navigation | 口径 16、来源 64、量测动作 8、回执 16、发布过滤 16 | `navigation_policy.py`、`data_gateway/navigation.py`。任何一项正面证据缺失均不能将历史源用作可直接准备的来源 |
+| Navigation | 口径 16、冷启动默认项 16、快照准入 16、来源 64、量测动作 8、回执 16、发布过滤 16 | `navigation_policy.py`、`data_gateway/navigation.py`。任何一项正面证据缺失均不能将历史源用作可直接准备的来源 |
 | Claims | 日段声明 64、候选 16 | `daily_features.py` |
 | Station | 站级权限 32 | `ah4.py` |
 
-共 33 条定理、317 组实现对照和 32 个 Lean 反例。TLC 在五个有限模型分别检查 2,304、359、89、20、10 个不同状态（Navigation、Guard、Job、Publication、Release），分别拒绝 6、5、4、5、4 个安全变异，另拒绝 1、2、1、0、0 个活性变异。状态数是当前配置的观测值。数据解析与跨层传递还需真实函数和协议测试。
+共 36 条定理、349 组实现对照和 40 个 Lean 反例。TLC 在五个有限模型分别检查 2,304、359、89、20、10 个不同状态（Navigation、Guard、Job、Publication、Release），分别拒绝 6、5、4、5、4 个安全变异，另拒绝 1、2、1、0、0 个活性变异。状态数是当前配置的观测值。数据解析与跨层传递还需真实函数和协议测试。
 
 - `Navigation.tla` 以两个目标覆盖混合批次、同代检查、签发前失效、受保护窗口与最终授权过滤。在 `Next` 弱公平时最终抵达发布决定。详见[导航回执](../../docs/integration/2026-12-26-gateway-navigation-v1.md)。
 - `Guard.tla` 在完成或放弃动作弱公平的假设下，检查占位最终释放。放弃、超时也能释放占位，不能据此推断每个请求都成功。未证明多进程共享预算或任意网络故障下的恢复。

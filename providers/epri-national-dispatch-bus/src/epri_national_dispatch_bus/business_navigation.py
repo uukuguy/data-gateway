@@ -115,9 +115,25 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
    filters=[{'field':'ID','op':'eq','value':out['object']['id']},{'field':'DATE_TIME','op':'gte','value':lower.astimezone(china).strftime('%Y-%m-%d %H:%M:%S')},{'field':'DATE_TIME','op':'lt','value':upper.astimezone(china).strftime('%Y-%m-%d %H:%M:%S')}]
    out['next_actions'].append(action('prepare_national_query',{'table':name,'columns':['ID','DATE_TIME','DATASOURCE_ID',WEATHER[goal]],'filters':filters,'page_size':200},'按源实况字段准备原窗口；后续按实际数据源分别读取，不把空宽表当全部气象缺失',['observed_numeric_records'],'weather_year_'+str(year)))
   return out
- if business_scope is None:
-  meas_service=getattr(bus,'measurements',None)
-  defaults=meas_service().resolve_default_metric(method,goal) if callable(meas_service) else []
+ meas_service=getattr(bus,'measurements',None)
+ defaults=[]
+ if callable(meas_service):
+  service=meas_service()
+  if business_scope is None:
+   defaults=service.resolve_default_metric(method,goal)
+  elif preloaded_metrics is None:
+   from .data_atlas import extract_metric_facets, SCOPE_TAGS
+   from .navigation_policy import scoped_default
+   factory=getattr(service,'directory_catalog',None)
+   active=getattr(factory() if callable(factory) else None,'has_metric_generation',lambda:False)()
+   # A scoped request may use the exact registered name on a cold instance.
+   # Never replace an active declaration, use ranking or infer scope from an ID.
+   if not active and hasattr(service,'resolve_default_metric'):
+    candidates=service.resolve_default_metric(method,goal)
+    name=candidates[0].get('name') if candidates else None
+    tag=extract_metric_facets({'NAME_CHN':name},{})['scope_tag']
+    if scoped_default(active,len(candidates)==1,name==goal,tag==SCOPE_TAGS.get(business_scope)):
+     defaults=candidates
   if defaults:
    if goal in LOAD_TERMS:
     out['semantic_family']='regional_operating_load'
@@ -133,7 +149,7 @@ def _resolve_business_query(bus,business_goal,object_type='电网',object_name=N
      u2=resolve_metric_unit(declared,metric_id=declared.get('MEAS_ID'),name=declared.get('NAME_CHN'))
      metric_row={**declared,'unit':u2['unit'],'unit_basis':u2['basis'],'unit_convention':unit_convention_note(u2)}
    out['metric_read_from']='metric_defaults'
-   out['metric_defaults_version']=meas_service().metric_defaults_version
+   out['metric_defaults_version']=service.metric_defaults_version
    out['metric_default']=dict(chosen)
    out['metric_default_candidates']=[dict(candidate) for candidate in defaults]
    out['metric_candidates']=[metric_row]

@@ -263,3 +263,80 @@ def test_goal_summary_precedes_details_without_promoting_candidates(offline):
     assert call("discover_national_bus")["data"]["business_map"]["business_regions"]
     single = call("discover_national_bus", business_goal="光伏有功")["data"]
     assert single["business_resolution_summary"]["items"][0]["measurement_id"] == "solar"
+
+
+@pytest.mark.parametrize("pinned", [True, False])
+def test_snapshot_metadata_and_tool_receipt_share_one_checked_origin(offline, tmp_path, monkeypatch, pinned):
+    from data_gateway.server import create_server
+    from data_gateway.service import Gateway
+
+    path, _ = offline
+    before = path.read_bytes()
+    monkeypatch.setenv("DATA_GATEWAY_STATE_DIR", str(tmp_path / "state"))
+    config_path = tmp_path / "gateway.json"
+    if not pinned:
+        config = json.loads(config_path.read_text())
+        config["tool_connections"]["epri-national-dispatch-bus"].pop("offline_catalog_revision")
+        config_path.write_text(json.dumps(config))
+    server = create_server(Gateway.from_file(config_path))
+
+    async def read(name):
+        resource, = await server.read_resource("gateway://" + name + "/v1")
+        return json.loads(resource.content)
+
+    async def check():
+        profile = await read("instance-profile")
+        facts = await read("directory-facts")
+        receipt = await server._tool_manager.call_tool("search_national_directory", {"kind": "metrics", "limit": 1})
+        origin = receipt.structuredContent["provenance"]
+        assert origin["source_requests"] == 0
+        assert origin["catalog_revision"] == "rev1"
+        assert origin["source_instance"] == "snapshot:rev1"
+        for field in ("provider_id", "source_instance", "catalog_revision", "schema_fingerprint"):
+            assert profile[field] == facts[field] == origin[field]
+        assert any(row["measurement_id"] == "51032001" for row in facts["metrics"])
+        assert profile["time_coverage"]["coverage_basis"] == "metadata_only_snapshot"
+
+    asyncio.run(check())
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("change,reason", [
+    ("UPDATE snapshot SET revision='rev2'", "dictionary_revision_changed"),
+    ("INSERT INTO snapshot SELECT revision FROM snapshot", "dictionary_snapshot_unavailable"),
+    ("INSERT INTO national_manifest SELECT payload FROM national_manifest", "dictionary_snapshot_unavailable"),
+    ("UPDATE national_manifest SET payload='{}'", "dictionary_snapshot_unavailable"),
+    ("UPDATE national_manifest SET payload=json_set(payload,'$.counts.metrics',-1)", "dictionary_snapshot_unavailable"),
+])
+def test_bad_snapshot_cannot_publish_an_expected_version(offline, tmp_path, monkeypatch, change, reason):
+    from data_gateway.server import create_server
+    from data_gateway.service import Gateway
+
+    path, call = offline
+    monkeypatch.setenv("DATA_GATEWAY_STATE_DIR", str(tmp_path / "state"))
+    server = create_server(Gateway.from_file(tmp_path / "gateway.json"))
+    with sqlite3.connect(path) as db:
+        db.execute(change)
+    assert call("discover_national_bus")["gaps"][0]["reason"] == reason
+
+    async def check():
+        for resource in ("instance-profile", "directory-facts"):
+            item, = await server.read_resource("gateway://" + resource + "/v1")
+            data = json.loads(item.content)
+            assert not {"catalog_revision", "source_instance", "metrics", "schema_fingerprint"} & data.keys()
+            if resource == "instance-profile":
+                assert data["status"] == "unavailable" and data["reason"] == reason
+            else:
+                assert data["object_types"] == []
+    asyncio.run(check())
+
+
+def test_snapshot_does_not_use_an_undeclared_default(offline):
+    from epri_national_dispatch_bus.offline_snapshot import snapshot_view
+
+    path, _ = offline
+    cfg = dict(metadata_only=True, offline_catalog_path=path,
+               metric_defaults={"version": "legacy", "entries": [
+                   dict(method="PwrgridConMeasure", key="solar", name="光伏有功", metric_id="999")]})
+    with snapshot_view(cfg) as (bus, _):
+        assert not bus.measurements().resolve_default_metric("PwrgridConMeasure", "solar")

@@ -611,6 +611,23 @@ def national_catalog_revision(bus: Any = None, *, snapshot_revision: str | None 
     return 'rev_' + hashlib.sha256(raw).hexdigest()[:16]
 
 
+def national_catalog_scope(config, bus=None, *, snapshot_revision=None, checked_revision=None):
+    """The same identity is published by metadata resources and completed tool calls."""
+    import hashlib
+
+    source = config.get('source_fingerprint')
+    if not source:
+        if snapshot_revision:
+            source = 'snapshot:' + snapshot_revision
+        else:
+            source = getattr(bus, 'fingerprint', None)
+            if not source:
+                source = hashlib.sha256(config['url'].encode()).hexdigest() if config.get('url') else 'national-bus'
+    revision = checked_revision or national_catalog_revision(bus, snapshot_revision=snapshot_revision, strict=True)
+    return {'source_instance': source, 'catalog_revision': revision,
+            'schema_fingerprint': national_schema_fingerprint(bus, catalog_revision=revision)}
+
+
 def national_schema_fingerprint(bus: Any = None, *, catalog_revision: str | None = None) -> str:
     """Compute a SHA-256 schema fingerprint over core tables and active catalog revision."""
     import hashlib
@@ -772,6 +789,7 @@ def project_directory_facts(
     *,
     bus: Any = None,
     source_instance: str | None = None,
+    catalog_revision: str | None = None,
 ) -> dict[str, Any] | None:
     """Project national-dispatch-bus responses into gateway-directory-facts/1."""
     if not isinstance(data, dict):
@@ -1064,8 +1082,8 @@ def project_directory_facts(
         'source_instance': instance,
     }
     snap_rev = (data.get('snapshot') or {}).get('revision') if isinstance(data.get('snapshot'), dict) else None
-    if bus is not None or snap_rev:
-        out['catalog_revision'] = national_catalog_revision(bus, snapshot_revision=snap_rev)
+    if catalog_revision or bus is not None or snap_rev:
+        out['catalog_revision'] = catalog_revision or national_catalog_revision(bus, snapshot_revision=snap_rev)
     if types_by_code:
         out['object_types'] = list(types_by_code.values())
     if objects_by_key:
@@ -1075,7 +1093,8 @@ def project_directory_facts(
     return out
 
 
-def baseline_directory_facts(*, bus: Any = None, source_instance: str | None = None) -> dict[str, Any]:
+def baseline_directory_facts(*, bus: Any = None, source_instance: str | None = None,
+                             snapshot_revision: str | None = None, include_metrics: bool = True) -> dict[str, Any]:
     """Return baseline object_types, declared relations, and cached metrics without contacting the bus."""
     from .measurements import METHOD_OBJECT_CODE
     from .unit_conventions import resolve_metric_unit
@@ -1126,7 +1145,7 @@ def baseline_directory_facts(*, bus: Any = None, source_instance: str | None = N
             entry['binding_note'] = f'目录定义表 {raw_tbl} 与对象类型不一致，按 object_type_match 挂接 {primary_table} 可正常查询'
         metrics_by_key.setdefault((mtype, mid), entry)
 
-    if bus is not None and hasattr(bus, 'config') and isinstance(bus.config, dict):
+    if include_metrics and not snapshot_revision and bus is not None and hasattr(bus, 'config') and isinstance(bus.config, dict):
         defaults = (bus.config.get('metric_defaults') or {}).get('entries') or []
         for item in defaults:
             if not isinstance(item, dict):
@@ -1139,7 +1158,24 @@ def baseline_directory_facts(*, bus: Any = None, source_instance: str | None = N
                 description=_text(item.get('description')),
             )
 
-    if bus is not None and hasattr(bus, 'directory_catalog'):
+    def record_row(attrs, codes, name=None):
+        record_baseline_metric(
+            _scalar_id(codes.get('MEAS_ID') or attrs.get('MEAS_ID')),
+            _scalar_id(codes.get('OBJ_ID') or attrs.get('OBJ_ID')),
+            _text(attrs.get('NAME_CHN') or name),
+            description=_text(attrs.get('DESCR')),
+            defined_table=_text(codes.get('TABLE_NAME_ENG') or attrs.get('TABLE_NAME_ENG')),
+            meas_type=codes.get('MEAS_TYPE') or attrs.get('MEAS_TYPE'),
+        )
+
+    if include_metrics and snapshot_revision:
+        catalog = bus.directory_catalog()
+        if catalog.revision != snapshot_revision:
+            raise ValueError("Snapshot revision changed")
+        page = catalog.directory("metrics", limit=200)
+        for attrs, codes in zip(page['rows'], page['codes'], strict=True):
+            record_row(attrs, codes)
+    elif include_metrics and bus is not None and hasattr(bus, 'directory_catalog'):
         try:
             catalog = bus.directory_catalog()
             if hasattr(catalog, 'db'):
@@ -1152,16 +1188,7 @@ def baseline_directory_facts(*, bus: Any = None, source_instance: str | None = N
                             (row['active'],),
                         ):
                             item = json.loads(payload)
-                            attrs = item.get('attributes') or {}
-                            codes = item.get('source_codes') or {}
-                            record_baseline_metric(
-                                _scalar_id(codes.get('MEAS_ID') or attrs.get('MEAS_ID')),
-                                _scalar_id(codes.get('OBJ_ID') or attrs.get('OBJ_ID')),
-                                _text(attrs.get('NAME_CHN') or item.get('name')),
-                                description=_text(attrs.get('DESCR')),
-                                defined_table=_text(codes.get('TABLE_NAME_ENG') or attrs.get('TABLE_NAME_ENG')),
-                                meas_type=codes.get('MEAS_TYPE') or attrs.get('MEAS_TYPE'),
-                            )
+                            record_row(item.get('attributes') or {}, item.get('source_codes') or {}, item.get('name'))
         except Exception:
             pass
 
@@ -1175,7 +1202,7 @@ def baseline_directory_facts(*, bus: Any = None, source_instance: str | None = N
         ],
     }
     if bus is not None:
-        rev = national_catalog_revision(bus)
+        rev = national_catalog_revision(bus, snapshot_revision=snapshot_revision)
         out['catalog_revision'] = rev
         out['schema_fingerprint'] = national_schema_fingerprint(bus, catalog_revision=rev)
     if metrics_by_key:

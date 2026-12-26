@@ -490,18 +490,10 @@ def create_server(gateway, host='127.0.0.1', port=8000):
         providers = investigation_providers()
         if 'epri-national-dispatch-bus' in providers:
             try:
-                from epri_national_dispatch_bus.directory_projection import baseline_directory_facts
-                tool_connections = getattr(getattr(gateway, 'catalog', None), 'settings', None)
-                conn_map = getattr(tool_connections, 'tool_connections', {}) or {}
-                cfg = dict(conn_map.get('epri-national-dispatch-bus', {}))
-                bus = (getattr(gateway, '_resources', {}) or {}).get('epri-national-dispatch-bus') or getattr(gateway, '_national_bus_provider', None)
-                fp = (
-                    cfg.get('source_fingerprint')
-                    or getattr(bus, 'fingerprint', None)
-                    or (hashlib.sha256(cfg.get('url', 'not-configured').encode()).hexdigest() if cfg else None)
-                    or 'national-bus'
-                )
-                return json.dumps(baseline_directory_facts(bus=bus, source_instance=fp), ensure_ascii=False)
+                from .instance_profile import national_directory
+                facts = national_directory(gateway, include_metrics=(
+                    'search_national_directory' in visible_runtime(runtime).published))
+                return json.dumps(facts, ensure_ascii=False)
             except Exception:
                 pass
         return json.dumps({'schema': 'gateway-directory-facts/1', 'object_types': []}, ensure_ascii=False)

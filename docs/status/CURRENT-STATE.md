@@ -12,6 +12,7 @@
 
 ## Current Architecture
 
+- 实例画像、目录和工具回执按[同一来源和业务版本](../validation/2026-12-27-p0-release.md#实例知识与离线快照)发布。离线 SQLite 快照和在线 Atlas 各自校验。指标全名与显式口径在冷启动时可命中唯一登记，目录就绪后不能沿用过期默认项。
 - [国调发现与发布](../integration/2026-12-26-gateway-navigation-v1.md)将口径、历史来源、窗口覆盖和可见动作分开。`navigation_policy.py` 决定业务可行性，`data_gateway/navigation.py` 在发布时收窄建议。`access_guard.py` 按进程和通道限制回源，`execution.py` 以持久化预留与原子页提交管理查询，`daily_features.py` 生成日特征回执 v2。
 - [验证套件](../../tools/gateway_verification/README.md)中的 Lean 规则与 Python 对照。TLC 检查导航、回源、分页、发布和切换。集成版及容器版制包前执行 `check-gateway-release`，另用 `check-gateway-verification` 核对 Capstone 适配。见[P0 离线验收](../validation/2026-12-27-p0-release.md)。
 
