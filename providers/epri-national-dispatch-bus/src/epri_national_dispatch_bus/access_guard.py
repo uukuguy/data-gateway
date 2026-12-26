@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+import math
 import threading
 import time
 from .source import BridgeError
@@ -23,6 +24,28 @@ def lane(request):
     return "model"
 
 
+MAX_PENDING = 2  # Excludes one active call.
+FAILURES_TO_OPEN = 3
+COOLDOWN_SECONDS = 300
+QUEUE_SECONDS = 2
+
+
+def queue_step(duplicate, full):
+    return "duplicate" if duplicate else "queue_full" if full else "enqueue"
+
+
+def dispatch_step(cooling, expired, waiting):
+    if cooling:
+        return "circuit_open"
+    if expired:
+        return "deadline"
+    return "wait" if waiting else "send"
+
+
+def next_failures(failures, ok):
+    return 0 if ok else min(failures + 1, FAILURES_TO_OPEN)
+
+
 class Gate:
     def __init__(self, name, interval, clock=time.monotonic, sleep=time.sleep):
         self.name, self.interval, self.clock, self.sleep = name, interval, clock, sleep
@@ -39,29 +62,28 @@ class Gate:
 
     def run(self, send, request, timeout):
         start = self.clock()
+        if not math.isfinite(timeout) or timeout <= 0.1:
+            self.reject("deadline")
         deadline = start + timeout
         key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).digest()
         with self.state:
-            if key in self.pending:
-                self.reject("duplicate")
-            if len(self.pending) >= 3:
-                self.reject("queue_full")
+            step = queue_step(key in self.pending, len(self.pending) >= 1 + MAX_PENDING)
+            if step != "enqueue":
+                self.reject(step)
             self.pending.add(key)
         try:
-            if not self.lock.acquire(timeout=max(0, min(2, timeout - 0.1))):
+            if not self.lock.acquire(timeout=max(0, min(QUEUE_SECONDS, deadline - self.clock() - 0.1))):
                 self.reject("queue_timeout")
             try:
                 now = self.clock()
-                if now < self.closed_until:
-                    self.reject("circuit_open")
                 wait = max(0, self.next_start - now)
-                if now + wait + 0.1 >= deadline:
-                    self.reject("deadline")
-                if wait:
+                step = dispatch_step(now < self.closed_until, now + wait + 0.1 >= deadline, wait > 0)
+                if step == "wait":
                     self.sleep(wait)
-                now = self.clock()
-                if deadline - now <= 0.1:
-                    self.reject("deadline")
+                    now = self.clock()
+                    step = dispatch_step(now < self.closed_until, deadline - now <= 0.1, now < self.next_start)
+                if step != "send":
+                    self.reject("deadline" if step == "wait" else step)
                 self.next_start = now + self.interval
                 try:
                     response = send(request, deadline - now)
@@ -74,18 +96,18 @@ class Gate:
                         "bridge_exited",
                         "bridge_closed_before_response",
                     }:
-                        self.failures += 1
+                        self.failures = next_failures(self.failures, False)
                         self.next_start = max(
                             self.next_start, self.clock() + self.interval
                         )
-                        if self.failures >= 3:
-                            self.closed_until = self.clock() + 300
+                        if self.failures == FAILURES_TO_OPEN:
+                            self.closed_until = self.clock() + COOLDOWN_SECONDS
                             LOG.warning(
                                 "national_guard lane=%s open_seconds=300", self.name
                             )
                         notice(self, exc.reason, True)
                     raise
-                self.failures = 0
+                self.failures = next_failures(self.failures, True)
                 return response
             finally:
                 self.lock.release()
@@ -127,10 +149,10 @@ def policy(names):
         auto_retry=False,
         protected_tools=sorted(PROTECTED.intersection(names)),
         client_max_inflight=1,
-        max_pending=2,
-        queue_seconds=2,
-        failures_to_open=3,
-        cooldown_seconds=300,
+        max_pending=MAX_PENDING,
+        queue_seconds=QUEUE_SECONDS,
+        failures_to_open=FAILURES_TO_OPEN,
+        cooldown_seconds=COOLDOWN_SECONDS,
         lanes={
             name: dict(interval_ms=int(g.interval * 1000), max_inflight=1)
             for name, g in GATES.items()
@@ -140,7 +162,6 @@ def policy(names):
 
 def notice(gate, reason, sent):
     from .operations import SOURCE_CALLS
-    import math
 
     counter = SOURCE_CALLS.get()
     if counter is None or len(counter) < 3:

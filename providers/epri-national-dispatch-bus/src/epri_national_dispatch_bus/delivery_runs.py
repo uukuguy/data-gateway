@@ -6,7 +6,19 @@ from pathlib import Path
 
 from data_gateway.analysis_store import Store
 from data_gateway.task_contract import task_status
+from .execution import next_reservation
 from .exports import MeasurementExports
+
+
+def delivery_step(cancelled, complete, resumable, remaining):
+    """Only a live, resumable source with a free reservation can dispatch."""
+    if cancelled:
+        return 'stop'
+    if complete:
+        return 'export'
+    if not resumable:
+        return 'source_task_requires_attention'
+    return 'reserve' if remaining else 'source_budget_exhausted'
 
 
 class DeliveryRuns:
@@ -110,7 +122,7 @@ class DeliveryRuns:
                 retry = retry_interrupted
                 try:
                     while True:
-                        result = self._advance(job_id, retry_interrupted=retry)
+                        result = self._advance(job_id, retry_interrupted=retry, worker_step=True)
                         retry = False
                         if result['state'] != 'queued':
                             break
@@ -132,7 +144,7 @@ class DeliveryRuns:
                 raise
             return self.status(job_id)
 
-    def _advance(self, job_id, *, retry_interrupted=False):
+    def _advance(self, job_id, *, retry_interrupted=False, worker_step=False):
         # One source fetch (itself <=30 seconds) and at most one CSV page per step.
         with self.jobs.exclusive_job(job_id):
             job = self.jobs.get_job(job_id)
@@ -140,28 +152,33 @@ class DeliveryRuns:
                     job['state'] == 'interrupted' and not retry_interrupted):
                 return self.status(job_id)
             plan = self.jobs.get(job['plan_ref'], 'plan')['data']
-            job = self.jobs.update_job(job_id, state='running', error=None)
             try:
                 progress = dict(job['outputs'])
                 source_id = plan['source_job_ids'][job['next_step']]
-                source = self.measurements.status(source_id)
-                if source['state'] != 'succeeded':
-                    if source['state'] not in {'queued', 'paused'}:
-                        raise ValueError('source_task_requires_attention')
-                    reserved = progress.get('reserved_calls', 0)
-                    if reserved >= plan['max_source_calls']:
-                        raise ValueError('source_budget_exhausted')
-                    progress['reserved_calls'] = reserved + 1
-                    job = self.jobs.update_job(job_id, outputs=progress)
-                    if job['state'] == 'cancelled':
+                source = self.measurements.delivery_progress(source_id)
+                charged = next_reservation(progress.get('reserved_calls', 0), plan['max_source_calls'])
+                step = delivery_step(job['state'] == 'cancelled', source['state'] == 'succeeded',
+                                     source['state'] in {'queued', 'paused'}, charged is not None)
+                if step == 'reserve':
+                    progress['reserved_calls'] = charged
+                # Commit the owner and any debit together. A cancellation during
+                # the local progress read wins before any call is admitted.
+                job = self.jobs.update_job(job_id, state='running', error=None, outputs=progress)
+                if job['state'] == 'cancelled' or step == 'stop':
+                    return self.status(job_id)
+                if step == 'reserve':
+                    if self.jobs.get_job(job_id)['state'] == 'cancelled':
                         return self.status(job_id)
-                    source = self.measurements.fetch(source_id, max_calls=1)
+                    source = self.measurements.fetch_delivery_page(source_id)
+                elif step != 'export':
+                    raise ValueError(step)
                 if self.jobs.get_job(job_id)['state'] == 'cancelled':
                     return self.status(job_id)
                 if source['state'] == 'succeeded':
                     remaining_rows = plan['max_rows'] - progress.get('rows', 0)
                     remaining_bytes = plan['max_bytes'] - progress.get('bytes', 0)
-                    if source.get('point_count', 0) > remaining_rows or remaining_bytes <= 0:
+                    if (type(source.get('point_count')) is not int or not 0 <= source['point_count'] <= remaining_rows
+                            or remaining_bytes <= 0):
                         raise ValueError('delivery_budget_exhausted')
                     if not progress.get('active_export'):
                         export = self.exports.prepare(source_id, max_rows=max(1, remaining_rows),
@@ -181,11 +198,19 @@ class DeliveryRuns:
                         raise ValueError('export_task_requires_attention')
                 elif source['state'] not in {'queued', 'paused'}:
                     raise ValueError('source_task_requires_attention')
-                self.jobs.update_job(job_id, state='succeeded' if job['next_step'] == len(plan['source_job_ids']) else 'queued')
+                saved = self.jobs.update_job(job_id, state='succeeded' if job['next_step'] == len(plan['source_job_ids']) else 'queued')
+                if worker_step:
+                    # The worker needs just the persisted state. Public polling
+                    # still verifies all published files, gaps and availability.
+                    return {'state': saved['state']}
             except Exception as error:
                 reason = str(error) if isinstance(error, ValueError) and str(error) in {
                     'source_budget_exhausted', 'delivery_budget_exhausted', 'source_task_requires_attention',
                     'export_task_requires_attention'} else type(error).__name__
+                if job['state'] == 'queued':
+                    # Local validation may have failed before the worker claimed
+                    # the job. Preserve the legal queued → running → interrupted path.
+                    self.jobs.update_job(job_id, state='running')
                 self.jobs.update_job(job_id, state='interrupted', error=reason)
         return self.status(job_id)
 

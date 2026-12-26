@@ -90,6 +90,9 @@ def build_package(staged, fingerprint):
     image=args.image or 'data-gateway:'+args.release
     if not re.fullmatch('[A-Za-z0-9._-]+',args.release):parser.error('Release must be a simple filename label')
     if not re.fullmatch('[A-Za-z0-9./:_-]+',image):parser.error('Unsupported image reference characters')
+    from data_gateway.release_manifest import require_checked_code, verify_build
+    checked_inputs = verify_build(ROOT, source_paths)
+    require_checked_code(checked_inputs, json.loads((staged / 'release.json').read_text()))
     output=args.output_dir.resolve();package=output/('data-gateway-'+args.release)
     source = package / 'source'
     if source.exists() and not (source / 'release.json').is_file():

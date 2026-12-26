@@ -1,5 +1,7 @@
 """Offline proof, bounded model check, negative controls and adapter replay."""
 
+import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,16 +11,25 @@ import subprocess
 import tempfile
 
 from epri_national_dispatch_bus.daily_features import audit, describe
+if __package__:
+    from .proofs import audit as check_proofs
+else:
+    from proofs import audit as check_proofs
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 CAP = Path(os.getenv("CAPSTONE_ROOT", ROOT.parent / "capstone")).resolve()
-LEAN = os.getenv(
-    "LEAN4", str(Path.home() / ".elan/toolchains/leanprover--lean4---v4.36.0/bin/lean")
+LEAN = os.getenv("LEAN4") or shutil.which("lean") or str(
+    Path.home() / ".elan/toolchains/leanprover--lean4---v4.36.0/bin/lean"
 )
 JAR = Path(
     os.getenv("TLA2TOOLS_JAR", CAP / "runs/verification/tla2tools.jar")
 ).resolve()
+# GitHub v1.8.0 release asset, refreshed 2026-12-24. Also accept the prior pinned build.
+TLC_BUILDS = {
+    "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7",
+    "9b36e67cd0e1200c7c9cb7cb33ee3b23ace9df55d15e90a9a939f04a5a771ea1",
+}
 
 
 def check_claims():
@@ -27,9 +38,7 @@ def check_claims():
         candidate_allowed,
     )
 
-    rows = subprocess.check_output(
-        [LEAN, "--run", HERE / "Claims.lean"], text=True
-    ).splitlines()
+    rows = check_proofs(LEAN, "Claims")
     expected = []
     for i in range(64):
         verdict = claim_policy(*(bool(i & (1 << bit)) for bit in range(6)))
@@ -46,9 +55,7 @@ def check_claims():
 def check_station():
     from epri_national_dispatch_bus.ah4 import analysis_permissions
 
-    rows = subprocess.check_output(
-        [LEAN, "--run", HERE / "Station.lean"], text=True
-    ).splitlines()
+    rows = check_proofs(LEAN, "Station")
     keys = (
         "demo_only",
         "power_flow_ready",
@@ -76,13 +83,64 @@ def check_station():
     print("Lean and Python agree on all 32 station quality combinations")
 
 
+def check_navigation():
+    from data_gateway.navigation import publication_step
+    from epri_national_dispatch_bus.navigation_policy import (
+        disposition, metric_step, scope_allowed, source_allowed,
+    )
+
+    rows = check_proofs(LEAN, "Navigation")
+    expected = []
+    for function, n in [(scope_allowed, 4), (source_allowed, 6), (metric_step, 3),
+                        (disposition, 4), (publication_step, 4)]:
+        for mask in range(1 << n):
+            args = [bool(mask & (1 << bit)) for bit in range(n)]
+            expected.append(str(function(*args)).lower())
+    if rows != expected:
+        raise RuntimeError("Navigation transitions differ from Lean")
+    print("Lean and Python agree on 16 scope, 64 source, 8 metric, 16 disposition and 16 publication inputs")
+
+
+def check_admission():
+    from epri_national_dispatch_bus.access_guard import queue_step, dispatch_step, next_failures, policy
+    from epri_national_dispatch_bus.delivery_runs import delivery_step
+    from epri_national_dispatch_bus.execution import next_reservation, query_start, query_after_commit
+
+    rows = check_proofs(LEAN, "Admission")
+    expected = []
+    for function, n in [(queue_step, 2), (dispatch_step, 3)]:
+        for mask in range(1 << n):
+            expected.append(function(*(bool(mask & (1 << bit)) for bit in range(n))))
+    expected.extend(str(next_failures(n, ok)) for n in range(4) for ok in (False, True))
+    expected.extend(delivery_step(*(bool(i & (1 << bit)) for bit in range(4))) for i in range(16))
+    expected.extend(str(next_reservation(used, budget) or "refused") for used in range(5) for budget in range(5))
+    states = ("queued", "paused", "running", "failed", "succeeded", "cancelled", "budget_exhausted", "unknown")
+    expected.extend(str(query_start(state, retry)).lower() for state in states for retry in (False, True))
+    expected.extend(query_after_commit(*(bool(i & (1 << bit)) for bit in range(3))) for i in range(8))
+    rules = policy([])
+    limits = ("max_pending", "queue_seconds", "failures_to_open", "cooldown_seconds")
+    if rows != expected or [rules[k] for k in limits] != [2, 2, 3, 300]:
+        raise RuntimeError("Source admission does not match the verified lane")
+    print("Lean and Python agree on 4 queue, 8 dispatch, 8 recovery, 16 delivery, 25 debit, 16 start and 8 commit inputs")
+
+
+FAIRNESS = {
+    "Guard": ("Settled", [r"/\ WF_vars(\E ok \in BOOLEAN : Finish(ok))", r"/\ \A i \in Ids : WF_vars(Drop(i))"]),
+    "Job": ("Settles", [r"/\ WF_vars(Worker)"]),
+    "Navigation": ("Publishes", [r"/\ WF_vars(Next)"]),
+}
+
+
 def check_model(name, faults):
-    for fault in [None, *faults]:
+    property_name, fairness = FAIRNESS.get(name, ("", []))
+    for fault in [None, *faults, *fairness]:
         with tempfile.TemporaryDirectory() as d:
             folder = Path(d)
             model = (HERE / f"{name}.tla").read_text()
             if fault:
-                model = model.replace(fault, faults[fault])
+                if model.count(fault) != 1:
+                    raise RuntimeError(f"{name} mutation does not select one transition: {fault}")
+                model = model.replace(fault, "" if fault in fairness else faults[fault])
             (folder / f"{name}.tla").write_text(model)
             shutil.copy(HERE / f"{name}.cfg", folder)
             r = subprocess.run(
@@ -93,8 +151,13 @@ def check_model(name, faults):
                 stderr=subprocess.STDOUT,
                 timeout=90,
             )
-            if fault:
-                if not r.returncode or "Invariant Safety is violated" not in r.stdout:
+            if fault in fairness:
+                expected = f"Temporal property {property_name} was violated"
+                if r.returncode != 13 or expected not in r.stdout:
+                    raise RuntimeError(f"TLC failed to detect stalled {name} progress\n" + r.stdout)
+                print(f"TLC rejected {name} liveness mutation: {fault}")
+            elif fault:
+                if r.returncode != 12 or "Invariant Safety is violated" not in r.stdout:
                     raise RuntimeError("TLC failed to catch mutation\n" + r.stdout)
                 print(f"TLC rejected {name} mutation: {fault}")
             elif r.returncode or "No error has been found" not in r.stdout:
@@ -154,9 +217,36 @@ def replay():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--gateway-only", action="store_true", help="Do not run the cross-repository adapter check")
+    args = parser.parse_args()
+    version = subprocess.check_output([LEAN, "--version"], text=True, timeout=15)
+    if not version.startswith("Lean (version 4.36.0,"):
+        raise RuntimeError("The gateway checks require Lean 4.36.0")
+    if not __debug__ or hashlib.sha256(JAR.read_bytes()).hexdigest() not in TLC_BUILDS:
+        raise RuntimeError("Expected enabled assertions and a pinned TLC build")
+    check_admission()
     check_claims()
     check_station()
-    check_model("Guard", {r"active = 0 /\ cool = 0": "active = 0"})
+    check_navigation()
+    check_model(
+        "Navigation",
+        {
+            r"scoped \cap complete \cap selectable": r"complete \cap selectable",
+            r"pending' = scoped \cap complete": "pending' = scoped",
+            r"complete \cap selectable": "complete",
+            r"IF changed \/ blocked": "IF blocked",
+            r"changed \/ blocked THEN": "changed THEN",
+            r"pending \cap enabled": "pending",
+        },
+    )
+    check_model("Guard", {
+        r"active = 0 /\ cool = 0": "active = 0",
+        r"i \in pending /\ active = 0 /\ cool = 0 /\ delay = 0": r"i \in pending /\ active = 0 /\ cool = 0",
+        r"active = 0 /\ cool = 0 /\ delay = 0": r"cool = 0 /\ delay = 0",
+        r"i \notin pending /\ Cardinality": r"TRUE /\ Cardinality",
+        "Cardinality(pending) < 3": "Cardinality(pending) <= 3",
+    })
     check_model(
         "Job",
         {
@@ -172,7 +262,8 @@ if __name__ == "__main__":
             r'phase = "ready" /\ ~stale': 'phase = "ready"',
             r'phase = "restart" /\ journal /\ owner': r'phase = "restart" /\ journal',
             'phase = "restored"': 'phase = "restore"',
-            "runtime' = active": "runtime' = 0",
+            r"""runtime' = active /\ phase' = "done" """.strip(): r"""runtime' = 0 /\ phase' = "done" """.strip(),
+            r"""phase' = "done" /\ runtime' = active""": r"""phase' = "done" /\ runtime' = 0""",
         },
     )
     check_model(
@@ -184,4 +275,5 @@ if __name__ == "__main__":
             "binding' = 0": "binding' = binding",
         },
     )
-    replay()
+    if not args.gateway_only:
+        replay()

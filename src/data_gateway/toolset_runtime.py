@@ -571,8 +571,13 @@ class ToolsetRuntime:
             candidate=matches[0]
             try:candidate.input_validator().validate(action.get('arguments',{}))
             except Exception:continue
-            resolved.append({**action,'tool':candidate.definition.name})
-        provenance['next_actions']=resolved;provenance['next_action_scope']='published'
+            resolved.append((action, {**action, 'tool': candidate.definition.name}))
+        if 'navigation' in provenance:
+            from .navigation import project_navigation
+            project_navigation(value.get('data') or {}, provenance, resolved)
+        else:
+            provenance['next_actions'] = [target for _, target in resolved]
+        provenance['next_action_scope'] = 'published'
         return as_result(value)
 
     async def call(self, name, arguments, *, include_unpublished=False):

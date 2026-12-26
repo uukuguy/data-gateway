@@ -26,6 +26,12 @@ theorem independentSectionPeak (minValue minTime : Bool) :
     (candidate true true true true, candidate true true minValue minTime).1 = true := by
   rfl
 
+#print axioms completeOnly
+#print axioms topRequiresGrid
+#print axioms integralRequiresSinglePowerDay
+#print axioms candidateRequiresPair
+#print axioms independentSectionPeak
+
 def main : IO Unit := do
   for i in [:64] do
     let bit := fun n => i.testBit n

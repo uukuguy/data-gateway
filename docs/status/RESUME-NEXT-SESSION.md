@@ -1,24 +1,24 @@
 # Next-Session Handoff
 
-> Updated: 2026-12-26 17:45 +08:00 · 核对基线 `main` / `bcd7c95`。本次仅更新研发指引和交接，未部署。
+> Updated: 2026-12-27 +08:00 · P0 离线联调，从 `main 8895bd5` 和 Capstone `dev 5126a8e74` 开始。用 `git log -1 -- docs/status/RESUME-NEXT-SESSION.md` 定位本次交接。未部署。
 
 ## TL;DR
 
-- [P07、P10](../WORKLIST.md) 保持 active。继续研发时，先用两个进程复现同一来源的合计访问压力，按[回源保护协议](../integration/2026-12-23-gateway-source-access-v1.md)明确共享预算、取消和恢复条件。现有 `Gate` 只管单进程。
-- 下一项是将 `make check-gateway-verification` 接入发布前检查。它目前是独立命令，接入后需验证失败能阻止发布。
-- [日特征回执 v2](../../tools/gateway_verification/README.md) 与 Capstone `b678587ba` 的离线回放已通过。仍需核对其他客户端时间字段和内网真实会话。三区试用上次确认的网关为 `r41b`，未随源码更新。
+- [P07、P10](../WORKLIST.md) 继续 active。先看[新旧四组合与上线顺序](../validation/2026-12-27-p0-release.md)。开发实例先升级网关，再升级 Capstone。核对真实提交、实例身份、目录修订、授权工具、保护资源和日特征 v2，再从冲突项与半窗缺测开始验收。
+- 发现按[gateway-navigation/1](../integration/2026-12-26-gateway-navigation-v1.md)签发经口径、来源和发布过滤的动作。混合批次只允许复核已解项，不能把目录建议当作覆盖。分页扣账、派发和写页分别有状态前置条件。未知调用先查原任务，禁止自动重发。
+- [回源保护](../integration/2026-12-23-gateway-source-access-v1.md)在网关和新版客户端各自进程内有效。两独立网关进程对同一合成源的峰值仍是 2。多副本上线前需要同源限流或单活，P1 补共享预算和故障演练。
+- 两个制包脚本均接入[发布门禁](../../tools/gateway_verification/README.md)。在构建机准备 Lean 4.36.0、Java、已校验的 TLC 1.8.0 JAR 与锁定的 Python 环境。另做跨仓回放需要 Node 和相邻 Capstone 检出。
 
 ## 离线复验
 
-在仓库根目录运行。第三条使用相邻的 Capstone 检出，也可以通过 `CAPSTONE_ROOT` 指定路径。
-
 ```sh
+uv sync --locked --extra models
 make offline-check
-uv run --locked --extra models python -m pytest -q tests/test_national_access_guard.py tests/test_national_daily_features.py
-.venv/bin/python -c 'from tools.gateway_verification.check import replay; replay()'
+make check-gateway-verification CAPSTONE_ROOT=../capstone
+(cd ../capstone && make check-gateway-handoff DATA_GATEWAY_ROOT=../data-gateway)
 ```
 
-本次离线回归 226 项通过，远端访问尝试为 0。回源保护和日特征 32 项通过。跨仓只验证回执投影，覆盖电网、缺日、有符号断面和无效时标，未运行完整发布门禁。形式化检查依赖 Lean、Java、TLC 和 Node，见[验证说明](../../tools/gateway_verification/README.md)。
+[本次结果与证明范围](../validation/2026-12-27-p0-release.md)分别记账。内网真实模型、达梦快照、总线性能和实例切换仍待实测。
 
 ## 接续原任务
 

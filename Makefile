@@ -7,6 +7,7 @@ SCAN_STDIO_CONFIG ?= config/scans/epri.json
 .PHONY: help scan-data-services scan-data-services-stdio check-data-services
 
 help:
+	@printf '%s\n' 'make check-gateway-verification  Run offline release proofs, counterexamples and contract tests'
 	@printf '%s\n' 'make check-capstone-suite     Verify isolated Capstone HTTP workflows against sanitized receipts'
 	@printf '%s\n' 'make test-akg                 Run isolated AKG wheel and gateway contract tests' 'make evaluate-capstone        Read local integration dictionary through Capstone'
 	@printf '%s\n' 'make config-check             Validate fixed instance files offline' 'make config-reload            Apply checked config, preserving saved state' 'make config-release-check RELEASE=/path  Validate a prepared program release' 'make config-deploy RELEASE=/path         Switch program, retaining instance files' 'make offline-check            Run bounded regression; remote sockets forbidden' 'make test-fast                Run fast core, provider, and standalone service tests' 'make test-all                 Run isolated services, providers and the full root pytest suite'
@@ -297,8 +298,9 @@ CAPSTONE_KERNEL_SRC ?= $(CAPSTONE_SRC)/../../capability-agent-kernel/src
 check-capstone-offline-atlas:
 	@PYTHONPATH="$(abspath $(CAPSTONE_SRC)):$(abspath $(CAPSTONE_KERNEL_SRC))" $(INSTANCE_PYTHON) -m scripts.check_capstone_offline_atlas
 
-.PHONY: check-gateway-verification
-check-gateway-verification:
-	PYTHONPATH=src:providers/epri-national-dispatch-bus/src .venv/bin/python tools/gateway_verification/check.py
-	.venv/bin/python -m pytest -q tests/test_national_access_guard.py tests/test_national_daily_features.py tests/test_national_monthly_features.py tests/test_national_station_policy.py tests/test_national_job_transitions.py tests/test_national_bus_query_engine.py tests/test_national_bus_provider.py
+.PHONY: check-gateway-verification check-gateway-release
+check-gateway-verification check-gateway-release:
+	PYTHONPATH=src:providers/epri-national-dispatch-bus/src .venv/bin/python tools/gateway_verification/check.py $(if $(filter check-gateway-release,$@),--gateway-only)
+	.venv/bin/python -m pytest -q tests/test_national_navigation_policy.py tests/test_national_business_navigation.py tests/test_national_atlas_navigation.py tests/test_national_atlas_groups.py tests/test_national_metric_defaults.py tests/test_national_offline_snapshot.py tests/test_integration_release.py tests/test_container_package.py tests/test_gateway_verification_gate.py
+	.venv/bin/python -m pytest -q tests/test_national_access_guard.py tests/test_national_daily_features.py tests/test_national_monthly_features.py tests/test_national_station_policy.py tests/test_national_job_transitions.py tests/test_national_delivery_runs.py tests/test_national_measurements.py tests/test_national_agent_guidance.py tests/test_national_bus_query_engine.py tests/test_national_bus_provider.py
 	.venv/bin/python -m pytest -q tests/test_publication_transaction.py tests/test_instance_config.py tests/test_contract_publication.py tests/test_toolset_management.py tests/test_publication_and_upstream_session.py

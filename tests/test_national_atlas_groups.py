@@ -82,7 +82,9 @@ def test_source_groups_do_not_mix_history_and_lookup(bus, monkeypatch):
     def choice(fingerprint, method, oid, metric, preferred):
         if oid.endswith('02'):
             return dict(candidates=[])
-        return dict(candidates=[dict(data_source_id='a' if oid.endswith('00') else 'b')])
+        return dict(user_confirmation_recommended=False, candidates=[dict(
+            data_source_id='a' if oid.endswith('00') else 'b',
+            status='verified_non_empty', verification_fresh=True, catalog_changed=False)])
 
     monkeypatch.setattr(atlas, 'build_data_source_choice_point', choice)
     result = plant(bus, 4)

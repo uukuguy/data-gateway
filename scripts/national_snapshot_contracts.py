@@ -13,6 +13,15 @@ DESCRIPTIONS = {
     "discover_national_measurements": "国调离线量测声明。无参查看方法。已有可靠国调对象编码时传 method、object_ids 和 metric_id 或 metric_ids 核对声明。缺对象编码请先查 search_national_directory，勿猜码。无法验证来源绑定或时间覆盖。",
 }
 
+def _strip_live_discovery_conditions(tool):
+    # This builder consumes live contracts. Even identically named tools in a
+    # historical snapshot may have different limits, bindings and job policies.
+    summary = tool["contract"].get("capability_summary")
+    if summary:
+        for key in ("applicable_questions", "prerequisites", "out_of_scope", "search_aliases"):
+            summary.pop(key, None)
+
+
 def registrations():
     docs = []
     for name in ("national_service_discovery", "national_measurement_data"):
@@ -30,6 +39,7 @@ def registrations():
         )
         for tool in doc["tools"]:
             name = tool["name"]
+            _strip_live_discovery_conditions(tool)
             tool["description"] = DESCRIPTIONS[name] + "仅限离线目录快照，禁止回源、对象实证和业务取数。"
             summary = tool["contract"]["capability_summary"]
             summary["companion_tools"] = [other for other in DESCRIPTIONS if other != name]
@@ -67,6 +77,7 @@ def replay_registrations(*, model_transport=False):
         doc["metadata"]["self_description"]["purpose"] = purpose
         doc.update(version=doc["version"] + "-replay.1", description=purpose)
         for tool in doc["tools"]:
+            _strip_live_discovery_conditions(tool)
             tool["description"] = "仅查询本机历史回放。"+tool["description"]
             tool["contract"]["usage"]["purpose"] = tool["description"]
         docs.append(validate_contract(doc))

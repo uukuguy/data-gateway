@@ -464,3 +464,9 @@
 - **国调业内缺省单位取代 `unit_unknown`**：`epri-national-dispatch-bus` 是权威生产数据源。当源接口或 `SG_SYS_MEAS_B` 未显式返回单位字段时，由网关内建独立且与 SQLite 解耦的 `MEAS_TYPE`/物理量业内缺省单位表补齐权威单位（如 `2001→MW`、`2002→MVar`、`2003→MVA`、`1001→Hz`、`kV`/`kA`/`MWh` 等），不再返回 `unit=None` 或 `unit_unknown`；同时通过 `unit_convention`（`declared` / `domain_default` / `basis`，源端显式声明固定 `"source_declared"`、业内缺省固定 `"grid_industry_default"`）保持透明可溯源。本决策显式覆盖 2026-11-09 `epri-national-dispatch-bus` 阶段关于单位缺失保持 `unit_unknown` 的旧边界。
 - **SQLite 离线辅助定位**：SQLite（`grid-database`）仅作本地离线联调辅助，严禁影响或污染国调总线行为及单位表。内网连通后对 SQLite 做尽力补充与适配，不要求严格全库复制，能支撑离线联调即可；此前“跨混合提供方自动选源”的旧路线退役，仅在单源内按同源历史窗口核对数据覆盖。
 - **渐进式实例数据认知协同**：网关侧发布 `gateway://instance-profile/v1`（≤8 KB，含一致 `active_source` 与 `source_instance`）、`provenance.semantic_notes`（≤2 KB）、去重归并并带业内缺省单位及跨表兼容标识的 `gateway://directory-facts/v1`、`revalidation_required` / `schema_changed` 失效信号，以及 `gateway-slice-view-proposal/1` 审核接收入口。详见[协同确认回复](../integration/2026-12-20-capstone-progressive-knowledge-response.md)。
+
+## 2026-12-27 国调导航、查询状态和发布验证
+
+- 提供方检查输入与最终口径、来源和目录修订。发布层只允许删减或按已登记别名投影建议，不能从剩下一项推断用户已选择。`gateway-navigation/1` 由受信封装层签发，客户端再按本轮授权决定可执行范围。目录、历史验证和目标窗口覆盖分别见证。
+- 回源按通道限流。查询启动与计费预留同事务，发送前复核取消，已提交页与游标同事务。网络等待不持有写事务，结果不明保留扣账且不主动重试。
+- 两个制包入口执行本网关的 Lean、TLC、指定反例和实现检查。跨仓回放独立执行，避免网关制包依赖应用检出。构建通过不推导现场已部署或跨进程已有共享限额。见[证明边界](../../tools/gateway_verification/README.md)和[联调验收](../validation/2026-12-27-p0-release.md)。

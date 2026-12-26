@@ -12,7 +12,8 @@
 
 ## Current Architecture
 
-- `access_guard.py` 按进程和通道限制回源，`daily_features.py` 生成日特征回执 v2。两者与站级等值算例准入规则由[验证套件](../../tools/gateway_verification/README.md)核对。源码能力与各实例已发布能力分开判断。
+- [国调发现与发布](../integration/2026-12-26-gateway-navigation-v1.md)将口径、历史来源、窗口覆盖和可见动作分开。`navigation_policy.py` 决定业务可行性，`data_gateway/navigation.py` 在发布时收窄建议。`access_guard.py` 按进程和通道限制回源，`execution.py` 以持久化预留与原子页提交管理查询，`daily_features.py` 生成日特征回执 v2。
+- [验证套件](../../tools/gateway_verification/README.md)中的 Lean 规则与 Python 对照。TLC 检查导航、回源、分页、发布和切换。集成版及容器版制包前执行 `check-gateway-release`，另用 `check-gateway-verification` 核对 Capstone 适配。见[P0 离线验收](../validation/2026-12-27-p0-release.md)。
 
 - [历史算例库](../integration/2026-12-22-national-case-workbench.md)区分[线路端观测](../integration/2026-12-21-national-grid-cases.md)、单线实验、断面复算与站级等值算例。局部复算通过不能证明已具备完整省网真实潮流的计算条件。
 
@@ -101,7 +102,7 @@
 ## Open Problems
 
 - 跨实例国调总线访问保护尚未实施；多进程或网关实例合计访问压力仍无统一上限。
-- 形式化验证检查尚未接入正式发布前强制门禁。
+- 构建门禁不覆盖直接复制源码、运行中刷新或跨机切换。实际发布仍需回读指纹、授权与版本，并演练已有作业的恢复。
 - 内网总线的量测、模型和目录查询仍有超时或数据源错误。Capstone 真实业务会话的端到端验收尚未完成。内网总线接入工作暂缓。
 - 任务结果缓存的 TTL 和命中匹配未闭合；变更标记不能可靠判断全部表的缓存失效。
 - S03 动态水库水位量测、S10 直接弃风/弃光指标、Q41 基建投产计划版本与 Q10/Q30 降温模型属源端数据/应用算法边界；部分指标对象表定义冲突（如 `13052001`/`11032024` 目录登记在发电机表而实际电网数据在 `SG_CON_PWRGRID_H1_MEA_*`/`STA_PLAN_*`）以及最大开机能力、可用容量、单位和工程质量语义缺口仍开放。

@@ -163,11 +163,14 @@ def records_db(root):
 class ReplayBus(NationalBus):
     def discover(self, **kwargs):
         data = super().discover(**kwargs)
-        rows = data.get("business_resolutions")
-        if not rows or not kwargs.get("start_time") or not kwargs.get("end_time"):
+        rows = data.get("business_resolutions") or [data.get("business_resolution")]
+        window = data.get("resolved_window") or kwargs
+        if not rows[0] or not window.get("start_time") or not window.get("end_time"):
             return data
         if not kwargs.get("object_name") or kwargs.get("preferred_data_source_id"):
             return data
+        if not data.get("business_resolutions") and not rows[0].get("metric_owner"):
+            return data  # Daily features, weather, topology or a still unresolved name.
         if any(
             not r.get("object")
             or not r.get("metric")
@@ -177,7 +180,7 @@ class ReplayBus(NationalBus):
         ):
             data["window_check"] = dict(state="needs_clarification", reasons=[r["state"] for r in rows])
             return data
-        start, end = kwargs["start_time"], kwargs["end_time"]
+        start, end = window["start_time"], window["end_time"]
         step = kwargs.get("sample_minutes", 1)
         lo, hi = millis(start), millis(end)
         stride = step * 60000
@@ -192,14 +195,16 @@ class ReplayBus(NationalBus):
                 unit_info = resolve_metric_unit(row.get("metric"), metric_id=metric)
                 metric_units.append(unit_info["unit"])
                 sources = captured(db, method, obj, metric, step, lo, hi)
-                counts = {}
+                counts, full = {}, set()
                 for source, index in sources.items():
-                    counts[source] = db.execute(
-                        """SELECT count(*) FROM samples WHERE id=? AND obj=? AND stamp>=? AND stamp<?
+                    count, distinct = db.execute(
+                        """SELECT count(*), count(DISTINCT stamp) FROM samples WHERE id=? AND obj=? AND stamp>=? AND stamp<?
                         AND (stamp-?) % ?=0 AND quality='valid' AND value IS NOT NULL""",
                         (index, obj, lo, hi, lo, stride),
-                    ).fetchone()[0]
-                full = {s for s, n in counts.items() if n == expected and expected > 0}
+                    ).fetchone()
+                    counts[source] = distinct
+                    if count == distinct == expected and expected > 0:
+                        full.add(source)
                 choices.append(full)
                 state = (
                     "complete"
@@ -249,6 +254,11 @@ class ReplayBus(NationalBus):
             unit=window_unit,
             unit_basis="grid_industry_default",
         )
+        # A window verdict supersedes every provisional directory action, including
+        # nested alternatives. Never let a consumer follow a stale binding pointer.
+        for row in rows:
+            row["next_actions"] = []
+        data["next_actions"] = []
         if len(common) == 1:
             (source,) = common
             data["next_actions"] = [
@@ -257,8 +267,13 @@ class ReplayBus(NationalBus):
                     arguments=dict(d, data_source_id=source, wait_seconds=15),
                     purpose="同一来源已覆盖原窗口，按原采样间隔取数。",
                 )
-                for d in descriptors
+                for d in dict((d["metric_id"], d) for d in descriptors).values()
             ]
+        else:
+            data.setdefault("gaps", []).append(dict(
+                reason="offline_window_" + state,
+                message="保留各项窗口核验结果。共同来源或完整采样未确定，不重复探测、改窗或跨源补齐。",
+            ))
         return data
 
     def background_tick(self, can_access=lambda: True):

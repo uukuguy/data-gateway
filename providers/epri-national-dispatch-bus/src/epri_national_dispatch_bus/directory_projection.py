@@ -579,7 +579,7 @@ def _merge_type(bucket: dict[str, dict[str, Any]], entry: dict[str, Any]) -> Non
         existing['label'] = entry['label']
 
 
-def national_catalog_revision(bus: Any = None, *, snapshot_revision: str | None = None) -> str:
+def national_catalog_revision(bus: Any = None, *, snapshot_revision: str | None = None, strict=False) -> str:
     """Compute a deterministic catalog revision from local catalog generations without source calls."""
     if snapshot_revision:
         return str(snapshot_revision)
@@ -600,7 +600,9 @@ def national_catalog_revision(bus: Any = None, *, snapshot_revision: str | None 
                     ).fetchall()
                     parts['targets'] = [[r['key'], r['active']] for r in rows]
         except Exception:
-            pass
+            if strict:
+                from .source import BridgeError
+                raise BridgeError("catalog_revision_unavailable") from None
     if bus is not None and getattr(bus, 'config', None):
         md = bus.config.get('metric_defaults') or {}
         if md.get('version'):

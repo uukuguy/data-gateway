@@ -24,7 +24,13 @@ ExplicitRetry == /\ phase = "failed" /\ ~cancelled
 Cancel == /\ ~cancelled /\ cursor < 2
           /\ cancelled' = TRUE /\ frozen' = <<charged,sent,cursor>>
           /\ UNCHANGED <<phase,charged,sent,cursor,pages,unknown>>
-Next == Reserve \/ Dispatch \/ Commit \/ Interrupt \/ ExplicitRetry \/ Cancel \/ UNCHANGED vars
+Worker == Reserve \/ Dispatch \/ Commit \/ Interrupt
+Next == Worker \/ ExplicitRetry \/ Cancel \/ UNCHANGED vars
+Spec == Init /\ [][Next]_vars /\ WF_vars(Worker)
+\* A continuing worker may interrupt every request. Each reservation is
+\* charged, so even explicit retries cannot keep the task active forever.
+Stopped == cancelled \/ phase = "failed" \/ (phase = "idle" /\ (charged = 3 \/ cursor = 2))
+Settles == <>[]Stopped
 Safety == /\ cursor <= sent /\ sent <= charged /\ charged <= 3
           /\ cursor <= 2 /\ pages = 1..cursor
           /\ (cancelled => frozen = <<charged,sent,cursor>>)

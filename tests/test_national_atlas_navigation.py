@@ -5,7 +5,10 @@ from epri_national_dispatch_bus.business_navigation import resolve_business_quer
 
 
 def test_verified_single_source_offers_direct_prepare():
-    point = {"candidates": [{"data_source_id": "source-1"}]}
+    point = {"user_confirmation_recommended": False, "candidates": [{
+        "data_source_id": "source-1", "status": "verified_non_empty",
+        "verification_fresh": True, "catalog_changed": False,
+    }]}
     atlas = SimpleNamespace(build_data_source_choice_point=lambda *args: point)
     service = SimpleNamespace(binding_atlas=atlas)
     bus = SimpleNamespace(fingerprint="fp", measurements=lambda: service)
@@ -333,6 +336,21 @@ def test_method_rejects_neighbor_objects_before_access():
             NationalMeasurements._assert_object_ids_match_method(method, ["opaque", prefix.ljust(length,"0")])
         assert exc.value.public_details["expected_method"] == expected
     assert metric_match_basis("TransformerWindDevMeasure", "SG_DEV_TRANSFMWD_B", "1311") is None
+
+
+def test_ranked_alias_cannot_override_a_conflicting_requested_scope():
+    bus = SimpleNamespace(directory_catalog=lambda: object())
+    model = dict(rows=[dict(NAME="示例网", ID="grid")], codes=[{}], reported_count=1)
+    candidate = dict(MEAS_ID="fixture", NAME_CHN="含低压分布式口径光伏有功功率",
+                     object_code="0101", score=42, verified_binding_count=9)
+    with patch("epri_national_dispatch_bus.data_atlas.search_atlas_metrics", return_value=[candidate]):
+        result = resolve_business_query(bus, "光伏出力", object_name="示例网", preloaded_model=model,
+                                        business_scope="调度口径", start_time="2026-01-01T00:00:00+08:00",
+                                        end_time="2026-01-01T01:00:00+08:00")
+    assert result["state"] == "needs_metric_disambiguation"
+    assert "matching_business_scope" in result["missing_inputs"]
+    assert "metric" not in result and not result["next_actions"]
+    assert result["atlas_metric_candidates"] == [candidate]
 
 
 def test_history_cannot_decide_between_identically_named_metrics():

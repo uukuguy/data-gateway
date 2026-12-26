@@ -23,6 +23,10 @@
 
 Linux 达梦可在启动服务前设置 `DATA_GATEWAY_DAMENG_ISOLATION=1`。每个只读会话使用独立子进程，每个服务进程最多 16 个并发会话。超时回收本地子进程，远端执行结果仍需核查。该开关默认关闭，尚待真实驱动与现场负载验证。
 
+### 发布前验证
+
+构建机先准备 `uv sync --locked --extra models`、GNU Make、Lean 4.36.0、Java 和本地 TLC。用 `LEAN4`、`TLA2TOOLS_JAR` 指定可执行文件和已核验的 JAR。`make check-gateway-release` 在集成发布和容器制包入口自动执行。验证失败时先处理失败项，不会进入安装或镜像构建。运行已构建的服务无需安装证明工具。有关依赖、离线验收和跨仓测试，见[验证说明](tools/gateway_verification/README.md)与[国调导航回执](docs/integration/2026-12-26-gateway-navigation-v1.md)。
+
 ## 人工验证工作台
 
 `make workbench-database` 创建合成数据库，通过回环地址启动 MCP 与工作台。默认端口分别为 18003、18789。可用以下命令覆盖端口。

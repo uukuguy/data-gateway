@@ -156,3 +156,39 @@ def test_gate_one_active_two_waiters_and_cleanup():
         assert [job.result() for job in waiters] == [1, 2]
     assert sorted(calls) == [0, 1, 2]
     assert not gate.pending and not gate.lock.locked()
+
+
+def test_early_wakeup_does_not_spend_another_source_call():
+    gate = Gate("measurement", 1, lambda: 1, lambda _: None)
+    gate.run(lambda *_: None, {"id": 1}, 10)
+    with pytest.raises(BridgeError, match="source_busy"):
+        gate.run(lambda *_: pytest.fail("interval bypassed"), {"id": 2}, 10)
+    assert not gate.pending and not gate.lock.locked()
+
+
+@pytest.mark.parametrize("timeout", [0, 0.1, float("nan"), float("inf")])
+def test_impossible_deadline_never_sends(timeout):
+    gate = Gate("measurement", 1)
+    with pytest.raises(BridgeError, match="source_busy"):
+        gate.run(lambda *_: pytest.fail("deadline bypassed"), {}, timeout)
+    assert not gate.pending and not gate.lock.locked()
+
+
+def test_one_failed_probe_after_cooldown_reopens_and_success_recovers():
+    now = [0.0]
+    gate = Gate("model", 0.5, lambda: now[0])
+
+    def fail(*args):
+        raise BridgeError("source_timeout")
+
+    for tick in [0, 1, 2, 302]:
+        now[0] = tick
+        with pytest.raises(BridgeError, match="source_timeout"):
+            gate.run(fail, {}, 10)
+    assert gate.failures == 3 and gate.closed_until == 602
+    now[0] = 601
+    with pytest.raises(BridgeError, match="source_busy"):
+        gate.run(fail, {}, 10)
+    now[0] = 602
+    assert gate.run(lambda *_: "ok", {}, 10) == "ok"
+    assert not gate.failures and not gate.pending

@@ -1,7 +1,7 @@
 import sys,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'providers/epri-national-dispatch-bus/src'))
-from epri_national_dispatch_bus.business_navigation import resolve_business_query
+from epri_national_dispatch_bus.business_navigation import resolve_business_query, resolve_business_queries
 
 class Bus:
  def __init__(self):self.calls=[];self.multiple=False
@@ -19,6 +19,24 @@ class NavigationTests(unittest.TestCase):
   r=self.resolve('负荷');self.assertEqual(r['state'],'needs_business_scope');self.assertEqual({x['MEAS_ID'] for x in r['metric_candidates']},{'11032001','21032001'});self.assertEqual(r['next_actions'],[])
  def test_dispatch_load_uses_declared_metric_and_exact_original_window(self):
   r=self.resolve('负荷',business_scope='调度口径');self.assertEqual(r['metric']['MEAS_ID'],'11032001');a=r['next_actions'][0];self.assertEqual(a['tool'],'discover_national_measurements');self.assertEqual(a['arguments']['object_ids'],['source-grid']);self.assertEqual(a['arguments']['end_time'],'2026-08-16T00:00:00+08:00');self.assertIn('applicable_when',a)
+ def test_explicit_scope_conflict_stops_single_and_batch_lookups(self):
+  self.bus.search_directory=lambda *a,**kw:dict(rows=[
+   dict(MEAS_ID='77777',NAME_CHN='含低压分布式口径光伏有功功率',TABLE_NAME_ENG='SG_CON_PWRGRID_B')])
+  window=dict(object_name='示例网',start_time='2025-01-01T00:00:00+08:00',end_time='2025-01-02T00:00:00+08:00')
+  for goal in ('光伏','77777'):
+   scoped=dict(business_scope='调度口径')
+   single=resolve_business_query(self.bus,goal,**scoped,**window)
+   batches=[resolve_business_queries(self.bus,[goal],**args,**window)
+            for args in (scoped,dict(business_scopes=['调度口径']))]
+   for row in [single,*(b['resolutions'][0] for b in batches)]:
+    self.assertEqual(row['state'],'needs_metric_disambiguation')
+    self.assertIn('matching_business_scope',row['missing_inputs'])
+    self.assertNotIn('metric',row)
+    self.assertNotIn('metric_owner',row)
+    self.assertEqual(row['next_actions'],[])
+   self.assertTrue(all(b['next_actions']==[] for b in batches))
+   accepted=resolve_business_query(self.bus,goal,business_scope='含低压分布式口径',**window)
+   self.assertEqual(accepted['next_actions'][0]['arguments']['metric_id'],'77777')
  def test_full_scope_preference_uses_declared_full_metric(self):
   r=self.resolve('负荷',business_scope='全口径优先',sample_minutes=60)
   self.assertEqual(r['metric']['MEAS_ID'],'21032001')

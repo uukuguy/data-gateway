@@ -18,6 +18,27 @@ from .planning import QueryPlan, aware, positive
 current_attempt_id = ContextVar('national_measurement_attempt_id', default=None)
 
 
+def query_start(state, explicit_retry):
+    """An interrupted dispatch is not a request to reissue the read."""
+    return state in ('queued', 'paused') or (state == 'failed' and explicit_retry is True)
+
+
+def query_after_commit(pending, exhausted, stop):
+    """A complete result wins over simultaneous exhaustion at the last page."""
+    if not pending:
+        return 'succeeded'
+    if exhausted:
+        return 'budget_exhausted'
+    return 'paused' if stop else 'running'
+
+
+def next_reservation(used, budget):
+    """Return the exact count to persist before dispatch, or refuse the debit."""
+    if type(used) is not int or type(budget) is not int or used < 0 or budget < 0:
+        raise ValueError('Invalid source reservation counters')
+    return used + 1 if used < budget else None
+
+
 @dataclass(frozen=True)
 class Point:
     series_id: str
@@ -112,7 +133,7 @@ class QueryEngine:
                    'explicit_retry_required': True}
         with self._db() as db:
             db.execute('BEGIN IMMEDIATE')
-            job = self._job(db, job_id)
+            job = self._progress(db, job_id)
             if job['state'] != 'running':
                 return
             last = db.execute("SELECT state FROM attempts WHERE job=? ORDER BY rowid DESC LIMIT 1",
@@ -124,7 +145,8 @@ class QueryEngine:
                                      (job_id,)).fetchone()
                 db.execute("UPDATE attempts SET state='not_dispatched',updated=? WHERE job=? AND state='reserved'",
                            (time.time(), job_id))
-                db.execute("UPDATE jobs SET state=? WHERE id=?", ('paused' if pending else 'succeeded', job_id))
+                state = query_after_commit(pending is not None, job['source_calls'] >= job['max_calls'], True)
+                db.execute("UPDATE jobs SET state=? WHERE id=?", (state, job_id))
                 return
             db.execute("UPDATE jobs SET state='failed', error=?, failure=? WHERE id=? AND state='running'",
                        (failure['reason'], json.dumps(failure), job_id))
@@ -303,7 +325,7 @@ class QueryEngine:
             self._write_aggregate_group(db, group, agg)
 
     def advance(self, job_id, fetch, *, source_fingerprint, max_calls=20,
-                max_elapsed_seconds=30, retry_failed=False):
+                max_elapsed_seconds=30, retry_failed=False, state_only=False):
         positive(max_calls, 'max_calls')
         positive(max_elapsed_seconds, 'max_elapsed_seconds')
         # Validate IDs before using them as file names.
@@ -318,14 +340,14 @@ class QueryEngine:
                 raise RuntimeError('Query is already advancing') from error
             # The lock establishes that an earlier running state has no owner.
             self._mark_interrupted(job_id)
-            return self._advance(job_id, fetch, source_fingerprint, max_calls,
+            # Keep one connection per locked advance, never a transaction across I/O.
+            # Reservation, dispatch, evidence and page commit retain separate commits.
+            with closing(self._connect()) as connection:
+                self._advance_on(connection, job_id, fetch, source_fingerprint, max_calls,
                                  max_elapsed_seconds, retry_failed)
-
-    def _advance(self, job_id, fetch, fingerprint, max_calls, elapsed, retry_failed):
-        # Keep one connection per locked advance, never a transaction across I/O.
-        # Reservation, dispatch, evidence and page commit retain separate commits.
-        with closing(self._connect()) as connection:
-            return self._advance_on(connection, job_id, fetch, fingerprint, max_calls, elapsed, retry_failed)
+                if state_only:
+                    return {'state': self._progress(connection, job_id)['state']}
+            return self.summary(job_id)
 
     @staticmethod
     def _dispatch(connection, job_id, attempt_id):
@@ -340,42 +362,46 @@ class QueryEngine:
         return changed == 1
 
     def _advance_on(self, connection, job_id, fetch, fingerprint, max_calls, elapsed, retry_failed):
-        with connection as db:
-            db.execute('BEGIN IMMEDIATE')
-            job = self._job(db, job_id)
-            plan = self.restored_plan(job)
-            if fingerprint != plan.source_fingerprint:
-                raise ValueError('Query source fingerprint mismatch')
-            if job['state'] in {'succeeded', 'cancelled', 'budget_exhausted'} or (job['state'] == 'failed' and not retry_failed):
-                return self.summary(job_id)
-            db.execute("UPDATE jobs SET state='running',error=NULL,failure=NULL WHERE id=?", (job_id,))
         deadline = time.monotonic() + elapsed
-        for _ in range(max_calls):
-            if time.monotonic() >= deadline:
-                break
+        for index in range(max_calls):
             with connection as db:
                 db.execute('BEGIN IMMEDIATE')
-                job = self._progress(db, job_id)
-                if job['state'] == 'cancelled':
-                    return self.summary(job_id)
+                if index == 0:
+                    job = self._job(db, job_id)
+                    plan = self.restored_plan(job)
+                    if fingerprint != plan.source_fingerprint:
+                        raise ValueError('Query source fingerprint mismatch')
+                    if not query_start(job['state'], retry_failed):
+                        return
+                else:
+                    job = self._progress(db, job_id)
+                    if job['state'] != 'running':
+                        return
+                if time.monotonic() >= deadline:
+                    if index:
+                        db.execute("UPDATE jobs SET state='paused' WHERE id=?", (job_id,))
+                    return
                 row = db.execute("SELECT * FROM shards WHERE job=? AND state!='done' ORDER BY idx LIMIT 1", (job_id,)).fetchone()
                 if row is None:
-                    break
-                if job['source_calls'] >= job['max_calls']:
+                    db.execute("UPDATE jobs SET state='succeeded' WHERE id=?", (job_id,))
+                    return
+                charged = next_reservation(job['source_calls'], job['max_calls'])
+                if charged is None:
                     db.execute("UPDATE jobs SET state='budget_exhausted' WHERE id=?", (job_id,))
-                else:
-                    db.execute('UPDATE jobs SET source_calls=source_calls+1 WHERE id=?', (job_id,))
-                    attempt_id=uuid.uuid4().hex
-                    now=time.time()
-                    db.execute('INSERT INTO attempts(id,job,shard,cursor,state,created,updated) VALUES(?,?,?,?,?,?,?)',
-                               (attempt_id,job_id,row['idx'],row['cursor'],'reserved',now,now))
-            if job['source_calls'] >= job['max_calls']:
-                return self.summary(job_id)
+                    return
+                # Enter running and charge the reservation atomically. There is
+                # no persisted running state without an attempt for this page.
+                db.execute("UPDATE jobs SET state='running',source_calls=?,error=NULL,failure=NULL WHERE id=?",
+                           (charged, job_id))
+                attempt_id = uuid.uuid4().hex
+                now = time.time()
+                db.execute('INSERT INTO attempts(id,job,shard,cursor,state,created,updated) VALUES(?,?,?,?,?,?,?)',
+                           (attempt_id, job_id, row['idx'], row['cursor'], 'reserved', now, now))
             shard = plan.shards[row['idx']]
             stage = 'source_fetch'
             try:
                 if not self._dispatch(connection, job_id, attempt_id):
-                    return self.summary(job_id)
+                    return
                 token=current_attempt_id.set(attempt_id)
                 try:
                     page = fetch(shard, row['cursor'], max(0.001, deadline - time.monotonic()))
@@ -392,7 +418,7 @@ class QueryEngine:
                     db.execute('BEGIN IMMEDIATE')
                     if self._progress(db, job_id)['state'] == 'cancelled':
                         db.execute("UPDATE attempts SET state='cancelled',updated=? WHERE id=?",(time.time(),attempt_id))
-                        return self.summary(job_id)
+                        return
                     stage = 'page_commit'
                     if page.next_cursor is not None:
                         exists = db.execute('SELECT 1 FROM cursors WHERE job=? AND idx=? AND cursor=?',
@@ -425,6 +451,15 @@ class QueryEngine:
                                 page.evidence_sha256, job_id, shard.index))
                     db.execute("UPDATE attempts SET state='committed',updated=?,evidence_id=?,evidence_sha256=? WHERE id=?",
                                (time.time(),page.evidence_id,page.evidence_sha256,attempt_id))
+                    # The cursor and its externally visible state are one commit.
+                    pending = db.execute(
+                        "SELECT 1 FROM shards WHERE job=? AND state!='done' LIMIT 1", (job_id,)).fetchone()
+                    state = query_after_commit(pending is not None, charged >= job['max_calls'],
+                                               index + 1 == max_calls or time.monotonic() >= deadline)
+                    if state == 'running':
+                        continue
+                    db.execute("UPDATE jobs SET state=? WHERE id=?", (state, job_id))
+                    return
             except Exception as error:
                 with connection as db:
                     db.execute('BEGIN IMMEDIATE')
@@ -438,13 +473,7 @@ class QueryEngine:
                                    (type(error).__name__, json.dumps(failure), job_id))
                     db.execute("UPDATE attempts SET state=?,updated=?,error=? WHERE id=?",
                                ('unknown' if stage == 'source_fetch' else 'failed',time.time(),type(error).__name__,attempt_id))
-                return self.summary(job_id)
-        with connection as db:
-            remaining = db.execute("SELECT count(*) FROM shards WHERE job=? AND state!='done'", (job_id,)).fetchone()[0]
-            current = self._progress(db, job_id)
-            state = 'succeeded' if remaining == 0 else ('budget_exhausted' if current['source_calls'] >= current['max_calls'] else 'paused')
-            db.execute("UPDATE jobs SET state=? WHERE id=? AND state!='cancelled'", (state, job_id))
-        return self.summary(job_id)
+                return
 
     def summary(self, job_id, *, aggregate_limit=100, aggregate_cursor=None):
         positive(aggregate_limit, 'aggregate_limit')

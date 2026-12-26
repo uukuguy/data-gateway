@@ -15,6 +15,8 @@
 
 ## Active
 
+- [P0 发布验证和内网复验清单](../validation/2026-12-27-p0-release.md)汇总新旧四种组合、回源与作业状态机、已知限制和回退条件。协议见[国调业务导航](../integration/2026-12-26-gateway-navigation-v1.md)。
+
 | File | Status | Purpose |
 |---|---|---|
 | [CURRENT-STATE.md](CURRENT-STATE.md) | 🟢 active | 结构快照与恢复入口 |

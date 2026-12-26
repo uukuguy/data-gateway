@@ -60,7 +60,7 @@ def _query_step(service, method, arguments, *, measurement=False):
 
 
 async def discover_national_bus(business_goal: str|None=None, object_type: Literal['电网','电厂','变电站','断面','直流系统','换流器','发电机','交流线路','母线','变压器绕组']='电网', object_name: str|None=None, start_time: str|None=None, end_time: str|None=None, business_scope: Literal['调度口径','全社会口径','含低压分布式口径','全口径优先','直调口径','并网口径']|None=None, sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, business_goals: Annotated[list[str],Field(min_length=1,max_length=6)]|None=None, preferred_data_source_id: Annotated[str,Field(min_length=1,max_length=128)]|None=None, choice_page: Annotated[int,Field(ge=1,le=1000000)]=1, choice_page_size: Annotated[int,Field(ge=1,le=50)]=8, business_scopes: Annotated[list[Literal['调度口径','全社会口径','含低压分布式口径','全口径优先','直调口径','并网口径']|None],Field(min_length=1,max_length=6)]|None=None, object_names: Annotated[list[str],Field(min_length=1,max_length=10)]|None=None, plant_name: Annotated[str,Field(min_length=1,max_length=128)]|None=None, relative_window: Literal['近一周']|None=None) -> Result:
-    """国调电网运行业务地图入口。用户说近一周时直接传relative_window=近一周，省略start_time和end_time，禁止猜日期。省间断面清单传business_goal=省间断面、choice_page_size=50，读取batch_summary.root_groups，section_root已含下级电网。清单只取section_summary.candidates，禁止按GRID_ID直接筛选或另扫模型。按total_pages到末页停止，经营区未核实。省间线路分组传business_goal=省间通道，读topology.province_summary，按choice_page分页，禁止逐页扫模型明细。保留原指令左右岸限定。查某电厂全部机组出力用 object_type=发电机、plant_name=电厂全名、business_goal=有功功率和原时间窗，网关按ST_ID列出机组并分批给出动作。多条直流等同类对象同指标用object_names。以上均不传object_name或business_goals。返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。先读goal_summary和provenance.next_actions。choice_points按total_candidates和next_choice_page翻页，原参数不变，仅修改choice_page。历史记录不证明当前窗口有数。就绪分项并发复用原动作参数，保留wait_seconds=15，成功后直接用job_id对齐。不同分项口径须按序传等长business_scopes，例如风电、光伏、负荷分别传调度口径、含低压分布式口径、含低压分布式口径，不能再传business_scope。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。"""
+    """国调电网运行业务地图入口。用户说近一周时直接传relative_window=近一周，省略start_time和end_time，禁止猜日期。省间断面清单传business_goal=省间断面、choice_page_size=50，读取batch_summary.root_groups，section_root已含下级电网。清单只取section_summary.candidates，禁止按GRID_ID直接筛选或另扫模型。按total_pages到末页停止，经营区未核实。省间线路分组传business_goal=省间通道，读topology.province_summary，按choice_page分页，禁止逐页扫模型明细。保留原指令左右岸限定。查某电厂全部机组出力用 object_type=发电机、plant_name=电厂全名、business_goal=有功功率和原时间窗，网关按ST_ID列出机组并分批给出动作。多条直流等同类对象同指标用object_names。以上均不传object_name或business_goals。返回business_map（业务区域、对象/指标/表的关系、路径、证据关口）。无business_goal/business_goals时仅发现、不访问源。在同一对象与窗口查询多个业务指标时，优先传business_goals（1–6项，与business_goal互斥）单次批量解析并合并后续量测发现动作。先读goal_summary和provenance.next_actions。choice_points按total_candidates和next_choice_page翻页，原参数不变，仅修改choice_page。历史记录不证明当前窗口有数。就绪分项按实例回源限制复用原动作参数，受保护动作逐次执行，保留wait_seconds=15，成功后直接用job_id对齐。不同分项口径须按序传等长business_scopes，例如风电、光伏、负荷分别传调度口径、含低压分布式口径、含低压分布式口径，不能再传business_scope。给业务指标名、对象类型/名称和原带时区窗口，依据同类型源目录解析实际指标、对象编码及有条件下一步，结合本地数据导图和历史实证。choice_points列出同名对象、多口径指标和多来源的候选与依据。历史命中不证明当前窗口覆盖。区域负荷须区分调度/全社会等business_scope，行业负荷、预测/调控负荷不能替代运行实绩；气温/降水按实况表与实际字段规划。歧义、未完整目录和缺绑定明确报告，不能随机试表/改日期。组织模型未授权不阻塞对象目录及已授权数据读取。"""
     raise RuntimeError('Unbound')
 
 async def search_national_directory(kind: Literal['tables','types','fields','metrics'], query: str='', table: str|None=None, page_index: Annotated[int,Field(ge=1)]=1, limit: Annotated[int,Field(ge=1,le=200)]=20, object_code: str|None=None, access_mode: Literal['auto','source','cache']='auto', queries: Annotated[list[str],Field(min_length=1,max_length=8)]|None=None) -> Result:
@@ -202,7 +202,7 @@ async def sample_national_measurement_windows(
 
 
 async def prepare_national_measurement_query(method: str, object_ids: Annotated[list[str],Field(min_length=1,max_length=10,description='由query_national_model_records的codes[].ID取得原编码，重名先按厂站消歧')], metric_id: Annotated[str,Field(description='按对象基础表检索国调metrics取得MEAS_ID，不跨类型套码')], data_source_id: Annotated[str,Field(description='由discover_national_measurements限定对象/指标返回的verified_bindings[].data_source_id取得；不是national-sg、provider_id或source_fingerprint')], start_time: Annotated[str,Field(description='用户原始开始时间，带时区且分钟对齐')], end_time: Annotated[str,Field(description='用户原始结束时间，不包含该时刻；不擅自改日期或缩短范围')], sample_minutes: Annotated[int,Field(ge=1,le=60)]=1, max_source_calls: Annotated[int,Field(ge=1,le=10000)]=10000, wait_seconds: Annotated[int,Field(ge=0,le=30)]=0, max_initial_calls: Annotated[int,Field(ge=1,le=20)]=10, background_if_incomplete: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0, include_hourly_summary: bool=False) -> Result:
-    """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。需要实际数值时短窗（不超过10个分片）优先并发执行各项，务必传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；include_hourly_summary默认false以保持返回紧凑，需<=72小时、1..20000点且亚小时采样的北京时间分时均值/极值时显式传true。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。"""
+    """准备国调原始量测任务。对象/指标/数据源用国调编码，时间带时区并对齐分钟；区间[start,end)。需要实际数值时短窗（不超过10个分片）按实例回源限制逐项执行，务必传wait_seconds=15、max_initial_calls=10、background_if_incomplete=true、inline_limit=20一步完成准备、取数、完整统计及首页样本返回，未完成自动转后台；include_hourly_summary默认false以保持返回紧凑，需<=72小时、1..20000点且亚小时采样的北京时间分时均值/极值时显式传true。按对象表核对指标定义，未知单位不猜。数据源先用discover_national_measurements取有证据的绑定，不能把national-sg来源标签当编码。自动拆跨年和有界源窗口，不缩短研究范围。"""
     raise RuntimeError('Unbound')
 
 async def fetch_national_measurements(job_id: str, max_calls: Annotated[int,Field(ge=1,le=50)]=10, retry_failed: bool=False, background: bool=False, inline_limit: Annotated[int,Field(ge=0,le=500)]=0) -> Result:
@@ -337,6 +337,7 @@ def load(gateway,contract):
                     return result('unavailable',gaps=[gap('provider_not_configured','国调桥接连接尚未配置')],provenance={'provider_id':PROVIDER_ID,'source_requests':0,'source_access_attempted':False,'service_bus_calls':current_bus_calls([0,[]])})
                 if metadata_only and not snapshot and (operation != 'discover_national_measurements' or arguments.get('lookup_source')):
                     return result('unavailable', gaps=[gap('provider_source_access_disabled', '当前连接仅提供国调指标元数据')], provenance={'provider_id': PROVIDER_ID, 'source_requests': 0})
+                discovery = operation in {"discover_national_bus", "discover_national_measurements"}
                 def execute():
                     if snapshot:
                         from .offline_snapshot import read_snapshot
@@ -415,15 +416,29 @@ def load(gateway,contract):
                         return _query_step(bus.measurements(),measurement_mapping[operation],arguments_for_measurements,measurement=True)
                     mapping={'prepare_national_query':'prepare_records','advance_national_query':'advance','get_national_query':'status','read_national_result':'read','cancel_national_query':'cancel'}
                     return _query_step(bus,mapping[operation],arguments)
+                def checked_execute():
+                    if snapshot or not discovery or not (
+                        arguments.get("business_goal") or arguments.get("business_goals") or arguments.get("lookup_source")
+                    ):
+                        return execute(), None
+                    from .directory_projection import national_catalog_revision
+                    bus = service()
+                    revision = national_catalog_revision(bus, strict=True)
+                    data = execute()
+                    if revision != national_catalog_revision(bus, strict=True):
+                        raise BridgeError("measurement_catalog_changed")
+                    return data, revision
+
                 counter=[0,[],{}]
                 token=SOURCE_CALLS.set(counter)
                 try:
-                    data=await anyio.to_thread.run_sync(execute)
+                    data, checked_revision = await anyio.to_thread.run_sync(checked_execute)
                     feature = data.get('daily_features')
                     if feature and feature.get('coverage') == 'incomplete':
                         data.setdefault('gaps', []).append(dict(reason='daily_feature_incomplete',message='日特征缺失、重复或字段未通过校验，保留原记录，不补查分钟量测。'))
                     from .guidance import actions
-                    next_actions=actions(operation,arguments,data,available_tools=getattr(gateway,'_published_tool_names',lambda:None)())
+                    available = getattr(gateway, '_published_tool_names', lambda: None)()
+                    next_actions = actions(operation, arguments, data, available_tools=None if discovery else available)
                     gaps=[gap(item['reason'],item['message'],**item.get('scope',{})) for item in data.get('gaps',[])]
                     status='error' if data.get('state')=='failed' else 'partial' if gaps or data.get('state') in {'queued','running','paused','budget_exhausted','cancelled','interrupted','unavailable'} else 'ok'
                     provenance={'next_actions':next_actions,'next_action_scope':'provider','provider_id':PROVIDER_ID,'data_environment':('offline_snapshot' if metadata_only else 'live_production'),
@@ -449,7 +464,7 @@ def load(gateway,contract):
                                 or (hashlib.sha256(config.get('url', 'not-configured').encode()).hexdigest() if config.get('url') else None)
                                 or 'national-bus'
                             )
-                            cat_rev = national_catalog_revision(bus_obj, snapshot_revision=snap_rev)
+                            cat_rev = checked_revision or national_catalog_revision(bus_obj, snapshot_revision=snap_rev)
                             provenance['source_instance'] = src_instance
                             provenance['catalog_revision'] = cat_rev
                             provenance['schema_fingerprint'] = national_schema_fingerprint(bus_obj, catalog_revision=cat_rev)
@@ -463,6 +478,9 @@ def load(gateway,contract):
                             pass
                     provenance.update(projection(counter))
                     if counter[2]:provenance['next_actions']=[]
+                    if discovery:
+                        from .navigation_policy import finalize_navigation
+                        finalize_navigation(data, provenance, protected=bool(counter[2]), available=available)
                     return result(status,data=data,gaps=gaps,provenance=provenance)
                 except Exception as error:
                     reason=getattr(error,'reason','invalid_query' if isinstance(error,ValueError) else 'provider_execution_failed')
@@ -494,6 +512,7 @@ def load(gateway,contract):
                         'unsupported_model_filter': '模型服务要求唯一字段、eq 运算符和字符串值。',
                         'partitioned_in_requires_single_detail_filter': '大 IN 列表支持一个明细筛选条件。',
                         'measurement_catalog_changed': '目录归属或定义已变更，按原对象、指标和窗口重新发现来源并创建新任务。',
+                        'catalog_revision_unavailable': '不能核对目录版本，停止签发导航动作。请检查目录状态。',
                         'object_id_method_mismatch': '对象编码与量测方法不匹配。按expected_object_table核对归属和指标，expected_method为空时无原生方法，禁止借用关联对象的方法。',
                     }
                     if reason in guidance:
@@ -511,6 +530,7 @@ def load(gateway,contract):
                             'Expected 1–8 nonempty directory keywords', 'Invalid bounded directory request',
                             'Invalid result cursor', 'Unknown query job',
                             'Provide one business_scopes entry per business goal without business_scope',
+                            'Business goal and explicit scope conflict',
                             'Provide business_goal or business_goals, not both',
                             'Select 1–6 nonempty bounded business goals',
                             'Choose single metric or batch metrics, not both',

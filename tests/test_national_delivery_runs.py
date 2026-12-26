@@ -20,11 +20,78 @@ class Measurements:
         self.calls[job] += 1
         self.states[job] = 'succeeded'
         return self.status(job)
+    def delivery_progress(self, job):
+        return self.status(job)
+    def fetch_delivery_page(self, job):
+        return self.fetch(job, max_calls=1)
     def read(self, job, **kwargs):return {'points': [{'series': job, 'value': 1}], 'next_cursor': None}
     def cancel(self, job):self.cancelled.append(job);self.states[job]='cancelled'
 
 
 class DeliveryRunTests(unittest.TestCase):
+    def test_cancel_while_reading_source_progress_wins_over_reservation(self):
+        with tempfile.TemporaryDirectory() as root:
+            source = Measurements()
+            runs = DeliveryRuns(root, 's', source)
+            run = runs.prepare(['a'])['job_ref']
+
+            def cancel_while_reading(job):
+                runs.cancel(run)
+                return {'state': 'queued'}
+
+            source.delivery_progress = cancel_while_reading
+            result = runs.advance(run)
+            self.assertEqual(result['state'], 'cancelled')
+            self.assertEqual(result['source_calls'], 0)
+            self.assertEqual(source.calls['a'], 0)
+            self.assertEqual(source.cancelled, [])
+
+    def test_local_progress_failure_before_debit_is_recoverable_without_fetch(self):
+        with tempfile.TemporaryDirectory() as root:
+            source = Measurements()
+            runs = DeliveryRuns(root, 's', source)
+            run = runs.prepare(['a'])['job_ref']
+
+            def fail(job):
+                raise ValueError('invalid persisted source')
+
+            source.delivery_progress = fail
+            failed = runs.advance(run)
+            self.assertEqual(failed['state'], 'interrupted')
+            self.assertEqual(failed['source_calls'], 0)
+            source.delivery_progress = source.status
+            self.assertEqual(runs.advance(run)['state'], 'interrupted')
+            self.assertEqual(runs.advance(run, retry_interrupted=True)['state'], 'succeeded')
+            self.assertEqual(source.calls['a'], 1)
+
+    def test_worker_reads_only_commit_but_public_result_reports_all_deliveries(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as root:
+            source = Measurements()
+            runs = DeliveryRuns(root, 's', source)
+            run = runs.prepare(['a', 'b'], max_source_calls=2)['job_ref']
+            with patch.object(runs, 'status', wraps=runs.status) as reports:
+                self.assertEqual(runs._advance(run, worker_step=True), {'state': 'queued'})
+                self.assertEqual(runs._advance(run, worker_step=True), {'state': 'succeeded'})
+                reports.assert_not_called()
+            self.assertEqual(len(runs.status(run)['deliveries']), 2)
+            self.assertEqual(source.calls, {'a': 1, 'b': 1})
+
+    def test_export_requires_a_known_nonnegative_row_count(self):
+        from unittest.mock import patch
+        for count in (None, -1, True, 1.0):
+            with self.subTest(count=count), tempfile.TemporaryDirectory() as root:
+                source = Measurements()
+                runs = DeliveryRuns(root, 's', source)
+                run = runs.prepare(['a'])['job_ref']
+                source.delivery_progress = lambda job: {'state': 'succeeded', 'point_count': count}
+                with patch.object(runs.exports, 'prepare') as export:
+                    result = runs.advance(run)
+                    self.assertEqual(result['state'], 'interrupted')
+                    self.assertEqual(result['error'], 'delivery_budget_exhausted')
+                    export.assert_not_called()
+                self.assertEqual(source.calls['a'], 0)
+
     def test_multiple_annual_tasks_resume_through_fetch_and_export(self):
         with tempfile.TemporaryDirectory() as root:
             source=Measurements();runs=DeliveryRuns(root,'synthetic',source)

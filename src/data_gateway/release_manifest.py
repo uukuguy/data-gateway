@@ -83,3 +83,56 @@ def verify_acceptance(root):
     if digest != acceptance.get('inputs_sha256'):
         raise ValueError('Release acceptance evidence belongs to different inputs')
     return {'status': 'passed', 'scope': acceptance['scope']}
+
+
+def verify_build(root, files):
+    """Run on the build host only. Return the precise checked input set for staging."""
+    import os
+    import subprocess
+    import sys
+
+    def snapshot(paths):
+        return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in paths}
+
+    def verification_inputs():
+        # A running build must not silently mix revisions of the checks or
+        # their fixtures. Build-only inputs stay outside the runtime package.
+        for name in ("Makefile", "pytest.ini", "pyproject.toml"):
+            if (root / name).is_file():
+                yield root / name
+        for folder in ("tools/gateway_verification", "tests"):
+            for path in (root / folder).rglob("*"):
+                if path.is_file() and path.suffix in {".lean", ".tla", ".cfg", ".py"}:
+                    yield path
+
+    before = snapshot(files())
+    gate = snapshot(verification_inputs())
+    # A parent process may itself be running make in preview or ignore-error mode.
+    env = {k: v for k, v in os.environ.items()
+           if k not in {"MAKEFLAGS", "MFLAGS", "GNUMAKEFLAGS", "MAKEOVERRIDES", "MAKEFILES",
+                        "PYTHONOPTIMIZE", "PYTEST_ADDOPTS"}}
+    subprocess.run(["make", "--no-print-directory", "check-gateway-release"], cwd=root,
+                   check=True, stdout=sys.stderr, env=env)
+    if not before or snapshot(files()) != before or snapshot(verification_inputs()) != gate:
+        raise ValueError("Release inputs changed while running gateway verification")
+    return before
+
+
+def integration_code(root):
+    """Only program inputs. Instance paths are rewritten separately by prepare()."""
+    for name in ("src", "providers", "scripts", "engines"):
+        for p in (root / name).rglob("*"):
+            if (p.is_file() and p.suffix != ".pyc"
+                    and not (set(p.relative_to(root).parts) & (IGNORED | {".cache"}))):
+                yield p
+    for name in ROOT_FILES:
+        yield root / name
+
+
+def require_checked_code(checked, staged, *, integration=False):
+    files = staged["files_sha256"]
+    if integration:
+        files = {k: v for k, v in files.items() if not k.startswith("config/")}
+    if not checked or files != checked:
+        raise ValueError("Staged program differs from the verified source")

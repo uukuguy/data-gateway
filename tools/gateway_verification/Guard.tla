@@ -7,7 +7,8 @@ Init == /\ pending = {} /\ active = 0 /\ failures = 0
         /\ cool = 0 /\ delay = 0 /\ bad = FALSE
 Queue(i) == /\ i \notin pending /\ Cardinality(pending) < 3
             /\ pending' = pending \cup {i}
-            /\ UNCHANGED <<active, failures, cool, delay, bad>>
+            /\ bad' = (i \in pending)
+            /\ UNCHANGED <<active, failures, cool, delay>>
 Drop(i) == /\ i \in pending /\ i # active
            /\ pending' = pending \ {i}
            /\ UNCHANGED <<active, failures, cool, delay, bad>>
@@ -26,6 +27,10 @@ Tick == /\ cool' = IF cool > 0 THEN cool - 1 ELSE 0
         /\ UNCHANGED <<pending, active, failures, bad>>
 Next == Tick \/ (\E i \in Ids : Queue(i) \/ Drop(i) \/ Start(i))
              \/ (\E ok \in BOOLEAN : Finish(ok))
+Spec == Init /\ [][Next]_vars
+             /\ WF_vars(\E ok \in BOOLEAN : Finish(ok))
+             /\ \A i \in Ids : WF_vars(Drop(i))
+Settled == \A i \in Ids : (i \in pending) ~> (i \notin pending)
 Safety == /\ ~bad /\ Cardinality(pending) <= 3
           /\ (active # 0 => active \in pending)
           /\ (cool > 0 => active = 0)

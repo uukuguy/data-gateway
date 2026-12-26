@@ -50,7 +50,10 @@ def main():
     parser.add_argument('target', type=Path)
     parser.add_argument('--offline-only', action='store_true', help='Do not stage Dameng credentials or drivers')
     args = parser.parse_args()
+    from data_gateway.release_manifest import integration_code, require_checked_code, verify_build
+    checked_inputs = verify_build(ROOT, lambda: integration_code(ROOT))
     manifest = prepare(args.target, offline_only=args.offline_only)
+    require_checked_code(checked_inputs, manifest, integration=True)
     extras = [] if args.offline_only else ['--extra', 'dameng']
     subprocess.run(['uv', 'sync', '--python', sys.executable, '--locked', '--extra', 'models', *extras, '--no-editable'], cwd=args.target, check=True)
     subprocess.run(['uv', 'sync', '--python', sys.executable, '--locked', '--project', 'engines/pypsa'], cwd=args.target, check=True)

@@ -56,6 +56,34 @@ class MeasurementJobTests(unittest.TestCase):
     def prepare(self,**kwargs):
         return self.service.prepare('PwrgridConMeasure',['fixture-grid'],'metric-fixture','source-fixture',
           '2020-12-31T23:59:00+08:00','2021-01-01T00:02:00+08:00',**kwargs)
+
+    def test_delivery_advances_one_shard_without_building_intermediate_reports(self):
+        from unittest.mock import patch
+        job = self.prepare()['job_id']
+        with (patch.object(self.service, 'status', wraps=self.service.status) as reports,
+              patch.object(self.service.engine, 'summary', wraps=self.service.engine.summary) as summaries):
+            self.assertEqual(self.service.delivery_progress(job), {'state': 'queued'})
+            self.assertEqual(self.service.fetch_delivery_page(job), {'state': 'paused'})
+            self.assertEqual(self.service.delivery_progress(job), {'state': 'paused'})
+            reports.assert_not_called()
+            summaries.assert_not_called()
+            final = self.service.fetch_delivery_page(job)
+            reports.assert_called_once_with(job, include_hourly_summary=False)
+            summaries.assert_called_once_with(job)
+            self.assertEqual(self.service.delivery_progress(job), {'state': 'succeeded', 'point_count': 3})
+        self.assertEqual(final['aggregates'][0]['count'], 3)
+        self.assertEqual(self.service.status(job)['aggregates'], final['aggregates'])
+        self.assertEqual(len(self.service.read(job)['points']), 3)
+
+    def test_delivery_cannot_read_or_fetch_another_source_plan(self):
+        job = self.prepare()['job_id']
+        before = len(self.calls)
+        self.service.fingerprint = 'different-source'
+        for action in (self.service.delivery_progress, self.service.fetch_delivery_page):
+            with self.assertRaisesRegex(ValueError, 'another source'):
+                action(job)
+        self.assertEqual(len(self.calls), before)
+
     def test_short_measurement_query_inlines_points_and_full_task_aggregates(self):
         from epri_national_dispatch_bus.implementation import _query_step
         response = _query_step(self.service, 'prepare', {

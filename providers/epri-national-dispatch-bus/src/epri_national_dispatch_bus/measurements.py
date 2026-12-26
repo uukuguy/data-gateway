@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import threading
 import time
 import uuid
@@ -157,7 +158,6 @@ class NationalMeasurements:
         now=time.time()
         with self.engine._db() as db:
             cached_stats={row['job']:dict(row) for row in db.execute('SELECT job,dir_mtime_ns,total_bytes,has_uncommitted FROM evidence_dir_stats')}
-        committed_by_job=None
         updates=[]
         disk_jobs=set()
         for directory in folder.parent.iterdir():
@@ -188,29 +188,40 @@ class NationalMeasurements:
                 else:locked=True
             else:locked=False
             try:
-                committed=set()
-                if not locked:
-                    if committed_by_job is None:
-                        committed_by_job={}
-                        with self.engine._db() as db:
-                            for row in db.execute("SELECT job,idx,evidence_id FROM shards WHERE state='done'"):
-                                committed_by_job.setdefault(row['job'],set()).add((row['evidence_id'] or str(row['idx']))+'.json')
-                            for row in db.execute("SELECT job,evidence_id FROM attempts WHERE state='committed' AND evidence_id IS NOT NULL"):
-                                committed_by_job.setdefault(row['job'],set()).add(row['evidence_id']+'.json')
-                    committed=committed_by_job.get(name,set())
-                dir_bytes=0
-                has_uncommitted=locked
-                deleted_any=False
-                for path in directory.glob('*.json'):
-                    if path.is_symlink():continue
-                    info=path.stat()
-                    if not locked and path.name not in committed and now-info.st_mtime>EVIDENCE_ORPHAN_RETENTION_SECONDS:
-                        path.unlink(missing_ok=True)
-                        deleted_any=True
-                    else:
-                        if not locked and path.name not in committed:
-                            has_uncommitted=True
-                        dir_bytes+=info.st_size
+                # Each immutable page counts towards the quota, even before
+                # commit. Only an expired page (or another job's cache entry)
+                # needs a commit lookup. Never scan every job's history here.
+                committed = None
+                dir_bytes = 0
+                has_uncommitted = locked
+                deleted_any = False
+                with os.scandir(directory) as entries:
+                    for entry in entries:
+                        if not entry.name.endswith('.json'):
+                            continue
+                        info = entry.stat(follow_symlinks=False)
+                        if stat.S_ISLNK(info.st_mode):
+                            continue
+                        expired = now - info.st_mtime > EVIDENCE_ORPHAN_RETENTION_SECONDS
+                        if not locked and (expired or name != job_id):
+                            if committed is None:
+                                with self.engine._db() as db:
+                                    committed = {
+                                        (row['evidence_id'] or str(row['idx'])) + '.json'
+                                        for row in db.execute(
+                                            "SELECT idx,evidence_id FROM shards WHERE job=? AND state='done'", (name,))
+                                    }
+                                    committed.update(
+                                        row['evidence_id'] + '.json' for row in db.execute(
+                                            "SELECT evidence_id FROM attempts WHERE job=? AND state='committed' "
+                                            "AND evidence_id IS NOT NULL", (name,)))
+                            if entry.name not in committed:
+                                if expired:
+                                    Path(entry.path).unlink(missing_ok=True)
+                                    deleted_any = True
+                                    continue
+                                has_uncommitted = True
+                        dir_bytes += info.st_size
                 total+=dir_bytes
                 if name==job_id:
                     job_total=dir_bytes
@@ -470,7 +481,7 @@ class NationalMeasurements:
                     'data_source_ids':[candidate['data_source_id'] for candidate in entry['candidate_bindings']],
                     'windows':window_arg,'sample_minutes':sample_minutes,
                 },
-                'applicable_when':'存在多个历史记录候选数据源，需在原窗首小时一次并行核实各候选是否具备非空正式RPC读数',
+                'applicable_when':'存在多个历史记录候选数据源，需在原窗首小时按回源限制核实各候选是否具备非空正式RPC读数',
                 'purpose':'单次调用并列试查全部候选数据源的原窗首小时覆盖，禁止猜码或混算',
             }]
         if (not lookup_source and start_time and entry['binding_status']=='not_observed'
@@ -645,11 +656,28 @@ class NationalMeasurements:
                 'metric_defaults_version':query.get('metric_defaults_version'),
                 'next_action':'fetch_national_measurements'}
 
+    def _bound_plan(self, row):
+        plan = self.engine.restored_plan(row)
+        if plan.source_fingerprint != self.fingerprint:
+            raise ValueError('Measurement task belongs to another source')
+        return plan
+
     def _plan(self,job_id):
         with self.engine._db() as db:
-            plan = self.engine.restored_plan(self.engine._job(db, job_id))
-        if plan.source_fingerprint!=self.fingerprint:raise ValueError('Measurement task belongs to another source')
+            plan = self._bound_plan(self.engine._job(db, job_id))
         return plan,json.loads(plan.query_json)
+
+    def delivery_progress(self, job_id):
+        """Read only the committed state and final row count for the delivery loop."""
+        with self.engine._db() as db:
+            row = self.engine._job(db, job_id)
+            self._bound_plan(row)
+            progress = {'state': row['state']}
+            if row['state'] == 'succeeded':
+                progress['point_count'] = db.execute(
+                    'SELECT count(*) FROM points WHERE job=?', (job_id,)
+                ).fetchone()[0]
+            return progress
 
     @staticmethod
     def source_request(query,shard):
@@ -842,6 +870,15 @@ class NationalMeasurements:
         return recorded
 
     def fetch(self,job_id,max_calls=10,retry_failed=False,background=False,*,slot_seconds=30,include_hourly_summary=False):
+        return self._fetch(job_id, max_calls, retry_failed, background, slot_seconds,
+                           include_hourly_summary, delivery=False)
+
+    def fetch_delivery_page(self, job_id):
+        """One budgeted page. Avoid rebuilding the external status for each partial step."""
+        return self._fetch(job_id, max_calls=1, retry_failed=False, background=False, slot_seconds=30,
+                           include_hourly_summary=False, delivery=True)
+
+    def _fetch(self, job_id, max_calls, retry_failed, background, slot_seconds, include_hourly_summary, *, delivery):
         plan,query=self._plan(job_id);positive(max_calls,'max_calls')
         if max_calls>50:raise ValueError('At most 50 calls per advance step')
         if self._binding_changed(query) and self.engine.summary(job_id)['state'] not in {
@@ -849,9 +886,12 @@ class NationalMeasurements:
             raise BridgeError('measurement_catalog_changed')
         def advance(retry):
             return self.engine.advance(job_id,lambda shard,cursor,timeout:self._fetch_page(query,job_id,shard,timeout),
-                source_fingerprint=self.fingerprint,max_calls=max_calls,max_elapsed_seconds=slot_seconds,retry_failed=retry)
+                source_fingerprint=self.fingerprint,max_calls=max_calls,max_elapsed_seconds=slot_seconds,retry_failed=retry,
+                state_only=True)
         if not background:
-            advance(retry_failed)
+            committed = advance(retry_failed)
+            if delivery and committed['state'] != 'succeeded':
+                return {'state': committed['state']}
             result=self.status(job_id,include_hourly_summary=include_hourly_summary)
             self._record_atlas_job(job_id, query, result)
             return result

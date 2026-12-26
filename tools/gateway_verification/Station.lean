@@ -16,6 +16,10 @@ theorem overloadRequiresRating (d r a i t : Bool) :
     overload d r a i t = true ↔ operating d r a i = true ∧ t = true := by
   simp [overload]
 
+#print axioms replayWithoutOperating
+#print axioms operatingRequiresEvidence
+#print axioms overloadRequiresRating
+
 def main : IO Unit := do
   for n in [:32] do
     let b := fun k => n.testBit k

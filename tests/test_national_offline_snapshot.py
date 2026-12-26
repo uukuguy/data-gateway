@@ -189,6 +189,35 @@ def test_fail_closed(offline):
     assert not path.exists()
 
 
+def test_live_daily_discovery_hints_do_not_leak_into_historical_publications():
+    from scripts.national_snapshot_contracts import replay_registrations
+    from epri_national_dispatch_bus.contracts import contract_directory
+    from epri_national_dispatch_bus.daily_features import GRID_GOALS, PUBLISHED_GOALS
+
+    def discovery_summary(docs, name="discover_national_bus"):
+        return next(t["contract"]["capability_summary"] for doc in docs for t in doc["tools"]
+                    if t["name"] == name)
+
+    doc = json.loads((contract_directory() / "national_service_discovery.json").read_text())
+    live = discovery_summary([doc])
+    hints = "".join(live["applicable_questions"])
+    assert all(goal in hints for goal in PUBLISHED_GOALS - GRID_GOALS)
+    assert "日峰谷负荷" in hints and "调度口径" in live["prerequisites"][0]
+    assert "分钟覆盖" in live["out_of_scope"][0]
+    measurement = json.loads((contract_directory() / "national_measurement_data.json").read_text())
+    binding = discovery_summary([measurement], "discover_national_measurements")
+    assert "metric_ids" in binding["prerequisites"][0]
+    assert "历史绑定" in binding["out_of_scope"][0]
+    assert live["search_aliases"] and binding["search_aliases"]
+    for docs in (registrations(), replay_registrations(), replay_registrations(model_transport=True)):
+        assert "日特征" not in json.dumps(discovery_summary(docs), ensure_ascii=False)
+        assert "主动查源" not in json.dumps(discovery_summary(docs, "discover_national_measurements"), ensure_ascii=False)
+        for doc in docs:
+            for tool in doc["tools"]:
+                summary = tool["contract"].get("capability_summary", {})
+                assert not {"prerequisites", "applicable_questions", "out_of_scope", "search_aliases"} & summary.keys()
+
+
 def test_offline_contracts_only_offer_snapshot_routes():
     for registration in registrations():
         for tool in registration["tools"]:
