@@ -15,6 +15,16 @@
 
 ## External anchors
 
+- [三区 `r41b` 完整交付目录](../../deliverables/2026-12-25-sanqu-r41b-handoff/README.md)：集中存放四份双格式指南（整体讲解大纲、架构开发指南、工具集与工具详解、改造部署支持指南，含 11 张高清图）、预配置同主机共存部署套件（`18009`/`18795`/`19023`）及纯 `r41b` 完整仓库交付包（`data-gateway-sanqu-r41b-handoff.tar.gz`，158 MB，按 `.gitignore` 保留本地离线交付）。
+
+- [形式化验证设计及实施记录](../../tools/gateway_verification/README.md)记录 Lean 4、TLA+ 与回归测试联动检查入口（`make check-gateway-verification`）。
+- [国调特征值服务核验](../integration/2026-12-24-national-precomputed-features.md)与[Capstone 协作交接说明](../integration/2026-12-24-capstone-national-features-handoff.md)记录四类日特征表、专用月度接口 `4005` 及回执 v2 边界。
+- [国调 CASE 管理与文件服务接入评估](../integration/2026-12-24-national-case-file-service.md)记录 CASE/文件服务接口差异与三区 `4005`/注册中心实测。
+- [国调电网回源保护协议 v1](../integration/2026-12-23-gateway-source-access-v1.md)与[三区国调总线访问核查](../reviews/2026-12-23-sanqu-national-access.md)记录单实例护栏与调用核查口径。
+- [国调历史算例工作台](../integration/2026-12-22-national-case-workbench.md)、[SGAI-AH4](../integration/2026-12-22-capstone-ah4.md)、[SGAI-AH5](../integration/SGAI-AH5.md)与[SGAI-AH13](../integration/SGAI-AH13.md)记录 70 个历史站级等值算例及复算边界。
+
+- [国调电网算例与 Capstone 接入](../integration/2026-12-21-national-grid-cases.md)记录国调单源模型、研究算例、原生下载与双引擎计算边界。
+
 - [Capstone 渐进式实例数据认知协同回复](../integration/2026-12-20-capstone-progressive-knowledge-response.md)确认 P0–P2 四项契约落地（`r32`、`gateway://instance-profile/v1`、`provenance.semantic_notes`、国调 `grid_industry_default` 单位与 `gateway-slice-view-proposal/1` 审核入口）及单源会话对齐要求。
 
 - [国调历史回放与本地联调验收](../validation/2026-12-19-grid-replay.md)记录安徽/河北电网离线回放、本地 `18001` 接入与原题复验。

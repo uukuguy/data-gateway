@@ -1,62 +1,89 @@
 # Next-Session Handoff
 
-> Updated: 2026-12-20 17:50 end of session.
+> Updated: 2026-12-26 16:42
 
-## TL;DR
+## 一、当前状态
 
-- Completed Stages 1–4 across `192.168.72.66:18007/18793` (`r32` online upgrade + Stage 3 blind verification on 12 original National Dispatch Atlas cases) and local `127.0.0.1:18001/18787` (`r33` offline replay expansion + 14-workflow verification).
-- Local `main` has 5 committed, unpushed commits (`7643e1a`..`5eaeabe`); 1 untracked file remains in the working tree (`docs/design/2026-12-20-capstone-data-gateway-formal-verification-design.docx`, 2.6M).
-- Immediate next action: address the Stage 3 client-side stop-budget gaps exposed by Cases `19` and `22` (missing-data / ambiguous-scope retry loops) in `capstone`, and decide whether to commit or archive the untracked formal-verification `.docx`.
+- 项目：Data Gateway，分支 `main`，托管模式 `managed`。
+- 活动工作包：P07、P10（均保持 active）。
+- 当前重点：国调真实数据服务、SGAI 电网算例、网关形式化验证与三区 `r41b` 对外交付。
+- Git 提交状态：代码与验证提交 `76e7e24`、文档与品牌资产提交 `ff0a55c`、状态收口提交随本文件同步推送至 `origin/main`。
+- 敏感扫描与测试：133 个改动/新增文件正则扫描 0 命中；`make check-gateway-verification` 通过；18 个修改及新增测试模块 `171 passed, 4 skipped`。
 
-## Where things stand
+## 二、部署环境
 
-- **Remote intranet (`192.168.72.66`)**:
-  - `data-gateway-sanqu-trial-18007` (`18007/18793`): runs `data-gateway:1.1.0-20261220-atlas-progressive-r32-incremental-amd64` (`healthy`); `validate_national_atlas --live-feedback` passed `17/17`, `0 unit_unknown`, `/health` 200.
-  - `capstone-dky3-dev-5176` (`5176`): all 4 containers run `333316b6c` (`healthy`), `selected_id='dky3-trial'`, `dossier_items=202`.
-  - Stage 3 blind test (12 isolated `personal-admin` runs against `66:18007` `r32`): `10/12` completed in Chinese with `0 unit_unknown` across all 12 runs (`24` warm: `5` main reqs / `5` gw calls / `47.8s`; `18`: `276→27` main / `1770→34` gw / `159.9s`; `16`: `91→14` main / `59→21` gw; `25`: `22→8`; `26`: `25→6`; `20`: `10→8`; `01`: `21/12`; `07`: `4/3`; `09`: `33/60`; `12`: `19/17`). Cases `19` and `22` hit the `240s` cap and were cancelled due to retry loops on missing wind / ambiguous renewable scope. Cases `11` (attachment-bound), `15` (prior-turn context), and `13` (digest absent in `store` `send_auto`) remain explicitly excluded from standalone runs.
-  - Disk on `66`: `/data` has `28G` free (`97%`); `/data/bak` has `439G` free (`59%`). Existing `18001/18787`, `18005`, `national-bus-sdk-bridge`, `stable`, and `canary` remain untouched and healthy.
-- **Local offline integration (`127.0.0.1:18001/18787`)**:
-  - Runs `runtime/integration/releases/20261220-atlas-offline-r33` (`43` pure-national-bus tools, `/health` 200).
-  - `runtime/atlas-replay/` expanded from live `66:18007` to `1,356` window rows (`1,186` tasks, `1,071` dedup windows), `8` measurement methods, `124` objects, `42` metrics, `1,353,751` samples, `1,371,809` directory records, and `1,380` structured queries / `250,214` facts. Previous 2026-12-19 snapshot is backed up in `runtime/atlas-replay/backup-20261219/`; `2026-12-01.json` and `.sha256` remain untouched.
-  - All offline gates passed: `387 passed, 19 subtests passed` (`pytest`), `check_private_national_atlas --local-integration`, `ask_private_national_grid --local-integration` (`aligned=1440`, `MW`), `replay_national_grid_day --check`, and `14/14` workflows in `scripts/check_local_offline_atlas_instructions.py` (`source_requests=0`).
-- **Git & managed-project state**:
-  - Branch `main` is 5 commits ahead of `origin/main` (not pushed).
-  - Working tree: clean for tracked files; 1 untracked file `docs/design/2026-12-20-capstone-data-gateway-formal-verification-design.docx`.
-  - Managed route (`docs/WORKLIST.md`): `P07` and `P10` remain `active` (not closed).
+| 环境 | 当前部署版本 |
+|---|---|
+| 本机联调 `18001` | `r40` |
+| 三区试用 `18007` | `r41b`，46 个工具 |
+| 三区试用工作台 `18793` | `r38` |
+| 本地形式化验证、回源保护与日特征 v2 | 本地源码（已提交 `76e7e24`），尚未部署 |
 
-## What this session delivered
+## 三、本轮收口完成项
 
-- `7643e1a`: Progressive instance cognition contracts (P0–P2: `instance-profile/v1`, `directory-facts/v1`, `provenance.semantic_notes`, `slice_proposals`) and national-bus industry default units (`grid_industry_default`), `445 passed, 22 subtests passed`.
-- `644c270`: `66:18007/18793` upgrade to `r32` and full online acceptance (`docs/releases/2026-12-05-sanqu-trial-18007.md`, `docs/status/CURRENT-STATE.md`).
-- `c689fb1`: Live-sourced local offline SQLite snapshot expansion and `r32` offline verification (`docs/validation/2026-12-19-grid-replay.md`).
-- `84916c5`: Offline replay fixes (`DirectoryCatalog.allow_empty_index` in `directory_catalog.py`, internal cache delegation in `private_replay.py`), unit tests (`tests/test_private_national_atlas.py`), 14-workflow verifier (`scripts/check_local_offline_atlas_instructions.py`), and local `18001` switch to `20261220-atlas-offline-r33`.
-- `5eaeabe`: Stage 3 blind verification of 12 original Atlas cases on `66:18007` `r32` + `capstone-dky3-dev-5176` (`docs/validation/2026-12-18-atlas-instruction-review.md`).
+### 三区 `r41b` 离线交付包（本地保留，未入库 Git）
 
-## Next steps (immediate, action-level)
+所有交付物统一收口于单一目录 `deliverables/2026-12-25-sanqu-r41b-handoff/`（因 `.gitignore` 忽略 `/deliverables/` 且仓库归档包为 158 MB、超过 GitHub 单文件 100 MB 限制，保留在本地供离线交接）：
 
-1. Decide on untracked `docs/design/2026-12-20-capstone-data-gateway-formal-verification-design.docx` (commit to `main` or move outside workspace) and push `main` when ready.
-2. In `capstone`, add early-stop guardrails for missing measurement coverage and ambiguous metric scopes (Cases `19` and `22`), reduce `read_national_result` pagination loops (Case `09`), and tighten model filter/schema validation hints (Cases `12`, `16`, `18`).
-3. Keep using local `127.0.0.1:18001` (`r33`) for offline formal-verification design and regression; run `.venv/bin/python -m scripts.check_local_offline_atlas_instructions` after any provider or snapshot change.
-4. Optional: run `CURRENT-STATE.md` structural update (`/project-state update`) to refresh local `18001` release label from `r32` to `r33`.
+- **四份双格式指南**（Markdown + Word，共 11 张高清 PNG 配图）：
+  - `docs/整体讲解大纲与核心速览.{md,docx}`
+  - `docs/业务数据网关架构设计与国调应用开发指南.{md,docx}`
+  - `docs/三区试用数据网关工具集与工具详解.{md,docx}`（覆盖 46 个已发布 + 10 个按需交付工具）
+  - `docs/业务数据网关改造与部署支持指南.{md,docx}`
+- **预配置同主机共存部署套件**（`deploy/`）：
+  - 独立分配端口 `18009`（MCP）/ `18795`（工作台）/ `19023`（桥接），项目名 `data-gateway-supervision-18009`，不干扰既有 `18007`/`18793`/`19022`。
+  - 含 `init-env.sh`、预编译 Java 8 `bridge-classes/NationalBusReadBridge.class`、`compose.yaml`、`compose.bridge.yaml`、`config/gateway.national.json` 与运维/回滚脚本。
+- **纯 `r41b` 完整 Git 仓库交付包**：
+  - `data-gateway-sanqu-r41b-handoff.tar.gz`（158 MB）及 `.sha256`（独立解压回归 `124 passed, 1 skipped`）。
 
-## Don't go down these paths again (ruled out)
+### 既有技术基线（已随 `76e7e24`、`ff0a55c` 入库）
 
-- Do not mix SQLite (`grid-default` / `epri-catalog` / `epri-query`) and `epri-national-dispatch-bus` in the same gateway instance or client session.
-- Do not emit `unit_unknown` / `unit=None` on national-bus metrics or fall back to SQLite for national-bus unit metadata.
-- After replacing `runtime/atlas-replay/*.sqlite3`, do not rely on `instance_config.reload_config` when config JSON is unchanged (`status="unchanged"`): restart `127.0.0.1:18001` cleanly so the running process drops the unlinked SQLite inode.
-- When calling `capstone-dky3-dev-5176` API, do not use v1 thread commands (`expected_event_seq` / `send_auto`); use `Capstone-Thread-Version: 2` with `capstone-command/2` (`send_message` / `cancel_work`).
-- Do not write backups to `/data` on `66` (97% full); store backups under `/data/bak/data-gateway/sanqu-trial-18007/`.
+- **国调特征值服务**：已验证电网、电厂、交流线路、输电断面四类日特征表；专用月度接口返回 `4005 No Auth`，`r41b` 已撤下月度工具；本地回执 v2 支持指标级质量判断与独立工况候选。
+- **SGAI 电网算例**：`SGAI-AH4`（60）、`SGAI-AH5`（5）、`SGAI-AH13`（5）共 70 个历史站级等值算例通过本地 pandapower 3.4.0 复算。
+- **形式化验证**：Lean 4 + TLA+ + 回归测试覆盖数据质量与候选工况 80 组、SGAI 计算资格 32 组、总线访问保护 359 状态、长任务 89 状态、发布事务 20 状态、实例切换 10 状态；捕获 13 类注入变异，修复取消派发竞态、异常恢复、发布回滚与配置指纹一致性问题。
 
-## Ready-to-paste commands / configs
+## 四、下一步工作
+
+1. **优先实施跨实例国调总线访问保护**，防止多进程或多实例并发叠加访问压力。
+2. 将 `make check-gateway-verification` 接入正式发布前强制门禁。
+3. 完成日特征回执 v2 兼容性验收与 Capstone 协作交接。
+4. 整理升级计划，将最新验证与修复部署至本机联调 `18001` 与三区试用 `18007`。
+5. 持续扩展 SGAI 真实电网算例，跟进权威断面文件服务授权。
+
+## 五、必须保留的约束
+
+- 国调数据仅通过国调总线与 Atlas 获取，不借用达梦补充。
+- 禁止使用演示参数填补真实电网算例。
+- 谨慎访问生产量测；异常后不得自动重试或扩大查询范围。
+- 单个指标异常不得否决其他有效指标。
+- 优先使用已验证的预计算特征值表。
+- Capstone 由其团队自行修改；网关负责契约与交接说明。
+- 不将离线验证结果表述为生产部署结果。
+- 禁止执行 `git add -f deliverables/`。
+
+## 六、恢复命令
 
 ```bash
-# 1. Local 18001 (r33) 14-workflow offline Atlas instruction check
-.venv/bin/python -m scripts.check_local_offline_atlas_instructions
-
-# 2. Local 18001 standard offline Atlas checks
-.venv/bin/python -m scripts.check_private_national_atlas --local-integration
-.venv/bin/python -m scripts.ask_private_national_grid --local-integration < runtime/atlas-replay/question.txt
-
-# 3. Remote 66:18007 online 17/17 + live feedback check (when intranet is up)
-.venv/bin/python -m scripts.validate_national_atlas --connection runtime/connections/sanqu-trial-18007.json --live-feedback
+git status -sb
+git log --oneline -5
+make check-gateway-verification
 ```
+
+真实历史算例离线复验：
+
+```bash
+CHECK_PRIVATE_AH4=1 CHECK_PRIVATE_AH5=1 \
+.venv/bin/python -m pytest -q \
+tests/test_national_ah4.py \
+tests/test_national_ah5.py
+```
+
+## 七、关键文档
+
+- [三区 `r41b` 完整交付目录](../../deliverables/2026-12-25-sanqu-r41b-handoff/README.md)（本地保留）
+- [形式化验证设计及实施记录](../../tools/gateway_verification/README.md)
+- [国调特征值服务核验](../integration/2026-12-24-national-precomputed-features.md)
+- [Capstone 协作交接说明](../integration/2026-12-24-capstone-national-features-handoff.md)
+- [三区试用部署及回滚记录](../releases/2026-12-05-sanqu-trial-18007.md)
+- [国调总线访问核查](../reviews/2026-12-23-sanqu-national-access.md)
+- [项目工作清单](../WORKLIST.md)

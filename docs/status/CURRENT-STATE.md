@@ -11,6 +11,12 @@
 
 ## Current Architecture
 
+- 本地源码新增回源保护（`access_guard.py`）、日特征回执 v2（`daily_features.py`）、历史站级等值算例（`SGAI-AH4`/`SGAI-AH5`/`SGAI-AH13`，共 70 个）与形式化验证套件（`tools/gateway_verification/`，入口 `make check-gateway-verification`）。以上内容当前仅在本地源码，尚未部署至常驻运行实例。
+
+- 2026-12-22 16:52 本机和三区试用网关均已升至 r38。[历史算例库](../integration/2026-12-22-national-case-workbench.md)保留 r37 基础观测，新增 18 个可计算单线实验和 36 个输电断面复算样本。完整省网潮流验收数仍为 0。
+
+- 2026-12-22 本机和三区试用网关在 r36 程序上切换到 [r37 国调观测包](../integration/2026-12-21-national-grid-cases.md)。28 个省网的线路端历史均已查询。已导入线路中 27,980 条有同源同刻双端 P/Q，真实潮流仍未通过验收。
+
 - 数据库指标引用、每日覆盖报告和覆盖索引共用来源版本。数据与元数据快照进入序列标识和统计月缓存键。原始序列始终直读。见[同一来源的统计复用](../integration/Capstone数据网关接入与执行约定.md#同一来源的统计复用)。
 
 - [时序工具](../validation/2026-12-12-series.md)支持时序发现、分片计划和基于留存输入的复算。工具可见性由实例发布配置和调用授权决定。
@@ -24,6 +30,8 @@
 - 网关公共规则与 provider 业务声明分离。标准发现只组合当前可见声明。规范见 `docs/integration/provider-self-description.md`。
 
 ### 国调提供方
+
+- [电网模型与算例](../integration/2026-12-21-national-grid-cases.md)由国调总线与 Atlas 单源提供。grid_model.py 逐件组装原码接线与参数。grid_case.py 仅开放真实线路端拓扑及资料核对。36 个拓扑已通过 Capstone HTTP 客户端传输、导入及重载，未验收聊天自动调用。历史资料按日或时刻回放，支持按指标向前查找并报告时差。两端同一批 28 个省网已增加机组、抽头量测及绕组接线核查，36 网 2026-12-20 汇总记录已验证，缺少历史开关初态及节点负荷时不发布真实潮流。
 
 - [Phase 4 真实指令复核](../validation/2026-12-18-atlas-instruction-review.md)仍开放。17 项结构化检索不能代表整题通过，26 条已核历史轨迹，待当前版本复跑。
 - [国调数据导图](../design/2026-12-17-national-data-atlas-plan.md)由网关提供。目录同步按代切换指标分面和表族索引，模型按当前代解析对象别名。指标归属按 OBJ_ID 与 MEAS_ID 联合定位，有对象码时登记表不改变归属。网关提供 metric_owner、business_scopes 与 object_relations，接入电网、调度关系和父网分开。见[实测](../validation/2026-12-18-national-atlas.md)。实际窗口覆盖仍由 RPC 验证。
@@ -54,13 +62,13 @@
 ### 运行实例
 
 - 66 三区研发是既有用例实例：`192.168.72.66:18001` / `18787`，实例 `0c266ac6-bf86-4137-ab7c-0e283331ab1f`。完整 Compose 列表在 `/opt/data-gateway/releases/national-business-map-20261110/compose-files.json`。提供方挂载在 `/opt/data-gateway/releases/national-provider-20261109/epri-national-dispatch-bus`。基础镜像为 `data-gateway:0.1.0-20261109-task-guidance-a37c8407f22d-amd64`，其上叠加后续挂载。
-- 66 三区试用新实例：`192.168.72.66:18007`（MCP） / `18793`（工作台），实例 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`，发行 `1.1.0-20261220-atlas-progressive-r32`（`source_sha256=ea542e88aab136aa25907bd5bc8ecd71a1b90b7b5e0b177e0e1193eac28d30f1`、`source_revision=642288e30f8e`、镜像 `sha256:ee3471bf180c7853cc60ed44a9008a3d7536ebd8935e53c6309232e2f9e6ce4a`），部署目录 `/opt/data-gateway/releases/sanqu-trial-18007-20261205/`（挂载字典 `dictionary-20261207-coverage.sqlite`）；登记三方提供方并仅发布国调总线（对外 40 工具、5 资源，含 `gateway://instance-profile/v1`、`gateway://directory-facts/v1`、`provenance.semantic_notes`、国调业内缺省单位与 `/admin/toolsets` `slice_proposals` 审核工作流），加载 `metric_defaults` v8（34 条），启用 `directory-catalog` 四类字典及 `SG_CON_PWRGRID_B` 本地周期同步（153,080 字段 / 1,241 指标 / 4,362 表 / 577 类型 / 2,610 电网）与 `DATA_GATEWAY_ACCESS_FILE`（`debug_source_read`）。`18793` 工作台已按确认显式开启远程管理（`DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=1` / `DATA_GATEWAY_ALLOW_REMOTE_CACHE_MANAGEMENT=1` / `DATA_GATEWAY_ALLOW_REMOTE_MCP_REFRESH=1`）。66 三区研发升级与回退演练已取消。
+- 66 三区试用新实例：`192.168.72.66:18007`（MCP） / `18793`（工作台），实例 `c05b4dbd-3a0d-44a8-b0fe-b9f1cc510da6`，网关发行 `1.1.0-20261224-national-features-r41b`（46 个公开工具，已撤下返回 `4005` 的专用月度工具，保留电网、电厂、交流线路、输电断面四类日特征表查询）；工作台 `18793` 保持 `r38`（原 `r38` 部署指纹与回滚基线见[三区试用部署记录](../releases/2026-12-05-sanqu-trial-18007.md)）。部署目录 `/opt/data-gateway/releases/sanqu-trial-18007-20261205/`（挂载字典 `dictionary-20261207-coverage.sqlite`）；登记三方提供方并仅发布国调总线（对外 46 工具、5 资源，含 `gateway://instance-profile/v1`、`gateway://directory-facts/v1`、`provenance.semantic_notes`、国调业内缺省单位与 `/admin/toolsets` `slice_proposals` 审核工作流），加载 `metric_defaults` v8（34 条），启用 `directory-catalog` 四类字典及 `SG_CON_PWRGRID_B` 本地周期同步（153,080 字段 / 1,241 指标 / 4,362 表 / 577 类型 / 2,610 电网）与 `DATA_GATEWAY_ACCESS_FILE`（`debug_source_read`）。`18793` 工作台已按确认显式开启远程管理（`DATA_GATEWAY_ALLOW_REMOTE_MANAGEMENT=1` / `DATA_GATEWAY_ALLOW_REMOTE_CACHE_MANAGEMENT=1` / `DATA_GATEWAY_ALLOW_REMOTE_MCP_REFRESH=1`）。66 三区研发升级与回退演练已取消。
 - 66 活跃三区试用存储位于独立 XFS 分区 `/data/bak`。系统挂载单元将 `/data/bak/data-gateway-live/deployment` 映射到共用的 `/opt/data-gateway`，将 `/data/bak/data-gateway-live/trial-18007` 映射到原 Docker 命名卷 `data-gateway-sanqu-trial-18007-state` 的 `_data`。启动或升级前用 `findmnt` 检查两处均来自 `centos02-home`，保留原卷及挂载，避免删除卷。Docker 镜像层仍使用共享的 `/data/docker`。国调桥接目录由原路径链接到 `/opt/data-gateway-bridge`，没有复制活动桥接状态。
 - 66 旧试用 `18005` 只运行网关，状态卷已挂载 `/data/bak/data-gateway-live/trial-18005`。研发 `18001 / 18787` 的两个活动卷仍在 `/data`，新分区的 dev-state、dev-models 只是预复制，不能当作当前数据。迁移记录、挂载单元和切换前试用备份位于 `/data/bak/data-gateway/migration-20261219`，与运行目录同盘。恢复时需先停相关实例并保留切换后写入，不可直接用旧副本覆盖。
 - [国调 Atlas r15 验收](../validation/2026-12-18-national-atlas.md)中，301 条无原生方法的声明已有 39 条小时记录及 37 条日前交易记录通过精确回读，余 225 条。0421 节点成交和未成交分别核验，0416 市场的 6 条声明仍待查证。
 - 63 既有实例：`192.168.72.63:18001` / `18787`，实例 `714e7a93-2670-4e27-b729-32834a5e0dee`。仅接入内网总线的 63 新实例暂缓部署。
 - 本机独立 MCP 已于 2026-12-13 09:43 依次重启，加载 533dc7c 目录代码及 028074f 查询代码。两端均为 historical_copy / SQLite，require_read_constraints 关闭，查询端 require_query_ref 关闭。16 个原生工具契约与重启前一致。管理目录 73 个工具均在 Capstone 可见目录中，另有切片及字典等 18 个工具，共 91 个。
-- 本机联调实例 `3db5bb96-2c27-4d97-8584-346bc4a18656` 供 Capstone 连接。MCP 使用 `127.0.0.1:18001/mcp`，工作台使用 `127.0.0.1:18787`。当前发行版为 `20261220-atlas-progressive-r32`（`source_sha256=1b1301b9b132375b13f6efe410f534c69717a2465c8cf5929588723cff19dc21`），**已切换为纯国调单源发布**（仅发布 `epri-national-dispatch-bus` 及平台/字典/切片共 43 个工具，停用 `grid-default`、`epri-catalog`、`epri-query`），接入 `runtime/atlas-replay/` 私有历史回放并暴露 `gateway://instance-profile/v1`（4,255 字节）与 `gateway://directory-facts/v1`（一致 `source_instance`、`catalog_revision=rev_e0ce4e167de57cf7`）。[国调离线导图](../integration/2026-12-17-national-offline-atlas.md)独立连接与本机目录 MCP 18021 / 结构化查询 MCP 18023 仍可按需独立联调。早期 `r28` 发行含国调执行链瘦身优化（`include_hourly_summary` 按需开启、`points_limit=0`、`readOnlyHint=True` 并发、`observed_bindings` 扫描上限）、冲突去噪与同表替代、`analyze_national_measurement_series`、P10 网关准入委托集成与 SGAI 统一前端资源。人工操作见[工作台说明](../MCP工作台与自主探索.md)。[早期 P07 验收记录](../releases/2026-12-12-local-integration-p07.md)对应 `20261212-p07-4368e1b`。
+- 本机联调实例 `3db5bb96-2c27-4d97-8584-346bc4a18656` 供 Capstone 连接。MCP 使用 `127.0.0.1:18001/mcp`，工作台使用 `127.0.0.1:18787`。当前发行版为 `r40`（自 `r39` 演进，已挂载 [SGAI-AH4 四站等值实验](../integration/2026-12-22-capstone-ah4.md)），**已切换为纯国调单源发布**（仅发布 `epri-national-dispatch-bus` 及平台/字典/切片共 49 个工具，停用 `grid-default`、`epri-catalog`、`epri-query`），接入 `runtime/atlas-replay/` 私有历史回放并暴露 `gateway://instance-profile/v1` 与 `gateway://directory-facts/v1`。[国调离线导图](../integration/2026-12-17-national-offline-atlas.md)独立连接与本机目录 MCP 18021 / 结构化查询 MCP 18023 仍可按需独立联调。早期 `r28` 发行含国调执行链瘦身优化（`include_hourly_summary` 按需开启、`points_limit=0`、`readOnlyHint=True` 并发、`observed_bindings` 扫描上限）、冲突去噪与同表替代、`analyze_national_measurement_series`、P10 网关准入委托集成与 SGAI 统一前端资源。人工操作见[工作台说明](../MCP工作台与自主探索.md)。[早期 P07 验收记录](../releases/2026-12-12-local-integration-p07.md)对应 `20261212-p07-4368e1b`。
 - 本机研发使用 `18003` / `18789`，实例 `9afa2e62-3914-47a9-aa71-c6e13be743d9`。
 - 常用合成实例使用 `18005` / `18791`，实例 `a81a7876-4cf4-4021-b159-2b1177a73901`。隔离注册范例使用 `18007` / `18793`。合成数据保持虚构电网身份。
 - 各实例的代码指纹、公开工具数和提供方开关以该实例的运行发现为准。真实业务内容留在内网。
@@ -93,6 +101,8 @@
 
 ## Open Problems
 
+- 跨实例国调总线访问保护尚未实施；多进程或网关实例合计访问压力仍无统一上限。
+- 形式化验证检查尚未接入正式发布前强制门禁。
 - 内网总线的量测、模型和目录查询仍有超时或数据源错误。Capstone 真实业务会话的端到端验收尚未完成。内网总线接入工作暂缓。
 - 任务结果缓存的 TTL 和命中匹配未闭合；变更标记不能可靠判断全部表的缓存失效。
 - S03 动态水库水位量测、S10 直接弃风/弃光指标、Q41 基建投产计划版本与 Q10/Q30 降温模型属源端数据/应用算法边界；部分指标对象表定义冲突（如 `13052001`/`11032024` 目录登记在发电机表而实际电网数据在 `SG_CON_PWRGRID_H1_MEA_*`/`STA_PLAN_*`）以及最大开机能力、可用容量、单位和工程质量语义缺口仍开放。
@@ -134,6 +144,7 @@
 - `src/data_gateway/investigation.py`、`src/data_gateway/investigation_logs.py`、`src/data_gateway/debug_source.py`：调查绑定、脱敏日志与调试源码读取 v1。
 - `services/national-bus-access/README.md`、`src/data_gateway/bus_access_delegation.py`、`src/data_gateway/bus_access_binding.py`、`scripts/bus_access_lifecycle.py`、`scripts/build_bus_access_release.py`：P10 总线访问服务、双语言客户端、网关准入与自动委托、进程生命周期与版本化发行打包。
 - `providers/epri-national-dispatch-bus/src/epri_national_dispatch_bus/unit_conventions.py`、`src/data_gateway/semantic_notes.py`、`src/data_gateway/instance_profile.py`、`src/data_gateway/slice_proposals.py`：国调业内缺省单位、轻量 `semantic_notes`、`gateway://instance-profile/v1` 与 `gateway-slice-view-proposal/1` 受控审核工作流。
+- `tools/gateway_verification/README.md`、`providers/epri-national-dispatch-bus/src/epri_national_dispatch_bus/access_guard.py`、`providers/epri-national-dispatch-bus/src/epri_national_dispatch_bus/daily_features.py`、`src/data_gateway/national_grid.py`：形式化验证套件、回源访问护栏、日特征回执 v2 与国调电网算例网关入口。
 
 ### BI 研究参考
 
