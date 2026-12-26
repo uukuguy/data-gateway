@@ -296,3 +296,9 @@ CAPSTONE_KERNEL_SRC ?= $(CAPSTONE_SRC)/../../capability-agent-kernel/src
 .PHONY: check-capstone-offline-atlas
 check-capstone-offline-atlas:
 	@PYTHONPATH="$(abspath $(CAPSTONE_SRC)):$(abspath $(CAPSTONE_KERNEL_SRC))" $(INSTANCE_PYTHON) -m scripts.check_capstone_offline_atlas
+
+.PHONY: check-gateway-verification
+check-gateway-verification:
+	PYTHONPATH=src:providers/epri-national-dispatch-bus/src .venv/bin/python tools/gateway_verification/check.py
+	.venv/bin/python -m pytest -q tests/test_national_access_guard.py tests/test_national_daily_features.py tests/test_national_monthly_features.py tests/test_national_station_policy.py tests/test_national_job_transitions.py tests/test_national_bus_query_engine.py tests/test_national_bus_provider.py
+	.venv/bin/python -m pytest -q tests/test_publication_transaction.py tests/test_instance_config.py tests/test_contract_publication.py tests/test_toolset_management.py tests/test_publication_and_upstream_session.py

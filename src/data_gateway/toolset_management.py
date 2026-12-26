@@ -190,6 +190,14 @@ class ToolsetManagement:
         contract=publication_path()
         if transaction.get('contract_path') != str(contract.resolve()):
             raise ValueError('Interrupted publication belongs to another contract path')
+        # Check ownership before restoring either file, including legacy journals.
+        prior_active = transaction['active']
+        if transaction.get('base', self.fingerprint) != self.fingerprint or (
+            prior_active is not None and json.loads(prior_active)['base'] != self.fingerprint
+        ):
+            raise ValueError('Interrupted publication belongs to another base configuration')
+        if transaction['contract'] is not None and not isinstance(transaction['contract'], str):
+            raise ValueError('Invalid publication checkpoint')
         for path,key in ((self.active,'active'),(contract,'contract')):
             prior=transaction[key]
             if prior is None:
@@ -203,24 +211,38 @@ class ToolsetManagement:
 
     def _commit_candidate(self,candidate,entries):
         if self.before_activate is None:
-            self._write_active(entries)
+            prior = self.active.read_text(encoding='utf-8') if self.active.exists() else None
+            try:
+                self._write_active(entries)
+            except BaseException:
+                # An atomic replace can succeed before its parent sync fails.
+                if prior is None:
+                    self.active.unlink(missing_ok=True)
+                    sync_directory(self.state)
+                elif not self.active.exists() or self.active.read_text(encoding='utf-8') != prior:
+                    atomic_write_text(self.active,prior,mode=0o600,sync_parent=True)
+                raise
             return
         from .contract_publication import publication_path
         contract=publication_path()
         journal=self.state/'publication-transaction.json'
         self._recover_publication()
-        transaction={'contract_path':str(contract.resolve()),
+        transaction={'base':self.fingerprint,'contract_path':str(contract.resolve()),
                      'active':self.active.read_text(encoding='utf-8') if self.active.exists() else None,
                      'contract':contract.read_text(encoding='utf-8') if contract.exists() else None}
         atomic_write_json(journal,transaction,mode=0o600,sync_parent=True)
         try:
             self.before_activate(candidate)
             self._write_active(entries)
+            journal.unlink()
+            sync_directory(self.state)
         except BaseException:
+            # A failed directory sync may follow a successful unlink. Restore
+            # the rollback checkpoint before attempting either compensating write.
+            if not journal.exists():
+                atomic_write_json(journal,transaction,mode=0o600,sync_parent=True)
             self._recover_publication()
             raise
-        journal.unlink()
-        sync_directory(self.state)
 
     def _write_active(self,entries):
         atomic_write_json(self.active,{'base':self.fingerprint,'entries':entries,'policy':self.policy},
@@ -287,6 +309,10 @@ class ToolsetManagement:
                 if entry['path'] in {str(p.resolve()) for p in staging}:
                     target=self.revision_folder(entry['registration_id'])/(entry['revision']+'.json')
                     entry['path']=str(target.resolve())
+            # Cleanup must not raise after the durable commit but before runtime swap.
+            while staging:
+                staging[-1].unlink(missing_ok=True)
+                staging.pop()
             self._commit_candidate(candidate,entries)
         except BaseException:
             self.policy=previous_policy

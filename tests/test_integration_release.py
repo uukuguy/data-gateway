@@ -24,6 +24,10 @@ class IntegrationReleaseTests(unittest.TestCase):
             target = Path(directory) / 'release'
             with patch.object(release, 'ROOT', root):
                 release.prepare(target)
+                offline = Path(directory) / 'offline'
+                manifest = release.prepare(offline, offline_only=True)
+                self.assertEqual(manifest['backends'], ['sqlite'])
+                self.assertFalse((offline / 'runtime/dameng/connection.json').exists())
                 with self.assertRaises(FileExistsError):
                     release.prepare(target)
             (root / 'src/data_gateway/code.py').write_text('changed')

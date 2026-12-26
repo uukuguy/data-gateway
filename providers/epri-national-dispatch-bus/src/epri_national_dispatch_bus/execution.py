@@ -111,12 +111,13 @@ class QueryEngine:
                    'source_outcome': 'unknown', 'remote_cancellation_confirmed': False,
                    'explicit_retry_required': True}
         with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
             job = self._job(db, job_id)
             if job['state'] != 'running':
                 return
             last = db.execute("SELECT state FROM attempts WHERE job=? ORDER BY rowid DESC LIMIT 1",
                               (job_id,)).fetchone()
-            if last and last['state'] in {'reserved', 'committed'}:
+            if (last is None and job['source_calls'] == 0) or (last and last['state'] in {'reserved', 'not_dispatched', 'committed'}):
                 # No new request could have left the dispatcher. Preserve the
                 # charged reservation and the last atomically committed cursor.
                 pending = db.execute("SELECT 1 FROM shards WHERE job=? AND state!='done' LIMIT 1",
@@ -326,8 +327,21 @@ class QueryEngine:
         with closing(self._connect()) as connection:
             return self._advance_on(connection, job_id, fetch, fingerprint, max_calls, elapsed, retry_failed)
 
+    @staticmethod
+    def _dispatch(connection, job_id, attempt_id):
+        # A committed dispatch is in flight. Cancellation before it wins the CAS.
+        with connection as db:
+            changed = db.execute(
+                """UPDATE attempts SET state='dispatched',updated=?
+                   WHERE id=? AND job=? AND state='reserved'
+                   AND EXISTS (SELECT 1 FROM jobs WHERE id=? AND state='running')""",
+                (time.time(), attempt_id, job_id, job_id),
+            ).rowcount
+        return changed == 1
+
     def _advance_on(self, connection, job_id, fetch, fingerprint, max_calls, elapsed, retry_failed):
         with connection as db:
+            db.execute('BEGIN IMMEDIATE')
             job = self._job(db, job_id)
             plan = self.restored_plan(job)
             if fingerprint != plan.source_fingerprint:
@@ -340,6 +354,7 @@ class QueryEngine:
             if time.monotonic() >= deadline:
                 break
             with connection as db:
+                db.execute('BEGIN IMMEDIATE')
                 job = self._progress(db, job_id)
                 if job['state'] == 'cancelled':
                     return self.summary(job_id)
@@ -359,8 +374,8 @@ class QueryEngine:
             shard = plan.shards[row['idx']]
             stage = 'source_fetch'
             try:
-                with connection as db:
-                    db.execute("UPDATE attempts SET state='dispatched',updated=? WHERE id=?",(time.time(),attempt_id))
+                if not self._dispatch(connection, job_id, attempt_id):
+                    return self.summary(job_id)
                 token=current_attempt_id.set(attempt_id)
                 try:
                     page = fetch(shard, row['cursor'], max(0.001, deadline - time.monotonic()))
@@ -374,6 +389,7 @@ class QueryEngine:
                 stage = 'page_validation'
                 points = self._page(page, shard)
                 with connection as db:
+                    db.execute('BEGIN IMMEDIATE')
                     if self._progress(db, job_id)['state'] == 'cancelled':
                         db.execute("UPDATE attempts SET state='cancelled',updated=? WHERE id=?",(time.time(),attempt_id))
                         return self.summary(job_id)
@@ -411,6 +427,7 @@ class QueryEngine:
                                (time.time(),page.evidence_id,page.evidence_sha256,attempt_id))
             except Exception as error:
                 with connection as db:
+                    db.execute('BEGIN IMMEDIATE')
                     # Do not persist source exception text: it may contain records or credentials.
                     if self._progress(db, job_id)['state'] != 'cancelled':
                         failure = {'reason': type(error).__name__, 'stage': stage,
@@ -483,10 +500,12 @@ class QueryEngine:
 
     def cancel(self, job_id):
         with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
             job = self._progress(db, job_id)
             if job['state'] != 'succeeded':
                 db.execute("UPDATE jobs SET state='cancelled' WHERE id=?", (job_id,))
-                db.execute("UPDATE attempts SET state='unknown',updated=?,error='cancelled_remote_outcome_unknown' WHERE job=? AND state IN ('reserved','dispatched')",(time.time(),job_id))
+                db.execute("UPDATE attempts SET state='not_dispatched',updated=? WHERE job=? AND state='reserved'", (time.time(), job_id))
+                db.execute("UPDATE attempts SET state='unknown',updated=?,error='cancelled_remote_outcome_unknown' WHERE job=? AND state='dispatched'", (time.time(), job_id))
         return self.summary(job_id)
 
     @staticmethod

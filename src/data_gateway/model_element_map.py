@@ -35,7 +35,10 @@ def element_map(model, net, engine, engine_version):
         for row in records:
             source_by_kind[kind][str(row['ID'])].append(object_ref(source, EQUIPMENT[kind], row['ID']))
     node_members = defaultdict(list)
-    if 'node_map' in model:
+    if 'station_buses' in model:
+        for key, station in model['station_buses'].items():
+            node_members[key].append(object_ref(source, station['station_table'], station['station_id']))
+    elif 'node_map' in model:
         for original, computed in model['node_map'].items():
             node_members[str(computed)].append(object_ref(source, 'SG_CON_PWRGRID_P_NODE', original))
     else:
@@ -74,6 +77,8 @@ def element_map(model, net, engine, engine_version):
                     raise ValueError('Serialized bus identity is not in prepared model: ' + native_id)
                 item['source_refs'] = sorted(node_members[native_id])
                 item['origin'] = 'source_equivalence' if len(item['source_refs']) > 1 else 'source' if item['source_refs'] else 'transformation_internal'
+                if native_id in model.get('station_buses', {}):
+                    item['origin'] = 'assumed_station_voltage_bus'
                 bus_refs[key] = item['element_ref']
                 bus_names[key] = native_id
             elif kind == 'line':

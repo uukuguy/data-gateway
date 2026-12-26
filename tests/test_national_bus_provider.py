@@ -87,6 +87,27 @@ class ProviderTests(unittest.TestCase):
                                                 filters=[{'field': 'ID', 'op': 'eq', 'value': 'one'}], page_size=1)
         self.assertEqual(plain['rows'], inferred['rows'])
 
+    def test_cancel_second_record_page_preserves_checkpoint(self):
+        job = self.bus.prepare_records('SG_CON_PLANT_B', ['ID', 'NAME'], domain='container', page_size=1)['job_id']
+        self.bus.advance(job, max_pages=1)
+        first = self.bus.read(job)['rows']
+        self.assertEqual(len(first), 1)
+        original = self.bus.call
+        returned = []
+
+        def cancel_on_return(request, timeout):
+            response = original(request, timeout)
+            self.bus.cancel(job)
+            returned.append(True)
+            return response
+
+        self.bus.call = cancel_on_return
+        self.assertEqual(self.bus.advance(job, max_pages=1)['state'], 'cancelled')
+        restarted = NationalBus(self.bus.config, call=cancel_on_return)
+        self.assertEqual(restarted.advance(job, retry_failed=True)['state'], 'cancelled')
+        self.assertEqual(restarted.read(job)['rows'], first)
+        self.assertEqual(returned, [True])
+
     def test_record_job_survives_restart_and_pages_result(self):
         p=self.bus.prepare_records('SG_CON_PLANT_B',['ID','NAME'],domain='container',page_size=1)
         j=p['job_id'];self.bus.advance(j,max_pages=1)
@@ -174,7 +195,7 @@ class RegistrationTests(unittest.TestCase):
             config.write_text(json.dumps({'toolset_sources':paths,'tool_connections':{'epri-national-dispatch-bus':{
               'url':'http://fixture','token_file':str(Path(tmp)/'token'),'state_path':str(Path(tmp)/'state'),'source_fingerprint':'fixture'}}}))
             runtime=ToolsetRuntime(InstanceContext.from_file(config))
-            self.assertEqual(len(runtime.published), 17)
+            self.assertEqual(len(runtime.published), 21)
             self.assertTrue({'lookup_national_dictionary', 'sample_national_measurement_windows'} <= runtime.published)
             async def run():
                 reply=await runtime.call('discover_national_bus',{})
@@ -182,6 +203,9 @@ class RegistrationTests(unittest.TestCase):
                 self.assertEqual(reply.structuredContent['provenance']['source_requests'],0)
                 self.assertFalse(reply.structuredContent['provenance']['source_accessed'])
                 self.assertEqual(reply.structuredContent['data']['provider_id'],'epri-national-dispatch-bus')
+                model = (await runtime.call('get_national_grid_model', {})).structuredContent
+                self.assertEqual(model['provenance']['source_requests'], 0)
+                self.assertEqual(model['data']['families']['line']['parameter_tables'], ['SG_DEV_ACLINE_P'])
                 bad=await runtime.call('prepare_national_query',{'table':'INVALID;DROP','columns':['ID']})
                 self.assertEqual(bad.structuredContent['status'],'error')
             asyncio.run(run())

@@ -506,6 +506,19 @@ def create_server(gateway, host='127.0.0.1', port=8000):
                 pass
         return json.dumps({'schema': 'gateway-directory-facts/1', 'object_types': []}, ensure_ascii=False)
 
+    @mcp.resource('gateway://source-access/v1', mime_type='application/json')
+    async def gateway_source_access_resource() -> str:
+        empty = {"schema": "gateway-source-access/1", "protected_tools": []}
+        provider = 'epri-national-dispatch-bus'
+        if provider not in investigation_providers():
+            return json.dumps(empty)
+        settings = getattr(getattr(gateway, 'catalog', None), 'settings', None)
+        cfg = (getattr(settings, 'tool_connections', {}) or {}).get(provider, {})
+        if not cfg.get('url') or cfg.get('private_replay_path') or cfg.get('metadata_only'):
+            return json.dumps(empty)
+        from epri_national_dispatch_bus.access_guard import policy
+        return json.dumps(policy(visible_runtime(runtime).published))
+
     @mcp.resource('gateway://instance-profile/v1', mime_type='application/json')
     async def gateway_instance_profile_resource() -> str:
         from .instance_profile import build_instance_profile

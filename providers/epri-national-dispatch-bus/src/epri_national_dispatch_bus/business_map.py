@@ -2,6 +2,8 @@
 import json
 from .guidance import SELF_DESCRIPTION
 
+from .daily_features import ROUTE as DAILY_ROUTE
+
 def business_map():
  return {
   'version':'national-business-map/1','title':'国调电网运行数据业务地图',
@@ -27,6 +29,7 @@ def business_map():
    {'name':'数据源与数值证据','question':'哪个来源在原窗口确有数值','lookup':{'tool':'discover_national_measurements'},'keys':['method','object_ids','metric_id','data_source_id','start_time','end_time','sample_minutes'],'relation':'连接标签不是数据源编码；多个实际来源分别查询，不合并成单一曲线'}],
   'routes':[
    {'name':'业务目标解析','entry':'discover_national_bus','arguments':['business_goal','object_type','object_name','business_scope','start_time','end_time'],'result':'business_resolution提供源定义、歧义/缺失项及有条件的完整next_actions；适用所有同表已声明指标，不限示例'},
+   dict(DAILY_ROUTE),
    {'name':'原始量测','when':'实际方法适用于所选对象，且对象/指标/数据源已核实','steps':['discover_national_measurements','prepare_national_measurement_query','fetch_national_measurements(background=true)','get_national_measurement_query','read_national_measurements'],'statistics':'完整任务point_count/aggregates；前10点只是展示'},
    {'name':'实况记录/结构化查询','when':'气象/台风等原始记录、源端聚合或专用路由未覆盖的已授权源表','steps':['search_national_directory(限定types/tables/fields/metrics)','prepare_national_query','advance_national_query(background=true)','get_national_query','read_national_result'],'statistics':'完整已保存结果或已核实源聚合；源page_size与本地展示limit独立'},
    {'name':'已有结果复用','when':'已有相同准确查询的任务引用','steps':['get对应任务','read对应结果'],'freshness':'是当时取源的快照；不能仅凭任务存在宣称最新。检查来源/范围/采样/契约及取源时间，过期后按原条件明确重取'},

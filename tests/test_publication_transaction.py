@@ -67,3 +67,70 @@ class PublicationTransactionTests(unittest.TestCase):
         self.assertEqual(self.manager.active.read_text(), active)
         self.assertEqual(publication_path().read_text(), 'original')
         self.assertFalse(journal.exists())
+
+    def test_cleanup_failure_restores_both_files(self):
+        journal = self.manager.state / 'publication-transaction.json'
+        before = self.manager.active.read_bytes()
+        self.manager.before_activate = lambda _: publication_path().write_text('new')
+        unlink = Path.unlink
+        def fail_once(path, *args, **kwargs):
+            if path == journal and publication_path().read_text() == 'new':
+                raise OSError('injected unlink failure')
+            return unlink(path, *args, **kwargs)
+        with patch.object(Path, 'unlink', fail_once), self.assertRaisesRegex(OSError, 'injected'):
+            self.manager._commit_candidate(object(), [{'path': 'candidate'}])
+        self.assertEqual(self.manager.active.read_bytes(), before)
+        self.assertEqual(publication_path().read_text(), 'original')
+        self.assertFalse(journal.exists())
+
+    def test_wrong_configuration_cannot_consume_recovery(self):
+        journal = self.manager.state / 'publication-transaction.json'
+        journal.write_text(json.dumps(dict(base='other', active=None, contract=None,
+                                           contract_path=str(publication_path().resolve()))))
+        with self.assertRaisesRegex(ValueError, 'configuration'):
+            ToolsetManagement(self.gateway, self.root / 'state')
+        self.assertTrue(journal.exists())
+        self.assertTrue(self.manager.active.exists())
+        self.assertEqual(publication_path().read_text(), 'original')
+
+    def test_single_file_failure_after_replace(self):
+        before = self.manager.active.read_bytes()
+        with patch.object(self.manager, '_sync_directory', side_effect=OSError('sync failed')):
+            with self.assertRaisesRegex(OSError, 'sync failed'):
+                self.manager._commit_candidate(object(), [{'path': 'candidate'}])
+        self.assertEqual(self.manager.active.read_bytes(), before)
+
+    def test_failure_after_journal_unlink_restores_checkpoint(self):
+        from data_gateway.atomic_files import sync_directory
+        before = self.manager.active.read_bytes()
+        self.manager.before_activate = lambda _: publication_path().write_text('new')
+        def fail_once(path):
+            if path == self.manager.state and publication_path().read_text() == 'new':
+                raise OSError('journal sync failed')
+            return sync_directory(path)
+        with patch('data_gateway.toolset_management.sync_directory', side_effect=fail_once):
+            with self.assertRaisesRegex(OSError, 'journal sync failed'):
+                self.manager._commit_candidate(object(), [{'path': 'candidate'}])
+        self.assertEqual(self.manager.active.read_bytes(), before)
+        self.assertEqual(publication_path().read_text(), 'original')
+
+    def test_second_interruption_leaves_replayable_checkpoint(self):
+        from data_gateway.atomic_files import atomic_write_text
+        journal = self.manager.state/'publication-transaction.json'
+        before = self.manager.active.read_text()
+        journal.write_text(json.dumps(dict(base=self.manager.fingerprint, active=before,
+            contract='original', contract_path=str(publication_path().resolve()))))
+        self.manager.active.write_text('{}')
+        publication_path().write_text('new')
+        def interrupt(path, *args, **kwargs):
+            if path == publication_path():
+                raise OSError('second interruption')
+            return atomic_write_text(path, *args, **kwargs)
+        with patch('data_gateway.toolset_management.atomic_write_text', side_effect=interrupt):
+            with self.assertRaisesRegex(OSError, 'second interruption'):
+                ToolsetManagement(self.gateway, self.root/'state')
+        self.assertTrue(journal.exists())
+        self.assertEqual(self.manager.active.read_text(), before)
+        ToolsetManagement(self.gateway, self.root/'state')
+        self.assertFalse(journal.exists())
+        self.assertEqual(publication_path().read_text(), 'original')

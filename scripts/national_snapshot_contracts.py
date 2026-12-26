@@ -49,13 +49,15 @@ if __name__ == "__main__":
     )
 
 
-def replay_registrations():
+def replay_registrations(*, model_transport=False):
     """Private local integration only. Keep the metadata-only publication unchanged."""
     purpose = "国调历史回放，含安徽电网 2026-12-01 分钟数据。先发现对象与指标，再以 lookup_source=true 核对原窗口并取数。未收录不代表生产无数据。"
     docs = []
     for group in ("national_service_discovery", "national_model_data", "national_measurement_data",
                   "national_structured_query", "national_file_delivery"):
         doc = json.loads((contract_directory() / f"{group}.json").read_text())
+        if model_transport and group == "national_model_data":
+            doc = with_model_transport(doc)
         doc["tools"] = [t for t in doc["tools"] if t["name"] not in {
             "lookup_national_dictionary", "advance_national_query", "cancel_national_query"}]
         task = doc["metadata"].get("task_contract")
@@ -69,3 +71,27 @@ def replay_registrations():
             tool["contract"]["usage"]["purpose"] = tool["description"]
         docs.append(validate_contract(doc))
     return docs
+
+
+def with_model_transport(doc):
+    """Use only where the generic network_model toolset is excluded."""
+    from copy import deepcopy
+    from epri_national_dispatch_bus import implementation
+    doc = deepcopy(doc)
+    listing = next(t for t in doc["tools"] if t["name"] == "list_national_grid_cases")
+    listing["description"] += " mounted_provinces 列出本批已挂载的省网历史拓扑。"
+    listing["contract"]["usage"]["purpose"] = listing["description"]
+    template = next(t for t in doc["tools"] if t["name"] == "read_national_grid_case")
+    opening = next(t for t in doc["tools"] if t["name"] == "get_national_grid_case")
+    opening["description"] += " 客户端导入使用 artifact_ref 和标准模型包传输接口，不要将拓扑当作可运行潮流的算例。"
+    opening["description"] += " 历史资料包含同刻机组有功无功、绕组抽头的查询覆盖与实测记录，按数据源分开。"
+    opening["contract"]["usage"]["purpose"] = opening["description"]
+    for name in ("get_network_model_artifact","read_network_model_artifact"):
+        tool = implementation.make_tool(getattr(implementation, name), name)
+        entry = deepcopy(template)
+        entry.update(id=name, name=name, description=tool.description, input_schema=tool.parameters,
+                     output_schema=tool.output_schema, annotations=tool.annotations.model_dump(exclude_none=True))
+        entry["execution"]["target"] = "epri_national_dispatch_bus.implementation:" + name
+        entry["contract"]["usage"]["purpose"] = entry["description"]
+        doc["tools"].append(entry)
+    return validate_contract(doc)

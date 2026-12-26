@@ -100,3 +100,55 @@ class ReloadRollbackIdentityTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'candidate failure'):reload_config(root,Path('/new'))
             self.assertEqual(calls,['/new','/old'])
             self.assertEqual(json.loads((root/'.gateway.applied.json').read_text()),{'old':True})
+
+    def test_manifest_write_failure_reverts_candidate(self):
+        from unittest.mock import AsyncMock
+        from scripts.instance_config import atomic, digest
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'toolset-management').mkdir()
+            old = {'release_path': '/old', 'release_version': 'original'}
+            active = {'base': digest('old'), 'policy': {'providers': {'held': False}}, 'entries': []}
+            for name, content in {
+                'gateway.sqlite.json': {'v': 2}, '.gateway.applied.json': {'v': 1},
+                'launcher.json': {}, '.launcher.applied.json': {}, 'current.json': old,
+                'connection.json': {'headers': {}}, 'toolset-management/active.json': active,
+            }.items():
+                atomic(root/name, content)
+            candidate = dict(changed=True, normalized='new', configuration={'v': 2}, launcher={},
+                             release_path='/new', published_tools=[], release_info={}, bus_configured=False)
+            def fail_manifest(path, value):
+                atomic(path, value)
+                if path == root/'current.json' and value['release_path'] == '/new':
+                    raise OSError('manifest sync failed')
+            with patch('scripts.instance_config.check', return_value=(old, {'normalized':'old'}, candidate)), \
+                 patch('scripts.integration_gateway.stop'), \
+                 patch('scripts.instance_config.start', side_effect=[{'supervisor_pid': 2}, {'supervisor_pid': 3}]) as start, \
+                 patch('scripts.instance_config.verify', new=AsyncMock(return_value=0)), \
+                 patch('scripts.instance_config.atomic', side_effect=fail_manifest):
+                with self.assertRaisesRegex(OSError, 'manifest sync failed'):
+                    reload_config(root, Path('/new'))
+            self.assertEqual([str(c.args[0]) for c in start.call_args_list], ['/new','/old'])
+            self.assertEqual(json.loads((root/'current.json').read_text()), dict(old, supervisor_pid=3))
+            self.assertEqual(json.loads((root/'toolset-management/active.json').read_text()), active)
+            self.assertEqual(json.loads((root/'.gateway.applied.json').read_text()), {'v':1})
+
+    def test_bridge_port_change_requires_matching_applied_fingerprint(self):
+        from scripts.instance_config import digest
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder)
+            (state/'toolset-management').mkdir()
+            for name, data in {
+                'current.json': {'release_path':'/old'},
+                '.gateway.applied.json': {'url':'http://fixture:19021'},
+                '.launcher.applied.json': {},
+                'toolset-management/active.json': {'base':digest('wrong-base')},
+            }.items():
+                (state/name).write_text(json.dumps(data))
+            before = (state/'toolset-management/active.json').read_bytes()
+            with patch('scripts.instance_config.inspect_config',return_value={'normalized':'http://fixture:19021'}), \
+                 patch('scripts.integration_gateway.stop') as stop:
+                with self.assertRaisesRegex(ValueError,'Applied checkpoint and registrations differ'):
+                    reload_config(state)
+                stop.assert_not_called()
+            self.assertEqual(before,(state/'toolset-management/active.json').read_bytes())

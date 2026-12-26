@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def prepare(target):
+def prepare(target, *, offline_only=False):
     target = Path(target).resolve()
     target.mkdir(parents=True, exist_ok=False)
     for name in ('src', 'providers', 'scripts', 'config', 'engines'):
@@ -20,10 +20,11 @@ def prepare(target):
     for name in ('pyproject.toml', 'uv.lock', 'README.md'):
         shutil.copy2(ROOT / name, target / name)
     # Credentials are instance-local; snapshots are immutable, read-only input files.
-    private = target / 'runtime/dameng'
-    private.mkdir(parents=True, mode=0o700)
-    shutil.copyfile(ROOT / 'runtime/dameng/connection.json', private / 'connection.json')
-    (private / 'connection.json').chmod(0o600)
+    if not offline_only:
+        private = target / 'runtime/dameng'
+        private.mkdir(parents=True, mode=0o700)
+        shutil.copyfile(ROOT / 'runtime/dameng/connection.json', private / 'connection.json')
+        (private / 'connection.json').chmod(0o600)
     config = target / 'config/gateway.database.sqlite.json'
     value = json.loads(config.read_text())
     for key in ('data_path', 'metadata_path'):
@@ -35,7 +36,7 @@ def prepare(target):
             if path.is_file():
                 digest.update(str(path.relative_to(target)).encode() + b'\0' + path.read_bytes())
     from data_gateway.release_manifest import inventory
-    manifest = {**inventory(target), 'source_sha256': digest.hexdigest(), 'backends': ['dameng', 'sqlite'],
+    manifest = {**inventory(target), 'source_sha256': digest.hexdigest(), 'backends': ['sqlite'] if offline_only else ['dameng', 'sqlite'],
                 'sqlite_snapshot': value['database']['snapshot_id'],
                 'dependency_lock_sha256': hashlib.sha256((target / 'uv.lock').read_bytes()).hexdigest()}
     (target / 'release.json').write_text(json.dumps(manifest, indent=2) + '\n')
@@ -47,9 +48,11 @@ def prepare(target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target', type=Path)
+    parser.add_argument('--offline-only', action='store_true', help='Do not stage Dameng credentials or drivers')
     args = parser.parse_args()
-    manifest = prepare(args.target)
-    subprocess.run(['uv', 'sync', '--python', sys.executable, '--locked', '--extra', 'models', '--extra', 'dameng', '--no-editable'], cwd=args.target, check=True)
+    manifest = prepare(args.target, offline_only=args.offline_only)
+    extras = [] if args.offline_only else ['--extra', 'dameng']
+    subprocess.run(['uv', 'sync', '--python', sys.executable, '--locked', '--extra', 'models', *extras, '--no-editable'], cwd=args.target, check=True)
     subprocess.run(['uv', 'sync', '--python', sys.executable, '--locked', '--project', 'engines/pypsa'], cwd=args.target, check=True)
     from data_gateway.release_manifest import verify_release
     verify_release(args.target)

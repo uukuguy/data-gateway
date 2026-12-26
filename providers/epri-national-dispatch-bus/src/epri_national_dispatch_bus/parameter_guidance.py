@@ -1,5 +1,25 @@
 """Parameter meanings shipped in every precise public tool schema."""
 COMMON={
+ 'case_kind':'topology 电网拓扑，branch 单线历史潮流实验，section 输电断面成员有功复算，station_equivalent 多站等值实验。',
+ 'history_at':'历史自然日 YYYY-MM-DD 或含时区的历史整分钟时间，拓扑历史用 operating，实验按 +08:00 严格匹配分钟。',
+ 'max_age_minutes':'指定历史时刻各指标容许向前回看的分钟数。0 为严格匹配，不向未来取值。',
+ 'verified_only':'true 只列已验收的真实运行算例，不与 parent_id 同用。',
+ 'parent_id':'按上级电网原码列出直接下级，省略列出全部候选。',
+ 'grid':'SG_CON_PWRGRID_B.ID 原码或唯一完整电网名称，例如安徽电网。',
+ 'descendants':'默认包含 PARENT_ID 递归下级。false 仅直接接入，均不按调度归属。',
+ 'minimum_kv':'交流线最低电压（kV），默认 220，按 Atlas 电压显示值匹配。',
+ 'boundary':'internal 仅内部线路；include_external 保留跨界线路及站外端，不等同外网等值。',
+ 'purpose':'open 打开已核对线路拓扑，inspect 核对范围，operating 查真实历史。',
+ 'engine':'单线实验的客户端引擎，pandapower JSON 或 pypsa NetCDF。',
+ 'enrich_from_bus':'显式在线补同原码线路、跨层主变、绕组及 PG_ID 潮流设置。最多 500 条线、100 个多电压厂站、200 台在运主变。离线不可用。',
+ 'scenario':'可选研究场景，传 name、loads、generators，每个电气岛须恰有一个 Slack。节点标识为厂站原码@电压kV。',
+ 'expected_case_id':'实验必传列表中的 case_id，拓扑可传 inspect 的 case_id，版本变化即停止。',
+ 'length':'读取的最大字节数，默认 65536，最大 196608。',
+ 'artifact':'get_national_grid_case 返回的 topology 或 observations 的 artifact 值。',
+ 'family':'省略仅查模型清单。line 交流线路，transformer 主变及绕组，其他类别见清单。',
+ 'topology':'general 通用接线，sg 全网专表，multiport 多端专表。选定后保持同一口径，不自动拼接。',
+ 'station_id':'厂站原码。筛选站内设备及任一端接入的线路，与 equipment_ids 互斥。',
+ 'equipment_ids':'同类设备原码，最多 page_size 项，仅第一页。省略时遍历该类全表。',
  'relative_window':'用户说近一周时传近一周。按网关北京时间取今天零点前七个完整自然日。与显式时间互斥，后续复用返回的起止时间。',
  'history_object_code':'仅在线，无原生方法时按四位对象类型核对原始记录。0421、0429、0430 仅核实日前交易日，须传 sample_minutes=15，起止为北京时间零点到次日零点。传单个object_ids、八位metric_id、同年一天内整点原窗口、lookup_source=true，省略method。返回记录键及原始槽值查询动作，不表示分钟语义已核实。',
  'preferred_data_source_id':'显式偏好的数据源原编码。仅在对象与指标已有该来源的非空实证时推荐，无法确认时不自动切换来源。',
@@ -92,6 +112,16 @@ DELIVERY = {**EXPORT,
 }
 
 def describe(tool_name,param):
+ if tool_name=='query_national_month_features':
+  if param=='metric_id':return '所选对象在特征服务中对应的八位指标原编码，按工具说明和国调指标目录核对。'
+  if param=='data_source_id':return '同一对象与指标已有实际记录的十位数据源原编码。历史量测有值不保证特征有值。'
+  if param=='month':return '已结束的北京时间自然月 YYYY-MM，仅限定查询范围，不承诺整月聚合。'
+  if param=='station_id':return '仅交流线路必填，使用 Atlas 已确认的起端或末端厂站原编码。'
+ if param=='artifact_ref':return 'get_national_grid_case 返回的拓扑包引用，不是原始 JSON 文件的摘要。'
+ if param=='expected_sha256':return '可选，按元数据核对 ZIP 的 SHA-256。'
+ if tool_name=='read_network_model_artifact' and param=='offset':return '字节偏移，首次为零，后续用 next_offset。'
+ if tool_name=='read_national_grid_case' and param=='offset':return '字节偏移，首次为零，后续用 next_offset。'
+ if tool_name=='get_national_grid_model' and param=='page_size':return '每页主设备数 1–20，默认 10。后续页保持不变。'
  if tool_name.endswith('_delivery') and param in DELIVERY:return DELIVERY[param]
  if tool_name.endswith(('_export','_artifact')) and param in EXPORT:return EXPORT[param]
  if param=='filters' and tool_name=='query_national_model_records':return '对象模型等值条件字典，例如{"NAME":"北京电网"}；条件字段也须在columns选择，1–10项。不是结构化查询的field/op/value列表。'

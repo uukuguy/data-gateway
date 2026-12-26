@@ -275,6 +275,829 @@
           ]
         }
       }
+    },
+    {
+      "id": "get_national_grid_model",
+      "name": "get_national_grid_model",
+      "description": "国调电网计算模型。无参查 Atlas 模型清单，按 family 分页或传设备原码批量取得一次接线、节点、绕组及分表电气参数。单站用 station_id，线路保留对端。全网逐类读到 next_page 为空，保留边界与逐件缺口。只交付源节点模型，不按常态合并开关，不默认单位或潮流就绪。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "anyOf": [
+              {
+                "enum": [
+                  "grid",
+                  "plant",
+                  "substation",
+                  "line",
+                  "dc_line",
+                  "transformer",
+                  "generator",
+                  "load",
+                  "busbar",
+                  "breaker",
+                  "disconnector",
+                  "ground_disconnector",
+                  "capacitor",
+                  "reactor"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Family",
+            "description": "省略仅查模型清单。line 交流线路，transformer 主变及绕组，其他类别见清单。"
+          },
+          "topology": {
+            "default": "general",
+            "enum": [
+              "general",
+              "sg",
+              "multiport"
+            ],
+            "title": "Topology",
+            "type": "string",
+            "description": "general 通用接线，sg 全网专表，multiport 多端专表。选定后保持同一口径，不自动拼接。"
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Station Id",
+            "description": "厂站原码。筛选站内设备及任一端接入的线路，与 equipment_ids 互斥。"
+          },
+          "equipment_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Equipment Ids",
+            "description": "同类设备原码，最多 page_size 项，仅第一页。省略时遍历该类全表。"
+          },
+          "page_index": {
+            "default": 1,
+            "maximum": 1000000,
+            "minimum": 1,
+            "title": "Page Index",
+            "type": "integer",
+            "description": "从1开始的源目录/模型页号；仅按同一查询返回next_page继续，不混用结果cursor。"
+          },
+          "page_size": {
+            "default": 10,
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer",
+            "description": "每页主设备数 1–20，默认 10。后续页保持不变。"
+          }
+        },
+        "title": "get_national_grid_modelArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:get_national_grid_model"
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "国调电网计算模型。无参查 Atlas 模型清单，按 family 分页或传设备原码批量取得一次接线、节点、绕组及分表电气参数。单站用 station_id，线路保留对端。全网逐类读到 next_page 为空，保留边界与逐件缺口。只交付源节点模型，不按常态合并开关，不默认单位或潮流就绪。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "source_scope": "national_dispatch_only"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "电网计算模型",
+            "一次接线",
+            "潮流输入",
+            "线路阻抗",
+            "变压器绕组",
+            "node-breaker"
+          ],
+          "companion_tools": [
+            "discover_national_bus",
+            "discover_national_measurements",
+            "prepare_national_query"
+          ]
+        }
+      }
+    },
+    {
+      "id": "list_national_grid_cases",
+      "name": "list_national_grid_cases",
+      "description": "用 case_kind=station_equivalent 查询 SGAI-AH4 的四站等值实验。可用 grid 传 SGAI 系列编号查询各历史分钟。case_kind=branch 查询单线潮流实验，section 查询输电断面有功复算。两者可按 grid 全名、history_at 北京时间分钟精确筛选，返回 cases。默认 topology 查询拓扑目录。verified_only=true 仅列出已经验收的真实运行算例，默认从国调 Atlas 列出可选电网及其层级、上级原码。候选电网不等于就绪算例。已知完整电网名称时可直接用 get_national_grid_case。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "case_kind": {
+            "default": "topology",
+            "enum": [
+              "topology",
+              "branch",
+              "section",
+              "station_equivalent"
+            ],
+            "title": "Case Kind",
+            "type": "string",
+            "description": "topology 电网拓扑，branch 单线历史潮流实验，section 输电断面成员有功复算，station_equivalent 多站等值实验。"
+          },
+          "grid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Grid",
+            "description": "SG_CON_PWRGRID_B.ID 原码或唯一完整电网名称，例如安徽电网。"
+          },
+          "history_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "History At",
+            "description": "历史自然日 YYYY-MM-DD 或含时区的历史整分钟时间，拓扑历史用 operating，实验按 +08:00 严格匹配分钟。"
+          },
+          "verified_only": {
+            "default": false,
+            "title": "Verified Only",
+            "type": "boolean",
+            "description": "true 只列已验收的真实运行算例，不与 parent_id 同用。"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Parent Id",
+            "description": "按上级电网原码列出直接下级，省略列出全部候选。"
+          },
+          "page_index": {
+            "default": 1,
+            "minimum": 1,
+            "title": "Page Index",
+            "type": "integer",
+            "description": "从1开始的源目录/模型页号；仅按同一查询返回next_page继续，不混用结果cursor。"
+          },
+          "page_size": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Page Size",
+            "type": "integer",
+            "description": "单次源返回行数上限1–200。完整窄列取数通常200；不是用户展示条数，查看前10行用结果read.limit，不启动小页全年扫描。"
+          }
+        },
+        "title": "list_national_grid_casesArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:list_national_grid_cases"
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "用 case_kind=station_equivalent 查询 SGAI-AH4 的四站等值实验。可用 grid 传 SGAI 系列编号查询各历史分钟。case_kind=branch 查询单线潮流实验，section 查询输电断面有功复算。两者可按 grid 全名、history_at 北京时间分钟精确筛选，返回 cases。默认 topology 查询拓扑目录。verified_only=true 仅列出已经验收的真实运行算例，默认从国调 Atlas 列出可选电网及其层级、上级原码。候选电网不等于就绪算例。已知完整电网名称时可直接用 get_national_grid_case。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "source_scope": "national_dispatch_only"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "国调电网算例目录",
+            "pandapower",
+            "PyPSA",
+            "电网潮流"
+          ],
+          "companion_tools": [
+            "get_national_grid_case",
+            "read_national_grid_case"
+          ]
+        }
+      }
+    },
+    {
+      "id": "get_national_grid_case",
+      "name": "get_national_grid_case",
+      "description": "grid 传 SGAI 系列编号可打开固定参考算例或指定历史分钟。SGAI-AH4 是四站等值实验，支持 station_equivalent 和 pandapower。按电网名打开实验需传目录中的 case_kind、grid、expected_case_id，可指定 history_at 精确分钟。branch 可选 engine=pandapower 或 pypsa，native 用 read_national_grid_case 下载。section 仅复算成员有功。均非完整省网潮流。传电网全名或原码，默认从国调观测包打开 pandapower 线路端拓扑。用 read_national_grid_case 读取 topology.artifact。附线路端量测、主变绕组及试验原始记录和等值负荷候选值。未核实的主变接线与节点注入不参与求解，不能跑完整潮流。inspect 核对范围。operating 查询历史日或时刻，缺少真实断面不生成求解文件。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "grid": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Grid",
+            "type": "string",
+            "description": "SG_CON_PWRGRID_B.ID 原码或唯一完整电网名称，例如安徽电网。"
+          },
+          "descendants": {
+            "default": true,
+            "title": "Descendants",
+            "type": "boolean",
+            "description": "默认包含 PARENT_ID 递归下级。false 仅直接接入，均不按调度归属。"
+          },
+          "minimum_kv": {
+            "default": 220,
+            "exclusiveMinimum": 0,
+            "maximum": 1500,
+            "title": "Minimum Kv",
+            "type": "number",
+            "description": "交流线最低电压（kV），默认 220，按 Atlas 电压显示值匹配。"
+          },
+          "boundary": {
+            "default": "internal",
+            "enum": [
+              "internal",
+              "include_external"
+            ],
+            "title": "Boundary",
+            "type": "string",
+            "description": "internal 仅内部线路；include_external 保留跨界线路及站外端，不等同外网等值。"
+          },
+          "purpose": {
+            "default": "open",
+            "enum": [
+              "open",
+              "inspect",
+              "operating"
+            ],
+            "title": "Purpose",
+            "type": "string",
+            "description": "open 打开已核对线路拓扑，inspect 核对范围，operating 查真实历史。"
+          },
+          "enrich_from_bus": {
+            "default": false,
+            "title": "Enrich From Bus",
+            "type": "boolean",
+            "description": "显式在线补同原码线路、跨层主变、绕组及 PG_ID 潮流设置。最多 500 条线、100 个多电压厂站、200 台在运主变。离线不可用。"
+          },
+          "expected_case_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expected Case Id",
+            "description": "实验必传列表中的 case_id，拓扑可传 inspect 的 case_id，版本变化即停止。"
+          },
+          "history_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "History At",
+            "description": "历史自然日 YYYY-MM-DD 或含时区的历史整分钟时间，拓扑历史用 operating，实验按 +08:00 严格匹配分钟。"
+          },
+          "max_age_minutes": {
+            "default": 0,
+            "maximum": 1440,
+            "minimum": 0,
+            "title": "Max Age Minutes",
+            "type": "integer",
+            "description": "指定历史时刻各指标容许向前回看的分钟数。0 为严格匹配，不向未来取值。"
+          },
+          "case_kind": {
+            "default": "topology",
+            "enum": [
+              "topology",
+              "branch",
+              "section",
+              "station_equivalent"
+            ],
+            "title": "Case Kind",
+            "type": "string",
+            "description": "topology 电网拓扑，branch 单线历史潮流实验，section 输电断面成员有功复算，station_equivalent 多站等值实验。"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pandapower",
+                  "pypsa"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Engine",
+            "description": "单线实验的客户端引擎，pandapower JSON 或 pypsa NetCDF。"
+          }
+        },
+        "required": [
+          "grid"
+        ],
+        "title": "get_national_grid_caseArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:get_national_grid_case"
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "grid 传 SGAI 系列编号可打开固定参考算例或指定历史分钟。SGAI-AH4 是四站等值实验，支持 station_equivalent 和 pandapower。按电网名打开实验需传目录中的 case_kind、grid、expected_case_id，可指定 history_at 精确分钟。branch 可选 engine=pandapower 或 pypsa，native 用 read_national_grid_case 下载。section 仅复算成员有功。均非完整省网潮流。传电网全名或原码，默认从国调观测包打开 pandapower 线路端拓扑。用 read_national_grid_case 读取 topology.artifact。附线路端量测、主变绕组及试验原始记录和等值负荷候选值。未核实的主变接线与节点注入不参与求解，不能跑完整潮流。inspect 核对范围。operating 查询历史日或时刻，缺少真实断面不生成求解文件。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "source_scope": "national_dispatch_only"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "电网计算算例",
+            "pandapower",
+            "PyPSA",
+            "电网潮流"
+          ],
+          "companion_tools": [
+            "list_national_grid_cases",
+            "read_national_grid_case"
+          ]
+        }
+      }
+    },
+    {
+      "id": "read_national_grid_case",
+      "name": "read_national_grid_case",
+      "description": "只读同源国调算例文件。按 next_offset 拼接解码后的字节并校验 SHA-256。topology 是 pandapower 线路端拓扑 JSON，observations 是国调原始核查 ZIP。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {
+            "title": "Artifact",
+            "type": "string",
+            "description": "get_national_grid_case 返回的 topology 或 observations 的 artifact 值。"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer",
+            "description": "字节偏移，首次为零，后续用 next_offset。"
+          },
+          "length": {
+            "default": 65536,
+            "maximum": 196608,
+            "minimum": 1,
+            "title": "Length",
+            "type": "integer",
+            "description": "读取的最大字节数，默认 65536，最大 196608。"
+          }
+        },
+        "required": [
+          "artifact"
+        ],
+        "title": "read_national_grid_caseArguments",
+        "type": "object"
+      },
+      "output_schema": {
+        "$defs": {
+          "Gap": {
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "message": {
+                "title": "Message",
+                "type": "string"
+              },
+              "data_ref": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Ref"
+              },
+              "scope": {
+                "additionalProperties": true,
+                "title": "Scope",
+                "type": "object"
+              }
+            },
+            "required": [
+              "reason",
+              "message"
+            ],
+            "title": "Gap",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "partial",
+              "unavailable",
+              "error"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "data": {
+            "default": null,
+            "title": "Data"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/$defs/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "calculation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Calculation"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "environment_required": false,
+      "execution": {
+        "kind": "local",
+        "target": "epri_national_dispatch_bus.implementation:read_national_grid_case"
+      },
+      "selection": {
+        "level": "business"
+      },
+      "contract": {
+        "usage": {
+          "purpose": "只读同源国调算例文件。按 next_offset 拼接解码后的字节并校验 SHA-256。topology 是 pandapower 线路端拓扑 JSON，observations 是国调原始核查 ZIP。 返回provenance.service_bus_calls为本次工具触发的总线调用次数、耗时、服务/方法/表、响应码及关联ID；后台任务data.service_bus_calls另列累计业务取数（不含准备期目录读取）。本地读结果为0次，不与任务累计相加。",
+          "source_scope": "national_dispatch_only"
+        },
+        "capability_summary": {
+          "search_aliases": [
+            "国调算例下载",
+            "pandapower",
+            "PyPSA",
+            "电网潮流"
+          ],
+          "companion_tools": [
+            "list_national_grid_cases",
+            "get_national_grid_case"
+          ]
+        }
+      }
     }
   ]
 }

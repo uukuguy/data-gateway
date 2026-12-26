@@ -10,6 +10,7 @@ from data_gateway.contracts import Result, result, gap
 from . import PROVIDER_ID
 from .operations import NationalBus, SOURCE_CALLS
 from .source import BridgeError
+from .access_guard import projection
 from .bus_observation import current_call as current_bus_calls
 
 def _query_step(service, method, arguments, *, measurement=False):
@@ -43,10 +44,13 @@ def _query_step(service, method, arguments, *, measurement=False):
             data = (service.status(options['job_id'], include_hourly_summary=include_hourly)
                     if measurement else service.status(options['job_id']))
     count = 'point_count' if measurement else 'stored_rows'
-    if inline and data.get(count):
+    empty_daily = not measurement and data.get('state')=='succeeded' and data.get('plan',{}).get('daily_features')
+    if inline and (data.get(count) or empty_daily):
         page = service.read(data['job_id'], limit=inline)
         keys = ('points', 'next_cursor') if measurement else ('rows', 'source_codes', 'next_cursor')
         data.update({key: page[key] for key in keys})
+        if 'daily_features' in page:
+            data['daily_features']=page['daily_features']
         data['inline_page_scope'] = 'first_page_of_committed_results'
         data['inline_page_count'] = len(page['points' if measurement else 'rows'])
         data['inline_page_has_more'] = page['next_cursor'] is not None
@@ -68,6 +72,69 @@ async def lookup_national_dictionary(
     value: Annotated[str, Field(min_length=1, max_length=128, description="字典原始标签")],
 ) -> Result:
     """在当前国调来源按字典标签查编码，并返回源字段映射。每次检查一个字典，结果有界，来源拒绝或超限保留缺口。"""
+    raise RuntimeError('Unbound')
+
+
+async def get_network_model_artifact(artifact_ref: Annotated[str, Field(pattern="^[a-f0-9]{64}$")]) -> Result:
+    """读取 get_national_grid_case 返回的 artifact_ref 对应的 pandapower 拓扑包校验信息。仅限拓扑，不可运行潮流。"""
+    raise RuntimeError("Unbound")
+
+
+async def read_network_model_artifact(
+    artifact_ref: Annotated[str, Field(pattern="^[a-f0-9]{64}$")],
+    offset: Annotated[int, Field(ge=0)] = 0,
+    length: Annotated[int, Field(ge=1, le=196608)] = 65536,
+    expected_sha256: Annotated[str, Field(pattern="^[a-f0-9]{64}$")] | None = None,
+) -> Result:
+    """按字节分块读取国调拓扑 ZIP，按 next_offset 续读并核对完整文件摘要。"""
+    raise RuntimeError("Unbound")
+
+
+async def list_national_grid_cases(
+    case_kind: Literal["topology","branch","section","station_equivalent"] = "topology",
+    grid: str | None = None,
+    history_at: str | None = None,
+    verified_only: bool = False,
+    parent_id: str | None = None,
+    page_index: Annotated[int, Field(ge=1)] = 1,
+    page_size: Annotated[int, Field(ge=1, le=100)] = 20,
+) -> Result:
+    """用 case_kind=station_equivalent 查询 SGAI-AH4 的四站等值实验。可用 grid 传 SGAI 系列编号查询各历史分钟。case_kind=branch 查询单线潮流实验，section 查询输电断面有功复算。两者可按 grid 全名、history_at 北京时间分钟精确筛选，返回 cases。默认 topology 查询拓扑目录。verified_only=true 仅列出已经验收的真实运行算例，默认从国调 Atlas 列出可选电网及其层级、上级原码。候选电网不等于就绪算例。已知完整电网名称时可直接用 get_national_grid_case。"""
+    raise RuntimeError("Unbound")
+
+
+async def get_national_grid_case(
+    grid: Annotated[str, Field(min_length=1, max_length=160)],
+    descendants: bool = True,
+    minimum_kv: Annotated[float, Field(gt=0, le=1500)] = 220,
+    boundary: Literal["internal", "include_external"] = "internal",
+    purpose: Literal["open", "inspect", "operating"] = "open",
+    enrich_from_bus: bool = False,
+    expected_case_id: str | None = None,
+    history_at: str | None = None,
+    max_age_minutes: Annotated[int, Field(ge=0, le=1440)] = 0,
+    case_kind: Literal["topology","branch","section","station_equivalent"] = "topology",
+    engine: Literal["pandapower","pypsa"] | None = None,
+) -> Result:
+    """grid 传 SGAI 系列编号可打开固定参考算例或指定历史分钟。SGAI-AH4 是四站等值实验，支持 station_equivalent 和 pandapower。按电网名打开实验需传目录中的 case_kind、grid、expected_case_id，可指定 history_at 精确分钟。branch 可选 engine=pandapower 或 pypsa，native 用 read_national_grid_case 下载。section 仅复算成员有功。均非完整省网潮流。传电网全名或原码，默认从国调观测包打开 pandapower 线路端拓扑。用 read_national_grid_case 读取 topology.artifact。附线路端量测、主变绕组及试验原始记录和等值负荷候选值。未核实的主变接线与节点注入不参与求解，不能跑完整潮流。inspect 核对范围。operating 查询历史日或时刻，缺少真实断面不生成求解文件。"""
+    raise RuntimeError("Unbound")
+
+
+async def read_national_grid_case(artifact: str, offset: Annotated[int, Field(ge=0)] = 0,
+                                  length: Annotated[int, Field(ge=1, le=196608)] = 65536) -> Result:
+    """只读同源国调算例文件。按 next_offset 拼接解码后的字节并校验 SHA-256。topology 是 pandapower 线路端拓扑 JSON，observations 是国调原始核查 ZIP。"""
+    raise RuntimeError("Unbound")
+
+
+async def get_national_grid_model(
+    family: Literal['grid', 'plant', 'substation', 'line', 'dc_line', 'transformer', 'generator', 'load', 'busbar', 'breaker', 'disconnector', 'ground_disconnector', 'capacitor', 'reactor'] | None = None,
+    topology: Literal["general", "sg", "multiport"] = "general",
+    station_id: str | None = None,
+    equipment_ids: Annotated[list[str] | None, Field(min_length=1, max_length=20)] = None,
+    page_index: Annotated[int, Field(ge=1, le=1000000)] = 1,
+    page_size: Annotated[int, Field(ge=1, le=20)] = 10,
+) -> Result:
+    """国调电网计算模型。无参查 Atlas 模型清单，按 family 分页或传设备原码批量取得一次接线、节点、绕组及分表电气参数。单站用 station_id，线路保留对端。全网逐类读到 next_page 为空，保留边界与逐件缺口。只交付源节点模型，不按常态合并开关，不默认单位或潮流就绪。"""
     raise RuntimeError('Unbound')
 
 
@@ -110,6 +177,15 @@ async def discover_national_measurements(
 ) -> Result:
     """业务量测入口：无原生方法可用history_object_code核实原始记录。0421、0429、0430 仅限日前，按 history_check 传 sample_minutes=15 和完整北京时间交易日。0402、0403、0457的计划预测分区传完整日和sample_minutes=15。0021仅限完整日统计。1210、1211查线端，其他小时记录限同年内最多一天。按来源与业务维度分别返回prepare_national_query动作，不推断槽位、单位或RPC等价性。无参查看名称定位步骤、对象表与方法；单指标用metric_id（或business_metric），同对象查多指标用metric_ids（或business_metrics，1–8项），单指标与批量参数互斥、切勿同传。lookup_source=true时按原对象/指标/窗口有界直查总线实际记录键（最多首个相交小时一页），无需先有成功缓存。候选键不证明RPC等价或整段覆盖。附用户原始时间窗可返回完整prepare下一步参数；多候选或无证据停止猜码。证据不保证其他时段覆盖。"""
     raise RuntimeError('Unbound')
+
+async def query_national_month_features(
+    object_id: str, metric_id: str, data_source_id: str,
+    month: Annotated[str, Field(pattern=r"^20[0-9]{2}-(0[1-9]|1[0-2])$",description="已结束的北京时间自然月 YYYY-MM")],
+    station_id: str | None = None,
+) -> Result:
+    """按月查询源端预计算特征。单对象、单来源、一次调用。调度电网11032001、电厂30022001、母线00002202，变电站负荷/输电断面/发电机/变压器绕组/交流线路00002001。线路必填厂站端station_id。需已确认的对象与来源编码。返回源报记录，统计桶跨度和整月覆盖未核实，禁止当作月极值或自动补查分钟。"""
+    raise RuntimeError('Unbound')
+
 
 async def sample_national_measurement_windows(
     method: str,
@@ -198,11 +274,12 @@ async def cancel_national_delivery(job_id: str) -> Result:
     raise RuntimeError('Unbound')
 
 GROUPS={'national_service_discovery':('目录与服务预检',['discover_national_bus','search_national_directory','lookup_national_dictionary']),
-        'national_model_data':('模型数据获取',['query_national_model_records']),
+        'national_model_data':('模型数据获取',['query_national_model_records','get_national_grid_model','list_national_grid_cases','get_national_grid_case','read_national_grid_case']),
         'national_structured_query':('结构化查询与任务',['prepare_national_query','advance_national_query','get_national_query','read_national_result','cancel_national_query'])}
 GROUPS['national_measurement_data']=('原始量测与跨年任务',['discover_national_measurements','sample_national_measurement_windows','prepare_national_measurement_query','fetch_national_measurements','get_national_measurement_query','read_national_measurements','cancel_national_measurement_query','analyze_national_measurement_series'])
 MUTATIONS={'fetch_national_measurements','cancel_national_measurement_query','prepare_national_query','advance_national_query','cancel_national_query'}
 GROUPS['national_file_delivery']=('任务文件交付',['prepare_national_export','advance_national_export','get_national_export','cancel_national_export','describe_national_artifact','read_national_artifact'])
+MUTATIONS.add('get_national_grid_case')
 MUTATIONS.update({'prepare_national_export','advance_national_export','cancel_national_export'})
 GROUPS['national_delivery_runs']=('多任务交付编排',['prepare_national_delivery','advance_national_delivery','get_national_delivery','cancel_national_delivery'])
 MUTATIONS.update({'prepare_national_delivery','advance_national_delivery','cancel_national_delivery'})
@@ -221,6 +298,9 @@ def load(gateway,contract):
     replay_path=config.get('private_replay_path')
     if replay_path and any(config.get(k) for k in ('url','token_file','metadata_only','offline_catalog_path')):
         raise ValueError('Private historical replay requires an isolated connection')
+    case_atlas=config.get("historical_case_atlas")
+    if case_atlas and (replay_path or config.get("metadata_only") or not config.get("observation_library_path")):
+        raise ValueError("Historical grid archive requires an isolated model library on a configured bus")
     metadata_only=config.get('metadata_only') is True
     if config.get('offline_catalog_path') and not metadata_only:
         raise ValueError('National snapshot requires metadata_only=true')
@@ -233,7 +313,9 @@ def load(gateway,contract):
         def create_bus():
             if replay_path:
                 from .private_replay import create_bus
-                return create_bus(config['state_path'], replay_path)
+                replay_bus = create_bus(config['state_path'], replay_path)
+                replay_bus.observation_library_path = config.get("observation_library_path")
+                return replay_bus
             return NationalBus(config, call=source_disabled if metadata_only else None)
 
         if hasattr(gateway,'resource'):return gateway.resource(PROVIDER_ID,create_bus)
@@ -243,6 +325,9 @@ def load(gateway,contract):
         bus=service()  # Register without reading the source.
         bus.source_access_allowed=lambda:not metadata_only and getattr(gateway,'_provider_source_access_allowed',lambda provider:True)(PROVIDER_ID)
     bindings={}
+    model_transport = {"get_network_model_artifact","read_network_model_artifact"}
+    historical_tools = model_transport | {"list_national_grid_cases", "get_national_grid_case", "read_national_grid_case"}
+    with_bundle = model_transport <= {item["name"] for item in contract["tools"]}
     for item in contract['tools']:
         name=item['name'];function=globals()[name]
         def bind(fn,operation):
@@ -257,6 +342,11 @@ def load(gateway,contract):
                         from .offline_snapshot import read_snapshot
                         return read_snapshot(config,operation,arguments)
                     bus=service()
+                    if case_atlas and operation in historical_tools:
+                        from .case_library import historical_bus
+                        def archive(live=bus):
+                            return historical_bus(live, case_atlas, config["observation_library_path"])
+                        bus=gateway.resource((PROVIDER_ID,"historical-grid"),archive) if hasattr(gateway,"resource") else archive()
                     if operation=='discover_national_bus':
                         data=bus.discover(**arguments)
                         if data.get('business_resolutions'):
@@ -275,6 +365,21 @@ def load(gateway,contract):
                         return data
                     if operation=='search_national_directory':return bus.search_directory(**arguments)
                     if operation=='lookup_national_dictionary':return bus.lookup_dictionary(**arguments)
+                    if operation in model_transport:
+                        from .grid_artifact import transport
+                        if not (replay_path or case_atlas) or not config.get("observation_library_path"):
+                            raise BridgeError("model_artifact_unavailable")
+                        return transport(bus, **({"offset":0, **arguments} if operation.startswith("read_") else arguments))
+                    if operation in ('list_national_grid_cases', 'get_national_grid_case', 'read_national_grid_case'):
+                        from .grid_case import list_cases, grid_case, read_case
+                        handler = {'list_national_grid_cases': list_cases, 'get_national_grid_case': grid_case,
+                                   'read_national_grid_case': read_case}[operation]
+                        if operation == "get_national_grid_case":
+                            return handler(bus, **{"purpose":"open", **arguments}, with_bundle=with_bundle)
+                        return handler(bus, **arguments)
+                    if operation == 'get_national_grid_model':
+                        from .grid_model import grid_model
+                        return grid_model(bus, **arguments)
                     if operation=='query_national_model_records':
                         args=dict(arguments);domain=args.pop('domain',None);return bus.query_model_records(domain,**args)
                     if operation in GROUPS['national_delivery_runs'][1]:
@@ -291,6 +396,9 @@ def load(gateway,contract):
                         artifact_arguments=dict(arguments)
                         identity=artifact_arguments.pop('artifact_id')
                         return getattr(exports.files,'describe' if operation=='describe_national_artifact' else 'read')(identity,**artifact_arguments)
+                    if operation=='query_national_month_features':
+                        from .monthly_features import query
+                        return query(bus, **arguments)
                     if operation=='analyze_national_measurement_series':
                         return bus.measurements().analyze_series(**arguments)
                     if operation=='discover_national_measurements' and arguments.get('history_object_code') is not None:
@@ -307,10 +415,13 @@ def load(gateway,contract):
                         return _query_step(bus.measurements(),measurement_mapping[operation],arguments_for_measurements,measurement=True)
                     mapping={'prepare_national_query':'prepare_records','advance_national_query':'advance','get_national_query':'status','read_national_result':'read','cancel_national_query':'cancel'}
                     return _query_step(bus,mapping[operation],arguments)
-                counter=[0,[]]
+                counter=[0,[],{}]
                 token=SOURCE_CALLS.set(counter)
                 try:
                     data=await anyio.to_thread.run_sync(execute)
+                    feature = data.get('daily_features')
+                    if feature and feature.get('coverage') == 'incomplete':
+                        data.setdefault('gaps', []).append(dict(reason='daily_feature_incomplete',message='日特征缺失、重复或字段未通过校验，保留原记录，不补查分钟量测。'))
                     from .guidance import actions
                     next_actions=actions(operation,arguments,data,available_tools=getattr(gateway,'_published_tool_names',lambda:None)())
                     gaps=[gap(item['reason'],item['message'],**item.get('scope',{})) for item in data.get('gaps',[])]
@@ -350,6 +461,8 @@ def load(gateway,contract):
                                 provenance['semantic_notes'] = notes
                         except Exception:
                             pass
+                    provenance.update(projection(counter))
+                    if counter[2]:provenance['next_actions']=[]
                     return result(status,data=data,gaps=gaps,provenance=provenance)
                 except Exception as error:
                     reason=getattr(error,'reason','invalid_query' if isinstance(error,ValueError) else 'provider_execution_failed')
@@ -365,6 +478,18 @@ def load(gateway,contract):
                     if reason=='data_source_is_provider_label':message='data_source_id不能使用来源标签；请用discover_national_measurements按原对象、指标和时间取得已观察绑定，不猜码。'
                     details = dict(getattr(error,'public_details',{}))
                     guidance = {
+                        'case_library_unavailable': '当前未挂载国调研究算例库，请核对历史回放连接配置。',
+                        'case_library_invalid': '算例库文件与验收记录不符，停止下载。',
+                        'source_container_feature_disabled': '当前实例访问 CalculateConMeasHis 曾被国调代理拒绝（4005 未授权），已暂停该服务，本次未回源。请联系总线管理员开通后恢复，禁止自动重试。',
+                        'source_feature_access_denied': '国调代理拒绝当前身份访问专用特征值服务（4005 未授权）。请联系总线管理员核对授权，不自动重试。',
+                        'source_feature_proxy_error': '特征服务代理未成功，请核对桥接版本和服务权限，不自动重试。',
+                        'source_feature_service_error': '特征服务未返回成功业务码，停止本次查询，不解释为无记录。',
+                        'source_feature_invalid_response': '特征返回的对象、端点、统计日期或数值未通过校验，不能用于分析。',
+                        'national_case_atlas_incomplete': '国调 Atlas 缺少完整有效的电网、厂站或线路名录，请核对模型同步状态。',
+                        'national_case_source_changed': '原码、接线或算例版本已变更，请按原范围重新核对。',
+                        'national_case_transformer_budget': '多电压厂站、主变或关联页超出补参预算，未截断。请检查范围。',
+                        'national_case_parameter_budget': '当前范围超过在线补参上限 500 条，未截断。请明确更小范围或选用无补参研究算例。',
+                        'offline_grid_model_not_captured': '本地回放仅有模型目录，未采集完整一次接线与参数。请停止，不跨源补齐。',
                         'model_domain_required': '表未登记唯一模型服务，请显式选择 domain。',
                         'unsupported_model_filter': '模型服务要求唯一字段、eq 运算符和字符串值。',
                         'partitioned_in_requires_single_detail_filter': '大 IN 列表支持一个明细筛选条件。',
@@ -378,6 +503,8 @@ def load(gateway,contract):
                             from .series_alignment import ALIGN_EXAMPLE
                             details['expected_format'] = ALIGN_EXAMPLE
                         safe_validation_messages = {
+                            '需使用匹配的国调对象、指标和数据源编码','交流线路须指定厂站端编码',
+                            '仅线路接受厂站端编码','月份格式为 YYYY-MM','仅允许已结束的北京时间自然月',
                             'Invalid bounded model request', 'Invalid model filters', 'Unknown catalog access mode',
                             'Conditions require field/op/value', 'Unsupported condition operator',
                             'Invalid bounded condition value', 'IN requires 1–1000 values',
@@ -427,12 +554,12 @@ def load(gateway,contract):
                         details['code'] = 'revalidation_required'
                     err_data = {'code': 'revalidation_required', 'reason': reason, **details} if reason in ('measurement_catalog_changed', 'dictionary_revision_changed') else None
                     return result('error',data=err_data,gaps=[gap(reason,message,source_code=getattr(error,'source_code',None),**details)],
-                                  provenance={**({'data_environment':'offline_snapshot','source_accessed':False} if snapshot else {}),'provider_id':PROVIDER_ID,'retry_policy':'explicit_only','remote_cancellation_confirmed':False,'source_access_attempted':counter[0]>0,'source_requests':counter[0],'service_bus_calls':current_bus_calls(counter)})
+                                  provenance={**projection(counter),**({'data_environment':'offline_snapshot','source_accessed':False} if snapshot else {}),'provider_id':PROVIDER_ID,'retry_policy':'explicit_only','remote_cancellation_confirmed':False,'source_access_attempted':counter[0]>0,'source_requests':counter[0],'service_bus_calls':current_bus_calls(counter)})
                 finally:
                     SOURCE_CALLS.reset(token)
             return handler
         handler=bind(function,name)
-        if replay_path:
+        if replay_path or (case_atlas and name in historical_tools):
             from .private_replay import offline
             handler=offline(handler)
         tool=make_tool(handler,name)

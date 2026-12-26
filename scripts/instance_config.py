@@ -231,6 +231,17 @@ def reload_config(state,target_release=None):
                 if read(activefile)!=candidate:raise RuntimeError('Publication state changed during reload')
                 if any(not (state/name).is_file() or (state/name).read_bytes()!=value for name,value in before.items() if name!='connection.json'):raise RuntimeError('Instance identity or credentials changed')
                 if read(state/'connection.json')['headers']!=oldconnection['headers']:raise RuntimeError('Reading credential changed')
+                # Publish the version under the same lock and rollback boundary.
+                next_manifest = deepcopy(manifest)
+                if Path(new['release_path'])!=release:
+                    release_info=new['release_info']
+                    for key in ('release_version','wheel_sha256','installed_from'):
+                        next_manifest.pop(key,None)
+                        if key in release_info:next_manifest[key]=release_info[key]
+                    next_manifest['release']=new['release_path']
+                next_manifest.update(previous_release_path=str(release),release_path=new['release_path'],supervisor_pid=status['supervisor_pid'],tools=count,config_source=str(source),applied_config=str(applied),launcher_source=str(launchfile),
+                                config_applied_at=time.strftime('%Y-%m-%dT%H:%M:%S%z'),bus_connection_configured=new['bus_configured'],config_backup=str(backup))
+                atomic(state/'current.json',next_manifest)
         except BaseException:
             stop(state);atomic(applied,oldconfig);atomic(appliedlaunch,oldlaunch)
             if original is not None:atomic(state/'toolset-management/active.json',original)
@@ -241,17 +252,8 @@ def reload_config(state,target_release=None):
                 temporary.write_bytes(value)
                 temporary.chmod(0o600)
                 temporary.replace(path)
-            status=start(release,state,oldlaunch);manifest['supervisor_pid']=status['supervisor_pid'];atomic(state/'current.json',manifest)
+            status=start(release,state,oldlaunch);atomic(state/'current.json',dict(manifest,supervisor_pid=status['supervisor_pid']))
             raise
-        if Path(new['release_path'])!=release:
-            release_info=new['release_info']
-            for key in ('release_version','wheel_sha256','installed_from'):
-                manifest.pop(key,None)
-                if key in release_info:manifest[key]=release_info[key]
-            manifest['release']=new['release_path']
-        manifest.update(previous_release_path=str(release),release_path=new['release_path'],supervisor_pid=status['supervisor_pid'],tools=count,config_source=str(source),applied_config=str(applied),launcher_source=str(launchfile),
-                        config_applied_at=time.strftime('%Y-%m-%dT%H:%M:%S%z'),bus_connection_configured=new['bus_configured'],config_backup=str(backup))
-        atomic(state/'current.json',manifest)
         return {'status':'reloaded','configuration':str(source),'tools':count,'bus_configured':new['bus_configured'],
                 'policy_preserved':candidate['policy']==original['policy'],'backup':str(backup),'live_bus_checked':False}
 

@@ -270,6 +270,11 @@ class DirectoryProjectionUnitTests(unittest.TestCase):
         async def run():
             resources = await server.list_resources()
             self.assertIn('gateway://directory-facts/v1', {str(r.uri) for r in resources})
+            rules = list(await server.read_resource('gateway://source-access/v1'))
+            policy = json.loads(rules[0].content)
+            self.assertEqual(policy['schema'], 'gateway-source-access/1')
+            self.assertIn('discover_national_bus', policy['protected_tools'])
+            self.assertNotIn('fetch_national_measurements', policy['protected_tools'])
             contents = list(await server.read_resource('gateway://directory-facts/v1'))
             payload = json.loads(contents[0].content)
             self.assertEqual(payload['schema'], SCHEMA)

@@ -85,7 +85,8 @@ class NationalBus:
                     trace.update(source_call_id=info['call_id'],source_service=info['service'],source_method=info['method'],
                                  source_table=info['table'],query_class=info['query_class'],source_bus_code=info['bus_response_code'],
                                  source_business_result=info['bus_result'],returned_record_count=info['returned_records'])
-        self.call=counted_call
+        from .access_guard import protect
+        self.call=protect(counted_call) if call is None else counted_call
         self.root=Path(config['state_path']);self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
         self.path=self.root/'records.sqlite3'
         with self.db() as db:
@@ -155,6 +156,22 @@ class NationalBus:
             raise ValueError('Provide one business_scopes entry per business goal without business_scope')
         if business_goal is not None and business_goals is not None:
             raise ValueError('Provide business_goal or business_goals, not both')
+        from . import daily_features
+        if business_goal in daily_features.GOALS - daily_features.PUBLISHED_GOALS:
+            data.update(business_resolution=dict(business_goal=business_goal, state='coverage_unverified',
+                        next_actions=[], automatic_minute_fallback=False), next_actions=[], choice_points=[],
+                        gaps=[dict(reason='daily_feature_coverage_unverified',message='该对象日特征覆盖尚未核实，未发起查询，不自动补查。')])
+            return data
+        if business_goal in daily_features.GOALS:
+            if object_names is not None or plant_name or sample_minutes != 1:
+                raise ValueError('日特征仅支持单个对象，不指定采样间隔')
+            resolution=daily_features.discover(self,business_goal,object_type,object_name,start_time,end_time,business_scope,preferred_data_source_id)
+            data.update(business_resolution=resolution,next_actions=resolution['next_actions'],choice_points=resolution.get('choice_points',[]))
+            if resolution['missing_inputs']:
+                data['gaps']=[dict(reason='business_query_needs_evidence',message='日特征需唯一对象、完整自然日、明确来源和口径。',scope=dict(missing_inputs=resolution['missing_inputs']))]
+            return data
+        if business_goals and any(g in daily_features.GOALS for g in business_goals):
+            raise ValueError('日特征请逐个使用 business_goal，避免与原始量测混查')
         if business_goal in ('省间通道','省间断面','省间交直流通道'):
             if any(v is not None for v in (object_names,plant_name,object_name,business_scope,
                                             preferred_data_source_id,start_time,end_time)) or (object_type != '电网' and not (business_goal == '省间断面' and object_type == '断面')):
@@ -496,6 +513,8 @@ class NationalBus:
         if group_by:sql+=' GROUP BY '+','.join(ident(c) for c in group_by)
         if not aggregates:
             order=[c for c in ('ID','CREATE_TIME','DATE_TIME','MEAS_TYPE','DATASOURCE_ID','STAT_TYPE') if c in columns]
+            if '_H_STA_POW_' in table:
+                order.extend(c for c in ('CREATE_DATE','ST_ID') if c in columns)
             ordering = ' ORDER BY '+','.join(order or columns[:1])
             sql += ordering
             if partition_sql is not None:
@@ -509,6 +528,9 @@ class NationalBus:
               'aggregate':bool(aggregates),'group_by':list(group_by),'row_identity_verified':bool(aggregates) or 'ID' in output,'scan_cost':'unknown','transaction_snapshot_verified':False}
         if partition_sql is not None:
             plan.update(partition_sql=partition_sql, partition_index=0, partition_start_page=1, partition_completed_count=0)
+        from .daily_features import describe
+        if (feature := describe(plan)):
+            plan['daily_features']=feature
         plan['execution_policy']=execution_policy(self.config,table,bool(aggregates))
         plan['row_identity_verified']=row_identity_strategy(plan)!='page_position'
         plan['request']={'table':table,'columns':columns,'filters':filters,'domain':domain,'group_by':group_by,'aggregates':aggregates,'page_size':page_size,'max_source_calls':max_source_calls}
@@ -592,6 +614,7 @@ class NationalBus:
                 if remaining<=0 or (previous_page_seconds is not None and remaining<max(1,previous_page_seconds*1.2)):
                     break
                 with self.db() as db:
+                    db.execute('BEGIN IMMEDIATE')
                     r,p=self._job(db,job_id)
                     if r['state'] in {'succeeded','cancelled','budget_exhausted'} or (r['state']=='failed' and not retry_failed) or replan_required(p,r['state']):break
                     policy=p.get('execution_policy') or execution_policy(self.config,p['table'],p['aggregate'])
@@ -610,6 +633,7 @@ class NationalBus:
                     if time.monotonic()>deadline:raise TimeoutError()
                     if r['expected'] is not None and r['expected']!=result['reported_count']:raise BridgeError('source_count_changed')
                     with self.db() as db:
+                        db.execute('BEGIN IMMEDIATE')
                         current,_=self._job(db,job_id)
                         if current['state']=='cancelled':break
                         payload_bytes=0
@@ -684,7 +708,10 @@ class NationalBus:
                                       if key not in value['row'] or code != value['row'][key]}
             task=task_status(job_id,'record_query',job['state'],completed=max(0,job['page']-1),total=None,unit='pages',
                              recovery='new_task' if replan_required(plan,job['state']) else 'explicit_retry' if job['state']=='failed' else None)
-            return {'task':task,'job_id':job_id,'service_bus_calls':self.bus_call_history('records',job_id,job['attempts']),'state':job['state'],'rows':[v['row'] for v in values],
+            from .daily_features import audit, describe
+            feature=describe(plan)
+            extra={'daily_features':audit(feature,values,seq==0 and not has_more and job['state']=='succeeded')} if feature else {}
+            return {**extra,'task':task,'job_id':job_id,'service_bus_calls':self.bus_call_history('records',job_id,job['attempts']),'state':job['state'],'rows':[v['row'] for v in values],
                     'source_codes':[v['codes'] for v in values],'next_cursor':token,'row_identity_verified':row_identity_strategy(plan)!='page_position','gaps':identity_gaps(plan),'partial':job['state']!='succeeded',
                     'data_coverage':'unknown','transaction_snapshot_verified':False,
                     'exact_reconciliation':reconciliation_scope(row_identity=row_identity_strategy(plan)!='page_position'),
