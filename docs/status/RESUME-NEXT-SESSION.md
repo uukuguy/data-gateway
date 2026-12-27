@@ -1,8 +1,11 @@
 # Next-Session Handoff
 
-> Updated: 2026-12-27 +08:00 · P0 离线联调，从 `main 8895bd5` 和 Capstone `dev 5126a8e74` 开始。用 `git log -1 -- docs/status/RESUME-NEXT-SESSION.md` 定位本次交接。未部署。
+> 更新于 2026-12-27 +08:00。基于 `main 4f71669`，最新网关实现 `272dfa7`。用 `git log -1 -- docs/status/RESUME-NEXT-SESSION.md` 定位本次交接。云端合成验证完成，未在内网部署。
 
 ## TL;DR
+
+- 首读[组合工具、采样窗与内网复验](../validation/2026-12-27-sample-window.md)。本轮与 Capstone `dev 00c33956a` 之后的研究恢复改动联调。客户端和网关可独立回滚。先核对实例实际发布的 `companion_tools`，再看本地或量测时序是否满足 `sample_summary` 条件。默认生产工具集、示例工具集和站内定制工具集须分别核对。
+- 精确检索未命中时同对象候选只供选口径。区分功率矩形估算与区间电量合计，检查并列最大值截断标识。新增 4 条定理、64 组判定、7 个错误变体。整套证明、两类 MCP 回放及 226 项离线检查通过，真实业务数据继续只在内网复验。
 
 - `7363098` 后又修复了冷启动和快照身份，部署须取本文件最新提交。版本固定和未固定的合成快照均已用 MCP 对照。内网先核对 `instance-profile`、`directory-facts` 和授权工具回执的来源、业务版本、结构指纹。客户端的工具目录修订另记。
 - [P07、P10](../WORKLIST.md) 继续 active。先看[新旧四组合与上线顺序](../validation/2026-12-27-p0-release.md)。开发实例先升级网关，再升级 Capstone。核对真实提交、实例身份、目录修订、授权工具、保护资源和日特征 v2，再从冲突项与半窗缺测开始验收。
@@ -19,7 +22,7 @@ make check-gateway-verification CAPSTONE_ROOT=../capstone
 (cd ../capstone && make check-gateway-handoff DATA_GATEWAY_ROOT=../data-gateway)
 ```
 
-[本次结果与证明范围](../validation/2026-12-27-p0-release.md)分别记账。内网真实模型、达梦快照、总线性能和实例切换仍待实测。
+[上一轮 P0 结果](../validation/2026-12-27-p0-release.md)与[本轮验证范围](../validation/2026-12-27-sample-window.md)分别记账。内网真实模型、达梦快照、总线性能和实例切换仍待实测。
 
 ## 接续原任务
 
