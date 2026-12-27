@@ -12331,7 +12331,11 @@
             "source_access": "production_model_service"
           },
           "execution_choice": "生产量测先准备再取数；结果保留网关，分析直接传引用。任务须start后显式advance，不会自行后台完成。",
-          "exploration": null
+          "exploration": null,
+          "companion_tools": [
+            "prepare_production_measurement_query",
+            "read_measurement_result"
+          ]
         }
       }
     },

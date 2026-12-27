@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from data_gateway.contracts import StatisticsQuery, gap, parse_time, result, subquery_gaps, validate_window
 from .measurement import SourceError
 from data_gateway.monthly_cache import MonthlySamples
-from data_gateway.statistics import Accumulator, bucket_end, bucket_start, expected_points, normalize_points
+from data_gateway.statistics import Accumulator, bucket_end, bucket_start, expected_points, normalize_points, sample_summary
 
 
 class Operations:
@@ -204,6 +204,10 @@ class Operations:
                        'basis': 'source_samples', 'mean_definition': 'arithmetic mean of valid source samples',
                        'extrema_ties': 'earliest occurrence', 'threshold_definition': 'strictly greater; above_days counts distinct local dates',
                        'interval': '[start_time, end_time)', **quality}
+        if operation == 'series' and status == 'ok':
+            summary = sample_summary(dataset, start, end, self._step_minutes(dataset), data['points'], accumulator, quality)
+            if summary is not None:
+                calculation['sample_summary'] = summary
         return result(status, data, gaps, {'data_ref': dataset.id, 'object_name': dataset.object_name,
                                           'indicator': dataset.indicator, 'unit': dataset.unit, 'origin': dataset.origin,
                                           'metadata_source': dataset.metadata_source, 'source_group': dataset.service_group,

@@ -52,6 +52,19 @@ def check_claims():
     print("Lean and Python agree on 64 claim and 16 candidate inputs")
 
 
+def check_series():
+    from data_gateway.statistics import window_claims
+
+    rows = check_proofs(LEAN, "Series")
+    expected = []
+    for i in range(64):
+        verdict = window_claims(*(bool(i & (1 << bit)) for bit in range(6)))
+        expected.append(" ".join(str(x).lower() for x in verdict))
+    if rows != expected:
+        raise RuntimeError("Lean and Python window summary guards differ")
+    print("Lean and Python agree on all 64 sample summary inputs")
+
+
 def check_station():
     from epri_national_dispatch_bus.ah4 import analysis_permissions
 
@@ -229,6 +242,7 @@ if __name__ == "__main__":
         raise RuntimeError("Expected enabled assertions and a pinned TLC build")
     check_admission()
     check_claims()
+    check_series()
     check_station()
     check_navigation()
     check_model(

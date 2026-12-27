@@ -33,6 +33,7 @@ class BusUsageTests(unittest.TestCase):
                 self.assertEqual(after[key],before[key])
             for a,b in zip(after['tools'],before['tools']):
                 self.assertEqual(a['execution'],b['execution']);self.assertEqual(a['selection'],b['selection'])
+                self.assertEqual(a['contract']['capability_summary'], b['contract']['capability_summary'])
 
     def test_actual_describe_contract_exposes_usage_without_mutation(self):
         doc=json.loads((DEFAULTS/'epri_measurement_events.json').read_text());item=doc['tools'][0]

@@ -38,6 +38,65 @@ class GatewayTests(unittest.TestCase):
     def window(self):
         return {'data_ref': 'load', 'start_time': '2024-07-01T00:00:00+08:00', 'end_time': '2024-07-01T01:00:00+08:00'}
 
+    def test_series_summary_uses_the_entire_normalized_grid_and_separates_quantity_kinds(self):
+        self.points[2].update(valid=True, value=8)
+        self.save()
+        response = self.gateway().get_operation_series(**self.window())
+        summary = response['calculation']['sample_summary']
+        self.assertEqual(summary['valid_points'], 4)
+        self.assertEqual(summary['maximum'], 8)
+        self.assertEqual(summary['maximum_times'], [p['time'] for p in self.points[1:3]])
+        self.assertTrue(summary['maximum_times_complete'])
+        self.assertEqual(summary['rectangular_estimate']['value'], 5.0)
+        self.assertEqual(summary['rectangular_estimate']['unit'], 'MWh')
+        self.assertNotIn('interval_sum', summary)
+        self.catalog['datasets'][0].update(value_kind='energy', unit='MWh')
+        self.save()
+        energy = self.gateway().get_operation_series(**self.window())['calculation']['sample_summary']
+        self.assertEqual(energy['interval_sum']['value'], 20)
+        self.assertNotIn('rectangular_estimate', energy)
+        self.catalog['datasets'][0]['unit'] = 'MW'
+        self.save()
+        unknown = self.gateway().get_operation_series(**self.window())['calculation']['sample_summary']
+        self.assertNotIn('interval_sum', unknown)
+        self.assertNotIn('rectangular_estimate', unknown)
+
+    def test_series_claims_require_verified_meaning_and_exact_grid_boundaries(self):
+        self.assertNotIn('sample_summary', self.gateway().get_operation_series(**self.window())['calculation'])
+        self.points[2].update(valid=True, value=1)
+        self.save()
+        clipped = {**self.window(), 'end_time': '2024-07-01T00:51:00+08:00'}
+        response = self.gateway().get_operation_series(**clipped)
+        self.assertEqual(response['calculation']['valid_points'], 4)
+        self.assertNotIn('sample_summary', response['calculation'])
+        self.catalog['datasets'][0]['semantics_confirmed'] = False
+        self.save()
+        self.assertNotIn('sample_summary', self.gateway().get_operation_series(**self.window())['calculation'])
+
+    def test_tied_peak_list_is_bounded_and_marks_omissions(self):
+        self.catalog['datasets'][0]['step_minutes'] = 1
+        self.points = [{'time': f'2024-07-01T00:{i:02d}:00+08:00', 'valid': True, 'value': 0}
+                       for i in range(60)]
+        self.save()
+        response = self.gateway().get_operation_series(**self.window())
+        summary = response['calculation']['sample_summary']
+        self.assertEqual(len(response['data']['points']), 60)
+        self.assertEqual(summary['maximum_time_count'], 60)
+        self.assertEqual(len(summary['maximum_times']), 16)
+        self.assertFalse(summary['maximum_times_complete'])
+
+    def test_catalog_miss_suggests_only_same_object_and_kind_without_promoting_candidates(self):
+        gateway = self.gateway()
+        response = gateway.find_operation_data(query='测试电网 未知量', kind='timeseries')
+        self.assertEqual(response['status'], 'unavailable')
+        self.assertEqual(response['data'], [])
+        scope = response['gaps'][0]['scope']
+        self.assertEqual([d['data_ref'] for d in scope['catalog_candidates']], ['load'])
+        self.assertFalse(scope['candidates_truncated'])
+        for query, kind in [('电网 未知量', 'timeseries'), ('测试电网 未知量', 'records')]:
+            miss = gateway.find_operation_data(query=query, kind=kind)
+            self.assertNotIn('catalog_candidates', miss['gaps'][0]['scope'])
+
     def stats(self, gateway, **query):
         response = gateway.get_operation_statistics(queries=[query])
         return response['data'][0]['result'] if response['data'] else response

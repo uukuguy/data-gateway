@@ -5,6 +5,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 THEOREMS = {
+    "Series": {"wholeExact", "estimateExact", "additiveExact", "exclusiveAmounts"},
     "Claims": {"completeOnly", "topRequiresGrid", "integralRequiresSinglePowerDay",
                "candidateRequiresPair", "independentSectionPeak"},
     "Station": {"replayWithoutOperating", "operatingRequiresEvidence", "overloadRequiresRating"},
@@ -16,6 +17,15 @@ THEOREMS = {
                   "explicitRetryOnly", "unknownStopped", "doneExact", "continueExact"},
 }
 MUTATIONS = {
+    "Series": [
+        ("wholeExact", "confirmed && covered && aligned", "covered && aligned"),
+        ("wholeExact", "confirmed && covered && aligned", "confirmed && aligned"),
+        ("wholeExact", "confirmed && covered && aligned", "confirmed && covered"),
+        ("estimateExact", "known && power", "power"),
+        ("additiveExact", "known && energy", "energy"),
+        ("estimateExact", "power && !energy", "power"),
+        ("additiveExact", "energy && !power", "energy"),
+    ],
     "Claims": [
         ("completeOnly", "finished && exact && valid", "finished && valid"),
         ("candidateRequiresPair", "valueOk && timeOk", "valueOk"),

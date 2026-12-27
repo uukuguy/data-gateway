@@ -23,8 +23,9 @@ make check-gateway-verification CAPSTONE_ROOT=../capstone
 | Navigation | 口径 16、冷启动默认项 16、快照准入 16、来源 64、量测动作 8、回执 16、发布过滤 16 | `navigation_policy.py`、`data_gateway/navigation.py`。任何一项正面证据缺失均不能将历史源用作可直接准备的来源 |
 | Claims | 日段声明 64、候选 16 | `daily_features.py` |
 | Station | 站级权限 32 | `ah4.py` |
+| Series | 完整采样窗、矩形积分与分时电量求和 64 | `statistics.py`、`service_bus.py`。仅完整且对齐、口径已确认的采样窗可给出窗口摘要。功率估算与分时电量合计互斥，缺少适用单位时两者均不发布 |
 
-共 36 条定理、349 组实现对照和 40 个 Lean 反例。TLC 在五个有限模型分别检查 2,304、359、89、20、10 个不同状态（Navigation、Guard、Job、Publication、Release），分别拒绝 6、5、4、5、4 个安全变异，另拒绝 1、2、1、0、0 个活性变异。状态数是当前配置的观测值。数据解析与跨层传递还需真实函数和协议测试。
+共 40 条定理、413 组实现对照和 47 个 Lean 反例。TLC 在五个有限模型分别检查 2,304、359、89、20、10 个不同状态（Navigation、Guard、Job、Publication、Release），分别拒绝 6、5、4、5、4 个安全变异，另拒绝 1、2、1、0、0 个活性变异。状态数是当前配置的观测值。数据解析与跨层传递还需真实函数和协议测试。
 
 - `Navigation.tla` 以两个目标覆盖混合批次、同代检查、签发前失效、受保护窗口与最终授权过滤。在 `Next` 弱公平时最终抵达发布决定。详见[导航回执](../../docs/integration/2026-12-26-gateway-navigation-v1.md)。
 - `Guard.tla` 在完成或放弃动作弱公平的假设下，检查占位最终释放。放弃、超时也能释放占位，不能据此推断每个请求都成功。未证明多进程共享预算或任意网络故障下的恢复。

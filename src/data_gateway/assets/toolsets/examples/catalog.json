@@ -838,7 +838,26 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按对象或指标查找已登记的数据引用、单位与采样间隔。登记状态不代表实际时间覆盖。",
+          "applicable_questions": [
+            "给定对象有哪些已绑定时序",
+            "电网、厂站的负荷、功率、电量、电压等指标是否已登记",
+            "哪个数据引用与目标指标、单位及粒度一致"
+          ],
+          "output_reference_kinds": [
+            {
+              "field": "data_ref",
+              "kind": "registered_dataset"
+            }
+          ],
+          "execution_choice": "未知引用先用简短对象名或指标名检索。空格分隔的词须全部命中目录，不要带查询时刻。按对象、指标、单位和粒度核对候选后复用引用。",
+          "companion_tools": [
+            "get_operation_series",
+            "get_operation_statistics"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

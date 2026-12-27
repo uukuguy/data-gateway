@@ -109,3 +109,59 @@ def test_exploration_cannot_override_published_identity():
     )
     entry = service.discover()["exploration_entrypoints"][0]
     assert (entry["tool"], entry["provider_id"]) == ("bus__fetch", "bus")
+
+
+def test_reference_links_follow_actual_dataset_publications(tmp_path):
+    from pathlib import Path
+
+    from data_gateway.registered_contracts import RegisteredContracts
+    from data_gateway.service import Gateway
+    from data_gateway.toolset_management import ToolsetManagement
+
+    config = Path(__file__).resolve().parents[1] / "examples/synthetic/gateway.json"
+    runtime = ToolsetManagement(Gateway.from_file(config), tmp_path / "state").runtime
+    service = RegisteredContracts(runtime, [])
+
+    def directory():
+        snapshot = Snapshot(service, {"instance_id": "example"}, "granted")
+        return {row["name"]: row["capability"] for row in snapshot.catalog({"view": "tools"})["items"]}
+
+    before = directory()
+    assert before["get_operation_series"]["semantics"]["companion_tools"] == ["find_operation_data"]
+    assert before["get_operation_series"]["semantics"]["input_reference_kinds"] == [
+        {"kind": "registered_dataset", "parameter": "data_ref"}
+    ]
+    assert before["find_operation_data"]["semantics"]["output_reference_kinds"] == [
+        {"kind": "registered_dataset", "field": "data_ref"}
+    ]
+    assert set(before["find_operation_data"]["semantics"]["companion_tools"]) == {
+        "get_operation_series", "get_operation_statistics"
+    }
+    runtime.published.remove("find_operation_data")
+    after = directory()
+    assert after["get_operation_series"]["semantics"]["companion_tools"] == []
+    assert before["get_operation_series"]["summary_revision"] != after["get_operation_series"]["summary_revision"]
+
+
+def test_installed_dependencies_are_declared_by_the_same_provider():
+    import json
+    from pathlib import Path
+
+    files = Path(__file__).resolve().parents[1] / "src/data_gateway/assets/toolsets/defaults"
+    installed = {}
+    for path in files.glob("*.json"):
+        document = json.loads(path.read_text())
+        for tool in document["tools"]:
+            installed[tool["name"]] = (document["metadata"]["provider_id"], tool)
+    for name, producer in [
+        ("fetch_production_measurements", "prepare_production_measurement_query"),
+        ("query_object_series", "list_object_metrics"),
+        ("list_object_metrics", "find_business_objects"),
+        ("discover_metric_sources", "list_object_metrics"),
+        ("get_metric_availability", "list_object_metrics"),
+        ("list_metric_coverage_index", "list_object_metrics"),
+    ]:
+        provider, tool = installed[name]
+        assert producer in tool["contract"]["capability_summary"]["companion_tools"]
+        assert provider == installed[producer][0]
+        assert installed[producer][1]["annotations"]["readOnlyHint"] is True

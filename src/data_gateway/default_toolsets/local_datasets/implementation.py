@@ -13,7 +13,7 @@ async def get_network_snapshot(object_name: str, at_time: str) -> Result:
 
 @tool_definition(annotations=ANNOTATIONS)
 async def get_operation_series(data_ref: str, start_time: str, end_time: str) -> Result:
-    """查询运行指标的源采样序列，保留有效性和质量。时间带时区且[start,end)。取数步长由已登记数据定义确定；日/月聚合与极值应调用统计工具。超大序列明确提示缩短范围，不静默截断。"""
+    """查询运行指标的源采样序列，保留有效性和质量。时间带时区且[start,end)。优先读 calculation.sample_summary（仅完整对齐且语义已确认的窗口可能提供），含采样数、峰值和并列时刻。maximum_times_complete=false 时须核对 points。interval_sum 是分时电量求和，rectangular_estimate 是按步长的功率矩形积分估算，不能当作计量值。分组聚合用统计工具。超大序列明确提示缩短范围，不静默截断。"""
     context = current_context()
     return await context.execute('get_operation_series', data_ref=data_ref, start_time=start_time, end_time=end_time)
 

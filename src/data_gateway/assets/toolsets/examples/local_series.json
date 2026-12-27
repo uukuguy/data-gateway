@@ -30,7 +30,7 @@
     {
       "id": "get_operation_series",
       "name": "get_operation_series",
-      "description": "查询运行指标的源采样序列，保留有效性和质量。时间带时区且[start,end)。取数步长由已登记数据定义确定；日/月聚合与极值应调用统计工具。超大序列明确提示缩短范围，不静默截断。",
+      "description": "查询运行指标的源采样序列，保留有效性和质量。时间带时区且[start,end)。优先读 calculation.sample_summary（仅完整对齐且语义已确认的窗口可能提供），含采样数、峰值和并列时刻。maximum_times_complete=false 时须核对 points。interval_sum 是分时电量求和，rectangular_estimate 是按步长的功率矩形积分估算，不能当作计量值。分组聚合用统计工具。超大序列明确提示缩短范围，不静默截断。",
       "input_schema": {
         "properties": {
           "data_ref": {
@@ -155,7 +155,7 @@
       },
       "contract": {
         "name": "get_operation_series",
-        "description": "查询运行指标的源采样序列，保留有效性和质量。时间带时区且[start,end)。取数步长由已登记数据定义确定；日/月聚合与极值应调用统计工具。超大序列明确提示缩短范围，不静默截断。",
+        "description": "查询运行指标的源采样序列，保留有效性和质量。时间带时区且[start,end)。优先读 calculation.sample_summary（仅完整对齐且语义已确认的窗口可能提供），含采样数、峰值和并列时刻。maximum_times_complete=false 时须核对 points。interval_sum 是分时电量求和，rectangular_estimate 是按步长的功率矩形积分估算，不能当作计量值。分组聚合用统计工具。超大序列明确提示缩短范围，不静默截断。",
         "input_schema": {
           "properties": {
             "data_ref": {
@@ -577,7 +577,28 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "读取已绑定指标的源采样序列与逐点质量。",
+          "applicable_questions": [
+            "指定对象和指标在某一时刻的读数及单位",
+            "电网运行中负荷、功率、电量、电压等已登记指标的采样点或时间曲线",
+            "带时区时间窗内的原始采样点和有效性"
+          ],
+          "prerequisites": [
+            "从已绑定数据目录选择唯一匹配的时序引用，核对对象、指标与时间粒度。"
+          ],
+          "input_reference_kinds": [
+            {
+              "parameter": "data_ref",
+              "kind": "registered_dataset"
+            }
+          ],
+          "execution_choice": "单点用从目标到下一采样边界的窗口。核对有效性，缺测不当作零。窗口摘要见 calculation.sample_summary，保留来源、步长及估算假设。",
+          "companion_tools": [
+            "find_operation_data"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -1278,7 +1299,28 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "对绑定序列按声明的采样口径和时间范围计算统计值。",
+          "applicable_questions": [
+            "某时段指定指标的最大值、最小值、均值或累计量",
+            "已登记负荷、功率、电量等时序指标的统计和聚合"
+          ],
+          "prerequisites": [
+            "核对目录发布的统计能力、单位、输入粒度和分组口径。"
+          ],
+          "input_reference_kinds": [
+            {
+              "parameter": "queries[].data_ref",
+              "kind": "registered_dataset"
+            }
+          ],
+          "execution_choice": "只在登记的统计量和分组满足要求时使用。点值、全体并列时刻或需逐点核对的情况保留源序列。",
+          "companion_tools": [
+            "find_operation_data",
+            "get_operation_series"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

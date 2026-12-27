@@ -16,7 +16,14 @@ def refresh(document):
                     output_schema=tool.fn_metadata.output_schema,
                     annotations=impl.annotations_for(name).model_dump(exclude_none=True,by_alias=True))
         item.setdefault('contract',{})['usage']=usage_for(document['id'],name)
-        item['contract']['capability_summary']=capability_for(document['id'],name)
+        # Names and links are declared by each registration. Refreshing the
+        # provider schema must not erase these catalog-only selection hints.
+        previous = item['contract'].get('capability_summary') or {}
+        summary = capability_for(document['id'], name)
+        for key in ('search_aliases', 'companion_tools'):
+            if key in previous:
+                summary.setdefault(key, previous[key])
+        item['contract']['capability_summary'] = summary
     return document
 
 

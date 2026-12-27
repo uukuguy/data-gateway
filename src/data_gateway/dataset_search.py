@@ -9,11 +9,26 @@ class Operations:
         if kind is not None and kind not in {'timeseries', 'records', 'snapshot', 'documents'}:
             raise ValueError('unknown dataset kind')
         tokens = query.lower().split()
-        matches = [self.catalog.describe(d) for d in self.catalog.datasets.values()
-                   if (include_unmapped or d.backend != 'unavailable') and (kind is None or d.kind == kind) and
-                   all(token in ' '.join([d.id, d.object_name, d.indicator, d.definition, *d.aliases]).lower() for token in tokens)]
+        candidates = [d for d in self.catalog.datasets.values()
+                      if (include_unmapped or d.backend != 'unavailable') and (kind is None or d.kind == kind)]
+        matches = [self.catalog.describe(d) for d in candidates
+                   if all(token in ' '.join([d.id, d.object_name, d.indicator, d.definition, *d.aliases]).lower() for token in tokens)]
+        # A multi-term miss is still a miss. Offer bounded configuration
+        # hints only for a literal object name within this same filtered view.
+        scope = {}
+        if not matches and len(tokens) > 1 and kind in (None, 'timeseries'):
+            alternatives = [d for d in candidates if d.kind == 'timeseries' and d.backend != 'unavailable'
+                            and d.object_name.lower() in tokens]
+            if alternatives:
+                scope = {'match': 'object_only', 'catalog_candidates': [
+                    {'data_ref': d.id, 'object_name': d.object_name, 'indicator': d.indicator,
+                     'unit': d.unit, 'semantics_confirmed': d.semantics_confirmed} for d in alternatives[:8]],
+                    'candidates_truncated': len(alternatives) > 8}
         return result('ok' if matches else 'unavailable', matches,
-                      [] if matches else [gap('metric_not_mapped', 'No catalog match; use a shorter object or indicator name')],
+                      [] if matches else [gap('metric_not_mapped',
+                          'No exact match. Check the object-only candidates against the requested metric and unit. '
+                          'They are not observations.' if scope else 'No catalog match; use a shorter object or indicator name',
+                          **scope)],
                       calculation={'operation': 'catalog_discovery', 'scope': 'gateway_configuration', 'upstream_catalog_discovered': False})
 
 

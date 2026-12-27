@@ -11,6 +11,56 @@ def expected_points(start, end, step_minutes):
     return max(0, math.ceil((end.timestamp() + 8 * 3600) / step) - math.ceil((start.timestamp() + 8 * 3600) / step))
 
 
+def window_claims(confirmed, covered, aligned, power, energy, known_unit):
+    """Permissions for a complete-window calculation, checked against Series.lean."""
+    complete = confirmed and covered and aligned
+    return (complete, complete and known_unit and power and not energy,
+            complete and known_unit and energy and not power)
+
+
+def sample_summary(dataset, start, end, step, points, accumulator, quality):
+    """Summarize exactly the returned grid. An estimate is never a meter reading."""
+    if not points:
+        return None
+    power = dataset.value_kind == 'power'
+    energy = dataset.value_kind == 'energy'
+    units = ('W', 'kW', 'MW', 'GW')
+    known_unit = (power and dataset.unit in units) or (energy and dataset.unit in {u + 'h' for u in units})
+    covered = (quality['coverage'] == 'complete' and len(points) == accumulator.count == quality['expected_points'])
+    # Matching the count alone does not rule out offset windows or duplicates.
+    delta = timedelta(minutes=step)
+    aligned = (covered and len(points) * delta == end - start and
+               all(parse_time(point['time']) == start + i * delta for i, point in enumerate(points)))
+    complete, estimate, additive = window_claims(
+        dataset.semantics_confirmed, covered, aligned, power, energy, known_unit)
+    if not complete:
+        return None
+    times = []
+    ties = 0
+    for point in points:
+        if point['value'] == accumulator.maximum['value']:
+            ties += 1
+            if ties <= 16:
+                times.append(point['time'])
+    summary = {
+        'basis': 'returned_source_samples', 'value_kind': dataset.value_kind, 'unit': dataset.unit,
+        'step_minutes': step, 'valid_points': accumulator.count,
+        'start_time': start.isoformat(), 'end_time_exclusive': end.isoformat(),
+        'mean': accumulator.total / accumulator.count, 'maximum': accumulator.maximum['value'],
+        'maximum_times': times, 'maximum_time_count': ties, 'maximum_times_complete': len(times) == ties,
+    }
+    if additive:
+        summary['interval_sum'] = {'value': accumulator.total, 'unit': dataset.unit, 'method': 'sum_energy_buckets'}
+    if estimate:
+        value = accumulator.total * (step / 60)
+        if math.isfinite(value):
+            summary['rectangular_estimate'] = {
+                'value': value, 'unit': dataset.unit + 'h', 'method': 'sum_power_times_step_hours',
+                'assumption': 'Each power sample represents the following interval. This is not metered energy.',
+            }
+    return summary
+
+
 def bucket_start(stamp, resolution):
     if resolution == 'hour':
         return stamp.replace(minute=0, second=0, microsecond=0)
