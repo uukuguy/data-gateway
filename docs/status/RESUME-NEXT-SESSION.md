@@ -4,7 +4,8 @@
 
 ## TL;DR
 
-- 首读[组合工具、采样窗与内网复验](../validation/2026-12-27-sample-window.md)。本轮与 Capstone `dev 00c33956a` 之后的研究恢复改动联调。客户端和网关可独立回滚。先核对实例实际发布的 `companion_tools`，再看本地或量测时序是否满足 `sample_summary` 条件。默认生产工具集、示例工具集和站内定制工具集须分别核对。
+- 首读[组合工具、采样窗与内网复验](../validation/2026-12-27-sample-window.md)。与 [Capstone PR #867](https://github.com/uukuguy/capstone/pull/867)（实现 `981b5828d`）完成联调，见[消费侧回归](https://github.com/uukuguy/capstone/blob/1391a3da3ccc30d657b478e357e7775973e9c22d/docs/reviews/2026-12-27-research-recovery.md)。客户端和网关可独立回滚。先核对实例实际发布的 `companion_tools`，再看本地或量测时序是否满足 `sample_summary` 条件。默认生产工具集、示例工具集和站内定制工具集须分别核对。
+- 云端常驻 MCP 的只读发布清单与本轮隔离模型实验均使用 `examples/synthetic/gateway.json`，量测关闭。常驻清单中 6 个 `synthetic-example` 工具提供样例，3 个 `grid-default` 工具支持目录与区域，另有 5 个基础工具。与内网实际提供方分开验收，先确认发布修订和来源范围。
 - 精确检索未命中时同对象候选只供选口径。区分功率矩形估算与区间电量合计，检查并列最大值截断标识。新增 4 条定理、64 组判定、7 个错误变体。整套证明、两类 MCP 回放及 226 项离线检查通过，真实业务数据继续只在内网复验。
 
 - `7363098` 后又修复了冷启动和快照身份，部署须取本文件最新提交。版本固定和未固定的合成快照均已用 MCP 对照。内网先核对 `instance-profile`、`directory-facts` 和授权工具回执的来源、业务版本、结构指纹。客户端的工具目录修订另记。
