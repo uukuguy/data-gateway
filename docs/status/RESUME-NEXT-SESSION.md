@@ -1,14 +1,14 @@
 # Next-Session Handoff
 
-> 更新于 2026-12-27 +08:00。基于 `main 4f71669`，最新网关实现 `272dfa7`。用 `git log -1 -- docs/status/RESUME-NEXT-SESSION.md` 定位本次交接。云端合成验证完成，未在内网部署。
+> 更新于 2026-12-27 +08:00。联调验收基线为本仓 `main 146c76e` 与 [Capstone `dev 1ea864bfa`](https://github.com/uukuguy/capstone/commit/1ea864bfa2b9e3107ec863b86fe9384c27513de9)。网关实现 `272dfa7`，实测版本 `067c9d6` 到 `146c76e` 仅更新文档。云端合成验证完成，内网尚未部署本轮版本。
 
 ## TL;DR
 
-- 首读[组合工具、采样窗与内网复验](../validation/2026-12-27-sample-window.md)。与 [Capstone PR #867](https://github.com/uukuguy/capstone/pull/867)（实现 `981b5828d`）完成联调，见[消费侧回归](https://github.com/uukuguy/capstone/blob/1391a3da3ccc30d657b478e357e7775973e9c22d/docs/reviews/2026-12-27-research-recovery.md)。客户端和网关可独立回滚。先核对实例实际发布的 `companion_tools`，再看本地或量测时序是否满足 `sample_summary` 条件。默认生产工具集、示例工具集和站内定制工具集须分别核对。
+- 首读[组合工具、采样窗与内网复验](../validation/2026-12-27-sample-window.md)。[Capstone PR #867](https://github.com/uukuguy/capstone/pull/867) 已合入 `dev`，见[消费侧回归及复验步骤](https://github.com/uukuguy/capstone/blob/1ea864bfa2b9e3107ec863b86fe9384c27513de9/docs/reviews/2026-12-27-research-recovery.md)。先升级网关，分别核对生产、示例和站内定制工具集实际发布的 `companion_tools`。用获准的小时间窗验证单点读数，再对照连续时序和缺测时序的 `sample_summary` 准入与回源次数。来源不符、峰值不符或缺测却产生整窗结论时暂停升级，保留现场。客户端和网关可独立回滚。
 - 云端常驻 MCP 的只读发布清单与本轮隔离模型实验均使用 `examples/synthetic/gateway.json`，量测关闭。常驻清单中 6 个 `synthetic-example` 工具提供样例，3 个 `grid-default` 工具支持目录与区域，另有 5 个基础工具。与内网实际提供方分开验收，先确认发布修订和来源范围。
 - 精确检索未命中时同对象候选只供选口径。区分功率矩形估算与区间电量合计，检查并列最大值截断标识。新增 4 条定理、64 组判定、7 个错误变体。整套证明、两类 MCP 回放及 226 项离线检查通过，真实业务数据继续只在内网复验。
 
-- `7363098` 后又修复了冷启动和快照身份，部署须取本文件最新提交。版本固定和未固定的合成快照均已用 MCP 对照。内网先核对 `instance-profile`、`directory-facts` 和授权工具回执的来源、业务版本、结构指纹。客户端的工具目录修订另记。
+- 冷启动和快照身份修复已包含在上述基线。版本固定和未固定的合成快照均已用 MCP 对照。内网先核对 `instance-profile`、`directory-facts` 和授权工具回执的来源、业务版本、结构指纹。客户端的工具目录修订另记。
 - [P07、P10](../WORKLIST.md) 继续 active。先看[新旧四组合与上线顺序](../validation/2026-12-27-p0-release.md)。开发实例先升级网关，再升级 Capstone。核对真实提交、实例身份、目录修订、授权工具、保护资源和日特征 v2，再从冲突项与半窗缺测开始验收。
 - 发现按[gateway-navigation/1](../integration/2026-12-26-gateway-navigation-v1.md)签发经口径、来源和发布过滤的动作。混合批次只允许复核已解项，不能把目录建议当作覆盖。分页扣账、派发和写页分别有状态前置条件。未知调用先查原任务，禁止自动重发。
 - [回源保护](../integration/2026-12-23-gateway-source-access-v1.md)在网关和新版客户端各自进程内有效。两独立网关进程对同一合成源的峰值仍是 2。多副本上线前需要同源限流或单活，P1 补共享预算和故障演练。

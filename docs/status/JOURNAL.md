@@ -1867,3 +1867,4 @@ TDD新测试证明无名单和旧名单之外表均可准备，122 provider、14
 - 19:57 网关实现 `272dfa7` 发布同提供方、同实例获准的组合工具提示与同对象指标候选。本地与量测序列依据覆盖、步长、口径和单位决定是否提供采样窗摘要。详见[组合工具、采样窗与跨仓复验](../validation/2026-12-27-sample-window.md)。
 - 19:57 公开合成数据逐点复算与 MCP 一致。40 条 Lean 定理、413 组实现对照、47 个变体、5 个 TLC 模型及 28 个反例通过。JDK 21 参加的四组门禁 344 项及 7 个子测试通过，离线集 226 项零远端请求，两类 Capstone MCP 回放通过。未部署。先在内网核对实例目录修订和实际授权，再复验单点、完整和缺测窗口。
 - 20:58 [Capstone PR #867](https://github.com/uukuguy/capstone/pull/867) 用 DeepSeek Flash 与本仓 `067c9d6` 的合成网关完成[消费侧回归](https://github.com/uukuguy/capstone/blob/1391a3da3ccc30d657b478e357e7775973e9c22d/docs/reviews/2026-12-27-research-recovery.md)。两轮单点均为 101 MW，各有 3 次业务调用。全天两条 96 点序列的四个并列峰值时刻、2,620 MWh 矩形估算与 2,590 MWh 区间合计逐项核对。断流后只补跑失败节点，正文纠正没有重新读源。实测数据提供方为 `synthetic-example`。内网服务总线、达梦及生产环境部署仍待复验。
+- 21:08 核对远端 `main 146c76e` 与 [Capstone #867](https://github.com/uukuguy/capstone/pull/867) 合入后的 `dev 1ea864bfa`。两仓相对实测版本 `067c9d6` 和 `981b5828d` 的非文档差异均为空。内网待先验网关实际提供方、授权与采样窗，再由 Capstone 重载目录复验。
