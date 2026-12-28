@@ -30,9 +30,10 @@ make check-gateway-verification CAPSTONE_ROOT=../capstone
 - **客户端**。按[协作说明](../integration/2026-12-24-capstone-national-features-handoff.md)核对并列时刻、Unix 毫秒与 ISO 字段，分别记录网关和 Capstone 的验收结果。
 - **实例升级**。上次交接记录本机联调 `18001/18787` 为 `r40`，三区试用 `18007` 为 `r41b`、工作台 `18793` 为 `r38`。先核验实际运行版本、挂载与[回退方案](../releases/2026-12-05-sanqu-trial-18007.md)，分实例安排升级。目录同步策略由管理入口维护，不写入 `gateway.national.json`。
 - **算例与来源**。继续扩展 SGAI 历史等值算例时区分复算与真实工况。未获授权前不重试[受限接口](../reviews/2026-12-23-sanqu-national-access.md)，不重开专用月度工具。国调数据不得用达梦或演示参数补齐。
+- **本机 DSH 联调（2026-12-28）**。本机 DSH profile `dsh-tui` 已安装并启用“本机联调”MCP：服务名 `local_integration`，地址 `127.0.0.1:18001/mcp`，按需加载工具；已验证握手、工具加载、`check_gateway_contract` 调用和资源列表（未改仓库源码，实际查询数据未写入交接）。插件源在 `runtime/dsh-local-integration-mcp`（被 git 忽略，含本机令牌，勿提交）。继续在 DSH 调试前，先确认 `18001` 实例存活，再调用 `mcp__local_integration__load_tools`。
 
 ## 留在内网的材料
 
-实查 JSON、原始异常、历史回放和 `deliverables/2026-12-25-sanqu-r41b-handoff/` 留在原环境。完整 `make test-fast` 中依赖 `measure-switch-generator.json` 的测试须在内网验收。不要上传、伪造或强制跟踪这些材料。
+实查 JSON、原始异常、历史回放和 `deliverables/2026-12-25-sanqu-r41b-handoff/` 留在原环境。完整 `make test-fast` 中依赖 `measure-switch-generator.json` 的测试须在内网验收。不要上传、伪造或强制跟踪这些材料。`runtime/dsh-local-integration-mcp` 和 DSH profile 配置也只留本机。
 
 交付清单、校验命令和原始验收范围见 `git show bcd7c95:docs/status/RESUME-NEXT-SESSION.md`。工作记录见[日志](JOURNAL.md)，交接方法见[索引](INDEX.md)。
