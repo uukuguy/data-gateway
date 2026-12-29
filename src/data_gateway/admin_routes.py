@@ -373,7 +373,10 @@ def register_admin_routes(
                     gateway=gateway,
                     runtime=current_rt,
                     identity=instance_identity(),
-                    verified_view_summary_fn=getattr(mcp._tool_manager, 'verified_view_summary', None),
+                    verified_view_summary_fn=(
+                        getattr(mcp._tool_manager, 'view_publication', None)
+                        or getattr(mcp._tool_manager, 'verified_view_summary', None)
+                    ),
                 )
                 if action == 'validate_slice_proposal':
                     validated = validate_slice_view_proposal(

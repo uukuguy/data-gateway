@@ -986,7 +986,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "发现达梦对象类别、直接关系模式和可用性，作为对象检索总入口。",
+          "search_aliases": [
+            "对象目录",
+            "对象类别",
+            "电网实体清单",
+            "object catalog"
+          ],
+          "companion_tools": [
+            "find_business_objects",
+            "discover_region_scopes",
+            "discover_data_inventory"
+          ]
+        }
       },
       "metadata": {
         "discovery_entry": true,
@@ -1479,7 +1493,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "列出已登记的区域/电网范围定义与 scope_id。",
+          "search_aliases": [
+            "区域范围",
+            "省网范围",
+            "地域清单",
+            "region scopes"
+          ],
+          "companion_tools": [
+            "resolve_region_scope",
+            "get_region_members",
+            "list_region_objects"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -2080,7 +2108,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按已解析区域范围读取其成员电网、省市或下级单位列表。",
+          "search_aliases": [
+            "区域成员",
+            "省网下辖",
+            "电网成员",
+            "region members"
+          ],
+          "companion_tools": [
+            "resolve_region_scope",
+            "discover_region_scopes",
+            "list_region_objects"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -2725,7 +2767,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按区域范围分页列出所属厂站、线路、机组等电网对象清单。",
+          "search_aliases": [
+            "区域对象",
+            "省内设备",
+            "区域设备清单",
+            "region objects"
+          ],
+          "companion_tools": [
+            "resolve_region_scope",
+            "get_region_members",
+            "find_business_objects"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -3320,7 +3376,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "将区域或省网名称/编码解析为可复用的标准区域范围引用。",
+          "search_aliases": [
+            "解析区域",
+            "省网定位",
+            "区域引用",
+            "resolve region"
+          ],
+          "companion_tools": [
+            "discover_region_scopes",
+            "get_region_members",
+            "list_region_objects"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

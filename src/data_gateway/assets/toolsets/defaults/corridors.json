@@ -1118,7 +1118,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按名称或编码分页发现输电通道与跨省区联络线，返回 route_ref 供路径和计划查询。",
+          "search_aliases": [
+            "输电通道",
+            "联络线",
+            "跨省区通道",
+            "transfer routes"
+          ],
+          "companion_tools": [
+            "get_transfer_route_paths",
+            "query_transfer_plans",
+            "get_section_definition"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -1672,7 +1686,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "读取断面业务定义、组成描述、声明成员数、公式原文与有效日期。",
+          "search_aliases": [
+            "断面定义",
+            "断面公式",
+            "输电断面",
+            "section definition"
+          ],
+          "companion_tools": [
+            "find_business_objects",
+            "find_transfer_routes",
+            "get_transfer_route_paths"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -2259,7 +2287,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按通道 route_ref 分页取得交易路径及其联络线成员、顺序与方向字典。",
+          "search_aliases": [
+            "交易路径",
+            "通道成员",
+            "联络线路径",
+            "transfer paths"
+          ],
+          "companion_tools": [
+            "find_transfer_routes",
+            "query_transfer_plans",
+            "get_section_definition"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

@@ -992,7 +992,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按左闭右开时间窗查询配网开关信号、状态变位和配变停电记录（最多31天/1000条）。",
+          "search_aliases": [
+            "配网事件",
+            "开关变位",
+            "停电记录",
+            "distribution events"
+          ],
+          "companion_tools": [
+            "summarize_distribution_outages",
+            "find_business_objects",
+            "query_source_records"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -1626,7 +1640,20 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按设备与来源合并闭合配变停电区间并统计并集秒数（最多31天/1000条）。",
+          "search_aliases": [
+            "停电统计",
+            "停电时长",
+            "配变停电汇总",
+            "outage summary"
+          ],
+          "companion_tools": [
+            "query_distribution_events",
+            "find_business_objects"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

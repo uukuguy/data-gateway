@@ -31,7 +31,10 @@ class Operations:
 
 
     def search_data_catalog(self, query='', limit=20, offset=0, readable_only=False):
-        return self._exploration('search', query=query, limit=limit, offset=offset, readable_only=readable_only)
+        from grid_database.navigation_policy import navigate_data_catalog
+        return navigate_data_catalog(
+            self._exploration('search', query=query, limit=limit, offset=offset, readable_only=readable_only)
+        )
 
 
     def describe_data_table(self, table):

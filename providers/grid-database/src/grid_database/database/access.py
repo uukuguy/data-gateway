@@ -3,12 +3,13 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import time
+from types import SimpleNamespace
 from data_gateway.diagnostics import span
 
 from data_gateway.contracts import ArgumentRejection, StatisticsQuery, gap, result, subquery_gaps, validate_window, parse_time
 from data_gateway.source_errors import SourceError
 from grid_database.domain.coverage_index import check_source_revision, source_revision
-from data_gateway.statistics import Accumulator, bucket_end, bucket_start, expected_points, normalize_points
+from data_gateway.statistics import Accumulator, bucket_end, bucket_start, expected_points, normalize_points, sample_summary
 
 
 class _DatabaseAccumulator(Accumulator):
@@ -212,6 +213,14 @@ def _finish(gateway, mapping, ref, start, end, accumulator, data, operation, lab
                                       **backend.provenance()}, calculation)
 
 
+def _value_kind_for_unit(unit: str | None) -> str:
+    if unit in {'W', 'kW', 'MW', 'GW'}:
+        return 'power'
+    if unit in {'Wh', 'kWh', 'MWh', 'GWh'}:
+        return 'energy'
+    return 'unknown'
+
+
 def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, start_time, end_time, labels, metadata_verified, database=None,
                  *, retain_invalid_points=False, revision=None):
     start, end = validate_window(start_time, end_time)
@@ -230,6 +239,17 @@ def _read_series(gateway, mapping, object_id, measurement_id, source_id, ref, st
                     return result('unavailable', gaps=[gap('result_limit_exceeded', 'Use statistics or a shorter interval', ref)])
         data = {'data_ref': ref, 'unit': labels['unit'], 'points': output}
         response = _finish(gateway, mapping, ref, start, end, accumulator, data, 'series', labels, metadata_verified, database)
+        if response.get('status') == 'ok' and isinstance(response.get('calculation'), dict) and output:
+            step = _step_minutes(mapping)
+            dataset = SimpleNamespace(
+                value_kind=_value_kind_for_unit(labels['unit']),
+                unit=labels['unit'],
+                semantics_confirmed=bool(metadata_verified),
+            )
+            quality = accumulator.quality(start, end, step)
+            summary = sample_summary(dataset, start, end, step, output, accumulator, quality)
+            if summary is not None:
+                response['calculation']['sample_summary'] = summary
         # Only alignment needs the timestamp of each observed null. A public
         # unavailable series still carries no data, and no values are invented.
         if retain_invalid_points and output and not accumulator.count:

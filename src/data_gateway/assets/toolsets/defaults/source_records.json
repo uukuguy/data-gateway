@@ -1138,7 +1138,22 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "分页读取已连接物理表的原始记录，支持列选择、等值/范围筛选与排序。",
+          "search_aliases": [
+            "原始表记录",
+            "分页查表",
+            "明细查询",
+            "source records"
+          ],
+          "companion_tools": [
+            "describe_source_table",
+            "describe_data_table",
+            "search_data_catalog",
+            "prepare_data_query"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

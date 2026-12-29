@@ -73,6 +73,50 @@ def national_directory(gateway, *, include_metrics):
         return facts
 
 
+def database_catalog_scope(settings: Any, visible: Any) -> dict[str, Any]:
+    """Compute deterministic local catalog revision metadata for grid-default with zero DB calls."""
+    db_cfg = getattr(settings, 'database', None) if settings is not None else None
+    series = list(getattr(settings, 'database_series', None) or []) if settings is not None else []
+    schemas = list(getattr(db_cfg, 'schemas', None) or [])
+    schema_name = schemas[0] if schemas else 'SG_DATACENTER'
+    source_instance = (
+        getattr(db_cfg, 'snapshot_id', None)
+        or getattr(db_cfg, 'source_id', None)
+        or 'none'
+    )
+    rev_seed = {
+        'provider': 'grid-default',
+        'source_instance': source_instance,
+        'snapshot_id': getattr(db_cfg, 'snapshot_id', None),
+        'driver': getattr(db_cfg, 'driver', None),
+        'schemas': schemas,
+        'series_ids': [m.id for m in series],
+        'tools': sorted(visible.published),
+    }
+    rev_hash = hashlib.sha256(canonical(rev_seed)).hexdigest()
+    return {
+        'source_instance': source_instance,
+        'catalog_revision': f'rev_{rev_hash[:16]}',
+        'schema_fingerprint': f'sha256:{rev_hash}',
+        'schema_name': schema_name,
+    }
+
+
+def database_directory(gateway: Any, visible: Any) -> dict[str, Any]:
+    """Project local directory facts for grid-default without contacting the database."""
+    from grid_database.directory_projection import database_directory_facts
+
+    settings = getattr(getattr(gateway, 'catalog', None), 'settings', None)
+    scope = database_catalog_scope(settings, visible)
+    return database_directory_facts(
+        settings=settings,
+        published_tools=visible.published,
+        source_instance=scope['source_instance'],
+        catalog_revision=scope['catalog_revision'],
+        schema_fingerprint=scope['schema_fingerprint'],
+    )
+
+
 def _replay_time_coverage(replay_path: str) -> dict[str, Any]:
     db_file = Path(replay_path) / 'atlas.sqlite3'
     if not db_file.is_file():
@@ -230,6 +274,40 @@ def build_instance_profile(
                 'coverage_basis': 'live_window_verified_per_query',
             }
         unit_conventions = instance_unit_conventions()
+    elif primary_provider == 'grid-default':
+        from grid_database.directory_projection import (
+            database_entity_domains,
+            database_unit_conventions,
+        )
+
+        db_cfg = getattr(settings, 'database', None) if settings is not None else None
+        series = list(getattr(settings, 'database_series', None) or []) if settings is not None else []
+        scope = database_catalog_scope(settings, visible)
+        source_instance = scope['source_instance']
+        catalog_revision = scope['catalog_revision']
+        schema_fingerprint = scope['schema_fingerprint']
+        schema_name = scope['schema_name']
+        driver = getattr(db_cfg, 'driver', None)
+        if driver == 'dameng':
+            if '达梦' in source_label and schema_name in source_label:
+                summary = source_label
+            else:
+                summary = f'{source_label}（达梦只读库，schema={schema_name}）'
+        elif driver == 'sqlite':
+            summary = source_label if 'SQLite' in source_label else f'{source_label}（SQLite 只读库）'
+        else:
+            summary = source_label
+        steps = sorted({int(m.sample_seconds) for m in series if getattr(m, 'sample_seconds', None)})
+        time_coverage = {
+            'earliest': None,
+            'latest': None,
+            'default_timezone': 'Asia/Shanghai',
+            'window_semantics': 'left_closed_right_open',
+            'common_sample_seconds': steps or [60, 900, 3600],
+            'coverage_basis': 'database_partition_verified_per_query',
+        }
+        unit_conventions = database_unit_conventions()
+        entity_domains = database_entity_domains(schema=schema_name, database_series=series)
     else:
         db_cfg = getattr(settings, 'database', None) if settings is not None else None
         snap_id = getattr(db_cfg, 'snapshot_id', None) or getattr(db_cfg, 'source_id', None) or 'none'

@@ -502,33 +502,59 @@ def create_server(gateway, host='127.0.0.1', port=8000):
                 return json.dumps(facts, ensure_ascii=False)
             except Exception:
                 pass
+        elif 'grid-default' in providers:
+            try:
+                from .instance_profile import database_directory
+                facts = database_directory(gateway, visible_runtime(runtime))
+                return json.dumps(facts, ensure_ascii=False)
+            except Exception:
+                pass
         return json.dumps({'schema': 'gateway-directory-facts/1', 'object_types': []}, ensure_ascii=False)
 
     @mcp.resource('gateway://source-access/v1', mime_type='application/json')
     async def gateway_source_access_resource() -> str:
         empty = {"schema": "gateway-source-access/1", "protected_tools": []}
+        providers = investigation_providers()
         provider = 'epri-national-dispatch-bus'
-        if provider not in investigation_providers():
-            return json.dumps(empty)
-        settings = getattr(getattr(gateway, 'catalog', None), 'settings', None)
-        cfg = (getattr(settings, 'tool_connections', {}) or {}).get(provider, {})
-        if not cfg.get('url') or cfg.get('private_replay_path') or cfg.get('metadata_only'):
-            return json.dumps(empty)
-        from epri_national_dispatch_bus.access_guard import PROTECTED, policy
-        visible = visible_runtime(runtime)
-        protected = sorted(
-            name
-            for name in visible.published
-            if (tool := visible.tools.get(name)) is not None
-            and tool.provider_metadata.get('provider_id') == provider
-            and (tool.definition.tool_id in PROTECTED or name in PROTECTED)
-        )
-        return json.dumps({**policy(visible.published), 'protected_tools': protected})
+        if provider in providers:
+            settings = getattr(getattr(gateway, 'catalog', None), 'settings', None)
+            cfg = (getattr(settings, 'tool_connections', {}) or {}).get(provider, {})
+            if not cfg.get('url') or cfg.get('private_replay_path') or cfg.get('metadata_only'):
+                return json.dumps(empty)
+            from epri_national_dispatch_bus.access_guard import PROTECTED, policy
+            visible = visible_runtime(runtime)
+            protected = sorted(
+                name
+                for name in visible.published
+                if (tool := visible.tools.get(name)) is not None
+                and tool.provider_metadata.get('provider_id') == provider
+                and (tool.definition.tool_id in PROTECTED or name in PROTECTED)
+            )
+            return json.dumps({**policy(visible.published), 'protected_tools': protected})
+        if 'grid-default' in providers:
+            settings = getattr(getattr(gateway, 'catalog', None), 'settings', None)
+            db_cfg = getattr(settings, 'database', None)
+            if getattr(db_cfg, 'driver', None) != 'dameng':
+                return json.dumps(empty)
+            from grid_database.access_guard import PROTECTED, policy
+            visible = visible_runtime(runtime)
+            protected = sorted(
+                name
+                for name in visible.published
+                if (tool := visible.tools.get(name)) is not None
+                and tool.provider_metadata.get('provider_id') == 'grid-default'
+                and (tool.definition.tool_id in PROTECTED or name in PROTECTED)
+            )
+            return json.dumps({**policy(visible.published), 'protected_tools': protected})
+        return json.dumps(empty)
 
     @mcp.resource('gateway://instance-profile/v1', mime_type='application/json')
     async def gateway_instance_profile_resource() -> str:
         from .instance_profile import build_instance_profile
-        vvs_fn = getattr(mcp._tool_manager, 'verified_view_summary', None)
+        vvs_fn = (
+            getattr(mcp._tool_manager, 'view_publication', None)
+            or getattr(mcp._tool_manager, 'verified_view_summary', None)
+        )
         return json.dumps(
             build_instance_profile(
                 gateway=gateway,

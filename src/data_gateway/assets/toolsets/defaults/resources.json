@@ -993,7 +993,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "列出已适配的 11 类电源与储能子类型定义及字段说明。",
+          "search_aliases": [
+            "电源类型",
+            "火电水电风光储",
+            "资源分类",
+            "power resource types"
+          ],
+          "companion_tools": [
+            "list_power_resources",
+            "summarize_region_resources",
+            "get_power_resource"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -1547,7 +1561,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "读取单个电厂/储能的 11 类电源子类型、额定参数、源单位与所属电网。",
+          "search_aliases": [
+            "电源详情",
+            "装机容量",
+            "额定参数",
+            "power resource"
+          ],
+          "companion_tools": [
+            "list_power_resources",
+            "discover_power_resource_types",
+            "find_business_objects"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -2182,7 +2210,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按电源类别及可选区域/省网筛选分页列出电源与储能资源。",
+          "search_aliases": [
+            "电源清单",
+            "新能源场站",
+            "储能列表",
+            "power resources"
+          ],
+          "companion_tools": [
+            "discover_power_resource_types",
+            "get_power_resource",
+            "summarize_region_resources"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -2835,7 +2877,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按区域或电网汇总电厂主分类 PLANT_TYPE 数量并支持下钻成员。",
+          "search_aliases": [
+            "区域电源统计",
+            "装机分类汇总",
+            "电厂分类",
+            "resource summary"
+          ],
+          "companion_tools": [
+            "list_power_resources",
+            "resolve_region_scope",
+            "discover_power_resource_types"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

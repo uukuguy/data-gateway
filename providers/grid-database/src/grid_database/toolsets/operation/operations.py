@@ -63,8 +63,9 @@ class Operations:
                 return result('unavailable', gaps=[gap('metadata_not_connected', 'Metric definitions are not configured')])
             from grid_database.domain.object_metrics import ObjectMetrics
             from grid_database.database.source_access import DatabaseSourceAccess
-            return DatabaseSourceAccess(held.metadata).response('object_metrics', ObjectMetrics(self).list,
-                object_ref=object_ref, limit=limit, offset=offset, measurement_id=measurement_id, query=query, expected_definition_revision=expected_definition_revision)
+            from grid_database.navigation_policy import navigate_object_metrics
+            return navigate_object_metrics(DatabaseSourceAccess(held.metadata).response('object_metrics', ObjectMetrics(self).list,
+                object_ref=object_ref, limit=limit, offset=offset, measurement_id=measurement_id, query=query, expected_definition_revision=expected_definition_revision))
 
 
     def discover_metric_sources(self, metric_ref, start_time, end_time):
@@ -76,8 +77,14 @@ class Operations:
             if failure is not None:return failure
             if held.database is None:
                 return result('unavailable', gaps=[gap('source_not_connected', 'Database is not configured')])
-            return DatabaseSourceAccess(held.database).response('metric_sources', ObjectMetrics(self).sources,
-                metric_ref=metric_ref, start_time=start_time, end_time=end_time)
+            from grid_database.navigation_policy import navigate_metric_sources
+            return navigate_metric_sources(
+                DatabaseSourceAccess(held.database).response('metric_sources', ObjectMetrics(self).sources,
+                    metric_ref=metric_ref, start_time=start_time, end_time=end_time),
+                metric_ref=metric_ref,
+                start_time=start_time,
+                end_time=end_time,
+            )
 
 
     def query_object_series(self, metric_ref, start_time, end_time, source_id=None, statistics=None,

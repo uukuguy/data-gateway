@@ -1171,7 +1171,16 @@
             "核对 data.source_revision 与 metric_ref.revision。遇到 source_changed 或 metric_revision_changed 时重新调用 list_object_metrics，核对单位和采样后重查整个范围。"
           ],
           "companion_tools": [
-            "list_object_metrics"
+            "list_object_metrics",
+            "get_metric_availability",
+            "query_object_series"
+          ],
+          "purpose": "按对象指标引用与时间窗发现该时段实际存在的量测数据源候选。",
+          "search_aliases": [
+            "量测来源",
+            "数据源候选",
+            "DATASOURCE_ID",
+            "metric sources"
           ]
         }
       },
@@ -1816,7 +1825,17 @@
           ],
           "companion_tools": [
             "find_business_objects",
-            "query_object_series"
+            "query_object_series",
+            "discover_metric_sources",
+            "get_metric_availability"
+          ],
+          "purpose": "查询业务对象适用的 SG_SYS_MEAS_B 指标定义、编码与声明单位。",
+          "search_aliases": [
+            "对象指标",
+            "量测定义",
+            "负荷指标",
+            "SG_SYS_MEAS_B",
+            "object metrics"
           ]
         }
       },
@@ -2438,7 +2457,15 @@
             "coverage_index_unavailable恢复后原参数重试该页，coverage_index_invalid需修复索引，coverage_index_not_configured需配置。均不代表无数据。"
           ],
           "companion_tools": [
-            "list_object_metrics"
+            "list_object_metrics",
+            "get_metric_coverage_report",
+            "get_metric_availability"
+          ],
+          "purpose": "分页浏览对象指标的本地覆盖索引摘要（不替代窗口实查）。",
+          "search_aliases": [
+            "指标覆盖索引",
+            "量测覆盖清单",
+            "coverage index"
           ]
         }
       },
@@ -3045,7 +3072,16 @@
             "minimum_missing_record_slots 仅计首末之间。calendar_year_bounds 按本地年列出 record_slots 全年位置数、leading_missing_slots 年初缺口、trailing_missing_slots 年末缺口、minimum_missing_slots 全年缺口下界。端点未知、未对齐或越年时为 null。零下界不证明连续或有效。"
           ],
           "companion_tools": [
-            "list_object_metrics"
+            "list_object_metrics",
+            "discover_metric_sources",
+            "query_object_series"
+          ],
+          "purpose": "检查对象指标在指定时间窗与来源下的可用性和观测范围。",
+          "search_aliases": [
+            "指标可用性",
+            "时间覆盖",
+            "有无量测",
+            "metric availability"
           ]
         }
       },
@@ -3675,6 +3711,18 @@
             "发现 source_changed 时整批结果不可用，重新发现指标后从头查询。",
             "按来源版本、指标和起止时间核对日报与索引的 observation_ref。重新扫描生成新标识，缓存命中沿用原标识。标识不同或缺失时保留原回执，不拼接。index_ref 只锁定索引分页。",
             "cache_written 和 index_written 仅表示本次写入。cache_storage 为 memory 时仅进程内缓存，已配置索引仍独立读写。旧观测不覆盖新观测，保留原回执。"
+          ],
+          "purpose": "生成对象指标在目标时段内的覆盖完整度报告与缺口说明。",
+          "search_aliases": [
+            "覆盖率报告",
+            "缺测统计",
+            "量测完整度",
+            "coverage report"
+          ],
+          "companion_tools": [
+            "get_metric_availability",
+            "list_metric_coverage_index",
+            "query_object_series"
           ]
         }
       },
@@ -4306,6 +4354,18 @@
             "missing_points 只计未观测位置，空值另计 invalid_points。比较时核对 common_coverage.complete_bin_indices。",
             "若返回 source_changed，丢弃本次结果，重新发现后重查整个窗口。",
             "分段合并须固定来源顺序和 source_revision。共同完整桶索引加此前各段 total_bins 之和，包含不完整桶。"
+          ],
+          "purpose": "在同一时间窗内对齐多个对象指标的时序采样，保留缺测与重复统计。",
+          "search_aliases": [
+            "多指标对齐",
+            "时序对齐",
+            "对比分析",
+            "align metrics"
+          ],
+          "companion_tools": [
+            "list_object_metrics",
+            "query_object_series",
+            "align_grid_weather_with_metric"
           ]
         }
       },
@@ -5070,7 +5130,18 @@
             "分段 above_days 不能直接相加，按北京时间日期去重。"
           ],
           "companion_tools": [
-            "list_object_metrics"
+            "list_object_metrics",
+            "discover_metric_sources",
+            "get_metric_availability",
+            "align_object_metrics"
+          ],
+          "purpose": "按已确认的指标引用、来源与时间窗读取对象分钟/秒级时序与统计。",
+          "search_aliases": [
+            "有功功率",
+            "负荷曲线",
+            "对象时序",
+            "分钟量测",
+            "object series"
           ]
         }
       },

@@ -2229,7 +2229,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "列出网关预置的电网模型范围（区域/国网/组合）与 scope_id，不扫描源库。",
+          "search_aliases": [
+            "电网模型列表",
+            "模型范围",
+            "网络模型发现",
+            "network models"
+          ],
+          "companion_tools": [
+            "inspect_network_model",
+            "build_network_model",
+            "open_network_model_view"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -3438,7 +3452,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "异步构建并缓存拓扑或潮流模型，返回 job_ref 供轮询进度与取包。",
+          "search_aliases": [
+            "构建电网模型",
+            "拓扑模型构建",
+            "潮流模型",
+            "build model"
+          ],
+          "companion_tools": [
+            "discover_network_models",
+            "get_network_model_job",
+            "get_network_model_artifact"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -4017,7 +4045,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按厂站 object_ref 查询关联交流线路、端点、源连接节点与边界。",
+          "search_aliases": [
+            "厂站连通性",
+            "线路连接",
+            "拓扑边界",
+            "connectivity"
+          ],
+          "companion_tools": [
+            "find_business_objects",
+            "get_network_topology_view",
+            "discover_network_models"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -4558,7 +4600,20 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "获取已构建模型包的 SHA256、字节数、SDK 版本与质量摘要。",
+          "search_aliases": [
+            "模型包信息",
+            "模型产物元数据",
+            "model artifact"
+          ],
+          "companion_tools": [
+            "get_network_model_job",
+            "read_network_model_artifact",
+            "build_network_model"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -5109,7 +5164,20 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "查询模型检查、视图或构建异步任务的状态、阶段、进度与耗时。",
+          "search_aliases": [
+            "模型任务状态",
+            "轮询模型任务",
+            "model job"
+          ],
+          "companion_tools": [
+            "build_network_model",
+            "inspect_network_model",
+            "get_network_model_artifact"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -5786,7 +5854,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "分层展示电网拓扑视图（区域/厂站/设备层级及稳定元素 ID）。",
+          "search_aliases": [
+            "拓扑视图",
+            "分层拓扑",
+            "站内设备拓扑",
+            "topology view"
+          ],
+          "companion_tools": [
+            "open_network_model_view",
+            "read_network_model_view",
+            "get_network_connectivity"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -6961,7 +7043,20 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "有界提交模型数据准备度检查任务，返回 job_ref 供轮询结果。",
+          "search_aliases": [
+            "模型准备度检查",
+            "模型质检",
+            "inspect model"
+          ],
+          "companion_tools": [
+            "discover_network_models",
+            "get_network_model_job",
+            "build_network_model"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -7564,7 +7659,20 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "将业务 object_ref 或 source_ref 精确映射到冻结模型中的元素 ID。",
+          "search_aliases": [
+            "模型对象定位",
+            "冻结模型映射",
+            "locate model objects"
+          ],
+          "companion_tools": [
+            "find_business_objects",
+            "open_network_model_view",
+            "read_network_model_view"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -8448,7 +8556,20 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "打开版本化的电气结构模型视图（支持模型引用或省级根电网范围）。",
+          "search_aliases": [
+            "打开模型视图",
+            "电气结构视图",
+            "open model view"
+          ],
+          "companion_tools": [
+            "discover_network_models",
+            "read_network_model_view",
+            "get_network_topology_view"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -9053,6 +9174,16 @@
         "capability_summary": {
           "composition_constraints": [
             "分块请求可传 expected_sha256，取自 get_network_model_artifact 的 data.sha256。遇到 model_artifact_changed 时丢弃残片，重读清单并从偏移 0 开始。"
+          ],
+          "purpose": "按字节偏移分段读取 base64 模型 ZIP 产物并校验完整 SHA256。",
+          "search_aliases": [
+            "下载模型包",
+            "读取模型ZIP",
+            "read model artifact"
+          ],
+          "companion_tools": [
+            "get_network_model_artifact",
+            "get_network_model_job"
           ]
         }
       },
@@ -9691,7 +9822,20 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "分页读取已打开的电气结构模型视图中的设备与连接记录。",
+          "search_aliases": [
+            "读取模型视图",
+            "分页查看拓扑",
+            "read model view"
+          ],
+          "companion_tools": [
+            "open_network_model_view",
+            "locate_network_model_objects",
+            "get_network_topology_view"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

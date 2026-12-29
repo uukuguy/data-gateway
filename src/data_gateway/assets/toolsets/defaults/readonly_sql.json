@@ -1089,7 +1089,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "执行经预检的只读 SQL 查询，返回有界结果集、列类型与截断状态。",
+          "search_aliases": [
+            "执行SQL",
+            "只读SQL",
+            "自定义查询",
+            "readonly sql"
+          ],
+          "companion_tools": [
+            "prepare_readonly_sql",
+            "describe_data_table",
+            "query_source_records"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -1661,7 +1675,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "对自定义只读 SQL 做语法、表白名单与风险预检，生成可执行引用。",
+          "search_aliases": [
+            "只读SQL",
+            "SQL预检",
+            "自定义查询",
+            "prepare sql"
+          ],
+          "companion_tools": [
+            "execute_readonly_sql",
+            "search_data_catalog",
+            "describe_data_table"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

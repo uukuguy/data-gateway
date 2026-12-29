@@ -81,7 +81,10 @@ class Operations:
 
 
     def find_business_objects(self, object_type, name=None, object_id=None, limit=20, offset=0, query=''):
-        return self._business_response('find', object_type=object_type, name=name, object_id=object_id, limit=limit, offset=offset, query=query)
+        from grid_database.navigation_policy import navigate_business_objects
+        return navigate_business_objects(
+            self._business_response('find', object_type=object_type, name=name, object_id=object_id, limit=limit, offset=offset, query=query)
+        )
 
 
     def get_business_object(self, object_ref):

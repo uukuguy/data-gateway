@@ -993,7 +993,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "发现当前数据库实例的数据表、量测映射与访问约束总览。",
+          "search_aliases": [
+            "数据清单",
+            "库表总览",
+            "达梦表目录",
+            "table inventory"
+          ],
+          "companion_tools": [
+            "search_data_catalog",
+            "describe_data_table",
+            "discover_object_catalog"
+          ]
+        }
       },
       "metadata": {
         "discovery_entry": true,
@@ -1545,7 +1559,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "抽样核验两张表之间的等值关联基数（NULL/0/1/多匹配），防重复计数。",
+          "search_aliases": [
+            "表关联检查",
+            "连接基数",
+            "JOIN校验",
+            "data relation"
+          ],
+          "companion_tools": [
+            "describe_data_table",
+            "prepare_data_query",
+            "profile_data_table"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -2107,7 +2135,22 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "返回表字段紧凑摘要、类型、主键、中文业务标签、索引与关系引用。",
+          "search_aliases": [
+            "表结构",
+            "字段说明",
+            "索引信息",
+            "table schema"
+          ],
+          "companion_tools": [
+            "search_data_catalog",
+            "profile_data_table",
+            "query_source_records",
+            "prepare_data_query"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -2629,7 +2672,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "获取已连接物理表 schema.table 的原字段、类型与复合主键定义。",
+          "search_aliases": [
+            "物理表结构",
+            "字段类型",
+            "复合主键",
+            "source table schema"
+          ],
+          "companion_tools": [
+            "query_source_records",
+            "describe_data_table",
+            "search_data_catalog"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -3203,7 +3260,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "对表最多 20 字段/500 行做有界样本剖析（空值、去重数与原值示例）。",
+          "search_aliases": [
+            "数据剖析",
+            "样本分布",
+            "空值率",
+            "table profile"
+          ],
+          "companion_tools": [
+            "describe_data_table",
+            "query_source_records",
+            "check_data_relation"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -3740,12 +3811,29 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按表/字段中文业务名、备注或物理标识搜索达梦元目录与已连接表。",
+          "search_aliases": [
+            "查表",
+            "查字段",
+            "元目录检索",
+            "table catalog",
+            "SG_META_TABLE"
+          ],
+          "companion_tools": [
+            "describe_data_table",
+            "profile_data_table",
+            "query_source_records",
+            "prepare_data_query"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
           "instance.primary"
-        ]
+        ],
+        "discovery_entry": true
       },
       "selection": {
         "level": "provider_global"

@@ -1329,6 +1329,18 @@
             "若返回 source_changed，丢弃本次结果，重新发现后重查整个窗口。",
             "min/max 按 float64 比较，并列取最早时刻。above_count/above_days 只计严格大于 threshold 的样本或日期。精确复核须按来源读原始 source_value。",
             "分段 above_days 不能直接相加，按北京时间日期去重。"
+          ],
+          "purpose": "按 discover_data_inventory 映射和准确源键直查达梦/SQLite 宽表时序。",
+          "search_aliases": [
+            "宽表时序",
+            "源键查曲线",
+            "database series",
+            "量测宽表"
+          ],
+          "companion_tools": [
+            "discover_data_inventory",
+            "list_object_metrics",
+            "query_object_series"
           ]
         }
       },

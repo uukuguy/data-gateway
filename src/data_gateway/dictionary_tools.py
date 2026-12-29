@@ -407,6 +407,64 @@ def merged_search_pages(pages, limit):
             "limit_per_query": limit}
 
 
+def dameng_dictionary_navigation(
+    query: str,
+    rows: list[dict],
+    published_grid_tools: set[str],
+    *,
+    dameng_catalog_available: bool = False,
+    default_schema: str = "SG_DATACENTER",
+) -> list[dict]:
+    """Build bounded navigation hints from standard dictionary hits for grid-default."""
+    from grid_database.domain.business import OBJECTS
+
+    table_to_slug = {table_name.upper(): slug for slug, (_label, table_name, _rels) in OBJECTS.items()}
+    actions: list[dict] = []
+    seen_tables: list[str] = []
+    seen_slugs: list[str] = []
+    for row in rows or ():
+        if not isinstance(row, dict) or row.get("kind") != "table":
+            continue
+        code = row.get("code")
+        if not isinstance(code, str) or not code.strip():
+            continue
+        upper = code.strip().upper()
+        if upper not in seen_tables and len(seen_tables) < 3:
+            seen_tables.append(upper)
+            if "describe_data_table" in published_grid_tools:
+                actions.append({
+                    "tool": "describe_data_table",
+                    "arguments": {"table": f"{default_schema}.{code.strip()}"},
+                })
+            if dameng_catalog_available:
+                actions.append({
+                    "tool": "search_gateway_dameng_catalog",
+                    "arguments": {"schema": default_schema, "table": code.strip(), "query": ""},
+                })
+        slug = table_to_slug.get(upper)
+        if slug and slug not in seen_slugs and len(seen_slugs) < 2:
+            seen_slugs.append(slug)
+            if "find_business_objects" in published_grid_tools:
+                actions.append({
+                    "tool": "find_business_objects",
+                    "arguments": {"object_type": slug},
+                })
+    term = query.strip()
+    if term and "search_data_catalog" in published_grid_tools:
+        actions.append({"tool": "search_data_catalog", "arguments": {"query": term}})
+
+    deduped: list[dict] = []
+    seen_keys: set[str] = set()
+    for action in actions:
+        key = json.dumps(action, sort_keys=True, ensure_ascii=False)
+        if key not in seen_keys:
+            seen_keys.add(key)
+            deduped.append(action)
+            if len(deduped) >= 6:
+                break
+    return deduped
+
+
 def register_dictionary_tools(mcp, *, index: Path, annotations, platform_response, get_visible_runtime, dameng_provider=None):
     platform_tools = mcp._tool_manager
 
@@ -452,6 +510,20 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
                 navigation += annual_field_navigation(query, kind, scope, bool(data["rows"]), {source_tool})
             if navigation:
                 data["navigation"] = navigation
+        if not data.get("navigation"):
+            grid_tools = {
+                name for name in runtime.published
+                if (runtime.tools[name].provider_metadata or {}).get("provider_id") == "grid-default"
+            }
+            if grid_tools:
+                dameng_nav = dameng_dictionary_navigation(
+                    query,
+                    data["rows"],
+                    grid_tools,
+                    dameng_catalog_available=bool(dameng_provider and dameng_provider == "grid-default"),
+                )
+                if dameng_nav:
+                    data["navigation"] = dameng_nav
         return platform_response(data)
 
     @mcp.tool(annotations=annotations)
@@ -587,7 +659,8 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
     @mcp.tool(annotations=annotations)
     async def resolve_gateway_metadata(queries: list[str], include_dictionary: bool = True,
                                        include_national_catalog: bool = True, include_metric_bindings: bool = True,
-                                       include_slice_views: bool = True, limit_per_section: int = 15) -> Result:
+                                       include_slice_views: bool = True, include_dameng_catalog: bool = False,
+                                       limit_per_section: int = 15) -> Result:
         """一次检索多个知识分段。limit_per_section 为每个关键词的单页上限，receipts 保留状态、完整证据和续页信息。字典修订不一致时拒绝组合结果。"""
         if (not 1 <= len(queries) <= 8 or any(not word.strip() or len(word) > 128 for word in queries)
                 or not 1 <= limit_per_section <= 50):
@@ -611,11 +684,20 @@ def register_dictionary_tools(mcp, *, index: Path, annotations, platform_respons
             series = platform_tools.get_tool("discover_series_sources")
             if series is not None:
                 searches["series_sources"] = (series.fn, "candidates")
+        if include_dameng_catalog:
+            dameng_tool = platform_tools.get_tool("search_gateway_dameng_catalog")
+            if dameng_tool is not None:
+                searches["dameng_catalog"] = (dameng_tool.fn, "rows")
         if not searches:
             return as_result(result("error", gaps=[gap("dictionary_no_sections", "请至少选择一个可查询的分段。")]))
         for section, (search, row_key) in searches.items():
             pages, gaps, receipts = [], [], []
-            options = {"kind": section.removeprefix("national_catalog_")} if section.startswith("national_catalog_") else {}
+            if section.startswith("national_catalog_"):
+                options = {"kind": section.removeprefix("national_catalog_")}
+            elif section == "dameng_catalog":
+                options = {"schema": "SG_DATACENTER"}
+            else:
+                options = {}
             words = list(dict.fromkeys(queries))
             packets = await bounded_map(words, lambda word: local_read(
                 search, query=word, limit=limit_per_section, **options))

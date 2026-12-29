@@ -1057,7 +1057,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "执行经预检的结构化只读查询或聚合统计，返回有界结果与来源。",
+          "search_aliases": [
+            "结构化查询",
+            "聚合统计",
+            "条件筛选",
+            "execute query"
+          ],
+          "companion_tools": [
+            "prepare_data_query",
+            "query_source_records",
+            "describe_data_table"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -1579,7 +1593,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "对结构化单表/关联/聚合查询做预检与扫描风险评估，不执行取数。",
+          "search_aliases": [
+            "结构化查询",
+            "聚合统计",
+            "查询预检",
+            "structured query"
+          ],
+          "companion_tools": [
+            "execute_data_query",
+            "describe_data_table",
+            "check_data_relation"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

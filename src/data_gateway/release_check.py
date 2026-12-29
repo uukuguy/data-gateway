@@ -6,7 +6,7 @@ from pathlib import Path
 
 MODULES = ('data_gateway.monitor_routes', 'data_gateway.monitor_store', 'data_gateway.runtime_monitor',
            'data_gateway.series_analysis', 'data_gateway.series_months', 'data_gateway.series_store', 'data_gateway.series_tools',
-           'grid_database.binding_migration', 'data_gateway.task_contract', 'data_gateway.artifact_contract', 'data_gateway.file_artifacts',
+           'grid_database.binding_migration', 'grid_database.directory_projection', 'grid_database.navigation_policy', 'grid_database.access_guard', 'data_gateway.task_contract', 'data_gateway.artifact_contract', 'data_gateway.file_artifacts',
            'data_gateway.data_maintenance', 'epri_national_dispatch_bus.exports', 'epri_national_dispatch_bus.hourly_mean',
            'epri_national_dispatch_bus.hourly_export_source', 'epri_national_dispatch_bus.series_alignment',
            'epri_national_dispatch_bus.offline_snapshot', 'epri_national_dispatch_bus.data_atlas', 'epri_national_dispatch_bus.binding_atlas', 'epri_national_dispatch_bus.history_records',

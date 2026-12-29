@@ -354,6 +354,7 @@ class DamengDriver:
     @contextmanager
     def session(self):
         from data_gateway.execution_budget import checkpoint, remaining_timeout
+        from grid_database.access_guard import GuardedSession
         checkpoint()
         cfg = self._load_credentials()
         connection = None
@@ -378,11 +379,11 @@ class DamengDriver:
                     statement.execute('SET TRANSACTION READ ONLY')
                 finally:
                     statement.close()
-                yield JDBCSession(connection, self.timeout)
+                yield GuardedSession(JDBCSession(connection, self.timeout), timeout=self.timeout)
             elif os.getenv('DATA_GATEWAY_DAMENG_ISOLATION') == '1':
                 from .isolated_dameng import isolated_session
                 with isolated_session(cfg, remaining_timeout(self.timeout)) as session:
-                    yield session
+                    yield GuardedSession(session, timeout=self.timeout)
             else:
                 import dmPython
                 connection = dmPython.connect(**cfg, autoCommit=False, connection_timeout=max(1, int(remaining_timeout(self.timeout))))
@@ -392,7 +393,7 @@ class DamengDriver:
                     cursor.execute('SET TRANSACTION READ ONLY')
                 finally:
                     cursor.close()
-                yield DBAPISession(connection)
+                yield GuardedSession(DBAPISession(connection), timeout=self.timeout)
         finally:
             if connection is not None:
                 try:

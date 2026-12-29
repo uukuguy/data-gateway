@@ -993,7 +993,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "按通道 route_ref 和交易日查询日前/日内输电计划曲线（V0015..V2400）。",
+          "search_aliases": [
+            "输电计划",
+            "日前计划",
+            "日内计划",
+            "联络线计划",
+            "transfer plans"
+          ],
+          "companion_tools": [
+            "find_transfer_routes",
+            "get_transfer_route_paths"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [

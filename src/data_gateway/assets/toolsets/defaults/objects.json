@@ -1126,13 +1126,27 @@
             "查询变电站或厂站名称与编码",
             "按省份、省网查找电网对象",
             "station、substation、province 对象检索"
+          ],
+          "purpose": "按名称、编码或类型检索电网、变电站、电厂、机组、线路等业务对象。",
+          "search_aliases": [
+            "变电站",
+            "电厂",
+            "省网",
+            "电网对象检索",
+            "business object"
+          ],
+          "companion_tools": [
+            "get_business_object",
+            "find_related_objects",
+            "list_object_metrics"
           ]
         }
       },
       "metadata": {
         "source_ids": [
           "instance.primary"
-        ]
+        ],
+        "discovery_entry": true
       },
       "selection": {
         "level": "business"
@@ -1709,7 +1723,21 @@
           ],
           "semantics": "Use this tool description, semantic_contracts and returned field descriptors/quality flags. Source record columns and selected query outputs are dynamic."
         },
-        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow"
+        "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
+        "capability_summary": {
+          "purpose": "沿明确源关系查找对象的关联上级、下级或端点业务对象。",
+          "search_aliases": [
+            "关联对象",
+            "上下级关系",
+            "所属厂站",
+            "related objects"
+          ],
+          "companion_tools": [
+            "find_business_objects",
+            "get_business_object",
+            "list_object_metrics"
+          ]
+        }
       },
       "metadata": {
         "source_ids": [
@@ -2266,6 +2294,18 @@
         "capability_summary": {
           "composition_constraints": [
             "绕组详情须核对 data.station_check。consistent 只表示两条厂站引用一致。conflict 和 unverified 均返回 partial，保留直接关系，分级汇总时单列待核项，不自动选边或重复计数。"
+          ],
+          "purpose": "按完整 object_ref 获取单个业务对象的源属性、编码与关系详情。",
+          "search_aliases": [
+            "对象详情",
+            "设备属性",
+            "厂站详情",
+            "business object detail"
+          ],
+          "companion_tools": [
+            "find_business_objects",
+            "find_related_objects",
+            "list_object_metrics"
           ]
         }
       },

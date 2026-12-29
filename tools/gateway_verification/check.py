@@ -129,6 +129,12 @@ def check_navigation():
 
 def check_admission():
     from epri_national_dispatch_bus.access_guard import queue_step, dispatch_step, next_failures, policy
+    from grid_database.access_guard import (
+        queue_step as db_queue_step,
+        dispatch_step as db_dispatch_step,
+        next_failures as db_next_failures,
+        policy as db_policy,
+    )
     from epri_national_dispatch_bus.delivery_runs import delivery_step
     from epri_national_dispatch_bus.execution import next_reservation, query_start, query_after_commit
 
@@ -144,9 +150,21 @@ def check_admission():
     expected.extend(str(query_start(state, retry)).lower() for state in states for retry in (False, True))
     expected.extend(query_after_commit(*(bool(i & (1 << bit)) for bit in range(3))) for i in range(8))
     rules = policy([])
+    db_rules = db_policy([])
     limits = ("max_pending", "queue_seconds", "failures_to_open", "cooldown_seconds")
     if rows != expected or [rules[k] for k in limits] != [2, 2, 3, 300]:
         raise RuntimeError("Source admission does not match the verified lane")
+    db_matches = (
+        all(db_queue_step(bool(m & 1), bool(m & 2)) == queue_step(bool(m & 1), bool(m & 2)) for m in range(4))
+        and all(
+            db_dispatch_step(bool(m & 1), bool(m & 2), bool(m & 4)) == dispatch_step(bool(m & 1), bool(m & 2), bool(m & 4))
+            for m in range(8)
+        )
+        and all(db_next_failures(n, ok) == next_failures(n, ok) for n in range(4) for ok in (False, True))
+        and [db_rules[k] for k in limits] == [2, 2, 3, 300]
+    )
+    if not db_matches:
+        raise RuntimeError("Dameng source admission does not match the verified lane")
     print("Lean and Python agree on 4 queue, 8 dispatch, 8 recovery, 16 delivery, 25 debit, 16 start and 8 commit inputs")
 
 

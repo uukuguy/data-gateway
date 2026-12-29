@@ -998,6 +998,17 @@
           "out_of_scope": [
             "空间插值、区域聚合或因果分析",
             "填充缺测或插值"
+          ],
+          "purpose": "按电网对象与气象观测时刻精确对齐气象数据与运行量测（最多24小时）。",
+          "search_aliases": [
+            "气象负荷对齐",
+            "气温负荷对比",
+            "weather metric align"
+          ],
+          "companion_tools": [
+            "query_grid_weather",
+            "query_object_series",
+            "find_weather_stations"
           ]
         }
       },
@@ -1665,11 +1676,23 @@
         },
         "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
         "capability_summary": {
-          "search_aliases": ["气象站", "附近气象站", "weather station", "meteorological station"],
+          "search_aliases": [
+            "气象站",
+            "附近气象站",
+            "weather station",
+            "meteorological station",
+            "天气站点"
+          ],
           "out_of_scope": [
             "按距离推断站点关联",
             "电力变电站或厂站查询",
             "按站目录推断观测覆盖"
+          ],
+          "purpose": "按站名、电网区域或统一厂站引用分页发现气象站与坐标。",
+          "companion_tools": [
+            "query_grid_weather",
+            "summarize_grid_weather_days",
+            "find_business_objects"
           ]
         }
       },
@@ -2308,10 +2331,23 @@
         },
         "guidance_location": "provenance.agent_guidance; optional valid operations, not a required workflow",
         "capability_summary": {
-          "search_aliases": ["气象观测", "天气实测", "weather observations"],
+          "search_aliases": [
+            "气象观测",
+            "天气实测",
+            "weather observations",
+            "电网气象",
+            "气温雨量",
+            "grid weather"
+          ],
           "out_of_scope": [
             "气象站空间插值",
             "按部分观测推断完整覆盖"
+          ],
+          "purpose": "查询电网关联的气温、湿度、气压、雨量、风向与风速实况（最多31天）。",
+          "companion_tools": [
+            "find_weather_stations",
+            "summarize_grid_weather_days",
+            "align_grid_weather_with_metric"
           ]
         }
       },
@@ -2950,6 +2986,18 @@
             "不用于电力变电站或厂站查询",
             "不要用气象站 ID 前缀推断行政省份",
             "空间插值或因果分析"
+          ],
+          "purpose": "按电网与来源汇总气象日值（最高温、均温、雨量合计，最多31天）。",
+          "search_aliases": [
+            "气象日统计",
+            "日最高温",
+            "日均温",
+            "weather summary"
+          ],
+          "companion_tools": [
+            "query_grid_weather",
+            "find_weather_stations",
+            "align_grid_weather_with_metric"
           ]
         }
       },
