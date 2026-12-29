@@ -47,7 +47,7 @@ def project_navigation(data, provenance, accepted):
     nav["action_count"] = len(published)
     provenance["next_actions"] = list(published.values())
     rows = [data.get("business_resolution"), data.get("batch_summary"),
-            *data.get("business_resolutions", []), *data.get("batch_results", [])]
+            *(data.get("business_resolutions") or []), *(data.get("batch_results") or [])]
     for row in rows:
         if isinstance(row, dict) and "next_actions" in row:
             row["next_actions"] = [published[key] for item in row["next_actions"]

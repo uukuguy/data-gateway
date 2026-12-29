@@ -491,8 +491,14 @@ def create_server(gateway, host='127.0.0.1', port=8000):
         if 'epri-national-dispatch-bus' in providers:
             try:
                 from .instance_profile import national_directory
-                facts = national_directory(gateway, include_metrics=(
-                    'search_national_directory' in visible_runtime(runtime).published))
+                visible = visible_runtime(runtime)
+                include_metrics = any(
+                    (tool := visible.tools.get(name)) is not None
+                    and tool.provider_metadata.get('provider_id') == 'epri-national-dispatch-bus'
+                    and (tool.definition.tool_id == 'search_national_directory' or name == 'search_national_directory')
+                    for name in visible.published
+                )
+                facts = national_directory(gateway, include_metrics=include_metrics)
                 return json.dumps(facts, ensure_ascii=False)
             except Exception:
                 pass
@@ -508,8 +514,16 @@ def create_server(gateway, host='127.0.0.1', port=8000):
         cfg = (getattr(settings, 'tool_connections', {}) or {}).get(provider, {})
         if not cfg.get('url') or cfg.get('private_replay_path') or cfg.get('metadata_only'):
             return json.dumps(empty)
-        from epri_national_dispatch_bus.access_guard import policy
-        return json.dumps(policy(visible_runtime(runtime).published))
+        from epri_national_dispatch_bus.access_guard import PROTECTED, policy
+        visible = visible_runtime(runtime)
+        protected = sorted(
+            name
+            for name in visible.published
+            if (tool := visible.tools.get(name)) is not None
+            and tool.provider_metadata.get('provider_id') == provider
+            and (tool.definition.tool_id in PROTECTED or name in PROTECTED)
+        )
+        return json.dumps({**policy(visible.published), 'protected_tools': protected})
 
     @mcp.resource('gateway://instance-profile/v1', mime_type='application/json')
     async def gateway_instance_profile_resource() -> str:

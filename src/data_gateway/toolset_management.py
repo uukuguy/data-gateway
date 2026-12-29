@@ -32,10 +32,12 @@ class ToolsetManagement:
             gateway.set_access_policy(
                 provider_source_access_allowed=self.provider_source_access_allowed,
                 published_tool_names=lambda: set(self.runtime.published),
+                published_provider_tool_ids=self.published_provider_tool_ids,
             )
         else:
             gateway._provider_source_access_allowed=self.provider_source_access_allowed
             gateway._published_tool_names=lambda:set(self.runtime.published)
+            gateway._published_provider_tool_ids=self.published_provider_tool_ids
         self.state=Path(state)/'toolset-management'
         self.active=self.state/'active.json'
         self.fingerprint=hashlib.sha256(gateway.catalog.settings.model_dump_json().encode()).hexdigest()
@@ -49,6 +51,17 @@ class ToolsetManagement:
                 self._recover_publication()
         self.entries,self.policy=self._load_saved()
         self.runtime=self.build(self.entries)
+
+    def published_provider_tool_ids(self, provider_id):
+        runtime = getattr(self, 'runtime', None)
+        if runtime is None:
+            return set()
+        return {
+            tool.definition.tool_id
+            for name in runtime.published
+            if (tool := runtime.tools.get(name)) is not None
+            and tool.provider_metadata.get('provider_id') == provider_id
+        }
 
     def provider_source_access_allowed(self, provider_id):
         """Read the current published runtime, never a candidate or captured policy."""

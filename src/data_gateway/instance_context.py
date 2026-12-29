@@ -20,10 +20,12 @@ class InstanceContext:
         for attr in ('_default_tool_context', '_native_bus_tool_context', '_bound_dataset_tool_context', '_grid_facade'):
             self.__dict__.pop(attr, None)
 
-    def set_access_policy(self, *, provider_source_access_allowed, published_tool_names):
+    def set_access_policy(self, *, provider_source_access_allowed, published_tool_names, published_provider_tool_ids=None):
         """Attach runtime access callbacks managed by ToolsetManagement."""
         self._provider_source_access_allowed = provider_source_access_allowed
         self._published_tool_names = published_tool_names
+        if published_provider_tool_ids is not None:
+            self._published_provider_tool_ids = published_provider_tool_ids
 
     @classmethod
     def from_file(cls,path):return cls(Catalog.from_file(path))

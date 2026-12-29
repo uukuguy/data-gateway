@@ -327,9 +327,9 @@ def load(gateway,contract):
     bindings={}
     model_transport = {"get_network_model_artifact","read_network_model_artifact"}
     historical_tools = model_transport | {"list_national_grid_cases", "get_national_grid_case", "read_national_grid_case"}
-    with_bundle = model_transport <= {item["name"] for item in contract["tools"]}
+    with_bundle = model_transport <= {item.get("id") or item["name"] for item in contract["tools"]}
     for item in contract['tools']:
-        name=item['name'];function=globals()[name]
+        name=item.get('id') or item['name'];function=globals()[name]
         def bind(fn,operation):
             @wraps(fn)
             async def handler(**arguments):
@@ -437,7 +437,12 @@ def load(gateway,contract):
                     if feature and feature.get('coverage') == 'incomplete':
                         data.setdefault('gaps', []).append(dict(reason='daily_feature_incomplete',message='日特征缺失、重复或字段未通过校验，保留原记录，不补查分钟量测。'))
                     from .guidance import actions
-                    available = getattr(gateway, '_published_tool_names', lambda: None)()
+                    provider_tool_ids = getattr(gateway, '_published_provider_tool_ids', None)
+                    available = (
+                        provider_tool_ids(PROVIDER_ID)
+                        if callable(provider_tool_ids)
+                        else getattr(gateway, '_published_tool_names', lambda: None)()
+                    )
                     next_actions = actions(operation, arguments, data, available_tools=None if discovery else available)
                     gaps=[gap(item['reason'],item['message'],**item.get('scope',{})) for item in data.get('gaps',[])]
                     status='error' if data.get('state')=='failed' else 'partial' if gaps or data.get('state') in {'queued','running','paused','budget_exhausted','cancelled','interrupted','unavailable'} else 'ok'

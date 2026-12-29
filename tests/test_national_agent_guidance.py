@@ -201,7 +201,11 @@ class GuidanceTests(unittest.TestCase):
         try:
             job=self.prepare()['job_id'];self.service.fetch(job,background=True)
             until=time.monotonic()+3
-            while self.service.status(job)['state']!='succeeded' and time.monotonic()<until:time.sleep(.01)
+            while until > time.monotonic():
+                current = self.service.status(job)
+                if current['state'] == 'succeeded' and not current.get('background_running'):
+                    break
+                time.sleep(.01)
         finally:SOURCE_CALLS.reset(token)
         self.assertTrue(observed);self.assertEqual(observed[0][0],'trace-fixture');self.assertIsNone(observed[0][1])
         page=json.loads(next((self.service.root/'source-pages'/job).glob('0-*.json')).read_text())

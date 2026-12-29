@@ -60,3 +60,15 @@ def test_gate_rejects_changes_to_verifier_even_if_packaged_code_is_identical(tmp
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: path.write_text("new"))
     with pytest.raises(ValueError, match="changed"):
         verify_build(tmp_path, lambda: [source])
+
+
+def test_resolve_lean_prefers_explicit_then_pinned_over_path_proxy(tmp_path):
+    from tools.gateway_verification.check import resolve_lean
+
+    pinned = tmp_path / "lean-4.36.0"
+    which = lambda _name: "/usr/local/bin/elan-lean"
+    assert resolve_lean({"LEAN4": "/custom/lean"}, pinned=pinned, which=which) == "/custom/lean"
+    assert resolve_lean({}, pinned=pinned, which=which) == "/usr/local/bin/elan-lean"
+    assert resolve_lean({}, pinned=pinned, which=lambda _name: None) == str(pinned)
+    pinned.write_text("")
+    assert resolve_lean({}, pinned=pinned, which=which) == str(pinned)

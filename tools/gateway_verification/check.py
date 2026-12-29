@@ -19,9 +19,20 @@ else:
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 CAP = Path(os.getenv("CAPSTONE_ROOT", ROOT.parent / "capstone")).resolve()
-LEAN = os.getenv("LEAN4") or shutil.which("lean") or str(
-    Path.home() / ".elan/toolchains/leanprover--lean4---v4.36.0/bin/lean"
-)
+PINNED_LEAN = Path.home() / ".elan/toolchains/leanprover--lean4---v4.36.0/bin/lean"
+
+
+def resolve_lean(env=None, *, pinned=PINNED_LEAN, which=shutil.which):
+    source = os.environ if env is None else env
+    explicit = source.get("LEAN4")
+    if explicit:
+        return explicit
+    if pinned.is_file():
+        return str(pinned)
+    return which("lean") or str(pinned)
+
+
+LEAN = resolve_lean()
 JAR = Path(
     os.getenv("TLA2TOOLS_JAR", CAP / "runs/verification/tla2tools.jar")
 ).resolve()
@@ -238,6 +249,8 @@ if __name__ == "__main__":
     version = subprocess.check_output([LEAN, "--version"], text=True, timeout=15)
     if not version.startswith("Lean (version 4.36.0,"):
         raise RuntimeError("The gateway checks require Lean 4.36.0")
+    if not JAR.is_file():
+        raise RuntimeError(f"Pinned TLC jar not found at {JAR}; set TLA2TOOLS_JAR")
     if not __debug__ or hashlib.sha256(JAR.read_bytes()).hexdigest() not in TLC_BUILDS:
         raise RuntimeError("Expected enabled assertions and a pinned TLC build")
     check_admission()

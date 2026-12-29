@@ -295,3 +295,114 @@ def test_missing_metric_identity_never_reaches_history(metric_id):
     assert not row["next_actions"] and not row.get("metric_owner")
     assert "unique_applicable_metric" in row["missing_inputs"]
     bus.lookup.assert_not_called()
+
+
+def _write_renamed_national_config(tmp_path, renames):
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    contracts = root / "providers/epri-national-dispatch-bus/contracts"
+    sources = []
+    for key in ("national_service_discovery", "national_measurement_data"):
+        doc = json.loads((contracts / (key + ".json")).read_text())
+        for tool in doc["tools"]:
+            if tool["name"] in renames:
+                tool["name"] = renames[tool["name"]]
+        target = tmp_path / (key + ".json")
+        target.write_text(json.dumps(doc, ensure_ascii=False))
+        sources.append(str(target))
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps(dict(
+        toolset_sources=sources,
+        tool_connections={"epri-national-dispatch-bus": dict(
+            state_path=str(tmp_path / "state"), token_file=str(config),
+            url="http://fixture.invalid", source_fingerprint="synthetic")},
+    )))
+    return config
+
+
+def test_renamed_published_tools_survive_full_manager_navigation_and_rewrite_previews(tmp_path, monkeypatch):
+    import asyncio
+    from data_gateway.instance_context import InstanceContext
+    from data_gateway.toolset_management import ToolsetManagement
+    from epri_national_dispatch_bus.operations import NationalBus
+    from epri_national_dispatch_bus.source import HTTPBridge
+
+    renamed = "national__discover_national_measurements"
+    config = _write_renamed_national_config(tmp_path, {"discover_national_measurements": renamed})
+    monkeypatch.setattr(HTTPBridge, "call", lambda *a: pytest.fail("no remote allowed"))
+    db = Directory()
+    monkeypatch.setattr(NationalBus, "query_model_records", lambda _, *a, **kw: db.query_model_records(*a, **kw))
+    monkeypatch.setattr(NationalBus, "search_directory", lambda _, *a, **kw: db.search_directory(*a, **kw))
+    manager = ToolsetManagement(InstanceContext.from_file(config), tmp_path / "mgmt")
+
+    async def call():
+        reply = await manager.runtime.call("discover_national_bus", {
+            **WINDOW, "business_goal": "555", "business_scope": "调度口径",
+        })
+        return reply.structuredContent
+
+    packet = asyncio.run(call())
+    prov = packet["provenance"]
+    assert prov["navigation"]["decision"] == "ready"
+    assert prov["navigation"]["action_count"] == 1
+    assert prov["next_actions"][0]["tool"] == renamed
+    assert packet["data"]["business_resolution"]["next_actions"][0]["tool"] == renamed
+
+    manager.runtime.published.discard(renamed)
+    stopped = asyncio.run(call())
+    assert stopped["provenance"]["navigation"]["decision"] == "stop"
+    assert stopped["provenance"]["navigation"]["action_count"] == 0
+    assert stopped["provenance"]["next_actions"] == []
+    assert stopped["data"]["business_resolution"]["next_actions"] == []
+
+
+def test_project_navigation_tolerates_explicit_null_collection_fields():
+    from data_gateway.navigation import project_navigation
+
+    action = {"tool": "do", "arguments": {"x": 1}}
+    data = {"business_resolution": {"next_actions": [action]}, "business_resolutions": None, "batch_results": None}
+    provenance = {
+        "next_actions": [action],
+        "navigation": {
+            "schema": "gateway-navigation/1", "decision": "ready",
+            "repeat_same_input": False, "requires_choice": False, "action_count": 1,
+        },
+    }
+    project_navigation(data, provenance, [(action, {"tool": "renamed", "arguments": {"x": 1}})])
+    assert provenance["next_actions"] == [{"tool": "renamed", "arguments": {"x": 1}}]
+    assert data["business_resolution"]["next_actions"] == [{"tool": "renamed", "arguments": {"x": 1}}]
+
+
+def test_renamed_national_tools_update_directory_facts_and_source_access_resources(tmp_path):
+    import asyncio
+    import json
+    from data_gateway.server import create_server
+    from data_gateway.service import Gateway
+    from epri_national_dispatch_bus.directory_catalog import normalized
+
+    renamed_search = "national__search_national_directory"
+    config = _write_renamed_national_config(tmp_path, {"search_national_directory": renamed_search})
+    gw = Gateway.from_file(config)
+    server = create_server(gw)
+    bus = gw._national_bus_provider
+    assert bus is not None
+    cat = bus.directory_catalog()
+    row = normalized("metrics", dict(
+        OBJ_ID="0101", TABLE_NAME_ENG="SG_CON_PWRGRID_B",
+        MEAS_ID="51032001", NAME_CHN="示例电网有功功率",
+    ), {})
+    with cat.db() as db:
+        db.execute("INSERT INTO targets(key,active,updated) VALUES('dictionary:metrics','gen1',0)")
+        db.execute("INSERT INTO atlas_metrics VALUES('gen1','51032001',?)", (json.dumps(row),))
+
+    async def read_resources():
+        facts = json.loads(list(await server.read_resource("gateway://directory-facts/v1"))[0].content)
+        access = json.loads(list(await server.read_resource("gateway://source-access/v1"))[0].content)
+        return facts, access
+
+    facts, access = asyncio.run(read_resources())
+    assert any(m["measurement_id"] == "51032001" for m in facts.get("metrics", []))
+    assert renamed_search in access["protected_tools"]
+    assert "search_national_directory" not in access["protected_tools"]
