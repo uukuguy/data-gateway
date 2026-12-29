@@ -14,6 +14,14 @@
 - [回源保护](../integration/2026-12-23-gateway-source-access-v1.md)在网关和新版客户端各自进程内有效。两独立网关进程对同一合成源的峰值仍是 2。多副本上线前需要同源限流或单活，P1 补共享预算和故障演练。
 - 两个制包脚本均接入[发布门禁](../../tools/gateway_verification/README.md)。在构建机准备 Lean 4.36.0、Java、已校验的 TLC 1.8.0 JAR 与锁定的 Python 环境。另做跨仓回放需要 Node 和相邻 Capstone 检出。
 
+## 并行任务 (project-handoff)
+
+### dameng-p0 · 待接手
+
+- 进展 达梦 `grid-default` P0-P2 适配已提交为 `2ace967`（前序评审修复 `b565c2a`，均未推送）并完成 `192.168.72.63:18001/18787` 升级与线上脱敏实测：镜像 `data-gateway:1.1.0-20261229-dameng-adaptation-r43`（`source_sha256=828c790609b0a986b350542ee52e8bce930d4ccbe8811b8019b6061c1d4c4aaa`），镜像内 `release_check` 与 `--network none` `active.json.base` 预检通过。
+- 63 实测通过：`instance_id=714e7a93-2670-4e27-b729-32834a5e0dee`、`environment.id=remote_integration`；`74` 工具仅发布 `grid-default`；`instance-profile/v1`（4,637B，12 域，7 单位约定）、`directory-facts/v1`（18 类对象，6 时序映射，指纹一致）、`source-access/v1`（双通道 `catalog/series`，33 受保护工具，`3/300s` 熔断）、`debug-source/v1`（29 分块，`3,779,165B`）及 3 次只读达梦探针（`search_data_catalog`/`find_business_objects` 含 `gateway-navigation/1`，`search_gateway_dictionary` 含达梦导航）全部 `ok`。回滚文件 `.env.before-20261229-r43` 与 `compose.before-20261229-r43.yaml`；共存容器未动。
+- 边界：本地 3 个提交未推送；`66:18007` 与本机 `18001` 仍为 `r42`；达梦实库只做脱敏结构/导航探针，未写业务值；`192.168.40.32:20880` 仍超时下线。
+
 ## 离线复验
 
 ```sh

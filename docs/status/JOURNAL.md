@@ -1868,3 +1868,16 @@ TDD新测试证明无名单和旧名单之外表均可准备，122 provider、14
 - 19:57 公开合成数据逐点复算与 MCP 一致。40 条 Lean 定理、413 组实现对照、47 个变体、5 个 TLC 模型及 28 个反例通过。JDK 21 参加的四组门禁 344 项及 7 个子测试通过，离线集 226 项零远端请求，两类 Capstone MCP 回放通过。未部署。先在内网核对实例目录修订和实际授权，再复验单点、完整和缺测窗口。
 - 20:58 [Capstone PR #867](https://github.com/uukuguy/capstone/pull/867) 用 DeepSeek Flash 与本仓 `067c9d6` 的合成网关完成[消费侧回归](https://github.com/uukuguy/capstone/blob/1391a3da3ccc30d657b478e357e7775973e9c22d/docs/reviews/2026-12-27-research-recovery.md)。两轮单点均为 101 MW，各有 3 次业务调用。全天两条 96 点序列的四个并列峰值时刻、2,620 MWh 矩形估算与 2,590 MWh 区间合计逐项核对。断流后只补跑失败节点，正文纠正没有重新读源。实测数据提供方为 `synthetic-example`。内网服务总线、达梦及生产环境部署仍待复验。
 - 21:08 核对远端 `main 146c76e` 与 [Capstone #867](https://github.com/uukuguy/capstone/pull/867) 合入后的 `dev 1ea864bfa`。两仓相对实测版本 `067c9d6` 和 `981b5828d` 的非文档差异均为空。内网待先验网关实际提供方、授权与采样窗，再由 Capstone 重载目录复验。
+
+## 2026-12-28
+
+- 17:37 [review-fixes] 基于 `main 77b2b8a` 完成近期修改评审缺陷修复（工作区未提交、未部署）：`check.py` 优先命中本机固定 Lean 4.36.0 并补充 TLC JAR 缺失提示；国调工具重命名发布链路改为按 `tool_id` 绑定与过滤，同步修正 `directory-facts/v1`、`source-access/v1` 资源映射；修复 `navigation.py` 显式 `None` 列表解包与 `test_national_agent_guidance.py` 后台线程等待。
+
+## 2026-12-29
+
+- 14:25 [intranet-rd-r41b] 内网联调（`192.168.72.63:18001/18787`）已由 `0.1.0-20261109` 升级至 `1.1.0-20261224-national-features-r41b` 并收口为单目录 `/opt/data-gateway/releases/intranet-rd-18001/`（附 `UPGRADE-SOP.md`）；`grid-default`（电科院达梦数据库）设为唯一默认在线 provider，15 条历史外部注册均通过校验并保持下线；同步开启切片/视图、只读标准字典与 `debug-source` 访问。
+- 15:22 [dameng-p0] 达梦 grid-default P0 适配完成源码与离线验证：新增零回源 directory_projection.py 接入 instance-profile/v1 与 directory-facts/v1，补齐 14 工具集 52 工具发现元数据，修复 server.py view_publication 统计读取；定向 114、check_resources、offline-check（226）与 check-gateway-release（Lean 40/5 TLC/348 pytest）均通过；63 单次 Dubbo 探针确认 192.168.40.32:20880 ConModel.getDataList 15s 超时且无量测服务，定调先达梦、未来总线恢复再复用国调内核。
+- 18:41 [dameng-p0] 达梦 grid-default P0/P1/P2 三切片全部完成源码与离线验证：补齐零回源画像/目录事实与 52 工具发现元数据（P0）、gateway-navigation/1 收窄与 sample_summary 及达梦字典导航和 admin_routes view_publication 修复（P1）、对齐 Admission.lean 的 Dameng access_guard 与 source-access/v1 及门禁接入（P2）。
+- 19:03 [review-fixes] - 进展 评审修复已本地提交为 `b565c2a`（9 文件 +187/-13，未推送），并已随 `r43` 部署到 `192.168.72.63:18001/18787`。
+- 19:03 [intranet-rd-r41b] - 进展 `192.168.72.63:18001/18787` 已由 `r41b` 升级至 `1.1.0-20261229-dameng-adaptation-r43`（单目录与回滚基线保留，交接归入 `dameng-p0`）。
+- 19:03 [dameng-p0] 达梦 `grid-default` P0-P2 适配已提交为 `2ace967`（前序评审修复 `b565c2a`，均未推送）并完成 `192.168.72.63:18001/18787` 升级与线上脱敏实测：镜像 `data-gateway:1.1.0-20261229-dameng-adaptation-r43`（`source_sha256=828c790609b0a986b350542ee52e8bce930d4ccbe8811b8019b6061c1d4c4aaa`），镜像内 `release_check` 与 `--network none` `active.json.base` 预检通过。
