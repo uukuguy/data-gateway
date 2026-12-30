@@ -1881,3 +1881,7 @@ TDD新测试证明无名单和旧名单之外表均可准备，122 provider、14
 - 19:03 [review-fixes] - 进展 评审修复已本地提交为 `b565c2a`（9 文件 +187/-13，未推送），并已随 `r43` 部署到 `192.168.72.63:18001/18787`。
 - 19:03 [intranet-rd-r41b] - 进展 `192.168.72.63:18001/18787` 已由 `r41b` 升级至 `1.1.0-20261229-dameng-adaptation-r43`（单目录与回滚基线保留，交接归入 `dameng-p0`）。
 - 19:03 [dameng-p0] 达梦 `grid-default` P0-P2 适配已提交为 `2ace967`（前序评审修复 `b565c2a`，均未推送）并完成 `192.168.72.63:18001/18787` 升级与线上脱敏实测：镜像 `data-gateway:1.1.0-20261229-dameng-adaptation-r43`（`source_sha256=828c790609b0a986b350542ee52e8bce930d4ccbe8811b8019b6061c1d4c4aaa`），镜像内 `release_check` 与 `--network none` `active.json.base` 预检通过。
+
+## 2026-12-30
+
+- 11:10 [dameng-p0] - 进展 三套环境全部对齐 `r43`（代码提交 `b565c2a`、`2ace967`，未推送）：`63` 达梦深度脱敏实测通过（工作台 5 页面 200、`substation_jurisdiction` `exact/ok`、`list_object_metrics` 20 指标/40 映射含 `review` 导航、`discover_metric_sources` 2025 小窗返回 `stop/no_metric_sources`）；本机联调 `127.0.0.1:18001/18787` 升至 `20261230-dameng-adaptation-r43`（49 工具，`3db5bb96...`，回滚 `config-1798600193226587000`）；三区试用 `66:18007/18793` 升至 `1.1.0-20261230-sanqu-trial-r43`（46 工具，`c05b4dbd...`，`debug-source/v1` 29 分块摘要匹配，桥接与 `NATIONAL_CON_FEATURE_ACCESS_DENIED=1` 及共存容器均未动，回滚 `compose.before-20261230-r43.yaml`）。
